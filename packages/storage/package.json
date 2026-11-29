@@ -76,7 +76,7 @@
         "payout-items:backfill": "tsx --conditions=react-server --env-file=.env ./scripts/backfillPayoutRequestItems.ts"
     },
     "devDependencies": {
-        "@biomejs/biome": "2.6.8",
+        "@biomejs/biome": "2.6.9",
         "@electric-sql/pglite": "0.6.0",
         "@gredice/directory-types": "workspace:*",
         "@gredice/js": "workspace:*",
