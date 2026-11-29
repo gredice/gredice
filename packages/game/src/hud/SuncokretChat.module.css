@@ -175,9 +175,12 @@
     }
 }
 
-/* Open chat: a soft well behind the messages so cream bubbles stand out. */
+/*
+ * Open chat: a soft well behind the messages so cream bubbles stand out.
+ * Only its top edge is drawn; the message box below frames itself.
+ */
 .messages {
-    border-block: 2px solid
+    border-top: 2px solid
         color-mix(in srgb, hsl(var(--tertiary)) 45%, transparent);
     background-color: color-mix(
         in srgb,
@@ -318,6 +321,13 @@
     color: #4a3300;
 }
 
+/* Night: the sunflower pill and tool card sink into a dark sunflower tint. */
+:global(.dark) .statusPill[data-tone="sunflower"],
+:global(.dark) .toolCard[data-tone="sunflower"] {
+    background-color: color-mix(in srgb, #ffb300 18%, hsl(var(--background)));
+    color: color-mix(in srgb, #ffb300 30%, #ffffff);
+}
+
 /* Recommendation chips read as game filter chips in the chat. The sowing
  * chip takes the shared chip class; the operation chip comes from the
  * diary markdown, so it is matched here. */
@@ -349,12 +359,18 @@
     height: 1rem;
 }
 
-/* The message box: a cream socket that lights up green while typing. */
+/*
+ * The message box: one cream field with the send button inside it, which
+ * lights up green while typing. Enter sends, Shift+Enter breaks the line.
+ */
 .composer {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.25rem;
+    padding: 0.25rem;
     overflow: hidden;
     border: 2px solid color-mix(in srgb, hsl(var(--tertiary)) 75%, transparent);
-    border-bottom-width: 4px;
-    border-radius: 1.125rem;
+    border-radius: 1.25rem;
     background-color: hsl(var(--background));
     box-shadow: inset 0 2px 4px rgb(42 27 15 / 0.06);
     transition:
@@ -412,6 +428,11 @@
 .usageBar[data-exhausted="true"] {
     border-color: #f5a59d;
     background-color: #ffe2dd;
+}
+
+:global(.dark) .usageBar[data-exhausted="true"] {
+    border-color: color-mix(in srgb, #f23b2c 60%, transparent);
+    background-color: color-mix(in srgb, #f23b2c 22%, hsl(var(--background)));
 }
 
 .usageFill {

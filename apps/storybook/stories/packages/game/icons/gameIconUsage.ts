@@ -691,7 +691,6 @@ export const gameIconUsage = [
         Icon: MapPinHouse,
         lucideName: 'MapPinHouse',
         sources: [
-            'packages/game/src/hud/GardenAccountMenuItems.tsx',
             'packages/game/src/modals/components/GardenHomeCameraCard.tsx',
         ],
     },

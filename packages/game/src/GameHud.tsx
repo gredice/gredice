@@ -58,7 +58,8 @@ export const gameHudBottomBarClassName =
  * The bottom-left row of cream medallions (rotate, sound, photo, help).
  * They stand on the scene 12 px from the edges on phones, 16 px on
  * tablets and 20 px on wide screens, where they sit beside the item tray;
- * a crowded phone row wraps instead of running off the screen.
+ * a crowded phone row wraps instead of running off the screen. The item
+ * tray and Suncokret's medallion keep the same insets from the bottom.
  */
 export const gameHudBottomControlsClassName =
     'self-start flex flex-row flex-wrap items-end justify-start gap-2.5 pt-3 pb-2 pl-3 md:p-4 xl:p-5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4 motion-safe:duration-300 motion-safe:ease-out xl:absolute xl:bottom-0 xl:left-0';
@@ -295,7 +296,9 @@ export function GameHud({
                 <div
                     data-game-hud-bottom-right
                     className={cx(
-                        'pointer-events-none absolute right-[calc(var(--game-safe-area-right,0px)+0.5rem)] bottom-[calc(var(--game-safe-area-bottom,0px)+0.5rem)] z-40',
+                        // The same insets as the bottom-left medallions: on
+                        // phones it stands just above the tray, like them.
+                        'pointer-events-none absolute right-[calc(var(--game-safe-area-right,0px)+0.75rem)] bottom-[calc(var(--game-safe-area-bottom,0px)+0.5rem)] z-40 md:right-[calc(var(--game-safe-area-right,0px)+1rem)] md:bottom-[calc(var(--game-safe-area-bottom,0px)+1rem)] xl:right-[calc(var(--game-safe-area-right,0px)+1.25rem)] xl:bottom-[calc(var(--game-safe-area-bottom,0px)+1.25rem)]',
                         gameHudEntranceClassName,
                         'motion-safe:slide-in-from-right-4',
                     )}

@@ -29,6 +29,7 @@ import {
     GameMedallion,
     GameMedallionButton,
     gameCardClassName,
+    gameToneClassName,
 } from '../shared-ui/game-pieces/GamePieces';
 import {
     photoAnalysisAttachment,
@@ -888,7 +889,13 @@ export function SuncokretChatPanel({
                                 </Typography>
                             ))}
                         {blocked && (
-                            <div className="rounded-2xl border-2 border-[#ffb300] border-b-4 border-b-[#c98500] bg-[#fff4c2] px-3 py-2 text-xs font-bold text-[#4a3300]">
+                            <div
+                                className={cx(
+                                    gameToneClassName,
+                                    'rounded-2xl border-2 border-(--tone) border-b-4 border-b-(--tone-rim) bg-[#fff4c2] px-3 py-2 text-xs font-bold text-(--tone-surface-ink) dark:bg-(--tone-surface)',
+                                )}
+                                data-tone="sunflower"
+                            >
                                 {weeklyUsageExhausted
                                     ? 'Tjedni limit je iskorišten.'
                                     : 'Limit za zadnja 24 sata je iskorišten.'}{' '}
@@ -897,7 +904,13 @@ export function SuncokretChatPanel({
                             </div>
                         )}
                         {error && (
-                            <div className="rounded-2xl border-2 border-[#f5a59d] border-b-4 border-b-[#d93224] bg-[#ffe2dd] px-3 py-2 text-xs font-bold text-[#7a1a12]">
+                            <div
+                                className={cx(
+                                    gameToneClassName,
+                                    'rounded-2xl border-2 border-[#f5a59d] border-b-4 border-b-[#d93224] bg-(--tone-surface) px-3 py-2 text-xs font-bold text-(--tone-surface-ink) dark:border-[#f23b2c]/60 dark:border-b-[#d93224]',
+                                )}
+                                data-tone="ripe"
+                            >
                                 {error.message}
                             </div>
                         )}
@@ -923,56 +936,46 @@ export function SuncokretChatPanel({
                                         sendPrompt(input);
                                     }
                                 }}
-                                className="min-h-14 max-h-28 w-full resize-none border-0 bg-transparent px-4 py-3 text-sm font-medium outline-hidden placeholder:font-semibold placeholder:text-muted-foreground disabled:cursor-not-allowed"
+                                className="min-h-10 max-h-28 min-w-0 flex-1 resize-none border-0 bg-transparent px-2.5 py-2.5 text-sm font-medium leading-5 outline-hidden placeholder:font-semibold placeholder:text-muted-foreground disabled:cursor-not-allowed"
                                 placeholder="Pitaj Suncokret..."
+                                rows={1}
                             />
-                            <Row
-                                justifyContent="space-between"
-                                className="border-t-2 border-tertiary/40 py-2 pr-2 pl-3"
-                            >
-                                <span
-                                    aria-live="polite"
-                                    className="text-xs font-semibold text-muted-foreground"
+                            <Row spacing={1.5} className="shrink-0">
+                                {visibleUsage && (
+                                    <SuncokretUsageButton
+                                        day={visibleUsage.day}
+                                        week={visibleUsage.week}
+                                    />
+                                )}
+                                <GameCandyButton
+                                    aria-label={
+                                        loading
+                                            ? 'Suncokret odgovara'
+                                            : 'Pošalji'
+                                    }
+                                    title={
+                                        loading
+                                            ? 'Suncokret odgovara'
+                                            : 'Pošalji'
+                                    }
+                                    type="submit"
+                                    tone="grass"
+                                    size="sm"
+                                    disabled={
+                                        loading ||
+                                        blocked ||
+                                        !restored ||
+                                        Boolean(preparation) ||
+                                        input.trim().length === 0
+                                    }
+                                    className="size-10 shrink-0 px-0"
                                 >
-                                    Enter šalje poruku
-                                </span>
-                                <Row spacing={1.5}>
-                                    {visibleUsage && (
-                                        <SuncokretUsageButton
-                                            day={visibleUsage.day}
-                                            week={visibleUsage.week}
-                                        />
+                                    {loading ? (
+                                        <LoaderSpinner className="size-4 animate-spin" />
+                                    ) : (
+                                        <Send className="size-[1.125rem]" />
                                     )}
-                                    <GameCandyButton
-                                        aria-label={
-                                            loading
-                                                ? 'Suncokret odgovara'
-                                                : 'Pošalji'
-                                        }
-                                        title={
-                                            loading
-                                                ? 'Suncokret odgovara'
-                                                : 'Pošalji'
-                                        }
-                                        type="submit"
-                                        tone="grass"
-                                        size="sm"
-                                        disabled={
-                                            loading ||
-                                            blocked ||
-                                            !restored ||
-                                            Boolean(preparation) ||
-                                            input.trim().length === 0
-                                        }
-                                        className="size-10 shrink-0 px-0"
-                                    >
-                                        {loading ? (
-                                            <LoaderSpinner className="size-4 animate-spin" />
-                                        ) : (
-                                            <Send className="size-[1.125rem]" />
-                                        )}
-                                    </GameCandyButton>
-                                </Row>
+                                </GameCandyButton>
                             </Row>
                         </form>
                         {debug && statusInfo && (

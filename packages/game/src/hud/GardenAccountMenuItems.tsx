@@ -1,6 +1,6 @@
 import { GameGardenIcon } from '@gredice/ui/GameIcons';
 import { IconButton } from '@gredice/ui/IconButton';
-import { Add, Bookmark, Check, Delete, MapPinHouse } from '@gredice/ui/icons';
+import { Add, Bookmark, Check, Delete } from '@gredice/ui/icons';
 import {
     DropdownMenuItem,
     DropdownMenuLabel,
@@ -263,8 +263,11 @@ export function GardenAccountMenuItems({
                         className="gap-3 rounded-xl font-semibold"
                         onClick={onGardenOverviewOpen}
                     >
-                        <MapPinHouse className="size-4" />
-                        <span>Pregled tvojih vrtovima</span>
+                        <GameGardenIcon
+                            aria-hidden
+                            className="size-6 shrink-0"
+                        />
+                        <span>Pregled tvojih vrtova</span>
                     </DropdownMenuItem>
                 )}
             </>
