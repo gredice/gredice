@@ -10,6 +10,8 @@ export default defineConfig({
         ?.filter((project) => project.name === 'chromium-webgl')
         .map((project) => ({
             ...project,
+            // The regular suite's timeout for this project (playwright.config.ts).
+            timeout: 30_000,
             use: { ...project.use, timezoneId: 'UTC' },
         })),
     webServer: undefined,

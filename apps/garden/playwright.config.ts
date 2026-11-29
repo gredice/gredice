@@ -102,9 +102,8 @@ export const config: PlaywrightTestConfig = {
             grepInvert: /@profile/,
             // Specs in the WebGL projects import `test` from
             // tests/webglComponentTest.ts, so a test's queued GPU work does
-            // not stall the next test's setup. Software WebGL is still slow,
-            // hence the longer timeout.
-            timeout: 30_000,
+            // not stall the next test's setup. Their test timeout is set in
+            // `webglProjectTimeouts` below.
             testMatch: [
                 squirrelCachingComponentTestPattern,
                 webglComponentTestPattern,
@@ -131,7 +130,6 @@ export const config: PlaywrightTestConfig = {
         {
             name: 'chromium-webgl-block-options',
             grepInvert: /@profile/,
-            timeout: 30_000,
             testMatch: blockOptionsComponentTestPattern,
             snapshotPathTemplate:
                 '{snapshotDir}/{testFilePath}-snapshots/{arg}{ext}',
@@ -179,4 +177,24 @@ export const config: PlaywrightTestConfig = {
     },
 };
 
-export default defineConfig(config);
+/**
+ * Test timeouts of the WebGL projects in the regular suite. Software WebGL
+ * is slow, and context setup has taken over 10 s on CI runners. They are set
+ * only on this default export, not in `config`: the capture configs build
+ * on `config.projects` with their own longer top-level timeouts, and a
+ * project timeout would override those.
+ */
+const webglProjectTimeouts: Partial<Record<string, number>> = {
+    'chromium-webgl': 30_000,
+    'chromium-webgl-block-options': 30_000,
+};
+
+export default defineConfig({
+    ...config,
+    projects: config.projects?.map((project) => {
+        const timeout = project.name
+            ? webglProjectTimeouts[project.name]
+            : undefined;
+        return timeout ? { ...project, timeout } : project;
+    }),
+});
