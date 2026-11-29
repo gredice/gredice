@@ -910,8 +910,8 @@
       {
         "path": "packages/game/src/hud/ItemsHud.tsx",
         "previousSha256": "5dfe2573176a496a57bd554d68057545d5426a3247de1125145b6ab85ec121b1",
-        "currentSha256": "d0a16a0a8376c6007087f800255907ebc8a8200f7015d73a6f0fb8ec119ac75b",
-        "note": "Pin refresh only, after the capture: the item picker's drop zone uses the block options artwork. The item picker is not drawn in the arrangement captures, so no image changed."
+        "currentSha256": "596017bb8c333382b974d90c09ade391bb8c916dea350c69275c39851c6d5ac9",
+        "note": "Pin refresh only, after the capture: the item picker's drop zone uses the block options artwork, and the tray itself is restyled with the shared game pieces. The item picker is not drawn in the arrangement captures, so no image changed."
       },
       {
         "path": "packages/game/src/rain/RainWetOverlay.tsx",
