@@ -327,7 +327,12 @@ export function SelectItems<T extends string>({
         }
     }, [internalSearchValue, isOpen, onSearchValueChange, searchValue]);
 
-    const rootValue = toSelectValue(value);
+    // Base UI fixes controlled or uncontrolled on the first render. A select
+    // that starts controlled stays controlled when its value clears (such as
+    // a search param removed while a closing modal still shows it): null is
+    // its "nothing selected".
+    const [isControlled] = useState(value !== undefined);
+    const rootValue = isControlled ? (toSelectValue(value) ?? null) : undefined;
     const rootDefaultValue = toSelectValue(defaultValue);
     const rootClassName = cx(
         triggerClassName,
