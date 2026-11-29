@@ -2,7 +2,8 @@
 
 Use this guide for anything that renders inside the 3D garden: models,
 materials, colours, lighting, motion and generated block images.
-[DESIGN.md](./DESIGN.md) still covers HUD layout and 2D interface work.
+[GAME_UI.md](./GAME_UI.md) covers the HUD and other in-game interface drawn
+over the scene.
 
 ## Status
 
@@ -1224,7 +1225,7 @@ HUD icons and operation illustrations already use this language. Keep new ones
 consistent with `apps/garden/public/assets/hud/README.md`: thick bevelled
 geometry, colours from the role table and a soft upper-left highlight. Block,
 top-down and plant images are rendered from the game and are regenerated, not
-edited by hand.
+edited by hand. How the artwork sits in the HUD is in [GAME_UI.md](./GAME_UI.md).
 
 ## Review checklist
 
