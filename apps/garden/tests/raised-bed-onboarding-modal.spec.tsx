@@ -162,8 +162,10 @@ test('raised-bed onboarding trigger matches HUD sizing with a green border-only 
     await expect(trigger).toBeVisible();
     await expect(trigger).toContainText('Prva gredica');
 
+    // The 40 px trigger in the HUD game card: 2 px padding, a 3 px rim
+    // and a 6 px bottom rim.
     const hudBox = await hud.boundingBox();
-    expect(Math.round(hudBox?.height ?? 0)).toBe(48);
+    expect(Math.round(hudBox?.height ?? 0)).toBe(53);
 
     const styles = await hud.evaluate((node) => {
         const button = node.querySelector<HTMLButtonElement>(
