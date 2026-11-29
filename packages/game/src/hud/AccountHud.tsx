@@ -379,7 +379,10 @@ export function AccountHud({ viewMode = '3d' }: { viewMode?: GardenViewMode }) {
                                 <span className="w-full truncate text-[15px] font-extrabold leading-5">
                                     {currentGarden.name}
                                 </span>
-                                <span className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
+                                <span
+                                    aria-hidden
+                                    className="flex items-center gap-1 text-xs font-semibold text-muted-foreground"
+                                >
                                     Odaberi vrt
                                     <ExpandDown
                                         aria-hidden
