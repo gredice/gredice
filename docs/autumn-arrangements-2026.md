@@ -58,10 +58,10 @@ pnpm --filter @gredice/game exec tsx --test src/arrangements/autumnArrangements.
 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --update-snapshots
 ```
 
-Start from an empty `apps/garden/playwright/.cache`. Until the sky rim and
-surface gradient shader patches are installed in one fixed order, a cache that
-also holds other component tests changes their order and the rendered pixels
-(see [the preparation notes](autumn-starter-pack-preparation.md)).
+The sky rim and surface gradient shader patches are installed in one fixed
+order (`litSurfaceShaderChunks.ts`), so the images no longer depend on what else
+`apps/garden/playwright/.cache` holds (see
+[the preparation notes](autumn-starter-pack-preparation.md)).
 
 Commit source inputs before capturing. The harness rejects dirty inputs outside its
 two output folders, records the input commit/tree and each scene's actual ISO time,

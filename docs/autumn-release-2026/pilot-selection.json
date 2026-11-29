@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "29f3a109b78fb9bdb205fd6dda9c8c98331ffbc5436b3bd14a97fd6d7ccf7320"
+      "sha256": "e3e7e33ac623bb28899fd6371bfc968647a721dfcfd5089c847a95a0cbd2a3b1"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -246,15 +246,15 @@
     },
     {
       "path": "docs/autumn-arrangements-2026/evening-seat.json",
-      "sha256": "ab1ee26fc9bb6b2d9a2c554bd465f3a98e26ec6cba8a7914be9fcf38dbb13630"
+      "sha256": "38e1264da70f97af83784f9b1fd7bddf32a091a630bb6dd07f5edcfeaba6c538"
     },
     {
       "path": "docs/autumn-arrangements-2026/harvest-corner.json",
-      "sha256": "788f6ef4978f61e784a0617aa4321fba8eb6ddbe8b492c5be5792a66a193732f"
+      "sha256": "4180307d41f7c5c91b4dabd0b8ea67e4738de64d95a819ff75cc70218d0ddb6e"
     },
     {
       "path": "docs/autumn-arrangements-2026/woodland-path.json",
-      "sha256": "353b3bd3cb76b3c2338573fe3f62d7e0728678342358c8417e5761be5c7af72a"
+      "sha256": "3ff148d0a9cd1693928c08e289334545d0d7c6b8343bb64d7a816eb75974628d"
     },
     {
       "path": "docs/autumn-aster-pots-2026/release-manifest.json",
@@ -609,16 +609,20 @@
       "sha256": "356d236bdbe6bd748458617e53eb8a5abf50224c0d76f2fd8d6997df3709d8a8"
     },
     {
+      "path": "packages/game/src/scene/litSurfaceShaderChunks.ts",
+      "sha256": "2178825c1cbadd5a99b6bad500d924b6de55b6dcbdfc7c1452ae5e79ed51bfd3"
+    },
+    {
       "path": "packages/game/src/scene/seasonalRoles.ts",
       "sha256": "295ae62408874ca9ecd7a28238b2ab43dbb984691878f8c54868824ee9d55bd9"
     },
     {
       "path": "packages/game/src/scene/skyRimShaderChunk.ts",
-      "sha256": "0ff6162306c076bd13b6b1d49458e6f8381f3d92fb1328a6af5cb2173342769a"
+      "sha256": "8ce043147b6a5736a85973c68ebb12b841b0d6238ab17559e6fa005084b56663"
     },
     {
       "path": "packages/game/src/scene/surfaceGradientShaderChunk.ts",
-      "sha256": "a0f9cf47a05be460385bbd3a251ada8f8a276a7a38ccd0835c70b60d2b526219"
+      "sha256": "724f13f01c2376c637e58fd48caa2372c8bf21cc14f136ed36a56b837d4da836"
     },
     {
       "path": "packages/game/src/scene/useSceneAfterFrame.ts",

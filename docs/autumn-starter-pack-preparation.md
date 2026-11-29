@@ -92,22 +92,24 @@ that the restyle added as direct imports of already pinned files.
 records. The new evidence changes every prepared product version; purchased
 snapshots keep theirs.
 
-**Capture caveat until the shader order is fixed.** These images depend on
-`apps/garden/playwright/.cache`, not only on the commit. `Scene.tsx` (sky rim)
-and `Environment.tsx` (surface gradient and shade veil) each append a patch to
-three.js `ShaderChunk.lights_fragment_end` when their module loads, and the
-two do not commute. Playwright keeps every component it has built in that
-cache. When the cache also holds the regular component-test suite, the build
-evaluates `Scene.tsx` first and 0.4–3.3% of each image's pixels differ. With
-an empty cache the surface gradient goes first, which matches plain ESM
-evaluation of `GameScene.tsx` and the package entry points. Delete
-`apps/garden/playwright/.cache` before running this capture; a capture from a
-cache that also holds other components is not reproducible evidence. Installing
-both patches from one fixed-order function removes the dependence. That change
-edits pinned renderer inputs, so it needs its own commit, clean recapture and
-pin refresh; if it keeps the surface gradient first, the images should not
-change. An earlier capture of the same commit made with a full cache was
-discarded before commit; the recapture record lists its preview hashes.
+**Shader order fixed.** `Scene.tsx` (sky rim) and `Environment.tsx` (surface
+gradient and shade veil) each install a patch into three.js
+`ShaderChunk.lights_fragment_end` when their module loads, and the two do not
+commute. They used to be appended in module load order, so the party-toy images
+depended on `apps/garden/playwright/.cache`: a cache that also held the regular
+component-test suite evaluated `Scene.tsx` first and changed 0.4–3.3% of each
+image's pixels. Both now go through `installLitSurfacePatch`
+(`packages/game/src/scene/litSurfaceShaderChunks.ts`), which always rebuilds the
+chunk with the surface gradient first and the sky rim after it, the order the
+app already used. A clean recapture from `a1edff3c8` reproduced all 72 scene
+images and the three public previews byte for byte, and a desktop/high capture
+whose cache held the whole suite reproduced its 36 images and the previews byte
+for byte too. The capture records differ only in source identity. The
+[recapture record](autumn-starter-pack-review-2026/shader-order-recapture.json)
+pins the two changed chunk files and the new `litSurfaceShaderChunks.ts`, a
+direct import of both. The images are the ones awaiting the owner's review
+above; this refresh records no review. The capture no longer needs an empty
+cache.
 
 The read-only public export observed **2026-10-02T18:28:09Z**, SHA256 `8c4fff1ebe0a5ac9f90f9ba52436d263c70b16f9cb5a85f1cc018b4674c88cde`, contained 144 rows. It was a CDN-cached public response (`X-Vercel-Cache: HIT`, `Age: 108`, `Cache-Control: public, max-age=3600`), not a direct database audit. Among the twelve included models, only StoneMedium (140, 5 sunflowers) and EnamelGardenLamp (758, 80 sunflowers) were present. Preparation is blocked for all three products by the other ten missing models. These observations are dated evidence, not configured production prices or IDs.
 
