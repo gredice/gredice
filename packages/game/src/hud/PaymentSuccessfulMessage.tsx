@@ -81,7 +81,7 @@ export function PaymentSuccessfulMessage() {
                         Kreni u avanturu
                     </Button>
                 </Stack>
-                <div className="flex h-full w-full flex-row items-end justify-center rounded-[1.375rem] border-2 border-tertiary/60 bg-tertiary/20 bg-[radial-gradient(circle_at_50%_88%,rgb(123_208_58_/_0.4)_0,rgb(229_247_210_/_0.45)_36%,transparent_70%)] pt-4 [grid-area:sunflower]">
+                <div className="flex h-full w-full flex-row items-end justify-center rounded-[1.375rem] border-2 border-tertiary/60 bg-tertiary/20 bg-[radial-gradient(circle_at_50%_88%,rgb(123_208_58_/_0.4)_0,rgb(229_247_210_/_0.45)_36%,transparent_70%)] pt-4 dark:bg-[radial-gradient(circle_at_50%_88%,rgb(123_208_58_/_0.32)_0,rgb(123_208_58_/_0.1)_36%,transparent_70%)] [grid-area:sunflower]">
                     <Confetti mode="fall" />
                     <div className="size-40 relative">
                         <Image

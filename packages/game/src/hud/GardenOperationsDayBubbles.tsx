@@ -2,6 +2,7 @@ import type { OperationImageProps } from '@gredice/ui/OperationImage';
 import { OperationImage } from '@gredice/ui/OperationImage';
 import { PlantOrSortImage, type PlantSortLike } from '@gredice/ui/plants';
 import { cx } from '@gredice/ui/utils';
+import { gameToneClassName } from '../shared-ui/game-pieces/GamePieces';
 import type {
     GardenOperationsDayBubble,
     GardenOperationsDayBubbleItem,
@@ -18,13 +19,17 @@ export type GardenOperationsBubbleItem = GardenOperationsDayBubbleItem & {
 
 /**
  * A small cream token with a thick rim: grass for plantings, cream for
- * other operations.
+ * other operations. The grass one takes the tinted grass surface, which
+ * darkens at night.
  */
 const bubbleClassName =
     'inline-flex h-8 shrink-0 items-center gap-1 rounded-full border-2 border-b-[3px] px-1 text-xs font-extrabold tabular-nums leading-none';
 const bubbleToneClassNames = {
     neutral: 'border-tertiary bg-background text-foreground',
-    planting: 'border-[#7bd03a] border-b-[#4c9a1d] bg-[#e5f7d2] text-[#163b06]',
+    planting: cx(
+        gameToneClassName,
+        'border-(--tone) border-b-(--tone-rim) bg-(--tone-surface) text-(--tone-surface-ink)',
+    ),
 } as const;
 
 function BubbleMedia({ bubble }: { bubble: GardenOperationsBubbleItem }) {
@@ -69,9 +74,10 @@ export function GardenOperationsDayBubbles({
                             bubble.kind === 'planting' ? 'planting' : 'neutral'
                         ],
                     )}
+                    data-tone={bubble.kind === 'planting' ? 'grass' : undefined}
                     title={`${bubble.label} (${bubble.count})`}
                 >
-                    <span className="grid size-6 shrink-0 place-items-center overflow-hidden rounded-full bg-white shadow-[inset_0_-2px_0_rgb(42_27_15_/_0.12)]">
+                    <span className="grid size-6 shrink-0 place-items-center overflow-hidden rounded-full bg-white shadow-[inset_0_-2px_0_rgb(42_27_15_/_0.12)] dark:bg-white/15 dark:shadow-[inset_0_-2px_0_rgb(0_0_0_/_0.25)]">
                         <BubbleMedia bubble={bubble} />
                     </span>
                     {bubble.count}

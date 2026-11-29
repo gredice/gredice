@@ -21,3 +21,11 @@
     transform: translate(-50%, -50%) rotate(-45deg);
     pointer-events: none;
 }
+
+/* Night: the slash is cut out of the slate medallion, not ringed in white. */
+:global(.dark) .slash {
+    box-shadow:
+        0 0 0 2px
+        color-mix(in srgb, hsl(var(--foreground)) 14%, hsl(var(--background))),
+        0 2px 0 2px #9d1f15;
+}

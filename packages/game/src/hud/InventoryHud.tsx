@@ -494,7 +494,10 @@ function InventoryItemModal({
                             </Typography>
                         )}
                         {placeGardenBoxBlockError && (
-                            <Typography level="body3" className="text-red-600">
+                            <Typography
+                                level="body3"
+                                className="text-red-600 dark:text-red-400"
+                            >
                                 {placeGardenBoxBlockError}
                             </Typography>
                         )}

@@ -174,7 +174,7 @@ export function AutumnActivityHud() {
                                     >
                                         <span
                                             aria-hidden
-                                            className="flex items-center gap-2 text-amber-700"
+                                            className="flex items-center gap-2 text-amber-700 dark:text-amber-300"
                                         >
                                             <span>{index + 1}</span>
                                             {collected ? (

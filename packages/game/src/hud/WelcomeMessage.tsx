@@ -267,7 +267,7 @@ export function WelcomeMessage({ onClosed }: { onClosed?: () => void }) {
                         )}
                     </Button>
                 </Stack>
-                <div className="flex h-full w-full flex-row items-end justify-center rounded-[1.375rem] border-2 border-tertiary/60 bg-tertiary/20 bg-[radial-gradient(circle_at_50%_88%,rgb(255_211_28_/_0.5)_0,rgb(255_241_184_/_0.4)_36%,transparent_70%)] pt-4 [grid-area:sunflower]">
+                <div className="flex h-full w-full flex-row items-end justify-center rounded-[1.375rem] border-2 border-tertiary/60 bg-tertiary/20 bg-[radial-gradient(circle_at_50%_88%,rgb(255_211_28_/_0.5)_0,rgb(255_241_184_/_0.4)_36%,transparent_70%)] pt-4 dark:bg-[radial-gradient(circle_at_50%_88%,rgb(255_211_28_/_0.3)_0,rgb(255_179_0_/_0.1)_36%,transparent_70%)] [grid-area:sunflower]">
                     <div className="size-40 relative">
                         <Image
                             src={sunflowerMascotArtwork}

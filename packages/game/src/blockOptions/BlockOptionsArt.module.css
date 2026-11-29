@@ -9,17 +9,19 @@
 /*
  * The item picker while a block is carried: a drop zone tinted in the tone
  * of its artwork, dashed until the block is over it, then solid and glowing.
+ * It takes the tone's surface, the light tint by day and a deep tint at
+ * night.
  */
 .dropZone {
     border: 2px dashed var(--tone-rim);
     border-bottom-width: 4px;
-    background-color: color-mix(in srgb, var(--tone-tint) 94%, transparent);
+    background-color: color-mix(in srgb, var(--tone-surface) 94%, transparent);
     box-shadow: 0 8px 20px rgb(15 23 42 / 0.16);
 }
 
 .dropZoneActive {
     border-style: solid;
-    background-color: color-mix(in srgb, var(--tone) 34%, var(--tone-tint));
+    background-color: color-mix(in srgb, var(--tone) 34%, var(--tone-surface));
     box-shadow:
         0 0 0 4px color-mix(in srgb, var(--tone) 30%, transparent),
         0 10px 24px rgb(15 23 42 / 0.22);

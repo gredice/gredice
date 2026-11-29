@@ -6,6 +6,7 @@ import { useDailyReward } from '../../hooks/useDailyReward';
 import {
     gameCandyClassName,
     gameChipClassName,
+    gameToneClassName,
 } from '../game-pieces/GamePieces';
 
 const rewards = [5, 10, 15, 20, 25, 50, 50];
@@ -43,7 +44,7 @@ export function DailyRewardOverview() {
                     const content = (
                         <>
                             {col.isClaimed ? (
-                                <Approved className="size-5 text-green-700" />
+                                <Approved className="size-5 text-green-700 dark:text-[#7bd03a]" />
                             ) : (
                                 <Empty className="size-5 text-muted-foreground" />
                             )}
@@ -78,11 +79,13 @@ export function DailyRewardOverview() {
                                 key={col.day}
                                 type="button"
                                 className={cx(
+                                    gameToneClassName,
                                     dayTileClassName,
-                                    'border-[#7bd03a] border-b-4 bg-[#e5f7d2] text-[#163b06]',
+                                    'border-(--tone) border-b-4 bg-(--tone-surface) text-(--tone-surface-ink)',
                                     'cursor-pointer focus-visible:outline-3 focus-visible:outline-primary focus-visible:outline-offset-2',
                                     'disabled:cursor-default disabled:opacity-70',
                                 )}
+                                data-tone="grass"
                                 onClick={() => claimDailyReward.mutate()}
                                 disabled={claimDailyReward.isPending}
                             >
@@ -97,9 +100,13 @@ export function DailyRewardOverview() {
                             className={cx(
                                 dayTileClassName,
                                 col.isClaimed
-                                    ? 'border-[#ffb300] bg-[#fff4c2] text-[#4a3300]'
-                                    : 'border-tertiary/60 bg-tertiary/15',
+                                    ? cx(
+                                          gameToneClassName,
+                                          'border-(--tone) bg-[#fff4c2] text-(--tone-surface-ink) dark:bg-(--tone-surface)',
+                                      )
+                                    : 'border-tertiary/60 bg-tertiary/15 dark:border-foreground/15 dark:bg-foreground/5',
                             )}
+                            data-tone={col.isClaimed ? 'sunflower' : undefined}
                         >
                             {content}
                         </div>

@@ -3,6 +3,7 @@ import {
     getAutumnPhotoFilename,
 } from '@gredice/js/autumnPhotoPrompts';
 import { GameCameraIcon } from '@gredice/ui/GameIcons';
+import { cx } from '@gredice/ui/utils';
 import { useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -18,7 +19,10 @@ import {
     gardenAccountGroupsKeys,
 } from '../hooks/useGardenAccountGroups';
 import { GameModal } from '../shared-ui/game-modal';
-import { GameCandyButton } from '../shared-ui/game-pieces/GamePieces';
+import {
+    GameCandyButton,
+    gameToneClassName,
+} from '../shared-ui/game-pieces/GamePieces';
 import { useGameState, useGameStateStore } from '../useGameState';
 import { HudControlButton } from './components/HudControlButton';
 import { GardenPhotoRendererLoader } from './GardenPhotoRendererLoader';
@@ -266,7 +270,11 @@ export function AutumnPhotoHud() {
                         {autumnPhotoPrompts.map((prompt) => (
                             <label
                                 key={prompt.id}
-                                className="flex cursor-pointer items-start gap-3 rounded-2xl border-2 border-tertiary/70 bg-background p-3 transition-colors has-checked:border-[#7bd03a] has-checked:bg-[#e5f7d2] has-checked:shadow-[0_3px_0_#4c9a1d] motion-reduce:transition-none"
+                                className={cx(
+                                    gameToneClassName,
+                                    'flex cursor-pointer items-start gap-3 rounded-2xl border-2 border-tertiary/70 bg-background p-3 transition-colors has-checked:border-(--tone) has-checked:bg-(--tone-surface) has-checked:shadow-[0_3px_0_var(--tone-rim)] motion-reduce:transition-none',
+                                )}
+                                data-tone="grass"
                             >
                                 <input
                                     type="radio"
@@ -299,7 +307,11 @@ export function AutumnPhotoHud() {
                     {error && (
                         <p
                             role="alert"
-                            className="rounded-xl bg-[#ffe2dd] px-3 py-2 text-sm font-bold text-[#9d1f15]"
+                            className={cx(
+                                gameToneClassName,
+                                'rounded-xl bg-(--tone-surface) px-3 py-2 text-sm font-bold text-[#9d1f15] dark:text-(--tone-surface-ink)',
+                            )}
+                            data-tone="ripe"
                         >
                             {error}
                         </p>

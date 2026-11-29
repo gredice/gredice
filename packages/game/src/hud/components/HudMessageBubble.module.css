@@ -31,6 +31,15 @@
     --bubble-ink: #163b06;
 }
 
+/*
+ * Night: the cream bubble already follows the theme; the green one keeps
+ * its grass rim on a deep grass face with light text, so it does not glow.
+ */
+:global(.dark) .bubble[data-variant="green"] {
+    --bubble-face: color-mix(in srgb, #7bd03a 20%, hsl(var(--background)));
+    --bubble-ink: color-mix(in srgb, #7bd03a 32%, #ffffff);
+}
+
 .bubble:hover {
     filter: brightness(1.03);
 }

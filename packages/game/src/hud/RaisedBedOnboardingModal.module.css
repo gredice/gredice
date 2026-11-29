@@ -233,6 +233,34 @@
         scale(0.97);
 }
 
+/*
+ * Night: the arrow medallions turn to lit slate like the cream game
+ * medallions, with a soft highlight instead of a white glint.
+ */
+:global(.dark) .layoutCardNavigationButton.layoutCardNavigationButton,
+:global(.dark) .layoutCarouselButton.layoutCarouselButton {
+    background-color: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 14%,
+        hsl(var(--background))
+    );
+    background-image: radial-gradient(
+        circle at 32% 26%,
+        rgb(255 255 255 / 0.12) 0 14%,
+        transparent 62%
+    );
+}
+
+:global(.dark) .layoutCardNavigationButton.layoutCardNavigationButton:hover,
+:global(.dark) .layoutCarouselButton.layoutCarouselButton:hover {
+    border-color: hsl(var(--tertiary));
+    background-color: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 22%,
+        hsl(var(--background))
+    );
+}
+
 .layoutCarouselButtonPrevious {
     --layout-carousel-button-x: -150%;
 
@@ -316,6 +344,11 @@
     white-space: nowrap;
 }
 
+:global(.dark) .cropTag {
+    background-color: color-mix(in srgb, #7bd03a 20%, hsl(var(--background)));
+    color: color-mix(in srgb, #7bd03a 32%, #ffffff);
+}
+
 /* A step of the task list. The current one is grass, the rest cream. */
 .task {
     border: 2px solid color-mix(in srgb, hsl(var(--tertiary)) 70%, transparent);
@@ -363,6 +396,13 @@
     background-color: #ffffff;
     color: #163b06;
     box-shadow: 0 2px 0 #4c9a1d;
+}
+
+/* Night: the current step's number sits on a deep grass token, not white. */
+:global(.dark) .taskBadge[data-task-state="current"] {
+    border-color: #7bd03a;
+    background-color: color-mix(in srgb, #7bd03a 24%, hsl(var(--background)));
+    color: color-mix(in srgb, #7bd03a 32%, #ffffff);
 }
 
 /* The step progress under the actions: chunky grass segments. */

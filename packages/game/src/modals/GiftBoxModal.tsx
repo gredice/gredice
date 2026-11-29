@@ -76,7 +76,7 @@ export function GiftBoxModal() {
             ) : (
                 <Stack spacing={6} className="relative">
                     {giftOpened && <Confetti mode="fall" particleCount={40} />}
-                    <div className="flex justify-center rounded-[1.375rem] border-2 border-tertiary/60 bg-tertiary/20 bg-[radial-gradient(circle_at_50%_60%,rgb(255_211_28_/_0.45)_0,rgb(255_241_184_/_0.35)_38%,transparent_70%)] py-4">
+                    <div className="flex justify-center rounded-[1.375rem] border-2 border-tertiary/60 bg-tertiary/20 bg-[radial-gradient(circle_at_50%_60%,rgb(255_211_28_/_0.45)_0,rgb(255_241_184_/_0.35)_38%,transparent_70%)] py-4 dark:bg-[radial-gradient(circle_at_50%_60%,rgb(255_211_28_/_0.28)_0,rgb(255_179_0_/_0.1)_38%,transparent_70%)]">
                         {!giftBoxParam || isLoading ? (
                             <span className="size-28"></span>
                         ) : blockName ? (
@@ -115,7 +115,10 @@ export function GiftBoxModal() {
                             </Typography>
                         )}
                         {errorMessage && (
-                            <Typography level="body2" className="text-red-500">
+                            <Typography
+                                level="body2"
+                                className="text-red-500 dark:text-red-400"
+                            >
                                 {errorMessage}
                             </Typography>
                         )}

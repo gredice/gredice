@@ -57,6 +57,23 @@
     color: #163b06;
 }
 
+/*
+ * Night: the closed tab is a lit slate pill on the card's dark rim, and
+ * the open slot's label turns light grass so it still reads on the card.
+ */
+:global(.dark) .slotTab {
+    background-color: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 16%,
+        hsl(var(--background))
+    );
+    color: color-mix(in srgb, hsl(var(--foreground)) 85%, transparent);
+}
+
+:global(.dark) .slot[data-open="true"] .slotLabel {
+    color: #a4dd77;
+}
+
 /* An item or group socket in the flyout grid. Its cursor comes from the markup (grab while draggable). */
 .itemSocket {
     -webkit-tap-highlight-color: transparent;
@@ -80,6 +97,16 @@
     background-color: hsl(var(--background));
     color: color-mix(in srgb, hsl(var(--tertiary)) 35%, hsl(var(--foreground)));
     pointer-events: none;
+}
+
+/* Night: the same lit slate pill as a closed slot tab. */
+:global(.dark) .groupBadge {
+    background-color: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 16%,
+        hsl(var(--background))
+    );
+    color: color-mix(in srgb, hsl(var(--foreground)) 85%, transparent);
 }
 
 /* The name under a socket. */

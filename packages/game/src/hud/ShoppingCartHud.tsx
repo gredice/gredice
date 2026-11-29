@@ -390,7 +390,7 @@ export function ShoppingCart({
                     <div
                         className={cx(
                             gameToneClassName,
-                            'rounded-2xl border-2 border-(--tone) bg-(--tone-tint) px-3 py-2 text-sm font-semibold text-(--tone-ink)',
+                            'rounded-2xl border-2 border-(--tone) bg-(--tone-surface) px-3 py-2 text-sm font-semibold text-(--tone-surface-ink)',
                         )}
                         data-tone="sunflower"
                     >

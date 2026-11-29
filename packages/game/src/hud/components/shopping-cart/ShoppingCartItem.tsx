@@ -757,7 +757,7 @@ export function ShoppingCartItem({ item }: { item: ShoppingCartItemData }) {
                                     title="Makni s popisa"
                                     variant="plain"
                                     loading={removeShoppingCartItem.isPending}
-                                    className="rounded-full aspect-square p-1 text-[#d93224] hover:bg-[#ffe2dd]"
+                                    className="rounded-full aspect-square p-1 text-[#d93224] hover:bg-[#ffe2dd] dark:text-[#ff8a80] dark:hover:bg-[#f23b2c]/20"
                                     size="sm"
                                 >
                                     <Delete className="size-4 shrink-0" />
