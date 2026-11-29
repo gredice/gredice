@@ -29,7 +29,20 @@ export const Starter: Story = { args: { state: 'starter' } };
 export const Empty: Story = { args: { state: 'empty' } };
 export const Complete: Story = { args: { state: 'complete' } };
 export const Dark: Story = { args: { dark: true } };
-export const WithGuide: Story = { args: { showGuide: true } };
+// The section in a game modal, with the guide on its help medallion.
+export const WithGuide: Story = {
+    args: { showGuide: true },
+    play: async ({ canvasElement }) => {
+        const dialog = await within(
+            canvasElement.ownerDocument.body,
+        ).findByRole('dialog', { name: 'Postignuća' });
+        await expect(
+            within(dialog).getByRole('link', {
+                name: /Vodič kroz sva postignuća/,
+            }),
+        ).toHaveAttribute('href', 'https://www.gredice.com/postignuca');
+    },
+};
 
 export const LiveProgress: Story = { args: { state: 'progress' } };
 export const LiveProgressDark: Story = {

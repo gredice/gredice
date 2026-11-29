@@ -25,7 +25,12 @@ function createOverviewModalQueryClient() {
     return queryClient;
 }
 
-export function OverviewModalStory() {
+export function OverviewModalStory({
+    section = 'test',
+}: {
+    /** The `pregled` section the modal opens on. */
+    section?: string;
+} = {}) {
     const queryClient = useMemo(createOverviewModalQueryClient, []);
     const router = useMemo(
         () =>
@@ -40,7 +45,10 @@ export function OverviewModalStory() {
             }) satisfies AppRouterInstance,
         [],
     );
-    const searchParams = useMemo(() => new URLSearchParams('pregled=test'), []);
+    const searchParams = useMemo(
+        () => new URLSearchParams({ pregled: section }),
+        [section],
+    );
 
     return (
         <AppRouterContext.Provider value={router}>

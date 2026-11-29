@@ -28,6 +28,7 @@ import { useCurrentGarden } from '../../hooks/useCurrentGarden';
 import { usePlantSort } from '../../hooks/usePlantSorts';
 import { KnownPages } from '../../knownPages';
 import { GameModal } from '../../shared-ui/game-modal';
+import { GameCandyButton } from '../../shared-ui/game-pieces/GamePieces';
 import type { RaisedBedFieldTabValue } from '../../useUrlState';
 import {
     findRaisedBedFieldWithPlant,
@@ -562,7 +563,7 @@ export function RaisedBedFieldItemPlanted({
         >
             {wrapWithPlantTabs(
                 <Stack spacing={4} className="min-w-0 max-w-full">
-                    <Row spacing={4} className="items-start pr-8">
+                    <Row spacing={4} className="items-center md:pr-8">
                         {isGreenhouseSeedling ? (
                             <GreenhouseSeedlingPlantVisual
                                 plantSort={plantSort}
@@ -602,30 +603,33 @@ export function RaisedBedFieldItemPlanted({
                             </Link>
                         </Stack>
                         {garden && !isHistorical && (
-                            <SuncokretChatTrigger
-                                title="Pitaj Suncokreta o ovoj kartici biljke"
-                                target={{
-                                    conversationLabel:
-                                        suncokretContextConversationLabel({
-                                            plantName:
-                                                plantSort.information.name,
-                                            raisedBedName: raisedBed.name,
-                                            uiContext: chatUiContext,
-                                        }),
-                                    gardenId: garden.id,
-                                    positionIndex,
-                                    raisedBedId,
-                                    uiContext: chatUiContext,
-                                }}
-                            />
-                        )}
-                        {garden && !isHistorical && (
-                            <RaisedBedPhotosModal
-                                gardenId={garden.id}
-                                raisedBedId={raisedBedId}
-                                subjectName={plantSort.information.name}
-                                positionIndex={positionIndex}
-                            />
+                            // Suncokret and the photos stand side by side as
+                            // a pair of 44 px game pieces.
+                            <Row spacing={2} className="shrink-0 items-center">
+                                <SuncokretChatTrigger
+                                    title="Pitaj Suncokreta o ovoj kartici biljke"
+                                    size="md"
+                                    target={{
+                                        conversationLabel:
+                                            suncokretContextConversationLabel({
+                                                plantName:
+                                                    plantSort.information.name,
+                                                raisedBedName: raisedBed.name,
+                                                uiContext: chatUiContext,
+                                            }),
+                                        gardenId: garden.id,
+                                        positionIndex,
+                                        raisedBedId,
+                                        uiContext: chatUiContext,
+                                    }}
+                                />
+                                <RaisedBedPhotosModal
+                                    gardenId={garden.id}
+                                    raisedBedId={raisedBedId}
+                                    subjectName={plantSort.information.name}
+                                    positionIndex={positionIndex}
+                                />
+                            </Row>
                         )}
                     </Row>
                     <Tabs
@@ -777,9 +781,11 @@ export function RaisedBedFieldItemPlanted({
                             </Stack>
                         </TabsContent>
                     </Tabs>
-                    <button
-                        type="button"
-                        className="sm:hidden self-end rounded-md border px-3 py-1.5 text-sm font-medium"
+                    {/* Phones: the bottom sheet has no close medallion. */}
+                    <GameCandyButton
+                        tone="cream"
+                        size="sm"
+                        className="self-end md:hidden"
                         onClick={() => {
                             if (!isOpenControlled) {
                                 setInternalOpen(false);
@@ -788,7 +794,7 @@ export function RaisedBedFieldItemPlanted({
                         }}
                     >
                         Zatvori
-                    </button>
+                    </GameCandyButton>
                 </Stack>,
             )}
         </GameModal>

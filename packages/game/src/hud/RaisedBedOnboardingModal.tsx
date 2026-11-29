@@ -5,14 +5,7 @@ import { Alert } from '@gredice/ui/Alert';
 import { Button } from '@gredice/ui/Button';
 import { GameSeedlingIcon as Sprout } from '@gredice/ui/GameIcons';
 import { IconButton } from '@gredice/ui/IconButton';
-import {
-    Check,
-    ExternalLink,
-    Info,
-    Left,
-    Navigate,
-    ShoppingCart,
-} from '@gredice/ui/icons';
+import { Check, Info, Left, Navigate, ShoppingCart } from '@gredice/ui/icons';
 import { PlantOrSortImage } from '@gredice/ui/plants';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
@@ -1119,8 +1112,16 @@ export function RaisedBedOnboardingModal({
                 ) : undefined
             }
             disableMobile
+            help={{
+                href: KnownPages.GrediceFirstRaisedBedGuide,
+                label: 'Detaljan vodič',
+                onClick: () =>
+                    track('game_raised_bed_onboarding_guide_opened', {
+                        ...onboardingAnalyticsProperties(),
+                    }),
+            }}
             overlayClassName="bg-black/45 backdrop-blur-md"
-            className="!inset-0 !h-dvh !max-h-dvh !w-screen !max-w-none !translate-x-0 !translate-y-0 !overflow-hidden !rounded-none !border-0 !p-0 [&>button:last-child]:!top-[calc(var(--game-safe-area-top,0px)+0.25rem)] [&>button:last-child]:!right-[calc(var(--game-safe-area-right,0px)+0.25rem)] md:!inset-auto md:!left-1/2 md:!top-1/2 md:!h-[calc(100dvh-var(--game-safe-area-top,0px)-var(--game-safe-area-bottom,0px)-2rem)] md:!w-[calc(100vw-var(--game-safe-area-left,0px)-var(--game-safe-area-right,0px)-1.5rem)] md:!max-w-none md:!-translate-x-1/2 md:!-translate-y-1/2 md:!rounded-[1.625rem] md:!border-[3px] md:!border-b-[6px] md:!border-tertiary"
+            className="!inset-0 !h-dvh !max-h-dvh !w-screen !max-w-none !translate-x-0 !translate-y-0 !overflow-hidden !rounded-none !border-0 !p-0 md:!inset-auto md:!left-1/2 md:!top-1/2 md:!h-[calc(100dvh-var(--game-safe-area-top,0px)-var(--game-safe-area-bottom,0px)-2rem)] md:!w-[calc(100vw-var(--game-safe-area-left,0px)-var(--game-safe-area-right,0px)-1.5rem)] md:!max-w-none md:!-translate-x-1/2 md:!-translate-y-1/2 md:!rounded-[1.625rem] md:!border-[3px] md:!border-b-[6px] md:!border-tertiary"
         >
             <div className="flex h-full min-h-0 flex-col bg-background bg-[radial-gradient(ellipse_at_50%_0%,rgb(229_247_210_/_0.85)_0,transparent_60%)] dark:bg-[radial-gradient(ellipse_at_50%_0%,rgb(22_59_6_/_0.4)_0,transparent_60%)]">
                 <div className="flex min-h-0 flex-1 overflow-y-auto [padding-top:calc(var(--game-safe-area-top,0px)+2rem)] [padding-right:calc(var(--game-safe-area-right,0px)+1rem)] [padding-bottom:calc(var(--game-safe-area-bottom,0px)+2rem)] [padding-left:calc(var(--game-safe-area-left,0px)+1rem)] md:[padding-right:calc(var(--game-safe-area-right,0px)+2rem)] md:[padding-left:calc(var(--game-safe-area-left,0px)+2rem)]">
@@ -1482,31 +1483,7 @@ export function RaisedBedOnboardingModal({
 
                         <Stack spacing={5} className="items-center">
                             {onboardingActions}
-                            <Stack spacing={4} className="items-center">
-                                <StepProgress step={step} />
-                                <Button
-                                    className="w-fit px-0 text-sm font-bold"
-                                    color="success"
-                                    href={KnownPages.GrediceFirstRaisedBedGuide}
-                                    onClick={() =>
-                                        track(
-                                            'game_raised_bed_onboarding_guide_opened',
-                                            {
-                                                ...onboardingAnalyticsProperties(),
-                                            },
-                                        )
-                                    }
-                                    rel="noreferrer"
-                                    size="sm"
-                                    target="_blank"
-                                    variant="link"
-                                    endDecorator={
-                                        <ExternalLink className="size-3.5" />
-                                    }
-                                >
-                                    Detaljan vodič
-                                </Button>
-                            </Stack>
+                            <StepProgress step={step} />
                         </Stack>
                     </Stack>
                 </div>

@@ -1,32 +1,83 @@
 /*
- * The close button `@gredice/ui/Modal` adds as the last child of the
- * desktop dialog, drawn as a cream medallion. The 44 px button keeps its
- * box and place; the medallion is painted inside it, behind the cross.
- * GameModal sets this class only while the dialog has that button.
+ * The corner pieces of a game modal: the close button `@gredice/ui/Modal`
+ * adds as the last child of the desktop dialog and, when the modal has a
+ * guide, the help link GameModal puts just before it. Each keeps a 44 px
+ * hit target with a 36 px cream medallion painted behind its glyph, drawn
+ * like `GameMedallion` in the cream tone. The close medallion is set into
+ * the card's top right corner, concentric with the rounding of the rim; the
+ * help medallion sits on its left, so the two read as a pair. GameModal
+ * sets `closeMedallion` only while the dialog has the close button.
+ *
+ * The `--corner-*` tone values mirror `.toned[data-tone="cream"]` in
+ * `game-pieces/GamePieces.module.css` (day and night); keep them in step.
  */
-.closeMedallion > button:last-child {
+.closeMedallion > button:last-child,
+.helpMedallion {
+    --corner-tone: hsl(var(--tertiary));
+    --corner-tint: hsl(var(--background));
+    --corner-rim: color-mix(in srgb, hsl(var(--tertiary)) 82%, #5a3a1f);
+    --corner-ink: hsl(var(--foreground));
+    --corner-shine: #ffffff;
+
+    position: absolute;
+    z-index: 1;
+    top: calc(var(--game-safe-area-top, 0px) + 1px);
+    right: calc(var(--game-safe-area-right, 0px) + 1px);
+    display: inline-grid;
+    width: 2.75rem;
+    height: 2.75rem;
+    place-items: center;
     isolation: isolate;
     border-radius: 9999px;
-    color: hsl(var(--foreground));
+    background: transparent;
+    box-shadow: none;
+    color: var(--corner-ink);
     opacity: 1;
+    cursor: pointer;
     transition: transform 160ms ease-out;
+    -webkit-tap-highlight-color: transparent;
 }
 
-.closeMedallion > button:last-child::before {
+/*
+ * Night: lit slate with a soft highlight instead of a white glint, so the
+ * pair does not glow on the dark card.
+ */
+:global(.dark) .closeMedallion > button:last-child,
+:global(.dark) .helpMedallion {
+    --corner-tone: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 24%,
+        hsl(var(--background))
+    );
+    --corner-tint: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 12%,
+        hsl(var(--background))
+    );
+    --corner-rim: hsl(var(--tertiary));
+    --corner-shine: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 32%,
+        hsl(var(--background))
+    );
+}
+
+/* The medallion: a cream token standing on its rim. */
+.closeMedallion > button:last-child::before,
+.helpMedallion::before {
     position: absolute;
     z-index: -1;
-    inset: 2px;
-    border: 2px solid hsl(var(--tertiary));
+    inset: 0.25rem;
+    border: 2px solid var(--corner-tone);
     border-radius: 9999px;
     background: radial-gradient(
         circle at 32% 26%,
-        #ffffff 0 14%,
-        hsl(var(--background)) 50%,
-        color-mix(in srgb, hsl(var(--tertiary)) 38%, hsl(var(--background)))
-            100%
+        var(--corner-shine) 0 14%,
+        var(--corner-tint) 50%,
+        color-mix(in srgb, var(--corner-tone) 38%, var(--corner-tint)) 100%
     );
     box-shadow:
-        0 3px 0 color-mix(in srgb, hsl(var(--tertiary)) 82%, #5a3a1f),
+        0 3px 0 var(--corner-rim),
         inset 0 -4px 6px rgb(0 0 0 / 0.08);
     content: "";
 }
@@ -34,30 +85,72 @@
 .closeMedallion > button:last-child > svg {
     width: 1.125rem;
     height: 1.125rem;
-    stroke-width: 3;
+    stroke-width: 3.25;
 }
 
-.closeMedallion > button:last-child:hover {
+/* The help link stands left of the close medallion, or alone in the corner. */
+.helpMedallion:has(+ button:last-child) {
+    right: calc(var(--game-safe-area-right, 0px) + 1px + 2.75rem);
+}
+
+.helpGlyph {
+    font-size: 1.1875rem;
+    font-weight: 900;
+    line-height: 1;
+    user-select: none;
+}
+
+/*
+ * The focus ring hugs the 44 px target, just outside the medallion, so the
+ * scrolling card does not clip it in the corner.
+ */
+.closeMedallion > button:last-child:focus-visible,
+.helpMedallion:focus-visible {
+    outline: 3px solid hsl(var(--primary));
+    outline-offset: -2px;
+}
+
+.closeMedallion > button:last-child:hover,
+.helpMedallion:hover {
     transform: translateY(-2px) scale(1.06);
 }
 
-.closeMedallion > button:last-child:active {
+.closeMedallion > button:last-child:active,
+.helpMedallion:active {
     transform: translateY(2px) scale(0.97);
 }
 
-.closeMedallion > button:last-child:active::before {
+.closeMedallion > button:last-child:active::before,
+.helpMedallion:active::before {
     box-shadow:
-        0 1px 0 color-mix(in srgb, hsl(var(--tertiary)) 82%, #5a3a1f),
+        0 1px 0 var(--corner-rim),
         inset 0 -2px 4px rgb(0 0 0 / 0.08);
 }
 
+/*
+ * Phones: the bottom sheet has no close button, so the help medallion is
+ * set into the sheet's top right corner beside the drag handle, and the
+ * content starts below it.
+ */
+:global([data-modal-scroll-content]) > .helpMedallion {
+    top: 3px;
+    right: calc(var(--game-safe-area-right, 0px) + 3px);
+}
+
+.withHelp > :global([data-modal-scroll-content]) {
+    padding-top: 1.75rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .closeMedallion > button:last-child {
+    .closeMedallion > button:last-child,
+    .helpMedallion {
         transition: none;
     }
 
     .closeMedallion > button:last-child:hover,
-    .closeMedallion > button:last-child:active {
+    .closeMedallion > button:last-child:active,
+    .helpMedallion:hover,
+    .helpMedallion:active {
         transform: none;
     }
 }

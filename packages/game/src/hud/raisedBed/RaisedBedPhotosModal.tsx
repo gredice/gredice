@@ -19,6 +19,7 @@ import { useOperationDefinitions } from '../../hooks/useOperations';
 import { useRaisedBedAiHistory } from '../../hooks/useRaisedBedAiHistory';
 import { useSetShoppingCartItem } from '../../hooks/useSetShoppingCartItem';
 import { GameModal } from '../../shared-ui/game-modal';
+import { gameSocketClassName } from '../../shared-ui/game-pieces/GamePieces';
 import { sortOperationTasksNewestFirst } from '../gardenOperationOrdering';
 import { RaisedBedDiaryAiAction } from './RaisedBedDiaryAiAction';
 import {
@@ -206,7 +207,7 @@ export function RaisedBedPhotosModal({
 
     const stackedThumbnail = (
         <span
-            className="relative flex size-full items-center justify-center overflow-hidden rounded-[inherit] bg-card transition-transform duration-300 group-hover:scale-105 group-focus-visible:scale-105"
+            className="relative flex size-full items-center justify-center overflow-hidden rounded-[0.625rem] transition-transform duration-300 group-hover:scale-105 group-focus-visible:scale-105 motion-reduce:transition-none"
             data-raised-bed-photo-media
         >
             {latestImageUrls.length > 0 ? (
@@ -233,7 +234,7 @@ export function RaisedBedPhotosModal({
                     </span>
                 ))
             ) : (
-                <Camera className="size-5 text-muted-foreground" />
+                <Camera className="size-7" />
             )}
         </span>
     );
@@ -279,10 +280,13 @@ export function RaisedBedPhotosModal({
                 <RaisedBedPhotoThumbnail imageUrl={latestImageUrl} />
             </button>
         ) : (
+            // A raised socket the photos stand in, the size of the
+            // medallions beside it in the plant header.
             <button
                 type="button"
                 className={cx(
-                    'group relative inline-flex size-14 shrink-0 items-center justify-center rounded-2xl border bg-card p-1 shadow-xs transition hover:cursor-zoom-in hover:bg-accent hover:shadow-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-lime-700 focus-visible:ring-offset-2',
+                    gameSocketClassName,
+                    'group size-11 shrink-0 p-1 hover:cursor-zoom-in focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-primary',
                     className,
                 )}
                 aria-label={triggerLabel}
@@ -291,7 +295,7 @@ export function RaisedBedPhotosModal({
             >
                 {stackedThumbnail}
                 <span
-                    className="pointer-events-none absolute inset-1 rounded-[inherit] bg-white/30 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
+                    className="pointer-events-none absolute inset-1 rounded-[0.625rem] bg-white/30 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
                     data-raised-bed-photo-hover-overlay
                 />
                 {photoCount > 0 && (

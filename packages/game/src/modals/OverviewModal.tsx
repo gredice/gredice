@@ -25,6 +25,7 @@ import { SoundTab } from './components/SoundTab';
 import { SunflowersTab } from './components/SunflowersTab';
 import { OverviewNavigation } from './OverviewNavigation';
 import { overviewNavItems } from './overviewNavigationItems';
+import { overviewSectionHelp } from './overviewSectionHelp';
 
 export function OverviewModal() {
     const router = useRouter();
@@ -98,6 +99,7 @@ export function OverviewModal() {
             open={Boolean(settingsMode)}
             onOpenChange={handleOpenChange}
             className="max-h-[90dvh] overflow-hidden md:min-w-full lg:min-w-[80%] xl:min-w-[60%] md:min-h-[70%] md:max-h-full"
+            help={settingsMode ? overviewSectionHelp[settingsMode] : undefined}
             title="Profil"
         >
             <div className="grid max-h-[calc(90dvh-5rem)] min-h-0 grid-rows-[auto_1fr] gap-4 overflow-y-auto pr-1 md:gap-0 md:grid-rows-1 md:grid-cols-[minmax(230px,auto)_1fr] md:overflow-hidden md:pr-0">
