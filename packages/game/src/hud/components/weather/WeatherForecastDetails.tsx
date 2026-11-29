@@ -177,9 +177,13 @@ export function WeatherForecastDetails() {
                         </WeatherChipGroup>
                     )}
                     <WeatherViewToggle value={view} onValueChange={setView} />
+                    <WeatherSuncokretButton
+                        label="Pitaj Suncokreta o vremenskoj prognozi"
+                        view="forecast"
+                    />
                 </div>
             </div>
-            <TimeOfDayDetails compact className="mx-3 shrink-0" />
+            <TimeOfDayDetails compact className="shrink-0" />
             <div
                 className="min-h-0 overflow-y-auto overscroll-contain"
                 data-weather-forecast-scroll="true"
@@ -190,13 +194,7 @@ export function WeatherForecastDetails() {
                     <WeatherForecastDays limit={forecastLimit} />
                 )}
             </div>
-            <div className="shrink-0 px-3 pt-1">
-                <WeatherSuncokretButton
-                    label="Pitaj Suncokreta o vremenskoj prognozi"
-                    view="forecast"
-                />
-            </div>
-            <div className="flex shrink-0 items-center px-4 pt-2 pb-3">
+            <div className="flex shrink-0 items-center px-4 pt-3 pb-3">
                 <Link
                     href={
                         'https://meteo.hr/proizvodi.php?section=podaci&param=xml_korisnici'

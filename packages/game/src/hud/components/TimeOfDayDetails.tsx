@@ -40,9 +40,8 @@ export function TimeOfDayDetails({
         <div
             className={cx(
                 'flex min-w-0 flex-col gap-0.5',
-                compact
-                    ? 'overflow-hidden rounded-2xl bg-tertiary/20 pb-2'
-                    : 'px-4 py-3',
+                // Compact, it is a band across the whole panel, edge to edge.
+                compact ? 'overflow-hidden bg-tertiary/20 pb-2' : 'px-4 py-3',
                 className,
             )}
             data-time-of-day-details="true"

@@ -508,6 +508,19 @@ export function WeatherNowDetails({ farmId }: { farmId?: number | null } = {}) {
     // chance is 100 when there is 10 or more mm of rain
     const rainChance = data.rain > 10 ? 1 : 10 / data.rain;
     const alerts = data.alerts ?? [];
+    // The garden's own sensor wins over the forecast, as on the HUD chip.
+    const measuredTemperature = data.measuredTemperature;
+    const forecastTemperature = data.temperature ?? '—';
+    const temperature =
+        measuredTemperature != null
+            ? measuredTemperature.toFixed(1)
+            : forecastTemperature;
+    const temperatureNote =
+        measuredTemperature != null
+            ? `Izmjereno u vrtu · prognoza ${forecastTemperature} °C`
+            : 'Prema prognozi';
+    const hasStats =
+        data.rain > 0 || data.snowAccumulation > 0 || data.windSpeed > 0;
 
     return (
         <Stack
@@ -524,9 +537,19 @@ export function WeatherNowDetails({ farmId }: { farmId?: number | null } = {}) {
                 justifyContent="space-between"
             >
                 <span className="text-[0.9375rem] font-extrabold">{title}</span>
-                <WeatherViewToggle value={view} onValueChange={setView} />
+                <div className="flex shrink-0 items-center gap-1.5">
+                    <WeatherViewToggle value={view} onValueChange={setView} />
+                    <WeatherSuncokretButton
+                        label={
+                            showForecast
+                                ? 'Pitaj Suncokreta o vremenskoj prognozi'
+                                : 'Pitaj Suncokreta o trenutnom vremenu'
+                        }
+                        view={showForecast ? 'forecast' : 'current'}
+                    />
+                </div>
             </Row>
-            <TimeOfDayDetails compact className="mx-3 shrink-0" />
+            <TimeOfDayDetails compact className="shrink-0" />
             <div
                 className="min-h-0 overflow-y-auto overscroll-contain"
                 data-weather-now-scroll="true"
@@ -536,28 +559,38 @@ export function WeatherNowDetails({ farmId }: { farmId?: number | null } = {}) {
                     <WeatherForecastDays limit={3} />
                 )}
                 {view === 'weather' && !showForecast && (
-                    <div className="grid grid-cols-[1fr_auto] gap-x-2">
-                        <div className="flex min-w-0 items-start gap-3 p-3">
-                            <div className="flex shrink-0 flex-col items-center gap-1">
-                                <GameMedallion tone="water" size="xl">
-                                    {WeatherIcon ? <WeatherIcon.day /> : null}
-                                </GameMedallion>
+                    <div className="grid grid-cols-1 gap-3 pt-3">
+                        {/* The weather now: medallion, condition and temperature on one line. */}
+                        <div className="flex min-w-0 items-center gap-3 px-4">
+                            <GameMedallion tone="water" size="xl">
+                                {WeatherIcon ? <WeatherIcon.day /> : null}
+                            </GameMedallion>
+                            <div className="flex min-w-0 flex-1 flex-col">
                                 {conditionLabel && (
-                                    <span className="max-w-20 text-center text-xs font-extrabold leading-tight">
+                                    <span className="truncate text-sm font-extrabold leading-tight">
                                         {conditionLabel}
                                     </span>
                                 )}
+                                <span className="text-3xl font-extrabold leading-tight tabular-nums">
+                                    {temperature}
+                                    {' °C'}
+                                </span>
+                                <span className="text-xs font-semibold text-muted-foreground">
+                                    {temperatureNote}
+                                </span>
                             </div>
-                            <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 md:grid-cols-2">
-                                <WeatherStat label="Temperatura (prognoza)">
-                                    {data.temperature ?? '—'}°C
-                                </WeatherStat>
-                                {data.measuredTemperature && (
-                                    <WeatherStat label="Izmjerena temperatura">
-                                        {data.measuredTemperature.toFixed(1)}
-                                        °C
-                                    </WeatherStat>
-                                )}
+                            <GameCandyButton
+                                className="shrink-0 md:hidden"
+                                size="sm"
+                                tone="water"
+                                endDecorator={<Navigate className="size-4" />}
+                                onClick={() => setShowForecast(true)}
+                            >
+                                Prognoza
+                            </GameCandyButton>
+                        </div>
+                        {hasStats && (
+                            <div className="grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-2 px-3">
                                 {data.rain > 0 && (
                                     <WeatherStat label="Padaline">
                                         <RainIcon chance={rainChance} />
@@ -589,17 +622,7 @@ export function WeatherNowDetails({ farmId }: { farmId?: number | null } = {}) {
                                     </WeatherStat>
                                 )}
                             </div>
-                        </div>
-                        <div className="block pt-3 pr-3 md:hidden">
-                            <GameCandyButton
-                                size="sm"
-                                tone="water"
-                                endDecorator={<Navigate className="size-4" />}
-                                onClick={() => setShowForecast(true)}
-                            >
-                                Prognoza
-                            </GameCandyButton>
-                        </div>
+                        )}
                         {alerts.length > 0 && (
                             <WeatherAlertGroups alerts={alerts} />
                         )}
@@ -607,18 +630,8 @@ export function WeatherNowDetails({ farmId }: { farmId?: number | null } = {}) {
                     </div>
                 )}
             </div>
-            <div className="shrink-0 px-3 pt-1">
-                <WeatherSuncokretButton
-                    label={
-                        showForecast
-                            ? 'Pitaj Suncokreta o vremenskoj prognozi'
-                            : 'Pitaj Suncokreta o trenutnom vremenu'
-                    }
-                    view={showForecast ? 'forecast' : 'current'}
-                />
-            </div>
             <Row
-                className="shrink-0 px-4 pt-2 pb-3"
+                className="shrink-0 px-4 pt-3 pb-3"
                 justifyContent="space-between"
             >
                 <Typography
