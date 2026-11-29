@@ -197,6 +197,10 @@ export function RaisedBedFieldHud({
                                             </GameMedallion>
                                         </span>
                                         <span className="min-w-0 truncate text-base font-extrabold leading-5">
+                                            {/* The medallion is decorative, so its label lives here. */}
+                                            <span className="sr-only">
+                                                Podignuta gredica{' '}
+                                            </span>
                                             {raisedBed.name}
                                         </span>
                                         <Navigate
