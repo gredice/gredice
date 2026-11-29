@@ -27,7 +27,7 @@ packageExtensions:
 overrides:
   # The accessibility suites use the legacy CT runner; align Axe's broad core peer with it.
   '@axe-core/playwright>playwright-core': '1.62.1'
-  '@types/react': 19.3.0
+  '@types/react': 19.3.1
   '@types/react-dom': 19.3.0
   '@hono/node-server': '2.1.11'
   '@joshwooding/vite-plugin-react-docgen-typescript@0.7.0>typescript': '-'
