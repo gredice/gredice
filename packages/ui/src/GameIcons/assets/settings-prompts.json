@@ -30,10 +30,6 @@
         {
             "file": "lock.webp",
             "prompt": "Use case: stylized-concept. Create ONE transparent 3D farming-game UI icon. The two input images are STYLE REFERENCES ONLY, showing the existing backpack and settings cog: match their chunky bevelled low-poly polygonal volumes, tactile matte materials, forest-green and golden-orange palette, strong contact shading, soft upper-left light and slightly elevated three-quarter camera. Make it look like a solid toy prop rendered in Blender, with unmistakable physical depth. Large complete centered silhouette with 6% empty padding, readable at 24px. Genuinely transparent alpha background. No scene, ground plane, cast shadow outside the object, UI, lettering, numbers, watermark, or border. Subject: One stout padlock with a warm golden-orange bevelled body, thick charcoal U-shaped metal shackle and dark forest-green inset keyhole plate. Simple large unmistakable lock silhouette, no keys or chains."
-        },
-        {
-            "file": "speaker.webp",
-            "prompt": "Use case: stylized-concept. Create ONE transparent 3D farming-game UI icon. The two input images are STYLE REFERENCES ONLY, showing the existing backpack and settings cog: match their chunky bevelled low-poly polygonal volumes, tactile matte materials, forest-green and golden-orange palette, strong contact shading, soft upper-left light and slightly elevated three-quarter camera. Make it look like a solid toy prop rendered in Blender, with unmistakable physical depth. Large complete centered silhouette with 6% empty padding, readable at 24px. Genuinely transparent alpha background. No scene, ground plane, cast shadow outside the object, UI, lettering, numbers, watermark, or border. Subject: One small chunky forest-green speaker cabinet, with golden-orange bevelled side panels, one large dark charcoal circular speaker cone and a small cream highlight. Slightly elevated three-quarter view, large round recessed cone showing real depth. No floating waves or musical notes."
         }
     ],
     "reusedArtwork": {

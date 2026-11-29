@@ -84,7 +84,10 @@ are announced once. Keep selector labels as plain text and pass artwork through
 `SelectItems.items[].icon`.
 
 The seven new rendered objects use the same processing as the existing artwork.
-`assets/settings-prompts.json` records their built-in image generation prompts.
+`assets/settings-prompts.json` records their built-in image generation prompts,
+except Speaker: it was redrawn as a loudspeaker with sound waves, because the
+speaker cabinet read as a camera beside the photo control in the HUD, and its
+prompt now lives in `assets/prompts.json`.
 `GameSunflowerIcon` uses the approved bundled 3D mascot from `SunflowerVisuals`;
 settings do not depend on the CDN. The legacy 2D SVG has been retired.
 
