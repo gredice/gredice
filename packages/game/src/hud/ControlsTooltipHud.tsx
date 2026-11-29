@@ -171,7 +171,7 @@ export function ControlsTooltipHud({
             />
             <GameCandyButton
                 aria-label="Zatvori"
-                className="absolute top-4 right-4 z-10 size-8 min-h-0 shrink-0 p-0 sm:top-5 sm:right-5"
+                className="absolute top-0 right-0 z-10 size-8 min-h-0 shrink-0 p-0 sm:top-0.5 sm:right-0.5"
                 onClick={dismiss}
                 size="sm"
                 title="Zatvori"

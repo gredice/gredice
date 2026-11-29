@@ -1,0 +1,276 @@
+/*
+ * The controls help card. Each column is a socket with the animated grass
+ * cube standing in it, a shallow tray of input pieces under it (cream
+ * keycaps, a candy mouse, fingertips and candy tracks) and an extrabold
+ * label. Shapes and colours come from the shared game pieces: the keycaps
+ * are small cream candies and turn grass while pressed. Under reduced
+ * motion the help card does not animate, so pieces only skip transitions.
+ */
+
+/* The card: role accents, the colour of drag guides and of grooves. */
+.board {
+    --controls-accent: #4c9a1d;
+    --controls-guide: color-mix(in srgb, hsl(var(--tertiary)) 75%, #5a3a1f);
+    --controls-groove: color-mix(
+        in srgb,
+        hsl(var(--tertiary)) 55%,
+        hsl(var(--background))
+    );
+}
+
+/*
+ * Night: the accent turns light grass and guides and grooves turn to slate
+ * on the dark card, so nothing glows white.
+ */
+:global(.dark) .board {
+    --controls-accent: #a4dd77;
+    --controls-guide: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 30%,
+        transparent
+    );
+    --controls-groove: color-mix(
+        in srgb,
+        hsl(var(--tertiary)) 70%,
+        hsl(var(--background))
+    );
+}
+
+/* The socket the cube stands in; the cube casts the socket's soft shadow. */
+.stage svg {
+    filter: drop-shadow(0 3px 2px rgb(42 27 15 / 0.22));
+}
+
+:global(.dark) .stage svg {
+    filter: drop-shadow(0 3px 2px rgb(0 0 0 / 0.4));
+}
+
+/* A shallow tray sunk into the card that holds the input pieces. */
+.tray {
+    border-radius: 0.875rem;
+    background-color: color-mix(
+        in srgb,
+        hsl(var(--tertiary)) 20%,
+        hsl(var(--background))
+    );
+    box-shadow:
+        inset 0 2px 0 color-mix(in srgb, hsl(var(--tertiary)) 55%, transparent),
+        inset 0 0 0 1px
+        color-mix(in srgb, hsl(var(--tertiary)) 30%, transparent);
+}
+
+:global(.dark) .tray {
+    background-color: color-mix(
+        in srgb,
+        hsl(var(--tertiary)) 45%,
+        hsl(var(--background))
+    );
+    box-shadow:
+        inset 0 2px 0 rgb(0 0 0 / 0.3),
+        inset 0 -1px 0 rgb(255 255 255 / 0.05);
+}
+
+.title {
+    color: hsl(var(--foreground));
+    font-weight: 800;
+}
+
+.hint {
+    color: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 62%,
+        hsl(var(--background))
+    );
+    font-weight: 700;
+}
+
+/*
+ * A keycap: a small candy with a 2px rim and a thicker bottom rim. Pass
+ * `data-tone` (cream, grass while pressed) and `data-pressed="true"` while
+ * pressed: it sinks into its bottom rim.
+ */
+.key {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    border: 2px solid var(--tone-rim);
+    border-radius: 0.4375rem;
+    background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--tone-face) 65%, var(--tone-shine)) 0%,
+        var(--tone-face) 60%
+    );
+    color: color-mix(in srgb, var(--tone-ink) 72%, transparent);
+    box-shadow:
+        0 2px 0 var(--tone-rim),
+        inset 0 1px 0 var(--tone-gloss);
+    transition:
+        transform 100ms ease-out,
+        box-shadow 100ms ease-out;
+}
+
+.key[data-pressed="true"] {
+    color: var(--tone-ink);
+    transform: translateY(2px);
+    box-shadow:
+        0 0 0 var(--tone-rim),
+        inset 0 1px 0 var(--tone-gloss);
+}
+
+/* The letter under a keycap, like Q and W under the rotate keys. */
+.keyLegend {
+    color: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 55%,
+        hsl(var(--background))
+    );
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.keyLegend[data-pressed="true"] {
+    color: var(--controls-accent);
+}
+
+/*
+ * The candy mouse. Its body is a cream candy with a thick bottom rim; the
+ * wheel or the left button turns grass while it is the input in use.
+ */
+.mouseRim {
+    fill: var(--tone-rim);
+}
+
+.mouseBody {
+    fill: color-mix(in srgb, var(--tone-face) 75%, var(--tone-shine));
+}
+
+.mouseGloss {
+    fill: var(--tone-gloss);
+}
+
+.mouseOutline {
+    fill: none;
+    stroke: var(--tone-rim);
+}
+
+.mouseButton {
+    fill: #7bd03a;
+}
+
+.mouseWheel {
+    fill: var(--tone-rim);
+}
+
+.mouseWheel[data-active="true"] {
+    fill: #7bd03a;
+    stroke: #4c9a1d;
+}
+
+/* Chevrons and arrows drawn in the accent, like the zoom direction. */
+.accentStroke {
+    stroke: var(--controls-accent);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* A candy progress track: a groove with a grass fill. */
+.groove {
+    overflow: hidden;
+    border-radius: 9999px;
+    background-color: var(--controls-groove);
+    box-shadow: inset 0 1px 1px rgb(42 27 15 / 0.18);
+}
+
+:global(.dark) .groove {
+    box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.4);
+}
+
+.grooveFill {
+    border-radius: 9999px;
+    background: linear-gradient(180deg, #a4dd77 0%, #7bd03a 60%);
+    box-shadow: inset 0 -1px 0 #4c9a1d;
+}
+
+/* The `-` and `+` beside the zoom track. */
+.sign {
+    color: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 60%,
+        hsl(var(--background))
+    );
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.sign[data-active="true"] {
+    color: var(--controls-accent);
+}
+
+/* A drag guide the fingertip slides along. */
+.guideX,
+.guideY {
+    border-radius: 9999px;
+}
+
+.guideX {
+    background: linear-gradient(
+        to right,
+        transparent,
+        var(--controls-guide),
+        transparent
+    );
+}
+
+.guideY {
+    background: linear-gradient(
+        to bottom,
+        transparent,
+        var(--controls-guide),
+        transparent
+    );
+}
+
+/* A fingertip: a grass candy ball with a soft ring while it touches. */
+.fingertip {
+    border: 2px solid #4c9a1d;
+    border-radius: 9999px;
+    background: radial-gradient(
+        circle at 35% 30%,
+        #ffffff 0 14%,
+        #a4dd77 42%,
+        #7bd03a 100%
+    );
+    box-shadow: 0 1px 0 #4c9a1d;
+}
+
+/* A fingertip that already let go, like the first tap of a double tap. */
+.fingertip[data-faded="true"] {
+    border-color: var(--controls-guide);
+    background: var(--controls-groove);
+    box-shadow: none;
+}
+
+.fingertipRing {
+    border-radius: 9999px;
+    background-color: rgb(123 208 58 / 0.35);
+}
+
+/* The block's actions popping up: small candy dots in their menu tones. */
+.actionDot {
+    border: 1.5px solid var(--tone-rim);
+    border-bottom-width: 2.5px;
+    border-radius: 0.25rem;
+    background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--tone-face) 60%, var(--tone-shine)) 0%,
+        var(--tone-face) 60%
+    );
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .key {
+        transition: none;
+    }
+}

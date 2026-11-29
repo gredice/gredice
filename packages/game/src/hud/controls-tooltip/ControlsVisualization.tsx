@@ -1,6 +1,13 @@
 import { cx } from '@gredice/ui/utils';
 import { blockOptionsHelpCopy } from '../../blockOptions/blockOptionsCopy';
-import { gameCardClassName } from '../../shared-ui/game-pieces/GamePieces';
+import {
+    type GameTone,
+    gameCardClassName,
+    gameCardRuleClassName,
+    gameTagClassName,
+    gameToneClassName,
+} from '../../shared-ui/game-pieces/GamePieces';
+import styles from './ControlsTooltip.module.css';
 import { DesktopMoveControls } from './DesktopMoveControls';
 import { MouseIcon } from './MouseIcon';
 import { PinchGesture } from './PinchGesture';
@@ -47,13 +54,62 @@ function getAccessibleDescription(
         : `${viewDescription} Pokupi i spusti blok: drži prst na bloku, povuci ga i pusti. Rotacija bloka: dvaput dodirni blok. ${blockOptionsHelpCopy.touchHint}`;
 }
 
+/** The tones of the block actions menu: expand, rotate, recycle, move. */
+const blockActionTones: GameTone[] = ['sunflower', 'water', 'grass', 'carrot'];
+
+function ControlsRule() {
+    return <div className={cx(gameCardRuleClassName, 'h-6 w-0.5')} />;
+}
+
 function PickupDropControls({ isTouchDevice }: { isTouchDevice: boolean }) {
     return (
-        <div className="flex items-center gap-2">
-            {isTouchDevice ? <TouchIndicator touchX={0} /> : <MouseIcon />}
-            <div className="h-5 w-px bg-border" />
-            <div className="h-1.5 w-8 overflow-hidden rounded-full bg-muted-foreground/15">
-                <div className="h-full w-2/3 rounded-full bg-muted-foreground/50" />
+        <div className="flex items-center gap-1.5">
+            {isTouchDevice ? (
+                <TouchIndicator touchX={0} />
+            ) : (
+                <MouseIcon active="left" />
+            )}
+            <ControlsRule />
+            <div className={cx(styles.groove, 'h-2 w-7 shrink-0')}>
+                <div className={cx(styles.grooveFill, 'h-full w-2/3')} />
+            </div>
+        </div>
+    );
+}
+
+function BlockActionsControls({
+    isTouchDevice,
+    progress,
+}: {
+    isTouchDevice: boolean;
+    progress: number;
+}) {
+    return (
+        <div className="flex items-center gap-1.5">
+            {isTouchDevice ? (
+                <TouchIndicator touchX={0} />
+            ) : (
+                <MouseIcon active="left" />
+            )}
+            <ControlsRule />
+            <div
+                className="grid shrink-0 grid-cols-2 gap-[3px]"
+                style={{
+                    opacity: 0.35 + progress * 0.65,
+                    transform: `scale(${0.85 + progress * 0.15})`,
+                }}
+            >
+                {blockActionTones.map((tone) => (
+                    <div
+                        key={tone}
+                        className={cx(
+                            gameToneClassName,
+                            styles.actionDot,
+                            'size-2.5',
+                        )}
+                        data-tone={tone}
+                    />
+                ))}
             </div>
         </div>
     );
@@ -61,24 +117,29 @@ function PickupDropControls({ isTouchDevice }: { isTouchDevice: boolean }) {
 
 function DoubleTapControls({ isTouchDevice }: { isTouchDevice: boolean }) {
     return (
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
             {isTouchDevice ? (
                 <div className="relative flex h-8 w-14 items-center justify-center">
-                    <div className="absolute left-4 flex size-4 items-center justify-center">
-                        <div className="absolute size-full rounded-full bg-muted-foreground/15" />
-                        <div className="size-2 rounded-full bg-muted-foreground/55" />
+                    <div className="absolute left-3.5 flex size-4 items-center justify-center">
+                        <div
+                            className={cx(styles.fingertip, 'size-3')}
+                            data-faded="true"
+                        />
                     </div>
-                    <div className="absolute right-4 flex size-5 items-center justify-center">
-                        <div className="absolute size-full animate-ping rounded-full bg-muted-foreground/20" />
-                        <div className="size-2.5 rounded-full bg-muted-foreground/65" />
+                    <div className="absolute right-3.5 flex size-5 items-center justify-center">
+                        <div
+                            className={cx(
+                                styles.fingertipRing,
+                                'absolute size-full motion-safe:animate-ping',
+                            )}
+                        />
+                        <div className={cx(styles.fingertip, 'size-3.5')} />
                     </div>
                 </div>
             ) : (
                 <>
-                    <MouseIcon />
-                    <span className="text-[10px] font-bold text-muted-foreground/70">
-                        x2
-                    </span>
+                    <MouseIcon active="left" />
+                    <span className={gameTagClassName}>x2</span>
                 </>
             )}
         </div>
@@ -107,15 +168,16 @@ export function ControlsVisualization({
             <p className="sr-only">
                 {getAccessibleDescription(deviceType, mode)}
             </p>
-            {/* Six help columns need about 800 px; below `lg` they wrap
-                into rows of three (no divider at a row's start) so the
-                popover never runs off a tablet. */}
+            {/* Six help columns need about 700 px; below `lg` they wrap
+                into rows of three (two on phones) so the popover never runs
+                off a tablet. */}
             <div
                 className={cx(
-                    'grid overflow-hidden',
+                    'grid gap-x-1.5 gap-y-3 overflow-hidden p-2',
                     gameCardClassName,
+                    styles.board,
                     showEditingControls
-                        ? 'grid-cols-2 sm:grid-cols-3 sm:max-lg:[&>*:nth-child(3n+1)]:border-l-0 lg:grid-cols-6'
+                        ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
                         : 'grid-cols-3',
                 )}
                 aria-hidden="true"
@@ -151,7 +213,6 @@ export function ControlsVisualization({
                             />
                         )
                     }
-                    withDivider
                 />
                 <VisualizationSection
                     title="Rotacija vrta"
@@ -165,7 +226,6 @@ export function ControlsVisualization({
                             showKeyHints={!isTouchDevice}
                         />
                     }
-                    withDivider
                 />
                 {showEditingControls ? (
                     <>
@@ -183,7 +243,6 @@ export function ControlsVisualization({
                                     isTouchDevice={isTouchDevice}
                                 />
                             }
-                            withDivider
                         />
                         <VisualizationSection
                             title="Okreni blok"
@@ -202,7 +261,6 @@ export function ControlsVisualization({
                                     isTouchDevice={isTouchDevice}
                                 />
                             }
-                            withDivider
                         />
                         <VisualizationSection
                             title={blockOptionsHelpCopy.optionsLabel}
@@ -213,28 +271,11 @@ export function ControlsVisualization({
                                 />
                             }
                             controls={
-                                <div className="flex items-center gap-2">
-                                    {isTouchDevice ? (
-                                        <TouchIndicator touchX={0} />
-                                    ) : (
-                                        <MouseIcon />
-                                    )}
-                                    <div className="h-5 w-px bg-border" />
-                                    <div
-                                        className="grid grid-cols-2 gap-0.5"
-                                        style={{
-                                            opacity:
-                                                0.35 + optionsProgress * 0.65,
-                                        }}
-                                    >
-                                        <div className="size-2 rounded-[2px] bg-muted-foreground/55" />
-                                        <div className="size-2 rounded-[2px] bg-muted-foreground/55" />
-                                        <div className="size-2 rounded-[2px] bg-muted-foreground/55" />
-                                        <div className="size-2 rounded-[2px] bg-muted-foreground/55" />
-                                    </div>
-                                </div>
+                                <BlockActionsControls
+                                    isTouchDevice={isTouchDevice}
+                                    progress={optionsProgress}
+                                />
                             }
-                            withDivider
                         />
                     </>
                 ) : null}
