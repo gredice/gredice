@@ -1,7 +1,9 @@
-import { Color, ShaderChunk } from 'three';
+import { Color } from 'three';
 import { gameShadeVeil, gameSurfaceGradient } from './gameArtStyle';
-
-const marker = '// gredice:surface-gradient';
+import {
+    getLitSurfacePatchMarker,
+    installLitSurfacePatch,
+} from './litSurfaceShaderChunks';
 
 function glslFloat(value: number) {
     return value.toFixed(4);
@@ -32,9 +34,7 @@ export function buildSurfaceGradientShaderChunk() {
         upFacingEnd,
         upFacingStart,
     } = gameSurfaceGradient;
-    return `
-${marker}
-#if defined( STANDARD ) && !defined( GREDICE_NO_SURFACE_GRADIENT )
+    return `${getLitSurfacePatchMarker('surface-gradient')}#if defined( STANDARD ) && !defined( GREDICE_NO_SURFACE_GRADIENT )
 {
     vec3 surfaceGradientWorld = transpose( mat3( viewMatrix ) ) *
         ( -vViewPosition - viewMatrix[ 3 ].xyz );
@@ -172,10 +172,14 @@ export function buildShadeVeilShaderChunk() {
  * cloud shadows. A material can opt out with the
  * `GREDICE_NO_SURFACE_GRADIENT` define.
  *
- * It edits a shared three.js shader chunk, so it must run before the first
- * material compiles. Calling it again does nothing.
+ * It always runs before the sky rim, whichever is installed first
+ * (`litSurfaceShaderChunks.ts`). It edits a shared three.js shader chunk, so
+ * it must run before the first material compiles. Calling it again does
+ * nothing.
  */
 export function installSurfaceGradientShaderChunk() {
-    if (ShaderChunk.lights_fragment_end.includes(marker)) return;
-    ShaderChunk.lights_fragment_end = `${ShaderChunk.lights_fragment_end}${buildSurfaceGradientShaderChunk()}`;
+    installLitSurfacePatch(
+        'surface-gradient',
+        buildSurfaceGradientShaderChunk(),
+    );
 }

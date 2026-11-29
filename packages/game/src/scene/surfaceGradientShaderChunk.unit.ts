@@ -31,7 +31,7 @@ test('installs the surface gradient once, after the light is gathered', () => {
     }
 });
 
-test('composes with the sky rim in either install order', () => {
+test('runs before the sky rim even when the sky rim is installed first', () => {
     const original = ShaderChunk.lights_fragment_end;
     try {
         installSkyRimShaderChunk();
@@ -39,6 +39,10 @@ test('composes with the sky rim in either install order', () => {
         const installed = ShaderChunk.lights_fragment_end;
         assert.equal(installed.split('gredice:sky-rim').length, 2);
         assert.equal(installed.split('gredice:surface-gradient').length, 2);
+        assert.ok(
+            installed.indexOf('gredice:surface-gradient') <
+                installed.indexOf('gredice:sky-rim'),
+        );
     } finally {
         ShaderChunk.lights_fragment_end = original;
     }
