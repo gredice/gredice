@@ -39,8 +39,12 @@ out of its tail with a confetti burst at the block while the medallions bounce
 in one after another; the carry hint and the Expand knob pop in the same way,
 and the Expand bar rises with a small bounce (never scaled, so its measured
 lift and 44 px buttons hold while it enters). Confirming buttons are candy buttons, green to go ahead and red
-to delete. Pops overshoot by at most 8% and settle within 450 ms; under
-reduced motion nothing moves and the burst is not drawn.
+to delete. While a block is carried, the item picker becomes a drop zone in
+the same style: green with the compost crate (Recikliranje), or red with the
+bin in sandbox gardens (Obriši). It is dashed until the block is over it, then
+turns solid and glows, and its medallion tips forward. Pops overshoot by at
+most 8% and settle within 450 ms; under reduced motion nothing moves and the
+burst is not drawn.
 
 ## Proširi
 

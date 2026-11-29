@@ -529,6 +529,11 @@ test('item picker reveals a recycle drop target during pickup', async ({
         'false',
     );
     await expect(page.getByText('Recikliranje')).toBeVisible();
+    await expect(picker).toHaveAttribute('data-tone', 'grass');
+    await expect(picker).toHaveCSS('border-top-style', 'dashed');
+    await expect(
+        picker.locator('[data-block-options-medallion="recycle"]'),
+    ).toBeVisible();
 });
 
 test('sandbox item picker reveals a delete drop target during pickup', async ({
@@ -541,6 +546,10 @@ test('sandbox item picker reveals a delete drop target during pickup', async ({
     const picker = page.locator('[data-items-hud]');
     await expect(picker).toHaveAttribute('data-items-hud-drop-target', 'true');
     await expect(page.getByText('Obriši')).toBeVisible();
+    await expect(picker).toHaveAttribute('data-tone', 'ripe');
+    await expect(
+        picker.locator('[data-block-options-medallion="delete"]'),
+    ).toBeVisible();
     await expect(
         page.locator('[data-sandbox-block-trash-drop-target="true"]'),
     ).toHaveCount(0);
@@ -559,7 +568,7 @@ test('item picker highlights while the picked block is over the drop target', as
         'data-items-hud-drop-target-active',
         'true',
     );
-    await expect(picker).toHaveClass(/border-red-500/u);
+    await expect(picker).toHaveCSS('border-top-style', 'solid');
 });
 
 test('pots and mulch are listed under the decoration picker', async ({

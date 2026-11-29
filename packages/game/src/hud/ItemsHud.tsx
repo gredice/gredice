@@ -31,7 +31,7 @@ import { BlockImage, getBlockImageUrl } from '@gredice/ui/BlockImage';
 import { Button } from '@gredice/ui/Button';
 import { Divider } from '@gredice/ui/Divider';
 import { IconButton } from '@gredice/ui/IconButton';
-import { Delete, Info, Left, Navigate, Up } from '@gredice/ui/icons';
+import { Info, Left, Navigate, Up } from '@gredice/ui/icons';
 import { Link } from '@gredice/ui/Link';
 import { Popper } from '@gredice/ui/Popper';
 import { Row } from '@gredice/ui/Row';
@@ -50,6 +50,12 @@ import {
     useRef,
     useState,
 } from 'react';
+import {
+    BlockOptionsMedallion,
+    blockOptionsDropBadgeClassName,
+    blockOptionsDropZoneClassName,
+} from '../blockOptions/BlockOptionsArt';
+import { getBlockOptionsArtTone } from '../blockOptions/blockOptionsArtwork';
 import { isUserPlaceableEntityName } from '../entities/ladybugs/environmentAnimalPolicy';
 import { arrowSignNames } from '../entities/signageConfig';
 import { useBlockData } from '../hooks/useBlockData';
@@ -1656,6 +1662,9 @@ export function ItemsHud() {
     );
     const dropTargetVisible = Boolean(pickupBlock);
     const dropTargetLabel = isSandbox ? 'Obriši' : 'Recikliranje';
+    // Sandbox gardens delete with no refund: the red bin, not the crate.
+    const dropTargetArt = isSandbox ? 'delete' : 'recycle';
+    const dropTargetTone = getBlockOptionsArtTone(dropTargetArt);
 
     useEffect(
         () => scheduleHudImagePreload(initialImagePreloads),
@@ -1672,6 +1681,7 @@ export function ItemsHud() {
                       [itemsHudDropTargetActiveAttribute]: dropTargetActive
                           ? 'true'
                           : 'false',
+                      'data-tone': dropTargetTone,
                   }
                 : {})}
             open
@@ -1679,22 +1689,25 @@ export function ItemsHud() {
             className={cx(
                 'pointer-events-auto static relative mx-auto mb-1 w-fit max-w-[calc(100vw-1rem)] overflow-x-auto rounded-xl border-0 bg-background/95 shadow-xl shadow-foreground/10 backdrop-blur-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4 motion-safe:duration-300 motion-safe:ease-out md:px-1',
                 dropTargetVisible &&
-                    'border-2 border-dashed border-red-300 bg-red-50/95 shadow-red-950/15',
-                dropTargetActive &&
-                    'scale-[1.02] border-red-500 bg-red-100/95 shadow-red-950/25 ring-4 ring-red-500/20',
+                    blockOptionsDropZoneClassName(dropTargetActive),
             )}
             animateHeight
         >
             {dropTargetVisible && (
                 <div
                     aria-hidden="true"
-                    className={cx(
-                        'pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-xl bg-red-600/10 px-3 text-red-700 transition duration-150 ease-out',
-                        dropTargetActive && 'bg-red-600/85 text-white',
-                    )}
+                    className="pointer-events-none absolute inset-0 z-10 grid place-items-center px-3"
                 >
-                    <div className="flex items-center gap-2 rounded-full bg-background/90 px-3 py-1.5 text-sm font-semibold text-red-700 shadow-sm">
-                        <Delete className="size-4" strokeWidth={2.4} />
+                    <div
+                        className={blockOptionsDropBadgeClassName}
+                        data-active={dropTargetActive ? 'true' : 'false'}
+                        data-tone={dropTargetTone}
+                    >
+                        <BlockOptionsMedallion
+                            art={dropTargetArt}
+                            pop
+                            size="sm"
+                        />
                         <span>{dropTargetLabel}</span>
                     </div>
                 </div>

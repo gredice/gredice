@@ -84,6 +84,53 @@
     user-select: none;
 }
 
+/*
+ * The item picker while a block is carried: a drop zone tinted in the tone
+ * of its artwork, dashed until the block is over it, then solid and glowing.
+ */
+.dropZone {
+    border: 2px dashed var(--tone-rim);
+    border-bottom-width: 4px;
+    background-color: color-mix(in srgb, var(--tone-tint) 94%, transparent);
+    box-shadow: 0 8px 20px rgb(15 23 42 / 0.16);
+}
+
+.dropZoneActive {
+    border-style: solid;
+    background-color: color-mix(in srgb, var(--tone) 34%, var(--tone-tint));
+    box-shadow:
+        0 0 0 4px color-mix(in srgb, var(--tone) 30%, transparent),
+        0 10px 24px rgb(15 23 42 / 0.22);
+    scale: 1.03;
+}
+
+/* The candy label in the middle of the drop zone. */
+.dropBadge {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    border: 2px solid var(--tone-rim);
+    border-bottom-width: 4px;
+    border-radius: 9999px;
+    padding: 0.125rem 0.875rem 0.125rem 0.125rem;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-size: 0.875rem;
+    font-weight: 800;
+    line-height: 1.25rem;
+    box-shadow: 0 3px 8px rgb(15 23 42 / 0.16);
+}
+
+.dropBadge[data-active="true"] {
+    background-color: var(--tone-face);
+    color: var(--tone-ink);
+}
+
+.dropBadge[data-active="true"] .medallion {
+    transform: scale(1.08) rotate(-8deg);
+}
+
 /* A pop-up tile: the medallion bounces up on hover and presses down. */
 .tile[aria-disabled="true"] .medallion {
     filter: grayscale(0.9);
@@ -269,11 +316,27 @@
     .barPop {
         animation: bar-pop 360ms ease-out both;
     }
+
+    /* Overshoots by about 10 % of the change, like the pops. */
+    .dropZone,
+    .dropBadge {
+        transition:
+            background-color 150ms ease-out,
+            border-color 150ms ease-out,
+            box-shadow 150ms ease-out,
+            color 150ms ease-out,
+            scale 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .dropBadge .medallion {
+        transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
     .medallion,
-    .candy {
+    .candy,
+    .dropZone {
         transition: none;
     }
 }

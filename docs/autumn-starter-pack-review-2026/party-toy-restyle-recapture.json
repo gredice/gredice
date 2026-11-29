@@ -908,6 +908,12 @@
         "currentSha256": "1fb1f1c39318aa3bae34b7e16efb57cfdbcd4ff6a5c1b77aa12904c72f63c1b7"
       },
       {
+        "path": "packages/game/src/hud/ItemsHud.tsx",
+        "previousSha256": "5dfe2573176a496a57bd554d68057545d5426a3247de1125145b6ab85ec121b1",
+        "currentSha256": "d0a16a0a8376c6007087f800255907ebc8a8200f7015d73a6f0fb8ec119ac75b",
+        "note": "Pin refresh only, after the capture: the item picker's drop zone uses the block options artwork. The item picker is not drawn in the arrangement captures, so no image changed."
+      },
+      {
         "path": "packages/game/src/rain/RainWetOverlay.tsx",
         "previousSha256": "5936bd2ac52183b4cb2a0c6ac7b494beddfc30add8ed1dabc2c606179e81cd5a",
         "currentSha256": "9a667f2b96d5f0aa38c459c4cda5b3b2dce4150d7d658370dc29b997a4a05b91"

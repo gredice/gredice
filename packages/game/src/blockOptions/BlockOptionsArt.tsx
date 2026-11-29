@@ -22,6 +22,25 @@ export function blockOptionsCandyClassName(className?: string) {
 /** A sunflower price chip. */
 export const blockOptionsChipClassName = styles.chip;
 
+/**
+ * The item picker as a drop zone while a block is carried, tinted in the
+ * tone of its artwork: dashed, then solid and glowing while `active` (the
+ * block is over it). Pass `data-tone` with that tone on the element.
+ */
+export function blockOptionsDropZoneClassName(active: boolean) {
+    return cx(styles.toned, styles.dropZone, active && styles.dropZoneActive);
+}
+
+/**
+ * The candy label in the middle of the drop zone, holding its medallion.
+ * Pass `data-tone`, and `data-active="true"` while the block is over the
+ * drop zone: the label fills with the tone and the medallion tips forward.
+ */
+export const blockOptionsDropBadgeClassName = cx(
+    styles.toned,
+    styles.dropBadge,
+);
+
 const medallionSizes = {
     sm: { box: 'size-9', image: 'size-8', pixels: 32 },
     md: { box: 'size-11', image: 'size-10', pixels: 40 },
