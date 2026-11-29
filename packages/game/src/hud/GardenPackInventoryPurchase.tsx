@@ -1,7 +1,11 @@
 import type { BlockData } from '@gredice/client';
 import { BlockImage } from '@gredice/ui/BlockImage';
-import { Button } from '@gredice/ui/Button';
+import { cx } from '@gredice/ui/utils';
 import { useState } from 'react';
+import {
+    GameCandyButton,
+    gameSocketClassName,
+} from '../shared-ui/game-pieces/GamePieces';
 import { GardenPackLayoutInventoryAction } from './GardenPackLayoutInventoryAction';
 import {
     type GardenPackInventoryPlacement,
@@ -32,16 +36,16 @@ export function GardenPackInventoryPurchase({
     const name = pack.name.hr ?? Object.values(pack.name)[0] ?? 'Moj paket';
     return (
         <details
-            className="border-b pb-3 min-w-0"
+            className="min-w-0 rounded-2xl border-2 border-tertiary/50 bg-tertiary/10 px-3 pb-3"
             data-owned-pack={pack.purchaseId}
         >
-            <summary className="cursor-pointer rounded py-2 focus-visible:outline-2 focus-visible:outline-offset-2">
-                <span className="font-semibold break-words">{name}</span>
+            <summary className="cursor-pointer rounded-xl py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2">
+                <span className="font-extrabold break-words">{name}</span>
                 {' · '}
                 <span>
                     {pack.remainingQuantity}/{pack.totalQuantity} preostalo
                 </span>
-                <span className="block text-sm text-muted-foreground">
+                <span className="block text-sm font-semibold text-muted-foreground">
                     {getOwnedPackStateLabel(pack)} · Preuzeto{' '}
                     {new Date(pack.purchasedAt).toLocaleDateString('hr-HR')}
                 </span>
@@ -68,18 +72,23 @@ export function GardenPackInventoryPurchase({
                             data-pack-line={line.lineId}
                         >
                             {block && !line.variant && (
-                                <BlockImage
-                                    blockName={line.modelName}
-                                    alt=""
-                                    width={48}
-                                    height={48}
-                                    className="size-12 shrink-0 object-contain"
-                                />
+                                <span
+                                    className={cx(
+                                        gameSocketClassName,
+                                        'size-14 shrink-0',
+                                    )}
+                                >
+                                    <BlockImage
+                                        blockName={line.modelName}
+                                        alt=""
+                                        width={48}
+                                        height={48}
+                                        className="size-12 object-contain"
+                                    />
+                                </span>
                             )}
                             <div className="min-w-0 flex-1 space-y-1">
-                                <p className="font-medium break-words">
-                                    {label}
-                                </p>
+                                <p className="font-bold break-words">{label}</p>
                                 {variant && (
                                     <p className="text-sm break-words">
                                         Izgled: {variant}
@@ -108,8 +117,8 @@ export function GardenPackInventoryPurchase({
                                                 Postavljanje još nije dostupno.
                                             </p>
                                         )}
-                                        <Button
-                                            size="sm"
+                                        <GameCandyButton
+                                            tone="grass"
                                             aria-label={`Postavi ${label} iz kupnje ${pack.purchaseId}`}
                                             disabled={
                                                 !block ||
@@ -141,7 +150,7 @@ export function GardenPackInventoryPurchase({
                                             {placing || placement?.isPending
                                                 ? 'Postavljanje…'
                                                 : 'Postavi 1 iz paketa'}
-                                        </Button>
+                                        </GameCandyButton>
                                     </>
                                 )}
                             </div>

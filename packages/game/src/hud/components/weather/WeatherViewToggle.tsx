@@ -1,10 +1,27 @@
 'use client';
 
-import { Button } from '@gredice/ui/Button';
-import { ButtonGroup, buttonGroupItemClassName } from '@gredice/ui/ButtonGroup';
 import { Graph, Sun } from '@gredice/ui/icons';
+import { cx } from '@gredice/ui/utils';
+import type { ReactNode } from 'react';
+import { gameChipTabClassName } from '../../../shared-ui/game-pieces/GamePieces';
 
 export type WeatherPopoverView = 'weather' | 'graph';
+
+/** A set of filter chips with a hidden legend naming the choice. */
+export function WeatherChipGroup({
+    children,
+    legend,
+}: {
+    children: ReactNode;
+    legend: string;
+}) {
+    return (
+        <fieldset className="m-0 flex min-w-0 shrink-0 items-center gap-1 border-0 p-0">
+            <legend className="sr-only">{legend}</legend>
+            {children}
+        </fieldset>
+    );
+}
 
 export function WeatherViewToggle({
     value,
@@ -14,35 +31,27 @@ export function WeatherViewToggle({
     onValueChange: (value: WeatherPopoverView) => void;
 }) {
     return (
-        <ButtonGroup legend="Prikaz vremena" size="xs">
-            <Button
+        <WeatherChipGroup legend="Prikaz vremena">
+            <button
                 type="button"
-                variant={value === 'weather' ? 'soft' : 'plain'}
                 aria-label="Vrijeme"
                 aria-pressed={value === 'weather'}
                 title="Vrijeme"
-                className={buttonGroupItemClassName({
-                    iconOnly: true,
-                    size: 'xs',
-                })}
+                className={cx(gameChipTabClassName, 'justify-center')}
                 onClick={() => onValueChange('weather')}
             >
-                <Sun className="size-3.5" />
-            </Button>
-            <Button
+                <Sun className="size-4" />
+            </button>
+            <button
                 type="button"
-                variant={value === 'graph' ? 'soft' : 'plain'}
                 aria-label="Graf"
                 aria-pressed={value === 'graph'}
                 title="Graf"
-                className={buttonGroupItemClassName({
-                    iconOnly: true,
-                    size: 'xs',
-                })}
+                className={cx(gameChipTabClassName, 'justify-center')}
                 onClick={() => onValueChange('graph')}
             >
-                <Graph className="size-3.5" />
-            </Button>
-        </ButtonGroup>
+                <Graph className="size-4" />
+            </button>
+        </WeatherChipGroup>
     );
 }

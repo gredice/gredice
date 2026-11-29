@@ -1,11 +1,11 @@
-import { IconButton } from '@gredice/ui/IconButton';
-import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useMemo } from 'react';
 import { useGameAnalytics } from '../analytics/GameAnalyticsContext';
 import { useOutletOffers } from '../hooks/useOutletOffers';
-import { HudCard } from './components/HudCard';
+import { GameBadge, GameMedallion } from '../shared-ui/game-pieces/GamePieces';
 import { HudListItemPresence } from './components/HudListItemPresence';
+import railStyles from './HudRail.module.css';
 
 const outletIconSrc = '/assets/hud/outlet-seedling-price-tag.webp';
 
@@ -29,53 +29,46 @@ export function OutletHud({
 
     const visible = enabled && !isPending && Boolean(offers?.length);
 
+    // The Outlet opens its own route, so this medallion is a link rather
+    // than a `GameMedallionButton`.
     return (
         <HudListItemPresence className={className} visible={visible}>
-            <HudCard
-                open
-                position="floating"
-                className="static size-12 p-0.5"
+            <Link
+                aria-label="Outlet sadnica"
+                className={railStyles.medallionLink}
                 data-outlet-hud-shell="true"
+                draggable={false}
+                href="/outlet"
+                title="Outlet sadnica"
+                onClick={() =>
+                    track('game_outlet_garden_entry_clicked', {
+                        outlet_offer_count: offers?.length ?? 0,
+                    })
+                }
             >
-                <IconButton
-                    aria-label="Outlet sadnica"
-                    title="Outlet sadnica"
-                    variant="plain"
-                    className="relative size-10 overflow-visible rounded-full"
-                    href="/outlet"
-                    onClick={() =>
-                        track('game_outlet_garden_entry_clicked', {
-                            outlet_offer_count: offers?.length ?? 0,
-                        })
-                    }
-                >
+                <GameMedallion className="md:size-14" size="md" tone="carrot">
                     <Image
                         alt=""
                         aria-hidden="true"
-                        className="pointer-events-none absolute left-1/2 top-0 h-auto w-12 max-w-none -translate-x-1/2 -translate-y-2.5 object-contain drop-shadow-[0_2px_3px_rgb(15_23_42_/_0.35)]"
                         data-outlet-trigger-icon="true"
+                        draggable={false}
                         height={44}
                         loading="eager"
                         src={outletIconSrc}
                         unoptimized
                         width={48}
                     />
-                    {availableItemsCount > 0 ? (
-                        <div
-                            aria-hidden="true"
-                            className={cx(
-                                'pointer-events-none absolute -top-4 -right-4 z-20 flex size-6 items-center justify-center rounded-full border border-tertiary-foreground/30 bg-tertiary px-1.5 text-sm font-semibold leading-none text-tertiary-foreground shadow-md',
-                                availableItemsCount > 99 && 'text-[10px]',
-                            )}
-                            data-outlet-availability-badge
-                        >
+                </GameMedallion>
+                {availableItemsCount > 0 ? (
+                    <GameBadge>
+                        <span data-outlet-availability-badge>
                             {availableItemsCount > 99
                                 ? '99+'
                                 : availableItemsCount}
-                        </div>
-                    ) : null}
-                </IconButton>
-            </HudCard>
+                        </span>
+                    </GameBadge>
+                ) : null}
+            </Link>
         </HudListItemPresence>
     );
 }

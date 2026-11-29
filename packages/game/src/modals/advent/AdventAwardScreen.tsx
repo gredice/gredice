@@ -2,15 +2,21 @@
 
 import { BlockImage } from '@gredice/ui/BlockImage';
 import { Button } from '@gredice/ui/Button';
+import { GameSunflowerIcon } from '@gredice/ui/GameIcons';
 import { Navigate } from '@gredice/ui/icons';
 import { PlantOrSortImage } from '@gredice/ui/plants';
 import { Stack } from '@gredice/ui/Stack';
 import { sunflowerMascotArtwork } from '@gredice/ui/SunflowerVisuals';
 import { Typography } from '@gredice/ui/Typography';
+import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
 import Confetti from 'react-confetti-boom';
 import { usePlantSort } from '../../hooks/usePlantSorts';
 import { SantaCapIcon } from '../../icons/SantaCap';
+import {
+    gameCandyClassName,
+    gameChipClassName,
+} from '../../shared-ui/game-pieces/GamePieces';
 
 type AdventAward = {
     kind: 'sunflowers' | 'plant' | 'decoration' | 'tree-decoration' | 'gift';
@@ -104,8 +110,12 @@ export function AdventAwardScreen({
             {award.kind === 'sunflowers' && award.amount && (
                 <Typography
                     level="h1"
-                    className="text-5xl font-bold text-yellow-500"
+                    className={cx(
+                        gameChipClassName,
+                        'inline-flex items-center gap-2 py-1 pr-6 pl-2 text-4xl',
+                    )}
                 >
+                    <GameSunflowerIcon aria-hidden className="size-11" />
                     {award.amount}
                 </Typography>
             )}
@@ -113,7 +123,7 @@ export function AdventAwardScreen({
             {/* Description */}
             <Stack spacing={2}>
                 {award.kind !== 'sunflowers' && (
-                    <Typography level="h4" className="font-bold">
+                    <Typography level="h4" className="font-extrabold">
                         {description.title}
                     </Typography>
                 )}
@@ -124,9 +134,10 @@ export function AdventAwardScreen({
 
             {/* Continue button */}
             <Button
-                variant="solid"
+                variant="plain"
                 size="lg"
-                className="bg-[#8B0000] hover:bg-[#6B0000] text-white"
+                className={gameCandyClassName('min-h-12 px-6')}
+                data-tone="grass"
                 onClick={onContinue}
                 endDecorator={<Navigate className="size-5 shrink-0" />}
             >

@@ -19,11 +19,10 @@ import { Link } from '@gredice/ui/Link';
 import { PlantOrSortImage } from '@gredice/ui/plants';
 import { Row } from '@gredice/ui/Row';
 import { ScrollArea } from '@gredice/ui/ScrollArea';
-import { SegmentedCircularProgress } from '@gredice/ui/SegmentedCircularProgress';
 import { Stack } from '@gredice/ui/Stack';
 import { Tabs, TabsContent } from '@gredice/ui/Tabs';
 import { Typography } from '@gredice/ui/Typography';
-import { type ReactElement, useEffect, useState } from 'react';
+import { type ReactElement, type ReactNode, useEffect, useState } from 'react';
 import { useGameAnalytics } from '../../analytics/GameAnalyticsContext';
 import { useCurrentGarden } from '../../hooks/useCurrentGarden';
 import { usePlantSort } from '../../hooks/usePlantSorts';
@@ -46,10 +45,21 @@ import {
     isGreenhouseSeedlingField,
     useGreenhouseSeedlingProgressData,
 } from './greenhouseSeedlings';
+import { plantLifecycleMilestones } from './plantLifecycleMilestones';
 import { RaisedBedAdvancedSowingPlantingDetails } from './RaisedBedAdvancedSowingPlantingDetails';
 import { RaisedBedDetailsTabsList } from './RaisedBedDetailsTabsList';
 import { RaisedBedFieldIconStack } from './RaisedBedFieldIconStack';
-import { RaisedBedFieldItemButton } from './RaisedBedFieldItemButton';
+import {
+    RaisedBedFieldGrowthBar,
+    RaisedBedFieldItemButton,
+    RaisedBedFieldReadyPill,
+    raisedBedFieldArtClassName,
+    raisedBedFieldBadgeArtClassName,
+    raisedBedFieldBadgeAvatarClassName,
+    raisedBedFieldBadgeClassName,
+    raisedBedFieldBadgeGlyphClassName,
+    raisedBedFieldCreamBadgeClassName,
+} from './RaisedBedFieldItemButton';
 import {
     RaisedBedFieldLifecycleTab,
     useRaisedBedFieldLifecycleData,
@@ -64,6 +74,7 @@ import {
     RaisedBedPlantTabsList,
 } from './RaisedBedPlantTabsList';
 import { RecommendationsCard } from './RecommendationsCard';
+import { raisedBedFieldGrowthProgress } from './raisedBedFieldGrowth';
 import {
     parseScheduledSowingDateValue,
     ScheduledSowingDateBadge,
@@ -71,6 +82,13 @@ import {
 import { SelectedPlantingDiary } from './SelectedPlantingDiary';
 import { SelectedPlantingOperations } from './SelectedPlantingOperations';
 import { selectedPlantingField } from './selectedPlantingField';
+
+type RaisedBedFieldBadge = {
+    /** Names the badge for styling and tests. */
+    kind: 'greenhouse' | 'harvested' | 'historical' | 'ready';
+    icon: ReactNode;
+    tone: 'cream' | 'grass' | 'sunflower';
+};
 
 export function RaisedBedFieldItemPlanted({
     raisedBedId,
@@ -199,48 +217,56 @@ export function RaisedBedFieldItemPlanted({
         }
 
         return (
-            <RaisedBedFieldItemButton positionIndex={positionIndex}>
-                <Warning className="size-10" />
+            <RaisedBedFieldItemButton
+                appearance="planted"
+                positionIndex={positionIndex}
+            >
+                <Warning className="size-8" />
             </RaisedBedFieldItemButton>
         );
     }
 
-    const segments =
-        field.toBeRemoved || field.plantDeadDate
+    // The growth bar fills through the stages the field's progress ring
+    // drew: germination, growth and harvest (germination and seedling for a
+    // greenhouse seedling), each weighted by its share of the lifecycle.
+    const isGrowthStopped = Boolean(field.toBeRemoved || field.plantDeadDate);
+    const growthProgress = raisedBedFieldGrowthProgress(
+        isGreenhouseSeedling
             ? [
                   {
-                      value: 100,
-                      percentage: 100,
-                      color: 'stroke-red-500',
-                      trackColor: 'stroke-red-50 dark:stroke-red-50/80',
+                      percentage:
+                          greenhouseSeedlingLifecycleData.germinationPercentage,
+                      value: greenhouseSeedlingLifecycleData.germinationValue,
+                  },
+                  {
+                      percentage:
+                          greenhouseSeedlingLifecycleData.seedlingPercentage,
+                      value: greenhouseSeedlingLifecycleData.seedlingValue,
                   },
               ]
             : [
                   {
-                      value: germinationValue,
                       percentage: germinationPercentage,
-                      color: 'stroke-yellow-500',
-                      trackColor: 'stroke-yellow-50 dark:stroke-yellow-50/80',
-                      pulse: !field.plantGrowthDate,
-                      borderColor: 'stroke-yellow-500',
+                      value: germinationValue,
                   },
-                  {
-                      value: growthValue,
-                      percentage: growthPercentage,
-                      color: 'stroke-green-500',
-                      trackColor: 'stroke-green-50 dark:stroke-green-50/80',
-                      pulse: !field.plantReadyDate,
-                      borderColor: 'stroke-green-500',
-                  },
-                  {
-                      value: harvestValue,
-                      percentage: harvestPercentage,
-                      color: 'stroke-blue-500',
-                      trackColor: 'stroke-blue-50 dark:stroke-blue-50/80',
-                      pulse: Boolean(harvestValue) && harvestValue < 100,
-                      borderColor: 'stroke-blue-500',
-                  },
-              ];
+                  { percentage: growthPercentage, value: growthValue },
+                  { percentage: harvestPercentage, value: harvestValue },
+              ],
+    );
+    const growthStoppedLabel = field.plantDeadDate
+        ? 'Biljka je uginula'
+        : field.toBeRemoved
+          ? 'Biljka čeka uklanjanje'
+          : undefined;
+    const isReadyToHarvest =
+        !isHistorical &&
+        !isGreenhouseSeedling &&
+        !isGrowthStopped &&
+        Boolean(harvestValue) &&
+        !isHarvested;
+    const showGrowthBar =
+        !isReadyToHarvest &&
+        (isGrowthStopped || plantLifecycleMilestones(field).sowed);
 
     const plantDetailsUrl = KnownPages.GredicePlantSort(
         plantSort.information.plant.information?.name ??
@@ -264,25 +290,31 @@ export function RaisedBedFieldItemPlanted({
         }
         onOpenChange?.(true);
     };
-    const fieldBadge = isHistorical
+    const fieldBadge: RaisedBedFieldBadge | null = isHistorical
         ? {
-              className: 'bg-muted',
-              icon: <History className="size-4 text-muted-foreground" />,
+              kind: 'historical',
+              icon: <History className={raisedBedFieldBadgeArtClassName} />,
+              tone: 'cream',
           }
         : isGreenhouseSeedling
           ? {
-                className: 'bg-emerald-600',
-                icon: <Home className="size-4 text-white" />,
+                kind: 'greenhouse',
+                icon: <Home className={raisedBedFieldBadgeGlyphClassName} />,
+                tone: 'grass',
             }
           : harvestValue && !isHarvested
             ? {
-                  className: 'bg-blue-600',
-                  icon: <Sprout className="size-4 text-white" />,
+                  kind: 'ready',
+                  icon: <Sprout className={raisedBedFieldBadgeArtClassName} />,
+                  tone: 'sunflower',
               }
             : isHarvested
               ? {
-                    className: 'bg-green-600',
-                    icon: <Check className="size-4 text-white" />,
+                    kind: 'harvested',
+                    icon: (
+                        <Check className={raisedBedFieldBadgeGlyphClassName} />
+                    ),
+                    tone: 'grass',
                 }
               : null;
     const scheduledSowingDate = parseScheduledSowingDateValue(
@@ -353,7 +385,7 @@ export function RaisedBedFieldItemPlanted({
     const avatarTrigger = (
         <button
             type="button"
-            className="inline-flex size-8 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-white p-0.5 hover:bg-gray-100 shadow-lg ring-1 ring-black/10 transition-transform hover:scale-105 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-lime-700"
+            className={raisedBedFieldCreamBadgeClassName}
             title={`Povijest biljke: ${plantSort.information.name}`}
             aria-label={`Povijest biljke ${plantSort.information.name}`}
             onPointerDown={(event) => event.stopPropagation()}
@@ -364,32 +396,13 @@ export function RaisedBedFieldItemPlanted({
                 plantSort={plantSort}
                 width={26}
                 height={26}
-                className="size-full rounded-full object-cover"
+                className={raisedBedFieldBadgeAvatarClassName}
             />
         </button>
     );
-    const greenhouseSeedlingSegments = [
-        {
-            value: greenhouseSeedlingLifecycleData.germinationValue,
-            percentage: greenhouseSeedlingLifecycleData.germinationPercentage,
-            color: 'stroke-yellow-500',
-            trackColor: 'stroke-yellow-50 dark:stroke-yellow-50/80',
-            pulse: !field.plantGrowthDate,
-            borderColor: 'stroke-yellow-500',
-        },
-        {
-            value: greenhouseSeedlingLifecycleData.seedlingValue,
-            percentage: greenhouseSeedlingLifecycleData.seedlingPercentage,
-            color: 'stroke-emerald-500',
-            trackColor: 'stroke-emerald-50 dark:stroke-emerald-50/80',
-            pulse:
-                Boolean(field.plantGrowthDate) &&
-                greenhouseSeedlingLifecycleData.seedlingValue < 100,
-            borderColor: 'stroke-emerald-500',
-        },
-    ];
     const fieldTrigger = (
         <RaisedBedFieldItemButton
+            appearance={isReadyToHarvest ? 'ready' : 'planted'}
             positionIndex={positionIndex}
             disabled={interactionDisabled}
             className={
@@ -412,27 +425,26 @@ export function RaisedBedFieldItemPlanted({
                 selectedPlanting ? `advanced:${selectedPlanting.id}` : undefined
             }
         >
-            <SegmentedCircularProgress
-                size={70}
-                strokeWidth={4}
-                segments={
-                    isGreenhouseSeedling ? greenhouseSeedlingSegments : segments
-                }
-            >
-                {isGreenhouseSeedling ? (
-                    <GreenhouseSeedlingPlantVisual
-                        plantSort={plantSort}
-                        imageSize={52}
-                    />
-                ) : (
-                    <PlantOrSortImage
-                        plantSort={plantSort}
-                        className="absolute top-1/2 start-1/2 transform -translate-y-1/2 -translate-x-1/2"
-                        width={52}
-                        height={52}
-                    />
-                )}
-            </SegmentedCircularProgress>
+            {isGreenhouseSeedling ? (
+                <GreenhouseSeedlingPlantVisual
+                    plantSort={plantSort}
+                    imageSize={44}
+                />
+            ) : (
+                <PlantOrSortImage
+                    plantSort={plantSort}
+                    className={raisedBedFieldArtClassName}
+                    width={52}
+                    height={52}
+                />
+            )}
+            {isReadyToHarvest ? <RaisedBedFieldReadyPill /> : null}
+            {showGrowthBar && !shouldShowScheduledSowingDate ? (
+                <RaisedBedFieldGrowthBar
+                    progress={growthProgress}
+                    stoppedLabel={growthStoppedLabel}
+                />
+            ) : null}
             {shouldShowScheduledSowingDate && scheduledSowingDate && (
                 <ScheduledSowingDateBadge date={scheduledSowingDate} />
             )}
@@ -447,14 +459,16 @@ export function RaisedBedFieldItemPlanted({
                     trigger={
                         <button
                             type="button"
-                            className="inline-flex size-8 items-center justify-center rounded-full border-2 border-white bg-white p-0 shadow-lg ring-1 ring-black/10 transition-transform hover:scale-105 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-lime-700"
+                            className={raisedBedFieldCreamBadgeClassName}
                             title={`Povijest biljaka (${plantHistory.length})`}
                             aria-label={`Prikaži povijest biljaka za polje ${positionIndex + 1}`}
                             onPointerDown={(event) => event.stopPropagation()}
                             onClick={(event) => event.stopPropagation()}
                             onKeyDown={(event) => event.stopPropagation()}
                         >
-                            <MoreHorizontal className="size-5" />
+                            <MoreHorizontal
+                                className={raisedBedFieldBadgeGlyphClassName}
+                            />
                         </button>
                     }
                 />
@@ -475,7 +489,17 @@ export function RaisedBedFieldItemPlanted({
             {fieldBadge && (
                 <button
                     type="button"
-                    className={`inline-flex size-8 items-center justify-center p-1 ${fieldBadge.className} pointer-events-auto rounded-full border-2 border-white shadow-lg ring-1 ring-black/10 transition-transform hover:scale-105 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-lime-700`}
+                    className={
+                        fieldBadge.tone === 'cream'
+                            ? raisedBedFieldCreamBadgeClassName
+                            : raisedBedFieldBadgeClassName
+                    }
+                    data-field-badge={fieldBadge.kind}
+                    data-tone={
+                        fieldBadge.tone === 'cream'
+                            ? undefined
+                            : fieldBadge.tone
+                    }
                     title={modalTitle}
                     aria-label={modalTitle}
                     onPointerDown={(event) => event.stopPropagation()}

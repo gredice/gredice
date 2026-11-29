@@ -1,0 +1,63 @@
+/*
+ * The close button `@gredice/ui/Modal` adds as the last child of the
+ * desktop dialog, drawn as a cream medallion. The 44 px button keeps its
+ * box and place; the medallion is painted inside it, behind the cross.
+ * GameModal sets this class only while the dialog has that button.
+ */
+.closeMedallion > button:last-child {
+    isolation: isolate;
+    border-radius: 9999px;
+    color: hsl(var(--foreground));
+    opacity: 1;
+    transition: transform 160ms ease-out;
+}
+
+.closeMedallion > button:last-child::before {
+    position: absolute;
+    z-index: -1;
+    inset: 2px;
+    border: 2px solid hsl(var(--tertiary));
+    border-radius: 9999px;
+    background: radial-gradient(
+        circle at 32% 26%,
+        #ffffff 0 14%,
+        hsl(var(--background)) 50%,
+        color-mix(in srgb, hsl(var(--tertiary)) 38%, hsl(var(--background)))
+            100%
+    );
+    box-shadow:
+        0 3px 0 color-mix(in srgb, hsl(var(--tertiary)) 82%, #5a3a1f),
+        inset 0 -4px 6px rgb(0 0 0 / 0.08);
+    content: "";
+}
+
+.closeMedallion > button:last-child > svg {
+    width: 1.125rem;
+    height: 1.125rem;
+    stroke-width: 3;
+}
+
+.closeMedallion > button:last-child:hover {
+    transform: translateY(-2px) scale(1.06);
+}
+
+.closeMedallion > button:last-child:active {
+    transform: translateY(2px) scale(0.97);
+}
+
+.closeMedallion > button:last-child:active::before {
+    box-shadow:
+        0 1px 0 color-mix(in srgb, hsl(var(--tertiary)) 82%, #5a3a1f),
+        inset 0 -2px 4px rgb(0 0 0 / 0.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .closeMedallion > button:last-child {
+        transition: none;
+    }
+
+    .closeMedallion > button:last-child:hover,
+    .closeMedallion > button:last-child:active {
+        transform: none;
+    }
+}

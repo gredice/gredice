@@ -162,7 +162,8 @@ export function TimeOfDayVisualization({
     const isInteractive = interactive && typeof onChange === 'function';
     const containerClassName = cx(
         compact ? 'h-20' : 'h-28',
-        'w-full select-none overflow-visible rounded-md bg-gradient-to-b from-sky-100 via-sky-50 to-slate-200 outline-hidden ring-offset-background dark:from-slate-800 dark:via-slate-900 dark:to-slate-950',
+        // A little sky band, like the backdrop of the garden.
+        'w-full select-none overflow-visible rounded-2xl bg-gradient-to-b from-[#bfe6ff] via-[#e6f5ff] to-[#fbf1e4] shadow-[inset_0_-3px_0_rgb(42_27_15/0.07)] outline-hidden ring-offset-background dark:from-slate-800 dark:via-slate-900 dark:to-slate-950',
         isInteractive &&
             'touch-none cursor-ew-resize focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
         className,

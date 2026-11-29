@@ -1,6 +1,11 @@
 import type { BlockData } from '@gredice/client';
-import { Button } from '@gredice/ui/Button';
+import { GameSunflowerIcon } from '@gredice/ui/GameIcons';
+import { cx } from '@gredice/ui/utils';
 import type { useGardenPackPurchase } from '../hooks/useGardenPackPurchase';
+import {
+    GameCandyButton,
+    gameChipClassName,
+} from '../shared-ui/game-pieces/GamePieces';
 import { GardenPackOfferContents } from './GardenPackOfferContents';
 
 export function GardenPackPurchaseReview({
@@ -25,21 +30,23 @@ export function GardenPackPurchaseReview({
     if (session.receipt)
         return (
             <section className="space-y-3" aria-label="Potvrđena kupnja">
-                <p role="status">
+                <p role="status" className="font-bold">
                     Paket je kupljen. Predmeti su spremljeni u inventar.
                 </p>
-                <Button onClick={openInventory}>Otvori kupljeni paket</Button>
-                <p className="text-sm text-muted-foreground">
+                <GameCandyButton tone="grass" onClick={openInventory}>
+                    Otvori kupljeni paket
+                </GameCandyButton>
+                <p className="text-sm font-semibold text-muted-foreground">
                     Novi primjerak kupuje se zasebno i dodaje nove predmete.
                 </p>
-                <Button variant="plain" onClick={purchase.reset}>
+                <GameCandyButton tone="cream" onClick={purchase.reset}>
                     Kupiti još jedan primjerak
-                </Button>
+                </GameCandyButton>
             </section>
         );
     return (
         <section className="space-y-3 min-w-0" aria-label="Pregled kupnje">
-            <h3 className="font-semibold">
+            <h3 className="text-lg font-extrabold">
                 {session.offer?.name.hr ?? 'Kupnja paketa čeka potvrdu'}
             </h3>
             {session.offer && (
@@ -48,8 +55,16 @@ export function GardenPackPurchaseReview({
                     blockData={blockData}
                 />
             )}
-            <p>Jedan primjerak: {price} suncokreta</p>
-            <p className="text-sm text-muted-foreground">
+            <p
+                className={cx(
+                    gameChipClassName,
+                    'inline-flex items-center gap-1 px-2.5 py-0.5 text-sm',
+                )}
+            >
+                Jedan primjerak: {price} suncokreta
+                <GameSunflowerIcon aria-hidden className="size-4" />
+            </p>
+            <p className="text-sm font-semibold text-muted-foreground">
                 Predmeti se spremaju u inventar za kasnije postavljanje. Svaka
                 nova kupnja dodaje još jedan primjerak.
             </p>
@@ -64,8 +79,9 @@ export function GardenPackPurchaseReview({
                     kupnju.
                 </p>
             )}
-            <Button
+            <GameCandyButton
                 disabled={purchase.isPending || shortage}
+                tone="grass"
                 onClick={() => {
                     void purchase.confirm();
                 }}
@@ -77,15 +93,15 @@ export function GardenPackPurchaseReview({
                       : session.command
                         ? 'Pokušaj ponovno'
                         : 'Potvrdi kupnju'}
-            </Button>
+            </GameCandyButton>
             {!session.uncertain && (
-                <Button
-                    variant="plain"
+                <GameCandyButton
+                    tone="cream"
                     disabled={purchase.isPending}
                     onClick={refresh}
                 >
                     Osvježi ponudu
-                </Button>
+                </GameCandyButton>
             )}
         </section>
     );

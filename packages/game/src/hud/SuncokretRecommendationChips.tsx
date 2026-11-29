@@ -1,12 +1,15 @@
 'use client';
 import { Chip } from '@gredice/ui/Chip';
 import { GameSeedlingIcon as Sprout } from '@gredice/ui/GameIcons';
+import { cx } from '@gredice/ui/utils';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useOperations } from '../hooks/useOperations';
 import { useAllSorts } from '../hooks/usePlantSorts';
+import { gameChipTabClassName } from '../shared-ui/game-pieces/GamePieces';
 import { isRaisedBedFieldOccupied } from '../utils/raisedBedFields';
 import { RaisedBedAiOperationChip } from './raisedBed/RaisedBedAiOperationMarkdown';
 import { PlantPicker } from './raisedBed/RaisedBedPlantPicker';
+import styles from './SuncokretChat.module.css';
 import { resolveOperationRecommendationTargets } from './suncokretOperationRecommendationTargets';
 
 type OperationRecommendation = {
@@ -138,6 +141,7 @@ function DisabledSowingChip({
 }) {
     return (
         <Chip
+            className={gameChipTabClassName}
             color="warning"
             data-suncokret-sowing-chip
             disabled
@@ -213,6 +217,7 @@ function SowingRecommendationChip({
             selectedSortId={plantSort.id}
             trigger={
                 <Chip
+                    className={gameChipTabClassName}
                     color="success"
                     data-suncokret-sowing-chip
                     size="sm"
@@ -258,7 +263,10 @@ export function SuncokretRecommendationChips({ output }: { output: unknown }) {
 
     return (
         <fieldset
-            className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0"
+            className={cx(
+                'm-0 flex min-w-0 flex-wrap gap-2 border-0 p-0',
+                styles.recommendations,
+            )}
             data-suncokret-recommendations
         >
             <legend className="sr-only">Preporučene radnje i sijanja</legend>

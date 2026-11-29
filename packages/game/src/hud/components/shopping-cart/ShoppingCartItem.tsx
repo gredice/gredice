@@ -28,6 +28,7 @@ import {
     useShoppingCartQueryKey,
 } from '../../../hooks/useShoppingCart';
 import { EntityAnchorPrice } from '../../../shared-ui/EntityAnchorPrice';
+import { gameCandyClassName } from '../../../shared-ui/game-pieces/GamePieces';
 import { findAdvancedSowingGardenPlanting } from '../../raisedBed/advancedSowingGardenVisuals';
 import { RaisedBedWateringCalendar } from '../../raisedBed/RaisedBedWateringCalendar';
 import { OutletBadge } from '../OutletBadge';
@@ -548,10 +549,14 @@ export function ShoppingCartItem({ item }: { item: ShoppingCartItemData }) {
     }
 
     return (
-        <Row spacing={4} alignItems="start">
+        <Row
+            spacing={3}
+            alignItems="start"
+            className="rounded-2xl border-2 border-tertiary/50 bg-tertiary/10 p-3"
+        >
             {plantSort ? (
                 <PlantOrSortImage
-                    className="rounded-lg border overflow-hidden size-14 aspect-square shrink-0"
+                    className="rounded-xl border-2 border-tertiary/60 bg-background overflow-hidden size-14 aspect-square shrink-0"
                     width={56}
                     height={56}
                     alt={item.shopData.name ?? 'Nepoznato'}
@@ -563,14 +568,14 @@ export function ShoppingCartItem({ item }: { item: ShoppingCartItemData }) {
                     data-shopping-cart-item-media="plant"
                 >
                     <PlantOrSortImage
-                        className="rounded-lg border overflow-hidden size-14 aspect-square"
+                        className="rounded-xl border-2 border-tertiary/60 bg-background overflow-hidden size-14 aspect-square"
                         width={56}
                         height={56}
                         alt={targetPlantSort.information.name}
                         plantSort={targetPlantSort}
                     />
                     <span
-                        className="-right-1 -top-1 absolute flex size-6 items-center justify-center rounded-full border bg-background text-foreground shadow-xs"
+                        className="-right-1 -top-1 absolute flex size-6 items-center justify-center rounded-full border-2 border-tertiary bg-background text-foreground shadow-xs"
                         data-shopping-cart-item-operation-badge
                     >
                         <OperationImage operation={item.entityData} size={18} />
@@ -578,14 +583,14 @@ export function ShoppingCartItem({ item }: { item: ShoppingCartItemData }) {
                 </div>
             ) : item.entityTypeName === 'operation' ? (
                 <div
-                    className="rounded-lg border overflow-hidden size-14 aspect-square shrink-0 flex items-center justify-center"
+                    className="rounded-xl border-2 border-tertiary/60 bg-background overflow-hidden size-14 aspect-square shrink-0 flex items-center justify-center"
                     data-shopping-cart-item-media="operation"
                 >
                     <OperationImage operation={item.entityData} size={56} />
                 </div>
             ) : (
                 <PlantOrSortImage
-                    className="rounded-lg border overflow-hidden size-14 aspect-square shrink-0"
+                    className="rounded-xl border-2 border-tertiary/60 bg-background overflow-hidden size-14 aspect-square shrink-0"
                     width={56}
                     height={56}
                     alt={item.shopData.name ?? 'Nepoznato'}
@@ -605,14 +610,17 @@ export function ShoppingCartItem({ item }: { item: ShoppingCartItemData }) {
                         </Typography>
                     )}
                 <div className="grid grid-cols-[1fr_auto] items-center gap-2">
-                    <Typography level="body1" noWrap>
+                    <Typography level="body1" noWrap className="font-extrabold">
                         {item.shopData.name}
                     </Typography>
                     <Row spacing={2} className="justify-end">
                         {usesInventory ? (
                             <Row spacing={1}>
                                 <BackpackIcon className="size-4 shrink-0" />
-                                <Typography level="body2">
+                                <Typography
+                                    level="body2"
+                                    className="font-semibold"
+                                >
                                     Iz ruksaka
                                 </Typography>
                                 <IconButton
@@ -627,14 +635,17 @@ export function ShoppingCartItem({ item }: { item: ShoppingCartItemData }) {
                         ) : (
                             <>
                                 {hasAvailableInventory && (
-                                    <IconButton
+                                    <button
+                                        type="button"
                                         title="Iskoristi iz ruksaka"
-                                        size="sm"
-                                        variant="solid"
+                                        className={gameCandyClassName(
+                                            'inline-grid size-9 shrink-0 place-items-center p-0',
+                                        )}
+                                        data-tone="grass"
                                         onClick={handleToggleInventory}
                                     >
                                         <BackpackIcon className="size-5 shrink-0" />
-                                    </IconButton>
+                                    </button>
                                 )}
                                 <ButtonPricePickPaymentMethod
                                     price={item.shopData.price}
@@ -746,7 +757,7 @@ export function ShoppingCartItem({ item }: { item: ShoppingCartItemData }) {
                                     title="Makni s popisa"
                                     variant="plain"
                                     loading={removeShoppingCartItem.isPending}
-                                    className="rounded-full aspect-square p-1 text-red-600"
+                                    className="rounded-full aspect-square p-1 text-[#d93224] hover:bg-[#ffe2dd]"
                                     size="sm"
                                 >
                                     <Delete className="size-4 shrink-0" />

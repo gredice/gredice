@@ -1,28 +1,21 @@
-import { IconButton } from '@gredice/ui/IconButton';
-import { Redo, Undo } from '@gredice/ui/icons';
-import { Row } from '@gredice/ui/Row';
 import { useGameState } from '../useGameState';
+import { HudControlButton } from './components/HudControlButton';
+import { RotateArrowIcon } from './components/RotateArrowIcon';
 
 export function CameraHud() {
     const worldRotate = useGameState((state) => state.worldRotate);
     return (
-        <Row className="pointer-events-auto">
-            <IconButton
-                title="Okreni lijevo"
-                variant="plain"
-                className="hover:bg-muted"
+        <div className="flex items-center gap-2.5">
+            <HudControlButton
+                icon={<RotateArrowIcon direction="left" />}
+                label="Okreni lijevo"
                 onClick={worldRotate.bind(null, 'ccw')}
-            >
-                <Undo className="size-5" />
-            </IconButton>
-            <IconButton
-                title="Okreni desno"
-                variant="plain"
-                className="hover:bg-muted"
+            />
+            <HudControlButton
+                icon={<RotateArrowIcon direction="right" />}
+                label="Okreni desno"
                 onClick={worldRotate.bind(null, 'cw')}
-            >
-                <Redo className="size-5" />
-            </IconButton>
-        </Row>
+            />
+        </div>
     );
 }

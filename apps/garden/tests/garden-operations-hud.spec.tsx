@@ -533,7 +533,8 @@ test.describe('Garden operations HUD', () => {
                         (dialogBox.x + dialogBox.width),
                 );
             })
-            .toBeLessThanOrEqual(2);
+            // The scroll area runs to the inside of the modal's 3px rim.
+            .toBeLessThanOrEqual(3);
 
         const cards = dialog.locator('[data-garden-operation-card]');
         await expect(cards.nth(10)).toBeVisible();

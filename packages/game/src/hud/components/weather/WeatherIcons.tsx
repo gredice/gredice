@@ -23,4 +23,13 @@ export const weatherIcons: Record<
     ]),
 );
 
+/** Croatian condition names by provider symbol, e.g. "Vedro". */
+export const weatherConditionLabels: Record<number, string | undefined> =
+    Object.fromEntries(
+        Object.entries(weatherDefinitions).map(([code, definition]) => [
+            code,
+            definition.label,
+        ]),
+    );
+
 export type WeatherIconType = keyof typeof weatherIcons;

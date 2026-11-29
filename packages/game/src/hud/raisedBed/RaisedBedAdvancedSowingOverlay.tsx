@@ -239,7 +239,7 @@ export function RaisedBedAdvancedSowingOverlay({
                                     : undefined;
                             return (
                                 <div
-                                    className="pointer-events-none min-h-0 min-w-0 p-0.5"
+                                    className="pointer-events-none min-h-0 min-w-0 p-1"
                                     key={positionIndex}
                                     style={{
                                         gridColumn:

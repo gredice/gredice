@@ -2,9 +2,7 @@
 
 import { Button } from '@gredice/ui/Button';
 import { Chip } from '@gredice/ui/Chip';
-import { DotIndicator } from '@gredice/ui/DotIndicator';
 import { GameSunflowerIcon } from '@gredice/ui/GameIcons';
-import { IconButton } from '@gredice/ui/IconButton';
 import { Check, ExpandDown, Warning } from '@gredice/ui/icons';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
@@ -29,11 +27,12 @@ import {
 } from '../hooks/useTutorialChecklist';
 import { KnownPages } from '../knownPages';
 import { GameModal } from '../shared-ui/game-modal';
+import { GameMedallionButton } from '../shared-ui/game-pieces/GamePieces';
 import { useSetRaisedBedCloseupParam } from '../useRaisedBedCloseup';
 import { useBackpackOpenParam, useShoppingCartOpenParam } from '../useUrlState';
 import { formatSunflowers } from '../utils/sunflowerPricing';
-import { HudCard } from './components/HudCard';
 import { HudListItemPresence } from './components/HudListItemPresence';
+import railStyles from './HudRail.module.css';
 import { RAISED_BED_ONBOARDING_OPEN_EVENT } from './RaisedBedOnboardingModal';
 import {
     findFirstEmptyRaisedBedField,
@@ -922,94 +921,93 @@ export function TutorialChecklistHud({
         setIsOpen(open);
     }
 
+    const triggerLabel = allTasksFinished
+        ? 'Svi zadaci su dovršeni'
+        : checklistUnavailable
+          ? 'Zadaci nisu učitani'
+          : progressLabel
+            ? `Zadaci ${progressLabel}`
+            : 'Zadaci';
+
     return (
         <HudListItemPresence visible={visible}>
-            <HudCard open position="floating" className="relative grid">
-                {claimableCount > 0 && (
-                    <div
-                        className="pointer-events-none absolute right-0 top-0 z-20 grid size-4 place-items-center"
-                        data-tutorial-checklist-claim-dot="true"
-                    >
-                        <div className="absolute inset-0 -z-10 rounded-full bg-green-500 animate-ping" />
-                        <DotIndicator color="success" size={16} />
-                    </div>
-                )}
-                <GameModal
-                    className="md:max-w-3xl"
-                    hudLayer
-                    onOpenChange={handleOpenChange}
-                    open={isOpen}
-                    title="Zadaci za novi vrt"
-                    trigger={
-                        <IconButton
-                            aria-label={
-                                allTasksFinished
-                                    ? 'Svi zadaci su dovršeni'
-                                    : checklistUnavailable
-                                      ? 'Zadaci nisu učitani'
-                                      : progressLabel
-                                        ? `Zadaci ${progressLabel}`
-                                        : 'Zadaci'
-                            }
-                            className={cx(
-                                'relative rounded-full w-10 h-10',
-                                allTasksFinished &&
-                                    'bg-green-600 text-white hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600',
-                            )}
-                            data-tutorial-checklist-complete={
-                                allTasksFinished ? 'true' : 'false'
-                            }
-                            data-tutorial-checklist-trigger="true"
-                            title="Zadaci"
-                            variant="plain"
-                        >
-                            {allTasksFinished ? (
-                                <Check
-                                    aria-hidden="true"
-                                    className="pointer-events-none size-6"
-                                    data-tutorial-checklist-complete-icon="true"
-                                />
-                            ) : checklistUnavailable ? (
-                                <Warning
-                                    aria-hidden="true"
-                                    className="pointer-events-none size-5 text-amber-600"
-                                    data-tutorial-checklist-error-icon="true"
-                                />
-                            ) : (
-                                <>
-                                    <Image
-                                        alt=""
+            <GameModal
+                className={cx(railStyles.panel, 'md:max-w-3xl')}
+                hudLayer
+                onOpenChange={handleOpenChange}
+                open={isOpen}
+                title="Zadaci za novi vrt"
+                trigger={
+                    <GameMedallionButton
+                        active={isOpen}
+                        badge={
+                            claimableCount > 0 ? (
+                                <span data-tutorial-checklist-claim-dot="true">
+                                    <span className="absolute inset-0 -z-10 rounded-full bg-[#d93224] animate-ping motion-reduce:hidden" />
+                                    {claimableCount > 99
+                                        ? '99+'
+                                        : claimableCount}
+                                </span>
+                            ) : undefined
+                        }
+                        data-tutorial-checklist-complete={
+                            allTasksFinished ? 'true' : 'false'
+                        }
+                        data-tutorial-checklist-trigger="true"
+                        icon={
+                            allTasksFinished ? (
+                                // Wrapped so the stroke icon keeps its own
+                                // size instead of the artwork's 80 %.
+                                <span className="grid size-6 place-items-center md:size-7">
+                                    <Check
                                         aria-hidden="true"
-                                        className="pointer-events-none absolute left-1/2 top-0 size-9 shrink-0 -translate-x-1/2 -translate-y-3.5 object-contain drop-shadow-[0_2px_3px_rgb(15_23_42_/_0.35)]"
-                                        data-tutorial-checklist-trigger-icon="true"
-                                        height={36}
-                                        loading="eager"
-                                        src={tutorialTaskListIconSrc}
-                                        unoptimized
-                                        width={36}
+                                        className="size-full"
+                                        data-tutorial-checklist-complete-icon="true"
+                                        strokeWidth={3}
                                     />
-                                    <Typography
+                                </span>
+                            ) : checklistUnavailable ? (
+                                <span className="grid size-5 place-items-center text-amber-600 md:size-6">
+                                    <Warning
                                         aria-hidden="true"
-                                        bold
-                                        className="pointer-events-none text-foreground mt-5"
-                                        data-tutorial-checklist-progress="true"
-                                        level="body3"
-                                    >
-                                        {progressLabel ?? '0/0'}
-                                    </Typography>
-                                </>
-                            )}
-                        </IconButton>
-                    }
-                >
-                    <TutorialChecklistContent
-                        allTasksFinished={allTasksFinished}
-                        animateCompletion={shouldAnimateCompletion}
-                        onDismissCompleted={handleDismissCompleted}
-                        onOpenChange={handleOpenChange}
+                                        className="size-full"
+                                        data-tutorial-checklist-error-icon="true"
+                                    />
+                                </span>
+                            ) : (
+                                <Image
+                                    alt=""
+                                    aria-hidden="true"
+                                    data-tutorial-checklist-trigger-icon="true"
+                                    draggable={false}
+                                    height={44}
+                                    loading="eager"
+                                    src={tutorialTaskListIconSrc}
+                                    unoptimized
+                                    width={44}
+                                />
+                            )
+                        }
+                        label={triggerLabel}
+                        medallionClassName="md:size-14"
+                        size="md"
+                        tone={
+                            allTasksFinished
+                                ? 'grass'
+                                : checklistUnavailable
+                                  ? 'cream'
+                                  : 'sunflower'
+                        }
                     />
-                </GameModal>
-            </HudCard>
+                }
+            >
+                <TutorialChecklistContent
+                    allTasksFinished={allTasksFinished}
+                    animateCompletion={shouldAnimateCompletion}
+                    onDismissCompleted={handleDismissCompleted}
+                    onOpenChange={handleOpenChange}
+                />
+            </GameModal>
         </HudListItemPresence>
     );
 }

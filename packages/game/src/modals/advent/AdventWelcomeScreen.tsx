@@ -8,6 +8,7 @@ import { Typography } from '@gredice/ui/Typography';
 import Image from 'next/image';
 import { SantaCapIcon } from '../../icons/SantaCap';
 import { KnownPages } from '../../knownPages';
+import { gameCandyClassName } from '../../shared-ui/game-pieces/GamePieces';
 import { adventTitleFont } from './fonts';
 
 type AdventWelcomeScreenProps = {
@@ -33,7 +34,7 @@ export function AdventWelcomeScreen({ onContinue }: AdventWelcomeScreenProps) {
             {/* Title */}
             <Typography
                 level="h2"
-                className={`text-2xl font-bold ${adventTitleFont.className}`}
+                className={`text-2xl font-extrabold ${adventTitleFont.className}`}
             >
                 Adventski kalendar
             </Typography>
@@ -59,9 +60,10 @@ export function AdventWelcomeScreen({ onContinue }: AdventWelcomeScreenProps) {
 
             {/* Continue button */}
             <Button
-                variant="solid"
+                variant="plain"
                 size="lg"
-                className="bg-[#8B0000] hover:bg-[#6B0000] text-white"
+                className={gameCandyClassName('min-h-12 px-6')}
+                data-tone="grass"
                 onClick={onContinue}
                 endDecorator={<Navigate className="size-5 shrink-0" />}
             >

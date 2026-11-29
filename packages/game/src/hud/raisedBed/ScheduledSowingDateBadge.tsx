@@ -42,14 +42,15 @@ export function ScheduledSowingDateBadge({
     return (
         <div
             aria-label={`Zakazano za ${fullDateLabel}`}
-            className={cx('absolute left-0.5 bottom-0.5', className)}
+            className={cx('absolute bottom-0.5 left-1', className)}
             data-scheduled-sowing-badge
             role="img"
             title={`Zakazano za ${fullDateLabel}`}
         >
-            <div className="relative size-6 overflow-hidden rounded-lg border-2 border-stone-400 bg-stone-200 text-stone-800 shadow-lg">
-                <div className="absolute inset-x-0 top-0 h-1.5 bg-stone-400" />
-                <span className="absolute inset-0 flex items-center justify-center pt-1.5 text-[9px] font-semibold leading-none">
+            {/* A small cream calendar page with a carrot binding. */}
+            <div className="relative size-6 overflow-hidden rounded-md border-2 border-[#c8620a] bg-[#fefaf6] text-[#3f1d00] shadow-[0_2px_0_rgb(20_10_4_/_0.25)]">
+                <div className="absolute inset-x-0 top-0 h-1.5 bg-[#ff8a1c]" />
+                <span className="absolute inset-0 flex items-center justify-center pt-1.5 text-[9px] font-extrabold leading-none">
                     {dateLabel}
                 </span>
             </div>

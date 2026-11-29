@@ -97,11 +97,12 @@ export function RaisedBedNotificationBubbleContent({
         onDismiss(notification);
     }
 
+    // A small cream card with the thick rim, hanging from its bed by a tail.
     return (
         <div
             aria-live="polite"
             className={cx(
-                'group relative block overflow-visible rounded-xl border border-emerald-200 bg-white/95 p-0 text-sm leading-snug text-emerald-950 shadow-xl backdrop-blur-sm transition-transform hover:scale-105 dark:border-emerald-800/80 dark:bg-neutral-950/95 dark:text-emerald-50',
+                'group relative block overflow-visible rounded-2xl border-[3px] border-b-[5px] border-tertiary bg-background p-0 text-sm leading-snug text-foreground shadow-[0_8px_18px_rgb(42_27_15_/_0.22)] transition-transform hover:scale-105 motion-reduce:transition-none motion-reduce:hover:scale-100',
                 showMedia ? 'h-20 w-28' : 'w-60 max-w-[80vw]',
             )}
             data-raised-bed-notification-bubble
@@ -112,7 +113,7 @@ export function RaisedBedNotificationBubbleContent({
                 type="button"
                 aria-label={actionLabel}
                 className={cx(
-                    'block size-full touch-manipulation overflow-hidden rounded-[calc(0.75rem-1px)] p-0 text-inherit focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2',
+                    'block size-full touch-manipulation overflow-hidden rounded-[0.8125rem] p-0 text-inherit focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#4c9a1d] focus-visible:ring-offset-2',
                     showMedia ? 'text-center' : 'text-left',
                 )}
                 onClick={handleOpen}
@@ -141,11 +142,11 @@ export function RaisedBedNotificationBubbleContent({
                     </span>
                 ) : (
                     <span className="block px-3 py-2.5 pr-9">
-                        <span className="line-clamp-2 break-words font-semibold">
+                        <span className="line-clamp-2 break-words font-extrabold">
                             {notification.header}
                         </span>
                         {showContent ? (
-                            <span className="mt-1 line-clamp-3 break-words text-xs font-normal text-emerald-900/80 dark:text-emerald-100/80">
+                            <span className="mt-1 line-clamp-3 break-words text-xs font-medium text-foreground/75">
                                 {content}
                             </span>
                         ) : null}
@@ -156,18 +157,13 @@ export function RaisedBedNotificationBubbleContent({
                 type="button"
                 aria-label={dismissLabel}
                 title="Odbaci"
-                className={cx(
-                    'absolute right-1 top-1 z-10 inline-flex size-6 touch-manipulation items-center justify-center rounded-full border-0 p-0 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1',
-                    showMedia
-                        ? 'bg-black/65 text-white hover:bg-black/80'
-                        : 'bg-white/80 text-emerald-950 hover:bg-emerald-50 dark:bg-neutral-950/80 dark:text-emerald-50 dark:hover:bg-neutral-900',
-                )}
+                className="absolute right-1 top-1 z-10 inline-flex size-6 touch-manipulation items-center justify-center rounded-full border-2 border-tertiary bg-background p-0 text-foreground shadow-[0_2px_0_rgb(42_27_15_/_0.25)] transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#4c9a1d] focus-visible:ring-offset-1"
                 data-raised-bed-notification-dismiss
                 onClick={handleDismiss}
                 onPointerDown={stopPointerEvent}
                 onPointerUp={stopPointerEvent}
             >
-                <Close className="size-3.5" />
+                <Close className="size-3.5" strokeWidth={3} />
             </button>
             <svg
                 aria-hidden="true"
@@ -176,9 +172,10 @@ export function RaisedBedNotificationBubbleContent({
                 viewBox="0 0 20 10"
             >
                 <path
-                    className="fill-white/95 stroke-emerald-200 dark:fill-neutral-950/95 dark:stroke-emerald-800/80"
+                    className="fill-background stroke-tertiary"
                     d="M1 0.5h18L10 9.5Z"
                     strokeLinejoin="round"
+                    strokeWidth={3}
                 />
             </svg>
         </div>

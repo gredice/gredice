@@ -1,4 +1,6 @@
+import { cx } from '@gredice/ui/utils';
 import { blockOptionsHelpCopy } from '../../blockOptions/blockOptionsCopy';
+import { gameCardClassName } from '../../shared-ui/game-pieces/GamePieces';
 import { DesktopMoveControls } from './DesktopMoveControls';
 import { MouseIcon } from './MouseIcon';
 import { PinchGesture } from './PinchGesture';
@@ -109,7 +111,13 @@ export function ControlsVisualization({
                 into rows of three (no divider at a row's start) so the
                 popover never runs off a tablet. */}
             <div
-                className={`grid overflow-hidden rounded-md border border-b-4 border-tertiary bg-card ${showEditingControls ? 'grid-cols-2 sm:grid-cols-3 sm:max-lg:[&>*:nth-child(3n+1)]:border-l-0 lg:grid-cols-6' : 'grid-cols-3'}`}
+                className={cx(
+                    'grid overflow-hidden',
+                    gameCardClassName,
+                    showEditingControls
+                        ? 'grid-cols-2 sm:grid-cols-3 sm:max-lg:[&>*:nth-child(3n+1)]:border-l-0 lg:grid-cols-6'
+                        : 'grid-cols-3',
+                )}
                 aria-hidden="true"
             >
                 <VisualizationSection

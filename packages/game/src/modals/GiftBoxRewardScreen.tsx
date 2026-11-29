@@ -5,9 +5,14 @@ import { OperationImage } from '@gredice/ui/OperationImage';
 import { PlantOrSortImage } from '@gredice/ui/plants';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
+import { cx } from '@gredice/ui/utils';
 import Confetti from 'react-confetti-boom';
 import { useOperations } from '../hooks/useOperations';
 import { usePlantSort } from '../hooks/usePlantSorts';
+import {
+    gameCandyClassName,
+    gameSocketClassName,
+} from '../shared-ui/game-pieces/GamePieces';
 
 type GiftBoxReward = {
     kind: 'plant' | 'operation';
@@ -44,7 +49,7 @@ export function GiftBoxRewardScreen({
         <Stack spacing={8} className="items-center text-center p-8 relative">
             <Confetti mode="fall" particleCount={60} />
 
-            <div className="relative z-10">
+            <div className={cx(gameSocketClassName, 'relative z-10 size-40')}>
                 {reward.kind === 'plant' ? (
                     <PlantOrSortImage
                         width={120}
@@ -60,7 +65,7 @@ export function GiftBoxRewardScreen({
             </div>
 
             <Stack spacing={2}>
-                <Typography level="h4" className="font-bold">
+                <Typography level="h4" className="font-extrabold">
                     {rewardTitle}
                 </Typography>
                 <Typography level="body1" className="text-muted-foreground">
@@ -69,9 +74,10 @@ export function GiftBoxRewardScreen({
             </Stack>
 
             <Button
-                variant="solid"
+                variant="plain"
                 size="lg"
-                className="bg-[#8B0000] hover:bg-[#6B0000] text-white"
+                className={gameCandyClassName('min-h-12 px-6')}
+                data-tone="grass"
                 onClick={onClose}
             >
                 U redu

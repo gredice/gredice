@@ -1,0 +1,198 @@
+/*
+ * The item tray: a cream game card of category sockets, a flyout card (a
+ * bottom sheet on phones) for the open category, and item sockets with
+ * their sunflower price chips. Shapes come from the shared game pieces;
+ * this file adds the tray's own parts. Display and size stay in the
+ * markup's utilities, so responsive and `hidden` classes keep working.
+ */
+
+/* A category slot: a socket with its label under it, the whole slot a target. */
+.slot {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.slot:focus-visible {
+    outline: none;
+}
+
+.slot:focus-visible .slotSocket {
+    outline: 3px solid hsl(var(--primary));
+    outline-offset: 2px;
+}
+
+/* The socket and label lift together; the button itself stays put as the anchor. */
+.slot[data-open="true"] .slotBody {
+    transform: translateY(-6px);
+}
+
+.slotLabel {
+    color: hsl(var(--foreground));
+    font-weight: 800;
+}
+
+.slot[data-open="true"] .slotLabel {
+    color: color-mix(in srgb, #2f6b10 72%, hsl(var(--foreground)));
+}
+
+/* The pill tab on the socket's top edge: cream when closed, grass when open. */
+.slotTab {
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    width: 26px;
+    height: 16px;
+    place-items: center;
+    border: 2px solid hsl(var(--tertiary));
+    border-radius: 9999px;
+    background-color: hsl(var(--background));
+    color: color-mix(in srgb, hsl(var(--tertiary)) 35%, hsl(var(--foreground)));
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+.slot[data-open="true"] .slotTab {
+    border-color: #4c9a1d;
+    background-color: #7bd03a;
+    color: #163b06;
+}
+
+/* An item or group socket in the flyout grid. Its cursor comes from the markup (grab while draggable). */
+.itemSocket {
+    -webkit-tap-highlight-color: transparent;
+}
+
+.itemSocket:focus-visible {
+    outline: 3px solid hsl(var(--primary));
+    outline-offset: 2px;
+}
+
+/* The small chevron on a group socket: it opens more items. */
+.groupBadge {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 18px;
+    height: 18px;
+    place-items: center;
+    border: 2px solid hsl(var(--tertiary));
+    border-radius: 9999px;
+    background-color: hsl(var(--background));
+    color: color-mix(in srgb, hsl(var(--tertiary)) 35%, hsl(var(--foreground)));
+    pointer-events: none;
+}
+
+/* The name under a socket. */
+.itemName {
+    color: hsl(var(--foreground));
+    font-weight: 800;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+/* The sunflower price chip on a socket's bottom-right corner. */
+.priceChip {
+    position: absolute;
+    right: -6px;
+    bottom: -6px;
+    z-index: 1;
+    align-items: center;
+    gap: 2px;
+    padding: 1px 6px 1px 2px;
+    font-size: 11px;
+    line-height: 14px;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* A larger tap target than the chip itself. */
+.priceChip::before {
+    position: absolute;
+    inset: -6px;
+    content: "";
+}
+
+.priceChip:focus-visible {
+    outline: 3px solid hsl(var(--primary));
+    outline-offset: 2px;
+}
+
+.priceChip:disabled {
+    cursor: default;
+    filter: grayscale(0.8);
+    opacity: 0.7;
+}
+
+/* The tail of the flyout, pointing down at its socket. Its `left` follows the socket. */
+.flyoutTail {
+    position: absolute;
+    bottom: -15px;
+    left: 50%;
+    width: 20px;
+    height: 20px;
+    border-right: 3px solid hsl(var(--tertiary));
+    border-bottom: 5px solid hsl(var(--tertiary));
+    background-color: hsl(var(--background));
+    transform: translateX(-50%) rotate(45deg);
+    pointer-events: none;
+}
+
+/* The grab handle of the bottom sheet. Swipe it down to close the sheet. */
+.sheetHandle {
+    touch-action: none;
+    cursor: grab;
+}
+
+.sheetHandle::before {
+    display: block;
+    width: 44px;
+    height: 5px;
+    margin: 0 auto;
+    border-radius: 9999px;
+    background-color: hsl(var(--tertiary));
+    content: "";
+}
+
+/* Sub-category chips on a phone: taller, for thumbs. */
+.sheetChips > button {
+    min-height: 2.25rem;
+    padding: 0 0.875rem;
+    font-size: 0.8125rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .slotBody {
+        transition: transform 160ms ease-out;
+    }
+
+    .priceChip {
+        transition:
+            transform 120ms ease-out,
+            filter 120ms ease-out;
+    }
+
+    .slot:active:not([data-open="true"]) .slotBody,
+    .itemSocket:active {
+        transform: translateY(1px);
+    }
+
+    .priceChip:active:not(:disabled) {
+        transform: translateY(1px);
+    }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .slot:hover:not([data-open="true"], :active) .slotBody {
+        transform: translateY(-2px);
+    }
+
+    .itemSocket:hover:not(:active) {
+        transform: translateY(-2px);
+    }
+
+    .priceChip:hover:not(:disabled, :active) {
+        filter: brightness(1.04);
+        transform: translateY(-1px);
+    }
+}

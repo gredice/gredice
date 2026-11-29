@@ -13,6 +13,7 @@ import { UserAvatar } from '@gredice/ui/UserAvatar';
 import { useState } from 'react';
 import type { DetailedRaisedBedInspectionReport } from '../hooks/useDetailedRaisedBedInspectionReports';
 import { GameModal } from '../shared-ui/game-modal';
+import { gameCandyClassName } from '../shared-ui/game-pieces/GamePieces';
 
 function RaisedBedReviewThumbnail({
     report,
@@ -23,7 +24,7 @@ function RaisedBedReviewThumbnail({
     const showImage = Boolean(report.raisedBedImageUrl) && !imageFailed;
 
     return (
-        <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-muted text-muted-foreground">
+        <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-[0.875rem] border-2 border-tertiary/70 bg-tertiary/20 text-muted-foreground">
             {showImage ? (
                 // biome-ignore lint/performance/noImgElement: Raised bed operation photos use runtime blob URLs.
                 <img
@@ -65,7 +66,8 @@ export function DetailedRaisedBedInspectionModal({
     return (
         <GameModal
             className="md:max-w-2xl"
-            headerIcon={<Sprout className="size-6" />}
+            headerIcon={<Sprout />}
+            headerIconTone="grass"
             hudLayer
             onOpenChange={(nextOpen) => {
                 if (!nextOpen) {
@@ -88,7 +90,7 @@ export function DetailedRaisedBedInspectionModal({
                     {reports.map((report) => (
                         <div
                             key={report.notificationId}
-                            className="min-w-0 px-1 py-2"
+                            className="min-w-0 rounded-[1.125rem] border-2 border-tertiary/60 bg-tertiary/10 p-3"
                         >
                             <Stack spacing={2}>
                                 <Row
@@ -101,9 +103,8 @@ export function DetailedRaisedBedInspectionModal({
                                         />
                                         <Stack className="min-w-0" spacing={0}>
                                             <Typography
-                                                className="min-w-0 break-words"
+                                                className="min-w-0 break-words font-extrabold"
                                                 level="body1"
-                                                semiBold
                                             >
                                                 {report.raisedBedName}
                                             </Typography>
@@ -166,11 +167,14 @@ export function DetailedRaisedBedInspectionModal({
                                 kao pročitan na drugim uređajima.
                             </Typography>
                             <Button
-                                className="self-start"
+                                className={gameCandyClassName(
+                                    'min-h-9 self-start px-3',
+                                )}
+                                data-tone="cream"
                                 loading={dismissPending}
                                 onClick={onRetryDismiss}
                                 size="sm"
-                                variant="outlined"
+                                variant="plain"
                             >
                                 Pokušaj ponovno
                             </Button>
@@ -178,7 +182,14 @@ export function DetailedRaisedBedInspectionModal({
                     </Alert>
                 ) : null}
                 <Row className="justify-end">
-                    <Button onClick={onClose}>Zatvori</Button>
+                    <Button
+                        className={gameCandyClassName('min-h-11 px-5')}
+                        data-tone="grass"
+                        onClick={onClose}
+                        variant="plain"
+                    >
+                        Zatvori
+                    </Button>
                 </Row>
             </Stack>
         </GameModal>

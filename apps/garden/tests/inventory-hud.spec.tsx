@@ -40,17 +40,23 @@ test('inventory HUD badge counts backpack items without garden box contents', as
     const inventoryHudShell = page.locator('[data-inventory-hud-shell]');
 
     await expect(inventoryButton).toBeVisible();
-    await expect(inventoryHudShell).toHaveCSS('width', '48px');
-    await expect(inventoryHudShell).toHaveCSS('height', '48px');
-    await expect(inventoryHudShell).toHaveClass(/rounded-full/u);
+    await expect(inventoryButton).toHaveAccessibleName(
+        'Inventar, broj predmeta: 3',
+    );
+    // The trigger is a large grass medallion with no label under it.
+    await expect(inventoryHudShell).toHaveCSS('width', '56px');
+    await expect(inventoryHudShell).toHaveCSS('height', '56px');
+    await expect(inventoryHudShell).toHaveCSS('border-radius', '9999px');
+    await expect(
+        inventoryHudShell.locator('[data-game-medallion][data-tone="grass"]'),
+    ).toBeVisible();
     await expect(inventoryIcon).toHaveAttribute(
         'src',
         '/assets/hud/inventory-backpack.webp',
     );
-    await expect(inventoryIcon).toHaveClass(/-translate-y-2\.5/u);
     const inventoryBadge = inventoryButton.getByText('3', { exact: true });
     await expect(inventoryBadge).toBeVisible();
-    await expect(inventoryBadge).toHaveClass(/pointer-events-none/u);
+    await expect(inventoryBadge).toHaveCSS('pointer-events', 'none');
     await expect(inventoryButton.getByText('32', { exact: true })).toHaveCount(
         0,
     );

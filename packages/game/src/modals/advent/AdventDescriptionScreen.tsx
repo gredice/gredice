@@ -5,6 +5,7 @@ import { Navigate } from '@gredice/ui/icons';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import Image from 'next/image';
+import { gameCandyClassName } from '../../shared-ui/game-pieces/GamePieces';
 
 type AdventDescriptionScreenProps = {
     onContinue: () => void;
@@ -40,9 +41,10 @@ export function AdventDescriptionScreen({
 
             {/* Continue button */}
             <Button
-                variant="solid"
+                variant="plain"
                 size="lg"
-                className="bg-[#8B0000] hover:bg-[#6B0000] text-white"
+                className={gameCandyClassName('min-h-12 px-6')}
+                data-tone="grass"
                 onClick={onContinue}
                 endDecorator={<Navigate className="size-5 shrink-0" />}
             >

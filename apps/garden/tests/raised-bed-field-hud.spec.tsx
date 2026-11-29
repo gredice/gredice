@@ -1467,7 +1467,9 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
             />,
         );
 
-        await expect(page.locator('svg circle').first()).toBeVisible();
+        const growthBar = page.locator('[data-field-growth-progress]');
+        await expect(growthBar).toBeVisible();
+        await expect(growthBar).toContainText(/Napredak rasta \d+ %/u);
         await expect(page.locator('[data-field-icon-stack]')).toHaveCount(0);
     });
 
@@ -1538,7 +1540,7 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
         const stack = page.locator('[data-field-icon-stack]');
         await expect(stack).toBeVisible();
         await expectRenderedGameIcon(
-            stack.locator('button.bg-blue-600 svg'),
+            stack.locator('button[data-field-badge="ready"] svg'),
             'Biljka',
         );
     });
@@ -1601,7 +1603,9 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
         const stack = page.locator('[data-field-icon-stack]');
         await expect(stack).toBeVisible();
         await expect(
-            stack.locator('button.bg-green-600 svg.lucide-check'),
+            stack.locator(
+                'button[data-field-badge="harvested"] svg.lucide-check',
+            ),
         ).toBeVisible();
     });
 
@@ -1768,7 +1772,7 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
         const stack = page.locator('[data-field-icon-stack]');
         await expect(stack).toBeVisible();
         await expectRenderedGameIcon(
-            stack.locator('button.bg-blue-600 svg'),
+            stack.locator('button[data-field-badge="ready"] svg'),
             'Biljka',
         );
         await expect(
@@ -2491,24 +2495,17 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
         await expect(fieldButton).toBeVisible();
         await expect(fieldPositionLabel).toBeVisible();
 
-        await expect(titleCluster).toHaveCSS(
-            'background-image',
-            /linear-gradient/u,
-        );
-        await expect(fieldButton).toHaveCSS(
-            'background-image',
-            /linear-gradient/u,
-        );
-
         const [
             titleClusterStyles,
             detailsButtonStyles,
             fieldButtonStyles,
             fieldPositionLabelStyles,
+            themeBackgroundColor,
         ] = await Promise.all([
             titleCluster.evaluate((element) => {
                 const styles = window.getComputedStyle(element);
                 return {
+                    backgroundColor: styles.backgroundColor,
                     backgroundImage: styles.backgroundImage,
                     color: styles.color,
                 };
@@ -2521,23 +2518,29 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
                 const styles = window.getComputedStyle(element);
                 return {
                     backgroundImage: styles.backgroundImage,
-                    color: styles.color,
+                    borderTopStyle: styles.borderTopStyle,
                 };
             }),
             fieldPositionLabel.evaluate((element) => {
                 const styles = window.getComputedStyle(element);
                 return { color: styles.color };
             }),
+            page.evaluate(
+                () => window.getComputedStyle(document.body).backgroundColor,
+            ),
         ]);
 
+        // The title card is a game card on the dark theme surface; empty
+        // fields are dashed outlines on the soil.
+        expect(titleClusterStyles.backgroundColor).toBe(themeBackgroundColor);
         expect(titleClusterStyles.backgroundImage).not.toContain(
             '217, 249, 157',
         );
         expect(fieldButtonStyles.backgroundImage).not.toContain(
             '217, 249, 157',
         );
+        expect(fieldButtonStyles.borderTopStyle).toBe('dashed');
         expect(detailsButtonStyles.color).toBe(titleClusterStyles.color);
-        expect(fieldButtonStyles.color).toBe(titleClusterStyles.color);
         expect(fieldPositionLabelStyles.color).not.toContain('77, 124, 15');
     });
 

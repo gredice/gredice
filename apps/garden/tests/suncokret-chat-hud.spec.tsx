@@ -218,12 +218,45 @@ test('production chat hides developer controls and shows visual usage', async ({
     await expect(chat).not.toContainText('AI vrtni pomoćnik');
     await expect(page.getByLabel('AI model')).toHaveCount(0);
     expect(modelRequests).toBe(0);
-    await expect(chat).toHaveClass(/border-b-amber-400/);
-    await expect(page.locator('[data-suncokret-hud-trigger]')).toHaveClass(
-        /border-amber-400/,
-    );
+    // A cream game card with the thick bottom rim, opened from the
+    // sunflower mascot medallion.
+    await expect(chat).toHaveCSS('border-bottom-width', '6px');
+    await expect(
+        page.locator(
+            '[data-suncokret-hud-trigger] [data-game-medallion][data-tone="sunflower"]',
+        ),
+    ).toBeVisible();
     await expect(
         page.locator('[data-suncokret-placement="anchored"]'),
+    ).toBeVisible();
+});
+
+test('the closed chat greets from a bubble that opens the chat once per session', async ({
+    mount,
+    page,
+}) => {
+    await mockSuncokretRoutes(page);
+    await mount(<SuncokretChatHudStory />);
+
+    const greeting = page.getByRole('button', {
+        name: /Bok! Trebaš li pomoć u vrtu\?/,
+    });
+    await greeting.click();
+
+    const chat = page.getByRole('dialog', {
+        name: 'Razgovor sa Suncokretom',
+    });
+    await expect(chat).toBeVisible();
+    await expect(
+        page.locator('[data-suncokret-placement="anchored"]'),
+    ).toBeVisible();
+    await expect(greeting).toHaveCount(0);
+
+    await chat.getByRole('button', { name: 'Zatvori' }).click();
+    await expect(chat).toHaveCount(0);
+    await expect(greeting).toHaveCount(0);
+    await expect(
+        page.getByRole('button', { name: 'Suncokret AI' }),
     ).toBeVisible();
 });
 

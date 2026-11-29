@@ -1,11 +1,13 @@
 import { GameHistoryIcon } from '@gredice/ui/GameIcons';
-import { Typography } from '@gredice/ui/Typography';
+import { GameMedallion } from '../game-pieces/GamePieces';
 
 export function NoSunflowersPlaceholder() {
     return (
-        <Typography level="body2" className="flex items-center gap-2">
-            <GameHistoryIcon className="size-8 shrink-0" aria-hidden />
+        <p className="flex items-center gap-3 text-sm font-semibold text-muted-foreground">
+            <GameMedallion size="md">
+                <GameHistoryIcon />
+            </GameMedallion>
             <span>Nema aktivnosti suncokreta</span>
-        </Typography>
+        </p>
     );
 }

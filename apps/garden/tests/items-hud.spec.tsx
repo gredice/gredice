@@ -329,7 +329,7 @@ test('warms item thumbnails one menu level ahead while idle', async ({
         .toContain('LemonadeStand.webp');
 });
 
-test('item picker floats above the bottom edge without a border', async ({
+test('item picker floats above the bottom edge as a game card', async ({
     mount,
     page,
 }) => {
@@ -361,7 +361,8 @@ test('item picker floats above the bottom edge without a border', async ({
         };
     });
 
-    expect(surfaceStyle.borderWidths).toEqual(['0px', '0px', '0px', '0px']);
+    // The cream game card's rim, thicker along the bottom.
+    expect(surfaceStyle.borderWidths).toEqual(['3px', '3px', '6px', '3px']);
     expect(surfaceStyle.boxShadow).not.toBe('none');
 });
 
@@ -1070,7 +1071,7 @@ test('local sandbox decoration picker includes current decoration blocks', async
     await expect(page.getByRole('button', { name: 'MulchWood' })).toBeVisible();
 });
 
-test('item picker price buttons use the soft surface', async ({
+test('item picker price buttons use the sunflower chip', async ({
     mount,
     page,
 }) => {
@@ -1083,7 +1084,10 @@ test('item picker price buttons use the soft surface', async ({
         .filter({ hasText: '10' })
         .first();
     await expect(priceButton).toBeVisible();
-    await expect(priceButton).toHaveClass(/bg-primary\/10/u);
+    await expect(priceButton).toHaveCSS(
+        'background-color',
+        'rgb(255, 244, 194)',
+    );
 });
 
 test('raised-bed picker offers one complete 1 x 2 bed at the combined price', async ({
@@ -1203,7 +1207,11 @@ test('dragging a nested picker item hides and restores the same picker state on 
         'Malč',
     );
     await expect(mulchButton).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Posude' })).toHaveCount(0);
+    await expect(
+        pickerContent.locator(
+            '[data-items-picker-group-label][aria-pressed="true"]',
+        ),
+    ).toHaveText('Malč');
 });
 
 test('dismissing a nested picker keeps its content during the close animation', async ({
@@ -1227,7 +1235,11 @@ test('dismissing a nested picker keeps its content during the close animation', 
         'data-active-items-picker',
         'Malč',
     );
-    await expect(page.getByRole('button', { name: 'Posude' })).toHaveCount(0);
+    await expect(
+        pickerContent.locator(
+            '[data-items-picker-group-label][aria-pressed="true"]',
+        ),
+    ).toHaveText('Malč');
 
     await page.waitForTimeout(220);
     await expect(pickerContent).toHaveCount(0);

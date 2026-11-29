@@ -15,7 +15,6 @@ import {
     GameHistoryIcon as History,
     GameSeedPacketIcon as PlantingSeedIcon,
 } from '@gredice/ui/GameIcons';
-import { cx } from '@gredice/ui/utils';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useGameAnalytics } from '../../analytics/GameAnalyticsContext';
 import { useCurrentGarden } from '../../hooks/useCurrentGarden';
@@ -26,7 +25,7 @@ import {
 } from '../../hooks/useShoppingCart';
 import { useSwapShoppingCartPositions } from '../../hooks/useSwapShoppingCartPositions';
 import { isRaisedBedAbandoned } from '../../raisedBedConstants';
-import { ButtonGreen } from '../../shared-ui/ButtonGreen';
+import { GameMedallionButton } from '../../shared-ui/game-pieces/GamePieces';
 import { raisedBedFieldSectionCount } from '../../utils/raisedBedBlocks';
 import {
     getRaisedBedFieldPlantHistory,
@@ -179,23 +178,19 @@ function RaisedBedFieldLayerToggle({
     onClick: () => void;
     storageName: 'history' | 'planting' | 'relationships';
 }) {
+    // A medallion beside the bed: cream while the layer is off, a grass
+    // medallion with a soft ring while it is on.
     return (
-        <ButtonGreen
-            aria-label={label}
+        <GameMedallionButton
+            active={isPressed}
             aria-pressed={isPressed}
-            className={cx(
-                'size-10 p-0 shadow-md ring-1 ring-black/10 dark:ring-lime-100/10',
-                isPressed
-                    ? undefined
-                    : 'bg-white/85 bg-none text-lime-950 hover:bg-white dark:bg-slate-950/90 dark:text-lime-100 dark:hover:bg-slate-900',
-            )}
             data-raised-bed-layer-control={storageName}
+            icon={children}
+            label={label}
             onClick={onClick}
-            title={label}
-            type="button"
-        >
-            {children}
-        </ButtonGreen>
+            size="md"
+            tone={isPressed ? 'grass' : 'cream'}
+        />
     );
 }
 
@@ -526,7 +521,7 @@ export function RaisedBedField({
 
     return (
         <div className="relative size-full">
-            <div className="absolute -left-12 bottom-0 z-30 flex flex-col gap-2">
+            <div className="absolute -left-[3.25rem] bottom-0 z-30 flex flex-col gap-2.5">
                 <RaisedBedFieldLayerToggle
                     isPressed={isPlantingMode}
                     label={plantingModeToggleLabel}
@@ -540,7 +535,7 @@ export function RaisedBedField({
                     }}
                     storageName="planting"
                 >
-                    <PlantingSeedIcon aria-hidden className="size-5" />
+                    <PlantingSeedIcon aria-hidden />
                 </RaisedBedFieldLayerToggle>
                 {hasPlantHistory && (
                     <RaisedBedFieldLayerToggle
@@ -555,7 +550,7 @@ export function RaisedBedField({
                         }
                         storageName="history"
                     >
-                        <History aria-hidden className="size-5" />
+                        <History aria-hidden />
                     </RaisedBedFieldLayerToggle>
                 )}
                 <RaisedBedFieldLayerToggle
@@ -570,7 +565,7 @@ export function RaisedBedField({
                     }
                     storageName="relationships"
                 >
-                    <span className="flex items-center justify-center -space-x-1">
+                    <span className="flex items-center justify-center -space-x-1.5">
                         <GameHeartIcon
                             aria-hidden
                             className="size-5 shrink-0"
@@ -645,7 +640,7 @@ export function RaisedBedField({
                                     return (
                                         <div
                                             key={`${row.id}-${column.id}`}
-                                            className="size-full p-0.5"
+                                            className="size-full p-1"
                                         >
                                             <SortableFieldItem
                                                 id={positionIndex.toString()}

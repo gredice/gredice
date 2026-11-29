@@ -1,6 +1,4 @@
 import { Accordion } from '@gredice/ui/Accordion';
-import { Button } from '@gredice/ui/Button';
-import { Divider } from '@gredice/ui/Divider';
 import {
     ArrowDown,
     ArrowDownLeft,
@@ -23,8 +21,7 @@ import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { type FC, useEffect, useMemo, useState } from 'react';
-import { useCurrentGarden } from '../../../hooks/useCurrentGarden';
+import { type FC, type ReactNode, useEffect, useMemo, useState } from 'react';
 import {
     pushNotificationPreferenceUpdate,
     useNotificationPreferences,
@@ -33,13 +30,16 @@ import {
 import { usePushPermissionOnboarding } from '../../../hooks/usePushPermissionOnboarding';
 import { useWeatherNow } from '../../../hooks/useWeatherNow';
 import { notificationsViewSearchParam } from '../../../notificationFilters';
-import { SuncokretChatTrigger } from '../../SuncokretChatTrigger';
-import { suncokretContextConversationLabel } from '../../suncokretChatContext';
+import {
+    GameCandyButton,
+    GameMedallion,
+} from '../../../shared-ui/game-pieces/GamePieces';
 import { TimeOfDayDetails } from '../TimeOfDayDetails';
 import { RainIcon } from './icons/RainIcon';
 import { WeatherForecastDays } from './WeatherForecastDetails';
 import { WeatherHistoryPanel } from './WeatherHistoryModal';
-import { weatherIcons } from './WeatherIcons';
+import { weatherConditionLabels, weatherIcons } from './WeatherIcons';
+import { WeatherSuncokretButton } from './WeatherSuncokretButton';
 import {
     type WeatherPopoverView,
     WeatherViewToggle,
@@ -258,7 +258,7 @@ function WeatherAlertGroups({ alerts }: { alerts: WeatherAlert[] }) {
                 return (
                     <Accordion
                         className={cx(
-                            'border-amber-300 bg-amber-100 text-amber-950 shadow-none dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100',
+                            'rounded-2xl border-2 border-amber-300 bg-amber-100 text-amber-950 shadow-none dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100',
                             open && 'bg-amber-100 dark:bg-amber-950',
                         )}
                         key={group.key}
@@ -390,10 +390,10 @@ function WeatherAlertPreferencePrompt() {
             <Typography
                 level="body3"
                 secondary
-                className="col-span-full px-4 pb-3 text-xs"
+                className="col-span-full px-4 pb-3 font-semibold text-xs"
             >
                 Vremenska upozorenja su uključena.{' '}
-                <Link href={settingsHref} className="underline">
+                <Link href={settingsHref} className="font-bold underline">
                     Postavke
                 </Link>
             </Typography>
@@ -409,22 +409,26 @@ function WeatherAlertPreferencePrompt() {
     }
 
     return (
-        <Stack className="col-span-full px-4 pb-4" spacing={1}>
-            <div className="rounded border border-border/60 bg-muted/20 p-3">
+        <Stack className="col-span-full px-3 pb-3" spacing={1}>
+            <div className="rounded-2xl bg-tertiary/20 p-3">
                 <Stack spacing={2}>
                     <Stack spacing={0.5}>
-                        <Typography level="body2" semiBold>
+                        <Typography level="body2" className="font-extrabold">
                             Primati vremenska upozorenja?
                         </Typography>
-                        <Typography level="body3" secondary>
+                        <Typography
+                            level="body3"
+                            secondary
+                            className="font-semibold"
+                        >
                             Samo žuta, narančasta i crvena upozorenja za regiju
                             vrta.
                         </Typography>
                     </Stack>
                     <Row justifyContent="end" spacing={2} className="flex-wrap">
-                        <Button
+                        <GameCandyButton
                             size="sm"
-                            variant="plain"
+                            tone="cream"
                             disabled={busy}
                             onClick={() =>
                                 void saveWeatherAlertPreference(false).catch(
@@ -433,9 +437,10 @@ function WeatherAlertPreferencePrompt() {
                             }
                         >
                             Ne uključuj
-                        </Button>
-                        <Button
+                        </GameCandyButton>
+                        <GameCandyButton
                             size="sm"
+                            tone="grass"
                             disabled={busy}
                             onClick={() =>
                                 void saveWeatherAlertPreference(true).catch(
@@ -444,7 +449,7 @@ function WeatherAlertPreferencePrompt() {
                             }
                         >
                             Uključi
-                        </Button>
+                        </GameCandyButton>
                     </Row>
                     {savePreferencesMutation.isError && (
                         <Typography level="body3" secondary>
@@ -457,9 +462,28 @@ function WeatherAlertPreferencePrompt() {
     );
 }
 
+/** A small cream tile with one measurement. */
+function WeatherStat({
+    label,
+    children,
+}: {
+    label: string;
+    children: ReactNode;
+}) {
+    return (
+        <div className="flex min-w-0 flex-col gap-0.5 rounded-2xl bg-tertiary/20 px-3 py-2">
+            <span className="text-xs font-semibold text-muted-foreground">
+                {label}
+            </span>
+            <span className="flex items-center gap-1 text-base font-extrabold tabular-nums">
+                {children}
+            </span>
+        </div>
+    );
+}
+
 export function WeatherNowDetails({ farmId }: { farmId?: number | null } = {}) {
     const { data } = useWeatherNow(true, farmId);
-    const { data: currentGarden } = useCurrentGarden();
     // TODO: Add loading indicator
     // TODO: Add error message
 
@@ -468,6 +492,8 @@ export function WeatherNowDetails({ farmId }: { farmId?: number | null } = {}) {
     if (!data) return null;
 
     const WeatherIcon = data.symbol != null ? weatherIcons[data.symbol] : null;
+    const conditionLabel =
+        data.symbol != null ? weatherConditionLabels[data.symbol] : undefined;
     const WindIcon = data.windDirection
         ? windDirectionIcons[data.windDirection]
         : Empty;
@@ -488,53 +514,19 @@ export function WeatherNowDetails({ farmId }: { farmId?: number | null } = {}) {
             className={cx(
                 'max-h-[min(calc(100vh-6rem),44rem)] min-h-0 overflow-hidden',
                 view === 'graph'
-                    ? 'w-[min(calc(100vw-1rem),44rem)]'
-                    : 'w-[min(calc(100vw-1rem),26rem)]',
+                    ? 'w-[min(calc(100vw-2rem),44rem)]'
+                    : 'w-[min(calc(100vw-2rem),26rem)]',
             )}
             data-weather-now-details="true"
         >
             <Row
-                className="shrink-0 bg-background px-4 py-2"
+                className="shrink-0 gap-2 px-4 pt-3 pb-2"
                 justifyContent="space-between"
             >
-                <Typography level="body2" bold>
-                    {title}
-                </Typography>
-                <Row spacing={1}>
-                    <SuncokretChatTrigger
-                        title={
-                            showForecast
-                                ? 'Pitaj Suncokreta o vremenskoj prognozi'
-                                : 'Pitaj Suncokreta o trenutnom vremenu'
-                        }
-                        target={{
-                            conversationLabel:
-                                suncokretContextConversationLabel({
-                                    gardenName: currentGarden?.name,
-                                    uiContext: {
-                                        surface: 'weather',
-                                        view: showForecast
-                                            ? 'forecast'
-                                            : 'current',
-                                    },
-                                }),
-                            gardenId: currentGarden?.id ?? null,
-                            positionIndex: null,
-                            raisedBedId: null,
-                            uiContext: {
-                                surface: 'weather',
-                                view: showForecast ? 'forecast' : 'current',
-                            },
-                        }}
-                    />
-                    <WeatherViewToggle value={view} onValueChange={setView} />
-                </Row>
+                <span className="text-[0.9375rem] font-extrabold">{title}</span>
+                <WeatherViewToggle value={view} onValueChange={setView} />
             </Row>
-            <Divider />
-            <TimeOfDayDetails
-                compact
-                className="shrink-0 border-b bg-muted/20"
-            />
+            <TimeOfDayDetails compact className="mx-3 shrink-0" />
             <div
                 className="min-h-0 overflow-y-auto overscroll-contain"
                 data-weather-now-scroll="true"
@@ -544,107 +536,95 @@ export function WeatherNowDetails({ farmId }: { farmId?: number | null } = {}) {
                     <WeatherForecastDays limit={3} />
                 )}
                 {view === 'weather' && !showForecast && (
-                    <div className="grid grid-cols-[1fr_auto] gap-2">
-                        <Row spacing={2} className="p-4">
-                            <div className="my-1 mr-2">
-                                {WeatherIcon && (
-                                    <WeatherIcon.day className="size-12" />
+                    <div className="grid grid-cols-[1fr_auto] gap-x-2">
+                        <div className="flex min-w-0 items-start gap-3 p-3">
+                            <div className="flex shrink-0 flex-col items-center gap-1">
+                                <GameMedallion tone="water" size="xl">
+                                    {WeatherIcon ? <WeatherIcon.day /> : null}
+                                </GameMedallion>
+                                {conditionLabel && (
+                                    <span className="max-w-20 text-center text-xs font-extrabold leading-tight">
+                                        {conditionLabel}
+                                    </span>
                                 )}
                             </div>
-                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                <Stack>
-                                    <Typography level="body3">
-                                        Temperatura (prognoza)
-                                    </Typography>
-                                    <Typography semiBold>
-                                        {data.temperature ?? '—'}°C
-                                    </Typography>
-                                </Stack>
+                            <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 md:grid-cols-2">
+                                <WeatherStat label="Temperatura (prognoza)">
+                                    {data.temperature ?? '—'}°C
+                                </WeatherStat>
                                 {data.measuredTemperature && (
-                                    <Stack>
-                                        <Typography level="body3">
-                                            Izmjerena temperatura
-                                        </Typography>
-                                        <Typography semiBold>
-                                            {data.measuredTemperature.toFixed(
-                                                1,
-                                            )}
-                                            °C
-                                        </Typography>
-                                    </Stack>
+                                    <WeatherStat label="Izmjerena temperatura">
+                                        {data.measuredTemperature.toFixed(1)}
+                                        °C
+                                    </WeatherStat>
                                 )}
                                 {data.rain > 0 && (
-                                    <Stack spacing={1}>
-                                        <Typography level="body3">
-                                            Padaline
-                                        </Typography>
-                                        <div className="flex items-center space-x-1">
-                                            <RainIcon chance={rainChance} />
-                                            <Typography level="body2">
-                                                {data.rain} mm
-                                            </Typography>
-                                        </div>
-                                    </Stack>
+                                    <WeatherStat label="Padaline">
+                                        <RainIcon chance={rainChance} />
+                                        {data.rain} mm
+                                    </WeatherStat>
                                 )}
                                 {data.snowAccumulation > 0 && (
-                                    <Stack spacing={1}>
-                                        <Typography level="body3">
-                                            Snijeg
-                                        </Typography>
-                                        <div className="flex items-center space-x-1">
-                                            <Snowflake className="h-4 w-4 opacity-60" />
-                                            <Typography level="body2">
-                                                {data.snowAccumulation.toFixed(
-                                                    1,
-                                                )}{' '}
-                                                cm
-                                            </Typography>
-                                        </div>
-                                    </Stack>
+                                    <WeatherStat label="Snijeg">
+                                        <Snowflake className="size-4 opacity-60" />
+                                        {data.snowAccumulation.toFixed(1)} cm
+                                    </WeatherStat>
                                 )}
                                 {data.windSpeed > 0 && (
-                                    <Stack spacing={1}>
-                                        <Typography level="body3">
-                                            Vjetar
-                                        </Typography>
-                                        <div className="relative flex items-center space-x-1">
-                                            <Wind className="h-4 w-4 opacity-40" />
-                                            <Row>
+                                    <WeatherStat label="Vjetar">
+                                        <span className="relative flex items-center gap-1">
+                                            <Wind className="size-4 opacity-40" />
+                                            <span className="flex">
                                                 {Array(data.windSpeed)
                                                     .fill(0)
                                                     .map((_, i) => (
                                                         <WindIcon
                                                             // biome-ignore lint/suspicious/noArrayIndexKey: Allowed
                                                             key={i}
-                                                            className="-ml-1.5 h-4 w-4 first:ml-0"
+                                                            className="-ml-1.5 size-4 first:ml-0"
                                                         />
                                                     ))}
-                                            </Row>
-                                        </div>
-                                    </Stack>
+                                            </span>
+                                        </span>
+                                    </WeatherStat>
                                 )}
                             </div>
-                        </Row>
+                        </div>
+                        <div className="block pt-3 pr-3 md:hidden">
+                            <GameCandyButton
+                                size="sm"
+                                tone="water"
+                                endDecorator={<Navigate className="size-4" />}
+                                onClick={() => setShowForecast(true)}
+                            >
+                                Prognoza
+                            </GameCandyButton>
+                        </div>
                         {alerts.length > 0 && (
                             <WeatherAlertGroups alerts={alerts} />
                         )}
                         <WeatherAlertPreferencePrompt />
-                        <div className="block border-l md:hidden">
-                            <Button
-                                variant="plain"
-                                className="h-full rounded-none"
-                                endDecorator={<Navigate />}
-                                onClick={() => setShowForecast(true)}
-                            >
-                                Prognoza
-                            </Button>
-                        </div>
                     </div>
                 )}
             </div>
-            <Divider />
-            <Row className="shrink-0 px-4 py-2" justifyContent="space-between">
-                <Typography level="body3" className="flex gap-1">
+            <div className="shrink-0 px-3 pt-1">
+                <WeatherSuncokretButton
+                    label={
+                        showForecast
+                            ? 'Pitaj Suncokreta o vremenskoj prognozi'
+                            : 'Pitaj Suncokreta o trenutnom vremenu'
+                    }
+                    view={showForecast ? 'forecast' : 'current'}
+                />
+            </div>
+            <Row
+                className="shrink-0 px-4 pt-2 pb-3"
+                justifyContent="space-between"
+            >
+                <Typography
+                    level="body3"
+                    className="flex flex-wrap gap-1 font-semibold text-muted-foreground"
+                >
                     <span>Izvor podataka</span>
                     <Link
                         href={

@@ -1,5 +1,4 @@
 import type { BlockData } from '@gredice/client';
-import { Button } from '@gredice/ui/Button';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { currentAccountKeys } from '../hooks/useCurrentAccount';
@@ -10,6 +9,7 @@ import {
 } from '../hooks/useGardenAccountGroups';
 import { useOwnedPackLayouts } from '../hooks/useOwnedPackLayouts';
 import { packLayoutGardenSignature } from '../packLayouts/packLayoutPreviewState';
+import { GameCandyButton } from '../shared-ui/game-pieces/GamePieces';
 import { useGameState } from '../useGameState';
 import {
     getOwnedPackLineBlock,
@@ -41,8 +41,8 @@ export function GardenPackLayoutInventoryAction({
     );
     return (
         <div className="space-y-2 pt-3">
-            <Button
-                size="sm"
+            <GameCandyButton
+                tone="grass"
                 disabled={
                     !layouts.context.eligible ||
                     !available ||
@@ -108,7 +108,7 @@ export function GardenPackLayoutInventoryAction({
                 {layouts.isFetching
                     ? 'Učitavanje rasporeda…'
                     : 'Postavi kao na slici'}
-            </Button>
+            </GameCandyButton>
             {error && (
                 <p role="alert" className="text-sm text-destructive">
                     {error}

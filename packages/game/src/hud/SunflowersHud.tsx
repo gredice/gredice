@@ -1,124 +1,139 @@
-import { Button } from '@gredice/ui/Button';
-import { Divider } from '@gredice/ui/Divider';
-import { GameSunflowerIcon } from '@gredice/ui/GameIcons';
+import { GameInformationIcon, GameSunflowerIcon } from '@gredice/ui/GameIcons';
 import { useSearchParam } from '@gredice/ui/hooks';
-import { IconButton } from '@gredice/ui/IconButton';
-import {
-    Info,
-    Navigate,
-    ShoppingCart as ShoppingCartIcon,
-} from '@gredice/ui/icons';
+import { Navigate, ShoppingCart as ShoppingCartIcon } from '@gredice/ui/icons';
 import { Popper } from '@gredice/ui/Popper';
-import { Row } from '@gredice/ui/Row';
-import { Stack } from '@gredice/ui/Stack';
 import { sunflowerMascotArtwork } from '@gredice/ui/SunflowerVisuals';
-import { Typography } from '@gredice/ui/Typography';
+import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
+import type { ReactNode } from 'react';
 import { useCurrentAccount } from '../hooks/useCurrentAccount';
 import { useDailyReward } from '../hooks/useDailyReward';
 import { useShoppingCart } from '../hooks/useShoppingCart';
 import { KnownPages } from '../knownPages';
+import {
+    GameCandyButton,
+    GameMedallion,
+    GameMedallionButton,
+    gameCandyClassName,
+    gameCardClassName,
+    gameCardRuleClassName,
+    gameChipClassName,
+} from '../shared-ui/game-pieces/GamePieces';
 import { SunflowersList } from '../shared-ui/sunflowers/SunflowersList';
 import { formatSunflowers } from '../utils/sunflowerPricing';
-import { HudCard } from './components/HudCard';
+import styles from './SunflowersHud.module.css';
+
+/** A sunflower chip with an amount, for rewards and rates. */
+function SunflowerAmountChip({
+    children,
+    className,
+}: {
+    children: ReactNode;
+    className?: string;
+}) {
+    return (
+        <span
+            className={cx(
+                gameChipClassName,
+                'inline-flex shrink-0 items-center gap-1 whitespace-nowrap py-0.5 pr-1 pl-2 text-sm',
+                className,
+            )}
+        >
+            {children} <GameSunflowerIcon className="size-5 shrink-0" />
+        </span>
+    );
+}
 
 function DailyRewardInfo() {
     const { data } = useDailyReward();
     if (!data) return null;
     const currentDay = data.current.day >= 7 ? '7+' : data.current.day;
     return (
-        <Stack className="p-2">
-            <Typography level="body2" bold>
-                Dnevna aktivnost
-            </Typography>
-            <Row justifyContent="space-between">
-                <Typography level="body3">{`Danas - dan ${currentDay}`}</Typography>
-                <Typography level="body2">
-                    +{data.current.amount}{' '}
-                    <GameSunflowerIcon className="inline-block size-[1.2em] align-[-0.2em]" />
-                </Typography>
-            </Row>
-            <Row justifyContent="space-between">
-                <Typography level="body3">{`Sutra te čeka`}</Typography>
-                <Typography level="body2">
-                    +{data.next.amount}{' '}
-                    <GameSunflowerIcon className="inline-block size-[1.2em] align-[-0.2em]" />
-                </Typography>
-            </Row>
-        </Stack>
+        <div className="mx-3 flex flex-col gap-2 rounded-2xl bg-tertiary/20 p-3">
+            <span className="text-sm font-extrabold">Dnevna aktivnost</span>
+            <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-semibold text-muted-foreground">{`Danas - dan ${currentDay}`}</span>
+                <SunflowerAmountChip>
+                    +{data.current.amount}
+                </SunflowerAmountChip>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-semibold text-muted-foreground">{`Sutra te čeka`}</span>
+                <SunflowerAmountChip>+{data.next.amount}</SunflowerAmountChip>
+            </div>
+        </div>
+    );
+}
+
+function SunflowerRateTile({
+    label,
+    children,
+}: {
+    label: string;
+    children: ReactNode;
+}) {
+    return (
+        <div className="flex flex-col items-start gap-1.5 rounded-2xl bg-tertiary/20 p-3">
+            <span className="text-xs font-semibold text-muted-foreground">
+                {label}
+            </span>
+            <span className="flex items-center gap-1.5 text-sm font-extrabold tabular-nums">
+                1 € =<SunflowerAmountChip>{children}</SunflowerAmountChip>
+            </span>
+        </div>
     );
 }
 
 export function SunflowersInfoTooltipContent() {
     return (
-        <Stack className="p-4" spacing={4}>
-            <Row spacing={4} alignItems="start">
-                <Image
-                    src={sunflowerMascotArtwork}
-                    alt="Suncokret"
-                    width={72}
-                    height={72}
-                    className="size-16 shrink-0"
-                />
-                <Stack spacing={2}>
-                    <Typography level="body2" bold>
+        <div className="flex flex-col gap-4 p-4">
+            <div className="flex items-start gap-3">
+                <GameMedallion tone="sunflower" size="xl">
+                    <Image
+                        src={sunflowerMascotArtwork}
+                        alt=""
+                        width={72}
+                        height={72}
+                        className={styles.medallionArt}
+                    />
+                </GameMedallion>
+                <div className="flex min-w-0 flex-col gap-1">
+                    <span className="text-base font-extrabold">
                         Što su suncokreti?
-                    </Typography>
-                    <Typography level="body2">
+                    </span>
+                    <p className="text-sm">
                         Sakupljaj i koristi suncokrete za uređenje i dekoraciju
                         vrta ili kupnju i brigu o svojim biljkama 🌱
-                    </Typography>
-                </Stack>
-            </Row>
-            <Stack spacing={2}>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <Stack
-                        spacing={1}
-                        className="rounded-md border bg-muted/40 p-3"
-                    >
-                        <Typography
-                            level="body3"
-                            className="text-muted-foreground"
-                        >
-                            Plaćanje
-                        </Typography>
-                        <Typography level="body1" bold className="tabular-nums">
-                            1 € = 1.000{' '}
-                            <GameSunflowerIcon className="inline-block size-[1.2em] align-[-0.2em]" />
-                        </Typography>
-                    </Stack>
-                    <Stack
-                        spacing={1}
-                        className="rounded-md border bg-muted/40 p-3"
-                    >
-                        <Typography
-                            level="body3"
-                            className="text-muted-foreground"
-                        >
-                            Bonus za kupnju
-                        </Typography>
-                        <Typography level="body1" bold className="tabular-nums">
-                            1 € = 10{' '}
-                            <GameSunflowerIcon className="inline-block size-[1.2em] align-[-0.2em]" />
-                        </Typography>
-                    </Stack>
+                    </p>
                 </div>
-                <Typography level="body3" className="text-muted-foreground">
+            </div>
+            <div className="flex flex-col gap-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <SunflowerRateTile label="Plaćanje">
+                        1.000
+                    </SunflowerRateTile>
+                    <SunflowerRateTile label="Bonus za kupnju">
+                        10
+                    </SunflowerRateTile>
+                </div>
+                <p className="text-xs font-semibold text-muted-foreground">
                     Kod plaćanja suncokretima cijena se računa iz eura i
                     zaokružuje na cijeli broj.
-                </Typography>
-            </Stack>
-            <Button
-                variant="solid"
-                size="sm"
+                </p>
+            </div>
+            <a
                 href={KnownPages.GrediceSunflowers}
                 target="_blank"
-                className="self-start"
-                endDecorator={<Navigate className="size-5" />}
+                rel="noopener"
+                data-tone="grass"
+                className={gameCandyClassName(
+                    'inline-flex min-h-9 items-center gap-1.5 self-start px-3 text-sm',
+                )}
             >
                 Saznaj više
-            </Button>
-        </Stack>
+                <Navigate className="size-5" />
+            </a>
+        </div>
     );
 }
 
@@ -126,42 +141,44 @@ function SunflowersCard({ pendingSunflowers }: { pendingSunflowers: number }) {
     const [, setProfileModalOpen] = useSearchParam('pregled');
 
     return (
-        <Stack>
-            <Row
-                className="bg-background px-4 py-1"
-                justifyContent="space-between"
-            >
-                <Typography level="body2" bold>
+        <div className="flex flex-col gap-3 py-3">
+            <div className="flex items-center justify-between gap-3 px-4">
+                <span className="text-[0.9375rem] font-extrabold">
                     Suncokreti
-                </Typography>
+                </span>
                 <Popper
-                    className="w-[min(calc(100vw-2rem),28rem)] border-tertiary border-b-4"
+                    className={cx(
+                        gameCardClassName,
+                        'w-[min(calc(100vw-2rem),28rem)] overflow-hidden p-0',
+                    )}
                     trigger={
-                        <IconButton title="Što su suncokreti?" variant="plain">
-                            <Info className="size-4 shrink-0" />
-                        </IconButton>
+                        <GameMedallionButton
+                            icon={<GameInformationIcon />}
+                            label="Što su suncokreti?"
+                            size="xs"
+                        />
                     }
                 >
                     <SunflowersInfoTooltipContent />
                 </Popper>
-            </Row>
-            <Divider />
+            </div>
             <DailyRewardInfo />
-            <Divider />
+            <span
+                aria-hidden
+                className={cx(gameCardRuleClassName, 'mx-4 h-0.5')}
+            />
             <SunflowersList limit={5} pendingSunflowers={pendingSunflowers} />
-            <Divider />
-            <Stack>
-                <Button
-                    variant="plain"
-                    size="sm"
+            <div className="px-3">
+                <GameCandyButton
+                    tone="sunflower"
+                    size="md"
                     fullWidth
-                    className="rounded-t-none"
                     onClick={() => setProfileModalOpen('suncokreti')}
                 >
                     Pregled i kupnja suncokreta
-                </Button>
-            </Stack>
-        </Stack>
+                </GameCandyButton>
+            </div>
+        </div>
     );
 }
 
@@ -177,35 +194,35 @@ function SunflowersAmount() {
 
     return (
         <Popper
-            className="overflow-hidden border-tertiary border-b-4"
+            className={cx(
+                gameCardClassName,
+                'w-[min(calc(100vw-2rem),21rem)] overflow-hidden p-0',
+            )}
             side="bottom"
             sideOffset={12}
             trigger={
-                <Button
+                <button
+                    type="button"
                     aria-busy={isLoading}
-                    variant="plain"
                     title="Suncokreti"
                     data-sunflowers-hud-target
-                    startDecorator={
-                        <Image
-                            src={sunflowerMascotArtwork}
-                            alt="Suncokret"
-                            className="size-6"
-                            width={24}
-                            height={24}
-                        />
-                    }
-                    className="relative rounded-full px-2 md:min-w-20 justify-between pr-4"
+                    className={styles.chip}
                 >
-                    <Typography
-                        component="span"
-                        level="body2"
-                        className="inline-flex min-w-10 items-center pl-0.5 text-base"
+                    <GameMedallion
+                        tone="sunflower"
+                        className={styles.medallion}
                     >
+                        <GameSunflowerIcon className={styles.medallionArt} />
+                    </GameMedallion>
+                    <span className="sr-only">Suncokret</span>{' '}
+                    <span className={styles.amount}>
                         {isLoading ? (
                             <span
                                 aria-label="Učitavanje broja suncokreta"
-                                className="h-5 w-10 animate-pulse rounded-md bg-muted"
+                                className={cx(
+                                    styles.amountSkeleton,
+                                    'animate-pulse motion-reduce:animate-none',
+                                )}
                                 data-sunflowers-hud-amount-skeleton="true"
                                 role="status"
                             />
@@ -214,18 +231,18 @@ function SunflowersAmount() {
                         ) : (
                             '—'
                         )}
-                    </Typography>
+                    </span>
                     {pendingSunflowers > 0 && (
                         <span
                             aria-hidden="true"
                             title={`U košari: ${formatSunflowers(pendingSunflowers)} suncokreta`}
                             data-sunflowers-cart-indicator
-                            className="pointer-events-none absolute -right-1 -top-1 flex size-6 items-center justify-center rounded-full border border-background bg-neutral-100 text-neutral-900 shadow-xs"
+                            className={styles.cartIndicator}
                         >
-                            <ShoppingCartIcon className="size-[18px] shrink-0" />
+                            <ShoppingCartIcon className="size-3.5 shrink-0" />
                         </span>
                     )}
-                </Button>
+                </button>
             }
         >
             <SunflowersCard pendingSunflowers={pendingSunflowers} />
@@ -235,8 +252,8 @@ function SunflowersAmount() {
 
 export function SunflowersHud() {
     return (
-        <HudCard position="floating" open className="static z-[48]">
+        <div className="static z-[48]">
             <SunflowersAmount />
-        </HudCard>
+        </div>
     );
 }

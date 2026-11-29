@@ -1,5 +1,11 @@
 import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
+import {
+    GameMedallion,
+    gameCandyClassName,
+    gameChipClassName,
+    gameToneClassName,
+} from '../shared-ui/game-pieces/GamePieces';
 import styles from './BlockOptionsArt.module.css';
 import {
     type BlockOptionsArt,
@@ -16,11 +22,11 @@ export const blockOptionsTileClassName = styles.tile;
  * tone on the element.
  */
 export function blockOptionsCandyClassName(className?: string) {
-    return cx(styles.toned, styles.candy, className);
+    return gameCandyClassName(className);
 }
 
 /** A sunflower price chip. */
-export const blockOptionsChipClassName = styles.chip;
+export const blockOptionsChipClassName = gameChipClassName;
 
 /**
  * The item picker as a drop zone while a block is carried, tinted in the
@@ -28,7 +34,11 @@ export const blockOptionsChipClassName = styles.chip;
  * block is over it). Pass `data-tone` with that tone on the element.
  */
 export function blockOptionsDropZoneClassName(active: boolean) {
-    return cx(styles.toned, styles.dropZone, active && styles.dropZoneActive);
+    return cx(
+        gameToneClassName,
+        styles.dropZone,
+        active && styles.dropZoneActive,
+    );
 }
 
 /**
@@ -37,14 +47,14 @@ export function blockOptionsDropZoneClassName(active: boolean) {
  * drop zone: the label fills with the tone and the medallion tips forward.
  */
 export const blockOptionsDropBadgeClassName = cx(
-    styles.toned,
+    gameToneClassName,
     styles.dropBadge,
 );
 
 const medallionSizes = {
-    sm: { box: 'size-9', image: 'size-8', pixels: 32 },
-    md: { box: 'size-11', image: 'size-10', pixels: 40 },
-    lg: { box: 'size-16', image: 'size-14', pixels: 56 },
+    sm: { box: 'sm', image: 'size-8', pixels: 32 },
+    md: { box: 'md', image: 'size-10', pixels: 40 },
+    lg: { box: 'xl', image: 'size-14', pixels: 56 },
 } as const;
 
 /**
@@ -68,18 +78,12 @@ export function BlockOptionsMedallion({
 }) {
     const dimensions = medallionSizes[size];
     return (
-        <span
-            aria-hidden
-            className={cx(
-                styles.toned,
-                styles.medallion,
-                pop && styles.pop,
-                dimensions.box,
-                className,
-            )}
+        <GameMedallion
+            className={cx(pop && styles.pop, className)}
             data-block-options-medallion={art}
             data-pop-index={popIndex}
-            data-tone={tone}
+            size={dimensions.box}
+            tone={tone}
         >
             <Image
                 alt=""
@@ -91,7 +95,7 @@ export function BlockOptionsMedallion({
                 unoptimized
                 width={dimensions.pixels}
             />
-        </span>
+        </GameMedallion>
     );
 }
 

@@ -1,13 +1,17 @@
-import { Button } from '@gredice/ui/Button';
 import { GameSunflowerIcon } from '@gredice/ui/GameIcons';
 import { Approved, Empty } from '@gredice/ui/icons';
-import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import { useClaimDailyReward } from '../../hooks/useClaimDailyReward';
 import { useDailyReward } from '../../hooks/useDailyReward';
+import {
+    gameCandyClassName,
+    gameChipClassName,
+} from '../game-pieces/GamePieces';
 
 const rewards = [5, 10, 15, 20, 25, 50, 50];
+
+const dayTileClassName =
+    'relative flex h-full flex-col items-center justify-center gap-1.5 rounded-2xl border-2 p-2';
 
 export function DailyRewardOverview() {
     const { data } = useDailyReward();
@@ -32,41 +36,40 @@ export function DailyRewardOverview() {
     });
 
     return (
-        <Stack spacing={4}>
-            <Typography level="body2" bold>
-                Dnevna aktivnost
-            </Typography>
-            <div className="grid md:grid-cols-7 grid-cols-4 gap-2">
+        <div className="flex flex-col gap-4">
+            <span className="text-base font-extrabold">Dnevna aktivnost</span>
+            <div className="grid grid-cols-4 gap-2 md:grid-cols-7">
                 {columns.map((col) => {
                     const content = (
-                        <Stack spacing={2} alignItems="center">
+                        <>
                             {col.isClaimed ? (
-                                <Approved className="size-5 text-green-600" />
+                                <Approved className="size-5 text-green-700" />
                             ) : (
                                 <Empty className="size-5 text-muted-foreground" />
                             )}
-                            <Typography level="body3">{`Dan ${col.dayLabel}`}</Typography>
-                            <Typography level="body2">
+                            <span className="text-xs font-bold">{`Dan ${col.dayLabel}`}</span>
+                            <span
+                                className={cx(
+                                    gameChipClassName,
+                                    'inline-flex items-center gap-0.5 whitespace-nowrap py-0.5 pr-0.5 pl-1.5 text-xs',
+                                )}
+                            >
                                 +{col.amount}{' '}
-                                <GameSunflowerIcon className="inline-block size-[1.2em] align-[-0.2em]" />
-                            </Typography>
+                                <GameSunflowerIcon className="size-4 shrink-0" />
+                            </span>
                             {col.isNext && (
-                                <Button
-                                    variant="solid"
-                                    size="sm"
-                                    className="text-xs px-2 py-1 mt-1"
-                                    disabled={claimDailyReward.isPending}
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        claimDailyReward.mutate();
-                                    }}
+                                <span
+                                    data-tone="grass"
+                                    className={gameCandyClassName(
+                                        'mt-1 inline-flex min-h-7 items-center px-2 text-xs',
+                                    )}
                                 >
                                     {claimDailyReward.isPending
                                         ? 'Preuzimam...'
                                         : 'Preuzmi'}
-                                </Button>
+                                </span>
                             )}
-                        </Stack>
+                        </>
                     );
 
                     if (col.isNext) {
@@ -75,9 +78,10 @@ export function DailyRewardOverview() {
                                 key={col.day}
                                 type="button"
                                 className={cx(
-                                    'border',
-                                    'rounded-lg p-2 flex justify-center items-center h-full relative',
-                                    'focus:ring-2 focus:outline-hidden',
+                                    dayTileClassName,
+                                    'border-[#7bd03a] border-b-4 bg-[#e5f7d2] text-[#163b06]',
+                                    'cursor-pointer focus-visible:outline-3 focus-visible:outline-primary focus-visible:outline-offset-2',
+                                    'disabled:cursor-default disabled:opacity-70',
                                 )}
                                 onClick={() => claimDailyReward.mutate()}
                                 disabled={claimDailyReward.isPending}
@@ -91,10 +95,10 @@ export function DailyRewardOverview() {
                         <div
                             key={col.day}
                             className={cx(
-                                col.isClaimed &&
-                                    'bg-yellow-100 dark:bg-yellow-100/10 border-yellow-300 dark:border-yellow-300/20',
-                                !col.isClaimed && 'bg-muted',
-                                'rounded-lg p-2 flex justify-center items-center h-full border',
+                                dayTileClassName,
+                                col.isClaimed
+                                    ? 'border-[#ffb300] bg-[#fff4c2] text-[#4a3300]'
+                                    : 'border-tertiary/60 bg-tertiary/15',
                             )}
                         >
                             {content}
@@ -102,6 +106,6 @@ export function DailyRewardOverview() {
                     );
                 })}
             </div>
-        </Stack>
+        </div>
     );
 }

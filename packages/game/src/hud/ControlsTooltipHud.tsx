@@ -1,13 +1,14 @@
 'use client';
 
-import { IconButton } from '@gredice/ui/IconButton';
-import { Check, GamepadDirectional } from '@gredice/ui/icons';
+import { GameControllerIcon } from '@gredice/ui/GameIcons';
+import { Check } from '@gredice/ui/icons';
 import { Popper } from '@gredice/ui/Popper';
 import { useEffect, useState } from 'react';
 import { observeDocumentVisibility } from '../hooks/documentVisibilityObserver';
 import { VisibilityAwareInterval } from '../hooks/visibilityAwareInterval';
 import { useGameSceneRuntimeActive } from '../scene/sceneRuntimeActivity';
-import { ButtonGreen } from '../shared-ui/ButtonGreen';
+import { GameCandyButton } from '../shared-ui/game-pieces/GamePieces';
+import { HudControlButton } from './components/HudControlButton';
 import type { DeviceType } from './controls-tooltip';
 import { ControlsVisualization } from './controls-tooltip';
 
@@ -154,15 +155,13 @@ export function ControlsTooltipHud({
             side="top"
             sideOffset={offsetForItemsHud && deviceType !== 'mobile' ? 104 : 8}
             trigger={
-                <IconButton
-                    title={open ? 'Sakrij kontrole' : 'Prikaži kontrole'}
+                <HudControlButton
+                    active={open}
                     aria-controls="game-controls-tooltip"
                     aria-expanded={open}
-                    variant="plain"
-                    className="pointer-events-auto hover:bg-muted"
-                >
-                    <GamepadDirectional className="size-5" />
-                </IconButton>
+                    icon={<GameControllerIcon />}
+                    label={open ? 'Sakrij kontrole' : 'Prikaži kontrole'}
+                />
             }
         >
             <ControlsVisualization
@@ -170,15 +169,20 @@ export function ControlsTooltipHud({
                 mode={mode}
                 phase={phase}
             />
-            <ButtonGreen
-                title="Zatvori"
-                variant="soft"
-                size="sm"
+            <GameCandyButton
+                aria-label="Zatvori"
+                className="absolute top-4 right-4 z-10 size-8 min-h-0 shrink-0 p-0 sm:top-5 sm:right-5"
                 onClick={dismiss}
-                className="absolute top-4 right-4 z-10 shrink-0 size-7 min-h-0 p-0 rounded-full"
+                size="sm"
+                title="Zatvori"
+                tone="grass"
             >
-                <Check className="size-4 shrink-0" />
-            </ButtonGreen>
+                <Check
+                    aria-hidden
+                    className="size-4 shrink-0"
+                    strokeWidth={3}
+                />
+            </GameCandyButton>
         </Popper>
     );
 }

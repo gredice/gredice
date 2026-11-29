@@ -298,7 +298,7 @@ export function RaisedBedFieldSuggestions({
     return (
         <RaisedBedCard
             data-quick-sowing-recommendations
-            className="flex w-fit flex-col items-center gap-1 rounded-full px-2 py-2 md:w-auto md:self-stretch md:gap-2 md:px-2 md:pb-4 md:pt-3"
+            className="flex w-fit flex-col items-center gap-1 rounded-full px-2 py-2 md:w-auto md:self-stretch md:gap-2 md:rounded-[1.375rem] md:px-2 md:pb-4 md:pt-3"
         >
             <Typography
                 level="body2"

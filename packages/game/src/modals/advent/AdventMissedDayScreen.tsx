@@ -3,6 +3,7 @@
 import { Button } from '@gredice/ui/Button';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
+import { gameCandyClassName } from '../../shared-ui/game-pieces/GamePieces';
 
 type AdventMissedDayScreenProps = {
     day: number;
@@ -20,7 +21,7 @@ export function AdventMissedDayScreen({
 
             {/* Message */}
             <Stack spacing={4}>
-                <Typography level="h4" className="font-bold">
+                <Typography level="h4" className="font-extrabold">
                     Dan {day}
                 </Typography>
                 <Typography level="body2">
@@ -33,9 +34,10 @@ export function AdventMissedDayScreen({
 
             {/* Close button */}
             <Button
-                variant="solid"
+                variant="plain"
                 size="lg"
-                className="bg-[#8B0000] hover:bg-[#6B0000] text-white"
+                className={gameCandyClassName('min-h-12 px-6')}
+                data-tone="grass"
                 onClick={onClose}
             >
                 U redu

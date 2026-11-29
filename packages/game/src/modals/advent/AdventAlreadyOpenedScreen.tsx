@@ -2,12 +2,20 @@
 
 import { BlockImage } from '@gredice/ui/BlockImage';
 import { Button } from '@gredice/ui/Button';
+import { Check } from '@gredice/ui/icons';
 import { PlantOrSortImage } from '@gredice/ui/plants';
 import { Stack } from '@gredice/ui/Stack';
 import { sunflowerMascotArtwork } from '@gredice/ui/SunflowerVisuals';
 import { Typography } from '@gredice/ui/Typography';
+import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
 import { usePlantSort } from '../../hooks/usePlantSorts';
+import {
+    GameMedallion,
+    gameCandyClassName,
+    gameChipClassName,
+    gameSocketClassName,
+} from '../../shared-ui/game-pieces/GamePieces';
 
 type AdventAward = {
     kind: 'sunflowers' | 'plant' | 'decoration' | 'tree-decoration' | 'gift';
@@ -49,7 +57,9 @@ function SmallAwardImage({ award }: { award: AdventAward }) {
                         width={40}
                         height={40}
                     />
-                    <span className="font-bold text-yellow-500">
+                    <span
+                        className={cx(gameChipClassName, 'px-2 py-0.5 text-sm')}
+                    >
                         x{award.amount}
                     </span>
                 </div>
@@ -89,11 +99,13 @@ export function AdventAlreadyOpenedScreen({
     return (
         <Stack spacing={8} className="items-center text-center p-8">
             {/* Checkmark icon */}
-            <div className="text-6xl">✅</div>
+            <GameMedallion size="xl" tone="grass">
+                <Check className="size-8 stroke-[3]" />
+            </GameMedallion>
 
             {/* Message */}
             <Stack spacing={4}>
-                <Typography level="h4" className="font-bold">
+                <Typography level="h4" className="font-extrabold">
                     Dan {day}
                 </Typography>
                 <Typography level="body2">
@@ -106,7 +118,7 @@ export function AdventAlreadyOpenedScreen({
                 <Stack spacing={4} className="w-full">
                     <Typography
                         level="body2"
-                        className="text-muted-foreground font-semibold"
+                        className="text-muted-foreground font-extrabold"
                     >
                         Nagrade:
                     </Typography>
@@ -114,7 +126,7 @@ export function AdventAlreadyOpenedScreen({
                         {awards.map((award) => (
                             <div
                                 key={`${award.kind}-${award.blockId ?? award.amount ?? ''}`}
-                                className="bg-muted rounded-lg p-3 flex items-center justify-center"
+                                className={cx(gameSocketClassName, 'p-3')}
                             >
                                 <SmallAwardImage award={award} />
                             </div>
@@ -132,9 +144,10 @@ export function AdventAlreadyOpenedScreen({
 
             {/* Close button */}
             <Button
-                variant="solid"
+                variant="plain"
                 size="lg"
-                className="bg-[#8B0000] hover:bg-[#6B0000] text-white"
+                className={gameCandyClassName('min-h-12 px-6')}
+                data-tone="grass"
                 onClick={onClose}
             >
                 U redu

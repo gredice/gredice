@@ -1,10 +1,9 @@
 import { Alert } from '@gredice/ui/Alert';
-import { Button } from '@gredice/ui/Button';
 import { GameSunflowerIcon } from '@gredice/ui/GameIcons';
-import { IconButton } from '@gredice/ui/IconButton';
 import { Calendar, Delete, Info, Navigate, Truck } from '@gredice/ui/icons';
 import { ModalConfirm } from '@gredice/ui/ModalConfirm';
 import { Row } from '@gredice/ui/Row';
+import { Spinner } from '@gredice/ui/Spinner';
 import { Stack } from '@gredice/ui/Stack';
 import { SunflowerText } from '@gredice/ui/SunflowerVisuals';
 import { Typography } from '@gredice/ui/Typography';
@@ -35,16 +34,22 @@ import {
 } from '../shared-ui/delivery/HarvestScheduleStep';
 import { isHarvestDateWithinRange } from '../shared-ui/delivery/harvestSchedule';
 import { GameModal } from '../shared-ui/game-modal';
+import {
+    GameCandyButton,
+    GameMedallionButton,
+    gameChipClassName,
+    gameToneClassName,
+} from '../shared-ui/game-pieces/GamePieces';
 import { useShoppingCartOpenParam } from '../useUrlState';
 import {
     calculateSunflowerAmountFromPrices,
     formatSunflowers,
 } from '../utils/sunflowerPricing';
-import { HudCard } from './components/HudCard';
 import { HudListItemPresence } from './components/HudListItemPresence';
 import { ButtonConfirmPayment } from './components/shopping-cart/ButtonConfirmPayment';
 import { ShoppingCartItemsPresence } from './components/shopping-cart/ShoppingCartItemsPresence';
 import { ShoppingCartStepTransition } from './components/shopping-cart/ShoppingCartStepTransition';
+import railStyles from './HudRail.module.css';
 
 const sunflowerSuggestionLayoutExitDelayMs = 150;
 const shoppingBasketIconSrc = '/assets/hud/shopping-basket.webp';
@@ -295,13 +300,13 @@ export function ShoppingCart({
                             Provjeravam datume branja...
                         </Typography>
                         <Row justifyContent="end">
-                            <Button
+                            <GameCandyButton
                                 disabled={checkout.isPending}
-                                variant="outlined"
+                                tone="cream"
                                 onClick={handleBackToDelivery}
                             >
                                 Natrag
-                            </Button>
+                            </GameCandyButton>
                         </Row>
                     </Stack>
                 ) : null}
@@ -312,18 +317,27 @@ export function ShoppingCart({
                             ponovno ili odaberi drugi termin.
                         </Alert>
                         <Row justifyContent="end" spacing={4}>
-                            <Button
-                                variant="outlined"
+                            <GameCandyButton
+                                tone="cream"
                                 onClick={handleBackToDelivery}
                             >
                                 Natrag
-                            </Button>
-                            <Button
-                                loading={harvestSchedule.isFetching}
+                            </GameCandyButton>
+                            <GameCandyButton
+                                disabled={harvestSchedule.isFetching}
+                                startDecorator={
+                                    harvestSchedule.isFetching ? (
+                                        <Spinner
+                                            loadingLabel="Učitavanje"
+                                            className="shrink-0"
+                                        />
+                                    ) : undefined
+                                }
+                                tone="grass"
                                 onClick={() => harvestSchedule.refetch()}
                             >
                                 Pokušaj ponovno
-                            </Button>
+                            </GameCandyButton>
                         </Row>
                     </Stack>
                 ) : null}
@@ -373,13 +387,19 @@ export function ShoppingCart({
                     )}
                     data-shopping-cart-sunflowers-suggestion
                 >
-                    <Alert color="primary">
+                    <div
+                        className={cx(
+                            gameToneClassName,
+                            'rounded-2xl border-2 border-(--tone) bg-(--tone-tint) px-3 py-2 text-sm font-semibold text-(--tone-ink)',
+                        )}
+                        data-tone="sunflower"
+                    >
                         Dio košare možeš platiti u{' '}
-                        <span className="text-yellow-500">
+                        <span>
                             <GameSunflowerIcon className="inline-block size-[1.2em] align-[-0.2em]" />
                         </span>
                         . Odaberi željeni način plaćanja desno od cijene.
-                    </Alert>
+                    </div>
                 </div>
                 <Stack>
                     <Stack
@@ -401,7 +421,7 @@ export function ShoppingCart({
                         ) : null}
                     </Stack>
                     <Stack
-                        className="border-t mt-4 pt-2"
+                        className="mt-4 border-t-2 border-tertiary/50 pt-3"
                         data-shopping-cart-summary
                         spacing={2}
                     >
@@ -410,21 +430,33 @@ export function ShoppingCart({
                             alignItems="start"
                             spacing={4}
                         >
-                            <Typography level="body1">Ukupno</Typography>
-                            <Stack>
-                                <Typography level="body1" bold>
+                            <Typography
+                                level="body1"
+                                className="font-extrabold"
+                            >
+                                Ukupno
+                            </Typography>
+                            <Stack spacing={1} className="items-end">
+                                <Typography
+                                    level="body1"
+                                    className="font-extrabold tabular-nums"
+                                >
                                     {cart?.total.toFixed(2)} €
                                 </Typography>
                                 {(cart?.totalSunflowers ?? 0) > 0 && (
-                                    <Typography level="body1" bold>
+                                    <Typography
+                                        level="body2"
+                                        className={cx(
+                                            gameChipClassName,
+                                            'inline-flex items-center gap-1 px-2.5 py-0.5',
+                                        )}
+                                    >
                                         {(cart?.totalSunflowers ?? 0) > 0
                                             ? formatSunflowers(
                                                   cart?.totalSunflowers ?? 0,
                                               )
                                             : '0'}{' '}
-                                        <span className={'text-lg'}>
-                                            <GameSunflowerIcon className="inline-block size-[1.2em] align-[-0.2em]" />
-                                        </span>
+                                        <GameSunflowerIcon className="inline-block size-[1.2em]" />
                                     </Typography>
                                 )}
                             </Stack>
@@ -465,19 +497,25 @@ export function ShoppingCart({
                                     header="Brisanje košare"
                                     onConfirm={handleDeleteCart}
                                     trigger={
-                                        <Button
-                                            variant="plain"
+                                        <GameCandyButton
                                             disabled={
                                                 !cart?.items.length ||
                                                 deleteCart.isPending
                                             }
-                                            loading={deleteCart.isPending}
                                             startDecorator={
-                                                <Delete className="size-5 shrink-0" />
+                                                deleteCart.isPending ? (
+                                                    <Spinner
+                                                        loadingLabel="Učitavanje"
+                                                        className="shrink-0"
+                                                    />
+                                                ) : (
+                                                    <Delete className="size-5 shrink-0" />
+                                                )
                                             }
+                                            tone="cream"
                                         >
                                             Očisti košaru
-                                        </Button>
+                                        </GameCandyButton>
                                     }
                                 >
                                     <Typography>
@@ -486,8 +524,7 @@ export function ShoppingCart({
                                     </Typography>
                                 </ModalConfirm>
                                 {cart?.hasDeliverableItems ? (
-                                    <Button
-                                        variant="solid"
+                                    <GameCandyButton
                                         disabled={!cart.allowPurchase}
                                         startDecorator={
                                             !cart?.allowPurchase ? (
@@ -497,12 +534,13 @@ export function ShoppingCart({
                                         endDecorator={
                                             <Navigate className="size-5 shrink-0" />
                                         }
+                                        tone="grass"
                                         onClick={handleDelivery}
                                     >
                                         {isTemporaryUser
                                             ? 'Spremi račun za dostavu'
                                             : 'Dostava'}
-                                    </Button>
+                                    </GameCandyButton>
                                 ) : (
                                     <ButtonConfirmPayment
                                         cart={cart}
@@ -555,105 +593,92 @@ export function ShoppingCartHud({
         !isPending &&
         (Boolean(cart?.items.length) || showTransientHub || isOpen);
 
+    const itemCount = cart?.items.length ?? 0;
+
     return (
         <HudListItemPresence visible={visible}>
-            <HudCard
-                open
-                position="floating"
-                className="static size-12 p-0.5"
-                data-shopping-cart-hud-shell="true"
-            >
-                <Row spacing={2}>
-                    <GameModal
-                        open={enabled && isOpen}
-                        onOpenChange={(open) => {
-                            if (open) {
-                                track('game_cart_opened', {
-                                    item_count: cart?.items.length ?? 0,
-                                    total: cart?.total ?? 0,
-                                });
-                            } else {
-                                setCheckoutStep('cart');
-                                setDeliverySummary(null);
-                            }
-                            setIsOpen(open);
-                        }}
-                        title={
-                            checkoutStep === 'cart'
-                                ? 'Košara'
-                                : checkoutStep === 'delivery'
-                                  ? 'Dostava'
-                                  : deliverySummary?.mode === 'pickup'
-                                    ? 'Sažetak preuzimanja'
-                                    : 'Sažetak dostave'
-                        }
-                        className="md:max-w-2xl"
-                        headerIcon={
-                            checkoutStep === 'delivery' ? (
-                                <Truck className="size-7 shrink-0" />
-                            ) : checkoutStep === 'harvest' ? (
-                                <Calendar className="size-7 shrink-0" />
-                            ) : (
-                                <Image
-                                    alt=""
-                                    aria-hidden="true"
-                                    className="h-auto w-10 max-w-none object-contain drop-shadow-[0_2px_3px_rgb(15_23_42_/_0.25)]"
-                                    data-shopping-basket-modal-icon="true"
-                                    height={40}
-                                    src={shoppingBasketIconSrc}
-                                    unoptimized
-                                    width={40}
-                                />
-                            )
-                        }
-                        hudLayer
-                        trigger={
-                            <IconButton
-                                aria-label={`Košara, broj stavki: ${cart?.items.length ?? 0}`}
-                                title="Košara"
-                                variant="plain"
-                                className="relative size-10 overflow-visible rounded-full"
-                            >
-                                <span className="relative h-6 w-8 shrink-0">
-                                    <Image
-                                        alt=""
-                                        aria-hidden="true"
-                                        className="pointer-events-none absolute left-1/2 top-1/2 h-auto w-12 max-w-none -translate-x-1/2 -translate-y-[60%] object-contain drop-shadow-[0_3px_3px_rgba(31,52,30,0.24)]"
-                                        data-shopping-basket-trigger-icon="true"
-                                        height={45}
-                                        loading="eager"
-                                        src={shoppingBasketIconSrc}
-                                        unoptimized
-                                        width={48}
-                                    />
-                                </span>
-                                {Boolean(cart?.items.length) && (
-                                    <div
-                                        className={cx(
-                                            'pointer-events-none absolute -right-4 -top-4 z-20 flex size-6 items-center justify-center rounded-full border border-green-950/30 bg-green-500 px-1.5 text-sm font-semibold leading-none text-green-950 shadow-md',
-                                            (cart?.items.length ?? 0) > 99 &&
-                                                'text-[10px]',
-                                        )}
-                                        aria-hidden="true"
-                                        data-shopping-cart-count-badge="true"
-                                    >
-                                        {(cart?.items.length ?? 0) > 99
-                                            ? '99+'
-                                            : cart?.items.length}
-                                    </div>
-                                )}
-                            </IconButton>
-                        }
-                    >
-                        <ShoppingCart
-                            checkoutStep={checkoutStep}
-                            deliverySummary={deliverySummary}
-                            onCheckoutStepChange={setCheckoutStep}
-                            onDeliverySummaryChange={setDeliverySummary}
+            <GameModal
+                open={enabled && isOpen}
+                onOpenChange={(open) => {
+                    if (open) {
+                        track('game_cart_opened', {
+                            item_count: cart?.items.length ?? 0,
+                            total: cart?.total ?? 0,
+                        });
+                    } else {
+                        setCheckoutStep('cart');
+                        setDeliverySummary(null);
+                    }
+                    setIsOpen(open);
+                }}
+                title={
+                    checkoutStep === 'cart'
+                        ? 'Košara'
+                        : checkoutStep === 'delivery'
+                          ? 'Dostava'
+                          : deliverySummary?.mode === 'pickup'
+                            ? 'Sažetak preuzimanja'
+                            : 'Sažetak dostave'
+                }
+                className={cx(railStyles.panel, 'md:max-w-2xl')}
+                headerIcon={
+                    checkoutStep === 'delivery' ? (
+                        <Truck className="size-7 shrink-0" />
+                    ) : checkoutStep === 'harvest' ? (
+                        <Calendar className="size-7 shrink-0" />
+                    ) : (
+                        <Image
+                            alt=""
+                            aria-hidden="true"
+                            className="h-auto w-10 max-w-none object-contain drop-shadow-[0_2px_3px_rgb(15_23_42_/_0.25)]"
+                            data-shopping-basket-modal-icon="true"
+                            height={40}
+                            src={shoppingBasketIconSrc}
+                            unoptimized
+                            width={40}
                         />
-                    </GameModal>
-                </Row>
-            </HudCard>
+                    )
+                }
+                hudLayer
+                trigger={
+                    <GameMedallionButton
+                        active={enabled && isOpen}
+                        aria-label={`Košara, broj stavki: ${itemCount}`}
+                        badge={
+                            itemCount > 0 ? (
+                                <span data-shopping-cart-count-badge="true">
+                                    {itemCount > 99 ? '99+' : itemCount}
+                                </span>
+                            ) : undefined
+                        }
+                        data-shopping-cart-hud-shell="true"
+                        icon={
+                            <Image
+                                alt=""
+                                aria-hidden="true"
+                                data-shopping-basket-trigger-icon="true"
+                                draggable={false}
+                                height={45}
+                                loading="eager"
+                                src={shoppingBasketIconSrc}
+                                unoptimized
+                                width={48}
+                            />
+                        }
+                        label="Košara"
+                        medallionClassName="md:size-14"
+                        size="md"
+                        tone="carrot"
+                    />
+                }
+            >
+                <ShoppingCart
+                    checkoutStep={checkoutStep}
+                    deliverySummary={deliverySummary}
+                    onCheckoutStepChange={setCheckoutStep}
+                    onDeliverySummaryChange={setDeliverySummary}
+                />
+            </GameModal>
         </HudListItemPresence>
     );
 }

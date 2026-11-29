@@ -2,9 +2,7 @@ import {
     autumnPhotoPrompts,
     getAutumnPhotoFilename,
 } from '@gredice/js/autumnPhotoPrompts';
-import { Button } from '@gredice/ui/Button';
-import { IconButton } from '@gredice/ui/IconButton';
-import { Camera } from '@gredice/ui/icons';
+import { GameCameraIcon } from '@gredice/ui/GameIcons';
 import { useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -20,7 +18,9 @@ import {
     gardenAccountGroupsKeys,
 } from '../hooks/useGardenAccountGroups';
 import { GameModal } from '../shared-ui/game-modal';
+import { GameCandyButton } from '../shared-ui/game-pieces/GamePieces';
 import { useGameState, useGameStateStore } from '../useGameState';
+import { HudControlButton } from './components/HudControlButton';
 import { GardenPhotoRendererLoader } from './GardenPhotoRendererLoader';
 import type { GardenPhotoRequest } from './gardenPhotoRequest';
 
@@ -245,15 +245,12 @@ export function AutumnPhotoHud() {
                     }
                 }}
                 title="Jesenski foto trenuci"
+                headerIcon={<GameCameraIcon className="size-9" />}
                 trigger={
-                    <IconButton
-                        variant="plain"
-                        aria-label="Jesenski foto trenuci"
-                        title="Jesenski foto trenuci"
-                        className="size-10"
-                    >
-                        <Camera className="size-5" />
-                    </IconButton>
+                    <HudControlButton
+                        icon={<GameCameraIcon />}
+                        label="Jesenski foto trenuci"
+                    />
                 }
             >
                 <div className="min-w-0 space-y-4">
@@ -263,13 +260,13 @@ export function AutumnPhotoHud() {
                         prijava. Privatnost vrta ostaje ista.
                     </p>
                     <fieldset className="space-y-2">
-                        <legend className="font-medium">
+                        <legend className="mb-2 font-extrabold">
                             Odaberi inspiraciju
                         </legend>
                         {autumnPhotoPrompts.map((prompt) => (
                             <label
                                 key={prompt.id}
-                                className="flex cursor-pointer items-start gap-3 rounded-lg border p-3"
+                                className="flex cursor-pointer items-start gap-3 rounded-2xl border-2 border-tertiary/70 bg-background p-3 transition-colors has-checked:border-[#7bd03a] has-checked:bg-[#e5f7d2] has-checked:shadow-[0_3px_0_#4c9a1d] motion-reduce:transition-none"
                             >
                                 <input
                                     type="radio"
@@ -280,10 +277,10 @@ export function AutumnPhotoHud() {
                                         setPromptId(prompt.id);
                                         setSaved(false);
                                     }}
-                                    className="mt-1"
+                                    className="mt-1 size-4 shrink-0 accent-[#4c9a1d]"
                                 />
                                 <span>
-                                    <span className="block font-medium">
+                                    <span className="block font-extrabold">
                                         {prompt.title}
                                     </span>
                                     <span className="block text-sm text-muted-foreground">
@@ -299,22 +296,40 @@ export function AutumnPhotoHud() {
                         gredica, poruka na natpisima, vremenskih efekata i
                         pokretnih posjetitelja.
                     </p>
-                    {error && <p role="alert">{error}</p>}
+                    {error && (
+                        <p
+                            role="alert"
+                            className="rounded-xl bg-[#ffe2dd] px-3 py-2 text-sm font-bold text-[#9d1f15]"
+                        >
+                            {error}
+                        </p>
+                    )}
                     {request ? (
                         <div className="space-y-2">
-                            <p role="status">Priprema fotografije…</p>
-                            <Button variant="plain" onClick={cancel}>
+                            <p role="status" className="font-bold">
+                                Priprema fotografije…
+                            </p>
+                            <GameCandyButton tone="cream" onClick={cancel}>
                                 Prekini fotografiranje
-                            </Button>
+                            </GameCandyButton>
                         </div>
                     ) : (
-                        <Button onClick={capture}>
+                        <GameCandyButton
+                            tone="grass"
+                            onClick={capture}
+                            startDecorator={
+                                <GameCameraIcon
+                                    aria-hidden
+                                    className="-my-1 size-7 shrink-0"
+                                />
+                            }
+                        >
                             {error
                                 ? 'Pokušaj ponovno'
                                 : photo
                                   ? 'Snimi novi pogled'
                                   : 'Fotografiraj odabrani pogled'}
-                        </Button>
+                        </GameCandyButton>
                     )}
                     {photo && (
                         <div className="space-y-3">
@@ -324,9 +339,11 @@ export function AutumnPhotoHud() {
                                 alt="Pregled odabranog vrta bez osobnih oznaka"
                                 width={photo.width}
                                 height={photo.height}
-                                className="h-auto w-full rounded-lg"
+                                className="h-auto w-full rounded-2xl border-[3px] border-tertiary"
                             />
-                            <Button onClick={save}>Spremi PNG na uređaj</Button>
+                            <GameCandyButton tone="water" onClick={save}>
+                                Spremi PNG na uređaj
+                            </GameCandyButton>
                             <p className="text-sm">
                                 Ništa se ne učitava niti objavljuje. Pregled
                                 nestaje kad zatvoriš prozor ili promijeniš račun
@@ -335,7 +352,7 @@ export function AutumnPhotoHud() {
                         </div>
                     )}
                     {saved && (
-                        <p role="status">
+                        <p role="status" className="font-bold">
                             Fotografija je predana pregledniku za spremanje na
                             uređaj.
                         </p>

@@ -1,9 +1,10 @@
-import { Button } from '@gredice/ui/Button';
 import { Info, Navigate } from '@gredice/ui/icons';
 import { ModalConfirm } from '@gredice/ui/ModalConfirm';
+import { Spinner } from '@gredice/ui/Spinner';
 import { SunflowerText } from '@gredice/ui/SunflowerVisuals';
 import type { useCheckout } from '../../../hooks/useCheckout';
 import type { useShoppingCart } from '../../../hooks/useShoppingCart';
+import { GameCandyButton } from '../../../shared-ui/game-pieces/GamePieces';
 import { formatSunflowers } from '../../../utils/sunflowerPricing';
 import { SunflowerCheckoutBalance } from './SunflowerCheckoutBalance';
 
@@ -33,23 +34,25 @@ export function ButtonConfirmPayment({
         !cart?.items.length ||
         checkout.isPending ||
         !cart?.allowPurchase;
+    // The green candy is the pay action; it spins while the checkout runs.
+    const startDecorator = checkout.isPending ? (
+        <Spinner loadingLabel="Učitavanje" className="shrink-0" />
+    ) : !cart?.allowPurchase ? (
+        <Info className="size-5 shrink-0" />
+    ) : undefined;
+    const endDecorator = <Navigate className="size-5 shrink-0" />;
 
     if (requiresAccountUpgrade) {
         return (
-            <Button
-                variant="solid"
+            <GameCandyButton
+                tone="grass"
                 onClick={onConfirm}
                 disabled={buttonDisabled}
-                loading={checkout.isPending}
-                startDecorator={
-                    !cart?.allowPurchase ? (
-                        <Info className="size-5 shrink-0" />
-                    ) : undefined
-                }
-                endDecorator={<Navigate className="size-5 shrink-0" />}
+                startDecorator={startDecorator}
+                endDecorator={endDecorator}
             >
                 {cart?.totalSunflowers ? confirmPaymentLabel : paymentLabel}
-            </Button>
+            </GameCandyButton>
         );
     }
 
@@ -63,40 +66,28 @@ export function ButtonConfirmPayment({
                     }
                     onConfirm={onConfirm}
                     trigger={
-                        <Button
-                            variant="solid"
+                        <GameCandyButton
+                            tone="grass"
                             disabled={buttonDisabled}
-                            loading={checkout.isPending}
-                            startDecorator={
-                                !cart?.allowPurchase ? (
-                                    <Info className="size-5 shrink-0" />
-                                ) : undefined
-                            }
-                            endDecorator={
-                                <Navigate className="size-5 shrink-0" />
-                            }
+                            startDecorator={startDecorator}
+                            endDecorator={endDecorator}
                         >
                             {confirmPaymentLabel}
-                        </Button>
+                        </GameCandyButton>
                     }
                 >
                     <SunflowerCheckoutBalance cart={cart} />
                 </ModalConfirm>
             ) : (
-                <Button
-                    variant="solid"
+                <GameCandyButton
+                    tone="grass"
                     onClick={onConfirm}
                     disabled={buttonDisabled}
-                    loading={checkout.isPending}
-                    startDecorator={
-                        !cart?.allowPurchase ? (
-                            <Info className="size-5 shrink-0" />
-                        ) : undefined
-                    }
-                    endDecorator={<Navigate className="size-5 shrink-0" />}
+                    startDecorator={startDecorator}
+                    endDecorator={endDecorator}
                 >
                     {paymentLabel}
-                </Button>
+                </GameCandyButton>
             )}
         </>
     );

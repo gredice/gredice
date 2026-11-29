@@ -1,3 +1,4 @@
+import type { GameTone } from '../shared-ui/game-pieces/GamePieces';
 import type { BlockOptionsAction } from './blockOptionsActions';
 import { blockOptionsToolbarCopy } from './blockOptionsCopy';
 
@@ -18,18 +19,8 @@ export const blockOptionsArtSrc = {
 
 export type BlockOptionsArt = keyof typeof blockOptionsArtSrc;
 
-/**
- * Colour role of a medallion or candy button (GAME_ART.md role table):
- * sunflower yellow, water blue, grass green, ripe red, carrot orange, and
- * the cream of the HUD cards.
- */
-export type BlockOptionsTone =
-    | 'sunflower'
-    | 'water'
-    | 'grass'
-    | 'ripe'
-    | 'carrot'
-    | 'cream';
+/** Colour role of a medallion or candy button (see `GameTone`). */
+export type BlockOptionsTone = GameTone;
 
 const artTones: Record<BlockOptionsArt, BlockOptionsTone> = {
     expand: 'sunflower',

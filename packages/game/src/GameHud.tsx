@@ -1,7 +1,6 @@
 'use client';
 
-import { IconButton } from '@gredice/ui/IconButton';
-import { Megaphone } from '@gredice/ui/icons';
+import { GameIdeaIcon } from '@gredice/ui/GameIcons';
 import { cx } from '@gredice/ui/utils';
 import { type ReactNode, useEffect, useState } from 'react';
 import { BlockOptionsHud } from './blockOptions/BlockOptionsHud';
@@ -17,6 +16,7 @@ import { AutumnActivityHud } from './hud/AutumnActivityHud';
 import { AutumnPhotoHud } from './hud/AutumnPhotoHud';
 import { CameraHud } from './hud/CameraHud';
 import { ControlsTooltipHud } from './hud/ControlsTooltipHud';
+import { HudControlButton } from './hud/components/HudControlButton';
 import { HudListItemPresence } from './hud/components/HudListItemPresence';
 import { DebugHudDynamic } from './hud/DebugHudDynamic';
 import { GardenActionHud } from './hud/GardenActionHud';
@@ -47,11 +47,21 @@ import { OverviewModal } from './modals/OverviewModal';
 import { WoodenSignModal } from './modals/WoodenSignModal';
 import { useGameState } from './useGameState';
 
+/**
+ * Below 1280 px the bottom-left medallions stack above the item tray: side
+ * by side, the game-card tray runs under them on tablets and small laptops.
+ */
 export const gameHudBottomBarClassName =
-    'pointer-events-none absolute bottom-[var(--game-safe-area-bottom,0px)] left-[var(--game-safe-area-left,0px)] right-[var(--game-safe-area-right,0px)] flex flex-col items-center md:block';
+    'pointer-events-none absolute bottom-[var(--game-safe-area-bottom,0px)] left-[var(--game-safe-area-left,0px)] right-[var(--game-safe-area-right,0px)] flex flex-col items-center xl:block';
 
+/**
+ * The bottom-left row of cream medallions (rotate, sound, photo, help).
+ * They stand on the scene 12 px from the edges on phones, 16 px on
+ * tablets and 20 px on wide screens, where they sit beside the item tray;
+ * a crowded phone row wraps instead of running off the screen.
+ */
 export const gameHudBottomControlsClassName =
-    'self-start flex flex-row items-end justify-start p-2 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4 motion-safe:duration-300 motion-safe:ease-out md:absolute md:bottom-0 md:left-0';
+    'self-start flex flex-row flex-wrap items-end justify-start gap-2.5 pt-3 pb-2 pl-3 md:p-4 xl:p-5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4 motion-safe:duration-300 motion-safe:ease-out xl:absolute xl:bottom-0 xl:left-0';
 
 export const gameHudBottomItemsClassName = 'flex w-full justify-center';
 
@@ -194,7 +204,7 @@ export function GameHud({
                 data-game-hud-top-left
                 inert={packLayoutActive || blockExpandActive ? true : undefined}
                 className={cx(
-                    'absolute top-[calc(var(--game-safe-area-top,0px)+0.5rem)] left-[calc(var(--game-safe-area-left,0px)+0.5rem)] flex flex-col items-start gap-2',
+                    'absolute top-[calc(var(--game-safe-area-top,0px)+0.5rem)] left-[calc(var(--game-safe-area-left,0px)+0.5rem)] flex flex-col items-start gap-3 [&>*:first-child]:mb-1',
                     gameHudEntranceClassName,
                     'motion-safe:slide-in-from-left-4',
                 )}
@@ -267,7 +277,7 @@ export function GameHud({
             <div
                 data-game-hud-top-right
                 className={cx(
-                    'absolute top-[calc(var(--game-safe-area-top,0px)+0.5rem)] right-[calc(var(--game-safe-area-right,0px)+0.5rem)] flex items-end flex-col-reverse gap-1 md:flex-row md:gap-2',
+                    'absolute top-[calc(var(--game-safe-area-top,0px)+0.5rem)] right-[calc(var(--game-safe-area-right,0px)+0.5rem)] flex items-end flex-col-reverse gap-3 md:flex-row md:items-center',
                     gameHudEntranceClassName,
                     'motion-safe:slide-in-from-right-4',
                 )}
@@ -317,18 +327,15 @@ export function GameHud({
                         <ControlsTooltipHud isCloseup={isCloseup} />
                     ) : null}
                     {whatsNewHudEnabled && (
-                        <IconButton
-                            title="Što je novo"
-                            variant="plain"
+                        <HudControlButton
+                            icon={<GameIdeaIcon />}
+                            label="Što je novo"
                             onClick={() =>
                                 setWhatsNewOpenRequestId(
                                     (current) => current + 1,
                                 )
                             }
-                            className="pointer-events-auto hover:bg-muted"
-                        >
-                            <Megaphone className="size-5" />
-                        </IconButton>
+                        />
                     )}
                 </div>
                 <div

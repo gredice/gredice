@@ -2,7 +2,6 @@ import { timeZoneDayKey } from '@gredice/js/dates';
 import { readSelectedPlantingOperationTarget } from '@gredice/js/plants';
 import { Button } from '@gredice/ui/Button';
 import { Divider } from '@gredice/ui/Divider';
-import { DotIndicator } from '@gredice/ui/DotIndicator';
 import {
     GameHistoryIcon as History,
     GameMailboxIcon as Inbox,
@@ -67,6 +66,10 @@ import {
     useShoppingCart,
 } from '../hooks/useShoppingCart';
 import { GameModal } from '../shared-ui/game-modal';
+import {
+    GameMedallionButton,
+    gameCardClassName,
+} from '../shared-ui/game-pieces/GamePieces';
 import { useShoppingCartOpenParam } from '../useUrlState';
 import type { GardenOperationsBubbleItem } from './GardenOperationsDayBubbles';
 import { GardenOperationsDayGroup } from './GardenOperationsDayGroup';
@@ -2010,6 +2013,7 @@ export function GardenOperationsHud({
     defaultOpen?: boolean;
 } = {}) {
     const { track } = useGameAnalytics();
+    const [isOpen, setIsOpen] = useState(defaultOpen ?? false);
     const referenceDate = useLiveTime();
     const { data: currentGarden } = useCurrentGarden();
     const { data: operationsData } = useOperationDefinitions();
@@ -2167,35 +2171,46 @@ export function GardenOperationsHud({
     return (
         <Popper
             defaultOpen={defaultOpen}
+            onOpenChange={setIsOpen}
             side="bottom"
             sideOffset={12}
-            className="w-[28rem] max-w-[90vw] overflow-hidden border-tertiary border-b-4"
+            className={cx(
+                gameCardClassName,
+                'w-[28rem] max-w-[90vw] overflow-hidden',
+            )}
             trigger={
-                <Button
-                    variant="plain"
-                    className="relative rounded-full p-0 aspect-square"
-                    title="Status radnji"
+                <GameMedallionButton
+                    active={isOpen}
+                    aria-label={
+                        activeOperationCount > 0
+                            ? `Status radnji, aktivnih: ${activeOperationCount}`
+                            : 'Status radnji'
+                    }
+                    badge={
+                        activeOperationCount > 0
+                            ? activeOperationCount > 99
+                                ? '99+'
+                                : activeOperationCount
+                            : undefined
+                    }
+                    icon={<ListTodo />}
+                    label="Status radnji"
                     onClick={() =>
                         track('game_operations_opened', {
                             source: 'quick_panel',
                         })
                     }
-                >
-                    {activeOperationCount > 0 && (
-                        <div className="absolute right-1 top-1">
-                            <DotIndicator color={'success'} />
-                        </div>
-                    )}
-                    <ListTodo className="size-8" />
-                </Button>
+                    size="md"
+                    tone="grass"
+                />
             }
         >
             <Stack>
                 <Row
-                    className="bg-background px-4 py-2"
+                    className="px-4 pt-2.5 pb-1.5"
                     justifyContent="space-between"
                 >
-                    <Typography level="body2" bold>
+                    <Typography level="body1" className="font-extrabold">
                         Planirane radnje
                     </Typography>
                 </Row>

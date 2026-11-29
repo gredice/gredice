@@ -1,13 +1,11 @@
 'use client';
 
 import { useSearchParam } from '@gredice/ui/hooks';
-import { IconButton } from '@gredice/ui/IconButton';
-import { cx } from '@gredice/ui/utils';
 import { useCallback, useEffect, useState } from 'react';
 import { useAdventCalendar } from '../hooks/useAdventCalendar';
 import { SantaCapIcon } from '../icons/SantaCap';
+import { GameMedallionButton } from '../shared-ui/game-pieces/GamePieces';
 import { isAdventCalendarHudPeriod } from './adventCalendarPeriod';
-import { HudCard } from './components/HudCard';
 import { HudMessageBubble } from './components/HudMessageBubble';
 
 const ADVENT_MESSAGE_DISMISSED_KEY = 'advent-message-dismissed-day';
@@ -57,37 +55,32 @@ export function AdventHud() {
     };
 
     return (
-        <HudCard open position="floating" className="static p-0.5">
-            <div className="relative flex items-center gap-2">
-                {/* Message bubble */}
-                {hasDayToOpen && !isDismissed && (
-                    <HudMessageBubble
-                        position="right"
-                        variant="green"
-                        onClick={handleMessageClick}
-                    >
-                        Novi dan je stigao! 🎄
-                    </HudMessageBubble>
+        <div className="relative flex items-center gap-2">
+            {/* Message bubble */}
+            {hasDayToOpen && !isDismissed && (
+                <HudMessageBubble
+                    position="right"
+                    variant="green"
+                    onClick={handleMessageClick}
+                >
+                    Novi dan je stigao! 🎄
+                </HudMessageBubble>
+            )}
+            <div className="relative">
+                {/* Pulsating sunflower ring when there's a day to open */}
+                {hasDayToOpen && (
+                    <div className="pointer-events-none absolute -inset-1 rounded-full border-2 border-[#ffb300] animate-ping motion-reduce:hidden" />
                 )}
-                <div className="relative">
-                    {/* Pulsating ring when there's a day to open */}
-                    {hasDayToOpen && (
-                        <div className="absolute -inset-1 rounded-full border-2 border-green-400 animate-ping pointer-events-none" />
-                    )}
-                    <IconButton
-                        variant="plain"
-                        className={cx(
-                            'rounded-full size-10',
-                            hasDayToOpen &&
-                                'border-[1.5px] border-green-400 !bg-green-500 dark:!bg-green-800 hover:!bg-green-400 dark:hover:!bg-green-600',
-                        )}
-                        title="Adventski kalendar"
-                        onClick={() => setAdventParam('open')}
-                    >
-                        <SantaCapIcon className="size-6 shrink-0" />
-                    </IconButton>
-                </div>
+                <GameMedallionButton
+                    badge={hasDayToOpen ? true : undefined}
+                    icon={<SantaCapIcon draggable={false} />}
+                    label="Adventski kalendar"
+                    medallionClassName="md:size-14"
+                    onClick={() => setAdventParam('open')}
+                    size="md"
+                    tone="sunflower"
+                />
             </div>
-        </HudCard>
+        </div>
     );
 }

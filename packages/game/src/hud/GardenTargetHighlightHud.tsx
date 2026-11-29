@@ -1,12 +1,17 @@
 'use client';
-import { Button } from '@gredice/ui/Button';
 import { GameSeedlingIcon as Sprout } from '@gredice/ui/GameIcons';
 import { Close } from '@gredice/ui/icons';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
+import { cx } from '@gredice/ui/utils';
 import { useEffect } from 'react';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
+import {
+    GameMedallion,
+    GameMedallionButton,
+    gameCardClassName,
+} from '../shared-ui/game-pieces/GamePieces';
 import { useGameState } from '../useGameState';
 
 const highlightDurationMs = 9000;
@@ -52,32 +57,38 @@ export function GardenTargetHighlightHud() {
         <div className="pointer-events-none absolute top-[calc(var(--game-safe-area-top,0px)+4rem)] left-[var(--game-safe-area-left,0px)] right-[var(--game-safe-area-right,0px)] z-20 flex justify-center px-2">
             <Row
                 alignItems="center"
-                className="pointer-events-auto w-full max-w-[26rem] rounded-lg border border-tertiary/50 bg-background/95 p-2 pr-1 shadow-lg backdrop-blur"
-                spacing={2}
+                className={cx(
+                    gameCardClassName,
+                    'pointer-events-auto w-full max-w-[26rem] p-2 pr-2.5',
+                )}
+                spacing={3}
             >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-tertiary-foreground">
-                    <Sprout aria-hidden className="size-4" />
-                </span>
+                <GameMedallion size="md" tone="grass">
+                    <Sprout aria-hidden />
+                </GameMedallion>
                 <Stack className="min-w-0 flex-1" spacing={0}>
-                    <Typography level="body3" secondary>
+                    <Typography
+                        className="text-[0.6875rem] font-extrabold uppercase tracking-wide"
+                        level="body3"
+                    >
                         Prikaz u vrtu
                     </Typography>
-                    <Typography className="truncate" level="body2" semiBold>
+                    <Typography
+                        className="truncate font-extrabold"
+                        level="body2"
+                    >
                         {locationLabel}
                     </Typography>
                     <Typography className="truncate" level="body3" secondary>
                         {highlight.message}
                     </Typography>
                 </Stack>
-                <Button
-                    aria-label="Sakrij oznaku"
-                    className="size-8 shrink-0 px-0"
+                <GameMedallionButton
+                    icon={<Close aria-hidden className="size-3.5 stroke-[3]" />}
+                    label="Sakrij oznaku"
                     onClick={clearHighlight}
                     size="sm"
-                    variant="plain"
-                >
-                    <Close aria-hidden className="size-4" />
-                </Button>
+                />
             </Row>
         </div>
     );
