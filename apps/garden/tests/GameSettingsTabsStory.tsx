@@ -1,10 +1,18 @@
 import { useMemo } from 'react';
+import { useGameAudio } from '../../../packages/game/src/hooks/useGameAudio';
 import { GameTab } from '../../../packages/game/src/modals/components/GameTab';
 import { SoundTab } from '../../../packages/game/src/modals/components/SoundTab';
 import {
     createGameState,
     GameStateContext,
 } from '../../../packages/game/src/useGameState';
+
+function AudioState() {
+    const { isSuspended } = useGameAudio();
+    return (
+        <span data-testid="audio-state" data-suspended={isSuspended} hidden />
+    );
+}
 
 /**
  * The game and sound settings pages of the overview, on a fresh game
@@ -27,6 +35,7 @@ export function GameSettingsTabsStory() {
             data-testid="settings-tabs"
         >
             <GameStateContext.Provider value={gameState}>
+                <AudioState />
                 <GameTab />
                 <SoundTab />
             </GameStateContext.Provider>

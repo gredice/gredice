@@ -1,4 +1,5 @@
 import { Leaf, Play, Reset } from '@gredice/ui/icons';
+import { useAudioPauseNotice } from '../../hooks/useAudioPauseNotice';
 import { useGameAudio } from '../../hooks/useGameAudio';
 import { GameNotice } from '../../shared-ui/game-pieces/GameNotice';
 import { GameCandyButton } from '../../shared-ui/game-pieces/GamePieces';
@@ -39,6 +40,7 @@ export function SoundSettingsCard() {
             setVolume: setEffectsVolume,
         },
     } = useGameAudio();
+    const showPausedNotice = useAudioPauseNotice(isSuspended);
 
     function handleMasterVolumeChange(newVolume: number) {
         setMasterVolume(newVolume);
@@ -71,7 +73,7 @@ export function SoundSettingsCard() {
 
     return (
         <GameSettingsCard>
-            {isSuspended && (
+            {showPausedNotice && (
                 <GameNotice
                     action={
                         <GameCandyButton
