@@ -7,14 +7,17 @@ import { sunflowerMascotArtwork } from '@gredice/ui/SunflowerVisuals';
 import { Typography } from '@gredice/ui/Typography';
 import Image from 'next/image';
 import { SantaCapIcon } from '../../icons/SantaCap';
-import { KnownPages } from '../../knownPages';
 import { adventTitleFont } from './fonts';
 
 type AdventWelcomeScreenProps = {
     onContinue: () => void;
+    rulesUrl: string;
 };
 
-export function AdventWelcomeScreen({ onContinue }: AdventWelcomeScreenProps) {
+export function AdventWelcomeScreen({
+    onContinue,
+    rulesUrl,
+}: AdventWelcomeScreenProps) {
     return (
         <Stack spacing={4} className="items-center text-center p-4">
             {/* Mascot with Santa cap */}
@@ -45,16 +48,14 @@ export function AdventWelcomeScreen({ onContinue }: AdventWelcomeScreenProps) {
             </Typography>
 
             <Typography level="body3" className="max-w-xs">
-                Sudjelovanjem prihvaćaš{' '}
                 <a
                     className="underline"
-                    href={KnownPages.AdventRules2025}
+                    href={rulesUrl}
                     target="_blank"
                     rel="noreferrer"
                 >
-                    Pravila natječaja
+                    Pravila Adventa
                 </a>
-                .
             </Typography>
 
             {/* Continue button */}

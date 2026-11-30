@@ -28,13 +28,12 @@ export function AdventDescriptionScreen({
             {/* Description */}
             <Stack spacing={2}>
                 <Typography level="body2" className="max-w-xs">
-                    Da bi pokupio svoj zadnji, najslađi poklončić, trebaš proći
-                    cijeli put.
+                    Otvori današnje polje kalendara i pogledaj svoju nagradu.
                 </Typography>
 
                 <Typography level="body2" className="max-w-xs">
-                    Svaki dan otvori po jedan prozorčić adventskog kalendara i
-                    nakon 24 dana čeka te gift box.
+                    Sutra se otvara novo polje. Spremljene nagrade možeš ponovno
+                    pogledati u otvorenim poljima.
                 </Typography>
             </Stack>
 
