@@ -1,3 +1,4 @@
+import type { AdventCampaignReceipt } from '../../adventCampaignContract';
 import type { OperationTaskAdminEvent } from '../../operationTaskAdministration';
 import { knownEventTypes } from './knownEventTypes';
 import type {
@@ -816,6 +817,15 @@ export const knownEvents = {
             data: AdventCalendarOpenPayload,
         ) => ({
             type: knownEventTypes.occasions.adventCalendarOpen,
+            version: 1,
+            aggregateId,
+            data,
+        }),
+        adventCampaignDayOpenedV1: (
+            aggregateId: string,
+            data: AdventCampaignReceipt,
+        ) => ({
+            type: knownEventTypes.occasions.adventCampaignDayOpened,
             version: 1,
             aggregateId,
             data,

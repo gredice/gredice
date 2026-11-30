@@ -32,3 +32,28 @@ Simulirani HUD, današnje polje, dostupnost i otvaranja koriste iste izolirane t
 P0 temelji kampanje i pouzdanog otvaranja prethode aktivaciji stvarnih nagrada. Izolirana simulacija prethodi provjeri redizajna. Dnevni tok, uvod i prikaz nagrade koriste te temelje; provjera pristupačnosti obuhvaća završni integrirani kalendar. P2 podsjetnici, zbirka i nadoknada propuštenog dana imaju vlastite preduvjete.
 
 Nadoknada propuštenog dana zahtijeva odluku o pravilima prije implementacije. Ovaj plan ne mijenja povijesne uvjete za 2025. Objavljivanje demo PR-a ne zatvara implementacijske podzadatke.
+
+## Konfiguracija kampanje 2026.
+
+API otvara kampanju `calendar-2026` samo ako su istodobno postavljeni
+`GREDICE_ADVENT_2026_ENABLED=true` i valjan privatni `GREDICE_ADVENT_2026_CONFIG`.
+Bez njih javno otkrivanje kampanje vraća `campaign: null`, a izravni zahtjevi
+za stanje i otvaranje dobivaju 404. Povijest `calendar-2025` ostaje dostupna
+na postojećoj autentificiranoj ruti, a staro otvaranje ostaje zatvoreno.
+
+JSON konfiguracija sadrži `rulesUrl` za objavljena pravila na Gredicama i
+`rewardsByDay` s točno 24 neprazna popisa. Indeks 0 pripada 1. prosinca.
+Podržani zapisi su `{"kind":"sunflowers","amount":1}` te
+`{"kind":"inventory","entityTypeName":"block","entityId":"123","amount":1,"title":"Naziv nagrade"}`.
+Primjeri opisuju format. U stvarnom katalogu zalihe trebaju koristiti objavljene
+`block` ili `plantSort` identitete. Ista nagrada ne smije se ponoviti unutar jednog dana.
+Vratašca se mogu otvoriti od lokalne ponoći do sljedeće ponoći u `Europe/Zagreb`,
+od 1. do 24. prosinca. Nagrade pripadaju registriranom računu i ne traže vrt.
+Ova konfiguracija podržava digitalne nagrade i dnevno otvaranje tijekom tog dana.
+
+Prije aktivacije pregledati stvarnih 24 popisa nagrada, provjeriti da pravila
+odgovaraju ponudi, učitati objavljenu stranicu pravila i potvrditi objavljene
+identitete zaliha. Provjeriti da su integracija u vrtu i korisničke provjere
+spremne. Držati produkcijsku zastavicu isključenu dok te provjere ne prođu.
+Vrijednosti okoline čitaju se u API projektu. Gašenje zastavice skriva novu
+kampanju i zaustavlja nova otvaranja. Već dodijeljene nagrade ostaju na računu.
