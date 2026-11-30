@@ -121,6 +121,7 @@ export const knownEventTypes = {
     },
     occasions: {
         adventCalendarOpen: 'occasion.advent.calendar.open',
+        adventCampaignDayOpened: 'occasion.advent.campaign.day.opened',
     },
     inventory: {
         add: 'inventory.add',
