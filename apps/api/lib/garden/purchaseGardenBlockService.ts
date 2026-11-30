@@ -1,4 +1,5 @@
 import type { BlockData } from '@gredice/directory-types';
+import { isLegacyBlockAlias } from '@gredice/js/blocks';
 import {
     createEntityAppearanceVariantForPlacement,
     isAppearanceVariantEntityName,
@@ -284,6 +285,10 @@ function findRequestedBlock(
     blockData: readonly BlockData[],
     blockName: string,
 ) {
+    if (isLegacyBlockAlias(blockName)) {
+        fail('BLOCK_NOT_FOUND', 400, 'Requested block not found');
+    }
+
     const matches = blockData.filter(
         (candidate) => candidate.information?.name === blockName,
     );

@@ -442,7 +442,7 @@
     },
     {
       "path": "packages/game/src/hud/ItemsHud.tsx",
-      "sha256": "53482429bd0f93f90d99a7115e09f92c39a3fa598127a5d01bb818a609f4679e"
+      "sha256": "8e4e1786707a6b0f02dff8660ed45834e76bfc2cdc42295a4f5d7fdb49d19f78"
     },
     {
       "path": "packages/game/src/internalSceneBlockData.ts",

@@ -3,7 +3,7 @@
 import { GameControllerIcon } from '@gredice/ui/GameIcons';
 import { Check } from '@gredice/ui/icons';
 import { Popper } from '@gredice/ui/Popper';
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { observeDocumentVisibility } from '../hooks/documentVisibilityObserver';
 import { VisibilityAwareInterval } from '../hooks/visibilityAwareInterval';
 import { useIsLocalHudPreview } from '../localPreview';
@@ -81,57 +81,34 @@ function prefersReducedMotion() {
 const POPUP_GAP = 16;
 
 /**
- * Where the card goes relative to the controls button: shifted left so it
- * starts at the button row's left inset, with its tail over the button.
- * The button row is the parent of `marker`, a `display: contents` wrapper
- * around the trigger, so the layout of the row does not change.
+ * The trigger button inside `marker`, a `display: contents` wrapper around
+ * it, so the layout of the button row does not change.
  */
-function useButtonRowPlacement(
-    marker: HTMLSpanElement | null,
-    measuring: boolean,
-) {
-    const [placement, setPlacement] = useState({
-        alignOffset: 0,
-        tailLeft: 0,
-    });
+function findTrigger(marker: HTMLSpanElement | null) {
+    return marker?.querySelector(':scope > button') ?? null;
+}
 
-    useLayoutEffect(() => {
-        const trigger = marker?.querySelector(':scope > button');
-        const row = marker?.parentElement;
-        if (!measuring || !trigger || !row) return;
+/**
+ * Where the card goes relative to the controls button: shifted left so it
+ * starts at the button row's left inset. The button row is the parent of
+ * `marker`.
+ */
+function getButtonRowAlignOffset(marker: HTMLSpanElement | null) {
+    const trigger = findTrigger(marker);
+    const row = marker?.parentElement;
+    if (!trigger || !row) return 0;
 
-        const measure = () => {
-            const rowBox = row.getBoundingClientRect();
-            const triggerBox = trigger.getBoundingClientRect();
-            const rowInset =
-                Number.parseFloat(window.getComputedStyle(row).paddingLeft) ||
-                0;
-            const offset = Math.round(
-                triggerBox.left - (rowBox.left + rowInset),
-            );
-            setPlacement({
-                alignOffset: -offset,
-                tailLeft: Math.round(offset + triggerBox.width / 2),
-            });
-        };
-
-        measure();
-        const observer = new ResizeObserver(measure);
-        observer.observe(row);
-        window.addEventListener('resize', measure);
-        return () => {
-            observer.disconnect();
-            window.removeEventListener('resize', measure);
-        };
-    }, [marker, measuring]);
-
-    return placement;
+    const rowBox = row.getBoundingClientRect();
+    const triggerBox = trigger.getBoundingClientRect();
+    const rowInset =
+        Number.parseFloat(window.getComputedStyle(row).paddingLeft) || 0;
+    return rowBox.left + rowInset - triggerBox.left;
 }
 
 /**
  * The controls button of the bottom-left HUD row and its help card. The
  * card opens just above the button with its left edge on the row's inset
- * and a tail pointing down at the button. It stays narrow enough to clear
+ * and a tail pointing down at the button's centre. It stays narrow enough to clear
  * the item tray beside the row on wide screens and Suncokret's medallion
  * on phones. It opens by itself for players who have not seen it yet.
  */
@@ -148,7 +125,10 @@ export function ControlsTooltipHud({
     const [open, setOpen] = useState(false);
     const [phase, setPhase] = useState(0.75);
     const [marker, setMarker] = useState<HTMLSpanElement | null>(null);
-    const placement = useButtonRowPlacement(marker, open);
+    const alignOffset = useCallback(
+        () => getButtonRowAlignOffset(marker),
+        [marker],
+    );
     const runtimeActive = useGameSceneRuntimeActive();
     useEffect(() => {
         const syncDeviceType = () => {
@@ -218,7 +198,11 @@ export function ControlsTooltipHud({
         <span className="contents" ref={setMarker}>
             <Popper
                 align="start"
-                alignOffset={placement.alignOffset}
+                alignOffset={alignOffset}
+                arrow={
+                    <span className={styles.tail} data-controls-tooltip-tail />
+                }
+                arrowPadding={10}
                 aria-labelledby="game-controls-tooltip-title"
                 className="relative w-[min(18rem,calc(100vw-1.5rem-var(--game-safe-area-left,0px)-var(--game-safe-area-right,0px)))] max-w-[calc(100vw-1rem)] rounded-none border-0 bg-transparent p-0 shadow-none sm:w-[22.5rem]"
                 collisionPadding={8}
@@ -272,13 +256,6 @@ export function ControlsTooltipHud({
                         strokeWidth={3}
                     />
                 </GameCandyButton>
-                <span
-                    aria-hidden="true"
-                    className={styles.tail}
-                    style={{
-                        left: `clamp(1.625rem, ${placement.tailLeft.toString()}px, calc(100% - 1.625rem))`,
-                    }}
-                />
             </Popper>
         </span>
     );

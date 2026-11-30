@@ -910,8 +910,8 @@
       {
         "path": "packages/game/src/hud/ItemsHud.tsx",
         "previousSha256": "5dfe2573176a496a57bd554d68057545d5426a3247de1125145b6ab85ec121b1",
-        "currentSha256": "53482429bd0f93f90d99a7115e09f92c39a3fa598127a5d01bb818a609f4679e",
-        "note": "Pin refresh only, after the capture: the item picker's drop zone uses the block options artwork, and the tray itself is restyled with the shared game pieces, with the same bottom inset as the HUD's corner controls. A drop from the tray into the scene no longer reopens the item details. The item picker is not drawn in the arrangement captures, so no image changed."
+        "currentSha256": "8e4e1786707a6b0f02dff8660ed45834e76bfc2cdc42295a4f5d7fdb49d19f78",
+        "note": "Pin refresh only, after the capture: the item picker's drop zone uses the block options artwork, and the tray itself is restyled with the shared game pieces, with the same bottom inset as the HUD's corner controls. A drop from the tray into the scene no longer reopens the item details. The tray list no longer shows item names under the items, and legacy block aliases are no longer offered in it. The item picker is not drawn in the arrangement captures, so no image changed."
       },
       {
         "path": "packages/game/src/rain/RainWetOverlay.tsx",

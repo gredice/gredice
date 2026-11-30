@@ -506,8 +506,92 @@ for (const viewport of [
             guideBox.x + guideBox.width,
         );
         expect(closeBox.y).toBeGreaterThanOrEqual(guideBox.y);
+        await expectTailOnToggleCentre(page);
     });
 }
+
+/** The card's tail points at the centre of the controls button. */
+async function expectTailOnToggleCentre(page: Page) {
+    const tail = page.locator('[data-controls-tooltip-tail]');
+    const toggle = page.locator(
+        'button[aria-controls="game-controls-tooltip"]',
+    );
+    // The card can still be settling into place after it opens.
+    await expect
+        .poll(async () => {
+            const [tailBox, toggleBox] = await Promise.all([
+                tail.boundingBox(),
+                toggle.boundingBox(),
+            ]);
+            if (!tailBox || !toggleBox) return Number.POSITIVE_INFINITY;
+            return Math.abs(
+                tailBox.x +
+                    tailBox.width / 2 -
+                    (toggleBox.x + toggleBox.width / 2),
+            );
+        })
+        .toBeLessThanOrEqual(1.5);
+}
+
+test('controls instructions tail follows its button when the card is pushed in from the edge', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ height: 640, width: 320 });
+    await mount(<ItemsHudControlsTooltipStory />);
+    await expect(
+        page.locator('[data-controls-tooltip-hud="open"]'),
+    ).toBeVisible();
+    await expectTailOnToggleCentre(page);
+
+    // Push the button row inward so the card is clamped against the
+    // viewport's right edge instead of starting at the row's inset.
+    await page.getByTestId('bottom-controls').evaluate((node) => {
+        if (node instanceof HTMLElement) node.style.paddingLeft = '120px';
+    });
+    await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+    await expectTailOnToggleCentre(page);
+});
+
+test('controls instructions tail tracks a position-only shift in the button row', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ height: 800, width: 1280 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mount(<ItemsHudControlsTooltipStory />);
+
+    const card = page.locator('[data-controls-tooltip-hud="open"]');
+    const toggle = page.getByTitle('Sakrij kontrole');
+    const row = page.getByTestId('bottom-controls');
+    await row.evaluate((node) => {
+        if (node instanceof HTMLElement) node.style.width = '320px';
+    });
+    await expect(card).toBeVisible();
+    await expectTailOnToggleCentre(page);
+    const cardBefore = await card.boundingBox();
+    const toggleBefore = await toggle.boundingBox();
+    if (!cardBefore || !toggleBefore) throw new Error('Missing controls');
+
+    await row.evaluate((node) => {
+        const insertedControl = document.createElement('div');
+        insertedControl.className = 'h-10 w-8 shrink-0';
+        insertedControl.setAttribute('aria-hidden', 'true');
+        node.prepend(insertedControl);
+    });
+
+    await expectTailOnToggleCentre(page);
+    const cardAfter = await card.boundingBox();
+    const toggleAfter = await toggle.boundingBox();
+    if (!cardAfter || !toggleAfter) throw new Error('Missing moved controls');
+    expect(toggleAfter.x).toBeGreaterThan(toggleBefore.x + 20);
+    expect(toggleAfter.width).toBe(toggleBefore.width);
+    expect(cardAfter.width).toBe(cardBefore.width);
+    expect(Math.abs(cardAfter.x - cardBefore.x)).toBeLessThanOrEqual(1);
+    expect(
+        Math.abs(toggleAfter.y - cardAfter.y - cardAfter.height - 16),
+    ).toBeLessThanOrEqual(1);
+});
 
 test('automatically opening controls instructions preserve focus', async ({
     mount,
@@ -857,6 +941,35 @@ test('terrain blocks are grouped by biome or material type', async ({
     }
 });
 
+test('sandbox terrain groups variants and only offers current corner stairs', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize(TABLET_VIEWPORT);
+    await mount(<LocalSandboxItemsHudStory />);
+
+    const cornerStairs = page.getByRole('button', {
+        name: 'Kutne kamene stube',
+        exact: true,
+    });
+    const fallingSnow = page.getByRole('button', {
+        name: 'Block Snow Falling',
+        exact: true,
+    });
+
+    await page.getByRole('button', { name: 'Blokovi', exact: true }).click();
+    await expect(cornerStairs).toHaveCount(0);
+    await expect(fallingSnow).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Kamen', exact: true }).click();
+    await expect(cornerStairs).toHaveCount(1);
+    await expect(cornerStairs).toBeVisible();
+
+    await page.getByRole('button', { name: 'Natrag' }).click();
+    await page.getByRole('button', { name: 'Snijeg', exact: true }).click();
+    await expect(fallingSnow).toBeVisible();
+});
+
 test('tool picker lists functional garden boxes outside sandbox', async ({
     mount,
     page,
@@ -944,6 +1057,7 @@ test('sandbox decoration picker includes special blocks', async ({
 
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Blokovi' }).click();
+    await page.getByRole('button', { name: 'Snijeg', exact: true }).click();
 
     await expect(
         page.getByRole('button', { name: 'Block Snow Falling' }),
@@ -1148,6 +1262,26 @@ test('item picker price buttons use the sunflower chip', async ({
     await expect(priceButton).toHaveCSS(
         'background-color',
         'rgb(255, 244, 194)',
+    );
+});
+
+test('item sockets in a flyout show no name but keep their accessible name', async ({
+    mount,
+    page,
+}) => {
+    await mount(<ItemsHudAlignmentStory />);
+
+    await page.getByRole('button', { name: 'Gredica 1 × 2' }).click();
+
+    const item = page.getByRole('button', {
+        name: 'Raised Bed 1 × 2',
+        exact: true,
+    });
+    await expect(item).toBeVisible();
+    await expect(item).toHaveAttribute('title', 'Raised Bed 1 × 2');
+    // Only the socket and its price chip; no name under the socket.
+    await expect(page.locator('[data-items-picker-scroll]')).not.toContainText(
+        'Raised Bed',
     );
 });
 

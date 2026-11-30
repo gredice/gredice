@@ -1,3 +1,4 @@
+import { isLegacyBlockAlias } from '../blocks';
 import { isAppearanceVariantEntityName } from '../entityAppearanceVariants';
 import {
     type GardenBlockDataLike,
@@ -95,6 +96,7 @@ export type GardenBlockExpansionIneligibleReason =
     | 'garden-box'
     | 'gift-box'
     | 'animal'
+    | 'legacy-alias'
     | 'per-block-content'
     | 'unknown-block';
 
@@ -105,6 +107,10 @@ export type GardenBlockExpansionEligibility =
 function getExcludedBlockNameReason(
     blockName: string,
 ): GardenBlockExpansionIneligibleReason | null {
+    if (isLegacyBlockAlias(blockName)) {
+        return 'legacy-alias';
+    }
+
     if (blockName === RAISED_BED_BLOCK_NAME) {
         return 'raised-bed';
     }

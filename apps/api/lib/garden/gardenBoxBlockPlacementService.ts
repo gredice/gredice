@@ -1,4 +1,5 @@
 import type { BlockData } from '@gredice/directory-types';
+import { resolveCurrentTerrainBlockName } from '@gredice/js/blocks';
 import { isAppearanceVariantEntityName } from '@gredice/js/entityAppearanceVariants';
 import type { GardenBlockPlacementResult } from '@gredice/js/gardenBlocks';
 import {
@@ -433,7 +434,9 @@ export function createGardenBoxBlockPlacementService<Transaction>(
                                                 command.entityId,
                                             );
                                         const blockName =
-                                            requestedBlock.information.name;
+                                            resolveCurrentTerrainBlockName(
+                                                requestedBlock.information.name,
+                                            );
                                         assertPlaceableGardenBoxBlock(
                                             blockName,
                                         );
@@ -456,6 +459,14 @@ export function createGardenBoxBlockPlacementService<Transaction>(
                                                 block,
                                             ]),
                                         );
+                                        if (!blockDataByName.has(blockName)) {
+                                            // Recycle and storage also need the canonical directory row.
+                                            fail(
+                                                'BLOCK_DIRECTORY_UNAVAILABLE',
+                                                503,
+                                                'Garden block directory data is unavailable',
+                                            );
+                                        }
                                         const placement =
                                             dependencies.resolveGardenBlockPlacement(
                                                 {

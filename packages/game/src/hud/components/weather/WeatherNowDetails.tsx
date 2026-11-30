@@ -454,21 +454,40 @@ function WeatherAlertPreferencePrompt() {
     );
 }
 
-/** A small cream tile with one measurement. */
+/**
+ * A small cream tile with one measurement. Without a value it shows a
+ * muted dash, read out as `placeholder`, so the row of tiles keeps its
+ * shape whatever the weather.
+ */
 function WeatherStat({
     label,
+    placeholder,
     children,
 }: {
     label: string;
-    children: ReactNode;
+    placeholder: string;
+    children?: ReactNode;
 }) {
     return (
-        <div className="flex min-w-0 flex-col gap-0.5 rounded-2xl bg-tertiary/20 px-3 py-2">
-            <span className="text-xs font-semibold text-muted-foreground">
+        <div
+            className="flex min-w-0 flex-col gap-0.5 rounded-2xl bg-tertiary/20 px-3 py-2"
+            data-weather-stat={label}
+        >
+            <span className="truncate text-xs font-semibold text-muted-foreground">
                 {label}
             </span>
-            <span className="flex items-center gap-1 text-base font-extrabold tabular-nums">
-                {children}
+            <span className="flex min-h-6 items-center gap-1 text-base font-extrabold tabular-nums">
+                {children ?? (
+                    <>
+                        <span
+                            aria-hidden="true"
+                            className="text-muted-foreground"
+                        >
+                            —
+                        </span>
+                        <span className="sr-only">{placeholder}</span>
+                    </>
+                )}
             </span>
         </div>
     );
@@ -476,7 +495,8 @@ function WeatherStat({
 
 /**
  * The weather now view of the weather panel: the condition and temperature,
- * rain, snow and wind, then any weather warnings.
+ * a fixed row of rain, snow and wind tiles (a dash when there is none),
+ * then any weather warnings.
  */
 export function WeatherNowDetails({ farmId }: { farmId?: number | null } = {}) {
     const isLocalHudPreview = useIsLocalHudPreview();
@@ -507,8 +527,6 @@ export function WeatherNowDetails({ farmId }: { farmId?: number | null } = {}) {
         measuredTemperature != null
             ? `Izmjereno u vrtu · prognoza ${forecastTemperature} °C`
             : 'Prema prognozi';
-    const hasStats =
-        data.rain > 0 || data.snowAccumulation > 0 || data.windSpeed > 0;
 
     return (
         <div className="grid grid-cols-1 gap-3 pt-3">
@@ -532,40 +550,42 @@ export function WeatherNowDetails({ farmId }: { farmId?: number | null } = {}) {
                     </span>
                 </div>
             </div>
-            {hasStats && (
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-2 px-3">
-                    {data.rain > 0 && (
-                        <WeatherStat label="Padaline">
+            <div className="grid grid-cols-3 gap-2 px-3">
+                <WeatherStat label="Padaline" placeholder="Bez padalina">
+                    {data.rain > 0 ? (
+                        <>
                             <RainIcon chance={rainChance} />
                             {data.rain} mm
-                        </WeatherStat>
-                    )}
-                    {data.snowAccumulation > 0 && (
-                        <WeatherStat label="Snijeg">
+                        </>
+                    ) : undefined}
+                </WeatherStat>
+                <WeatherStat label="Snijeg" placeholder="Bez snijega">
+                    {data.snowAccumulation > 0 ? (
+                        <>
                             <Snowflake className="size-4 opacity-60" />
                             {data.snowAccumulation.toFixed(1)} cm
-                        </WeatherStat>
-                    )}
-                    {data.windSpeed > 0 && (
-                        <WeatherStat label="Vjetar">
-                            <span className="relative flex items-center gap-1">
-                                <Wind className="size-4 opacity-40" />
-                                <span className="flex">
-                                    {Array(data.windSpeed)
-                                        .fill(0)
-                                        .map((_, i) => (
-                                            <WindIcon
-                                                // biome-ignore lint/suspicious/noArrayIndexKey: Allowed
-                                                key={i}
-                                                className="-ml-1.5 size-4 first:ml-0"
-                                            />
-                                        ))}
-                                </span>
+                        </>
+                    ) : undefined}
+                </WeatherStat>
+                <WeatherStat label="Vjetar" placeholder="Bez vjetra">
+                    {data.windSpeed > 0 ? (
+                        <span className="relative flex items-center gap-1">
+                            <Wind className="size-4 opacity-40" />
+                            <span className="flex">
+                                {Array(data.windSpeed)
+                                    .fill(0)
+                                    .map((_, i) => (
+                                        <WindIcon
+                                            // biome-ignore lint/suspicious/noArrayIndexKey: Allowed
+                                            key={i}
+                                            className="-ml-1.5 size-4 first:ml-0"
+                                        />
+                                    ))}
                             </span>
-                        </WeatherStat>
-                    )}
-                </div>
-            )}
+                        </span>
+                    ) : undefined}
+                </WeatherStat>
+            </div>
             {alerts.length > 0 && <WeatherAlertGroups alerts={alerts} />}
             {!isLocalHudPreview && <WeatherAlertPreferencePrompt />}
         </div>

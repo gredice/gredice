@@ -159,6 +159,49 @@ test('the weather panel closes on Escape and reopens on the weather now', async 
     await expect(details).toHaveAttribute('data-weather-view', 'current');
 });
 
+for (const viewport of [DESKTOP_VIEWPORT, MOBILE_VIEWPORT]) {
+    test(`the weather now keeps rain, snow and wind tiles in one row at ${viewport.width.toString()} px`, async ({
+        mount,
+        page,
+    }) => {
+        await page.setViewportSize(viewport);
+        await mount(<WeatherHudStory />);
+        await page.getByTitle('Vrijeme', { exact: true }).click();
+
+        const details = page.locator('[data-weather-details="true"]');
+        await expect(details).toHaveAttribute('data-weather-view', 'current');
+        const tiles = details.locator('[data-weather-stat]');
+        await expect(tiles).toHaveCount(3);
+
+        // No rain or snow today: a dash on screen, read out in words.
+        const rain = details.locator('[data-weather-stat="Padaline"]');
+        const snow = details.locator('[data-weather-stat="Snijeg"]');
+        const wind = details.locator('[data-weather-stat="Vjetar"]');
+        await expect(rain).toHaveText(/Padaline.*Bez padalina/);
+        await expect(snow).toHaveText(/Snijeg.*Bez snijega/);
+        await expect(wind).not.toContainText('Bez vjetra');
+
+        const boxes = await Promise.all(
+            [rain, snow, wind].map((tile) => tile.boundingBox()),
+        );
+        const [rainBox, snowBox, windBox] = boxes;
+        if (!rainBox || !snowBox || !windBox) {
+            throw new Error('Expected the three weather tiles');
+        }
+        // One row of equal tiles: wind no longer stretches across the panel.
+        expect(Math.abs(rainBox.y - windBox.y)).toBeLessThanOrEqual(1);
+        expect(Math.abs(snowBox.y - windBox.y)).toBeLessThanOrEqual(1);
+        expect(Math.abs(rainBox.width - windBox.width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(rainBox.height - windBox.height)).toBeLessThanOrEqual(
+            1,
+        );
+        const panelBox = await details.boundingBox();
+        expect(windBox.x + windBox.width).toBeLessThanOrEqual(
+            (panelBox?.x ?? 0) + (panelBox?.width ?? 0),
+        );
+    });
+}
+
 test('with only a forecast the card shows today and opens the forecast', async ({
     mount,
     page,

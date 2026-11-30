@@ -838,6 +838,24 @@ describe('purchaseGardenBlock', () => {
         }
     });
 
+    it('refuses new purchases of the legacy corner stair alias even with a sale price', async () => {
+        for (const sandbox of [false, true]) {
+            const harness = makeHarness({
+                blockName: 'Block_Stone_Stairs_Half',
+                directoryPrice: 75,
+                sandbox,
+            });
+
+            const result = await harness.service(harness.command());
+
+            assert.equal(!result.ok && result.code, 'BLOCK_NOT_FOUND');
+            const state = harness.state();
+            assert.equal(state.blocks.length, 1);
+            assert.equal(state.debits.length, 0);
+            assert.equal(state.receipts.size, 0);
+        }
+    });
+
     it('returns insufficient balance without placement or receipt effects', async () => {
         const harness = makeHarness({ balance: 50, directoryPrice: 75 });
 

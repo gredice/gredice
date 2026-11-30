@@ -51,14 +51,16 @@ const command: GardenBoxBlockPlacementCommand = {
 };
 
 describe('placeGardenBoxBlock', () => {
-    test('fails a stalled new operation closed before writes, then preserves ordering, replay, and precedence', async () => {
+    test('restores a legacy item under its canonical name and preserves replay', async (context) => {
         const calls: string[] = [];
         const transaction = { id: 'shared-transaction' };
         let transactionActive = false;
+        const canonicalBlock = directoryBlock(102, 'Block_Stone_Stairs_Corner');
         const blockData = [
             directoryBlock(1, 'Block_Grass'),
             directoryBlock(2, 'GardenBox', { stackable: false }),
-            directoryBlock(101, 'Shade', { stackable: false }),
+            directoryBlock(101, 'Block_Stone_Stairs_Half'),
+            canonicalBlock,
         ];
         const preSnapshot = {
             garden: { id: 7, accountId: 'account-1', isSandbox: false },
@@ -83,6 +85,7 @@ describe('placeGardenBoxBlock', () => {
         } = { block: undefined, consumed: undefined };
         let directoryUnavailable = false;
         let directoryPending = false;
+        let canonicalBlockAvailable = true;
 
         const place = createGardenBoxBlockPlacementService({
             consumeGardenBoxInventoryItem: async (
@@ -93,16 +96,18 @@ describe('placeGardenBoxBlock', () => {
                 receivedTransaction,
             ) => {
                 assert.equal(receivedTransaction, transaction);
+                assert.equal(payload.entityId, command.entityId);
                 recordedPaidSunflowers.consumed = payload.paidSunflowers;
                 calls.push('consume');
             },
             createGardenBlock: async (
                 _gardenId,
-                _blockName,
+                blockName,
                 receivedTransaction,
                 paidSunflowers,
             ) => {
                 assert.equal(receivedTransaction, transaction);
+                assert.equal(blockName, canonicalBlock.information.name);
                 recordedPaidSunflowers.block = paidSunflowers;
                 calls.push('create-block');
                 return 'placed-1';
@@ -126,7 +131,9 @@ describe('placeGardenBoxBlock', () => {
                 if (directoryUnavailable) {
                     throw new Error('Directory unavailable');
                 }
-                return blockData;
+                return canonicalBlockAvailable
+                    ? blockData
+                    : blockData.filter((block) => block !== canonicalBlock);
             },
             getGardenBlockForUpdate: async () => {
                 calls.push('box-authority');
@@ -167,7 +174,14 @@ describe('placeGardenBoxBlock', () => {
                 calls.push('snapshot-pre');
                 return preSnapshot;
             },
-            resolveGardenBlockPlacement,
+            resolveGardenBlockPlacement: (input) => {
+                assert.equal(input.blockName, canonicalBlock.information.name);
+                assert.equal(
+                    input.blockDataByName.get(input.blockName),
+                    canonicalBlock,
+                );
+                return resolveGardenBlockPlacement(input);
+            },
             updateGardenStack: async (
                 _gardenId,
                 stack,
@@ -282,6 +296,38 @@ describe('placeGardenBoxBlock', () => {
 
         calls.length = 0;
         directoryPending = false;
+        snapshotReadCount = 0;
+
+        await context.test(
+            'returns a retryable error before writes when the canonical directory row is missing',
+            async () => {
+                canonicalBlockAvailable = false;
+                assert.deepEqual(await place(command), {
+                    ok: false,
+                    code: 'BLOCK_DIRECTORY_UNAVAILABLE',
+                    error: 'Garden block directory data is unavailable',
+                    status: 503,
+                });
+                assert.deepEqual(calls, [
+                    'catalog',
+                    'inventory-lock',
+                    'account-lock',
+                    'garden-lock',
+                    'authority',
+                    'box-authority',
+                    'receipt',
+                    'snapshot-pre',
+                ]);
+                assert.equal(storedPayload, undefined);
+                assert.deepEqual(recordedPaidSunflowers, {
+                    block: undefined,
+                    consumed: undefined,
+                });
+            },
+        );
+
+        calls.length = 0;
+        canonicalBlockAvailable = true;
         snapshotReadCount = 0;
         const result = await place(command);
 

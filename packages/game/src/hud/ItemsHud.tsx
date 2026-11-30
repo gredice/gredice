@@ -559,7 +559,11 @@ function useHudEntityPlacementState(
     const block = blockData?.find((block) => block.information.name === name);
     // Scene-only fallbacks keep authored public/outlet scenes renderable before
     // their catalog row is deployed, but they must never become a shop item.
-    if (!block || isInternalSceneBlockData(block)) {
+    if (
+        !block ||
+        isInternalSceneBlockData(block) ||
+        !isUserPlaceableEntityName(name)
+    ) {
         return null;
     }
 
@@ -964,6 +968,34 @@ function addItemsToNestedPicker({
     ];
 }
 
+function getTerrainItemsWithSandboxExtras(
+    hudItems: HudItem[],
+    extraItems: HudItemEntity[],
+) {
+    const looseItems = new Set(extraItems);
+    const groupedItems = hudItems.map((picker) => {
+        if (picker.type !== 'picker') {
+            return picker;
+        }
+
+        const variants = [...looseItems].filter((extra) =>
+            picker.items.some(
+                (item) =>
+                    item.type === 'entity' &&
+                    extra.name.startsWith(`${item.name}_`),
+            ),
+        );
+        for (const variant of variants) {
+            looseItems.delete(variant);
+        }
+        return variants.length > 0
+            ? { ...picker, items: [...picker.items, ...variants] }
+            : picker;
+    });
+
+    return [...groupedItems, ...looseItems];
+}
+
 function getDecorationItemsWithSandboxExtras({
     decorationItems,
     treeExtraItems,
@@ -1140,7 +1172,10 @@ function getHudItems({
         if (item.label === 'Blokovi') {
             return {
                 ...item,
-                items: [...item.items, ...sandboxExtraItemsByPicker.Blokovi],
+                items: getTerrainItemsWithSandboxExtras(
+                    item.items,
+                    sandboxExtraItemsByPicker.Blokovi,
+                ),
             };
         }
 
@@ -1395,9 +1430,13 @@ type EntityItemProps = HudItemEntity &
     HudDragOptions & {
         /** Called as soon as the item is bought and placed with a tap. */
         onPlacementRequested?: () => void;
-        /** Shows the item's name under its socket, as in the item tray. */
-        showName?: boolean;
     };
+
+/**
+ * An item as a socket with its price chip. It shows no name: the picture
+ * says what it is, the socket's accessible name and tooltip carry the name
+ * and its details card opens on a tap.
+ */
 
 export function EntityItem({
     footprintLabel,
@@ -1406,7 +1445,6 @@ export function EntityItem({
     onHudDragStart,
     onPlacementRequested,
     pickerCloseSignal,
-    showName = false,
 }: EntityItemProps) {
     const [open, setOpen] = useState(false);
     const [horseVariant, setHorseVariant] =
@@ -1438,7 +1476,7 @@ export function EntityItem({
     };
 
     return (
-        <div className="flex flex-col items-center gap-1">
+        <div className="flex flex-col items-center">
             <div className="relative">
                 <Popper
                     open={open}
@@ -1456,6 +1494,7 @@ export function EntityItem({
                         <button
                             type="button"
                             aria-label={displayLabel}
+                            title={displayLabel}
                             className={cx(
                                 gameSocketClassName,
                                 styles.itemSocket,
@@ -1537,18 +1576,6 @@ export function EntityItem({
                     onSelectionRequired={() => setOpen(true)}
                 />
             </div>
-            {showName ? (
-                // The socket's accessible name already says this.
-                <span
-                    aria-hidden="true"
-                    className={cx(
-                        styles.itemName,
-                        'line-clamp-2 w-[76px] text-xs leading-[14px] md:w-[72px] md:text-[11px] md:leading-[13px]',
-                    )}
-                >
-                    {block.information.label}
-                </span>
-            ) : null}
         </div>
     );
 }
@@ -1562,7 +1589,11 @@ function useHudPickerImagePreload(picker: HudItemPicker) {
     return useCallback(() => preloadHudImages(imagePreloads), [imagePreloads]);
 }
 
-/** A group of items as a socket in the grid; it opens the group. */
+/**
+ * A group of items as a socket in the grid; it opens the group. Unlike an
+ * item it keeps its name under the socket: a group, like an autumn
+ * collection, cannot be told from one picture and has no details card.
+ */
 function SubPickerSocket({
     picker,
     onOpen,
@@ -2179,9 +2210,10 @@ function PickerItem({
                 className={cx(
                     'grid min-h-0 flex-1 content-start justify-items-center overflow-y-auto overflow-x-hidden overscroll-contain',
                     isSheet
-                        ? 'grid-cols-4 gap-y-3.5 px-1 pb-2 pt-1.5'
+                        ? // Rows leave room for the price chips hanging off the sockets.
+                          'grid-cols-4 gap-y-2.5 px-1 pb-2 pt-1.5'
                         : // A classic scrollbar must not eat into the fixed columns.
-                          'gap-2 px-1.5 pb-1.5 pt-1.5 [scrollbar-gutter:stable]',
+                          'gap-x-2 gap-y-2.5 px-1.5 pb-1.5 pt-1.5 [scrollbar-gutter:stable]',
                 )}
                 style={
                     isSheet
@@ -2206,7 +2238,6 @@ function PickerItem({
                                 onHudDragStart={handleHudDragStart}
                                 onPlacementRequested={handlePlacementRequested}
                                 pickerCloseSignal={pickerCloseController.signal}
-                                showName
                             />
                         );
                     }

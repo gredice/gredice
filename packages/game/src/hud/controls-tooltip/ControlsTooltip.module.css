@@ -38,9 +38,10 @@
 
 /*
  * The tail under the card, pointing down at the controls button; its
- * `left` is the button's centre. Drawn like `.flyoutTail` of the item tray
- * in `ItemsHud.module.css`, and clamped so it stays on the card's bottom
- * rim clear of the rounded corners.
+ * `left` is the button's centre, measured from where the card really is.
+ * Drawn like `.flyoutTail` of the item tray in `ItemsHud.module.css`, and
+ * clamped so it stays on the card's bottom rim, still reaching the centre
+ * of a button that sits right at the card's left edge.
  */
 .tail {
     position: absolute;
@@ -50,7 +51,7 @@
     border-right: 3px solid hsl(var(--tertiary));
     border-bottom: 5px solid hsl(var(--tertiary));
     background-color: hsl(var(--background));
-    transform: translateX(-50%) rotate(45deg);
+    transform: rotate(45deg);
     pointer-events: none;
 }
 

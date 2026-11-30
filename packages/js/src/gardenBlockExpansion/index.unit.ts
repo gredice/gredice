@@ -192,6 +192,23 @@ describe('gardenBlockExpansionLimits', () => {
 describe('getGardenBlockExpansionEligibility', () => {
     const oneCell: GardenBlockDataLike = { attributes: { height: 0.4 } };
 
+    it('allows expansion with the current corner stair name only', () => {
+        assert.deepEqual(
+            getGardenBlockExpansionEligibility({
+                blockName: 'Block_Stone_Stairs_Half',
+                blockData: oneCell,
+            }),
+            { eligible: false, reason: 'legacy-alias' },
+        );
+        assert.deepEqual(
+            getGardenBlockExpansionEligibility({
+                blockName: 'Block_Stone_Stairs_Corner',
+                blockData: oneCell,
+            }),
+            { eligible: true },
+        );
+    });
+
     it('allows one-cell decorations and terrain', () => {
         for (const blockName of [
             'Tulip',

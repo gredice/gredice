@@ -6,6 +6,19 @@ export type BlockPurchaseAvailability = {
 
 const defaultBlockImageBaseUrl = 'https://www.gredice.com/assets/blocks';
 
+export const legacyStoneCornerStairsBlockName = 'Block_Stone_Stairs_Half';
+export const stoneCornerStairsBlockName = 'Block_Stone_Stairs_Corner';
+
+export function resolveCurrentTerrainBlockName(blockName: string) {
+    return blockName === legacyStoneCornerStairsBlockName
+        ? stoneCornerStairsBlockName
+        : blockName;
+}
+
+export function isLegacyBlockAlias(blockName: string) {
+    return resolveCurrentTerrainBlockName(blockName) !== blockName;
+}
+
 export function getBlockImageUrl(
     blockName: string | null | undefined,
     options?: { baseUrl?: string; version?: string | null },
