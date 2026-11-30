@@ -21,7 +21,7 @@
     },
     "devDependencies": {
         "@biomejs/biome": "2.6.9",
-        "@types/node": "26.6.6",
+        "@types/node": "26.6.7",
         "api": "workspace:*",
         "hono": "4.13.21",
         "tsx": "4.23.15",
