@@ -1,43 +1,36 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import * as SunCalc from 'suncalc';
 import {
     DAY_NIGHT_CYCLE_DISABLED_CHANGE_EVENT,
     DAY_NIGHT_CYCLE_DISABLED_STORAGE_KEY,
     isDayNightCycleDisabled,
 } from '../utils/dayNightCycle';
-import { defaultGameLocation } from '../utils/timeOfDay';
-import { resolveDayNightTheme } from './dayNightTheme';
+import {
+    defaultGameLocation,
+    getGardenClockTheme,
+} from '../utils/gardenClockTheme';
 import { gameThemeSource } from './gameThemeSource';
 import { startThemeManagerClock } from './themeManagerClock';
 
-function isDaytime(now: Date): boolean {
-    const { lat, lon } = defaultGameLocation;
-    const times = SunCalc.getTimes(now, lat, lon);
-    const { sunrise, sunset } = times;
-
-    if (sunrise && sunset) {
-        return now >= sunrise && now < sunset;
-    }
-
-    if (times.alwaysUp) {
-        return true;
-    }
-
-    if (times.alwaysDown) {
-        return false;
-    }
-
-    return SunCalc.getPosition(now, lat, lon).altitude >= 0;
+function readClockTheme() {
+    return getGardenClockTheme(
+        Date.now(),
+        defaultGameLocation,
+        isDayNightCycleDisabled(),
+    );
 }
 
 /**
  * Follows the mounted garden's sky, with real sunrise/sunset elsewhere.
  * Only the real-clock theme is safe to persist across tabs.
  */
-export function useThemeManager() {
-    // Let next-themes restore the stored theme before the client clock runs.
-    const [clockTheme, setClockTheme] =
-        useState<ReturnType<typeof resolveDayNightTheme>>();
+export function useThemeManager(
+    readInitialTheme?: () => ReturnType<typeof readClockTheme> | undefined,
+) {
+    const [clockTheme, setClockTheme] = useState(() => {
+        if (typeof window !== 'undefined') {
+            return readInitialTheme?.() ?? readClockTheme();
+        }
+    });
     const sceneTheme = useSyncExternalStore(
         gameThemeSource.subscribe,
         gameThemeSource.getTheme,
@@ -46,12 +39,7 @@ export function useThemeManager() {
 
     useEffect(() => {
         function syncClockTheme() {
-            setClockTheme(
-                resolveDayNightTheme({
-                    dayNightCycleDisabled: isDayNightCycleDisabled(),
-                    isDaytime: isDaytime(new Date()),
-                }),
-            );
+            setClockTheme(readClockTheme());
         }
 
         function syncSharedDayNightSetting(event: StorageEvent) {
