@@ -92,6 +92,10 @@ export const snowOverlayVertexShader = `
 #include <fog_pars_vertex>
 
 attribute float aSnowLayer;
+#ifdef SNOW_BAKED_TILE_SPACE
+    attribute vec3 snowTilePosition;
+    attribute float snowTileDistanceFromTop;
+#endif
 
 uniform float uSnowAmount;
 uniform float uMaxThickness;
@@ -166,22 +170,26 @@ void main() {
     );
     slopeCoverage = mix(slopeCoverage, slopeRangeCover, uSlopeRange.z);
 
-    float n = noise(transformed * uNoiseScale);
+    #ifdef SNOW_BAKED_TILE_SPACE
+        float n = noise(snowTilePosition * uNoiseScale);
+        float distanceFromTop = snowTileDistanceFromTop;
+    #else
+        float n = noise(transformed * uNoiseScale);
+        vec3 boundsCenter = 0.5 * (uBoundsMax + uBoundsMin);
+        vec3 boundsHalfSize = 0.5 * (uBoundsMax - uBoundsMin);
+        vec3 worldCenter = (snowObjectMatrix * vec4(boundsCenter, 1.0)).xyz;
+        vec3 worldPos = (snowObjectMatrix * vec4(position, 1.0)).xyz;
+        float worldCenterHeight = dot(worldUp, worldCenter);
+        vec3 axisX = modelRot[0];
+        vec3 axisY = modelRot[1];
+        vec3 axisZ = modelRot[2];
+        float projectionX = abs(dot(worldUp, axisX)) * boundsHalfSize.x;
+        float projectionY = abs(dot(worldUp, axisY)) * boundsHalfSize.y;
+        float projectionZ = abs(dot(worldUp, axisZ)) * boundsHalfSize.z;
+        float worldTop = worldCenterHeight + projectionX + projectionY + projectionZ;
+        float distanceFromTop = max(worldTop - dot(worldUp, worldPos), 0.0);
+    #endif
     float baseThickness = uMaxThickness * (1.0 + n * uNoiseAmplitude);
-
-    vec3 boundsCenter = 0.5 * (uBoundsMax + uBoundsMin);
-    vec3 boundsHalfSize = 0.5 * (uBoundsMax - uBoundsMin);
-    vec3 worldCenter = (snowObjectMatrix * vec4(boundsCenter, 1.0)).xyz;
-    vec3 worldPos = (snowObjectMatrix * vec4(position, 1.0)).xyz;
-    float worldCenterHeight = dot(worldUp, worldCenter);
-    vec3 axisX = modelRot[0];
-    vec3 axisY = modelRot[1];
-    vec3 axisZ = modelRot[2];
-    float projectionX = abs(dot(worldUp, axisX)) * boundsHalfSize.x;
-    float projectionY = abs(dot(worldUp, axisY)) * boundsHalfSize.y;
-    float projectionZ = abs(dot(worldUp, axisZ)) * boundsHalfSize.z;
-    float worldTop = worldCenterHeight + projectionX + projectionY + projectionZ;
-    float distanceFromTop = max(worldTop - dot(worldUp, worldPos), 0.0);
     float safeThickness = max(baseThickness, 0.0001);
 
     float sideFactor =

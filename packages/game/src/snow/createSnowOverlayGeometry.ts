@@ -166,5 +166,8 @@ export function createSnowOverlayGeometry(
     result.computeBoundingSphere();
 
     cache.set(source, result);
+    // All consumers share this overlay. Keep it cached for a source that is
+    // uploaded again after dispose (for example during React effect replay).
+    source.addEventListener('dispose', () => result.dispose());
     return result;
 }

@@ -96,6 +96,44 @@ One tile is one unit. The default camera zoom is 100 pixels per unit.
   following the grid.
 - Ground textures are projected in world space so they line up across blocks.
 
+## Mulch
+
+Built 2026-11-30 (owner feedback: the flat mulch tiles looked bland).
+
+- A mulch tile is a low bed in a darker tone with chunky pieces lying on it,
+  in four tones of its role. Each of the three reads by shape as well as
+  colour:
+
+  | Mulch | Pieces | Colour |
+  | --- | --- | --- |
+  | Wood | Flat bark chips with cut corners, laid every way | Amber-brown, a few pale cut faces |
+  | Coconut | Thick curled coir fibres, tangled over soft cushions | Rust red-brown, never yellow |
+  | Hay | Straws in bundles laid across each other | The hay role and its shade |
+
+- Mulch tiles side by side are one bed. The game draws the bed, shaped to
+  the neighbouring tiles, and lays the model's pieces on it. Pieces along a
+  side with no mulch neighbour are left out, and the rest hang up to 0.06
+  over the bed edge, so a bed has a ragged edge instead of a straight one.
+- Neighbouring tiles turn their pieces so the layout does not repeat: chips
+  and coir by quarter turns, straw by half turns like a chessboard. Straws
+  point somewhere, and quarter turns line them up into a star at every
+  corner. Rotating a mulch block turns its pieces.
+- A layout must not aim pieces at a tile corner or frame the tile with
+  pieces along its sides. Both show as a repeated figure over a large bed.
+- In a raised bed the same pieces fill the bed up to its frame and stay
+  inside the frame's inner faces, on a whole-bed patch and on single fields
+  at the bed's edge. A single mulched field shows fewer, larger pieces,
+  because pieces at tile scale turn into noise on a field.
+- Pieces are 0.02 to 0.06 high, so props still stand on mulch. A tile draws
+  at most 400 triangles.
+- The dark warm tones are authored a step warmer than they should look: the
+  sky fill adds blue to a top face and would turn them pink.
+- The layouts and tones are in `assets/scripts/mulch_layouts.py`, which
+  checks them and draws a top-down preview when run on its own.
+  `party-pass-terrain.py` builds the models from it, and
+  `packages/game/src/entities/raisedBed/mulchPatchGeometry.ts` lays the
+  pieces on the bed.
+
 ## Water
 
 Built 2026-11-26 (user request: waterfalls on the edges of water blocks).

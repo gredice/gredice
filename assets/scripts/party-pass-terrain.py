@@ -34,6 +34,7 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import mulch_layouts  # noqa: E402
 import party_style  # noqa: E402
 
 ASSETS_DIR = Path(__file__).resolve().parents[1] / "game-assets"
@@ -71,10 +72,11 @@ SCREEN = {
     "peg": ("#9c5424", 0.55),
     # Ground cover. Hay and straw take the seasonal hay role.
     "hay": party_style.SEASONAL_ROLES["hay"],
-    # Mulch matches the in-game mulch patches (entities/raisedBed/MulchPatch).
-    "mulch_coconut": ("#ab622a", 0.8),
-    "mulch_hay": party_style.SEASONAL_ROLES["hay"],
-    "mulch_wood": ("#cd8632", 0.8),
+    # Mulch: the main piece colour of each layout in mulch_layouts.py, which
+    # also holds the bed and the lighter and darker piece tones.
+    "mulch_coconut": (mulch_layouts.TONES["mulch_coconut"]["main"], 0.8),
+    "mulch_hay": (mulch_layouts.TONES["mulch_hay"]["main"], 0.8),
+    "mulch_wood": (mulch_layouts.TONES["mulch_wood"]["main"], 0.8),
     "grass": ("#7bd03a", 0.7),
 }
 
@@ -898,23 +900,101 @@ def restyle_bridge():
 
 
 # ------------------------------------------------------------------ mulch
-def restyle_mulch(object_name):
-    """A soft, low mound instead of a flat faceted disc."""
+# A mulch model is one tile of mulch: a low bed with chunky pieces on it.
+# The pieces are laid out in mulch_layouts.py. The model keeps its original
+# footprint, a third of a tile, and world heights. The game draws the bed
+# itself, shaped to the neighbouring tiles, and scales the pieces back up
+# onto it (entities/raisedBed/mulchPatchGeometry).
+MULCH_MODEL_SCALE = 1 / 3
+# Every piece vertex carries its piece's centre as UV, in tile units from
+# 0 to 1, so the game can tell the pieces apart and drop whole pieces at an
+# open side. Bed vertices carry this UV instead.
+MULCH_BED_UV = (2.0, 2.0)
+MULCH_BED_CORNER = 0.15
+
+
+def add_mulch_faces(bm, colour_layer, uv_layer, verts, faces, albedo, uv):
+    created = [
+        bm.verts.new((x * MULCH_MODEL_SCALE, y * MULCH_MODEL_SCALE, z))
+        for x, y, z in verts
+    ]
+    for vert in created:
+        vert[colour_layer] = (*albedo, 1.0)
+    for face in faces:
+        new_face = bm.faces.new([created[index] for index in face])
+        new_face.smooth = True
+        for loop in new_face.loops:
+            loop[uv_layer].uv = uv
+
+
+def add_mulch_bed(bm, colour_layer, uv_layer, albedo):
+    """The bed as a rounded pad, for the model on its own."""
+    outline = []
+    inner = 0.5 - MULCH_BED_CORNER
+    for quarter in range(4):
+        for step in range(3):
+            angle = math.radians(quarter * 90 + step * 45)
+            centre_angle = math.radians(quarter * 90 + 45)
+            outline.append(
+                (
+                    math.copysign(inner, math.cos(centre_angle))
+                    + math.cos(angle) * MULCH_BED_CORNER,
+                    math.copysign(inner, math.sin(centre_angle))
+                    + math.sin(angle) * MULCH_BED_CORNER,
+                )
+            )
+    count = len(outline)
+    verts = [(x, y, 0.0) for x, y in outline]
+    verts += [(x, y, mulch_layouts.BED_TOP) for x, y in outline]
+    faces = [
+        (i, (i + 1) % count, count + (i + 1) % count, count + i) for i in range(count)
+    ]
+    faces.append(tuple(range(count, 2 * count)))
+    add_mulch_faces(bm, colour_layer, uv_layer, verts, faces, albedo, MULCH_BED_UV)
+
+
+def restyle_mulch(object_name, role):
+    """One vertex-coloured mesh: the bed and every piece of the layout."""
+    core, seam, triangles = mulch_layouts.check_layout(role)
+    print(f"  {role}: {core} core + {seam} seam pieces, {triangles} triangles")
+    tones = {
+        name: party_style.screen_to_albedo(value)
+        for name, value in mulch_layouts.TONES[role].items()
+    }
     obj = bpy.data.objects[object_name]
     bm = bmesh.new()
-    party_style.add_blob(
-        bm,
-        (0.0, 0.0, -0.012),
-        (0.163, 0.16, 0.047),
-        subdivisions=2,
-        bump=0.05,
-        seed=2.3,
-        floor=0.0,
+    colour_layer = bm.verts.layers.float_color.new("Color")
+    uv_layer = bm.loops.layers.uv.verify()
+    add_mulch_bed(bm, colour_layer, uv_layer, tones["bed"])
+    for piece in mulch_layouts.LAYOUTS[role]():
+        centre_x, centre_y = piece["centre"]
+        add_mulch_faces(
+            bm,
+            colour_layer,
+            uv_layer,
+            piece["verts"],
+            piece["faces"],
+            tones[piece["tone"]],
+            (centre_x + 0.5, centre_y + 0.5),
+        )
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    # Every piece is smooth all over: a stalk's ridge and a chip's rim round
+    # over, so no edge is marked sharp.
+    party_style.replace_mesh(obj, bm, weighted_normals=False)
+    obj.data.update()
+
+    # The colours are per vertex; the material only carries the roughness.
+    material = obj.data.materials[0]
+    party_style.set_flat_colour(material, (1, 1, 1), SCREEN[role][1])
+    nodes = material.node_tree.nodes
+    vertex_colour = next((node for node in nodes if node.type == "VERTEX_COLOR"), None)
+    if vertex_colour is None:
+        vertex_colour = nodes.new("ShaderNodeVertexColor")
+    vertex_colour.layer_name = "Color"
+    material.node_tree.links.new(
+        vertex_colour.outputs["Color"],
+        party_style.principled(material).inputs["Base Color"],
     )
-    bm.normal_update()
-    delete_bottom_faces(bm)
-    planar_uvs(bm)
-    write_mesh(obj, bm, weighted=False)
 
 
 # -------------------------------------------------------------- hay bale
@@ -986,9 +1066,9 @@ RESTYLERS = {
     "StoneWalkway.blend": restyle_stone_walkway,
     "WoodenWalkway.blend": restyle_wooden_walkway,
     "SmallWoodenBridge.blend": restyle_bridge,
-    "MulchCoconut.blend": lambda: restyle_mulch("Mulch Coconut"),
-    "MulchHey.blend": lambda: restyle_mulch("Mulch Hey"),
-    "MulchWood.blend": lambda: restyle_mulch("Mulch Wood"),
+    "MulchCoconut.blend": lambda: restyle_mulch("Mulch Coconut", "mulch_coconut"),
+    "MulchHey.blend": lambda: restyle_mulch("Mulch Hey", "mulch_hay"),
+    "MulchWood.blend": lambda: restyle_mulch("Mulch Wood", "mulch_wood"),
     "BaleHey.blend": restyle_bale,
     "GroundEnvironment.blend": restyle_ground_environment,
 }

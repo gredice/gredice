@@ -1,4 +1,5 @@
 import type { MulchBlockName } from './mulchPatchGeometry';
+import { raisedBedFrameInset } from './raisedBedMulchPlacement';
 
 export type RaisedBedMulchRenderPatch<TInstance> = {
     blockName: MulchBlockName;
@@ -51,3 +52,75 @@ export function getRaisedBedMulchRenderGroups<TInstance>(
 
     return [...groups.values()];
 }
+
+/** A patch this narrow covers one field of a raised bed, not the whole bed. */
+const fieldMulchPatchMaxSize = 0.5;
+/**
+ * Pieces on a field patch are drawn larger than on a ground tile: a field is
+ * under a third of a tile wide, and pieces at tile scale would turn into
+ * noise on it. The patch shows the few pieces from the layout's middle.
+ */
+const fieldMulchPieceScale = 1.5;
+/**
+ * Pieces on a field patch stay on its bed, this far inside the edge of an
+ * open side, in patch units. A field at the edge of the raised bed reaches
+ * up to 0.03 under the frame, and its inset bed ends within a millimetre of
+ * the frame's inner face, so a piece hanging over that edge would stand in
+ * the planks. Every open side keeps the same limit, so fields that share a
+ * mask still share a render group.
+ */
+const fieldMulchPieceOverhang = -0.01;
+/**
+ * A whole-bed patch lies inside the bed's frame. Its pieces are drawn a
+ * little smaller, so the ones that reach over a ground tile's edge onto the
+ * next tile stay inside the frame here and the bed is covered up to it.
+ */
+const bedMulchPieceScale = 0.91;
+
+/**
+ * How the mulch pieces lie on a raised-bed patch. Everything follows from
+ * the group's mask and scale, so it adds no render groups.
+ *
+ * - A field patch shows larger pieces, turned by its mask so neighbouring
+ *   fields, which have different masks, do not repeat.
+ * - A whole-bed patch is stretched along the bed, so it repeats the layout
+ *   along its long side instead of stretching the pieces. It covers the
+ *   soil, which reaches a little under the frame, so its pieces keep inside
+ *   the frame's inner faces.
+ */
+export function resolveRaisedBedMulchPieceOptions({
+    mask,
+    scale: [width, , depth],
+}: Pick<RaisedBedMulchRenderGroup<unknown>, 'mask' | 'scale'>) {
+    if (Math.max(width, depth) < fieldMulchPatchMaxSize) {
+        return {
+            pieceOverhang: fieldMulchPieceOverhang,
+            pieceRepeat: [1, 1],
+            pieceScale: fieldMulchPieceScale,
+            pieceTurns: (mask ^ (mask >> 2) ^ (mask >> 5)) & 3,
+        } satisfies RaisedBedMulchPieceOptions;
+    }
+
+    const tile = Math.min(width, depth);
+
+    return {
+        pieceRepeat: [
+            Math.max(1, Math.round(width / tile)),
+            Math.max(1, Math.round(depth / tile)),
+        ],
+        pieceScale: bedMulchPieceScale,
+        pieceTurns: 0,
+        pieceWallInset: [
+            raisedBedFrameInset / width,
+            raisedBedFrameInset / depth,
+        ],
+    } satisfies RaisedBedMulchPieceOptions;
+}
+
+export type RaisedBedMulchPieceOptions = {
+    pieceOverhang?: number;
+    pieceRepeat: [number, number];
+    pieceScale: number;
+    pieceTurns: number;
+    pieceWallInset?: [number, number];
+};
