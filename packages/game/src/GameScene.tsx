@@ -79,6 +79,7 @@ import {
     useMarkDetailedRaisedBedInspectionReportsSeen,
 } from './hooks/useDetailedRaisedBedInspectionReports';
 import { useFocusPlacedBlock } from './hooks/useFocusPlacedBlock';
+import { GameThemeScene } from './hooks/useGameThemeScene';
 import { useSceneCurrentGarden } from './hooks/useSceneCurrentGarden';
 import { useSyncGardenBackgroundPalette } from './hooks/useSyncGardenBackgroundPalette';
 import { useWeatherNow } from './hooks/useWeatherNow';
@@ -652,6 +653,9 @@ export function GameScene({
                                 weather={weather}
                                 weatherDebug={weatherDebug}
                             />
+                            {garden ? (
+                                <GameThemeScene owner="foreground" />
+                            ) : null}
                             {enableStaticOpaqueSceneCacheOcclusionFixture &&
                             staticOpaqueCacheEnabled ? (
                                 <StaticOpaqueSceneCacheOcclusionFixture />
