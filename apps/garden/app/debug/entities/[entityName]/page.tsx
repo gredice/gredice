@@ -38,7 +38,7 @@ export default async function DebugEntityPage({
     const storageKey = getEntitySandboxStorageKey(entityName);
 
     return (
-        <main className="flex h-screen w-screen flex-col bg-[#e7e2cc]">
+        <main className="flex h-screen w-screen flex-col bg-game-sky">
             <header className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-800 bg-neutral-950 p-4">
                 <div>
                     <h1 className="text-xl font-bold text-white">
