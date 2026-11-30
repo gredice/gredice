@@ -65,7 +65,7 @@ export function GardenVisibilityCard({
             {isPublic ? (
                 <a
                     className={gameCandyClassName(
-                        'inline-flex min-h-11 items-center justify-center gap-2 px-4 text-sm',
+                        'inline-flex min-h-11 items-center justify-center gap-2 px-4 text-sm sm:self-end',
                     )}
                     data-tone="cream"
                     href={publicUrl}

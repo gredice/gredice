@@ -80,6 +80,7 @@ export function GardenHomeCameraCard({
             />
             <GameCandyButton
                 aria-busy={updateHomeCamera.isPending || undefined}
+                className="sm:self-end"
                 disabled={!gameCamera || updateHomeCamera.isPending}
                 onClick={handleSaveHomeCamera}
                 startDecorator={<MapPinHouse aria-hidden className="size-4" />}

@@ -57,6 +57,49 @@ test.describe('Garden tab', () => {
         ).toBeVisible();
     });
 
+    for (const [width, layout] of [
+        [390, 'full width'],
+        [1280, 'at the end'],
+    ] as const) {
+        test(`lays the card actions out ${layout} at ${width.toString()} px`, async ({
+            mount,
+            page,
+        }) => {
+            await page.setViewportSize({ width, height: 900 });
+            await mount(<GardenTabStory activeRaisedBedCount={1} />);
+            await openDangerZone(page);
+
+            for (const name of [
+                'Postavi trenutni prikaz',
+                'Napusti gredicu',
+                'Obriši vrt',
+            ]) {
+                const button = page.getByRole('button', { name });
+                const card = button.locator(
+                    'xpath=ancestor::*[@data-game-settings-card][1]',
+                );
+                const [buttonBox, cardBox] = await Promise.all([
+                    button.boundingBox(),
+                    card.boundingBox(),
+                ]);
+                if (!buttonBox || !cardBox) {
+                    throw new Error(`Expected ${name} to be laid out`);
+                }
+                expect(buttonBox.height).toBeGreaterThanOrEqual(44);
+                // The button ends where the card's padding starts.
+                const endInset = Math.round(
+                    cardBox.x + cardBox.width - buttonBox.x - buttonBox.width,
+                );
+                const startInset = Math.round(buttonBox.x - cardBox.x);
+                if (width === 390) {
+                    expect(startInset, name).toBe(endInset);
+                } else {
+                    expect(startInset, name).toBeGreaterThan(endInset * 4);
+                }
+            }
+        });
+    }
+
     test('keeps destructive actions collapsed under the danger zone by default', async ({
         mount,
         page,

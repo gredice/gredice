@@ -1,13 +1,15 @@
+import { useId } from 'react';
 import {
     type GameCloudShadowMode,
     type GameQualityCustomProfile,
     type GameQualitySetting,
     isGameQualitySetting,
 } from '../../scene/gameQuality';
-import { GameCheckbox } from '../../shared-ui/game-pieces/GameCheckbox';
 import { GameSelect } from '../../shared-ui/game-pieces/GameSelect';
 import { GameSettingsCard } from '../../shared-ui/game-pieces/GameSettingsCard';
+import { GameSettingsRow } from '../../shared-ui/game-pieces/GameSettingsRow';
 import { GameSliderField } from '../../shared-ui/game-pieces/GameSliderField';
+import { GameToggle } from '../../shared-ui/game-pieces/GameToggle';
 import {
     gameSettingsHintClassName,
     gameSettingsLabelClassName,
@@ -75,6 +77,7 @@ function parseShadowMapSizeOption(value: ShadowMapSizeOption) {
 }
 
 export function QualitySettingsCard() {
+    const shadowsLabelId = useId();
     const gameQualitySetting = useGameState(
         (state) => state.gameQualitySetting,
     );
@@ -212,15 +215,15 @@ export function QualitySettingsCard() {
                         />
                     </div>
                     <div className={gameSettingsRuleClassName} />
-                    <GameCheckbox
-                        label="Sjene"
-                        checked={customQualityProfile.shadows}
-                        onCheckedChange={(checked) =>
-                            updateCustomProfile({
-                                shadows: checked === true,
-                            })
-                        }
-                    />
+                    <GameSettingsRow label="Sjene" labelId={shadowsLabelId}>
+                        <GameToggle
+                            aria-labelledby={shadowsLabelId}
+                            checked={customQualityProfile.shadows}
+                            onCheckedChange={(shadows) =>
+                                updateCustomProfile({ shadows })
+                            }
+                        />
+                    </GameSettingsRow>
                     <div className="grid gap-3 sm:grid-cols-2">
                         <GameSelect
                             label="Rezolucija sjena"

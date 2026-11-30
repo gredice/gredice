@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { GameCheckbox } from '../../../packages/game/src/shared-ui/game-pieces/GameCheckbox';
 import { GameInput } from '../../../packages/game/src/shared-ui/game-pieces/GameInput';
 import { GameNotice } from '../../../packages/game/src/shared-ui/game-pieces/GameNotice';
@@ -17,8 +17,10 @@ const qualityItems = [
 
 /** Every settings piece of the game, wired to local state. */
 export function GameSettingsPiecesStory() {
+    const id = useId();
     const [widget, setWidget] = useState(false);
     const [alwaysDay, setAlwaysDay] = useState(false);
+    const [understood, setUnderstood] = useState(false);
     const [volume, setVolume] = useState(50);
     const [quality, setQuality] = useState('auto');
     const [name, setName] = useState('Moj vrt');
@@ -40,20 +42,24 @@ export function GameSettingsPiecesStory() {
                         onCheckedChange={setWidget}
                     />
                 </GameSettingsRow>
-                <GameCheckbox
-                    checked={alwaysDay}
+                <GameSettingsRow
                     description="Isključi izmjenu dana i noći za stalni dnevni prikaz vrta."
+                    descriptionId={`${id}-day-hint`}
                     label="Uvijek dan"
-                    onCheckedChange={(checked) =>
-                        setAlwaysDay(checked === true)
-                    }
-                />
+                    labelId={`${id}-day`}
+                >
+                    <GameToggle
+                        aria-describedby={`${id}-day-hint`}
+                        aria-labelledby={`${id}-day`}
+                        checked={alwaysDay}
+                        onCheckedChange={setAlwaysDay}
+                    />
+                </GameSettingsRow>
                 <GameSliderField
                     label="Glavno"
                     max={100}
                     onValueChange={(value) => setVolume(value[0] ?? volume)}
                     step={1}
-                    tone="water"
                     value={[volume]}
                     valueLabel={volume}
                 />
@@ -78,6 +84,15 @@ export function GameSettingsPiecesStory() {
                 <GameSettingsRow
                     description="Ova radnja se ne može poništiti."
                     label="Brisanje vrta"
+                />
+                <GameCheckbox
+                    checked={understood}
+                    description="Vrt i sve njegove gredice nestaju iz aplikacije."
+                    label="Razumijem posljedice brisanja"
+                    onCheckedChange={(checked) =>
+                        setUnderstood(checked === true)
+                    }
+                    tone="ripe"
                 />
             </GameSettingsCard>
         </div>

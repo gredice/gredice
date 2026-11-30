@@ -12,6 +12,7 @@ export function GameSettingsRow({
     children,
     className,
     description,
+    descriptionId,
     icon,
     label,
     labelId,
@@ -23,6 +24,11 @@ export function GameSettingsRow({
     className?: string;
     /** Helper lines under the label. */
     description?: ReactNode;
+    /**
+     * An id for the helper lines, to describe the control with
+     * `aria-describedby`.
+     */
+    descriptionId?: string;
     /** A medallion or icon on the left of the row. */
     icon?: ReactNode;
     label: ReactNode;
@@ -44,7 +50,9 @@ export function GameSettingsRow({
                     {label}
                 </span>
                 {description ? (
-                    <span className={styles.hint}>{description}</span>
+                    <span className={styles.hint} id={descriptionId}>
+                        {description}
+                    </span>
                 ) : null}
             </div>
             {children}

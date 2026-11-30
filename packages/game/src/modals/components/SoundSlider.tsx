@@ -85,7 +85,7 @@ export function SoundSlider({
                 }
                 label={`Utišaj zvuk: ${label}`}
                 onClick={onMuteToggle}
-                tone={muted ? 'cream' : 'water'}
+                tone={muted ? 'cream' : 'grass'}
             />
             <GameSliderField
                 className="flex-1"
@@ -95,7 +95,6 @@ export function SoundSlider({
                     onChange(newVolume[0] ?? effectiveVolume)
                 }
                 step={1}
-                tone="water"
                 value={[effectiveVolume]}
                 valueLabel={effectiveVolume}
             />

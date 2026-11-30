@@ -23,7 +23,7 @@ import {
     gameSettingsRuleClassName,
 } from '@packages/game/shared-ui/game-pieces/gameSettingsClassNames';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 const qualityItems = [
     { label: 'Automatski', value: 'auto' },
@@ -42,11 +42,13 @@ const gardenItems = [
 ].map((label) => ({ label, value: label }));
 
 function GameSettingsPiecesShowcase() {
+    const id = useId();
     const [view, setView] = useState('settings');
     const [widget, setWidget] = useState(true);
     const [isPublic, setIsPublic] = useState(false);
     const [alwaysDay, setAlwaysDay] = useState(true);
     const [alwaysSunny, setAlwaysSunny] = useState(false);
+    const [understood, setUnderstood] = useState(false);
     const [volume, setVolume] = useState(50);
     const [density, setDensity] = useState(0.75);
     const [quality, setQuality] = useState('auto');
@@ -102,23 +104,32 @@ function GameSettingsPiecesShowcase() {
                         />
                     </GameSettingsCard>
                     <GameSettingsCard>
-                        <GameCheckbox
-                            checked={alwaysDay}
+                        <GameSettingsRow
                             description="Isključi izmjenu dana i noći za stalni dnevni prikaz vrta."
+                            descriptionId={`${id}-day-hint`}
                             label="Uvijek dan"
-                            onCheckedChange={(checked) =>
-                                setAlwaysDay(checked === true)
-                            }
-                        />
-                        <GameCheckbox
-                            checked={alwaysSunny}
+                            labelId={`${id}-day`}
+                        >
+                            <GameToggle
+                                aria-describedby={`${id}-day-hint`}
+                                aria-labelledby={`${id}-day`}
+                                checked={alwaysDay}
+                                onCheckedChange={setAlwaysDay}
+                            />
+                        </GameSettingsRow>
+                        <GameSettingsRow
                             description="Isključi prikaz vremena za stalno sunčani prikaz vrta."
+                            descriptionId={`${id}-sunny-hint`}
                             label="Uvijek sunčano"
-                            onCheckedChange={(checked) =>
-                                setAlwaysSunny(checked === true)
-                            }
-                        />
-                        <GameCheckbox checked disabled label="Nedostupno" />
+                            labelId={`${id}-sunny`}
+                        >
+                            <GameToggle
+                                aria-describedby={`${id}-sunny-hint`}
+                                aria-labelledby={`${id}-sunny`}
+                                checked={alwaysSunny}
+                                onCheckedChange={setAlwaysSunny}
+                            />
+                        </GameSettingsRow>
                     </GameSettingsCard>
                     <GameSettingsCard>
                         <GameSliderField
@@ -128,7 +139,6 @@ function GameSettingsPiecesShowcase() {
                                 setVolume(value[0] ?? volume)
                             }
                             step={1}
-                            tone="water"
                             value={[volume]}
                             valueLabel={volume}
                         />
@@ -264,7 +274,22 @@ function GameSettingsPiecesShowcase() {
                         <span className={gameSettingsLabelClassName}>
                             Aktivna gredica
                         </span>
-                        <GameCandyButton tone="ripe">
+                        <GameCheckbox
+                            checked={understood}
+                            description="Vrt i sve njegove gredice nestaju iz aplikacije."
+                            label="Razumijem posljedice brisanja"
+                            onCheckedChange={(checked) =>
+                                setUnderstood(checked === true)
+                            }
+                            tone="ripe"
+                        />
+                        <GameCheckbox
+                            checked
+                            disabled
+                            label="Nedostupno"
+                            tone="ripe"
+                        />
+                        <GameCandyButton className="sm:self-end" tone="ripe">
                             Obriši vrt
                         </GameCandyButton>
                     </GameSettingsCard>
@@ -282,7 +307,7 @@ const meta = {
         docs: {
             description: {
                 component:
-                    'The settings pieces of the in-game Profile modal (`packages/game/src/shared-ui/game-pieces`): the page header, the tray a group of settings stands on (cream, or a role colour like the red danger zone) and its rows, the candy toggle and checkbox, the slider with a candy thumb, the select and input wells, the segmented control and the status notice. They wrap the `@gredice/ui` primitives, so roles, names and keyboard support are unchanged, and every control keeps a 44 px hit target. Switch the theme to see the night palette.',
+                    'The settings pieces of the in-game Profile modal (`packages/game/src/shared-ui/game-pieces`): the page header, the tray a group of settings stands on (cream, or a role colour like the red danger zone) and its rows, the candy toggle for on/off settings and the checkbox for agreeing to something or picking several items, the slider with a candy thumb, the select and input wells, the segmented control and the status notice. They wrap the `@gredice/ui` primitives, so roles, names and keyboard support are unchanged, and every control keeps a 44 px hit target. Switch the theme to see the night palette.',
             },
         },
     },

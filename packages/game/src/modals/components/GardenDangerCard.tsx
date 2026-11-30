@@ -107,6 +107,7 @@ export function GardenDangerCard({
                 trigger={
                     <GameCandyButton
                         aria-busy={deleteGarden.isPending || undefined}
+                        className="sm:self-end"
                         disabled={isDeleteDisabled}
                         startDecorator={
                             <Delete aria-hidden className="size-4" />

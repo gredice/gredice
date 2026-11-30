@@ -4,6 +4,7 @@ import { readColors } from './colorContrast';
 import { GameSettingsPiecesStory } from './GameSettingsPiecesStory';
 
 const grassRim = 'rgb(76, 154, 29)';
+const ripeRim = 'rgb(157, 31, 21)';
 
 /**
  * The element a tap lands on at an offset from a control's box: outside
@@ -82,25 +83,45 @@ test('the candy toggle is a switch with a 44 px target and a knob in its track',
     }
 });
 
+test('a setting toggle is named by its row label and described by its helper line', async ({
+    mount,
+    page,
+}) => {
+    await mount(<GameSettingsPiecesStory />);
+
+    const toggle = page.getByRole('switch', { name: 'Uvijek dan' });
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await expect(toggle).toHaveAccessibleDescription(
+        'Isključi izmjenu dana i noći za stalni dnevni prikaz vrta.',
+    );
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await expect(toggle).toHaveCSS('border-top-color', grassRim);
+});
+
 test('the candy checkbox is named by its label, described by its helper line and toggles from the label', async ({
     mount,
     page,
 }) => {
     await mount(<GameSettingsPiecesStory />);
 
-    const checkbox = page.getByRole('checkbox', { name: 'Uvijek dan' });
+    const checkbox = page.getByRole('checkbox', {
+        name: 'Razumijem posljedice brisanja',
+    });
     await expect(checkbox).not.toBeChecked();
     await expect(checkbox).toHaveAccessibleDescription(
-        'Isključi izmjenu dana i noći za stalni dnevni prikaz vrta.',
+        'Vrt i sve njegove gredice nestaju iz aplikacije.',
     );
     const box = await checkbox.boundingBox();
     expect(box?.width).toBe(28);
     expect(await isHitAt(page, checkbox, { x: 0, y: -21 })).toBe(true);
     expect(await isHitAt(page, checkbox, { x: -21, y: 0 })).toBe(true);
 
-    await page.getByText('Uvijek dan', { exact: true }).click();
+    await page
+        .getByText('Razumijem posljedice brisanja', { exact: true })
+        .click();
     await expect(checkbox).toBeChecked();
-    await expect(checkbox).toHaveCSS('border-top-color', grassRim);
+    await expect(checkbox).toHaveCSS('border-top-color', ripeRim);
 
     await checkbox.focus();
     await page.keyboard.press('Space');

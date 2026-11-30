@@ -131,6 +131,7 @@ export function RaisedBedAbandonCard({ gardenId }: RaisedBedAbandonCardProps) {
                 trigger={
                     <GameCandyButton
                         aria-busy={abandonRaisedBed.isPending || undefined}
+                        className="sm:self-end"
                         disabled={isActionDisabled}
                         tone="ripe"
                     >
