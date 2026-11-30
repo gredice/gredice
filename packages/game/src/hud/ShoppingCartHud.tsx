@@ -20,9 +20,11 @@ import {
 import { useCurrentAccount } from '../hooks/useCurrentAccount';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useHarvestSchedule } from '../hooks/useHarvestSchedule';
+import { usePreviewWriteNotice } from '../hooks/usePreviewWriteNotice';
 import { useShoppingCart } from '../hooks/useShoppingCart';
 import { useShoppingCartDelete } from '../hooks/useShoppingCartDelete';
 import { useShoppingCartTransientHub } from '../hooks/useShoppingCartTransientHub';
+import { useIsLocalHudPreview } from '../localPreview';
 import {
     type DeliverySelectionData,
     DeliveryStep,
@@ -94,6 +96,8 @@ export function ShoppingCart({
     onCheckoutStepChange,
     onDeliverySummaryChange,
 }: ShoppingCartProps) {
+    const { blockPreviewWrite, isLocalHudPreview, notice } =
+        usePreviewWriteNotice();
     const { data: account } = useCurrentAccount();
     const { data: currentUser } = useCurrentUser();
     const { data: cart, isLoading, isError } = useShoppingCart();
@@ -144,6 +148,7 @@ export function ShoppingCart({
     function submitCheckout(
         selectedHarvestDates?: readonly HarvestScheduleDateSelection[],
     ) {
+        if (blockPreviewWrite()) return;
         if (!cart?.id) {
             console.error('No cart available for checkout');
             return;
@@ -194,6 +199,7 @@ export function ShoppingCart({
     }
 
     function handleDeleteCart() {
+        if (blockPreviewWrite()) return;
         track('game_cart_cleared', {
             item_count: cart?.items.length,
             total: cart?.total,
@@ -374,6 +380,11 @@ export function ShoppingCart({
 
     const cartStep = (
         <Stack spacing={4}>
+            {notice && (
+                <Alert color="info" role="status">
+                    {notice}
+                </Alert>
+            )}
             <Stack>
                 <div
                     className={cx(
@@ -441,7 +452,11 @@ export function ShoppingCart({
                                     level="body1"
                                     className="font-extrabold tabular-nums"
                                 >
-                                    {cart?.total.toFixed(2)} €
+                                    {cart?.total.toFixed(2) ??
+                                        (isLocalHudPreview
+                                            ? '0.00'
+                                            : undefined)}{' '}
+                                    €
                                 </Typography>
                                 {(cart?.totalSunflowers ?? 0) > 0 && (
                                     <Typography
@@ -541,14 +556,14 @@ export function ShoppingCart({
                                             ? 'Spremi račun za dostavu'
                                             : 'Dostava'}
                                     </GameCandyButton>
-                                ) : (
+                                ) : !isLocalHudPreview ? (
                                     <ButtonConfirmPayment
                                         cart={cart}
                                         checkout={checkout}
                                         onConfirm={() => submitCheckout()}
                                         requiresAccountUpgrade={isTemporaryUser}
                                     />
-                                )}
+                                ) : null}
                             </div>
                         </Stack>
                     </Stack>
@@ -569,6 +584,7 @@ export function ShoppingCartHud({
 }: {
     enabled?: boolean;
 } = {}) {
+    const isLocalHudPreview = useIsLocalHudPreview();
     const {
         data: cart,
         isPending,
@@ -583,15 +599,18 @@ export function ShoppingCartHud({
     const showTransientHub = useShoppingCartTransientHub(enabled && isOpen);
 
     useEffect(() => {
-        if (enabled && isOpen) {
+        if (enabled && isOpen && !isLocalHudPreview) {
             void refetchCart();
         }
-    }, [enabled, isOpen, refetchCart]);
+    }, [enabled, isOpen, isLocalHudPreview, refetchCart]);
 
     const visible =
         enabled &&
         !isPending &&
-        (Boolean(cart?.items.length) || showTransientHub || isOpen);
+        (isLocalHudPreview ||
+            Boolean(cart?.items.length) ||
+            showTransientHub ||
+            isOpen);
 
     const itemCount = cart?.items.length ?? 0;
 

@@ -9,7 +9,11 @@ import { DailyRewardOverview } from '../../shared-ui/sunflowers/DailyRewardOverv
 import { SunflowerPackagesPanel } from '../../shared-ui/sunflowers/SunflowerPackagesPanel';
 import { SunflowersList } from '../../shared-ui/sunflowers/SunflowersList';
 
-export function SunflowersTab() {
+export function SunflowersTab({
+    readOnly = false,
+}: {
+    readOnly?: boolean;
+} = {}) {
     const { data: currentAccount } = useCurrentAccount();
 
     return (
@@ -40,19 +44,24 @@ export function SunflowersTab() {
                             <Typography level="body2">
                                 Trenutno imaš{' '}
                                 <strong>
-                                    {currentAccount?.sunflowers.amount}
+                                    {currentAccount?.sunflowers.amount ??
+                                        (readOnly ? 0 : undefined)}
                                 </strong>{' '}
                                 suncokreta za korištenje u svom vrtu.
                             </Typography>
                         </CardContent>
                     </Card>
                 </div>
-                <Card>
-                    <CardContent noHeader>
-                        <DailyRewardOverview />
-                    </CardContent>
-                </Card>
-                <SunflowerPackagesPanel />
+                {!readOnly && (
+                    <>
+                        <Card>
+                            <CardContent noHeader>
+                                <DailyRewardOverview />
+                            </CardContent>
+                        </Card>
+                        <SunflowerPackagesPanel />
+                    </>
+                )}
                 <div className="rounded-lg text-card-foreground bg-card border shadow-xs p-4">
                     <SunflowersList />
                 </div>

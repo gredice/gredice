@@ -81,6 +81,7 @@ export function useRaisedBedAiAnalysis() {
                 }),
                 queryClient.invalidateQueries({
                     queryKey: raisedBedAiHistoryQueryKeys.byId(
+                        variables.gardenId,
                         variables.raisedBedId,
                     ),
                 }),

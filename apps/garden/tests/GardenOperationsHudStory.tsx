@@ -276,81 +276,96 @@ const denseHistoryStatuses: GardenOperationItem['status'][] = [
 
 function createQueryClient({
     denseOperations = false,
+    emptyOperations = false,
 }: {
     denseOperations?: boolean;
+    emptyOperations?: boolean;
 } = {}) {
     const queryClient = new ReactQuery.QueryClient({
         defaultOptions: {
             queries: { retry: false, staleTime: Infinity },
         },
     });
-    const garden = buildGarden(
+    const fullGarden = buildGarden(
         denseOperations
             ? 'Sunčana gredica s dugim imenom uz ogradu'
             : undefined,
     );
-    const pendingOperationItems = denseOperations
-        ? Array.from({ length: 14 }, (_, index) =>
-              buildHudOperationItem({
-                  id: 700 + index,
-                  entityId:
-                      index === 0 ? longLabelOperation.id : cartOperation.id,
-                  status: index % 2 === 0 ? 'confirmed' : 'assigned',
-              }),
-          )
-        : [
-              {
-                  id: 601,
-                  entityId: 999_001,
-                  taskVersionEventId: 601,
-                  entityTypeName: 'operation',
-                  raisedBedId: TEST_RAISED_BED_ID,
-                  raisedBedFieldId: 1,
-                  status: 'planned',
-                  createdAt: now,
-                  scheduledDate: '2026-05-22T00:00:00.000Z',
-                  scheduledAt: '2026-05-22T00:00:00.000Z',
-                  completedAt: null,
-                  verifiedAt: null,
-                  canceledAt: null,
-                  cancellationReason: null,
-                  blockedAt: null,
-                  blockReasonLabel: null,
-                  blockNote: null,
-                  blockImageUrls: [],
-                  imageUrls: [],
-                  completionNotes: null,
-                  targetLabel: 'Raised Bed 1 › Polje 3',
-                  statusHistory: [
-                      {
-                          status: 'planned',
-                          changedAt: now,
-                      },
-                  ],
-              } satisfies GardenOperationItem,
-          ];
-    const historyOperationItems = denseOperations
-        ? Array.from({ length: 20 }, (_, index) => {
-              return buildHudOperationItem({
-                  id: 800 + index,
-                  status:
-                      denseHistoryStatuses[
-                          index % denseHistoryStatuses.length
-                      ] ?? 'completed',
-              });
-          })
-        : [
-              buildHudOperationItem({
-                  id: 610,
-                  status: 'confirmed',
-              }),
-              buildHudOperationItem({
-                  entityId: internalOperation.id,
-                  id: 611,
-                  raisedBedFieldId: null,
-                  status: 'confirmed',
-              }),
-          ];
+    const garden = emptyOperations
+        ? {
+              ...fullGarden,
+              raisedBeds: fullGarden.raisedBeds.map((raisedBed) => ({
+                  ...raisedBed,
+                  fields: [],
+              })),
+          }
+        : fullGarden;
+    const pendingOperationItems: GardenOperationItem[] = emptyOperations
+        ? []
+        : denseOperations
+          ? Array.from({ length: 14 }, (_, index) =>
+                buildHudOperationItem({
+                    id: 700 + index,
+                    entityId:
+                        index === 0 ? longLabelOperation.id : cartOperation.id,
+                    status: index % 2 === 0 ? 'confirmed' : 'assigned',
+                }),
+            )
+          : [
+                {
+                    id: 601,
+                    entityId: 999_001,
+                    taskVersionEventId: 601,
+                    entityTypeName: 'operation',
+                    raisedBedId: TEST_RAISED_BED_ID,
+                    raisedBedFieldId: 1,
+                    status: 'planned',
+                    createdAt: now,
+                    scheduledDate: '2026-05-22T00:00:00.000Z',
+                    scheduledAt: '2026-05-22T00:00:00.000Z',
+                    completedAt: null,
+                    verifiedAt: null,
+                    canceledAt: null,
+                    cancellationReason: null,
+                    blockedAt: null,
+                    blockReasonLabel: null,
+                    blockNote: null,
+                    blockImageUrls: [],
+                    imageUrls: [],
+                    completionNotes: null,
+                    targetLabel: 'Raised Bed 1 › Polje 3',
+                    statusHistory: [
+                        {
+                            status: 'planned',
+                            changedAt: now,
+                        },
+                    ],
+                } satisfies GardenOperationItem,
+            ];
+    const historyOperationItems: GardenOperationItem[] = emptyOperations
+        ? []
+        : denseOperations
+          ? Array.from({ length: 20 }, (_, index) => {
+                return buildHudOperationItem({
+                    id: 800 + index,
+                    status:
+                        denseHistoryStatuses[
+                            index % denseHistoryStatuses.length
+                        ] ?? 'completed',
+                });
+            })
+          : [
+                buildHudOperationItem({
+                    id: 610,
+                    status: 'confirmed',
+                }),
+                buildHudOperationItem({
+                    entityId: internalOperation.id,
+                    id: 611,
+                    raisedBedFieldId: null,
+                    status: 'confirmed',
+                }),
+            ];
     const pendingOperationPage = {
         pages: [
             {
@@ -387,23 +402,25 @@ function createQueryClient({
     ]);
     queryClient.setQueryData(['shopping-cart'], {
         id: 1,
-        items: [
-            buildOperationCartItem({
-                id: 91,
-                scheduledDate: '2026-05-20T00:00:00.000Z',
-                positionIndex: 2,
-            }),
-            buildOperationCartItem({
-                id: 92,
-                positionIndex: 3,
-            }),
-            buildCartItem({
-                id: 93,
-                sort: testSorts.lettuce,
-                scheduledDate: '2026-05-21T00:00:00.000Z',
-                positionIndex: 4,
-            }),
-        ],
+        items: emptyOperations
+            ? []
+            : [
+                  buildOperationCartItem({
+                      id: 91,
+                      scheduledDate: '2026-05-20T00:00:00.000Z',
+                      positionIndex: 2,
+                  }),
+                  buildOperationCartItem({
+                      id: 92,
+                      positionIndex: 3,
+                  }),
+                  buildCartItem({
+                      id: 93,
+                      sort: testSorts.lettuce,
+                      scheduledDate: '2026-05-21T00:00:00.000Z',
+                      positionIndex: 4,
+                  }),
+              ],
     });
     queryClient.setQueryData(
         gardenOperationsQueryKey({
@@ -428,10 +445,14 @@ function createQueryClient({
 function Providers({
     children,
     denseOperations = false,
-}: PropsWithChildren<{ denseOperations?: boolean }>) {
+    emptyOperations = false,
+}: PropsWithChildren<{
+    denseOperations?: boolean;
+    emptyOperations?: boolean;
+}>) {
     const queryClient = useMemo(
-        () => createQueryClient({ denseOperations }),
-        [denseOperations],
+        () => createQueryClient({ denseOperations, emptyOperations }),
+        [denseOperations, emptyOperations],
     );
     const gameStore = useMemo(
         () =>
@@ -475,11 +496,16 @@ export function DenseGardenOperationsHudStory() {
 
 export function OpenGardenOperationsHudStory({
     denseOperations = false,
+    emptyOperations = false,
 }: {
     denseOperations?: boolean;
+    emptyOperations?: boolean;
 }) {
     return (
-        <Providers denseOperations={denseOperations}>
+        <Providers
+            denseOperations={denseOperations}
+            emptyOperations={emptyOperations}
+        >
             <GardenOperationsHud defaultOpen />
         </Providers>
     );

@@ -41,6 +41,7 @@ import { TutorialChecklistHud } from './hud/TutorialChecklistHud';
 import { WeatherHud } from './hud/WeatherHud';
 import { WelcomeMessage } from './hud/WelcomeMessage';
 import { WhatsNewWidget } from './hud/WhatsNewWidget';
+import { useIsLocalHudPreview } from './localPreview';
 import { AdventModal } from './modals/advent/AdventModal';
 import { GiftBoxModal } from './modals/GiftBoxModal';
 import { OverviewModal } from './modals/OverviewModal';
@@ -141,6 +142,9 @@ export function GameHud({
     const isLocalSandbox = useGameState(
         (state) => state.localSandboxStorageKey !== null,
     );
+    const isLocalHudPreview = useIsLocalHudPreview();
+    const showGameHud = !isLocalSandbox || isLocalHudPreview;
+    const chatEnabled = Boolean(currentGarden) && !isSandbox && !isLocalSandbox;
     const showAccountEconomy =
         !isLocalSandbox && (!isSandbox || Boolean(currentUser?.isTemporary));
     const showLoadedAccountEconomy =
@@ -194,7 +198,7 @@ export function GameHud({
     }
 
     return withBlockOptionsHud(
-        <SuncokretChatProvider gardenId={currentGarden?.id ?? null}>
+        <SuncokretChatProvider enabled={chatEnabled} gardenId={currentGardenId}>
             {!isLocalSandbox && (
                 <GardenActionHud enabled={openingFlowComplete} />
             )}
@@ -210,7 +214,12 @@ export function GameHud({
                     'motion-safe:slide-in-from-left-4',
                 )}
             >
-                {!isLocalSandbox && <AccountHud viewMode={viewMode} />}
+                {showGameHud && (
+                    <AccountHud
+                        readOnly={isLocalHudPreview}
+                        viewMode={viewMode}
+                    />
+                )}
                 {!isLocalSandbox && raisedBedOnboardingAvailable && (
                     <RaisedBedOnboardingModal
                         autoOpen={raisedBedOnboardingEnabled}
@@ -233,22 +242,31 @@ export function GameHud({
                         enabled={Boolean(currentGarden) && !isSandbox}
                     />
                 )}
-                {!isLocalSandbox && (
-                    <ShoppingCartHud enabled={showLoadedAccountEconomy} />
+                {showGameHud && (
+                    <ShoppingCartHud
+                        enabled={showLoadedAccountEconomy || isLocalHudPreview}
+                    />
                 )}
                 {showLoadedAccountEconomy && (
                     <div className={closeupHiddenHudClassName}>
                         <AdventHud />
                     </div>
                 )}
-                {!isLocalSandbox && (
+                {showGameHud && (
                     <HudListItemPresence
                         className={closeupHiddenHudClassName}
-                        visible={showLoadedAccountEconomy}
+                        visible={
+                            showLoadedAccountEconomy ||
+                            Boolean(isLocalHudPreview && currentGarden)
+                        }
                     >
                         <InventoryHud
-                            packPlacement={packPlacement}
-                            previewLayouts={viewMode === '3d'}
+                            packPlacement={
+                                isLocalHudPreview ? undefined : packPlacement
+                            }
+                            previewLayouts={
+                                !isLocalHudPreview && viewMode === '3d'
+                            }
                         />
                     </HudListItemPresence>
                 )}
@@ -284,15 +302,17 @@ export function GameHud({
                 )}
             >
                 <div className={closeupHiddenHudClassName}>
-                    {isSandbox ? (
+                    {isSandbox && !isLocalHudPreview ? (
                         <SandboxEnvironmentHud />
                     ) : (
                         <WeatherHud noWeather={noWeather} />
                     )}
                 </div>
-                {showAccountEconomy && <SunflowersHud />}
+                {(showAccountEconomy || isLocalHudPreview) && (
+                    <SunflowersHud readOnly={isLocalHudPreview} />
+                )}
             </div>
-            {currentGarden && !isSandbox && !isLocalSandbox && (
+            {chatEnabled && (
                 <div
                     data-game-hud-bottom-right
                     className={cx(
@@ -359,13 +379,13 @@ export function GameHud({
                     <ItemsHud />
                 </div>
             </div>
-            {!isLocalSandbox && (
+            {showGameHud && (
                 <RaisedBedFieldHud
                     instantTransition={viewMode === '2d'}
                     show2DPlaceholder={viewMode === '2d'}
                 />
             )}
-            {!isLocalSandbox && <OverviewModal />}
+            {showGameHud && <OverviewModal readOnly={isLocalHudPreview} />}
             {!isLocalSandbox && <AdventModal />}
             {!isLocalSandbox && <GiftBoxModal />}
             <WoodenSignModal />

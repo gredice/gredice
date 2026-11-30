@@ -12,25 +12,16 @@ import {
     Empty,
     Wind,
 } from '@gredice/ui/icons';
-import { Link } from '@gredice/ui/Link';
 import { cx } from '@gredice/ui/utils';
-import Image from 'next/image';
 import { type FC, useState } from 'react';
 import { useWeatherForecast } from '../../../hooks/useWeatherForecast';
 import {
     GameMedallion,
     gameChipTabClassName,
 } from '../../../shared-ui/game-pieces/GamePieces';
-import { TimeOfDayDetails } from '../TimeOfDayDetails';
 import { RainIcon } from './icons/RainIcon';
-import { WeatherHistoryPanel } from './WeatherHistoryModal';
 import { weatherIcons } from './WeatherIcons';
-import { WeatherSuncokretButton } from './WeatherSuncokretButton';
-import {
-    WeatherChipGroup,
-    type WeatherPopoverView,
-    WeatherViewToggle,
-} from './WeatherViewToggle';
+import { WeatherChipGroup } from './WeatherViewToggle';
 
 export const windDirectionIcons: Record<string, FC> = {
     N: ArrowUp,
@@ -132,88 +123,43 @@ export function WeatherForecastDays({ limit = 3 }: { limit?: number } = {}) {
     );
 }
 
+/**
+ * The forecast view of the weather panel: the next three days, with chips
+ * to show every forecast day when there are more.
+ */
 export function WeatherForecastDetails() {
     // TODO: Add loading indicator
     // TODO: Add error message
-    const [view, setView] = useState<WeatherPopoverView>('weather');
     const [showExtendedForecast, setShowExtendedForecast] = useState(false);
     const { data } = useWeatherForecast();
     const hasExtendedForecast = (data?.length ?? 0) > 3;
     const forecastLimit = showExtendedForecast ? (data?.length ?? 3) : 3;
 
     return (
-        <div
-            className={cx(
-                'flex max-h-[min(calc(100vh-6rem),44rem)] min-h-0 flex-col overflow-hidden',
-                view === 'graph'
-                    ? 'w-[min(calc(100vw-2rem),44rem)]'
-                    : 'w-[min(calc(100vw-2rem),22rem)]',
-            )}
-            data-weather-forecast-details="true"
-        >
-            <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-3 pb-2">
-                <span className="text-[0.9375rem] font-extrabold">
-                    {view === 'graph' ? 'Vremenske prilike' : 'Prognoza'}
-                </span>
-                <div className="flex items-center gap-1.5">
-                    {view === 'weather' && hasExtendedForecast && (
-                        <WeatherChipGroup legend="Dani prognoze">
-                            <button
-                                type="button"
-                                aria-pressed={!showExtendedForecast}
-                                className={gameChipTabClassName}
-                                onClick={() => setShowExtendedForecast(false)}
-                            >
-                                3d
-                            </button>
-                            <button
-                                type="button"
-                                aria-pressed={showExtendedForecast}
-                                className={gameChipTabClassName}
-                                onClick={() => setShowExtendedForecast(true)}
-                            >
-                                Sve
-                            </button>
-                        </WeatherChipGroup>
-                    )}
-                    <WeatherViewToggle value={view} onValueChange={setView} />
-                    <WeatherSuncokretButton
-                        label="Pitaj Suncokreta o vremenskoj prognozi"
-                        view="forecast"
-                    />
+        <div className="flex flex-col pb-1">
+            <WeatherForecastDays limit={forecastLimit} />
+            {hasExtendedForecast && (
+                <div className="flex justify-center px-3">
+                    <WeatherChipGroup legend="Dani prognoze">
+                        <button
+                            type="button"
+                            aria-pressed={!showExtendedForecast}
+                            className={gameChipTabClassName}
+                            onClick={() => setShowExtendedForecast(false)}
+                        >
+                            3 dana
+                        </button>
+                        <button
+                            type="button"
+                            aria-pressed={showExtendedForecast}
+                            className={gameChipTabClassName}
+                            onClick={() => setShowExtendedForecast(true)}
+                        >
+                            Svi dani
+                        </button>
+                    </WeatherChipGroup>
                 </div>
-            </div>
-            <TimeOfDayDetails compact className="shrink-0" />
-            <div
-                className="min-h-0 overflow-y-auto overscroll-contain"
-                data-weather-forecast-scroll="true"
-            >
-                {view === 'graph' ? (
-                    <WeatherHistoryPanel className="p-3" />
-                ) : (
-                    <WeatherForecastDays limit={forecastLimit} />
-                )}
-            </div>
-            <div className="flex shrink-0 items-center px-4 pt-3 pb-3">
-                <Link
-                    href={
-                        'https://meteo.hr/proizvodi.php?section=podaci&param=xml_korisnici'
-                    }
-                    target="_blank"
-                >
-                    <span className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
-                        <span>Izvor podataka</span>
-                        <Image
-                            className="inline"
-                            width={18}
-                            height={18}
-                            alt="DHMZ logo"
-                            src="data:image/svg+xml;base64,PHN2ZyBpZD0ibWV0ZW8tbG9nbyIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB2aWV3Qm94PSIwIDAgMzM3LjcgMjk3LjE2Ij48ZGVmcz48c3R5bGU+LmNscy0xe2ZpbGw6I2Y2YjUzYTt9LmNscy0xLC5jbHMtMntmaWxsLXJ1bGU6ZXZlbm9kZDt9LmNscy0ye2ZpbGw6IzAwNTc4YTt9PC9zdHlsZT48L2RlZnM+PHRpdGxlPmxvZ288L3RpdGxlPjxwYXRoIGNsYXNzPSJjbHMtMSIgZD0iTTQ1LDM5Ljg3czM1LjIyLTI3LjU1LDYzLjctMzUuOTJhMTAyLjU5LDEwMi41OSwwLDAsMSw1My40LS44M1pNMTgzLjM0LDE1LDE2MC40OSwyLjI3bC0xNTUsODFMNC40LDg3LjU1LDE4Ny44NCwzMy4zNiwyLjc1LDEzMy40NiwwLDE0MmwxODMuMzMtNTYuNEwyLjUxLDE3NS4xOS44MSwxODEuMDhsMTYxLjM1LTQyLjYxTDYuNDMsMjE2Ljc4bDQuOTMsNi41NEwxNjQsMTgyLjA2LDIzLjIzLDI1Ni42OGw5LjkxLDYuODlMMTU2LjgsMjMzLjMyLDY4LjUxLDI3OS4yczM1LjQzLDExLjg4LDY5LjA2LDQuNjdhMTY0LjQyLDE2NC40MiwwLDAsMCw1OC4xOS0yNS42NmwtODYsMTQuNzNMMjY0LDE4Ny4zM2wtMTkxLDUyLjgsMTgwLjItOTYuMjctNjguODIsMTcuODgtODcuODQsMjIsMTM5LjItNjQuMjUsMzIuNTQtMjQuOTJMODMuNTgsMTQ1Ljg0LDIzNy41MSw2NS41N2wtNi43MS0xMS43NUw5My44LDkzLjIzLDIxMCwzMi41OGwtMTYuODktMTMuM0wxMjIsNDMuNTdaIi8+PHBhdGggY2xhc3M9ImNscy0yIiBkPSJNMTE4LjQxLDQ3LjUzczIzLTIxLjI4LDU4LTMxLDY1Ljc3LS42LDY1Ljc3LS42Wk0yNDEuNjIsMTUuNjQsOTMuOCw5My4yM2wxNzguNi00Ny4zMUw4My41OCwxNDUuODQsMjYyLjQsMTAwbC0xNjUuOCw4My44LDg3Ljg0LTIyLDEzOC4zLTc0LjExLTYtMTEuMzdMMTkzLjY2LDEwOS40MywyOTcuODQsNTMuMjNsLTE5LjA1LTE3TDE5NC43NSw1OGw2OC41LTMyWm05My4zMiwxMDYuNTEtODEuNjksMjEuNzFMNzMuMDUsMjQwLjEzLDI0OCwxOTUsMTAxLjkzLDI3Ny4zNCwyMzYuNDQsMjQ5LjhsLTg3Ljg3LDQzLjUxczQzLjc2LDEzLjgxLDkxLTEwLjkyYzI0Ljg5LTEzLDc5LjMzLTU4Ljc1LDc5LjMzLTU4Ljc1bDQuNjQtNy44Mi0xNTMuNCw0MEwzMzcuNywxNjcuNjZsLS40LTUuN0wxOTcuMDcsMTk5LjE1LDMzNS44LDEyNy45M1oiLz48L3N2Zz4="
-                        />
-                        <span>DHMZ</span>
-                    </span>
-                </Link>
-            </div>
+            )}
         </div>
     );
 }

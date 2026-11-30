@@ -23,12 +23,25 @@ function navMedallion(icon: ReactElement) {
  * desktop lists them with a medallion each, the open one as a grass candy.
  */
 export function OverviewNavigation({
+    allowedSections,
     value,
     onValueChange,
 }: {
+    allowedSections?: ReadonlySet<string>;
     value?: string;
     onValueChange: (value: string) => void;
 }) {
+    const groups = allowedSections
+        ? overviewNavGroups
+              .map((group) => ({
+                  ...group,
+                  items: group.items.filter((item) =>
+                      allowedSections.has(item.value),
+                  ),
+              }))
+              .filter((group) => group.items.length > 0)
+        : overviewNavGroups;
+
     return (
         <>
             <SelectItems
@@ -36,14 +49,20 @@ export function OverviewNavigation({
                 placeholder="Odaberi odjeljak"
                 value={value}
                 onValueChange={onValueChange}
-                items={selectItems}
+                items={
+                    allowedSections
+                        ? selectItems.filter((item) =>
+                              allowedSections.has(item.value),
+                          )
+                        : selectItems
+                }
             />
             <List
                 className="md:pr-4 hidden md:flex"
                 aria-label="Odjeljci profila"
                 spacing={1}
             >
-                {overviewNavGroups.map((group) => (
+                {groups.map((group) => (
                     <Fragment key={group.label}>
                         <Typography
                             level="body3"

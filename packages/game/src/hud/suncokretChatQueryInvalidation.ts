@@ -76,7 +76,7 @@ export function suncokretMutationQueryKeys({
     for (const raisedBedId of analyzedRaisedBedIds) {
         queryKeys.push(
             raisedBedDiaryQueryKeys.byId(raisedBedId),
-            raisedBedAiHistoryQueryKeys.byId(raisedBedId),
+            raisedBedAiHistoryQueryKeys.byBed(raisedBedId),
         );
     }
 

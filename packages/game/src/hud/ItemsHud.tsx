@@ -76,9 +76,10 @@ import {
     gameChipTabClassName,
     gameSocketClassName,
 } from '../shared-ui/game-pieces/GamePieces';
-import { useGameState } from '../useGameState';
+import { useGameState, useGameStateStore } from '../useGameState';
 import { AutumnArrangementPreview } from './AutumnArrangementPreview';
 import { getAutumnItemCollections } from './autumnItemCollections';
+import { createHudDragSession } from './hudDragSession';
 import {
     type HudImagePreload,
     preloadHudImages,
@@ -535,6 +536,7 @@ const sandboxPickerImageSrcByLabel = new Map([
 ]);
 const mouseHudDragStartDistance = 6;
 const touchHudDragStartDistance = 12;
+const hudDragClickSuppressionDuration = 300;
 
 function hudDragStartDistance(pointerType: string) {
     return pointerType === 'touch'
@@ -573,13 +575,28 @@ function useHudEntityPlacementState(
     };
 }
 
+type HudDragOptions = {
+    onHudDragEnd?: (sessionId: symbol) => void;
+    onHudDragStart?: (sessionId: symbol) => void;
+    pickerCloseSignal?: AbortSignal;
+};
+
 type HudDragSession = {
     activated: boolean;
     element: HTMLElement;
+    listeners: AbortController;
+    onHudDragEnd: HudDragOptions['onHudDragEnd'];
+    placement: ReturnType<typeof createHudDragSession>;
     pointerId: number;
     pointerType: string;
     startClientX: number;
     startClientY: number;
+};
+
+type HudDragClickSuppression = {
+    button: number;
+    expiresAt: number;
+    pointerId: number;
 };
 
 function releasePointerCapture(element: HTMLElement, pointerId: number) {
@@ -597,40 +614,52 @@ function useHudEntityDragPlacement({
     enabled,
     onHudDragEnd,
     onHudDragStart,
+    pickerCloseSignal,
     variant,
-}: {
+}: HudDragOptions & {
     blockName: string;
     enabled: boolean;
-    onHudDragEnd?: () => void;
-    onHudDragStart?: () => void;
     variant?: number;
 }) {
     const sessionRef = useRef<HudDragSession | null>(null);
-    const listenerCleanupRef = useRef<(() => void) | null>(null);
-    const suppressNextClick = useRef(false);
-    const beginHudPlacementDrag = useGameState(
-        (state) => state.beginHudPlacementDrag,
-    );
-    const updateHudPlacementDragPointer = useGameState(
-        (state) => state.updateHudPlacementDragPointer,
-    );
-    const requestHudPlacementDrop = useGameState(
-        (state) => state.requestHudPlacementDrop,
-    );
-    const clearHudPlacementDrag = useGameState(
-        (state) => state.clearHudPlacementDrag,
-    );
+    const suppressedClickRef = useRef<HudDragClickSuppression | null>(null);
+    const store = useGameStateStore();
 
     const cleanupSession = useCallback(() => {
         const session = sessionRef.current;
+        sessionRef.current = null;
         if (session) {
+            session.listeners.abort();
             releasePointerCapture(session.element, session.pointerId);
         }
-
-        listenerCleanupRef.current?.();
-        listenerCleanupRef.current = null;
-        sessionRef.current = null;
+        return session;
     }, []);
+
+    const cancelSession = useCallback(() => {
+        const session = cleanupSession();
+        if (!session?.activated) {
+            return;
+        }
+
+        session.placement.cancel();
+        session.onHudDragEnd?.(session.placement.id);
+    }, [cleanupSession]);
+
+    const attachSocket = useCallback(
+        (element: HTMLButtonElement | null) => {
+            if (!element) {
+                return;
+            }
+
+            return () => {
+                if (sessionRef.current?.element === element) {
+                    cancelSession();
+                }
+                suppressedClickRef.current = null;
+            };
+        },
+        [cancelSession],
+    );
 
     const handlePointerMove = useCallback(
         (event: PointerEvent) => {
@@ -655,27 +684,20 @@ function useHudEntityDragPlacement({
                 }
 
                 session.activated = true;
-                suppressNextClick.current = true;
-                onHudDragStart?.();
-                beginHudPlacementDrag({
+                session.placement.begin({
                     blockName,
                     pointerType: session.pointerType,
                     variant,
                     ...pointer,
                 });
-            } else {
-                updateHudPlacementDragPointer(pointer);
+                onHudDragStart?.(session.placement.id);
+            } else if (!session.placement.update(pointer)) {
+                return;
             }
 
             event.preventDefault();
         },
-        [
-            beginHudPlacementDrag,
-            blockName,
-            onHudDragStart,
-            updateHudPlacementDragPointer,
-            variant,
-        ],
+        [blockName, onHudDragStart, variant],
     );
 
     const handlePointerUp = useCallback(
@@ -685,70 +707,42 @@ function useHudEntityDragPlacement({
                 return;
             }
 
-            if (session.activated) {
-                event.preventDefault();
-                requestHudPlacementDrop({
-                    clientX: event.clientX,
-                    clientY: event.clientY,
-                    pointerId: event.pointerId,
-                });
-                onHudDragEnd?.();
+            cleanupSession();
+            if (!session.activated) {
+                return;
             }
 
-            cleanupSession();
+            const didRequestDrop = session.placement.drop({
+                clientX: event.clientX,
+                clientY: event.clientY,
+                pointerId: event.pointerId,
+            });
+            if (didRequestDrop) {
+                suppressedClickRef.current = {
+                    button: event.button,
+                    expiresAt:
+                        performance.now() + hudDragClickSuppressionDuration,
+                    pointerId: event.pointerId,
+                };
+                event.preventDefault();
+            }
+            session.onHudDragEnd?.(session.placement.id);
         },
-        [cleanupSession, onHudDragEnd, requestHudPlacementDrop],
+        [cleanupSession],
     );
 
     const handlePointerCancel = useCallback(
         (event: PointerEvent) => {
-            const session = sessionRef.current;
-            if (!session || event.pointerId !== session.pointerId) {
-                return;
+            if (sessionRef.current?.pointerId === event.pointerId) {
+                cancelSession();
             }
-
-            if (session.activated) {
-                clearHudPlacementDrag();
-                onHudDragEnd?.();
-            }
-
-            cleanupSession();
         },
-        [cleanupSession, clearHudPlacementDrag, onHudDragEnd],
+        [cancelSession],
     );
 
-    const addSessionListeners = useCallback(() => {
-        listenerCleanupRef.current?.();
-
-        const handleWindowPointerMove = (event: PointerEvent) =>
-            handlePointerMove(event);
-        const handleWindowPointerUp = (event: PointerEvent) =>
-            handlePointerUp(event);
-        const handleWindowPointerCancel = (event: PointerEvent) =>
-            handlePointerCancel(event);
-
-        window.addEventListener('pointermove', handleWindowPointerMove, {
-            passive: false,
-        });
-        window.addEventListener('pointerup', handleWindowPointerUp);
-        window.addEventListener('pointercancel', handleWindowPointerCancel);
-
-        listenerCleanupRef.current = () => {
-            window.removeEventListener('pointermove', handleWindowPointerMove);
-            window.removeEventListener('pointerup', handleWindowPointerUp);
-            window.removeEventListener(
-                'pointercancel',
-                handleWindowPointerCancel,
-            );
-        };
-    }, [handlePointerCancel, handlePointerMove, handlePointerUp]);
-
-    useEffect(() => cleanupSession, [cleanupSession]);
-
     const handlePointerDown = useCallback(
-        (event: ReactPointerEvent<HTMLElement>) => {
+        (event: ReactPointerEvent<HTMLButtonElement>) => {
             if (
-                !enabled ||
                 event.button !== 0 ||
                 event.isPrimary === false ||
                 sessionRef.current
@@ -756,34 +750,95 @@ function useHudEntityDragPlacement({
                 return;
             }
 
+            const suppressedClick = suppressedClickRef.current;
+            if (
+                suppressedClick?.pointerId === event.pointerId &&
+                suppressedClick.button === event.button
+            ) {
+                suppressedClickRef.current = null;
+            }
+            if (!enabled || pickerCloseSignal?.aborted) {
+                return;
+            }
+
+            const element = event.currentTarget;
             try {
-                event.currentTarget.setPointerCapture(event.pointerId);
+                element.setPointerCapture(event.pointerId);
             } catch {
                 // Pointer capture is best-effort for browser-driven drags.
             }
 
+            const listeners = new AbortController();
+            const { signal } = listeners;
             sessionRef.current = {
                 activated: false,
-                element: event.currentTarget,
+                element,
+                listeners,
+                onHudDragEnd,
+                placement: createHudDragSession(store),
                 pointerId: event.pointerId,
                 pointerType: event.pointerType,
                 startClientX: event.clientX,
                 startClientY: event.clientY,
             };
-            addSessionListeners();
+            window.addEventListener('pointermove', handlePointerMove, {
+                passive: false,
+                signal,
+            });
+            window.addEventListener('pointerup', handlePointerUp, { signal });
+            window.addEventListener('pointercancel', handlePointerCancel, {
+                signal,
+            });
+            element.addEventListener(
+                'lostpointercapture',
+                handlePointerCancel,
+                {
+                    signal,
+                },
+            );
+            pickerCloseSignal?.addEventListener('abort', cancelSession, {
+                signal,
+            });
         },
-        [addSessionListeners, enabled],
+        [
+            cancelSession,
+            enabled,
+            handlePointerCancel,
+            handlePointerMove,
+            handlePointerUp,
+            onHudDragEnd,
+            pickerCloseSignal,
+            store,
+        ],
     );
 
-    const handleClick = useCallback((event: ReactMouseEvent<HTMLElement>) => {
-        if (!suppressNextClick.current) {
-            return;
-        }
+    const handleClickCapture = useCallback(
+        (event: ReactMouseEvent<HTMLElement>) => {
+            const suppressedClick = suppressedClickRef.current;
+            if (!suppressedClick) {
+                return;
+            }
+            if (performance.now() >= suppressedClick.expiresAt) {
+                suppressedClickRef.current = null;
+                return;
+            }
+            if (
+                event.detail === 0 ||
+                event.button !== suppressedClick.button ||
+                !('pointerId' in event.nativeEvent) ||
+                event.nativeEvent.pointerId !== suppressedClick.pointerId
+            ) {
+                return;
+            }
 
-        suppressNextClick.current = false;
-        event.preventDefault();
-        event.stopPropagation();
-    }, []);
+            // Pointer capture can deliver a click to the socket after a drop.
+            // Intercept it before the popover trigger handles the click.
+            suppressedClickRef.current = null;
+            event.preventDefault();
+            event.stopPropagation();
+        },
+        [],
+    );
 
     const handleNativeDragStart = useCallback(
         (event: ReactDragEvent<HTMLElement>) => {
@@ -796,9 +851,10 @@ function useHudEntityDragPlacement({
         className: enabled
             ? 'cursor-grab touch-none select-none active:cursor-grabbing'
             : '',
-        onClick: handleClick,
+        onClickCapture: handleClickCapture,
         onDragStart: handleNativeDragStart,
         onPointerDown: handlePointerDown,
+        ref: attachSocket,
     };
 }
 
@@ -1335,14 +1391,13 @@ function HorseCoatPicker({
     );
 }
 
-type EntityItemProps = HudItemEntity & {
-    onHudDragEnd?: () => void;
-    onHudDragStart?: () => void;
-    /** Called as soon as the item is bought and placed with a tap. */
-    onPlacementRequested?: () => void;
-    /** Shows the item's name under its socket, as in the item tray. */
-    showName?: boolean;
-};
+type EntityItemProps = HudItemEntity &
+    HudDragOptions & {
+        /** Called as soon as the item is bought and placed with a tap. */
+        onPlacementRequested?: () => void;
+        /** Shows the item's name under its socket, as in the item tray. */
+        showName?: boolean;
+    };
 
 export function EntityItem({
     footprintLabel,
@@ -1350,6 +1405,7 @@ export function EntityItem({
     onHudDragEnd,
     onHudDragStart,
     onPlacementRequested,
+    pickerCloseSignal,
     showName = false,
 }: EntityItemProps) {
     const [open, setOpen] = useState(false);
@@ -1364,6 +1420,7 @@ export function EntityItem({
             (!isHorse || horseVariant !== null),
         onHudDragEnd,
         onHudDragStart,
+        pickerCloseSignal,
         variant: horseVariant ?? undefined,
     });
 
@@ -1406,7 +1463,8 @@ export function EntityItem({
                                 dragPlacement.className || 'cursor-pointer',
                             )}
                             data-items-hud-entity={name}
-                            onClick={dragPlacement.onClick}
+                            ref={dragPlacement.ref}
+                            onClickCapture={dragPlacement.onClickCapture}
                             onDragStart={dragPlacement.onDragStart}
                             onPointerDown={dragPlacement.onPointerDown}
                         >
@@ -1779,6 +1837,10 @@ function PickerItem({
     const [activeSubPicker, setActiveSubPicker] =
         useState<HudItemPicker | null>(null);
     const [hiddenForHudDrag, setHiddenForHudDrag] = useState(false);
+    const [pickerCloseController, setPickerCloseController] = useState(
+        () => new AbortController(),
+    );
+    const hudDragSessionIdRef = useRef<symbol | null>(null);
     const resetSubPickerAfterCloseRef = useRef(false);
     const hudDragRestoreTimeoutRef = useRef<number | null>(null);
     const subPickerResetTimeoutRef = useRef<number | null>(null);
@@ -1857,30 +1919,42 @@ function PickerItem({
 
     const restorePickerAfterHudDrag = useCallback(() => {
         hudDragRestoreTimeoutRef.current = null;
-        clearSubPickerResetTimeout();
-        resetSubPickerAfterCloseRef.current = false;
         setHiddenForHudDrag(false);
-        setOpen(true);
-    }, [clearSubPickerResetTimeout]);
+    }, []);
 
-    const handleHudDragStart = useCallback(() => {
-        clearHudDragRestoreTimeout();
-        clearSubPickerResetTimeout();
-        resetSubPickerAfterCloseRef.current = false;
-        setHiddenForHudDrag(true);
-    }, [clearHudDragRestoreTimeout, clearSubPickerResetTimeout]);
+    const handleHudDragStart = useCallback(
+        (sessionId: symbol) => {
+            hudDragSessionIdRef.current = sessionId;
+            clearHudDragRestoreTimeout();
+            clearSubPickerResetTimeout();
+            resetSubPickerAfterCloseRef.current = false;
+            setHiddenForHudDrag(true);
+        },
+        [clearHudDragRestoreTimeout, clearSubPickerResetTimeout],
+    );
 
-    const handleHudDragEnd = useCallback(() => {
-        clearHudDragRestoreTimeout();
-        hudDragRestoreTimeoutRef.current = window.setTimeout(
-            restorePickerAfterHudDrag,
-            0,
-        );
-    }, [clearHudDragRestoreTimeout, restorePickerAfterHudDrag]);
+    const handleHudDragEnd = useCallback(
+        (sessionId: symbol) => {
+            if (hudDragSessionIdRef.current !== sessionId) {
+                return;
+            }
+
+            hudDragSessionIdRef.current = null;
+            clearHudDragRestoreTimeout();
+            hudDragRestoreTimeoutRef.current = window.setTimeout(
+                restorePickerAfterHudDrag,
+                0,
+            );
+        },
+        [clearHudDragRestoreTimeout, restorePickerAfterHudDrag],
+    );
 
     const handleOpenChange = useCallback(
         (nextOpen: boolean) => {
             if (nextOpen) {
+                if (pickerCloseController.signal.aborted) {
+                    setPickerCloseController(new AbortController());
+                }
                 clearSubPickerResetTimeout();
                 if (resetSubPickerAfterCloseRef.current) {
                     resetClosedSubPicker();
@@ -1889,12 +1963,18 @@ function PickerItem({
                 return;
             }
 
+            hudDragSessionIdRef.current = null;
+            // The sockets stay mounted throughout the exit animation.
+            pickerCloseController.abort();
+            clearHudDragRestoreTimeout();
             setOpen(false);
             setHiddenForHudDrag(false);
             scheduleClosedSubPickerReset();
         },
         [
+            clearHudDragRestoreTimeout,
             clearSubPickerResetTimeout,
+            pickerCloseController,
             resetClosedSubPicker,
             scheduleClosedSubPickerReset,
         ],
@@ -2125,6 +2205,7 @@ function PickerItem({
                                 onHudDragEnd={handleHudDragEnd}
                                 onHudDragStart={handleHudDragStart}
                                 onPlacementRequested={handlePlacementRequested}
+                                pickerCloseSignal={pickerCloseController.signal}
                                 showName
                             />
                         );

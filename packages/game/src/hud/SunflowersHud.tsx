@@ -137,7 +137,13 @@ export function SunflowersInfoTooltipContent() {
     );
 }
 
-function SunflowersCard({ pendingSunflowers }: { pendingSunflowers: number }) {
+function SunflowersCard({
+    pendingSunflowers,
+    readOnly,
+}: {
+    pendingSunflowers: number;
+    readOnly: boolean;
+}) {
     const [, setProfileModalOpen] = useSearchParam('pregled');
 
     return (
@@ -162,7 +168,7 @@ function SunflowersCard({ pendingSunflowers }: { pendingSunflowers: number }) {
                     <SunflowersInfoTooltipContent />
                 </Popper>
             </div>
-            <DailyRewardInfo />
+            {!readOnly && <DailyRewardInfo />}
             <span
                 aria-hidden
                 className={cx(gameCardRuleClassName, 'mx-4 h-0.5')}
@@ -175,14 +181,16 @@ function SunflowersCard({ pendingSunflowers }: { pendingSunflowers: number }) {
                     fullWidth
                     onClick={() => setProfileModalOpen('suncokreti')}
                 >
-                    Pregled i kupnja suncokreta
+                    {readOnly
+                        ? 'Pregled suncokreta'
+                        : 'Pregled i kupnja suncokreta'}
                 </GameCandyButton>
             </div>
         </div>
     );
 }
 
-function SunflowersAmount() {
+function SunflowersAmount({ readOnly }: { readOnly: boolean }) {
     const { data: account, isLoading } = useCurrentAccount();
     const { data: cart } = useShoppingCart();
     const sunflowerCount = account?.sunflowers.amount;
@@ -245,15 +253,22 @@ function SunflowersAmount() {
                 </button>
             }
         >
-            <SunflowersCard pendingSunflowers={pendingSunflowers} />
+            <SunflowersCard
+                pendingSunflowers={pendingSunflowers}
+                readOnly={readOnly}
+            />
         </Popper>
     );
 }
 
-export function SunflowersHud() {
+export function SunflowersHud({
+    readOnly = false,
+}: {
+    readOnly?: boolean;
+} = {}) {
     return (
         <div className="static z-[48]">
-            <SunflowersAmount />
+            <SunflowersAmount readOnly={readOnly} />
         </div>
     );
 }

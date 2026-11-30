@@ -20,6 +20,7 @@ import {
     XAxis,
     YAxis,
 } from 'recharts';
+import { usePreviewWriteNotice } from '../../hooks/usePreviewWriteNotice';
 import {
     RaisedBedSensorHistoryRequestError,
     useRaisedBedSensorHistory,
@@ -27,6 +28,7 @@ import {
 import { useRaisedBedSensors } from '../../hooks/useRaisedBedSensors';
 import { useSetShoppingCartItem } from '../../hooks/useSetShoppingCartItem';
 import { useShoppingCart } from '../../hooks/useShoppingCart';
+import { useIsLocalHudPreview } from '../../localPreview';
 import { ButtonGreen } from '../../shared-ui/ButtonGreen';
 import { GameModal } from '../../shared-ui/game-modal';
 import { useNeighboringRaisedBeds } from './useNeighboringRaisedBeds';
@@ -144,6 +146,7 @@ function SensorInfoModal({
     type: string;
 }) {
     const setShoppingCartItem = useSetShoppingCartItem();
+    const { blockPreviewWrite, notice } = usePreviewWriteNotice();
     const { data: shoppingCart } = useShoppingCart();
     const [duration, setDuration] = useState(3); // Default duration in days
     const {
@@ -240,6 +243,7 @@ function SensorInfoModal({
     );
 
     async function handleBuySensor() {
+        if (blockPreviewWrite()) return;
         await setShoppingCartItem.mutateAsync({
             amount: 1,
             entityId: '180', // TODO: Replace with actual operation ID
@@ -559,6 +563,11 @@ function SensorInfoModal({
                                 >
                                     Postavi
                                 </Button>
+                                {notice && (
+                                    <Typography role="status" level="body2">
+                                        {notice}
+                                    </Typography>
+                                )}
                             </div>
                         )}
                         {(status === 'new' || status === 'installed') && (
@@ -624,6 +633,7 @@ export function RaisedBedSensorInfo({
     gardenId: number;
     raisedBedId: number;
 }) {
+    const isLocalHudPreview = useIsLocalHudPreview();
     const {
         data: sensors,
         isLoading,
@@ -671,6 +681,7 @@ export function RaisedBedSensorInfo({
         : [];
 
     if (sensorGroups.length === 0) {
+        const sensorUnavailable = Boolean(error) || isLocalHudPreview;
         return (
             <div className="flex flex-col w-full md:flex-row gap-2 md:gap-1">
                 <SensorInfoModal
@@ -737,10 +748,18 @@ export function RaisedBedSensorInfo({
                                 />
                                 <span className="sr-only">Vlažnost tla: </span>
                                 {isLoading && <Skeleton className="w-6 h-4" />}
-                                {!isLoading && error && (
-                                    <Warning className="size-5 shrink-0 text-red-500" />
+                                {!isLoading && sensorUnavailable && (
+                                    <>
+                                        <Warning
+                                            aria-hidden
+                                            className="size-5 shrink-0 text-red-500"
+                                        />
+                                        <span className="sr-only">
+                                            Nema očitanja
+                                        </span>
+                                    </>
                                 )}
-                                {!isLoading && !error && (
+                                {!isLoading && !sensorUnavailable && (
                                     <span className="whitespace-nowrap">
                                         -%
                                     </span>
@@ -785,10 +804,18 @@ export function RaisedBedSensorInfo({
                                     Temperatura tla:{' '}
                                 </span>
                                 {isLoading && <Skeleton className="w-6 h-4" />}
-                                {!isLoading && error && (
-                                    <Warning className="size-5 shrink-0 text-red-500" />
+                                {!isLoading && sensorUnavailable && (
+                                    <>
+                                        <Warning
+                                            aria-hidden
+                                            className="size-5 shrink-0 text-red-500"
+                                        />
+                                        <span className="sr-only">
+                                            Nema očitanja
+                                        </span>
+                                    </>
                                 )}
-                                {!isLoading && !error && (
+                                {!isLoading && !sensorUnavailable && (
                                     <span className="whitespace-nowrap">
                                         -°C
                                     </span>

@@ -1,6 +1,7 @@
 import { Card, CardContent } from '@gredice/ui/Card';
 import { Checkbox } from '@gredice/ui/Checkbox';
 import { useState } from 'react';
+import { useIsLocalHudPreview } from '../../localPreview';
 import {
     canVibrate,
     isHapticDisabled,
@@ -8,14 +9,17 @@ import {
 } from '../../utils/haptics';
 
 export function HapticSettingsCard() {
-    const [disabled, setDisabled] = useState(isHapticDisabled);
+    const isLocalHudPreview = useIsLocalHudPreview();
+    const [disabled, setDisabled] = useState(() =>
+        isHapticDisabled(isLocalHudPreview),
+    );
 
     if (!canVibrate()) {
         return null;
     }
 
     const handleChange = (checked: boolean) => {
-        setHapticDisabled(!checked);
+        setHapticDisabled(!checked, isLocalHudPreview);
         setDisabled(!checked);
     };
 

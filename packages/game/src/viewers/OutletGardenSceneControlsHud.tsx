@@ -19,7 +19,7 @@ export function OutletGardenSceneControlsHud() {
             >
                 <CameraHud />
                 <AudioHud />
-                <ControlsTooltipHud mode="view" offsetForItemsHud={false} />
+                <ControlsTooltipHud mode="view" />
                 <HudControlButton
                     icon={<GameIdeaIcon />}
                     label="Što je novo"

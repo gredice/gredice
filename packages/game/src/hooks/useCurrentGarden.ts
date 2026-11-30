@@ -12,7 +12,9 @@ import {
 import { useCallback, useMemo } from 'react';
 import { createAllAnimalDebugStacks } from '../entities/animals/allAnimalDebugStacks';
 import type { GardenPreviewImage } from '../gardenPreview';
+import { useIsLocalHudPreview } from '../localPreview';
 import {
+    type LocalSandboxGarden,
     loadLocalSandboxGarden,
     localSandboxGardenId,
 } from '../localSandboxGarden';
@@ -1283,10 +1285,32 @@ function isHighTargetOperationVisualsProfile(profile: MockGardenProfile) {
     );
 }
 
+export function mergeMockGardenSandbox(
+    seed: CurrentGarden,
+    sandbox: LocalSandboxGarden,
+): CurrentGarden {
+    const raisedBedBlockIds = new Set(
+        sandbox.stacks.flatMap((stack) =>
+            stack.blocks.flatMap((block) =>
+                block.name === 'Raised_Bed' ? [block.id] : [],
+            ),
+        ),
+    );
+
+    return {
+        ...seed,
+        ...sandbox,
+        raisedBeds: seed.raisedBeds.filter((bed) =>
+            raisedBedBlockIds.has(String(bed.blockId)),
+        ),
+    };
+}
+
 export function useCurrentGarden(): UseQueryResult<useCurrentGardenResponse | null> {
     const authenticatedGardenQueriesEnabled = useGameState(
         (state) => state.authenticatedGardenQueriesEnabled,
     );
+    const isLocalHudPreview = useIsLocalHudPreview();
     const isMock = useGameState((state) => state.isMock);
     const localSandboxStorageKey = useGameState(
         (state) => state.localSandboxStorageKey,
@@ -1335,6 +1359,21 @@ export function useCurrentGarden(): UseQueryResult<useCurrentGardenResponse | nu
         ),
         queryFn: async () => {
             if (localSandboxStorageKey) {
+                if (isLocalHudPreview) {
+                    const seed = createMockGarden(
+                        winterMode,
+                        mockGardenProfile,
+                    );
+                    return mergeMockGardenSandbox(
+                        seed,
+                        loadLocalSandboxGarden(localSandboxStorageKey, {
+                            name: seed.name,
+                            backgroundPalette: seed.backgroundPalette,
+                            stacks: seed.stacks,
+                        }),
+                    );
+                }
+
                 return loadLocalSandboxGarden(localSandboxStorageKey, {
                     stacks: localSandboxInitialStacks ?? undefined,
                 });

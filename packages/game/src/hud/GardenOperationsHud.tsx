@@ -65,8 +65,10 @@ import {
     type ShoppingCartItemData,
     useShoppingCart,
 } from '../hooks/useShoppingCart';
+import { GameEmptyState } from '../shared-ui/GameEmptyState';
 import { GameModal } from '../shared-ui/game-modal';
 import {
+    GameCandyButton,
     GameMedallionButton,
     gameCardClassName,
 } from '../shared-ui/game-pieces/GamePieces';
@@ -1921,9 +1923,10 @@ function HistoryModal({
                 >
                     <Stack spacing={2}>
                         {operations.length === 0 ? (
-                            <Typography level="body3" secondary>
-                                Nema radnji.
-                            </Typography>
+                            <GameEmptyState
+                                icon={<History aria-hidden />}
+                                title="Nema radnji"
+                            />
                         ) : (
                             dayGroups.map((group) => (
                                 <GardenOperationsDayGroup
@@ -2214,7 +2217,6 @@ export function GardenOperationsHud({
                         Planirane radnje
                     </Typography>
                 </Row>
-                <Divider />
                 <ScrollArea
                     viewportClassName="max-h-[50vh]"
                     contentClassName="py-2 pl-3 pr-1"
@@ -2222,9 +2224,12 @@ export function GardenOperationsHud({
                 >
                     <Stack spacing={1.5}>
                         {activeOperationCount === 0 ? (
-                            <Typography level="body3" secondary>
-                                Nema nedovršenih radnji.
-                            </Typography>
+                            <GameEmptyState
+                                // Evens out the list's py-2 pl-3 pr-1 padding.
+                                className="py-4 pr-6"
+                                icon={<ListTodo aria-hidden />}
+                                title="Nema nedovršenih radnji"
+                            />
                         ) : (
                             <>
                                 {cartOperations.length > 0 && (
@@ -2353,26 +2358,28 @@ export function GardenOperationsHud({
                         <div ref={pendingRef} className="h-1" />
                     </Stack>
                 </ScrollArea>
-                <Divider />
-                <HistoryModal
-                    operations={historyOperations}
-                    operationDataById={operationDataById}
-                    plantSortById={plantSortById}
-                    currentGarden={currentGarden}
-                    listRef={historyRef}
-                    referenceDate={referenceDate}
-                    trigger={
-                        <Button
-                            variant="plain"
-                            size="sm"
-                            fullWidth
-                            className="rounded-t-none"
-                            startDecorator={<History className="size-4" />}
-                        >
-                            Prikaži sve radnje
-                        </Button>
-                    }
-                />
+                {/* The same footer as the notifications card, with no rule above it. */}
+                <div className="px-2.5 pt-1 pb-2.5">
+                    <HistoryModal
+                        operations={historyOperations}
+                        operationDataById={operationDataById}
+                        plantSortById={plantSortById}
+                        currentGarden={currentGarden}
+                        listRef={historyRef}
+                        referenceDate={referenceDate}
+                        trigger={
+                            <GameCandyButton
+                                fullWidth
+                                tone="cream"
+                                startDecorator={
+                                    <History aria-hidden className="size-4" />
+                                }
+                            >
+                                Prikaži sve radnje
+                            </GameCandyButton>
+                        }
+                    />
+                </div>
             </Stack>
         </Popper>
     );

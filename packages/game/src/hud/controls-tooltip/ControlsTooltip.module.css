@@ -36,6 +36,24 @@
     );
 }
 
+/*
+ * The tail under the card, pointing down at the controls button; its
+ * `left` is the button's centre. Drawn like `.flyoutTail` of the item tray
+ * in `ItemsHud.module.css`, and clamped so it stays on the card's bottom
+ * rim clear of the rounded corners.
+ */
+.tail {
+    position: absolute;
+    bottom: -15px;
+    width: 20px;
+    height: 20px;
+    border-right: 3px solid hsl(var(--tertiary));
+    border-bottom: 5px solid hsl(var(--tertiary));
+    background-color: hsl(var(--background));
+    transform: translateX(-50%) rotate(45deg);
+    pointer-events: none;
+}
+
 /* The socket the cube stands in; the cube casts the socket's soft shadow. */
 .stage svg {
     filter: drop-shadow(0 3px 2px rgb(42 27 15 / 0.22));

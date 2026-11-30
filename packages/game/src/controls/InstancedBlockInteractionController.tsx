@@ -33,6 +33,7 @@ import {
 } from '../hooks/useCurrentGarden';
 import { useGardenBoxStoreBlock } from '../hooks/useGardenBoxStoreBlock';
 import { isPointOverItemsHudDropTarget } from '../itemsHudDropTarget';
+import { useIsLocalHudPreview } from '../localPreview';
 import {
     resolveBlockParticleType,
     useParticles,
@@ -359,6 +360,7 @@ export function InstancedBlockInteractionController({
     const setOpenGardenBoxBlockId = useGameState(
         (state) => state.setOpenGardenBoxBlockId,
     );
+    const isLocalHudPreview = useIsLocalHudPreview();
     const localSandboxStorageKey = useGameState(
         (state) => state.localSandboxStorageKey,
     );
@@ -1058,7 +1060,7 @@ export function InstancedBlockInteractionController({
             radius: animalPickupDisturbanceRadius,
         });
         pickupSound.play();
-        triggerPickHaptic();
+        triggerPickHaptic(isLocalHudPreview);
         spawn(
             resolveBlockParticleType(session.target.block.name),
             session.target.stack.position
@@ -1109,7 +1111,7 @@ export function InstancedBlockInteractionController({
                 scale: 0.1,
             });
             dropSound.play();
-            triggerPlaceHaptic();
+            triggerPlaceHaptic(isLocalHudPreview);
             try {
                 await deleteBlocks.mutateAsync({
                     blockIds: blockIdsToDelete,
@@ -1132,7 +1134,7 @@ export function InstancedBlockInteractionController({
                     : [0, -1.5, 0],
                 scale: 0.1,
             });
-            triggerPlaceHaptic();
+            triggerPlaceHaptic(isLocalHudPreview);
             await recycleBlock
                 .mutateAsync({
                     position: target.stack.position,
@@ -1188,7 +1190,7 @@ export function InstancedBlockInteractionController({
                 scale: 0.1,
             });
             dropSound.play();
-            triggerPlaceHaptic();
+            triggerPlaceHaptic(isLocalHudPreview);
             spawn(
                 resolveBlockParticleType(target.block.name),
                 previewDropPosition,
@@ -1226,7 +1228,7 @@ export function InstancedBlockInteractionController({
                 internalPosition: [relative.x, -1.5, relative.z],
                 scale: 0.1,
             });
-            triggerPlaceHaptic();
+            triggerPlaceHaptic(isLocalHudPreview);
             await recycleBlock
                 .mutateAsync({
                     position: target.stack.position,
@@ -1261,7 +1263,7 @@ export function InstancedBlockInteractionController({
             scale: 1,
         });
         dropSound.play();
-        triggerPlaceHaptic();
+        triggerPlaceHaptic(isLocalHudPreview);
         spawn(
             resolveBlockParticleType(target.block.name),
             previewDropPosition,
@@ -1461,7 +1463,7 @@ export function InstancedBlockInteractionController({
         }
 
         event.stopPropagation();
-        triggerSelectionHaptic();
+        triggerSelectionHaptic(isLocalHudPreview);
         return true;
     }
 

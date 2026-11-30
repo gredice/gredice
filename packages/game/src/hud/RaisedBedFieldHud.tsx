@@ -9,6 +9,7 @@ import {
     useCurrentGarden,
     useIsSandboxGarden,
 } from '../hooks/useCurrentGarden';
+import { useIsLocalHudPreview } from '../localPreview';
 import { isRaisedBedAbandoned } from '../raisedBedConstants';
 import { GameModal } from '../shared-ui/game-modal';
 import {
@@ -60,6 +61,8 @@ export function RaisedBedFieldHud({
 }) {
     const { data: currentGarden } = useCurrentGarden();
     const isSandbox = useIsSandboxGarden();
+    const isLocalHudPreview = useIsLocalHudPreview();
+    const showGardenBedDetails = !isSandbox || isLocalHudPreview;
     const { track } = useGameAnalytics();
     const [isInfoOpen, setIsInfoOpen] = useState(false);
     const view = useGameState((state) => state.view);
@@ -101,7 +104,10 @@ export function RaisedBedFieldHud({
         removeRaisedBedCloseupParam();
     };
     const showRaisedBedActions = Boolean(
-        currentGarden && raisedBed && canUseRaisedBedActions && !isSandbox,
+        currentGarden &&
+            raisedBed &&
+            canUseRaisedBedActions &&
+            showGardenBedDetails,
     );
 
     return (
@@ -151,13 +157,13 @@ export function RaisedBedFieldHud({
                 >
                     {currentGarden && raisedBed && (
                         <div className="flex min-w-0 flex-1 items-center">
-                            {!isSandbox && (
+                            {showGardenBedDetails && (
                                 <RaisedBedPhotosModal
                                     gardenId={currentGarden.id}
                                     raisedBedId={raisedBed.id}
                                     subjectName={raisedBed.name}
                                     triggerPlacement="hud"
-                                    hideWhenEmpty
+                                    hideWhenEmpty={!isLocalHudPreview}
                                     className="rounded-full ring-2 ring-[#7bd03a] !shadow-none focus-visible:!ring-2 focus-visible:!ring-[#4c9a1d] focus-visible:!ring-offset-2"
                                 />
                             )}

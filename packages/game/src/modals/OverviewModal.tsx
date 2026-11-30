@@ -11,6 +11,7 @@ import {
     notificationsViewSearchParam,
 } from '../notificationFilters';
 import { GameModal } from '../shared-ui/game-modal';
+import { NoNotificationsPlaceholder } from '../shared-ui/NoNotificationsPlaceholder';
 import { ProfileInfo } from '../shared-ui/ProfileInfo';
 import { AccountUsersTab } from './components/AccountUsersTab';
 import { AchievementsTab } from './components/AchievementsTab';
@@ -27,9 +28,24 @@ import { OverviewNavigation } from './OverviewNavigation';
 import { overviewNavItems } from './overviewNavigationItems';
 import { overviewSectionHelp } from './overviewSectionHelp';
 
-export function OverviewModal() {
+const localOverviewSections = new Set([
+    'igra',
+    'zvuk',
+    'obavijesti',
+    'suncokreti',
+]);
+
+export function OverviewModal({
+    readOnly = false,
+}: {
+    readOnly?: boolean;
+} = {}) {
     const router = useRouter();
-    const [settingsMode, setProfileModalOpen] = useSearchParam('pregled');
+    const [requestedMode, setProfileModalOpen] = useSearchParam('pregled');
+    const settingsMode =
+        readOnly && requestedMode && !localOverviewSections.has(requestedMode)
+            ? 'igra'
+            : requestedMode;
     const [notificationsFilterParam] = useSearchParam(
         notificationsFilterSearchParam,
     );
@@ -51,6 +67,7 @@ export function OverviewModal() {
 
     useEffect(() => {
         if (
+            readOnly ||
             settingsMode !== 'obavijesti' ||
             markedNotificationChecklistTasksRef.current
         ) {
@@ -63,6 +80,7 @@ export function OverviewModal() {
     }, [
         markConfigureNotificationsTaskReady,
         markNotificationsTaskReady,
+        readOnly,
         settingsMode,
     ]);
 
@@ -111,6 +129,9 @@ export function OverviewModal() {
                         <ProfileInfo />
                     </div>
                     <OverviewNavigation
+                        allowedSections={
+                            readOnly ? localOverviewSections : undefined
+                        }
                         value={settingsMode}
                         onValueChange={handleNavSelection}
                     />
@@ -122,13 +143,18 @@ export function OverviewModal() {
                     {settingsMode === 'sigurnost' && <SecurityTab />}
                     {settingsMode === 'dostava' && <DeliveryTab />}
                     {settingsMode === 'zvuk' && <SoundTab />}
-                    {settingsMode === 'obavijesti' && (
-                        <NotificationsTab
-                            initialFilter={notificationsFilter}
-                            initialView={notificationsView}
-                        />
+                    {settingsMode === 'obavijesti' &&
+                        (readOnly ? (
+                            <NoNotificationsPlaceholder />
+                        ) : (
+                            <NotificationsTab
+                                initialFilter={notificationsFilter}
+                                initialView={notificationsView}
+                            />
+                        ))}
+                    {settingsMode === 'suncokreti' && (
+                        <SunflowersTab readOnly={readOnly} />
                     )}
-                    {settingsMode === 'suncokreti' && <SunflowersTab />}
                     {settingsMode === 'postignuca' && <AchievementsTab />}
                     {settingsMode === 'korisnici' && <AccountUsersTab />}
                     {settingsMode === 'preporuke' && <ReferralsTab />}

@@ -24,7 +24,7 @@ import { useGardenPackInventory } from '../hooks/useGardenPackInventory';
 import { useInventory } from '../hooks/useInventory';
 import { useOperations } from '../hooks/useOperations';
 import { useSorts } from '../hooks/usePlantSorts';
-import { GameModal } from '../shared-ui/game-modal';
+import { GameModal, type GameModalHelp } from '../shared-ui/game-modal';
 import {
     GameCandyButton,
     GameMedallionButton,
@@ -571,6 +571,19 @@ function GardenBoxInventoryGroup({
     );
 }
 
+const inventoryHelp: GameModalHelp = {
+    label: 'O ruksaku',
+    content: (
+        <>
+            <p>
+                Predmeti u ruksaku koje možeš iskoristiti pri sadnji ili
+                izvođenju radnji u vrtu.
+            </p>
+            <p>Klikni na predmet za više informacija.</p>
+        </>
+    ),
+};
+
 export function InventoryHud({
     hideTrigger = false,
     packPlacement,
@@ -727,6 +740,7 @@ export function InventoryHud({
             onOpenChange={handleOpenChange}
             title="Inventar"
             className={railStyles.panel}
+            help={inventoryHelp}
             headerIcon={
                 <Image
                     alt=""
@@ -843,36 +857,16 @@ export function InventoryHud({
                         </TabsContent>
                     )}
                     <TabsContent value="backpack" className="mt-4">
-                        <Stack spacing={4}>
-                            <Stack>
-                                <Typography level="body2" semiBold>
-                                    Predmeti u ruksaku koje možeš iskoristiti
-                                    pri sadnji ili izvođenju radnji u vrtu.
-                                </Typography>
-                                <Typography level="body3" secondary>
-                                    Klikni na predmet za više informacija.
-                                </Typography>
-                            </Stack>
-                            <InventoryItemsGrid
-                                items={items}
-                                keyPrefix="backpack"
-                                operationLookup={operationLookup}
-                                sortData={sortData}
-                                blockData={blockData}
-                                onItemClick={(item) =>
-                                    handleItemClick(item, 'backpack')
-                                }
-                            />
-                            {items.length === 0 && (
-                                <Typography
-                                    level="body3"
-                                    secondary
-                                    className="text-center"
-                                >
-                                    Predmeti se dodaju kroz kupnju ili nagrade.
-                                </Typography>
-                            )}
-                        </Stack>
+                        <InventoryItemsGrid
+                            items={items}
+                            keyPrefix="backpack"
+                            operationLookup={operationLookup}
+                            sortData={sortData}
+                            blockData={blockData}
+                            onItemClick={(item) =>
+                                handleItemClick(item, 'backpack')
+                            }
+                        />
                     </TabsContent>
                     <TabsContent value="gardenBoxes" className="mt-4">
                         <Stack spacing={3}>

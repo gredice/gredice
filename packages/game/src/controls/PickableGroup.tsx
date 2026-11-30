@@ -34,6 +34,7 @@ import {
 } from '../hooks/useCurrentGarden';
 import { useGardenBoxStoreBlock } from '../hooks/useGardenBoxStoreBlock';
 import { isPointOverItemsHudDropTarget } from '../itemsHudDropTarget';
+import { useIsLocalHudPreview } from '../localPreview';
 import {
     resolveBlockParticleType,
     useParticles,
@@ -305,6 +306,7 @@ export function PickableGroup({
     const setItemsHudDropTargetActive = useGameState(
         (state) => state.setItemsHudDropTargetActive,
     );
+    const isLocalHudPreview = useIsLocalHudPreview();
     const localSandboxStorageKey = useGameState(
         (state) => state.localSandboxStorageKey,
     );
@@ -952,7 +954,7 @@ export function PickableGroup({
             radius: animalPickupDisturbanceRadius,
         });
         pickupSound.play();
-        triggerPickHaptic();
+        triggerPickHaptic(isLocalHudPreview);
         spawn(
             resolveBlockParticleType(block.name),
             stack.position.clone().setY(currentStackHeight),
@@ -995,7 +997,7 @@ export function PickableGroup({
                 scale: 0.1,
             });
             dropSound.play();
-            triggerPlaceHaptic();
+            triggerPlaceHaptic(isLocalHudPreview);
             try {
                 await deleteBlocks.mutateAsync({
                     blockIds: blockIdsToDelete,
@@ -1018,7 +1020,7 @@ export function PickableGroup({
                     : [0, -1.5, 0],
                 scale: 0.1,
             });
-            triggerPlaceHaptic();
+            triggerPlaceHaptic(isLocalHudPreview);
             await recycleBlock
                 .mutateAsync({
                     position: stack.position,
@@ -1074,7 +1076,7 @@ export function PickableGroup({
                 scale: 0.1,
             });
             dropSound.play();
-            triggerPlaceHaptic();
+            triggerPlaceHaptic(isLocalHudPreview);
             spawn(resolveBlockParticleType(block.name), previewDropPosition, 8);
             const blockDataForInventory = getBlockDataByName(
                 blocksData,
@@ -1107,7 +1109,7 @@ export function PickableGroup({
                 internalPosition: [relative.x, -1.5, relative.z],
                 scale: 0.1,
             });
-            triggerPlaceHaptic();
+            triggerPlaceHaptic(isLocalHudPreview);
             await recycleBlock
                 .mutateAsync({
                     position: stack.position,
@@ -1142,7 +1144,7 @@ export function PickableGroup({
             scale: 1,
         });
         dropSound.play();
-        triggerPlaceHaptic();
+        triggerPlaceHaptic(isLocalHudPreview);
         spawn(resolveBlockParticleType(block.name), previewDropPosition, 8);
         for (const segment of movingSegments) {
             for (const movedBlock of segment.blocks) {
@@ -1329,7 +1331,7 @@ export function PickableGroup({
         }
 
         event.stopPropagation();
-        triggerSelectionHaptic();
+        triggerSelectionHaptic(isLocalHudPreview);
         return true;
     }
 

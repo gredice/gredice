@@ -100,6 +100,85 @@ test('inventory can open directly on garden boxes tab', async ({
     await expect(page.getByText(/Predmeti u ruksaku koje možeš/u)).toBeHidden();
 });
 
+test('backpack explanation opens from the help medallion beside the close one', async ({
+    mount,
+    page,
+}) => {
+    await mount(<InventoryHudBackpackOpenStory />);
+
+    const dialog = page.getByRole('dialog', { name: 'Inventar' });
+    await expect(dialog).toBeVisible();
+    await expect(page.getByText(/Predmeti u ruksaku koje možeš/u)).toBeHidden();
+    await expect(
+        page.getByText('Predmeti se dodaju kroz kupnju ili nagrade.'),
+    ).toHaveCount(0);
+
+    const help = dialog.getByRole('button', { name: 'O ruksaku' });
+    const close = dialog.getByRole('button', { name: 'Zatvori' });
+    await expect(help).toHaveAttribute('title', 'O ruksaku');
+    const [helpBox, closeBox] = await Promise.all([
+        help.boundingBox(),
+        close.boundingBox(),
+    ]);
+    if (!helpBox || !closeBox) {
+        throw new Error('Expected the help and close medallions');
+    }
+    expect(helpBox.width).toBe(44);
+    expect(helpBox.y).toBe(closeBox.y);
+    expect(closeBox.x - (helpBox.x + helpBox.width)).toBe(0);
+
+    await help.focus();
+    await page.keyboard.press('Enter');
+    const tip = page.locator('[data-game-modal-help-tip]');
+    await expect(tip).toBeVisible();
+    await expect(tip).toHaveAccessibleName('O ruksaku');
+    await expect(tip).toContainText(
+        'Predmeti u ruksaku koje možeš iskoristiti pri sadnji ili izvođenju radnji u vrtu.',
+    );
+    await expect(tip).toContainText('Klikni na predmet za više informacija.');
+    await expect
+        .poll(() =>
+            tip.evaluate((node) => node.contains(document.activeElement)),
+        )
+        .toBe(true);
+    // The card portals into the dialog; the close medallion stays seated.
+    expect(await close.boundingBox()).toEqual(closeBox);
+
+    await page.keyboard.press('Escape');
+    await expect(tip).toBeHidden();
+    await expect(help).toBeFocused();
+    await expect(dialog).toBeVisible();
+});
+
+test('backpack help medallion sits in the corner of the phone bottom sheet', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ height: 844, width: 390 });
+    await mount(<InventoryHudBackpackOpenStory />);
+
+    const dialog = page.getByRole('dialog', { name: 'Inventar' });
+    const help = dialog.getByRole('button', { name: 'O ruksaku' });
+    await expect(help).toBeVisible();
+    const [helpBox, dialogBox] = await Promise.all([
+        help.boundingBox(),
+        dialog.boundingBox(),
+    ]);
+    if (!helpBox || !dialogBox) {
+        throw new Error('Expected the help medallion and the sheet');
+    }
+    expect(dialogBox.x + dialogBox.width - (helpBox.x + helpBox.width)).toBe(6);
+    expect(helpBox.y - dialogBox.y).toBeLessThan(12);
+
+    await help.click();
+    const tip = page.locator('[data-game-modal-help-tip]');
+    await expect(tip).toBeVisible();
+    const tipBox = await tip.boundingBox();
+    expect(tipBox).not.toBeNull();
+    expect((tipBox?.x ?? 0) + (tipBox?.width ?? 0)).toBeLessThanOrEqual(390);
+    expect(tipBox?.x ?? 0).toBeGreaterThanOrEqual(0);
+});
+
 test('garden box block item can be placed back into the garden', async ({
     mount,
     page,

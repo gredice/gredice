@@ -2,6 +2,7 @@ import { Typography } from '@gredice/ui/Typography';
 import { useEffect } from 'react';
 import { useCurrentGarden } from '../../hooks/useCurrentGarden';
 import { useAllSorts } from '../../hooks/usePlantSorts';
+import { usePreviewWriteNotice } from '../../hooks/usePreviewWriteNotice';
 import { useSetShoppingCartItem } from '../../hooks/useSetShoppingCartItem';
 import { useShoppingCart } from '../../hooks/useShoppingCart';
 import { useSnapshotTime } from '../../hooks/useSnapshotTime';
@@ -200,6 +201,8 @@ export function RaisedBedFieldSuggestions({
     gardenId: number;
     raisedBedId: number;
 }) {
+    const { blockPreviewWrite, isLocalHudPreview, notice } =
+        usePreviewWriteNotice();
     const { data: currentGarden } = useCurrentGarden();
     const raisedBed = currentGarden?.raisedBeds.find(
         (bed) => bed.id === raisedBedId,
@@ -209,7 +212,9 @@ export function RaisedBedFieldSuggestions({
     const { data: allSorts, isLoading: isLoadingSorts } = useAllSorts();
     const setCartItem = useSetShoppingCartItem();
     const season = getSeasonForDate(useSnapshotTime());
-    const hasRequiredData = Boolean(currentGarden && raisedBed && shoppingCart);
+    const hasRequiredData = Boolean(
+        currentGarden && raisedBed && (shoppingCart || isLocalHudPreview),
+    );
     const isRaisedBedValid = raisedBed?.isValid ?? false;
 
     // Check if there are already 18 plants in the cart or planted for this raised bed (2 blocks × 9 fields)
@@ -257,6 +262,7 @@ export function RaisedBedFieldSuggestions({
     if (!seasonalOption && standardOptions.length === 0) return null;
 
     async function handleQuickPick(type: QuickSeedType) {
+        if (blockPreviewWrite()) return;
         const layout = quickSeedOptions[type]?.layout;
         if (!layout || !allSorts) return;
         await Promise.all(
@@ -351,6 +357,11 @@ export function RaisedBedFieldSuggestions({
                     </ButtonGreen>
                 ))}
             </div>
+            {notice && (
+                <Typography level="body3" role="status">
+                    {notice}
+                </Typography>
+            )}
         </RaisedBedCard>
     );
 }

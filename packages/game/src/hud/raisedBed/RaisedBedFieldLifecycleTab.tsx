@@ -16,6 +16,7 @@ import { Typography } from '@gredice/ui/Typography';
 import { useCurrentGarden } from '../../hooks/useCurrentGarden';
 import { useLiveTime } from '../../hooks/useLiveTime';
 import { usePlantSort } from '../../hooks/usePlantSorts';
+import { usePreviewWriteNotice } from '../../hooks/usePreviewWriteNotice';
 import { useRaisedBedFieldRemove } from '../../hooks/useRaisedBedFieldRemove';
 import { KnownPages } from '../../knownPages';
 import {
@@ -81,6 +82,7 @@ export function RaisedBedFieldLifecycleTab({
         includeInactive,
         fieldOverride,
     );
+    const { blockPreviewWrite, notice } = usePreviewWriteNotice();
     const removeFieldMutation = useRaisedBedFieldRemove();
 
     const raisedBed = garden?.raisedBeds.find((bed) => bed.id === raisedBedId);
@@ -109,6 +111,8 @@ export function RaisedBedFieldLifecycleTab({
         if (!canRemoveWithoutOperation || !currentPlantIdentity) {
             return;
         }
+
+        if (blockPreviewWrite()) return;
 
         try {
             await removeFieldMutation.mutateAsync({
@@ -187,6 +191,11 @@ export function RaisedBedFieldLifecycleTab({
 
     return (
         <Stack spacing={4}>
+            {notice && (
+                <Typography role="status" level="body2">
+                    {notice}
+                </Typography>
+            )}
             <PlantLifecycleProgress
                 field={field}
                 plantAttributes={plantAttributes}

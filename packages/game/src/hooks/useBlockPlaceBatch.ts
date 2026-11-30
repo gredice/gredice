@@ -35,7 +35,10 @@ import {
 } from './blockPlaceBatchOptimistic';
 import { withGardenOptimisticMutationLock } from './gardenOptimisticMutationLock';
 import { useBlockData } from './useBlockData';
-import { updateCurrentAccountSunflowers } from './useBlockPlace';
+import {
+    cancelBlockPlacementQueries,
+    updateCurrentAccountSunflowers,
+} from './useBlockPlace';
 import { currentAccountKeys } from './useCurrentAccount';
 import {
     type CurrentGarden,
@@ -175,12 +178,11 @@ export function useBlockPlaceBatch() {
             return await withGardenOptimisticMutationLock(
                 JSON.stringify(gardenQueryKey),
                 async () => {
-                    await queryClient.cancelQueries({
-                        queryKey: gardenQueryKey,
-                    });
-                    await queryClient.cancelQueries({
-                        queryKey: currentAccountKeys,
-                    });
+                    await cancelBlockPlacementQueries(
+                        queryClient,
+                        gardenQueryKey,
+                        localSandboxStorageKey,
+                    );
                     const currentGarden =
                         queryClient.getQueryData<CurrentGarden | null>(
                             gardenQueryKey,
@@ -205,8 +207,9 @@ export function useBlockPlaceBatch() {
                     }
 
                     const { placements } = variables;
-                    const sunflowerAmount =
-                        body.expectedUnitPrice * placements.length;
+                    const sunflowerAmount = localSandboxStorageKey
+                        ? 0
+                        : body.expectedUnitPrice * placements.length;
                     const effects = selectBatchPlacementEffects(placements);
                     const animatedIds = effects.animatedIndices.flatMap(
                         (index) => placements[index]?.blockId ?? [],

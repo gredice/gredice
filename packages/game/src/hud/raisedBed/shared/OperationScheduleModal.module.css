@@ -1,0 +1,287 @@
+/*
+ * The scheduling modal as a game card: the operation's medallion and name,
+ * the calendar board, a note to the gardener, then the picked day beside
+ * the confirm candy that carries the price. Pieces come from
+ * shared-ui/game-pieces; these rules only shape what is specific to this
+ * form. They are unlayered, so they win over Tailwind utilities.
+ */
+.form {
+    /* Quiet text on the card, with at least 4.5:1 against it. */
+    --schedule-soft-ink: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 74%,
+        hsl(var(--background))
+    );
+
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.875rem;
+}
+
+:global(.dark) .form {
+    --schedule-soft-ink: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 78%,
+        hsl(var(--background))
+    );
+}
+
+.header {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.875rem;
+}
+
+/* Room for the help medallion in the corner of the sheet. */
+.heading {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    padding-right: 2rem;
+}
+
+.eyebrow {
+    color: var(--schedule-soft-ink);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    line-height: 1rem;
+    text-transform: uppercase;
+}
+
+.title {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 1.25rem;
+    font-weight: 800;
+    line-height: 1.5rem;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+}
+
+.target {
+    margin-top: 0.125rem;
+    color: var(--schedule-soft-ink);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.125rem;
+}
+
+.description {
+    color: var(--schedule-soft-ink);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+}
+
+/* A toned line: the harvest note in sunflower, an error in ripe red. */
+.notice {
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.875rem;
+    background-color: var(--tone-surface);
+    color: var(--tone-surface-ink);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.125rem;
+}
+
+.note {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+}
+
+.noteLabel {
+    font-size: 0.8125rem;
+    font-weight: 800;
+    line-height: 1.125rem;
+}
+
+.noteOptional {
+    color: var(--schedule-soft-ink);
+    font-weight: 600;
+}
+
+/*
+ * The note: a paper field set into the card, like the Suncokret message
+ * box. It turns grass while typing.
+ */
+.noteField {
+    position: relative;
+    display: flex;
+    overflow: hidden;
+    border: 2px solid color-mix(in srgb, hsl(var(--tertiary)) 75%, transparent);
+    border-radius: 1rem;
+    background-color: #ffffff;
+    box-shadow: inset 0 2px 4px rgb(42 27 15 / 0.06);
+    transition:
+        border-color 160ms ease-out,
+        box-shadow 160ms ease-out;
+}
+
+.noteField:focus-within {
+    border-color: #7bd03a;
+    box-shadow:
+        inset 0 2px 4px rgb(42 27 15 / 0.06),
+        0 0 0 4px rgb(123 208 58 / 0.22);
+}
+
+/* Night: the field sinks into the card instead of glowing white. */
+:global(.dark) .noteField {
+    border-color: color-mix(in srgb, hsl(var(--foreground)) 16%, transparent);
+    background-color: color-mix(
+        in srgb,
+        hsl(var(--tertiary)) 50%,
+        hsl(var(--background))
+    );
+    box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.25);
+}
+
+:global(.dark) .noteField:focus-within {
+    border-color: #7bd03a;
+    box-shadow:
+        inset 0 2px 4px rgb(0 0 0 / 0.25),
+        0 0 0 4px rgb(123 208 58 / 0.22);
+}
+
+/* 16 px on phones, so iOS does not zoom into the field. */
+.noteInput {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 4rem;
+    padding: 0.625rem 0.75rem;
+    border: 0;
+    background: transparent;
+    color: hsl(var(--foreground));
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.375rem;
+    outline: none;
+    resize: none;
+}
+
+.noteInput::placeholder {
+    color: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 62%,
+        hsl(var(--background))
+    );
+    font-weight: 600;
+}
+
+.noteInput:disabled {
+    cursor: not-allowed;
+    opacity: 0.7;
+}
+
+.noteCounter {
+    position: absolute;
+    right: 0.625rem;
+    bottom: 0.25rem;
+    color: var(--schedule-soft-ink);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1rem;
+    pointer-events: none;
+}
+
+.noteCounter[data-full="true"] {
+    color: #b3261a;
+}
+
+:global(.dark) .noteCounter[data-full="true"] {
+    color: #ff9a90;
+}
+
+/* The picked day on one line, then the actions. */
+.footer {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+}
+
+.slot {
+    display: flex;
+    min-width: 0;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.slotLabel {
+    color: var(--schedule-soft-ink);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    line-height: 1rem;
+    text-transform: uppercase;
+}
+
+.slotDate {
+    min-width: 0;
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1.25rem;
+    text-align: right;
+}
+
+.slotDate::first-letter {
+    text-transform: uppercase;
+}
+
+.actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+/* The confirm candy takes the rest of the row. */
+.actions .confirm {
+    flex: 1;
+}
+
+/* The price, set into the confirm candy as in the photo request. */
+.price {
+    display: inline-flex;
+    min-height: 1.5rem;
+    align-items: center;
+    margin-right: -0.375rem;
+    margin-left: 0.125rem;
+    padding: 0 0.5rem;
+    border-radius: 9999px;
+    background-color: color-mix(in srgb, var(--tone-ink) 14%, transparent);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 768px) {
+    .form {
+        gap: 1rem;
+    }
+
+    /* Room for the help and close medallions in the card's corner. */
+    .heading {
+        padding-right: 4rem;
+    }
+
+    .title {
+        font-size: 1.375rem;
+        line-height: 1.625rem;
+    }
+
+    .noteInput {
+        font-size: 0.9375rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .noteField {
+        transition: none;
+    }
+}

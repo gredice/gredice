@@ -18,6 +18,7 @@ export function GameSceneWrapper({
     enableGameProfileController,
     mockGarden,
     mockGardenProfile,
+    localHudPreview,
     localSandboxStorageKey,
     localSandboxInitialStacks,
     winterMode,
@@ -42,6 +43,7 @@ export function GameSceneWrapper({
             flags={flags}
             freezeTime={freezeTime}
             initialQualitySetting={initialQualitySetting}
+            localHudPreview={localHudPreview}
             localSandboxInitialStacks={localSandboxInitialStacks}
             localSandboxStorageKey={localSandboxStorageKey}
             mockGarden={mockGarden}

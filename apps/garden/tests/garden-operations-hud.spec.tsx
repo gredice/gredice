@@ -145,7 +145,7 @@ test.describe('Garden operations HUD', () => {
         await expect(page.locator('.animate-progress')).toHaveCount(0);
         await expect(page.getByText(/^Kreirano:/)).toHaveCount(0);
         await expect(page.getByText(/Sljedeći korak/)).toHaveCount(0);
-        await expect(page.getByText('Nema nedovršenih radnji.')).toHaveCount(0);
+        await expect(page.getByText('Nema nedovršenih radnji')).toHaveCount(0);
 
         const rescheduleButtons = page.getByRole('button', {
             name: /^\d+\. svibnja$/,

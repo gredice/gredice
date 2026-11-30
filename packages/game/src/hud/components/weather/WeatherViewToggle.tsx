@@ -1,11 +1,12 @@
 'use client';
 
-import { Graph, Sun } from '@gredice/ui/icons';
+import { Graph } from '@gredice/ui/icons';
 import { cx } from '@gredice/ui/utils';
 import type { ReactNode } from 'react';
 import { gameChipTabClassName } from '../../../shared-ui/game-pieces/GamePieces';
 
-export type WeatherPopoverView = 'weather' | 'graph';
+/** The views of the weather panel: the weather now, the days ahead, the graph. */
+export type WeatherPopoverView = 'current' | 'forecast' | 'graph';
 
 /** A set of filter chips with a hidden legend naming the choice. */
 export function WeatherChipGroup({
@@ -23,24 +24,39 @@ export function WeatherChipGroup({
     );
 }
 
+/**
+ * The tabs heading the weather panel. They switch its view in place, so
+ * the weather now and the forecast share one panel. "Sada" is left out
+ * while there is only a forecast.
+ */
 export function WeatherViewToggle({
+    hasCurrent = true,
     value,
     onValueChange,
 }: {
+    hasCurrent?: boolean;
     value: WeatherPopoverView;
     onValueChange: (value: WeatherPopoverView) => void;
 }) {
     return (
         <WeatherChipGroup legend="Prikaz vremena">
+            {hasCurrent && (
+                <button
+                    type="button"
+                    aria-pressed={value === 'current'}
+                    className={gameChipTabClassName}
+                    onClick={() => onValueChange('current')}
+                >
+                    Sada
+                </button>
+            )}
             <button
                 type="button"
-                aria-label="Vrijeme"
-                aria-pressed={value === 'weather'}
-                title="Vrijeme"
-                className={cx(gameChipTabClassName, 'justify-center')}
-                onClick={() => onValueChange('weather')}
+                aria-pressed={value === 'forecast'}
+                className={gameChipTabClassName}
+                onClick={() => onValueChange('forecast')}
             >
-                <Sun className="size-4" />
+                Prognoza
             </button>
             <button
                 type="button"

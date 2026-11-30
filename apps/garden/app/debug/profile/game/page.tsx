@@ -22,6 +22,7 @@ import {
     resolveGameProfileFlags,
     resolveGameProfileGardenAvatar,
     resolveGameProfileOperationVisuals,
+    resolveGameProfileSandboxEnabled,
     resolveGameProfileStaticIdle,
     resolveGameProfileStaticSceneCache,
     resolveGameProfileStaticSceneCacheOcclusionFixture,
@@ -392,6 +393,25 @@ export default async function GameProfilePage({
     const matrixProfileSize = resolveMatrixProfileSize(
         firstValue(params.matrixProfile),
     );
+    const cacheClearanceWitness = firstValue(params.staticCacheWitness) === '1';
+    const sandboxEnabled = resolveGameProfileSandboxEnabled({
+        controls: enableControls,
+        debugHud: showDebugHud,
+        hud: showHud,
+        measurement:
+            Boolean(matrixProfileSize || autumnLaunchSize) ||
+            cacheClearanceWitness ||
+            cameraProfile ||
+            lifecycleProfile ||
+            staticIdleProfile ||
+            fixedTimeSeconds !== null ||
+            closeupRaisedBedId !== null ||
+            outlineProfile ||
+            placementProfile ||
+            operationVisuals ||
+            isOperationRewardDebug ||
+            staticSceneCacheOcclusionFixture,
+    });
     const cameraZoom = resolveGameProfileCameraZoom(firstValue(params.zoom));
     const weatherDebug = resolveGameProfileWeatherDebug({
         hideWeather: firstValue(params.hideWeather),
@@ -403,7 +423,7 @@ export default async function GameProfilePage({
     return (
         <main
             data-game-profile-matrix={matrixProfileSize ? '1' : undefined}
-            className="relative h-screen w-screen overflow-hidden bg-[#e7e2cc]"
+            className="relative h-screen w-screen overflow-hidden bg-game-sky"
             data-game-profile-mode={mode}
             data-game-profile-autumn-launch={
                 autumnLaunchFixture
@@ -467,11 +487,10 @@ export default async function GameProfilePage({
             }
         >
             <ProfileGameScene
+                {...(sandboxEnabled ? { sandboxEnabled } : {})}
                 matrixProfileSize={matrixProfileSize}
                 cacheClearanceWitnessMode={
-                    firstValue(params.staticCacheWitness) === '1'
-                        ? mode
-                        : undefined
+                    cacheClearanceWitness ? mode : undefined
                 }
                 cameraZoom={cameraZoom}
                 adaptiveHighQuality={adaptiveHigh}

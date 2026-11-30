@@ -1,6 +1,7 @@
 import { clientAuthenticated } from '@gredice/client';
 import { advancedSowingSelectionRequestKind } from '@gredice/js/plants';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useIsLocalHudPreview } from '../localPreview';
 import { getEffectiveEurPrice } from '../utils/sunflowerPricing';
 import {
     type SetShoppingCartItemInput,
@@ -10,6 +11,7 @@ import {
     currentAccountKeys,
     type useCurrentAccount,
 } from './useCurrentAccount';
+import { previewWriteNotice } from './usePreviewWriteNotice';
 import {
     type ShoppingCartData,
     useShoppingCart,
@@ -148,9 +150,11 @@ function applyOptimisticShoppingCartItem(
 
 export function useSetShoppingCartItem(enabled = true) {
     const queryClient = useQueryClient();
+    const isLocalHudPreview = useIsLocalHudPreview();
     const { data: cart } = useShoppingCart(enabled);
     return useMutation({
         mutationFn: async (item: SetShoppingCartItemInput) => {
+            if (isLocalHudPreview) throw new Error(previewWriteNotice);
             if (!cart) {
                 throw new Error('Shopping cart is not available');
             }
@@ -181,6 +185,7 @@ export function useSetShoppingCartItem(enabled = true) {
             }
         },
         onMutate: async (item) => {
+            if (isLocalHudPreview) return;
             await queryClient.cancelQueries({
                 queryKey: useShoppingCartQueryKey,
             });
@@ -216,6 +221,7 @@ export function useSetShoppingCartItem(enabled = true) {
             }
         },
         onSettled: () => {
+            if (isLocalHudPreview) return;
             queryClient.invalidateQueries({
                 queryKey: useShoppingCartQueryKey,
             });

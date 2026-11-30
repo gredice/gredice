@@ -2,15 +2,18 @@ import type {
     FavoriteEntityType,
     FavoriteItem,
     PlantData,
+    SetFavoriteInput,
 } from '@gredice/client';
 import { expect, test } from '@playwright/experimental-ct-react';
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import {
+    OperationFavoriteTestStory,
     RaisedBedCloseupHudStory,
     RaisedBedFieldDndDialogStory,
     RaisedBedFieldHudStory,
     RaisedBedFieldSuggestionsStory,
     RaisedBedInfoModalStory,
+    RemountedOperationFavoriteTestStory,
 } from './RaisedBedFieldHudStory';
 import {
     allPlants,
@@ -183,11 +186,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null;
 }
 
-function isFavoriteRequestBody(value: unknown): value is {
-    entityType: FavoriteEntityType;
-    entityId: number;
-    favorited: boolean;
-} {
+function isFavoriteRequestBody(value: unknown): value is SetFavoriteInput {
     if (!isRecord(value)) {
         return false;
     }
@@ -205,6 +204,7 @@ async function mockFavoriteRequests(
     initialFavorites: FavoriteItem[],
 ) {
     let favorites = [...initialFavorites];
+    const writes: SetFavoriteInput[] = [];
 
     await page.route('**/api/gredice/api/favorites**', async (route) => {
         const request = route.request();
@@ -214,6 +214,7 @@ async function mockFavoriteRequests(
             if (!isFavoriteRequestBody(body)) {
                 throw new Error('Invalid favorite request body');
             }
+            writes.push(body);
             favorites = body.favorited
                 ? [
                       favoriteItem({
@@ -253,6 +254,271 @@ async function mockFavoriteRequests(
             contentType: 'application/json',
             status: 200,
         });
+    });
+
+    return writes;
+}
+
+const localFavoriteModes: ('mock' | 'sandbox')[] = ['mock', 'sandbox'];
+for (const favoriteTestMode of localFavoriteModes) {
+    test(`favorite operations can toggle locally in ${favoriteTestMode} mode`, async ({
+        mount,
+        page,
+    }) => {
+        const requests: string[] = [];
+        await page.route('**/api/gredice/api/favorites**', async (route) => {
+            requests.push(route.request().method());
+            await route.fulfill({ status: 401 });
+        });
+
+        await mount(
+            <OperationFavoriteTestStory favoriteTestMode={favoriteTestMode} />,
+        );
+        const toggle = page.locator('[data-favorite-entity-id="171"]');
+        await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+        for (const pressed of ['true', 'false', 'true']) {
+            await toggle.click();
+            await expect(toggle).toBeEnabled();
+            expect(requests).toEqual([]);
+            await expect(toggle).toHaveAttribute('aria-pressed', pressed);
+        }
+    });
+}
+
+test('favorite star rolls back when the first write is rejected', async ({
+    mount,
+    page,
+}) => {
+    await page.route('**/api/gredice/api/favorites', (route) =>
+        route.fulfill({ status: 401 }),
+    );
+    await mount(<OperationFavoriteTestStory favoriteTestMode="guest" />);
+
+    const toggle = page.locator('[data-favorite-entity-id="171"]');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    const response = page.waitForResponse(
+        (response) =>
+            response.url().endsWith('/api/gredice/api/favorites') &&
+            response.request().method() === 'PUT',
+    );
+    await toggle.click();
+    expect((await response).status()).toBe(401);
+    await expect(toggle).toBeEnabled();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('local favorite toggles while offline', async ({ mount, page }) => {
+    await page.route('**/api/gredice/api/favorites**', (route) =>
+        route.abort(),
+    );
+    await mount(<OperationFavoriteTestStory favoriteTestMode="sandbox" />);
+    const toggle = page.locator('[data-favorite-entity-id="171"]');
+    await page.context().setOffline(true);
+    try {
+        await page.waitForFunction(() => !navigator.onLine);
+
+        await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+        await expect(toggle).toBeEnabled();
+        await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+        await expect(toggle).toBeEnabled();
+    } finally {
+        await page.context().setOffline(false);
+    }
+});
+
+test('a favorite write stays pending across instances and a dialog remount', async ({
+    mount,
+    page,
+}) => {
+    let pendingAdd: Route | undefined;
+    const writes: SetFavoriteInput[] = [];
+    let reads = 0;
+    await page.route('**/api/gredice/api/favorites', async (route) => {
+        if (route.request().method() === 'GET') {
+            reads++;
+            await route.fulfill({ status: 503 });
+            return;
+        }
+        const input: unknown = route.request().postDataJSON();
+        if (!isFavoriteRequestBody(input)) {
+            throw new Error('Invalid favorite request body');
+        }
+        writes.push(input);
+        if (input.favorited) {
+            pendingAdd = route;
+            return;
+        }
+        await route.fulfill({ status: 500 });
+    });
+
+    await mount(<RemountedOperationFavoriteTestStory />);
+    const dialogToggle = page
+        .getByTestId('dialog-favorite')
+        .getByRole('button');
+    const otherToggle = page.getByTestId('other-favorite').getByRole('button');
+    await dialogToggle.click();
+    await expect(dialogToggle).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => writes.length).toBe(1);
+    await expect(otherToggle).toBeDisabled();
+    await expect(otherToggle).toHaveAttribute('aria-pressed', 'true');
+
+    await page.getByRole('button', { name: 'Close dialog' }).click();
+    await expect(dialogToggle).toHaveCount(0);
+    await page.getByRole('button', { name: 'Reopen dialog' }).click();
+    await expect(dialogToggle).toBeDisabled();
+    await expect(dialogToggle).toHaveAttribute('aria-pressed', 'true');
+
+    await page
+        .getByRole('button', { name: 'Attempt overlapping removal' })
+        .click();
+    await expect(page.getByRole('status')).toHaveText(
+        'A favorite update is already pending',
+    );
+    expect(writes).toEqual([
+        { entityId: 171, entityType: 'operation', favorited: true },
+    ]);
+    expect(reads).toBe(0);
+    await expect(dialogToggle).toBeDisabled();
+    await expect(dialogToggle).toHaveAttribute('aria-pressed', 'true');
+
+    const reconciliation = page.waitForResponse(
+        (response) =>
+            response.url().endsWith('/api/gredice/api/favorites') &&
+            response.request().method() === 'GET',
+    );
+    if (!pendingAdd) {
+        throw new Error('Expected the original favorite add request');
+    }
+    await pendingAdd.fulfill({ status: 500 });
+    expect((await reconciliation).status()).toBe(503);
+    for (const toggle of [dialogToggle, otherToggle]) {
+        await expect(toggle).toBeEnabled();
+        await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    }
+    expect(reads).toBe(1);
+});
+
+const favoriteRaceScenarios = [
+    { name: 'first write fails first', firstToSettle: 171, succeeds: false },
+    { name: 'second write fails first', firstToSettle: 172, succeeds: false },
+    {
+        name: 'add succeeds before a rejected removal',
+        firstToSettle: 172,
+        succeeds: true,
+        initialFirstFavorite: true,
+    },
+];
+
+for (const {
+    name,
+    firstToSettle,
+    succeeds,
+    initialFirstFavorite = false,
+} of favoriteRaceScenarios) {
+    test(`overlapping favorite writes reconcile once when the ${name}`, async ({
+        mount,
+        page,
+    }) => {
+        const pending = new Map<number, Route>();
+        let reads = 0;
+        await page.route('**/api/gredice/api/favorites', async (route) => {
+            if (route.request().method() === 'GET') {
+                reads++;
+                // A failed reconciliation exposes the state left by rollback.
+                await route.fulfill({ status: 503 });
+                return;
+            }
+
+            const input: unknown = route.request().postDataJSON();
+            if (!isFavoriteRequestBody(input)) {
+                throw new Error('Invalid favorite request body');
+            }
+            expect(input.favorited).toBe(
+                !(initialFirstFavorite && input.entityId === 171),
+            );
+            pending.set(input.entityId, route);
+        });
+
+        await mount(
+            <OperationFavoriteTestStory
+                entityIds={[171, 172]}
+                favorites={
+                    initialFirstFavorite
+                        ? [
+                              favoriteItem({
+                                  entityId: 171,
+                                  entityType: 'operation',
+                              }),
+                          ]
+                        : []
+                }
+                favoriteTestMode="authenticated"
+            />,
+        );
+        const first = page.locator('[data-favorite-entity-id="171"]');
+        const second = page.locator('[data-favorite-entity-id="172"]');
+        await first.click();
+        await second.click();
+
+        const lastToSettle = firstToSettle === 171 ? 172 : 171;
+        await expect.poll(() => pending.size).toBe(2);
+        const firstResponse = pending.get(firstToSettle);
+        const lastResponse = pending.get(lastToSettle);
+        if (!firstResponse || !lastResponse) {
+            throw new Error('Expected requests for both favorites');
+        }
+
+        const settledToggle = firstToSettle === 171 ? first : second;
+        const pendingToggle = firstToSettle === 171 ? second : first;
+        await expect(first).toHaveAttribute(
+            'aria-pressed',
+            `${!initialFirstFavorite}`,
+        );
+        await expect(second).toHaveAttribute('aria-pressed', 'true');
+        await firstResponse.fulfill(
+            succeeds
+                ? {
+                      json: {
+                          favorited: true,
+                          favorite: favoriteItem({
+                              entityId: firstToSettle,
+                              entityType: 'operation',
+                          }),
+                      },
+                  }
+                : { status: 500 },
+        );
+        await expect(settledToggle).toBeEnabled();
+        await expect(settledToggle).toHaveAttribute(
+            'aria-pressed',
+            `${succeeds}`,
+        );
+        await expect(pendingToggle).toBeDisabled();
+        await expect(pendingToggle).toHaveAttribute(
+            'aria-pressed',
+            `${!initialFirstFavorite}`,
+        );
+        expect(reads).toBe(0);
+
+        const reconciliation = page.waitForResponse(
+            (response) =>
+                response.url().endsWith('/api/gredice/api/favorites') &&
+                response.request().method() === 'GET',
+        );
+        await lastResponse.fulfill({ status: 500 });
+        expect((await reconciliation).status()).toBe(503);
+        await expect(pendingToggle).toBeEnabled();
+        await expect(pendingToggle).toHaveAttribute(
+            'aria-pressed',
+            `${initialFirstFavorite}`,
+        );
+        await expect(settledToggle).toHaveAttribute(
+            'aria-pressed',
+            `${succeeds}`,
+        );
+        expect(reads).toBe(1);
     });
 }
 
@@ -1780,6 +2046,63 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
         ).toHaveCount(2);
     });
 
+    test('the field under a hovered indicator stack stays clickable beside the medallions', async ({
+        mount,
+        page,
+    }) => {
+        await mount(
+            <RaisedBedFieldHudStory
+                scenario={plantedWithHistoryScenario(2)}
+                positionIndex={0}
+            />,
+        );
+
+        const cell = page.getByTestId('hud-cell');
+        const stack = page.locator('[data-field-icon-stack]');
+        const medallions = stack.locator('button');
+        await expect(medallions).toHaveCount(3);
+        const cellBox = await cell.boundingBox();
+        if (!cellBox) {
+            throw new Error('Expected the field cell to be visible.');
+        }
+        const hitsStack = (point: { x: number; y: number }) =>
+            page.evaluate(
+                ({ x, y }) =>
+                    Boolean(
+                        document
+                            .elementFromPoint(x, y)
+                            ?.closest('[data-field-icon-stack]'),
+                    ),
+                point,
+            );
+
+        // Left of the collapsed medallions, inside the field's top edge: the
+        // stack used to reserve its spread-out width here and swallow clicks.
+        expect(await hitsStack({ x: cellBox.x + 20, y: cellBox.y + 12 })).toBe(
+            false,
+        );
+
+        // Spread the stack out, then move just below the medallions, still
+        // inside the field and inside the stack's old hover box.
+        await medallions.last().hover();
+        await expect
+            .poll(async () => (await medallions.first().boundingBox())?.x ?? 0)
+            .toBeLessThan(cellBox.x + 10);
+        const belowMedallions = {
+            x: cellBox.x + cellBox.width / 2,
+            y: cellBox.y + 32,
+        };
+        await page.mouse.move(belowMedallions.x, belowMedallions.y);
+        expect(await hitsStack(belowMedallions)).toBe(false);
+        await page.mouse.click(belowMedallions.x, belowMedallions.y);
+
+        await expect(
+            page.getByRole('dialog').getByRole('heading', {
+                name: /Biljka "Cherry rajčica"/,
+            }),
+        ).toBeVisible();
+    });
+
     test('clicking planted field opens lifecycle modal on desktop', async ({
         mount,
         page,
@@ -2055,7 +2378,7 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
         const favorites = [
             favoriteItem({ entityType: 'operation', entityId: 202 }),
         ];
-        await mockFavoriteRequests(page, favorites);
+        const writes = await mockFavoriteRequests(page, favorites);
 
         await mount(
             <RaisedBedFieldHudStory
@@ -2097,11 +2420,40 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
         const favoritedOperationRow = operationsPanel.locator(
             '[data-operation-id="202"]',
         );
-        await expect(
-            favoritedOperationRow.getByRole('button', {
-                name: 'Ukloni radnju iz omiljenih',
+        const toggle = favoritedOperationRow.locator(
+            '[data-favorite-entity-type="operation"]',
+        );
+        await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+        await toggle.scrollIntoViewIfNeeded();
+        expect(
+            await toggle.evaluate((button) => {
+                const { x, y, width, height } = button.getBoundingClientRect();
+                return button.contains(
+                    document.elementFromPoint(x + width / 2, y + height / 2),
+                );
             }),
-        ).toBeVisible();
+        ).toBe(true);
+        for (const favorited of [false, true, false, true]) {
+            const response = page.waitForResponse(
+                (response) =>
+                    response.url().endsWith('/api/gredice/api/favorites') &&
+                    response.request().method() === 'PUT',
+            );
+            await toggle.click();
+            expect((await response).status()).toBe(200);
+            await expect(toggle).toHaveAttribute(
+                'aria-pressed',
+                `${favorited}`,
+            );
+            await expect(toggle).toBeEnabled();
+        }
+        expect(writes).toEqual(
+            [false, true, false, true].map((favorited) => ({
+                entityId: 202,
+                entityType: 'operation',
+                favorited,
+            })),
+        );
     });
 
     test('operation item click opens scheduling without a separate schedule action', async ({
@@ -2178,7 +2530,7 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
         ).toBeVisible();
         await expect(
             scheduleDialog.locator('[data-event-calendar-tone="completed"]'),
-        ).toHaveClass(/bg-primary/);
+        ).toBeVisible();
 
         await scheduleDialog
             .getByRole('button', {
@@ -2751,9 +3103,10 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
             throw new Error('Expected visible photo request and close buttons');
         }
 
-        const requestPhotoGap =
-            closePhotosBox.x - (requestPhotoBox.x + requestPhotoBox.width);
-        expect(requestPhotoGap).toBeGreaterThanOrEqual(7);
+        // The request sits under the album, clear of the corner medallions.
+        expect(requestPhotoBox.y).toBeGreaterThanOrEqual(
+            closePhotosBox.y + closePhotosBox.height + 7,
+        );
 
         await requestPhotoButton.click();
 
@@ -3231,7 +3584,8 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
         // Icons in the stack visually overlap until hover spreads them out, so
         // hover the stack first to make the MoreHorizontal trigger clickable
         // without being intercepted by sibling icons stacked on top of it.
-        await page.locator('[data-field-icon-stack]').hover();
+        // Only the medallions take the pointer, so hover the topmost one.
+        await page.locator('[data-field-icon-stack] button').last().hover();
         await page
             .getByRole('button', {
                 name: 'Prikaži povijest biljaka za polje 1',

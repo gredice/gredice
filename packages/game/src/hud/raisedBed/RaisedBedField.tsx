@@ -24,6 +24,8 @@ import {
     useShoppingCart,
 } from '../../hooks/useShoppingCart';
 import { useSwapShoppingCartPositions } from '../../hooks/useSwapShoppingCartPositions';
+import { useIsLocalHudPreview } from '../../localPreview';
+import { previewStorageKey } from '../../previewStorageKey';
 import { isRaisedBedAbandoned } from '../../raisedBedConstants';
 import { GameMedallionButton } from '../../shared-ui/game-pieces/GamePieces';
 import { raisedBedFieldSectionCount } from '../../utils/raisedBedBlocks';
@@ -103,15 +105,15 @@ function isRaisedBedCartPlantItem(
     );
 }
 
-function readRaisedBedFieldLayerPreferences(): RaisedBedFieldLayerPreferences {
+function readRaisedBedFieldLayerPreferences(
+    storageKey: string,
+): RaisedBedFieldLayerPreferences {
     if (typeof window === 'undefined') {
         return DEFAULT_RAISED_BED_FIELD_LAYER_PREFERENCES;
     }
 
     try {
-        const storedValue = window.localStorage.getItem(
-            RAISED_BED_FIELD_LAYER_PREFERENCES_STORAGE_KEY,
-        );
+        const storedValue = window.localStorage.getItem(storageKey);
         if (!storedValue) {
             return DEFAULT_RAISED_BED_FIELD_LAYER_PREFERENCES;
         }
@@ -137,6 +139,7 @@ function readRaisedBedFieldLayerPreferences(): RaisedBedFieldLayerPreferences {
 }
 
 function writeRaisedBedFieldLayerPreferences(
+    storageKey: string,
     preferences: RaisedBedFieldLayerPreferences,
 ) {
     if (typeof window === 'undefined') {
@@ -144,10 +147,7 @@ function writeRaisedBedFieldLayerPreferences(
     }
 
     try {
-        window.localStorage.setItem(
-            RAISED_BED_FIELD_LAYER_PREFERENCES_STORAGE_KEY,
-            JSON.stringify(preferences),
-        );
+        window.localStorage.setItem(storageKey, JSON.stringify(preferences));
     } catch {
         // Layer visibility is a convenience preference; ignore storage failures.
     }
@@ -213,8 +213,13 @@ export function RaisedBedField({
     const [dropAnimationDisabled, setDropAnimationDisabled] = useState(false);
     const [isHudDialogOpen, setIsHudDialogOpen] = useState(false);
     const [isPlantingMode, setIsPlantingMode] = useState(false);
-    const [layerPreferences, setLayerPreferences] = useState(
-        readRaisedBedFieldLayerPreferences,
+    const isLocalHudPreview = useIsLocalHudPreview();
+    const layerStorageKey = previewStorageKey(
+        RAISED_BED_FIELD_LAYER_PREFERENCES_STORAGE_KEY,
+        isLocalHudPreview,
+    );
+    const [layerPreferences, setLayerPreferences] = useState(() =>
+        readRaisedBedFieldLayerPreferences(layerStorageKey),
     );
     const raisedBed = garden?.raisedBeds.find((bed) => bed.id === raisedBedId);
     const plantHistoryToggleLabel = layerPreferences.showPlantHistoryBadges
@@ -277,8 +282,8 @@ export function RaisedBedField({
     }, []);
 
     useEffect(() => {
-        writeRaisedBedFieldLayerPreferences(layerPreferences);
-    }, [layerPreferences]);
+        writeRaisedBedFieldLayerPreferences(layerStorageKey, layerPreferences);
+    }, [layerPreferences, layerStorageKey]);
 
     // Determine which positions have cart items (draggable)
     const baseCartItemsByPosition = useMemo(() => {

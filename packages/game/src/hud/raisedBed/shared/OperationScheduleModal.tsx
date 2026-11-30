@@ -5,24 +5,52 @@ import {
     operationRequestNoteMaxLength,
 } from '@gredice/js/operations';
 import { getHarvestOperationRemovalDisclaimer } from '@gredice/js/plants';
-import { Alert } from '@gredice/ui/Alert';
-import { Button } from '@gredice/ui/Button';
-import { Card, CardContent } from '@gredice/ui/Card';
-import { EventCalendar } from '@gredice/ui/EventCalendar';
-import { Calendar } from '@gredice/ui/icons';
-import { OperationImage } from '@gredice/ui/OperationImage';
-import { Row } from '@gredice/ui/Row';
-import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
+import { Check, LoaderSpinner } from '@gredice/ui/icons';
+import { cx } from '@gredice/ui/utils';
 import { useId, useState } from 'react';
 import { useLiveTime } from '../../../hooks/useLiveTime';
-import { GameModal } from '../../../shared-ui/game-modal';
+import { previewWriteNotice } from '../../../hooks/usePreviewWriteNotice';
+import { useIsLocalHudPreview } from '../../../localPreview';
+import { GameEventCalendar } from '../../../shared-ui/game-calendar/GameEventCalendar';
+import { GameModal, type GameModalHelp } from '../../../shared-ui/game-modal';
+import {
+    GameCandyButton,
+    GameMedallion,
+    gameToneClassName,
+} from '../../../shared-ui/game-pieces/GamePieces';
 import { formatLocalDate } from '../RaisedBedPlantPicker';
 import {
     isWateringOperation,
     RaisedBedWateringCalendar,
 } from '../RaisedBedWateringCalendar';
+import { OperationArtwork } from './OperationArtwork';
 import { OperationScheduleCalendar } from './OperationScheduleCalendar';
+import styles from './OperationScheduleModal.module.css';
+
+/** Characters left at which the note shows its counter. */
+const requestNoteCounterThreshold = 100;
+
+const slotFormatter = new Intl.DateTimeFormat('hr-HR', {
+    day: 'numeric',
+    month: 'long',
+    weekday: 'long',
+});
+
+const scheduleHelp = {
+    label: 'Kako zakazujem radnju?',
+    content: (
+        <>
+            <p>
+                Radnja će biti zakazana za dan koji odabereš u kalendaru:
+                najranije sutra, najkasnije za tri mjeseca.
+            </p>
+            <p>
+                Točke ispod dana označavaju obavljene i već zakazane radnje.
+                Nakon potvrde radnja te čeka u košari.
+            </p>
+        </>
+    ),
+} satisfies GameModalHelp;
 
 function parseLocalDateInput(value: string) {
     const [year, month, day] = value.split('-').map(Number);
@@ -60,10 +88,12 @@ export function OperationScheduleModal({
     trigger?: React.ReactElement;
 }) {
     const requestNoteId = useId();
+    const summaryId = useId();
     const [requestNote, setRequestNote] = useState('');
     const [open, setOpen] = useState(defaultOpen);
     const [isLoading, setIsLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
+    const isLocalHudPreview = useIsLocalHudPreview();
     const [scheduledDateInput, setScheduledDateInput] = useState<string | null>(
         null,
     );
@@ -90,8 +120,8 @@ export function OperationScheduleModal({
             : formatLocalDate(tomorrow);
     const selectedDateInput = scheduledDateInput ?? operationDefaultDate;
     const selectedDate = parseLocalDateInput(selectedDateInput);
-    const showWateringCalendar =
-        raisedBedId != null && isWateringOperation(operation);
+    const isWatering = isWateringOperation(operation);
+    const showWateringCalendar = raisedBedId != null && isWatering;
     const isHarvestOperation =
         operation.attributes.stage.information?.name === 'harvest';
     const harvestPlantRemovalDescription = isHarvestOperation
@@ -100,12 +130,22 @@ export function OperationScheduleModal({
               true,
           )
         : null;
+    const price = operation.prices?.perOperation;
+    const priceLabel = formatPrice(price);
+    const slotLabel = selectedDate
+        ? slotFormatter.format(selectedDate)
+        : 'Odaberi dan u kalendaru';
+    const requestNoteLeft = operationRequestNoteMaxLength - requestNote.length;
 
     async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
         const scheduledDate = new Date(selectedDateInput);
         if (Number.isNaN(scheduledDate.getTime())) {
             setErrorMessage('Odaberi datum radnje.');
+            return;
+        }
+        if (isLocalHudPreview) {
+            setErrorMessage(previewWriteNotice);
             return;
         }
 
@@ -134,7 +174,7 @@ export function OperationScheduleModal({
         <GameModal
             trigger={trigger}
             title={`Zakaži radnju: ${operation.information.label}`}
-            headerDescription={targetLabel}
+            help={scheduleHelp}
             open={open}
             onOpenChange={(nextOpen) => {
                 setOpen(nextOpen);
@@ -146,108 +186,94 @@ export function OperationScheduleModal({
                 }
             }}
         >
-            <form onSubmit={handleSubmit}>
-                <Stack spacing={4}>
-                    <Typography level="body2" semiBold>
-                        Zakazivanje radnje
-                    </Typography>
-                    <Typography level="body2" secondary>
-                        Ova radnja će biti zakazana za odabrani datum.
-                    </Typography>
-                    <Card>
-                        <CardContent noHeader>
-                            <Row spacing={4}>
-                                <div>
-                                    <OperationImage
-                                        operation={operation}
-                                        size={32}
-                                    />
-                                </div>
-                                <Stack>
-                                    <Typography noWrap>
-                                        {operation.information.label}
-                                    </Typography>
-                                    <Typography level="body2">
-                                        {operation.information.shortDescription}
-                                    </Typography>
-                                    {harvestPlantRemovalDescription && (
-                                        <Typography
-                                            level="body2"
-                                            className="text-muted-foreground"
-                                        >
-                                            {harvestPlantRemovalDescription}
-                                        </Typography>
-                                    )}
-                                    <Typography level="body2" semiBold>
-                                        {formatPrice(
-                                            operation.prices?.perOperation,
-                                        )}
-                                    </Typography>
-                                </Stack>
-                            </Row>
-                        </CardContent>
-                    </Card>
-                    {errorMessage ? (
-                        <Alert color="danger">
-                            <Typography level="body2">
-                                {errorMessage}
-                            </Typography>
-                        </Alert>
-                    ) : null}
-                    {open && showWateringCalendar ? (
-                        <RaisedBedWateringCalendar
-                            className="shadow-none"
-                            gardenId={gardenId}
-                            maxSelectableDate={threeMonthsFromTomorrow}
-                            minSelectableDate={tomorrow}
-                            onDateSelect={handleDateSelect}
-                            previewDate={selectedDate}
-                            previewOperation={operation}
-                            raisedBedId={raisedBedId}
-                            referenceDate={today}
-                            selectedDate={selectedDate}
-                            visibleFrom={tomorrow}
-                            visibleTo={threeMonthsFromTomorrow}
-                        />
-                    ) : null}
-                    {open && !showWateringCalendar && showHistory ? (
-                        <OperationScheduleCalendar
-                            className="shadow-none"
-                            gardenId={gardenId}
-                            maxSelectableDate={threeMonthsFromTomorrow}
-                            minSelectableDate={tomorrow}
-                            onDateSelect={handleDateSelect}
-                            operation={operation}
-                            positionIndex={positionIndex}
-                            previewDate={selectedDate}
-                            raisedBedId={raisedBedId}
-                            referenceDate={today}
-                            selectedDate={selectedDate}
-                            visibleFrom={tomorrow}
-                            visibleTo={threeMonthsFromTomorrow}
-                        />
-                    ) : null}
-                    {open && !showWateringCalendar && !showHistory ? (
-                        <EventCalendar
-                            className="shadow-none"
-                            emptyLabel={null}
-                            entries={[]}
-                            maxSelectableDate={threeMonthsFromTomorrow}
-                            minSelectableDate={tomorrow}
-                            onDateSelect={handleDateSelect}
-                            referenceDate={today}
-                            selectedDate={selectedDate}
-                            visibleFrom={tomorrow}
-                            visibleTo={threeMonthsFromTomorrow}
-                        />
-                    ) : null}
-                    <Stack spacing={1}>
-                        <label
-                            htmlFor={requestNoteId}
-                            className="text-sm font-medium"
-                        >
-                            Napomena za vrtlara (neobavezno)
-                        </label>
+            <form
+                className={styles.form}
+                data-operation-schedule=""
+                onSubmit={handleSubmit}
+            >
+                <header className={styles.header}>
+                    <GameMedallion
+                        size="lg"
+                        tone={isWatering ? 'water' : 'grass'}
+                    >
+                        <OperationArtwork operation={operation} size={44} />
+                    </GameMedallion>
+                    <div className={styles.heading}>
+                        <p className={styles.eyebrow}>Zakazivanje radnje</p>
+                        <h2 className={styles.title}>
+                            {operation.information.label}
+                        </h2>
+                        {targetLabel ? (
+                            <p className={styles.target}>{targetLabel}</p>
+                        ) : null}
+                    </div>
+                </header>
+                {operation.information.shortDescription ? (
+                    <p className={styles.description}>
+                        {operation.information.shortDescription}
+                    </p>
+                ) : null}
+                {harvestPlantRemovalDescription ? (
+                    <p
+                        className={cx(gameToneClassName, styles.notice)}
+                        data-tone="sunflower"
+                    >
+                        {harvestPlantRemovalDescription}
+                    </p>
+                ) : null}
+                {open && showWateringCalendar ? (
+                    <RaisedBedWateringCalendar
+                        gardenId={gardenId}
+                        maxSelectableDate={threeMonthsFromTomorrow}
+                        minSelectableDate={tomorrow}
+                        onDateSelect={handleDateSelect}
+                        previewDate={selectedDate}
+                        previewOperation={operation}
+                        raisedBedId={raisedBedId}
+                        referenceDate={today}
+                        selectedDate={selectedDate}
+                        visibleFrom={tomorrow}
+                        visibleTo={threeMonthsFromTomorrow}
+                    />
+                ) : null}
+                {open && !showWateringCalendar && showHistory ? (
+                    <OperationScheduleCalendar
+                        gardenId={gardenId}
+                        maxSelectableDate={threeMonthsFromTomorrow}
+                        minSelectableDate={tomorrow}
+                        onDateSelect={handleDateSelect}
+                        operation={operation}
+                        positionIndex={positionIndex}
+                        previewDate={selectedDate}
+                        raisedBedId={raisedBedId}
+                        referenceDate={today}
+                        selectedDate={selectedDate}
+                        visibleFrom={tomorrow}
+                        visibleTo={threeMonthsFromTomorrow}
+                    />
+                ) : null}
+                {open && !showWateringCalendar && !showHistory ? (
+                    <GameEventCalendar
+                        emptyLabel={null}
+                        entries={[]}
+                        legend={{}}
+                        maxSelectableDate={threeMonthsFromTomorrow}
+                        minSelectableDate={tomorrow}
+                        onDateSelect={handleDateSelect}
+                        referenceDate={today}
+                        selectedDate={selectedDate}
+                        visibleFrom={tomorrow}
+                        visibleTo={threeMonthsFromTomorrow}
+                    />
+                ) : null}
+                <div className={styles.note}>
+                    <label className={styles.noteLabel} htmlFor={requestNoteId}>
+                        Napomena za vrtlara{' '}
+                        <span className={styles.noteOptional}>
+                            (neobavezno)
+                        </span>
+                    </label>
+                    <div className={styles.noteField}>
                         <textarea
                             id={requestNoteId}
                             name="requestNote"
@@ -256,38 +282,90 @@ export function OperationScheduleModal({
                                 setRequestNote(event.target.value)
                             }
                             maxLength={operationRequestNoteMaxLength}
-                            rows={3}
+                            rows={2}
                             disabled={isLoading}
                             placeholder="Što želiš da vrtlar zna prije radnje?"
-                            className="w-full min-w-0 rounded-md border border-input bg-field px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className={styles.noteInput}
                         />
-                    </Stack>
-                    <Row spacing={2}>
-                        <Button
-                            type="button"
-                            variant="plain"
+                        {requestNoteLeft <= requestNoteCounterThreshold ? (
+                            <span
+                                className={styles.noteCounter}
+                                data-full={
+                                    requestNoteLeft === 0 ? 'true' : undefined
+                                }
+                            >
+                                {`${requestNote.length}/${operationRequestNoteMaxLength}`}
+                            </span>
+                        ) : null}
+                    </div>
+                </div>
+                {errorMessage ? (
+                    <p
+                        role="alert"
+                        className={cx(gameToneClassName, styles.notice)}
+                        data-tone="ripe"
+                    >
+                        {errorMessage}
+                    </p>
+                ) : null}
+                <div className={styles.footer}>
+                    <p className={styles.slot} data-operation-schedule-slot="">
+                        <span className={styles.slotLabel}>Termin</span>
+                        <span className={styles.slotDate}>{slotLabel}</span>
+                    </p>
+                    <div className={styles.actions}>
+                        <GameCandyButton
+                            tone="cream"
                             onClick={() => {
                                 setOpen(false);
+                                setErrorMessage(null);
                                 setRequestNote('');
                                 onClose?.();
                             }}
                             disabled={isLoading}
                         >
                             Odustani
-                        </Button>
-                        <Button
+                        </GameCandyButton>
+                        <GameCandyButton
                             type="submit"
-                            variant="solid"
+                            aria-busy={isLoading || undefined}
+                            aria-describedby={summaryId}
+                            className={styles.confirm}
                             disabled={isLoading}
-                            loading={isLoading}
                             startDecorator={
-                                <Calendar className="size-5 shrink-0" />
+                                isLoading ? (
+                                    <LoaderSpinner
+                                        aria-hidden
+                                        className="size-5 shrink-0 animate-spin"
+                                    />
+                                ) : (
+                                    <Check
+                                        aria-hidden
+                                        className="size-5 shrink-0"
+                                        strokeWidth={3}
+                                    />
+                                )
+                            }
+                            endDecorator={
+                                typeof price === 'number' ? (
+                                    <span
+                                        aria-hidden
+                                        className={styles.price}
+                                        data-operation-schedule-price=""
+                                    >
+                                        {priceLabel}
+                                    </span>
+                                ) : undefined
                             }
                         >
                             Potvrdi
-                        </Button>
-                    </Row>
-                </Stack>
+                        </GameCandyButton>
+                    </div>
+                    {/* The date and price the confirm button commits to. */}
+                    <span className="sr-only" id={summaryId}>
+                        {`Termin: ${slotLabel}. Cijena: ${priceLabel}.`}
+                    </span>
+                </div>
             </form>
         </GameModal>
     );

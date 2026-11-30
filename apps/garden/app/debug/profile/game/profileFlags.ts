@@ -28,6 +28,28 @@ export function resolveGameProfileControllerEnabled(
     return Boolean(enabled || cacheClearanceWitnessMode);
 }
 
+export function resolveGameProfileSandboxEnabled({
+    controls,
+    debugHud,
+    hud,
+    measurement,
+}: {
+    controls: boolean;
+    debugHud: boolean;
+    hud: boolean;
+    measurement: boolean;
+}) {
+    return controls && debugHud && hud && !measurement;
+}
+
+export function getGameProfileSandboxStorageKey(
+    profile: GameSceneProps['mockGardenProfile'],
+    winterMode: GameSceneProps['winterMode'],
+) {
+    const key = `gredice.debug.profile.v1.${profile ?? 'default'}`;
+    return winterMode && winterMode !== 'summer' ? `${key}.${winterMode}` : key;
+}
+
 export function resolveGameProfileStaticSceneCache(
     value: string | undefined,
 ): GameProfileStaticSceneCacheMode {

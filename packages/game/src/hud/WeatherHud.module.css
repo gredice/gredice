@@ -1,8 +1,9 @@
 /*
  * The closed weather card of the top-right HUD, shared by the sandbox
- * environment HUD: one cream game card holding a weather medallion with
- * the condition and temperature, a thin rule, then the clock. On phones it
- * shrinks to a pill-shaped temperature chip; from `md` it is the full card.
+ * environment HUD: one cream game card holding a single button, a weather
+ * medallion with the condition and temperature, that opens the weather
+ * panel. On phones it shrinks to a pill-shaped temperature chip; from `md`
+ * it is the full card.
  */
 
 /*
@@ -20,8 +21,8 @@
 }
 
 /*
- * One tappable part of the card; it opens its own panel. Display comes
- * from utilities so a part can hide on phones.
+ * One tappable part of the card; it opens its panel. Display comes from
+ * utilities so a part can hide on phones.
  */
 .segment {
     min-width: 0;

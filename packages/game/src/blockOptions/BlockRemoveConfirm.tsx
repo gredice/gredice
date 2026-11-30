@@ -13,6 +13,7 @@ import { useBlockDelete } from '../hooks/useBlockDelete';
 import { useBlockRecycle } from '../hooks/useBlockRecycle';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useShoppingCart } from '../hooks/useShoppingCart';
+import { useIsLocalHudPreview } from '../localPreview';
 import { GameModal } from '../shared-ui/game-modal';
 import { useGameState, useGameStateStore } from '../useGameState';
 import { triggerPlaceHaptic } from '../utils/haptics';
@@ -68,6 +69,7 @@ type RemoveDialogView = {
  */
 export function BlockRemoveConfirm() {
     const store = useGameStateStore();
+    const isLocalHudPreview = useIsLocalHudPreview();
     const editing = useGameState((state) =>
         state.blockEditing?.mode === 'confirm-remove'
             ? state.blockEditing
@@ -154,7 +156,7 @@ export function BlockRemoveConfirm() {
         setErrorSequence(null);
         store.getState().setBlockRemovePending(true);
         dropSound.play();
-        triggerPlaceHaptic();
+        triggerPlaceHaptic(isLocalHudPreview);
         track('game_block_remove_confirmed', {
             block_name: plan.blockName,
             removal: plan.action,

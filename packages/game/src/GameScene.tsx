@@ -147,6 +147,7 @@ export type GameSceneProps = HTMLAttributes<HTMLDivElement> & {
     mockGardenProfile?: MockGardenProfile;
     localSandboxStorageKey?: string;
     localSandboxInitialStacks?: Stack[];
+    localHudPreview?: boolean;
     winterMode?: WinterMode;
     weather?: Partial<GameState['weather']>;
     deferDetails?: boolean;

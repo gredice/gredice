@@ -1,17 +1,31 @@
 import { Modal, type ModalProps } from '@gredice/ui/Modal';
+import { Popper } from '@gredice/ui/Popper';
 import { cx } from '@gredice/ui/utils';
-import type { ReactNode } from 'react';
-import type { GameTone } from '../game-pieces/GamePieces';
+import { type ReactNode, useId, useRef } from 'react';
+import { type GameTone, gameCardClassName } from '../game-pieces/GamePieces';
 import styles from './GameModal.module.css';
 import { GameModalHeader } from './GameModalHeader';
 
 /** A guide for a modal, opened from its help medallion in a new tab. */
-export type GameModalHelp = {
+export type GameModalHelpLink = {
     href: string;
     /** Names the guide; also the medallion's tooltip. */
     label: string;
     onClick?: () => void;
 };
+
+/**
+ * A short explanation of a modal, shown in a small game card that opens
+ * from its help medallion. Use it when there is no guide page to link to.
+ */
+export type GameModalHelpTip = {
+    /** The explanation; a sentence or two. */
+    content: ReactNode;
+    /** Names the explanation; the card's heading and the medallion's name. */
+    label: string;
+};
+
+export type GameModalHelp = GameModalHelpLink | GameModalHelpTip;
 
 export type GameModalProps = ModalProps & {
     headerAction?: ReactNode;
@@ -22,7 +36,8 @@ export type GameModalProps = ModalProps & {
     headerIconTone?: GameTone;
     /**
      * A guide to the modal, shown as a "?" medallion left of the close
-     * button. Leave room for the pair on the right of the first row of a
+     * button: a link to a guide page (`href`) or a short explanation that
+     * opens in a card under the medallion (`content`). Leave room for the pair on the right of the first row of a
      * custom header (`md:pr-20`); GameModalHeader does that itself.
      */
     help?: GameModalHelp;
@@ -95,7 +110,9 @@ export function GameModal({
                 />
             ) : null}
             {children}
-            {help ? (
+            {help && 'content' in help ? (
+                <GameModalHelpTipMedallion help={help} />
+            ) : help ? (
                 <a
                     className={styles.helpMedallion}
                     data-game-modal-help=""
@@ -114,5 +131,55 @@ export function GameModal({
                 </a>
             ) : null}
         </Modal>
+    );
+}
+
+/**
+ * The help medallion of a modal without a guide page: a button that opens
+ * a small game card under it. Focus moves into the card, Escape or a press
+ * outside closes it and focus returns to the medallion.
+ */
+function GameModalHelpTipMedallion({ help }: { help: GameModalHelpTip }) {
+    const headingId = useId();
+    const triggerRef = useRef<HTMLButtonElement>(null);
+
+    return (
+        <Popper
+            align="end"
+            aria-labelledby={headingId}
+            className={cx(
+                gameCardClassName,
+                'w-72 max-w-[calc(100vw-2rem)] space-y-1.5 p-4 text-sm leading-snug',
+            )}
+            data-game-modal-help-tip=""
+            // Inside the modal's focus trap the card would hand focus to the
+            // dialog as it closes; Escape returns it to the medallion.
+            onEscapeKeyDown={() => {
+                requestAnimationFrame(() => triggerRef.current?.focus());
+            }}
+            side="bottom"
+            sideOffset={8}
+            trigger={
+                <button
+                    aria-label={help.label}
+                    className={styles.helpMedallion}
+                    data-game-modal-help=""
+                    ref={triggerRef}
+                    title={help.label}
+                    type="button"
+                >
+                    <span aria-hidden className={styles.helpGlyph}>
+                        ?
+                    </span>
+                </button>
+            }
+        >
+            <p className="font-extrabold" id={headingId}>
+                {help.label}
+            </p>
+            <div className="space-y-1 text-muted-foreground">
+                {help.content}
+            </div>
+        </Popper>
     );
 }

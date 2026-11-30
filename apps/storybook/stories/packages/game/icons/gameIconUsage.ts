@@ -173,6 +173,7 @@ export const gameIconUsage = [
             'packages/game/src/hud/components/weather/WeatherForecastDetails.tsx',
             'packages/game/src/hud/components/weather/WeatherNowDetails.tsx',
             'packages/game/src/shared-ui/delivery/DeliverySlotPicker.tsx',
+            'packages/game/src/shared-ui/game-calendar/GameEventCalendar.tsx',
             'packages/game/src/viewers/OutletGardenNavigationHud.tsx',
             'packages/game/src/viewers/OutletGardenOfferBrowser.tsx',
         ],
@@ -185,6 +186,7 @@ export const gameIconUsage = [
             'packages/game/src/hud/components/weather/WeatherForecastDetails.tsx',
             'packages/game/src/hud/components/weather/WeatherNowDetails.tsx',
             'packages/game/src/shared-ui/delivery/DeliverySlotPicker.tsx',
+            'packages/game/src/shared-ui/game-calendar/GameEventCalendar.tsx',
         ],
     },
     {
@@ -237,7 +239,6 @@ export const gameIconUsage = [
             'packages/game/src/hud/raisedBed/RaisedBedFieldStatusChange.tsx',
             'packages/game/src/hud/raisedBed/RaisedBedPlantPicker.tsx',
             'packages/game/src/hud/raisedBed/RaisedBedSelectedPlantingOwnerControls.tsx',
-            'packages/game/src/hud/raisedBed/shared/OperationScheduleModal.tsx',
             'packages/game/src/hud/raisedBed/shared/OperationsListItem.tsx',
             'packages/game/src/shared-ui/delivery/DeliverySlotPicker.tsx',
             'packages/game/src/viewers/PublicGardenRaisedBedDetails.tsx',
@@ -260,6 +261,7 @@ export const gameIconUsage = [
             'packages/game/src/hud/raisedBed/RaisedBedFieldItemPlanted.tsx',
             'packages/game/src/hud/raisedBed/RaisedBedPlantPicker.tsx',
             'packages/game/src/hud/raisedBed/RaisedBedSensorInfo.tsx',
+            'packages/game/src/hud/raisedBed/shared/OperationScheduleModal.tsx',
             'packages/game/src/modals/advent/AdventDayCell.tsx',
             'packages/game/src/modals/components/GardenHomeCameraCard.tsx',
             'packages/game/src/modals/components/ReferralsTab.tsx',
@@ -643,6 +645,7 @@ export const gameIconUsage = [
         sources: [
             'packages/game/src/hud/SuncokretChatHud.tsx',
             'packages/game/src/hud/SuncokretConversationList.tsx',
+            'packages/game/src/hud/raisedBed/shared/OperationScheduleModal.tsx',
         ],
     },
     {
@@ -750,7 +753,6 @@ export const gameIconUsage = [
             'packages/game/src/hud/SunflowersHud.tsx',
             'packages/game/src/hud/components/shopping-cart/ButtonConfirmPayment.tsx',
             'packages/game/src/hud/components/shopping-cart/ShoppingCartItem.tsx',
-            'packages/game/src/hud/components/weather/WeatherNowDetails.tsx',
             'packages/game/src/hud/raisedBed/RaisedBedFieldStatusChange.tsx',
             'packages/game/src/hud/raisedBed/RaisedBedPhotosModal.tsx',
             'packages/game/src/hud/raisedBed/RecommendationsCard.tsx',
@@ -884,7 +886,6 @@ export const gameIconUsage = [
             'packages/game/src/hud/DebugHud.tsx',
             'packages/game/src/hud/SandboxEnvironmentHud.tsx',
             'packages/game/src/hud/SuncokretChatHud.tsx',
-            'packages/game/src/hud/components/weather/WeatherViewToggle.tsx',
         ],
     },
     {

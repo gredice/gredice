@@ -1,27 +1,29 @@
-import { Alert } from '@gredice/ui/Alert';
+import { formatPrice } from '@gredice/js/currency';
 import { BlockImage } from '@gredice/ui/BlockImage';
-import { Button } from '@gredice/ui/Button';
-import { Chip } from '@gredice/ui/Chip';
 import { GameCameraIcon as Camera } from '@gredice/ui/GameIcons';
-import { ImageGallery } from '@gredice/ui/ImageGallery';
-import { Navigate } from '@gredice/ui/icons';
-import { NoDataPlaceholder } from '@gredice/ui/NoDataPlaceholder';
-import { PaperNote } from '@gredice/ui/PaperNote';
-import { Row } from '@gredice/ui/Row';
+import { PlantOrSortImage } from '@gredice/ui/plants';
 import { Spinner } from '@gredice/ui/Spinner';
-import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import { type ReactNode, useEffect, useMemo } from 'react';
 import { useCurrentGarden } from '../../hooks/useCurrentGarden';
 import { useGardenOperations } from '../../hooks/useGardenOperations';
 import { useOperationDefinitions } from '../../hooks/useOperations';
+import { usePlantSort } from '../../hooks/usePlantSorts';
 import { useRaisedBedAiHistory } from '../../hooks/useRaisedBedAiHistory';
 import { useSetShoppingCartItem } from '../../hooks/useSetShoppingCartItem';
-import { GameModal } from '../../shared-ui/game-modal';
-import { gameSocketClassName } from '../../shared-ui/game-pieces/GamePieces';
+import { useShoppingCart } from '../../hooks/useShoppingCart';
+import { useIsLocalHudPreview } from '../../localPreview';
+import { GameModal, GameModalHeader } from '../../shared-ui/game-modal';
+import {
+    GameCandyButton,
+    gameSocketClassName,
+    gameTagClassName,
+    gameToneClassName,
+} from '../../shared-ui/game-pieces/GamePieces';
 import { sortOperationTasksNewestFirst } from '../gardenOperationOrdering';
 import { RaisedBedDiaryAiAction } from './RaisedBedDiaryAiAction';
+import { RaisedBedPhotoAlbum } from './RaisedBedPhotoAlbum';
+import styles from './RaisedBedPhotosModal.module.css';
 import {
     buildFieldPositionById,
     getAiHistoryForOperation,
@@ -31,6 +33,8 @@ import { OperationScheduleModal } from './shared/OperationScheduleModal';
 
 const PHOTO_PAGE_SIZE = 20;
 const PLANT_PHOTO_OPERATION_NAME = 'plantPhoto';
+/** A photo request a gardener has not completed yet. */
+const PENDING_PHOTO_REQUEST_STATUSES = new Set(['new', 'planned', 'assigned']);
 
 type RaisedBedPhotosModalProps = {
     gardenId: number;
@@ -42,21 +46,33 @@ type RaisedBedPhotosModalProps = {
     className?: string;
 };
 
-function getDateLabel(value: string | Date | null | undefined) {
+function parseDate(value: string | Date | null | undefined) {
     if (!value) {
         return null;
     }
 
     const date = value instanceof Date ? value : new Date(value);
-    if (Number.isNaN(date.getTime())) {
-        return null;
-    }
+    return Number.isNaN(date.getTime()) ? null : date;
+}
 
-    return date.toLocaleDateString('hr-HR', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-    });
+function getDateLabel(value: string | Date | null | undefined) {
+    return (
+        parseDate(value)?.toLocaleDateString('hr-HR', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+        }) ?? null
+    );
+}
+
+/** "11. svi": the date on the tag of a thumbnail or a request. */
+function getShortDateLabel(value: string | Date | null | undefined) {
+    return (
+        parseDate(value)?.toLocaleDateString('hr-HR', {
+            day: 'numeric',
+            month: 'short',
+        }) ?? null
+    );
 }
 
 function getPhotoCountLabel(photoCount: number) {
@@ -123,6 +139,7 @@ export function RaisedBedPhotosModal({
     className,
 }: RaisedBedPhotosModalProps) {
     const { data: currentGarden } = useCurrentGarden();
+    const isLocalHudPreview = useIsLocalHudPreview();
     const { data: operationsData } = useOperationDefinitions();
     const setShoppingCartItem = useSetShoppingCartItem();
     const history = useGardenOperations({
@@ -132,7 +149,7 @@ export function RaisedBedPhotosModal({
         positionIndex,
     });
     const { data: aiHistoryEntries } = useRaisedBedAiHistory(
-        gardenId,
+        isLocalHudPreview ? 0 : gardenId,
         raisedBedId,
         { enabled: Boolean(gardenId && raisedBedId) },
     );
@@ -200,6 +217,18 @@ export function RaisedBedPhotosModal({
 
         void history.fetchNextPage();
     }, [history.fetchNextPage, shouldFetchOlderPhotos]);
+
+    const { data: cart } = useShoppingCart(isFieldScoped);
+    const fieldPlantSortId = isFieldScoped
+        ? currentGarden?.raisedBeds
+              .find((raisedBed) => raisedBed.id === raisedBedId)
+              ?.fields.find(
+                  (field) =>
+                      field.positionIndex === positionIndex &&
+                      typeof field.plantSortId === 'number',
+              )?.plantSortId
+        : undefined;
+    const { data: plantSort } = usePlantSort(fieldPlantSortId);
 
     if (hideWhenEmpty && (history.isError || photoCount === 0)) {
         return null;
@@ -309,88 +338,242 @@ export function RaisedBedPhotosModal({
             </button>
         );
 
+    const hasPhotos = photoCount > 0;
+    const pendingPhotoRequests = plantPhotoOperation
+        ? (history.data?.pages ?? [])
+              .flatMap((page) => page.items)
+              .filter(
+                  (operation) =>
+                      operation.entityTypeName === 'operation' &&
+                      operation.entityId === plantPhotoOperation.id &&
+                      operation.imageUrls.length === 0 &&
+                      PENDING_PHOTO_REQUEST_STATUSES.has(operation.status),
+              )
+        : [];
+    const isPhotoRequestInCart = Boolean(
+        plantPhotoOperation &&
+            cart?.items.some(
+                (item) =>
+                    item.entityTypeName === 'operation' &&
+                    item.status === 'new' &&
+                    item.entityId === plantPhotoOperation.id.toString() &&
+                    item.gardenId === gardenId &&
+                    item.raisedBedId === raisedBedId &&
+                    item.positionIndex === positionIndex,
+            ),
+    );
+    const hasPendingRequest =
+        isPhotoRequestInCart || pendingPhotoRequests.length > 0;
+    const photoPrice = plantPhotoOperation?.prices?.perOperation;
+
+    // Where a request stands: waiting in the cart, or booked with a gardener.
+    const statusTags = hasPendingRequest ? (
+        <>
+            {isPhotoRequestInCart && (
+                <span
+                    className={cx(
+                        gameToneClassName,
+                        gameTagClassName,
+                        styles.statusTag,
+                    )}
+                    data-raised-bed-photo-status="cart"
+                    data-tone="sunflower"
+                    title="Zahtjev za fotografiju je u košari i još nije kupljen"
+                >
+                    U košari
+                </span>
+            )}
+            {pendingPhotoRequests.slice(0, 2).map((operation) => {
+                const scheduledLabel = getShortDateLabel(
+                    operation.scheduledDate,
+                );
+                return (
+                    <span
+                        key={operation.id}
+                        className={cx(
+                            gameToneClassName,
+                            gameTagClassName,
+                            styles.statusTag,
+                        )}
+                        data-raised-bed-photo-status="scheduled"
+                        data-tone="water"
+                        title="Fotografija je zatražena i čeka vrtlara"
+                    >
+                        {scheduledLabel
+                            ? `Zakazano · ${scheduledLabel}`
+                            : 'Zakazano'}
+                    </span>
+                );
+            })}
+        </>
+    ) : null;
+
+    const requestAction = plantPhotoOperation ? (
+        <OperationScheduleModal
+            gardenId={gardenId}
+            operation={plantPhotoOperation}
+            onConfirm={async (scheduledDate, requestNote) => {
+                await setShoppingCartItem.mutateAsync({
+                    amount: 1,
+                    entityId: plantPhotoOperation.id.toString(),
+                    entityTypeName: plantPhotoOperation.entityType.name,
+                    gardenId,
+                    raisedBedId,
+                    positionIndex,
+                    additionalData: JSON.stringify({
+                        ...(requestNote ? { requestNote } : {}),
+                        scheduledDate: scheduledDate.toISOString(),
+                    }),
+                });
+            }}
+            positionIndex={positionIndex}
+            raisedBedId={raisedBedId}
+            trigger={
+                <GameCandyButton
+                    // A second request is fine, but no longer the main thing.
+                    tone={hasPendingRequest ? 'cream' : 'grass'}
+                    size={hasPhotos ? 'md' : 'lg'}
+                    fullWidth={hasPhotos}
+                    disabled={setShoppingCartItem.isPending}
+                    startDecorator={
+                        <Camera aria-hidden className="-my-1 size-7 shrink-0" />
+                    }
+                    endDecorator={
+                        photoPrice ? (
+                            <span
+                                className={styles.price}
+                                data-raised-bed-photo-price
+                            >
+                                {formatPrice(photoPrice)}
+                            </span>
+                        ) : undefined
+                    }
+                    data-raised-bed-photo-request
+                >
+                    Zatraži fotografiju
+                </GameCandyButton>
+            }
+        />
+    ) : null;
+
+    // The empty album says what happens next for the request, if any.
+    const emptyTitle =
+        pendingPhotoRequests.length > 0
+            ? 'Fotografija stiže'
+            : 'Još nema fotografija';
+    const emptyText =
+        pendingPhotoRequests.length > 0
+            ? 'Pojavit će se ovdje čim je vrtlar snimi.'
+            : isPhotoRequestInCart
+              ? 'Potvrdi zahtjev u košari i vrtlar će snimiti biljku.'
+              : plantPhotoOperation
+                ? 'Zatraži prvu i vrtlar će snimiti tvoju biljku.'
+                : 'Ovdje stižu fotografije s radnji u gredici.';
+
+    const entries = photoOperations.map((operation) => {
+        const operationData =
+            operation.entityTypeName === 'operation'
+                ? operationDataById.get(operation.entityId)
+                : undefined;
+        const entryName =
+            operationData?.information.label ?? operation.targetLabel;
+        const showEntryName = !isGenericPhotoOperationName(entryName);
+        const operationPositionIndex =
+            positionIndex ??
+            (operation.raisedBedFieldId
+                ? fieldPositionById.get(operation.raisedBedFieldId)
+                : undefined);
+        const referenceDate = getOperationReferenceDate(operation);
+
+        return {
+            key: `${operation.entityTypeName}-${operation.id}`,
+            name: showEntryName ? entryName : undefined,
+            dateLabel: getDateLabel(referenceDate) ?? 'Fotografija',
+            shortDateLabel: getShortDateLabel(referenceDate) ?? 'Foto',
+            imageUrls: operation.imageUrls,
+            imageAlt: showEntryName
+                ? entryName
+                : `${modalTitle} ${subjectName}`,
+            notes: operation.completionNotes?.trim() || undefined,
+            noteKey: operation.id,
+            action: isLocalHudPreview ? undefined : (
+                <RaisedBedDiaryAiAction
+                    gardenId={gardenId}
+                    raisedBedId={raisedBedId}
+                    positionIndex={operationPositionIndex}
+                    entryName={entryName}
+                    imageUrls={operation.imageUrls}
+                    referenceDate={referenceDate}
+                    historyEntries={getAiHistoryForOperation({
+                        imageUrls: operation.imageUrls,
+                        entries: aiHistoryEntries,
+                    })}
+                />
+            ),
+        };
+    });
+
     return (
         <GameModal
             title={modalTitle}
-            className="overflow-x-hidden md:max-w-5xl"
+            className={cx(
+                'overflow-x-hidden',
+                hasPhotos ? 'md:max-w-3xl' : 'md:max-w-md',
+            )}
+            help={{
+                label: 'O fotografijama',
+                content: plantPhotoOperation
+                    ? 'Fotografije snima vrtlar dok radi u gredici. Novu možeš i zatražiti: odaberi dan, potvrdi zahtjev u košari i vrtlar će snimiti biljku.'
+                    : 'Fotografije snima vrtlar dok radi u gredici. Dodirni fotografiju za uvećani prikaz.',
+            }}
             trigger={trigger}
         >
-            <Stack
-                spacing={4}
-                className="min-w-0 max-w-full"
-                data-raised-bed-photos-modal
-            >
-                <Row
-                    spacing={4}
-                    className="min-w-0 flex-wrap items-start justify-between gap-y-2 md:pr-8"
-                >
-                    <Stack spacing={1} className="min-w-0">
-                        <Typography level="h4" component="h1">
-                            {modalTitle}
-                        </Typography>
-                        <Typography level="body2" secondary>
-                            {subjectName}
-                        </Typography>
-                    </Stack>
-                    {(photoCount > 0 || plantPhotoOperation) && (
-                        <Row spacing={2} className="flex-wrap justify-end">
-                            {photoCount > 0 && (
-                                <Chip variant="soft">
-                                    {getPhotoCountLabel(photoCount)}
-                                </Chip>
-                            )}
-                            {plantPhotoOperation && (
-                                <OperationScheduleModal
-                                    gardenId={gardenId}
-                                    operation={plantPhotoOperation}
-                                    onConfirm={async (
-                                        scheduledDate,
-                                        requestNote,
-                                    ) => {
-                                        await setShoppingCartItem.mutateAsync({
-                                            amount: 1,
-                                            entityId:
-                                                plantPhotoOperation.id.toString(),
-                                            entityTypeName:
-                                                plantPhotoOperation.entityType
-                                                    .name,
-                                            gardenId,
-                                            raisedBedId,
-                                            positionIndex,
-                                            additionalData: JSON.stringify({
-                                                ...(requestNote
-                                                    ? { requestNote }
-                                                    : {}),
-                                                scheduledDate:
-                                                    scheduledDate.toISOString(),
-                                            }),
-                                        });
-                                    }}
-                                    positionIndex={positionIndex}
-                                    raisedBedId={raisedBedId}
-                                    trigger={
-                                        <Button
-                                            size="sm"
-                                            disabled={
-                                                setShoppingCartItem.isPending
-                                            }
-                                            startDecorator={
-                                                <Camera className="size-4" />
-                                            }
-                                            data-raised-bed-photo-request
-                                        >
-                                            Zatraži fotografiju
-                                        </Button>
-                                    }
+            <div className={styles.body} data-raised-bed-photos-modal>
+                {/* Rendered here so the whole card is one test surface;
+                    `md:pr-20` leaves room for the help and close medallions. */}
+                <GameModalHeader
+                    className="md:pr-20"
+                    title={modalTitle}
+                    icon={<Camera />}
+                    iconTone="water"
+                    description={
+                        <span className={styles.subject}>
+                            {plantSort && (
+                                <PlantOrSortImage
+                                    plantSort={plantSort}
+                                    alt=""
+                                    width={24}
+                                    height={24}
+                                    className={styles.subjectArt}
                                 />
                             )}
-                        </Row>
-                    )}
-                </Row>
+                            <span className={styles.subjectName}>
+                                {subjectName}
+                            </span>
+                        </span>
+                    }
+                />
                 {history.isError && (
-                    <Alert color="danger">
-                        Došlo je do pogreške prilikom učitavanja fotografija.
-                    </Alert>
+                    <div
+                        role="alert"
+                        className={cx(gameToneClassName, styles.error)}
+                        data-tone="ripe"
+                    >
+                        <span>
+                            Došlo je do pogreške prilikom učitavanja
+                            fotografija.
+                        </span>
+                        <GameCandyButton
+                            tone="cream"
+                            size="sm"
+                            disabled={history.isFetching}
+                            onClick={() => {
+                                void history.refetch();
+                            }}
+                        >
+                            Pokušaj ponovno
+                        </GameCandyButton>
+                    </div>
                 )}
                 {history.isLoading && (
                     <Spinner
@@ -399,144 +582,61 @@ export function RaisedBedPhotosModal({
                         className="mx-auto my-8 flex items-center justify-center"
                     />
                 )}
-                {!history.isLoading && !history.isError && photoCount === 0 && (
-                    <NoDataPlaceholder className="p-4">
-                        Nema zabilježenih fotografija.
-                    </NoDataPlaceholder>
-                )}
-                {photoOperations.length > 0 && (
-                    <div className="grid gap-3 md:grid-cols-2">
-                        {photoOperations.map((operation) => {
-                            const operationData =
-                                operation.entityTypeName === 'operation'
-                                    ? operationDataById.get(operation.entityId)
-                                    : undefined;
-                            const entryName =
-                                operationData?.information.label ??
-                                operation.targetLabel;
-                            const showEntryName =
-                                !isGenericPhotoOperationName(entryName);
-                            const operationPositionIndex =
-                                positionIndex ??
-                                (operation.raisedBedFieldId
-                                    ? fieldPositionById.get(
-                                          operation.raisedBedFieldId,
-                                      )
-                                    : undefined);
-                            const referenceDate =
-                                getOperationReferenceDate(operation);
-                            const operationDateLabel =
-                                getDateLabel(referenceDate);
-                            const completionNotes =
-                                operation.completionNotes?.trim();
-                            const imageAltBase = showEntryName
-                                ? entryName
-                                : `${modalTitle} ${subjectName}`;
-
-                            return (
-                                <div
-                                    key={`${operation.entityTypeName}-${operation.id}`}
-                                    className="rounded-xl border bg-card p-3 shadow-xs"
-                                    data-raised-bed-photo-entry
-                                >
-                                    <Stack spacing={3}>
-                                        <Row
-                                            spacing={2}
-                                            className="min-w-0 flex-wrap items-start justify-between gap-y-2"
-                                        >
-                                            <Stack
-                                                spacing={0.5}
-                                                className="min-w-0"
-                                            >
-                                                {showEntryName && (
-                                                    <Typography
-                                                        level="body1"
-                                                        semiBold
-                                                        className="break-words"
-                                                    >
-                                                        {entryName}
-                                                    </Typography>
-                                                )}
-                                                <Typography
-                                                    level={
-                                                        showEntryName
-                                                            ? 'body3'
-                                                            : 'body1'
-                                                    }
-                                                    semiBold={!showEntryName}
-                                                    secondary={showEntryName}
-                                                >
-                                                    {operationDateLabel ??
-                                                        'Fotografija'}
-                                                </Typography>
-                                            </Stack>
-                                            {operation.imageUrls.length > 1 && (
-                                                <Chip variant="soft">
-                                                    {getPhotoCountLabel(
-                                                        operation.imageUrls
-                                                            .length,
-                                                    )}
-                                                </Chip>
-                                            )}
-                                        </Row>
-                                        <ImageGallery
-                                            images={operation.imageUrls.map(
-                                                (imageUrl, imageIndex) => ({
-                                                    src: imageUrl,
-                                                    alt: `${imageAltBase} ${imageIndex + 1}`,
-                                                }),
-                                            )}
-                                            previewAs="div"
-                                            previewVariant="grid"
-                                            previewWidth={220}
-                                            previewLimitBeforeStack={5}
-                                        />
-                                        {completionNotes && (
-                                            <PaperNote noteKey={operation.id}>
-                                                {completionNotes}
-                                            </PaperNote>
-                                        )}
-                                        <Row
-                                            spacing={2}
-                                            className="items-center justify-end gap-y-2"
-                                        >
-                                            <RaisedBedDiaryAiAction
-                                                gardenId={gardenId}
-                                                raisedBedId={raisedBedId}
-                                                positionIndex={
-                                                    operationPositionIndex
-                                                }
-                                                entryName={entryName}
-                                                imageUrls={operation.imageUrls}
-                                                referenceDate={referenceDate}
-                                                historyEntries={getAiHistoryForOperation(
-                                                    {
-                                                        imageUrls:
-                                                            operation.imageUrls,
-                                                        entries:
-                                                            aiHistoryEntries,
-                                                    },
-                                                )}
-                                            />
-                                        </Row>
-                                    </Stack>
-                                </div>
-                            );
-                        })}
+                {!history.isLoading && !history.isError && !hasPhotos && (
+                    <div className={styles.empty} data-raised-bed-photos-empty>
+                        <span aria-hidden className={styles.emptyArt}>
+                            <span className={styles.emptyPolaroidBack} />
+                            <span className={styles.emptyPolaroid}>
+                                <span className={styles.emptySlot}>
+                                    <Camera className={styles.emptyCamera} />
+                                </span>
+                            </span>
+                        </span>
+                        <p className={styles.emptyTitle}>{emptyTitle}</p>
+                        <p className={styles.emptyText}>{emptyText}</p>
+                        {statusTags && (
+                            <div className={styles.tags}>{statusTags}</div>
+                        )}
+                        {requestAction && (
+                            <div className={styles.emptyAction}>
+                                {requestAction}
+                            </div>
+                        )}
                     </div>
                 )}
-                {history.hasNextPage && (
-                    <Button
-                        variant="plain"
-                        size="sm"
-                        loading={history.isFetchingNextPage}
-                        onClick={() => history.fetchNextPage()}
-                        endDecorator={<Navigate className="size-4" />}
-                    >
-                        Prikaži više
-                    </Button>
-                )}
-            </Stack>
+                <RaisedBedPhotoAlbum
+                    entries={entries}
+                    aside={
+                        <>
+                            <div className={styles.tags}>
+                                <span
+                                    className={gameTagClassName}
+                                    data-raised-bed-photo-total
+                                >
+                                    {getPhotoCountLabel(photoCount)}
+                                </span>
+                                {statusTags}
+                            </div>
+                            {history.hasNextPage && (
+                                <GameCandyButton
+                                    tone="cream"
+                                    size="sm"
+                                    fullWidth
+                                    disabled={history.isFetchingNextPage}
+                                    onClick={() => {
+                                        void history.fetchNextPage();
+                                    }}
+                                >
+                                    {history.isFetchingNextPage
+                                        ? 'Učitavanje…'
+                                        : 'Prikaži više'}
+                                </GameCandyButton>
+                            )}
+                            {requestAction}
+                        </>
+                    }
+                />
+            </div>
         </GameModal>
     );
 }

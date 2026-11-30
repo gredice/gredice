@@ -1,4 +1,5 @@
 import { cx } from '@gredice/ui/utils';
+import type { ReactNode } from 'react';
 import { blockOptionsHelpCopy } from '../../blockOptions/blockOptionsCopy';
 import {
     type GameTone,
@@ -20,6 +21,8 @@ import { WireframeCube } from './WireframeCube';
 
 export type ControlsVisualizationProps = {
     deviceType: DeviceType;
+    /** A row above the help columns, inside the card. */
+    heading?: ReactNode;
     mode?: 'edit' | 'view';
     phase: number;
 };
@@ -148,6 +151,7 @@ function DoubleTapControls({ isTouchDevice }: { isTouchDevice: boolean }) {
 
 export function ControlsVisualization({
     deviceType,
+    heading,
     mode = 'edit',
     phase,
 }: ControlsVisualizationProps) {
@@ -164,20 +168,19 @@ export function ControlsVisualization({
         Math.cos(rotatePhase) > 0 ? 'cw' : 'ccw';
 
     return (
-        <>
+        <div className={cx('p-2', gameCardClassName, styles.board)}>
             <p className="sr-only">
                 {getAccessibleDescription(deviceType, mode)}
             </p>
-            {/* Six help columns need about 700 px; below `lg` they wrap
-                into rows of three (two on phones) so the popover never runs
-                off a tablet. */}
+            {heading}
+            {/* Rows of three columns (two on phones), so the card stays a
+                compact popup of the controls button and never reaches the
+                item tray beside the button row on wide screens. */}
             <div
                 className={cx(
-                    'grid gap-x-1.5 gap-y-3 overflow-hidden p-2',
-                    gameCardClassName,
-                    styles.board,
+                    'grid gap-x-1.5 gap-y-3 overflow-hidden',
                     showEditingControls
-                        ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
+                        ? 'grid-cols-2 sm:grid-cols-3'
                         : 'grid-cols-3',
                 )}
                 aria-hidden="true"
@@ -280,6 +283,6 @@ export function ControlsVisualization({
                     </>
                 ) : null}
             </div>
-        </>
+        </div>
     );
 }

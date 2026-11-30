@@ -39,6 +39,7 @@ import {
     waitForPlantPickerTrigger,
 } from './raisedBed/plantPickerNavigation';
 import styles from './TutorialChecklistHud.module.css';
+import { openWeatherHud } from './WeatherHud';
 
 const tutorialTaskListIconSrc = '/assets/hud/tutorial-task-list.png';
 const completedChecklistDismissedStorageKey =
@@ -417,7 +418,7 @@ function useOpenTaskTarget(onChecklistOpenChange: (open: boolean) => void) {
                 await setOverviewTab('dostava');
                 break;
             case 'forecast':
-                clickHudButton('Prognoza vremena');
+                openWeatherHud('forecast');
                 break;
             case 'garden':
                 await setOverviewTab('vrt');
@@ -451,7 +452,7 @@ function useOpenTaskTarget(onChecklistOpenChange: (open: boolean) => void) {
                 await setOverviewTab('suncokreti');
                 break;
             case 'weather':
-                clickHudButton('Trenutno vrijeme');
+                openWeatherHud('current');
                 break;
             case 'diary':
             case 'field':

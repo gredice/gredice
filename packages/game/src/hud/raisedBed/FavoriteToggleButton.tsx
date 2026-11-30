@@ -38,32 +38,25 @@ export function FavoriteToggleButton({
 }) {
     const { track } = useGameAnalytics();
     const favoriteIds = useFavoriteIds(entityType);
-    const setFavorite = useSetFavorite();
+    const setFavorite = useSetFavorite(entityType, entityId);
     const isFavorite = favoriteIds.has(entityId);
     const nextFavoriteState = !isFavorite;
 
     function handleClick(event: MouseEvent<HTMLButtonElement>) {
-        setFavorite.mutate(
-            {
-                entityType,
-                entityId,
-                favorited: nextFavoriteState,
+        setFavorite.mutate(nextFavoriteState, {
+            onSuccess: () => {
+                track(
+                    nextFavoriteState
+                        ? 'game_favorite_added'
+                        : 'game_favorite_removed',
+                    {
+                        entity_id: entityId,
+                        entity_label: label,
+                        entity_type: entityType,
+                    },
+                );
             },
-            {
-                onSuccess: () => {
-                    track(
-                        nextFavoriteState
-                            ? 'game_favorite_added'
-                            : 'game_favorite_removed',
-                        {
-                            entity_id: entityId,
-                            entity_label: label,
-                            entity_type: entityType,
-                        },
-                    );
-                },
-            },
-        );
+        });
 
         event.preventDefault();
         event.stopPropagation();

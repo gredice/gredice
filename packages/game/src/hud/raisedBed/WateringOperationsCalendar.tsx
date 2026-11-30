@@ -1,10 +1,11 @@
 'use client';
 
+import type { EventCalendarEntry } from '@gredice/ui/EventCalendar';
+import { GameWaterIcon } from '@gredice/ui/GameIcons';
 import {
-    EventCalendar,
-    type EventCalendarEntry,
-} from '@gredice/ui/EventCalendar';
-import { OperationCategoryIcon } from '@gredice/ui/OperationImage';
+    GameEventCalendar,
+    type GameEventCalendarLegend,
+} from '../../shared-ui/game-calendar/GameEventCalendar';
 import {
     toWateringEventCalendarEntry,
     type WateringCalendarEntry,
@@ -16,6 +17,13 @@ const sourceLabels = {
     preview: 'Novi termin',
     scheduled: 'Zakazano',
 } satisfies Record<WateringCalendarEntry['source'], string>;
+
+/** The new slot is the picked day itself, so the legend leaves it out. */
+const calendarLegend = {
+    completed: sourceLabels.completed,
+    scheduled: sourceLabels.scheduled,
+    cart: sourceLabels.cart,
+} satisfies GameEventCalendarLegend;
 
 function entryMeta(entry: WateringCalendarEntry) {
     return sourceLabels[entry.source];
@@ -30,12 +38,7 @@ function toEventCalendarEntry(
     return {
         ...calendarEntry,
         meta: entryMeta(entry),
-        visual: (
-            <OperationCategoryIcon
-                categoryName="watering"
-                className="size-4 shrink-0"
-            />
-        ),
+        visual: <GameWaterIcon aria-hidden className="size-5 shrink-0" />,
     };
 }
 
@@ -67,7 +70,7 @@ export function WateringOperationsCalendar({
     const resolvedReferenceDate = referenceDate ?? new Date();
 
     return (
-        <EventCalendar
+        <GameEventCalendar
             accent="blue"
             className={className}
             data-watering-calendar
@@ -78,6 +81,7 @@ export function WateringOperationsCalendar({
             error={error}
             errorLabel="Kalendar zalijevanja nije dostupan."
             isLoading={isLoading}
+            legend={calendarLegend}
             maxSelectableDate={maxSelectableDate}
             minSelectableDate={minSelectableDate}
             onDateSelect={onDateSelect}
