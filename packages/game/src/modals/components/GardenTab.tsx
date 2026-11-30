@@ -1,29 +1,38 @@
 import { Accordion } from '@gredice/ui/Accordion';
-import { Button } from '@gredice/ui/Button';
-import { Card, CardContent } from '@gredice/ui/Card';
 import { GameGardenIcon } from '@gredice/ui/GameIcons';
-import { IconButton } from '@gredice/ui/IconButton';
-import { Add, Warning } from '@gredice/ui/icons';
+import { Add, Down, Warning } from '@gredice/ui/icons';
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuTrigger,
 } from '@gredice/ui/Menu';
-import { Row } from '@gredice/ui/Row';
 import { Skeleton } from '@gredice/ui/Skeleton';
 import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
+import { cx } from '@gredice/ui/utils';
 import { useState } from 'react';
 import { useGameAnalytics } from '../../analytics/GameAnalyticsContext';
 import { useCurrentGarden } from '../../hooks/useCurrentGarden';
 import { useGardenAccountGroups } from '../../hooks/useGardenAccountGroups';
 import { useGardens } from '../../hooks/useGardens';
 import { GardenAccountMenuItems } from '../../hud/GardenAccountMenuItems';
+import {
+    GameCandyButton,
+    GameMedallion,
+    gameToneClassName,
+} from '../../shared-ui/game-pieces/GamePieces';
+import { GameSectionHeader } from '../../shared-ui/game-pieces/GameSectionHeader';
+import { GameSettingsCard } from '../../shared-ui/game-pieces/GameSettingsCard';
+import {
+    gameSettingsHintClassName,
+    gameSettingsLabelClassName,
+    gameSettingsWellButtonClassName,
+} from '../../shared-ui/game-pieces/gameSettingsClassNames';
 import { useCurrentGardenIdParam } from '../../useUrlState';
 import { CreateGardenModal } from './CreateGardenModal';
 import { GardenDangerCard } from './GardenDangerCard';
 import { GardenHomeCameraCard } from './GardenHomeCameraCard';
 import { GardenNameCard } from './GardenNameCard';
+import styles from './GardenTab.module.css';
 import { GardenVisibilityCard } from './GardenVisibilityCard';
 import { RaisedBedAbandonCard } from './RaisedBedAbandonCard';
 
@@ -33,27 +42,22 @@ function NoGardensCard() {
 
     return (
         <>
-            <Card>
-                <CardContent noHeader>
-                    <Stack spacing={4} alignItems="center">
-                        <Typography level="body2">
-                            Trenutno nemaš svoj vrt.
-                        </Typography>
-                        <Button
-                            variant="solid"
-                            onClick={() => {
-                                track('game_garden_create_opened', {
-                                    source: 'empty_state',
-                                });
-                                setCreateGardenModalOpen(true);
-                            }}
-                            startDecorator={<Add className="size-4" />}
-                        >
-                            Kreiraj svoj prvi vrt
-                        </Button>
-                    </Stack>
-                </CardContent>
-            </Card>
+            <GameSettingsCard className="items-center py-6 text-center">
+                <span className={gameSettingsLabelClassName}>
+                    Trenutno nemaš svoj vrt.
+                </span>
+                <GameCandyButton
+                    onClick={() => {
+                        track('game_garden_create_opened', {
+                            source: 'empty_state',
+                        });
+                        setCreateGardenModalOpen(true);
+                    }}
+                    startDecorator={<Add aria-hidden className="size-4" />}
+                >
+                    Kreiraj svoj prvi vrt
+                </GameCandyButton>
+            </GameSettingsCard>
             <CreateGardenModal
                 open={createGardenModalOpen}
                 onOpenChange={setCreateGardenModalOpen}
@@ -75,41 +79,45 @@ function GardensSelector() {
 
     return (
         <>
-            <Row>
+            <div className="flex min-w-0 items-center gap-2">
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button
-                            className="bg-card rounded grow justify-start overflow-hidden"
-                            variant="plain"
+                        <button
+                            className={cx(
+                                gameSettingsWellButtonClassName,
+                                'flex min-w-0 grow items-center text-left',
+                            )}
+                            type="button"
                         >
-                            <Row spacing={2} className="min-w-0">
-                                <GameGardenIcon
-                                    aria-hidden
-                                    className="size-6 shrink-0"
-                                />
-                                <Typography noWrap>
-                                    {selectedGarden?.name ?? 'Odaberi vrt'}
-                                </Typography>
-                            </Row>
-                        </Button>
+                            <GameGardenIcon
+                                aria-hidden
+                                className="size-7 shrink-0"
+                            />
+                            <span className="min-w-0 grow truncate">
+                                {selectedGarden?.name ?? 'Odaberi vrt'}
+                            </span>
+                            <Down aria-hidden />
+                        </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent className="w-80 p-2" align="start">
                         <GardenAccountMenuItems />
                     </DropdownMenuContent>
                 </DropdownMenu>
-                <IconButton
-                    title="Kreiraj novi vrt"
-                    variant="plain"
+                <GameCandyButton
+                    aria-label="Kreiraj novi vrt"
+                    className="w-11 shrink-0 px-0"
                     onClick={() => {
                         track('game_garden_create_opened', {
                             source: 'garden_tab',
                         });
                         setCreateGardenModalOpen(true);
                     }}
+                    title="Kreiraj novi vrt"
+                    tone="cream"
                 >
-                    <Add className="size-4" />
-                </IconButton>
-            </Row>
+                    <Add aria-hidden className="size-5" />
+                </GameCandyButton>
+            </div>
             <CreateGardenModal
                 open={createGardenModalOpen}
                 onOpenChange={setCreateGardenModalOpen}
@@ -136,17 +144,13 @@ export function GardenTab() {
     const isLoading = gardensLoading || accountGroupsLoading;
 
     return (
-        <Stack spacing={8}>
-            <Typography
-                level="h4"
-                className="hidden md:flex items-center gap-2"
-            >
-                <GameGardenIcon aria-hidden className="size-8 shrink-0" />
+        <Stack spacing={6}>
+            <GameSectionHeader icon={<GameGardenIcon aria-hidden />}>
                 Vrt
-            </Typography>
-            <Stack spacing={2}>
+            </GameSectionHeader>
+            <Stack spacing={3}>
                 {isLoading && !hasAnyGarden ? (
-                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-11 w-full rounded-[0.875rem]" />
                 ) : hasAnyGarden || gardensError ? (
                     <>
                         <GardensSelector />
@@ -169,29 +173,40 @@ export function GardenTab() {
                                     isPublic={selectedGarden.isPublic}
                                 />
                                 <Accordion
-                                    className="[&>div:first-child>button]:rounded-lg [&>div:first-child>button]:border [&>div:first-child>button]:border-red-200 [&>div:first-child>button]:bg-red-50/80 [&>div:first-child>button]:p-4 [&>div:first-child>button]:shadow-xs [&>div:first-child>button]:hover:bg-red-100/80 dark:[&>div:first-child>button]:border-red-900/60 dark:[&>div:first-child>button]:bg-red-950/80 dark:[&>div:first-child>button]:hover:bg-red-950"
+                                    className={cx(
+                                        gameToneClassName,
+                                        styles.dangerZone,
+                                    )}
+                                    data-tone="ripe"
                                     unmountOnExit
                                     variant="plain"
                                 >
-                                    <Row
-                                        alignItems="start"
-                                        className="min-w-0"
-                                        spacing={4}
-                                    >
-                                        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-700 ring-4 ring-red-200/70 dark:bg-red-900/70 dark:text-red-100 dark:ring-red-800/70">
-                                            <Warning className="size-5 shrink-0" />
-                                        </div>
-                                        <Stack className="min-w-0" spacing={1}>
-                                            <Typography level="body1" semiBold>
+                                    <span className="flex min-w-0 items-center gap-3">
+                                        <GameMedallion tone="ripe">
+                                            <Warning
+                                                className="size-5"
+                                                color="#7a1a12"
+                                            />
+                                        </GameMedallion>
+                                        <span className="flex min-w-0 flex-col gap-0.5">
+                                            <span
+                                                className={
+                                                    gameSettingsLabelClassName
+                                                }
+                                            >
                                                 Zona opasnosti
-                                            </Typography>
-                                            <Typography level="body2">
+                                            </span>
+                                            <span
+                                                className={
+                                                    gameSettingsHintClassName
+                                                }
+                                            >
                                                 Napuštanje gredice i brisanje
                                                 vrta
-                                            </Typography>
-                                        </Stack>
-                                    </Row>
-                                    <Stack spacing={2}>
+                                            </span>
+                                        </span>
+                                    </span>
+                                    <Stack spacing={3}>
                                         <RaisedBedAbandonCard
                                             gardenId={selectedGarden.id}
                                         />

@@ -1,10 +1,8 @@
-import { Alert } from '@gredice/ui/Alert';
-import { Button } from '@gredice/ui/Button';
-import { Card, CardContent } from '@gredice/ui/Card';
 import { Leaf, Play, Reset } from '@gredice/ui/icons';
-import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
 import { useGameAudio } from '../../hooks/useGameAudio';
+import { GameNotice } from '../../shared-ui/game-pieces/GameNotice';
+import { GameCandyButton } from '../../shared-ui/game-pieces/GamePieces';
+import { GameSettingsCard } from '../../shared-ui/game-pieces/GameSettingsCard';
 import { SoundSlider } from './SoundSlider';
 
 const DEFAULT_VOLUMES = {
@@ -72,92 +70,87 @@ export function SoundSettingsCard() {
     const masterOff = isMasterMuted || masterVolume === 0;
 
     return (
-        <Card>
-            <CardContent className="pt-6">
-                <Stack spacing={12}>
-                    {isSuspended && (
-                        <Alert
-                            color="success"
-                            className="text-green-950 dark:text-green-50"
-                            startDecorator={<Leaf />}
-                            endDecorator={
-                                <Button
-                                    onClick={resumeIfNeeded}
-                                    variant="soft"
-                                    size="sm"
-                                    className="!p-4"
-                                    startDecorator={<Play className="size-5" />}
-                                >
-                                    Nastavi
-                                </Button>
+        <GameSettingsCard>
+            {isSuspended && (
+                <GameNotice
+                    action={
+                        <GameCandyButton
+                            onClick={resumeIfNeeded}
+                            startDecorator={
+                                <Play aria-hidden className="size-4" />
                             }
+                            tone="grass"
                         >
-                            <Typography>
-                                Zvuk je privremeno pauziran.
-                            </Typography>
-                        </Alert>
-                    )}
-                    <Stack spacing={8}>
-                        <SoundSlider
-                            value={Math.round(masterVolume * 100)}
-                            muted={isMasterMuted}
-                            onChange={(value) =>
-                                handleMasterVolumeChange(value / 100)
-                            }
-                            onMuteToggle={() => setMasterMuted(!isMasterMuted)}
-                            label="Glavno"
-                        />
-                        <SoundSlider
-                            value={Math.round(ambientVolume * 100)}
-                            muted={masterOff || ambientMuted}
-                            onChange={(value) =>
-                                handleChannelVolumeChange(
-                                    value / 100,
-                                    setAmbientVolume,
-                                    setAmbientMuted,
-                                )
-                            }
-                            onMuteToggle={() => setAmbientMuted(!ambientMuted)}
-                            label="Ambientalno"
-                        />
-                        <SoundSlider
-                            value={Math.round(musicVolume * 100)}
-                            muted={masterOff || musicMuted}
-                            onChange={(value) =>
-                                handleChannelVolumeChange(
-                                    value / 100,
-                                    setMusicVolume,
-                                    setMusicMuted,
-                                )
-                            }
-                            onMuteToggle={() => setMusicMuted(!musicMuted)}
-                            label="Glazba"
-                        />
-                        <SoundSlider
-                            value={Math.round(effectsVolume * 100)}
-                            muted={masterOff || effectsMuted}
-                            onChange={(value) =>
-                                handleChannelVolumeChange(
-                                    value / 100,
-                                    setEffectsVolume,
-                                    setEffectsMuted,
-                                )
-                            }
-                            onMuteToggle={() => setEffectsMuted(!effectsMuted)}
-                            label="Efekti"
-                        />
-                    </Stack>
-                    <Button
-                        onClick={handleReset}
-                        variant="outlined"
-                        startDecorator={<Reset className="size-4" />}
-                        size="sm"
-                        className="self-end"
-                    >
-                        Vrati zadano
-                    </Button>
-                </Stack>
-            </CardContent>
-        </Card>
+                            Nastavi
+                        </GameCandyButton>
+                    }
+                    icon={<Leaf aria-hidden />}
+                    role="alert"
+                    tone="grass"
+                >
+                    Zvuk je privremeno pauziran.
+                </GameNotice>
+            )}
+            <div className="flex flex-col gap-2">
+                <SoundSlider
+                    value={Math.round(masterVolume * 100)}
+                    muted={isMasterMuted}
+                    pressed={isMasterMuted}
+                    onChange={(value) => handleMasterVolumeChange(value / 100)}
+                    onMuteToggle={() => setMasterMuted(!isMasterMuted)}
+                    label="Glavno"
+                />
+                <SoundSlider
+                    value={Math.round(ambientVolume * 100)}
+                    muted={masterOff || ambientMuted}
+                    pressed={ambientMuted}
+                    onChange={(value) =>
+                        handleChannelVolumeChange(
+                            value / 100,
+                            setAmbientVolume,
+                            setAmbientMuted,
+                        )
+                    }
+                    onMuteToggle={() => setAmbientMuted(!ambientMuted)}
+                    label="Ambientalno"
+                />
+                <SoundSlider
+                    value={Math.round(musicVolume * 100)}
+                    muted={masterOff || musicMuted}
+                    pressed={musicMuted}
+                    onChange={(value) =>
+                        handleChannelVolumeChange(
+                            value / 100,
+                            setMusicVolume,
+                            setMusicMuted,
+                        )
+                    }
+                    onMuteToggle={() => setMusicMuted(!musicMuted)}
+                    label="Glazba"
+                />
+                <SoundSlider
+                    value={Math.round(effectsVolume * 100)}
+                    muted={masterOff || effectsMuted}
+                    pressed={effectsMuted}
+                    onChange={(value) =>
+                        handleChannelVolumeChange(
+                            value / 100,
+                            setEffectsVolume,
+                            setEffectsMuted,
+                        )
+                    }
+                    onMuteToggle={() => setEffectsMuted(!effectsMuted)}
+                    label="Efekti"
+                />
+            </div>
+            <GameCandyButton
+                className="self-end"
+                onClick={handleReset}
+                startDecorator={<Reset aria-hidden className="size-4" />}
+                tone="cream"
+            >
+                Vrati zadano
+            </GameCandyButton>
+        </GameSettingsCard>
     );
 }

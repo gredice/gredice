@@ -1,16 +1,17 @@
-import { Alert } from '@gredice/ui/Alert';
-import { Button } from '@gredice/ui/Button';
-import { Card, CardContent } from '@gredice/ui/Card';
 import { Check, MapPinHouse, Warning } from '@gredice/ui/icons';
-import { Row } from '@gredice/ui/Row';
-import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
 import { useState } from 'react';
 import type { GameCameraSnapshot } from '../../controls/GameCameraRigApi';
 import {
     type GardenHomeCamera,
     useUpdateGardenHomeCamera,
 } from '../../hooks/useUpdateGardenHomeCamera';
+import { GameNotice } from '../../shared-ui/game-pieces/GameNotice';
+import {
+    GameCandyButton,
+    GameMedallion,
+} from '../../shared-ui/game-pieces/GamePieces';
+import { GameSettingsCard } from '../../shared-ui/game-pieces/GameSettingsCard';
+import { GameSettingsRow } from '../../shared-ui/game-pieces/GameSettingsRow';
 import { useGameState } from '../../useGameState';
 
 type GardenHomeCameraCardProps = {
@@ -63,57 +64,47 @@ export function GardenHomeCameraCard({
     }
 
     return (
-        <Card>
-            <CardContent noHeader>
-                <Stack spacing={4}>
-                    <Row spacing={4} alignItems="start">
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 ring-4 ring-emerald-200/70 dark:bg-emerald-900/70 dark:text-emerald-100 dark:ring-emerald-800/70">
-                            <MapPinHouse className="size-5 shrink-0" />
-                        </div>
-                        <Stack spacing={1} className="min-w-0 grow">
-                            <Typography level="body1" semiBold>
-                                Početni položaj vrta
-                            </Typography>
-                            <Typography level="body2">
-                                {hasHomeCamera
-                                    ? 'Spremljeni položaj koristi se pri otvaranju vrta i javnim prikazima.'
-                                    : 'Spremi trenutni pogled kao početni položaj vrta.'}
-                            </Typography>
-                        </Stack>
-                    </Row>
-                    <Button
-                        type="button"
-                        variant="outlined"
-                        size="sm"
-                        startDecorator={<MapPinHouse className="size-4" />}
-                        disabled={!gameCamera || updateHomeCamera.isPending}
-                        loading={updateHomeCamera.isPending}
-                        onClick={handleSaveHomeCamera}
-                    >
-                        Postavi trenutni prikaz
-                    </Button>
-                    {saved ? (
-                        <Alert
-                            color="success"
-                            startDecorator={<Check className="size-4" />}
-                        >
-                            <Typography level="body2">
-                                Početni položaj je spremljen.
-                            </Typography>
-                        </Alert>
-                    ) : null}
-                    {error ? (
-                        <Alert
-                            color="danger"
-                            startDecorator={
-                                <Warning className="size-4 shrink-0" />
-                            }
-                        >
-                            <Typography level="body2">{error}</Typography>
-                        </Alert>
-                    ) : null}
-                </Stack>
-            </CardContent>
-        </Card>
+        <GameSettingsCard>
+            <GameSettingsRow
+                description={
+                    hasHomeCamera
+                        ? 'Spremljeni položaj koristi se pri otvaranju vrta i javnim prikazima.'
+                        : 'Spremi trenutni pogled kao početni položaj vrta.'
+                }
+                icon={
+                    <GameMedallion tone="grass">
+                        <MapPinHouse className="size-5" />
+                    </GameMedallion>
+                }
+                label="Početni položaj vrta"
+            />
+            <GameCandyButton
+                aria-busy={updateHomeCamera.isPending || undefined}
+                disabled={!gameCamera || updateHomeCamera.isPending}
+                onClick={handleSaveHomeCamera}
+                startDecorator={<MapPinHouse aria-hidden className="size-4" />}
+                tone="cream"
+            >
+                Postavi trenutni prikaz
+            </GameCandyButton>
+            {saved ? (
+                <GameNotice
+                    icon={<Check aria-hidden />}
+                    role="alert"
+                    tone="grass"
+                >
+                    Početni položaj je spremljen.
+                </GameNotice>
+            ) : null}
+            {error ? (
+                <GameNotice
+                    icon={<Warning aria-hidden />}
+                    role="alert"
+                    tone="ripe"
+                >
+                    {error}
+                </GameNotice>
+            ) : null}
+        </GameSettingsCard>
     );
 }

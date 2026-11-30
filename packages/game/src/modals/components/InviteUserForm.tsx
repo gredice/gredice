@@ -1,12 +1,11 @@
-import { Button } from '@gredice/ui/Button';
-import { Input } from '@gredice/ui/Input';
-import { Row } from '@gredice/ui/Row';
-import { Typography } from '@gredice/ui/Typography';
 import { type FormEvent, useState } from 'react';
 import {
     InvitationError,
     useSendInvitation,
 } from '../../hooks/useInvitationMutations';
+import { GameInput } from '../../shared-ui/game-pieces/GameInput';
+import { GameNotice } from '../../shared-ui/game-pieces/GameNotice';
+import { GameCandyButton } from '../../shared-ui/game-pieces/GamePieces';
 
 const invitationErrorMessages: Record<string, string> = {
     already_member: 'Korisnik je već član ovog računa.',
@@ -47,30 +46,29 @@ export function InviteUserForm() {
     };
 
     return (
-        <form onSubmit={handleSubmit}>
-            <Row spacing={2} className="items-end">
-                <Input
+        <form className="flex flex-col gap-3" onSubmit={handleSubmit}>
+            <div className="flex items-end gap-2">
+                <GameInput
+                    className="flex-1"
                     name="email"
                     type="email"
                     label="Email korisnika"
                     placeholder="email@primjer.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="bg-card"
                 />
-                <Button
-                    type="submit"
-                    variant="solid"
-                    loading={sendInvitation.isPending}
+                <GameCandyButton
+                    aria-busy={sendInvitation.isPending || undefined}
                     disabled={!email.trim() || sendInvitation.isPending}
+                    type="submit"
                 >
                     Pozovi
-                </Button>
-            </Row>
+                </GameCandyButton>
+            </div>
             {error && (
-                <Typography level="body3" className="text-red-600 mt-1">
+                <GameNotice role="alert" tone="ripe">
                     {error}
-                </Typography>
+                </GameNotice>
             )}
         </form>
     );

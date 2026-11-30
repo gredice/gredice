@@ -1,0 +1,85 @@
+import { useState } from 'react';
+import { GameCheckbox } from '../../../packages/game/src/shared-ui/game-pieces/GameCheckbox';
+import { GameInput } from '../../../packages/game/src/shared-ui/game-pieces/GameInput';
+import { GameNotice } from '../../../packages/game/src/shared-ui/game-pieces/GameNotice';
+import { GameSectionHeader } from '../../../packages/game/src/shared-ui/game-pieces/GameSectionHeader';
+import { GameSelect } from '../../../packages/game/src/shared-ui/game-pieces/GameSelect';
+import { GameSettingsCard } from '../../../packages/game/src/shared-ui/game-pieces/GameSettingsCard';
+import { GameSettingsRow } from '../../../packages/game/src/shared-ui/game-pieces/GameSettingsRow';
+import { GameSliderField } from '../../../packages/game/src/shared-ui/game-pieces/GameSliderField';
+import { GameToggle } from '../../../packages/game/src/shared-ui/game-pieces/GameToggle';
+
+const qualityItems = [
+    { label: 'Automatski', value: 'auto' },
+    { label: 'Niska', value: 'low' },
+    { label: 'Visoka', value: 'high' },
+];
+
+/** Every settings piece of the game, wired to local state. */
+export function GameSettingsPiecesStory() {
+    const [widget, setWidget] = useState(false);
+    const [alwaysDay, setAlwaysDay] = useState(false);
+    const [volume, setVolume] = useState(50);
+    const [quality, setQuality] = useState('auto');
+    const [name, setName] = useState('Moj vrt');
+
+    return (
+        <div
+            className="flex w-[420px] max-w-full flex-col gap-3 bg-background p-4 text-foreground"
+            data-testid="settings-pieces"
+        >
+            <GameSectionHeader>Igra</GameSectionHeader>
+            <GameSettingsCard data-testid="tray">
+                <GameSettingsRow
+                    description="Prikaži mali widget s najnovijom objavom u igri."
+                    label="Što je novo u vrtu"
+                >
+                    <GameToggle
+                        aria-label="Prikaži widget Što je novo u vrtu"
+                        checked={widget}
+                        onCheckedChange={setWidget}
+                    />
+                </GameSettingsRow>
+                <GameCheckbox
+                    checked={alwaysDay}
+                    description="Isključi izmjenu dana i noći za stalni dnevni prikaz vrta."
+                    label="Uvijek dan"
+                    onCheckedChange={(checked) =>
+                        setAlwaysDay(checked === true)
+                    }
+                />
+                <GameSliderField
+                    label="Glavno"
+                    max={100}
+                    onValueChange={(value) => setVolume(value[0] ?? volume)}
+                    step={1}
+                    tone="water"
+                    value={[volume]}
+                    valueLabel={volume}
+                />
+                <GameSelect
+                    items={qualityItems}
+                    label="Kvaliteta prikaza"
+                    onValueChange={setQuality}
+                    value={quality}
+                />
+                <GameInput
+                    description="Ovo ime će biti prikazano i drugim korisnicima."
+                    label="Naziv vrta"
+                    name="gardenName"
+                    onChange={(event) => setName(event.target.value)}
+                    value={name}
+                />
+                <GameNotice role="status" tone="grass">
+                    Postavke su spremljene.
+                </GameNotice>
+            </GameSettingsCard>
+            <GameSettingsCard data-testid="danger-tray" tone="ripe">
+                <GameSettingsRow
+                    description="Ova radnja se ne može poništiti."
+                    label="Brisanje vrta"
+                />
+            </GameSettingsCard>
+        </div>
+    );
+}

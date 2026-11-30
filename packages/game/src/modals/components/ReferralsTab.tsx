@@ -20,6 +20,7 @@ import { currentAccountKeys } from '../../hooks/useCurrentAccount';
 import { useReferrals } from '../../hooks/useReferrals';
 import { tutorialChecklistKeys } from '../../hooks/useTutorialChecklist';
 import { GameModal } from '../../shared-ui/game-modal';
+import { GameSectionHeader } from '../../shared-ui/game-pieces/GameSectionHeader';
 
 async function errorMessageFromResponse(response: Response, fallback: string) {
     const payload: unknown = await response.json().catch(() => null);
@@ -176,19 +177,15 @@ export function ReferralsTab() {
     }
 
     return (
-        <Stack spacing={8} className="relative">
+        <Stack spacing={6} className="relative">
             {showRewardConfetti ? (
                 <div className="pointer-events-none fixed inset-0 z-50">
                     <Confetti mode="fall" particleCount={80} />
                 </div>
             ) : null}
-            <Typography
-                level="h4"
-                className="hidden md:flex items-center gap-2"
-            >
-                <GameGiftIcon aria-hidden className="size-8 shrink-0" />
+            <GameSectionHeader icon={<GameGiftIcon aria-hidden />}>
                 Preporuke
-            </Typography>
+            </GameSectionHeader>
             <Stack spacing={2}>
                 <Alert
                     color="info"

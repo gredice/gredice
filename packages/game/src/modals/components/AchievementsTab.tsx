@@ -1,7 +1,7 @@
 import { GameTrophyIcon } from '@gredice/ui/GameIcons';
 import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
 import { AchievementsOverview } from '../../shared-ui/achievements/AchievementsOverview';
+import { GameSectionHeader } from '../../shared-ui/game-pieces/GameSectionHeader';
 
 /**
  * The achievements section of the profile modal. Its guide opens from the
@@ -9,14 +9,10 @@ import { AchievementsOverview } from '../../shared-ui/achievements/AchievementsO
  */
 export function AchievementsTab() {
     return (
-        <Stack spacing={8}>
-            <Typography
-                level="h4"
-                className="hidden md:flex items-center gap-2"
-            >
-                <GameTrophyIcon aria-hidden className="size-8 shrink-0" />
+        <Stack spacing={6}>
+            <GameSectionHeader icon={<GameTrophyIcon aria-hidden />}>
                 Postignuća
-            </Typography>
+            </GameSectionHeader>
             <AchievementsOverview />
         </Stack>
     );

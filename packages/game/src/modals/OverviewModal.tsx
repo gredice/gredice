@@ -1,3 +1,4 @@
+import { GameMailboxIcon } from '@gredice/ui/GameIcons';
 import { useSearchParam } from '@gredice/ui/hooks';
 import { Stack } from '@gredice/ui/Stack';
 import { useRouter } from 'next/navigation';
@@ -11,6 +12,7 @@ import {
     notificationsViewSearchParam,
 } from '../notificationFilters';
 import { GameModal } from '../shared-ui/game-modal';
+import { GameSectionHeader } from '../shared-ui/game-pieces/GameSectionHeader';
 import { NoNotificationsPlaceholder } from '../shared-ui/NoNotificationsPlaceholder';
 import { ProfileInfo } from '../shared-ui/ProfileInfo';
 import { AccountUsersTab } from './components/AccountUsersTab';
@@ -145,7 +147,14 @@ export function OverviewModal({
                     {settingsMode === 'zvuk' && <SoundTab />}
                     {settingsMode === 'obavijesti' &&
                         (readOnly ? (
-                            <NoNotificationsPlaceholder />
+                            <Stack spacing={6}>
+                                <GameSectionHeader
+                                    icon={<GameMailboxIcon aria-hidden />}
+                                >
+                                    Obavijesti
+                                </GameSectionHeader>
+                                <NoNotificationsPlaceholder />
+                            </Stack>
                         ) : (
                             <NotificationsTab
                                 initialFilter={notificationsFilter}

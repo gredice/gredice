@@ -372,6 +372,7 @@ export const gameIconCatalog: GameIconEntry[] = [
                     label="Sound"
                     value={value}
                     muted={value === 0}
+                    pressed={value === 0}
                     onChange={() => {}}
                     onMuteToggle={() => {}}
                 />

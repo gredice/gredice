@@ -1,10 +1,10 @@
 import { List } from '@gredice/ui/List';
 import { ListItem } from '@gredice/ui/ListItem';
-import { SelectItems } from '@gredice/ui/SelectItems';
 import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import { Fragment, type ReactElement } from 'react';
 import { GameMedallion } from '../shared-ui/game-pieces/GamePieces';
+import { GameSelect } from '../shared-ui/game-pieces/GameSelect';
 import styles from './OverviewNavigation.module.css';
 import { overviewNavGroups, overviewNavItems } from './overviewNavigationItems';
 
@@ -44,8 +44,8 @@ export function OverviewNavigation({
 
     return (
         <>
-            <SelectItems
-                className="md:hidden [&_button]:rounded-2xl [&_button]:border-2 [&_button]:border-tertiary [&_button]:bg-background [&_button]:font-bold"
+            <GameSelect
+                className="md:hidden"
                 placeholder="Odaberi odjeljak"
                 value={value}
                 onValueChange={onValueChange}

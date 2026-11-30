@@ -1,7 +1,7 @@
-import { Card, CardContent } from '@gredice/ui/Card';
-import { Checkbox } from '@gredice/ui/Checkbox';
 import { useState } from 'react';
 import { useIsLocalHudPreview } from '../../localPreview';
+import { GameCheckbox } from '../../shared-ui/game-pieces/GameCheckbox';
+import { GameSettingsCard } from '../../shared-ui/game-pieces/GameSettingsCard';
 import {
     canVibrate,
     isHapticDisabled,
@@ -18,20 +18,19 @@ export function HapticSettingsCard() {
         return null;
     }
 
-    const handleChange = (checked: boolean) => {
-        setHapticDisabled(!checked, isLocalHudPreview);
-        setDisabled(!checked);
+    const handleChange = (checked: boolean | 'indeterminate') => {
+        const enabled = checked === true;
+        setHapticDisabled(!enabled, isLocalHudPreview);
+        setDisabled(!enabled);
     };
 
     return (
-        <Card>
-            <CardContent noHeader>
-                <Checkbox
-                    label="Vibracija"
-                    checked={!disabled}
-                    onCheckedChange={handleChange}
-                />
-            </CardContent>
-        </Card>
+        <GameSettingsCard>
+            <GameCheckbox
+                label="Vibracija"
+                checked={!disabled}
+                onCheckedChange={handleChange}
+            />
+        </GameSettingsCard>
     );
 }

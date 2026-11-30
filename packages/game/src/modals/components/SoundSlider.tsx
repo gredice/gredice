@@ -1,18 +1,27 @@
-import { Slider } from '@gredice/ui/Slider';
-import { Typography } from '@gredice/ui/Typography';
-import { cx } from '@gredice/ui/utils';
+import { GameMedallionButton } from '../../shared-ui/game-pieces/GamePieces';
+import { GameSliderField } from '../../shared-ui/game-pieces/GameSliderField';
 
 interface SoundSliderProps {
     label: string;
     value: number;
+    /** Whether the channel is silent, by its own mute or the master's. */
     muted: boolean;
+    /** Whether this channel's own mute is on; the button's pressed state. */
+    pressed: boolean;
     onChange: (newValue: number) => void;
     onMuteToggle: () => void;
 }
 
+/**
+ * One sound channel: a mute medallion, then the channel's volume slider
+ * under its name with the volume read out on the right. The medallion is a
+ * toggle with a fixed name; its pressed state is the channel's own mute, so
+ * a channel silenced only by the master mute is not reported as pressed.
+ */
 export function SoundSlider({
     value,
     muted,
+    pressed,
     onChange,
     onMuteToggle,
     label,
@@ -20,74 +29,76 @@ export function SoundSlider({
     const effectiveVolume = muted ? 0 : value;
 
     return (
-        <div className="flex items-center space-x-4 w-full">
-            <Typography className="w-20" level="body2">
-                {label}
-            </Typography>
-            <div className="flex-grow relative">
-                <Slider
-                    value={[effectiveVolume]}
-                    onValueChange={(newVolume) => onChange(newVolume[0])}
-                    max={100}
-                    step={1}
-                />
-                <div className="absolute right-0 top-5 text-xs text-gray-500">
-                    {effectiveVolume}
-                </div>
-            </div>
-            <button
-                type="button"
+        <div className="flex w-full min-w-0 items-center gap-3">
+            <GameMedallionButton
+                aria-pressed={pressed}
+                icon={
+                    <svg
+                        aria-hidden
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="size-6"
+                    >
+                        <path
+                            d="M11 5L6 9H2V15H6L11 19V5Z"
+                            fill="currentColor"
+                            opacity={muted ? 0.55 : 1}
+                        />
+                        <path
+                            d="M15.54 8.46C16.4774 9.39764 17.0039 10.6692 17.0039 11.995C17.0039 13.3208 16.4774 14.5924 15.54 15.53"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className={`transition-opacity duration-300 motion-reduce:transition-none ${
+                                effectiveVolume >= 33
+                                    ? 'opacity-100'
+                                    : 'opacity-0'
+                            }`}
+                        />
+                        <path
+                            d="M19.07 4.93C20.9447 6.80528 21.9979 9.34836 21.9979 12C21.9979 14.6516 20.9447 17.1947 19.07 19.07"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className={`transition-opacity duration-300 motion-reduce:transition-none ${
+                                effectiveVolume >= 67
+                                    ? 'opacity-100'
+                                    : 'opacity-0'
+                            }`}
+                        />
+                        <line
+                            x1="3"
+                            y1="3"
+                            x2="21"
+                            y2="21"
+                            stroke="currentColor"
+                            strokeWidth="2.5"
+                            strokeLinecap="round"
+                            className={`transition-opacity duration-300 motion-reduce:transition-none ${
+                                muted ? 'opacity-100' : 'opacity-0'
+                            }`}
+                        />
+                    </svg>
+                }
+                label={`Utišaj zvuk: ${label}`}
                 onClick={onMuteToggle}
-                className="focus:outline-hidden relative size-6"
-            >
-                <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="w-6 h-6"
-                >
-                    <title>Utišaj/uključi zvuk</title>
-                    <path
-                        d="M11 5L6 9H2V15H6L11 19V5Z"
-                        fill="currentColor"
-                        className={cx(muted && 'text-gray-500')}
-                    />
-                    <path
-                        d="M15.54 8.46C16.4774 9.39764 17.0039 10.6692 17.0039 11.995C17.0039 13.3208 16.4774 14.5924 15.54 15.53"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className={`transition-opacity duration-300 ${
-                            effectiveVolume >= 33
-                                ? 'opacity-100'
-                                : 'text-gray-300 opacity-0'
-                        }`}
-                    />
-                    <path
-                        d="M19.07 4.93C20.9447 6.80528 21.9979 9.34836 21.9979 12C21.9979 14.6516 20.9447 17.1947 19.07 19.07"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className={`transition-opacity duration-300 ${
-                            effectiveVolume >= 67
-                                ? 'opacity-100'
-                                : 'text-gray-300 opacity-0'
-                        }`}
-                    />
-                    <line
-                        x1="3"
-                        y1="3"
-                        x2="21"
-                        y2="21"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        className={`text-gray-500 transition-all duration-300 ${muted ? 'opacity-100 scale-100' : 'opacity-0 scale-0'}`}
-                    />
-                </svg>
-            </button>
+                tone={muted ? 'cream' : 'water'}
+            />
+            <GameSliderField
+                className="flex-1"
+                label={label}
+                max={100}
+                onValueChange={(newVolume) =>
+                    onChange(newVolume[0] ?? effectiveVolume)
+                }
+                step={1}
+                tone="water"
+                value={[effectiveVolume]}
+                valueLabel={effectiveVolume}
+            />
         </div>
     );
 }

@@ -1,10 +1,12 @@
-import { Button } from '@gredice/ui/Button';
-import { Card, CardActions, CardContent } from '@gredice/ui/Card';
-import { Input } from '@gredice/ui/Input';
-import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
 import { type FormEvent, useEffect, useState } from 'react';
 import { useRenameGarden } from '../../hooks/useRenameGarden';
+import { GameInput } from '../../shared-ui/game-pieces/GameInput';
+import { GameCandyButton } from '../../shared-ui/game-pieces/GamePieces';
+import { GameSettingsCard } from '../../shared-ui/game-pieces/GameSettingsCard';
+import {
+    gameSettingsHintClassName,
+    gameSettingsRuleClassName,
+} from '../../shared-ui/game-pieces/gameSettingsClassNames';
 
 type GardenNameCardProps = {
     gardenId: number;
@@ -54,48 +56,36 @@ export function GardenNameCard({
         : undefined;
 
     return (
-        <Card>
-            <form onSubmit={handleRenameGarden}>
-                <CardContent noHeader>
-                    <Stack spacing={6}>
-                        <Stack spacing={2}>
-                            <Input
-                                name="gardenName"
-                                label="Naziv vrta"
-                                value={name}
-                                onChange={(event) =>
-                                    setName(event.target.value)
-                                }
-                                placeholder="Unesite naziv vrta..."
-                                required
-                                disabled={renameGarden.isPending}
-                            />
-                            <Typography level="body3">
-                                Ovo ime će biti prikazano i drugim korisnicima
-                                aplikacije Gredice.
-                            </Typography>
-                        </Stack>
-                        <CardActions className="justify-between">
-                            {createdAtDisplay ? (
-                                <Typography level="body2">
-                                    Kreiran: {createdAtDisplay}
-                                </Typography>
-                            ) : (
-                                <span />
-                            )}
-                            <Button
-                                size="sm"
-                                variant="solid"
-                                type="submit"
-                                loading={renameGarden.isPending}
-                                disabled={isRenameDisabled}
-                            >
-                                Spremi
-                            </Button>
-                        </CardActions>
-                    </Stack>
-                </CardContent>
+        <GameSettingsCard>
+            <form className="flex flex-col gap-3" onSubmit={handleRenameGarden}>
+                <GameInput
+                    name="gardenName"
+                    label="Naziv vrta"
+                    description="Ovo ime će biti prikazano i drugim korisnicima aplikacije Gredice."
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    placeholder="Unesite naziv vrta..."
+                    required
+                    disabled={renameGarden.isPending}
+                />
+                <div className={gameSettingsRuleClassName} />
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    {createdAtDisplay ? (
+                        <span className={gameSettingsHintClassName}>
+                            Kreiran: {createdAtDisplay}
+                        </span>
+                    ) : (
+                        <span />
+                    )}
+                    <GameCandyButton
+                        aria-busy={renameGarden.isPending || undefined}
+                        disabled={isRenameDisabled}
+                        type="submit"
+                    >
+                        Spremi
+                    </GameCandyButton>
+                </div>
             </form>
-        </Card>
+        </GameSettingsCard>
     );
 }

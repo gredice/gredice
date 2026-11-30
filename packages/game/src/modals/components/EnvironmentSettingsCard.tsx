@@ -1,7 +1,5 @@
-import { Card, CardContent } from '@gredice/ui/Card';
-import { Checkbox } from '@gredice/ui/Checkbox';
-import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
+import { GameCheckbox } from '../../shared-ui/game-pieces/GameCheckbox';
+import { GameSettingsCard } from '../../shared-ui/game-pieces/GameSettingsCard';
 import { useGameState } from '../../useGameState';
 
 export function EnvironmentSettingsCard() {
@@ -19,37 +17,23 @@ export function EnvironmentSettingsCard() {
     );
 
     return (
-        <Card>
-            <CardContent noHeader>
-                <Stack spacing={4}>
-                    <Stack spacing={3}>
-                        <Checkbox
-                            label="Uvijek dan"
-                            checked={dayNightCycleDisabled}
-                            onCheckedChange={(checked: boolean) =>
-                                setDayNightCycleDisabled(checked)
-                            }
-                        />
-                        <Typography level="body3" secondary>
-                            Isključi izmjenu dana i noći za stalni dnevni prikaz
-                            vrta.
-                        </Typography>
-                    </Stack>
-                    <Stack spacing={3}>
-                        <Checkbox
-                            label="Uvijek sunčano"
-                            checked={weatherVisualizationDisabled}
-                            onCheckedChange={(checked: boolean) =>
-                                setWeatherVisualizationDisabled(checked)
-                            }
-                        />
-                        <Typography level="body3" secondary>
-                            Isključi prikaz vremena za stalno sunčani prikaz
-                            vrta.
-                        </Typography>
-                    </Stack>
-                </Stack>
-            </CardContent>
-        </Card>
+        <GameSettingsCard>
+            <GameCheckbox
+                label="Uvijek dan"
+                description="Isključi izmjenu dana i noći za stalni dnevni prikaz vrta."
+                checked={dayNightCycleDisabled}
+                onCheckedChange={(checked) =>
+                    setDayNightCycleDisabled(checked === true)
+                }
+            />
+            <GameCheckbox
+                label="Uvijek sunčano"
+                description="Isključi prikaz vremena za stalno sunčani prikaz vrta."
+                checked={weatherVisualizationDisabled}
+                onCheckedChange={(checked) =>
+                    setWeatherVisualizationDisabled(checked === true)
+                }
+            />
+        </GameSettingsCard>
     );
 }

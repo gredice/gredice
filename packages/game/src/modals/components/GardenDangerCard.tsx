@@ -1,14 +1,18 @@
-import { Alert } from '@gredice/ui/Alert';
-import { Button } from '@gredice/ui/Button';
-import { Card, CardContent } from '@gredice/ui/Card';
 import { Delete, Warning } from '@gredice/ui/icons';
 import { ModalConfirm } from '@gredice/ui/ModalConfirm';
-import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { useState } from 'react';
 import { useCurrentGarden } from '../../hooks/useCurrentGarden';
 import { useDeleteGarden } from '../../hooks/useDeleteGarden';
+import { GameNotice } from '../../shared-ui/game-pieces/GameNotice';
+import {
+    GameCandyButton,
+    GameMedallion,
+} from '../../shared-ui/game-pieces/GamePieces';
+import { GameSettingsCard } from '../../shared-ui/game-pieces/GameSettingsCard';
+import { GameSettingsRow } from '../../shared-ui/game-pieces/GameSettingsRow';
+import { gameSettingsHintClassName } from '../../shared-ui/game-pieces/gameSettingsClassNames';
 
 type GardenDangerCardProps = {
     gardenId: number;
@@ -71,69 +75,59 @@ export function GardenDangerCard({
     }
 
     return (
-        <Card className="border-red-200 bg-red-50/80 shadow-xs dark:border-red-900/60 dark:bg-red-950/80">
-            <CardContent noHeader>
-                <Stack spacing={4}>
-                    <Row spacing={4} alignItems="start">
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-700 ring-4 ring-red-200/70 dark:bg-red-900/70 dark:text-red-100 dark:ring-red-800/70">
-                            <Warning className="size-5 shrink-0" />
-                        </div>
-                        <Stack spacing={1} className="min-w-0">
-                            <Typography level="body1" semiBold>
-                                Brisanje vrta
-                            </Typography>
-                            <Typography level="body2">
-                                Brisanjem se vrt uklanja iz aplikacije. Ova
-                                radnja se ne može poništiti.
-                            </Typography>
-                        </Stack>
-                    </Row>
-                    <Typography level="body2">
-                        {gardenDeleteAvailabilityMessage(activeRaisedBedCount)}
-                    </Typography>
-                    {deleteError ? (
-                        <Alert
-                            color="danger"
-                            startDecorator={
-                                <Warning className="size-4 shrink-0" />
-                            }
-                        >
-                            <Typography level="body2">{deleteError}</Typography>
-                        </Alert>
-                    ) : null}
-                    <ModalConfirm
-                        title="Potvrdi brisanje vrta"
-                        header="Brisanje vrta"
-                        expectedConfirm={gardenName}
-                        promptLabel={`Upiši "${gardenName}" za potvrdu`}
-                        confirmLabel="Obriši vrt"
-                        onConfirm={handleDeleteGarden}
-                        trigger={
-                            <Button
-                                type="button"
-                                variant="solid"
-                                color="danger"
-                                disabled={isDeleteDisabled}
-                                loading={deleteGarden.isPending}
-                                startDecorator={<Delete className="size-4" />}
-                            >
-                                Obriši vrt
-                            </Button>
+        <GameSettingsCard tone="ripe">
+            <GameSettingsRow
+                description="Brisanjem se vrt uklanja iz aplikacije. Ova radnja se ne može poništiti."
+                icon={
+                    <GameMedallion tone="ripe">
+                        <Warning className="size-5" color="#7a1a12" />
+                    </GameMedallion>
+                }
+                label="Brisanje vrta"
+            />
+            <span className={gameSettingsHintClassName}>
+                {gardenDeleteAvailabilityMessage(activeRaisedBedCount)}
+            </span>
+            {deleteError ? (
+                <GameNotice
+                    icon={<Warning aria-hidden />}
+                    role="alert"
+                    tone="ripe"
+                >
+                    {deleteError}
+                </GameNotice>
+            ) : null}
+            <ModalConfirm
+                title="Potvrdi brisanje vrta"
+                header="Brisanje vrta"
+                expectedConfirm={gardenName}
+                promptLabel={`Upiši "${gardenName}" za potvrdu`}
+                confirmLabel="Obriši vrt"
+                onConfirm={handleDeleteGarden}
+                trigger={
+                    <GameCandyButton
+                        aria-busy={deleteGarden.isPending || undefined}
+                        disabled={isDeleteDisabled}
+                        startDecorator={
+                            <Delete aria-hidden className="size-4" />
                         }
+                        tone="ripe"
                     >
-                        <Stack spacing={4}>
-                            <Typography>
-                                Jeste li sigurni da želite obrisati vrt{' '}
-                                <strong>{gardenName}</strong>?
-                            </Typography>
-                            <Typography level="body2">
-                                Vrt će nestati iz popisa vrtova. Brisanje je
-                                dostupno samo kada vrt nema aktivnih gredica.
-                            </Typography>
-                        </Stack>
-                    </ModalConfirm>
+                        Obriši vrt
+                    </GameCandyButton>
+                }
+            >
+                <Stack spacing={4}>
+                    <Typography>
+                        Jeste li sigurni da želite obrisati vrt{' '}
+                        <strong>{gardenName}</strong>?
+                    </Typography>
+                    <Typography level="body2">
+                        Vrt će nestati iz popisa vrtova. Brisanje je dostupno
+                        samo kada vrt nema aktivnih gredica.
+                    </Typography>
                 </Stack>
-            </CardContent>
-        </Card>
+            </ModalConfirm>
+        </GameSettingsCard>
     );
 }

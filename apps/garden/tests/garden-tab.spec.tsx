@@ -95,7 +95,10 @@ test.describe('Garden tab', () => {
                 ),
             ]);
         expect(deleteButtonBackground).not.toBe(dangerZoneBackground);
-        await expect(deleteButton).toHaveCSS('border-top-width', '0px');
+        // The delete action is a ripe candy button standing on its rim,
+        // not another danger zone header.
+        await expect(deleteButton).toHaveCSS('border-top-width', '2px');
+        await expect(deleteButton).toHaveCSS('border-bottom-width', '4px');
         await expect(deleteButton).toHaveCSS('padding-top', '0px');
     });
 
