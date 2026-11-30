@@ -1,7 +1,7 @@
 {
     "harvest-corner": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "4180307d41f7c5c91b4dabd0b8ea67e4738de64d95a819ff75cc70218d0ddb6e",
+        "captureSha256": "b3647f4b5cf63a4b333a2b3a35756aebb26bab2450c692a547a7fddaaa4f83ef",
         "included": [
             {
                 "entityName": "HarvestPumpkinGroupOrange",
@@ -642,7 +642,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "8635d3bfd80291afd533d2a6a72c1e4db98e993835eee67800595731aafbfd3b"
+                "sha256": "c7f396783df4af0c0d17cb78fee9aa15b23e96f6110034970ee4b295f4eb7293"
             },
             {
                 "path": "packages/game/src/entities/BlockGrass.tsx",
@@ -908,17 +908,17 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "a1edff3c830f0bf85e42a75765430639f996f461",
-                "tree": "e7fea089f1dc9f1b5bf0ecb614605244976cff46",
+                "commit": "03072850a9d46b4b70194fada109fba0aa17cbdd",
+                "tree": "640271c38fe7d4afb48b399360c909b5eb0cac14",
                 "status": ""
             },
-            "previousCaptureSha256": "788f6ef4978f61e784a0617aa4321fba8eb6ddbe8b492c5be5792a66a193732f",
+            "previousCaptureSha256": "4180307d41f7c5c91b4dabd0b8ea67e4738de64d95a819ff75cc70218d0ddb6e",
             "previousPreviewSha256": "5b9831b74b19e8619f277c9d2203d3db740cec0e12f752b90bd8a14099b2206a"
         }
     },
     "woodland-path": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "3ff148d0a9cd1693928c08e289334545d0d7c6b8343bb64d7a816eb75974628d",
+        "captureSha256": "d983b6c7ed58596aceca9483a59e3321e3cd07d8588ed0aeadea7382db193e57",
         "included": [
             {
                 "entityName": "WoodlandMushrooms",
@@ -1562,7 +1562,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "8635d3bfd80291afd533d2a6a72c1e4db98e993835eee67800595731aafbfd3b"
+                "sha256": "c7f396783df4af0c0d17cb78fee9aa15b23e96f6110034970ee4b295f4eb7293"
             },
             {
                 "path": "packages/game/src/entities/AutumnLeafPile.tsx",
@@ -1832,17 +1832,17 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "a1edff3c830f0bf85e42a75765430639f996f461",
-                "tree": "e7fea089f1dc9f1b5bf0ecb614605244976cff46",
+                "commit": "03072850a9d46b4b70194fada109fba0aa17cbdd",
+                "tree": "640271c38fe7d4afb48b399360c909b5eb0cac14",
                 "status": ""
             },
-            "previousCaptureSha256": "353b3bd3cb76b3c2338573fe3f62d7e0728678342358c8417e5761be5c7af72a",
+            "previousCaptureSha256": "3ff148d0a9cd1693928c08e289334545d0d7c6b8343bb64d7a816eb75974628d",
             "previousPreviewSha256": "8a480c230ce22204419339d9941ee6f863b63430c3edc87158341ad5889b6f89"
         }
     },
     "evening-seat": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "38e1264da70f97af83784f9b1fd7bddf32a091a630bb6dd07f5edcfeaba6c538",
+        "captureSha256": "5c8974c53ba0b3d53d7ad1df5249577d84e527b647dc157ff00ec819e4f110a0",
         "included": [
             {
                 "entityName": "AutumnBlanketBench",
@@ -2487,7 +2487,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "8635d3bfd80291afd533d2a6a72c1e4db98e993835eee67800595731aafbfd3b"
+                "sha256": "c7f396783df4af0c0d17cb78fee9aa15b23e96f6110034970ee4b295f4eb7293"
             },
             {
                 "path": "packages/game/src/entities/AutumnAsterPot.tsx",
@@ -2761,11 +2761,11 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "a1edff3c830f0bf85e42a75765430639f996f461",
-                "tree": "e7fea089f1dc9f1b5bf0ecb614605244976cff46",
+                "commit": "03072850a9d46b4b70194fada109fba0aa17cbdd",
+                "tree": "640271c38fe7d4afb48b399360c909b5eb0cac14",
                 "status": ""
             },
-            "previousCaptureSha256": "ab1ee26fc9bb6b2d9a2c554bd465f3a98e26ec6cba8a7914be9fcf38dbb13630",
+            "previousCaptureSha256": "38e1264da70f97af83784f9b1fd7bddf32a091a630bb6dd07f5edcfeaba6c538",
             "previousPreviewSha256": "5ff4f80f45e659b9a85c828d18263c08616de38b8fc43a464d222ca57594d225"
         }
     }
