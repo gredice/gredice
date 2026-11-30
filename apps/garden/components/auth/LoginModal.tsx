@@ -1,20 +1,26 @@
 'use client';
 
 import { clientPublic, getBrowserGrediceAppOrigin } from '@gredice/client';
-import { Alert } from '@gredice/ui/Alert';
+import { GameModal } from '@gredice/game/game-modal';
 import {
-    FacebookLoginButton,
-    GoogleLoginButton,
-    useLastLoginProvider,
-} from '@gredice/ui/auth';
-import { Button } from '@gredice/ui/Button';
-import { ArrowLeft, Mail, Sprout } from '@gredice/ui/icons';
-import { Modal } from '@gredice/ui/Modal';
+    GameCandyButton,
+    gameCardRuleClassName,
+    gameChipTabClassName,
+} from '@gredice/game/game-pieces';
+import { useLastLoginProvider } from '@gredice/ui/auth';
+import {
+    GameMailboxIcon,
+    GameSeedlingIcon,
+    loginGardenHeroArtwork,
+} from '@gredice/ui/GameIcons';
+import { ArrowLeft } from '@gredice/ui/icons';
 import { Stack } from '@gredice/ui/Stack';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@gredice/ui/Tabs';
 import { Typography } from '@gredice/ui/Typography';
+import { cx } from '@gredice/ui/utils';
 import { usePostHog } from '@posthog/next';
 import { useQueryClient } from '@tanstack/react-query';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import {
@@ -23,6 +29,14 @@ import {
 } from '../../lib/auth/gardenAuthContinuation';
 import { EmailPasswordForm } from './EmailPasswordForm';
 import LoginBanner from './LoginBanner';
+import styles from './LoginModal.module.css';
+import { LoginNotice } from './LoginNotice';
+import {
+    FacebookLogo,
+    GoogleLogo,
+    LoginProviderButton,
+    providerArtClassName,
+} from './LoginProviderButton';
 
 const fetchLastLogin = () => clientPublic().api.auth['last-login'].$get();
 
@@ -46,6 +60,8 @@ export type LoginModalProps = {
     title?: string;
 };
 
+const defaultTitle = 'Prijava';
+
 const authContentTransitionClassName =
     'w-full animate-in fade-in-0 duration-200 ease-out motion-reduce:duration-[120ms]';
 const authContentDirectionClassNames = {
@@ -65,7 +81,7 @@ export default function LoginModal({
     registrationSuccessHref = '/prijava/registracija-uspijesna',
     returnTo,
     showBanner = true,
-    title = 'Prijava',
+    title,
 }: LoginModalProps = {}) {
     const posthog = usePostHog();
     const router = useRouter();
@@ -253,45 +269,81 @@ export default function LoginModal({
     };
 
     const authContent = emailExpanded ? 'email' : 'providers';
+    // With a guest button this is the start of the game, so it greets the
+    // player. A caller's own title always shows as it is.
+    const isStartScreen = Boolean(onContinueWithoutLogin);
+    const heading =
+        title ?? (isStartScreen ? 'Tvoj vrt te čeka' : defaultTitle);
+    // The greeting line offers the guest button, so it goes with it.
+    const intro =
+        description ??
+        (isStartScreen && !emailExpanded
+            ? 'Kreni odmah kao gost ili se prijavi u svoj vrt.'
+            : undefined);
+    const bannerShown = open && showBanner;
 
     return (
         <>
-            {open && showBanner ? <LoginBanner /> : null}
-            <Modal
+            {bannerShown ? <LoginBanner /> : null}
+            <GameModal
                 open={open}
-                title={title}
-                className="bg-card z-[60] border-tertiary border-b-4 rounded-lg shadow-2xl"
+                title={title ?? defaultTitle}
+                className={cx(
+                    'md:max-w-[27rem]',
+                    bannerShown && styles.belowBanner,
+                    // A sheet that cannot be swiped away shows no handle.
+                    !dismissible && '[&>[data-modal-drawer-handle]]:hidden',
+                )}
                 dismissible={dismissible}
                 onOpenChange={handleOpenChange}
+                overlayClassName={
+                    isStartScreen ? styles.startBackdrop : undefined
+                }
             >
-                {onContinueWithoutLogin ? (
-                    <Button
-                        type="button"
-                        size="lg"
-                        fullWidth
-                        className="mb-4"
-                        startDecorator={
-                            <Sprout aria-hidden className="size-5 shrink-0" />
-                        }
-                        onClick={onContinueWithoutLogin}
-                    >
-                        {continueWithoutLoginLabel}
-                    </Button>
-                ) : null}
                 <Tabs
                     value={activeTab}
                     onValueChange={handleTabChange}
                     className="w-full"
                 >
-                    {description && (
-                        <Typography
-                            level="body2"
-                            className="mt-4 text-center text-muted-foreground"
+                    <Stack spacing={5}>
+                        {/* The hero greets on the first view; the email form
+                            keeps only the title, so it fits short screens. */}
+                        <Stack
+                            spacing={3}
+                            alignItems="center"
+                            className="pt-1 text-center"
                         >
-                            {description}
-                        </Typography>
-                    )}
-                    <Stack spacing={4} className="mt-4">
+                            {emailExpanded ? null : (
+                                <Image
+                                    alt=""
+                                    className={styles.hero}
+                                    height={336}
+                                    src={loginGardenHeroArtwork}
+                                    unoptimized
+                                    width={496}
+                                />
+                            )}
+                            <Stack spacing={1} alignItems="center">
+                                <Typography
+                                    level="h3"
+                                    component="h2"
+                                    className="text-balance text-2xl font-extrabold"
+                                >
+                                    {heading}
+                                </Typography>
+                                {intro ? (
+                                    <Typography
+                                        level="body2"
+                                        className={cx(
+                                            styles.soft,
+                                            'max-w-[22rem] text-pretty font-semibold',
+                                        )}
+                                    >
+                                        {intro}
+                                    </Typography>
+                                ) : null}
+                            </Stack>
+                        </Stack>
                         <div className="w-full">
                             <div
                                 key={authContent}
@@ -304,116 +356,169 @@ export default function LoginModal({
                                 data-testid="auth-content-transition"
                             >
                                 {!emailExpanded ? (
-                                    <Stack spacing={2}>
-                                        <GoogleLoginButton
-                                            onClick={() =>
-                                                handleOAuthLogin('google')
-                                            }
-                                            lastUsed={
-                                                lastLoginProvider === 'google'
-                                            }
-                                        >
-                                            Nastavi sa Google
-                                        </GoogleLoginButton>
-                                        <FacebookLoginButton
-                                            onClick={() =>
-                                                handleOAuthLogin('facebook')
-                                            }
-                                            lastUsed={
-                                                lastLoginProvider === 'facebook'
-                                            }
-                                        >
-                                            Nastavi sa Facebook
-                                        </FacebookLoginButton>
-                                        <Button
-                                            type="button"
-                                            variant="outlined"
-                                            color="neutral"
-                                            fullWidth
-                                            startDecorator={
-                                                <Mail className="h-4 w-4 shrink-0" />
-                                            }
-                                            id={emailTriggerId}
-                                            onClick={handleEmailExpand}
-                                        >
-                                            Nastavi s emailom
-                                        </Button>
+                                    <Stack spacing={4}>
+                                        {onContinueWithoutLogin ? (
+                                            <>
+                                                <GameCandyButton
+                                                    className="min-h-14 text-lg"
+                                                    fullWidth
+                                                    onClick={
+                                                        onContinueWithoutLogin
+                                                    }
+                                                    size="lg"
+                                                    startDecorator={
+                                                        <GameSeedlingIcon
+                                                            aria-hidden
+                                                            className={cx(
+                                                                providerArtClassName,
+                                                                'size-8 shrink-0',
+                                                            )}
+                                                        />
+                                                    }
+                                                    tone="grass"
+                                                >
+                                                    {continueWithoutLoginLabel}
+                                                </GameCandyButton>
+                                                <div
+                                                    aria-hidden
+                                                    className="flex items-center gap-3"
+                                                >
+                                                    <span
+                                                        className={cx(
+                                                            gameCardRuleClassName,
+                                                            'h-0.5 flex-1',
+                                                        )}
+                                                    />
+                                                    <span
+                                                        className={cx(
+                                                            styles.soft,
+                                                            styles.dividerLabel,
+                                                        )}
+                                                    >
+                                                        ili se prijavi
+                                                    </span>
+                                                    <span
+                                                        className={cx(
+                                                            gameCardRuleClassName,
+                                                            'h-0.5 flex-1',
+                                                        )}
+                                                    />
+                                                </div>
+                                            </>
+                                        ) : null}
+                                        <Stack spacing={2.5}>
+                                            <LoginProviderButton
+                                                icon={<GoogleLogo />}
+                                                lastUsed={
+                                                    lastLoginProvider ===
+                                                    'google'
+                                                }
+                                                onClick={() =>
+                                                    handleOAuthLogin('google')
+                                                }
+                                            >
+                                                Nastavi sa Google
+                                            </LoginProviderButton>
+                                            <LoginProviderButton
+                                                icon={<FacebookLogo />}
+                                                lastUsed={
+                                                    lastLoginProvider ===
+                                                    'facebook'
+                                                }
+                                                onClick={() =>
+                                                    handleOAuthLogin('facebook')
+                                                }
+                                            >
+                                                Nastavi sa Facebook
+                                            </LoginProviderButton>
+                                            <LoginProviderButton
+                                                icon={
+                                                    <GameMailboxIcon
+                                                        aria-hidden
+                                                        className={
+                                                            providerArtClassName
+                                                        }
+                                                    />
+                                                }
+                                                id={emailTriggerId}
+                                                onClick={handleEmailExpand}
+                                            >
+                                                Nastavi s emailom
+                                            </LoginProviderButton>
+                                        </Stack>
                                     </Stack>
                                 ) : (
                                     <Stack spacing={4}>
-                                        <div className="flex justify-center w-full">
-                                            <TabsList className="grid grid-cols-2">
-                                                <TabsTrigger value="login">
-                                                    Prijava
-                                                </TabsTrigger>
-                                                <TabsTrigger value="register">
-                                                    Registracija
-                                                </TabsTrigger>
-                                            </TabsList>
-                                        </div>
+                                        <TabsList className={styles.tabs}>
+                                            <TabsTrigger
+                                                className={gameChipTabClassName}
+                                                value="login"
+                                            >
+                                                Prijava
+                                            </TabsTrigger>
+                                            <TabsTrigger
+                                                className={gameChipTabClassName}
+                                                value="register"
+                                            >
+                                                Registracija
+                                            </TabsTrigger>
+                                        </TabsList>
                                         <TabsContent
                                             value="login"
                                             className="mt-0"
                                         >
-                                            <div className="px-1">
-                                                <Stack spacing={4}>
-                                                    <EmailPasswordForm
-                                                        autoFocusEmail
-                                                        onSubmit={handleLogin}
-                                                        submitText="Prijava"
-                                                    />
-                                                    {error && (
-                                                        <Alert color="danger">
-                                                            {error}
-                                                        </Alert>
-                                                    )}
-                                                </Stack>
-                                            </div>
+                                            <Stack spacing={3}>
+                                                <EmailPasswordForm
+                                                    autoFocusEmail
+                                                    onSubmit={handleLogin}
+                                                    submitText="Prijava"
+                                                />
+                                                {error && (
+                                                    <LoginNotice>
+                                                        {error}
+                                                    </LoginNotice>
+                                                )}
+                                            </Stack>
                                         </TabsContent>
                                         <TabsContent
                                             value="register"
                                             className="mt-0"
                                         >
-                                            <div className="px-1">
-                                                <Stack spacing={4}>
-                                                    <EmailPasswordForm
-                                                        autoFocusEmail
-                                                        onSubmit={
-                                                            handleRegister
-                                                        }
-                                                        submitText="Registriraj se"
-                                                        registration
-                                                    />
-                                                    {error && (
-                                                        <Alert color="danger">
-                                                            {error}
-                                                        </Alert>
-                                                    )}
-                                                </Stack>
-                                            </div>
+                                            <Stack spacing={3}>
+                                                <EmailPasswordForm
+                                                    autoFocusEmail
+                                                    onSubmit={handleRegister}
+                                                    submitText="Registriraj se"
+                                                    registration
+                                                />
+                                                {error && (
+                                                    <LoginNotice>
+                                                        {error}
+                                                    </LoginNotice>
+                                                )}
+                                            </Stack>
                                         </TabsContent>
-                                        <Button
-                                            color="neutral"
-                                            fullWidth
+                                        <GameCandyButton
+                                            className="mx-auto"
                                             onClick={handleProvidersBack}
                                             startDecorator={
                                                 <ArrowLeft
                                                     aria-hidden="true"
-                                                    className="size-4"
+                                                    className="size-4 shrink-0"
+                                                    strokeWidth={3}
                                                 />
                                             }
-                                            type="button"
-                                            variant="plain"
+                                            tone="cream"
                                         >
                                             Natrag na druge načine prijave
-                                        </Button>
+                                        </GameCandyButton>
                                     </Stack>
                                 )}
                             </div>
                         </div>
                     </Stack>
                 </Tabs>
-            </Modal>
+            </GameModal>
         </>
     );
 }

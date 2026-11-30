@@ -404,6 +404,86 @@ test('closes controlled mode and reports successful password authentication once
     ]);
 });
 
+test('greets a guest on the start screen and keeps the guest button out of the email form', async ({
+    mount,
+    page,
+}) => {
+    await mount(<LoginModalStory guest />);
+
+    await expect(
+        page.getByRole('dialog', { exact: true, name: 'Prijava' }),
+    ).toBeVisible();
+    await expect(
+        page.getByRole('heading', { name: 'Tvoj vrt te čeka' }),
+    ).toBeVisible();
+    const guestButton = page.getByRole('button', {
+        exact: true,
+        name: 'Nastavi kao gost',
+    });
+    await guestButton.click();
+    await expect(page.getByTestId('login-modal-guest-count')).toHaveText('1');
+
+    await page.getByRole('button', { name: 'Nastavi s emailom' }).click();
+
+    await expect(guestButton).toHaveCount(0);
+    // Phones zoom into fields with text smaller than 16 px.
+    const emailFontSize = await page
+        .getByLabel('Email')
+        .evaluate((element) =>
+            Number.parseFloat(window.getComputedStyle(element).fontSize),
+        );
+    expect(emailFontSize).toBeGreaterThanOrEqual(16);
+});
+
+for (const [name, viewport] of Object.entries({
+    desktop: { height: 720, width: 1280 },
+    phone: { height: 844, width: 390 },
+})) {
+    test(`keeps the gredice.com banner above the backdrop and clear of the card on ${name}`, async ({
+        mount,
+        page,
+    }) => {
+        await page.setViewportSize(viewport);
+        await mount(<LoginModalStory guest />);
+
+        const dialog = page.getByRole('dialog', { name: 'Prijava' });
+        const banner = page.locator('a[href="https://www.gredice.com"]');
+        await expect(dialog).toBeVisible();
+        await expect(banner).toBeVisible();
+        await banner.evaluate((element) =>
+            Promise.all(
+                element.getAnimations().map((animation) => animation.finished),
+            ),
+        );
+
+        // Nothing covers the banner, so a press reaches its link.
+        const reachesBanner = await banner.evaluate((element) => {
+            const bounds = element.getBoundingClientRect();
+            const topElement = document.elementFromPoint(
+                bounds.x + bounds.width / 2,
+                bounds.y + bounds.height / 2,
+            );
+            return topElement !== null && element.contains(topElement);
+        });
+        expect(reachesBanner).toBe(true);
+
+        // The tallest view, registration, still starts below the banner.
+        await page.getByRole('button', { name: 'Nastavi s emailom' }).click();
+        await page.getByRole('tab', { name: 'Registracija' }).click();
+        await expect(page.getByLabel('Ponovi zaporku')).toBeVisible();
+        await expect
+            .poll(async () => {
+                const bannerBounds = await banner.boundingBox();
+                const dialogBounds = await dialog.boundingBox();
+                if (!bannerBounds || !dialogBounds) {
+                    return Number.NEGATIVE_INFINITY;
+                }
+                return dialogBounds.y - (bannerBounds.y + bannerBounds.height);
+            })
+            .toBeGreaterThanOrEqual(8);
+    });
+}
+
 for (const provider of ['google', 'facebook'] as const) {
     test(`starts ${provider} OAuth with a provider-matched Outlet continuation`, async ({
         mount,

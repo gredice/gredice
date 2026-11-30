@@ -1,3 +1,4 @@
+export { default as loginGardenHeroArtwork } from './assets/login-garden-hero.webp';
 export { GameBackpackIcon } from './GameBackpackIcon';
 export { GameBasketIcon } from './GameBasketIcon';
 export { GameBirthdayIcon } from './GameBirthdayIcon';
