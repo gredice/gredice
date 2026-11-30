@@ -22,12 +22,19 @@ async function emptyStateMetrics(emptyState: Locator, surfaceSelector: string) {
         const style = getComputedStyle(element);
         return {
             iconSize: Math.round(iconBox.width),
-            iconOffset: Math.round(
-                iconBox.left + iconBox.width / 2 - (box.left + box.width / 2),
-            ),
-            titleOffset: Math.round(
-                titleBox.left + titleBox.width / 2 - (box.left + box.width / 2),
-            ),
+            // `|| 0` folds -0 into 0; toEqual tells them apart.
+            iconOffset:
+                Math.round(
+                    iconBox.left +
+                        iconBox.width / 2 -
+                        (box.left + box.width / 2),
+                ) || 0,
+            titleOffset:
+                Math.round(
+                    titleBox.left +
+                        titleBox.width / 2 -
+                        (box.left + box.width / 2),
+                ) || 0,
             titleGap: Math.round(titleBox.top - iconBox.bottom),
             fontSize: titleStyle.fontSize,
             fontWeight: titleStyle.fontWeight,

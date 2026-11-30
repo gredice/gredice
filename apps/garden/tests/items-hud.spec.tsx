@@ -460,6 +460,8 @@ for (const viewport of [
         page,
     }) => {
         await page.setViewportSize(viewport);
+        // The popup zooms and slides in; measure where it rests, not mid-way.
+        await page.emulateMedia({ reducedMotion: 'reduce' });
         await mount(<ItemsHudControlsTooltipStory />);
 
         const guide = page.locator('[data-controls-tooltip-hud="open"]');
