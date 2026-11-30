@@ -33,7 +33,7 @@
         "@storybook/nextjs-vite": "10.6.9",
         "@tailwindcss/postcss": "4.3.5",
         "@types/node": "26.6.10",
-        "@types/react": "19.3.1",
+        "@types/react": "19.3.3",
         "@types/react-dom": "19.3.0",
         "nuqs": "2.10.3",
         "postcss": "8.5.33",

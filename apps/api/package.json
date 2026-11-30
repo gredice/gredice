@@ -82,7 +82,7 @@
         "@types/jsonwebtoken": "9.0.10",
         "@types/node": "26.6.10",
         "@types/pg": "8.23.1",
-        "@types/react": "19.3.1",
+        "@types/react": "19.3.3",
         "@types/react-dom": "19.3.0",
         "@types/suncalc": "1.9.2",
         "@types/web-push": "3.6.4",
