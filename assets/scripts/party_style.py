@@ -629,10 +629,13 @@ def uses_geometry_nodes(obj):
 
 
 # -------------------------------------------------------------- mesh build
-def add_box(bm, low, high, radius=0.0, segments=3, sharp_sides=()):
+def add_box(
+    bm, low, high, radius=0.0, segments=3, sharp_sides=(), round_top_sides=()
+):
     """Adds a box to `bm`, rounding every edge except those of `sharp_sides`.
 
     `sharp_sides` lists faces to leave flat-cut, as "+x", "-z" and so on.
+    `round_top_sides` can restore their bevel where they meet the top.
     """
     low = Vector(low)
     high = Vector(high)
@@ -645,16 +648,28 @@ def add_box(bm, low, high, radius=0.0, segments=3, sharp_sides=()):
     if radius <= 0:
         return list(faces)
     axes = {"x": 0, "y": 1, "z": 2}
-    sharp_faces = set()
-    for side in sharp_sides:
-        axis = axes[side[1]]
-        sign = 1 if side[0] == "+" else -1
-        sharp_faces.update(face for face in faces if face.normal[axis] * sign > 0.9)
+
+    def side_faces(sides):
+        return {
+            face
+            for side in sides
+            for face in faces
+            if face.normal[axes[side[1]]] * (1 if side[0] == "+" else -1) > 0.9
+        }
+
+    sharp_faces = side_faces(sharp_sides)
+    top_edges = {
+        edge
+        for face in side_faces(round_top_sides)
+        for edge in face.edges
+        if any(linked.normal.z > 0.9 for linked in edge.link_faces)
+    }
     edges = {
         edge
         for face in faces
         for edge in face.edges
-        if not any(linked in sharp_faces for linked in edge.link_faces)
+        if edge in top_edges
+        or not any(linked in sharp_faces for linked in edge.link_faces)
     }
     before = set(bm.faces)
     bmesh.ops.bevel(

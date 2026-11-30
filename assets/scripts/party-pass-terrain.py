@@ -4,13 +4,10 @@ Covers the stone, polished stone, gravel and sand terrain blocks with their
 ramps and stairs, the stone and wooden walkways, the small wooden bridge, the
 three mulches, the hay bale and the unused ground environment cube.
 
-Terrain stays a continuous floor: every block keeps flush, unbevelled outer
-walls and a top at exactly 0.4, so neighbours meet without a seam. Exposed
-sides are rounded at runtime by `entities/terrainRim`, not here. Stone blocks
-are paved with chunky rounded slabs on a 0.5 grid that is offset half a slab
-from the tile grid, so the tile edge runs through the middle of a slab and
-never shows as a joint. Ramps carry the same slabs, and steps get rounded
-nosings where they face down.
+Terrain keeps flush outer walls. Exposed sides are rounded at runtime by
+`entities/terrainRim`. Stone uses a 2×2 grid of rounded half-tile slabs on
+the floor, slopes and treads. A top bevel marks every shared block edge,
+including on polished stone, which keeps a smooth surface inside the tile.
 
 Timber keeps the shared wood profile: plank, stringer and peg materials of the
 walkway and bridge are reference materials for every other wooden prop and are
@@ -266,13 +263,6 @@ def snap_extent(bm, axis, low, high, tolerance=1e-4):
             vert.co[axis] = high
 
 
-def tile_box(bm, low, high, radius, segments, sharp_sides):
-    """A rounded box whose tile-edge sides stay flat-cut and unbevelled."""
-    return party_style.add_box(
-        bm, low, high, radius=radius, segments=segments, sharp_sides=sharp_sides
-    )
-
-
 def sharp_tile_sides(low, high):
     """Sides of a box that lie on the tile boundary, plus its underside."""
     sides = ["-z"]
@@ -285,60 +275,51 @@ def sharp_tile_sides(low, high):
 
 
 # ---------------------------------------------------------- stone paving
-# Slabs sit on a 0.5 grid centred on the tile centre, edge midpoints and
-# corners. A tile edge cuts through the middle of a slab, so two blocks side
-# by side join into whole slabs and the tile grid never shows as a joint.
-PAVER_CENTRES = (-0.5, 0.0, 0.5)
-PAVER_HALF = 0.25
-# Half the gap between two slabs.
-PAVER_HALF_GAP = 0.008
-PAVER_RADIUS = 0.03
+# Slabs meet at the tile centre lines and the tile boundaries. The bevel
+# forms the same groove at either joint while the walls below it meet flush.
+PAVER_STARTS = (-0.5, 0.0)
+PAVER_SIZE = 0.5
+STONE_RADIUS = 0.045
+STONE_SEGMENTS = 2
 PAVER_THICKNESS = 0.075
-# The bed under the slabs shows in the joints.
 PAVER_BED_DEPTH = 0.05
-PAVER_SEGMENTS = 2
 
 
-def paver_cells():
-    """(low, high, tone) for every slab piece inside the tile.
-
-    `tone` is "light" on the centre and corners and "mid" on edge midpoints,
-    so the slabs form a soft two-tone checker that joins across tiles.
-    """
-    cells = []
-    for cx in PAVER_CENTRES:
-        for cy in PAVER_CENTRES:
-            low = [max(-0.5, cx - PAVER_HALF), max(-0.5, cy - PAVER_HALF)]
-            high = [min(0.5, cx + PAVER_HALF), min(0.5, cy + PAVER_HALF)]
-            for axis in (0, 1):
-                if low[axis] > -0.5 + 1e-6:
-                    low[axis] += PAVER_HALF_GAP
-                if high[axis] < 0.5 - 1e-6:
-                    high[axis] -= PAVER_HALF_GAP
-            on_edge = (abs(cx) == 0.5) != (abs(cy) == 0.5)
-            cells.append((low, high, "mid" if on_edge else "light"))
-    return cells
+def add_stone_piece(bm, low, high, sharp, ramp=False):
+    boundaries = sharp_tile_sides(low, high)[1:]
+    # The ramp's toe has zero thickness. Its side bevels run down to it.
+    if ramp and "-x" in boundaries:
+        boundaries.remove("-x")
+    party_style.add_box(
+        bm, low, high, STONE_RADIUS, STONE_SEGMENTS, sharp, round_top_sides=boundaries
+    )
 
 
-def build_pavers(bm, tone, height=lambda x, y: TERRAIN_TOP):
-    """Adds the slabs of one tone, their tops following `height`."""
-    for low, high, cell_tone in paver_cells():
-        if cell_tone != tone:
-            continue
-        box_low = (low[0], low[1], TERRAIN_TOP - PAVER_THICKNESS)
-        box_high = (high[0], high[1], TERRAIN_TOP)
-        new = tile_box(
-            bm,
-            box_low,
-            box_high,
-            PAVER_RADIUS,
-            PAVER_SEGMENTS,
-            sharp_tile_sides(box_low, box_high),
-        )
-        verts = {vert for face in new for vert in face.verts}
-        for vert in verts:
-            drop = TERRAIN_TOP - height(vert.co.x, vert.co.y)
-            vert.co.z = max(0.0, vert.co.z - drop)
+def slope_stone(bm):
+    """Follow the ramp plane and taper the bevel into the zero-height toe."""
+    toe_end = -0.5 + STONE_RADIUS / RAMP_SLOPE
+    bmesh.ops.bisect_plane(
+        bm,
+        geom=[*bm.verts, *bm.edges, *bm.faces],
+        dist=1e-6,
+        plane_co=(toe_end, 0, 0),
+        plane_no=(1, 0, 0),
+    )
+    for vert in bm.verts:
+        height = (vert.co.x + 0.5) * RAMP_SLOPE
+        drop = (TERRAIN_TOP - vert.co.z) * min(1.0, height / STONE_RADIUS)
+        vert.co.z = height - drop
+    bmesh.ops.remove_doubles(
+        bm, verts=[vert for vert in bm.verts if vert.co.x == -0.5], dist=1e-6
+    )
+    bmesh.ops.bisect_plane(
+        bm,
+        geom=[*bm.verts, *bm.edges, *bm.faces],
+        dist=1e-6,
+        plane_co=(0, 0, 0),
+        plane_no=(0, 0, 1),
+        clear_inner=True,
+    )
 
 
 def build_paved_bed(bm, ramp=False):
@@ -371,11 +352,18 @@ def ramp_height(x, y):
 
 
 def build_stone_floor(prefix, ramp=False):
-    height = ramp_height if ramp else (lambda x, y: TERRAIN_TOP)
-    for suffix, tone in (("Large", "light"), ("Mid", "mid")):
+    for suffix in ("Large", "Mid"):
         obj = bpy.data.objects[f"{prefix}_{suffix}"]
         bm = bmesh.new()
-        build_pavers(bm, tone, height)
+        for x in PAVER_STARTS:
+            for y in PAVER_STARTS:
+                if (x == y) != (suffix == "Large"):
+                    continue
+                low = (x, y, TERRAIN_TOP - PAVER_THICKNESS)
+                high = (x + PAVER_SIZE, y + PAVER_SIZE, TERRAIN_TOP)
+                add_stone_piece(bm, low, high, sharp_tile_sides(low, high), ramp)
+        if ramp:
+            slope_stone(bm)
         bm.normal_update()
         delete_bottom_faces(bm)
         snap_extent(bm, 0, -0.5, 0.5)
@@ -393,17 +381,13 @@ def build_stone_floor(prefix, ramp=False):
 
 
 # ------------------------------------------------------------------ stairs
-STEP_RADIUS = 0.045
-STEP_SEGMENTS = 2
-
-
 def build_stairs(pieces_by_object):
     """`pieces_by_object` maps an object name to (low, high, sharp sides)."""
     for object_name, pieces in pieces_by_object.items():
         obj = bpy.data.objects[object_name]
         bm = bmesh.new()
         for low, high, sharp in pieces:
-            tile_box(bm, low, high, STEP_RADIUS, STEP_SEGMENTS, sharp)
+            add_stone_piece(bm, low, high, sharp)
         bm.normal_update()
         delete_bottom_faces(bm)
         snap_extent(bm, 0, -0.5, 0.5)
@@ -413,8 +397,7 @@ def build_stairs(pieces_by_object):
 
 
 # Straight stairs rise along +x: a lower tread at 0.2 for x < 0 and an upper
-# tread at 0.4 for x > 0. Faces against the next tile or the upper step stay
-# flat-cut; the nosings that face down the stairs are rounded.
+# tread at 0.4 for x > 0. The lower tread sits flush against the riser.
 LOW = 0.2
 HIGH = TERRAIN_TOP
 STRAIGHT_LOWER = {
@@ -511,17 +494,24 @@ def flush_wedge(bm, top=TERRAIN_TOP, z_offset=0.0):
 def restyle_polished_block():
     obj = bpy.data.objects["Block_Polished_Stone"]
     bm = bmesh.new()
-    flush_box(bm)
+    low = (-0.5, -0.5, 0.0)
+    high = (0.5, 0.5, TERRAIN_TOP)
+    add_stone_piece(bm, low, high, sharp_tile_sides(low, high))
+    bm.normal_update()
     planar_uvs(bm)
-    write_mesh(obj, bm, smooth=False, weighted=False)
+    write_mesh(obj, bm)
 
 
 def restyle_polished_angle():
     obj = bpy.data.objects["Block_Polished_Stone_Angle"]
     bm = bmesh.new()
-    flush_wedge(bm)
+    low = (-0.5, -0.5, 0.0)
+    high = (0.5, 0.5, TERRAIN_TOP)
+    add_stone_piece(bm, low, high, sharp_tile_sides(low, high), ramp=True)
+    slope_stone(bm)
+    bm.normal_update()
     planar_uvs(bm)
-    write_mesh(obj, bm, smooth=False, weighted=False)
+    write_mesh(obj, bm)
 
 
 def restyle_sand(object_name, wedge):

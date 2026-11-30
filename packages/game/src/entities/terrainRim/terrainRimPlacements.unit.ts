@@ -10,7 +10,7 @@ import {
     terrainRimBodyForSurface,
     terrainRimToeLipScale,
 } from './terrainRimPlacements';
-import { terrainStairNosingWidth } from './terrainShapes';
+import { terrainStoneBevel } from './terrainShapes';
 
 const now = '2026-11-22T00:00:00.000Z';
 
@@ -620,7 +620,7 @@ describe('terrain rim placements', () => {
         );
     });
 
-    it('dips a stone lip where the slabs it edges meet', () => {
+    it('dips a stone lip where the slabs meet', () => {
         /** The deepest dips of each side's strip, as `t@d`. */
         const dipsBySide = (stacks: GardenStack[]) =>
             resolveTerrainRimPlacements(blocks, stacks)
@@ -634,12 +634,15 @@ describe('terrain rim placements', () => {
                     return `${placement.turn}:${at.join(',')}`;
                 })
                 .sort();
-        // Nine slabs: two grooves along every side, 0.016 apart, rounded
-        // 0.03 deep (`BlockStone.glb`).
-        const paving = ['0.242@0.03', '0.258@0.03', '0.742@0.03', '0.758@0.03'];
         assert.deepEqual(
             dipsBySide([stack(0, 0, 'Block_Stone')]),
-            [0, 1, 2, 3].map((side) => `${side}:${paving.join(',')}`),
+            [0, 1, 2, 3].map((side) => `${side}:0.5@0.045`),
+        );
+        assert.deepEqual(
+            dipsBySide([stack(0, 0, 'Block_Stone_Angle')]).filter((dips) =>
+                dips.includes('@'),
+            ),
+            ['0:0.5@0.045', '1:0.5@0.045', '3:0.5@0.045'],
         );
         // Each strip runs level from corner to corner around its dips.
         const paved = resolveTerrainRimPlacements(blocks, [
@@ -698,14 +701,14 @@ describe('terrain rim placements', () => {
         );
     });
 
-    it('covers the rounded nosing of a lower step in every rotation', () => {
+    it('covers exposed bevelled stone sides in every rotation', () => {
         for (let rotation = 0; rotation < 4; rotation++) {
-            // Local side and where its inset is mitred: only at the corner
-            // the two fronts of the corner stairs share.
             for (const [name, sides] of [
-                ['Block_Polished_Stone_Stairs', ['2:']],
-                ['Block_Stone_Stairs', ['2:']],
-                ['Block_Stone_Stairs_Corner', ['2:start', '3:end']],
+                ['Block_Stone', [0, 1, 2, 3]],
+                ['Block_Stone_Angle', [0, 1, 3]],
+                ['Block_Stone_Stairs', [0, 1, 2, 3]],
+                ['Block_Stone_Stairs_Corner', [0, 1, 2, 3]],
+                ['Block_Polished_Stone_Stairs', [0, 1, 2, 3]],
             ] as const) {
                 const placements = resolveTerrainRimPlacements(blocks, [
                     turned(0, 0, rotation, name),
@@ -715,40 +718,16 @@ describe('terrain rim placements', () => {
                     .flatMap((placement) => {
                         const { inset } = strip(placement);
                         if (!inset) return [];
-                        assert.equal(inset.width, terrainStairNosingWidth);
-                        const mitre = `${inset.mitreStart ? 'start' : ''}${inset.mitreEnd ? 'end' : ''}`;
-                        return [`${placement.turn}:${mitre}`];
-                    })
-                    .sort();
+                        assert.equal(inset.width, terrainStoneBevel);
+                        return [(placement.turn - rotation + 4) % 4];
+                    });
                 assert.deepEqual(
-                    insets,
-                    sides
-                        .map((entry) => {
-                            const [side, mitre] = entry.split(':');
-                            return `${(Number(side) + rotation) % 4}:${mitre}`;
-                        })
-                        .sort(),
+                    [...new Set(insets)].sort(),
+                    sides,
                     `${name} r${rotation}`,
                 );
             }
         }
-        // A row of stairs runs its insets on from tile to tile.
-        const row = resolveTerrainRimPlacements(blocks, [
-            stack(0, 0, 'Block_Stone_Stairs'),
-            stack(0, 1, 'Block_Stone_Stairs'),
-        ]).filter(
-            (placement) =>
-                placement.shape?.kind === 'strip' && strip(placement).inset,
-        );
-        assert.equal(row.length, 2);
-        for (const placement of row) {
-            assert.deepEqual(strip(placement).inset, {
-                width: terrainStairNosingWidth,
-                mitreStart: false,
-                mitreEnd: false,
-            });
-        }
-        // Ramps and corners have no nosing of their own.
         for (const name of ['Block_Grass_Angle', 'Block_Sand_Corner']) {
             assert.ok(
                 resolveTerrainRimPlacements(blocks, [stack(0, 0, name)]).every(
@@ -757,6 +736,34 @@ describe('terrain rim placements', () => {
                         placement.shape.inset === undefined,
                 ),
             );
+        }
+    });
+
+    it('runs a block joint through the lip at a pair of level stone blocks', () => {
+        for (const name of ['Block_Stone', 'Block_Polished_Stone']) {
+            const front = resolveTerrainRimPlacements(blocks, [
+                stack(0, 0, name),
+                stack(0, 1, name),
+            ]).filter(({ turn, kind }) => turn === 0 && kind === 'strip');
+            assert.equal(front.length, 2);
+            const [first, second] = front.map(strip);
+            assert.deepEqual(first.nodes.at(-1), {
+                t: 1,
+                y: 0,
+                k: 1,
+                d: 0.045,
+            });
+            assert.deepEqual(second.nodes[0], { t: 0, y: 0, k: 1, d: 0.045 });
+            assert.deepEqual(first.inset, {
+                width: terrainStoneBevel,
+                mitreStart: true,
+                mitreEnd: false,
+            });
+            assert.deepEqual(second.inset, {
+                width: terrainStoneBevel,
+                mitreStart: false,
+                mitreEnd: true,
+            });
         }
     });
 

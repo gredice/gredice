@@ -18,7 +18,6 @@ import {
     type TerrainColumnBlock,
     type TerrainRimBlockName,
     type TerrainRimSurface,
-    type TerrainSideGrooves,
     type TerrainSideProfile,
     terrainBlockSideHeights,
     terrainColumnCornerHeight,
@@ -28,9 +27,9 @@ import {
     terrainRimBlockShapes,
     terrainSideGradient,
     terrainSideGrooves,
-    terrainSideHasNosing,
+    terrainSideHasBevel,
     terrainSideProfile,
-    terrainStairNosingWidth,
+    terrainStoneBevel,
 } from './terrainShapes';
 
 export {
@@ -248,39 +247,27 @@ type LipScale = (height: number, neighbour: number) => number;
  * How far into a groove a slab's rounded edge has dropped, at shares of
  * its radius across it: a quarter circle, steepest at the groove's floor.
  */
-const grooveSamples = [0, 0.55, 0.85, 1].map((share) => ({
-    across: share,
-    drop: 1 - Math.sqrt(1 - share * share),
+const grooveSamples = [-1, -0.45, -0.15, 0, 0.15, 0.45, 1].map((offset) => ({
+    offset: offset * terrainStoneBevel,
+    depth: (1 - Math.sqrt(1 - (1 - Math.abs(offset)) ** 2)) * terrainStoneBevel,
 }));
 
 /**
- * The nodes a side's slab grooves add to a strip from `from` to `to`, in
- * order along the side: each groove the run holds whole dips the lip from
- * the slabs' level down its rounded edges to the groove's floor and up
- * again. Heights and lip sizes follow the side between its profile points.
+ * Dips the lip from the slabs' level into each joint. When the joint crosses
+ * the end of a strip, each adjoining strip supplies its half of the groove.
  */
 function grooveNodes(
-    grooves: TerrainSideGrooves | undefined,
+    grooves: readonly number[],
     from: number,
     to: number,
     node: (t: number, d: number) => TerrainRimStripNode,
 ): TerrainRimStripNode[] {
-    if (!grooves) return [];
-    const { floor, radius } = grooves;
-    const reach = floor + radius;
     const nodes: TerrainRimStripNode[] = [];
-    for (const centre of grooves.at) {
-        if (centre - reach < from - heightEpsilon) continue;
-        if (centre + reach > to + heightEpsilon) continue;
-        // Down the slab before the groove to the floor's near edge, then up
-        // from its far edge; with no floor, the two edges meet at the centre.
-        const into = grooveSamples.map(({ across, drop }) => ({
-            offset: reach - across * radius,
-            d: drop * radius,
-        }));
-        const outOf = into.slice(0, floor > 0 ? into.length : -1).reverse();
-        for (const { offset, d } of into) nodes.push(node(centre - offset, d));
-        for (const { offset, d } of outOf) nodes.push(node(centre + offset, d));
+    for (const centre of grooves) {
+        for (const { offset, depth } of grooveSamples) {
+            const t = centre + offset;
+            if (t >= from && t <= to) nodes.push(node(t, depth));
+        }
     }
     return nodes;
 }
@@ -308,7 +295,7 @@ function stripNodes(
     to: 0.5 | 1,
     top: number,
     lipScale: LipScale,
-    grooves?: TerrainSideGrooves,
+    grooves: readonly number[],
 ): TerrainRimStripNode[] {
     const edgeNodes = shapeStripNodes(
         heights,
@@ -433,12 +420,30 @@ export function resolveTerrainRimPlacements<TStack extends GardenStack>(
             const ownHeights = sideOffsets.map((_, side) =>
                 terrainBlockSideHeights(entry, side),
             );
-            const neighbourHeights = sideOffsets.map((offset, side) =>
-                terrainNeighbourSideHeights(
-                    columns.columnAt(x + offset.x, z + offset.z),
-                    side,
-                ),
+            const neighbours = sideOffsets.map((offset) =>
+                columns.columnAt(x + offset.x, z + offset.z),
             );
+            const neighbourHeights = neighbours.map((neighbour, side) =>
+                terrainNeighbourSideHeights(neighbour, side),
+            );
+            const bevel = (side: number) =>
+                terrainSideHasBevel(name, entry.rotation, side);
+            const joinsStoneAt = (side: number, end: 0 | 3) => {
+                const at = mod4(side);
+                const neighbour = neighbours[at]?.at(-1);
+                return (
+                    bevel(at) &&
+                    neighbour &&
+                    isTerrainRimBlockName(neighbour.block.name) &&
+                    terrainSideHasBevel(
+                        neighbour.block.name,
+                        neighbour.rotation,
+                        at + 2,
+                    ) &&
+                    Math.abs(ownHeights[at][end] - neighbourHeights[at][end]) <=
+                        heightEpsilon
+                );
+            };
             const exposed = ownHeights.map((own, side) =>
                 ([0, 1] as const).map((half) =>
                     isHalfExposed(
@@ -547,20 +552,23 @@ export function resolveTerrainRimPlacements<TStack extends GardenStack>(
                     side,
                 );
                 const tilt = round(tiltOut * entry.height);
-                const nosing = (at: number) =>
-                    terrainSideHasNosing(entry.shape, entry.rotation, at);
                 // Side `side` starts at corner `side + 1`, which it shares
                 // with side `side + 1`, and ends beside side `side - 1`.
-                const inset = nosing(side)
+                const inset = bevel(side)
                     ? {
-                          width: terrainStairNosingWidth,
-                          mitreStart: nosing(side + 1),
-                          mitreEnd: nosing(side - 1),
+                          width: terrainStoneBevel,
+                          mitreStart:
+                              corners[mod4(side + 1)] && bevel(side + 1),
+                          mitreEnd: corners[side] && bevel(side - 1),
                       }
                     : undefined;
                 // Only a lip shows the slabs' grooves; a block standing on
                 // this one covers them.
-                const grooves = terrainSideGrooves(name, entry.rotation, side);
+                const grooves = [
+                    ...terrainSideGrooves(name, entry.rotation, side),
+                ];
+                if (inset && joinsStoneAt(side + 1, 3)) grooves.unshift(0);
+                if (inset && joinsStoneAt(side - 1, 0)) grooves.push(1);
                 for (const [from, to] of ranges) {
                     const hasLip = isBareUnder(above, side, from, to);
                     const nodes = stripNodes(
@@ -570,7 +578,7 @@ export function resolveTerrainRimPlacements<TStack extends GardenStack>(
                         to,
                         top,
                         lipScale,
-                        hasLip ? grooves : undefined,
+                        hasLip ? grooves : [],
                     );
                     const startIndex = from === 0 ? 0 : 2;
                     const endIndex = to === 1 ? 3 : 1;
@@ -584,6 +592,7 @@ export function resolveTerrainRimPlacements<TStack extends GardenStack>(
                     const level =
                         from === 0 &&
                         to === 1 &&
+                        !(hasLip && inset) &&
                         tilt === 0 &&
                         nodes.every((node) => node.k === 1 && !node.d) &&
                         heights.every(

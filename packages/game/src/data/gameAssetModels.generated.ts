@@ -83,31 +83,31 @@ export const gameAssetModels = {
     },
     BlockSand: { url: '/assets/models/BlockSand.glb?v=1fe950f9107f' },
     BlockSandAngle: { url: '/assets/models/BlockSandAngle.glb?v=546936f51007' },
-    BlockStone: { url: '/assets/models/BlockStone.glb?v=dcdc3738463b' },
+    BlockStone: { url: '/assets/models/BlockStone.glb?v=2b2349c0ea9f' },
     BlockStoneAngle: {
-        url: '/assets/models/BlockStoneAngle.glb?v=76e53964d052',
+        url: '/assets/models/BlockStoneAngle.glb?v=67ee9b34f02c',
     },
     BlockGravel: { url: '/assets/models/BlockGravel.glb?v=aaaeabd86683' },
     BlockGravelAngle: {
         url: '/assets/models/BlockGravelAngle.glb?v=02b886f745dc',
     },
     BlockStoneStairs: {
-        url: '/assets/models/BlockStoneStairs.glb?v=57e561f54dec',
+        url: '/assets/models/BlockStoneStairs.glb?v=9fccbd26b914',
     },
     BlockStoneStairsCorner: {
-        url: '/assets/models/BlockStoneStairsCorner.glb?v=1536193b94bb',
+        url: '/assets/models/BlockStoneStairsCorner.glb?v=04313ff871f8',
     },
     BlockPolishedStone: {
-        url: '/assets/models/BlockPolishedStone.glb?v=22387e340861',
+        url: '/assets/models/BlockPolishedStone.glb?v=80696598b4d4',
     },
     BlockPolishedStoneAngle: {
-        url: '/assets/models/BlockPolishedStoneAngle.glb?v=e0f1a19ffee0',
+        url: '/assets/models/BlockPolishedStoneAngle.glb?v=d2e5f1abd0c7',
     },
     BlockPolishedStoneStairs: {
-        url: '/assets/models/BlockPolishedStoneStairs.glb?v=020f5e18a808',
+        url: '/assets/models/BlockPolishedStoneStairs.glb?v=6ce5fd2776d7',
     },
     BlockPolishedStoneStairsCorner: {
-        url: '/assets/models/BlockPolishedStoneStairsCorner.glb?v=67ee92a0fa03',
+        url: '/assets/models/BlockPolishedStoneStairsCorner.glb?v=a8f0caab336e',
     },
     BlockTerrainCorner: {
         url: '/assets/models/BlockTerrainCorner.glb?v=b500e076f1be',

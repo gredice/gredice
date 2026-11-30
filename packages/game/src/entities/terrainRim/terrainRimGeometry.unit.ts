@@ -620,6 +620,23 @@ describe('terrain rim geometry', () => {
             );
         });
 
+        it('joins a bevelled ramp in the plane of its top, including at the mitre', () => {
+            const lip = createTerrainRimStripGeometry(
+                { ...rise, tilt: 0.4, inset: stairFront.inset },
+                'lip',
+            );
+            const position = lip.getAttribute('position');
+            const width = 0.05;
+            const start = rise.nodes[0].y;
+            const along = rise.nodes.at(-1)?.y ?? 0;
+            const expected = new Vector3(
+                0.5 - width,
+                start + width * (along - start - 0.4),
+                -0.5 + width,
+            );
+            assert.ok(vector(position, 0).distanceTo(expected) < 1e-6);
+        });
+
         it("measures a slope lip's snow depth from its own top edge", () => {
             const prepared = createWeatherSurfaceGeometry(
                 sealTerrainRimWeatherSkirts(

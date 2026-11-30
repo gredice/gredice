@@ -3,10 +3,9 @@ import { BufferGeometry, Float32BufferAttribute } from 'three';
 /**
  * Rounded lip and soil body that wrap the exposed sides of flat terrain.
  *
- * Terrain blocks stay sharp cubes so neighbours meet without a seam. These
- * pieces sit just outside an exposed side and give the garden its rounded
- * edge. Local frame: tile centre at the origin, block top at y = 0, the edge
- * piece on the +x side, the corner piece on the +x/+z corner.
+ * These pieces sweep around exposed terrain sides to give the garden its
+ * rounded edge. Local frame: tile centre at the origin, block top at y = 0,
+ * the edge piece on the +x side, the corner piece on the +x/+z corner.
  */
 export const terrainRimDimensions = {
     /** How far the grass lip reaches past the tile edge. */
@@ -417,8 +416,7 @@ export type TerrainRimStripShape = {
     cutStart?: boolean;
     cutEnd?: boolean;
     /**
-     * How far the lip's top runs in over the block top, to cover a nosing
-     * the GLB rounds off itself (`terrainStairNosingWidth`). It is mitred at
+     * How far the lip's top runs in over the stone GLB's bevel. It is mitred at
      * a tile corner where the side meeting it runs in too, so the two do not
      * overlap; elsewhere it runs to the corner and meets the next tile's.
      */
@@ -756,8 +754,11 @@ export function createTerrainRimStripGeometry(
         );
         const [top] = section;
         if (inset <= 0 || !top) return section;
-        // The lip's top row runs on, flat, in over the nosing.
-        return [{ ...top, reach: -inset }, ...section];
+        // Continue the plane of the block top over the bevel.
+        return [
+            { ...top, reach: -inset, height: top.height - inset * shape.tilt },
+            ...section,
+        ];
     });
     const rows = sections[0]?.length ?? 0;
     const mesh: MeshArrays = {
@@ -767,6 +768,12 @@ export function createTerrainRimStripGeometry(
         indices: [],
         ...(part === 'lip' ? { snowLayers: [], snowTopDistances: [] } : {}),
     };
+    const firstNode = shape.nodes[0];
+    const lastNode = shape.nodes[shape.nodes.length - 1];
+    const slope =
+        firstNode && lastNode && firstNode.t !== lastNode.t
+            ? (lastNode.y - firstNode.y) / (lastNode.t - firstNode.t)
+            : 0;
     const positionAt = (column: number, row: number): Vector => {
         const point = sections[column][row];
         const t = shape.nodes[column]?.t ?? 0;
@@ -775,7 +782,11 @@ export function createTerrainRimStripGeometry(
             if (t === 0 && shape.inset?.mitreStart) mitre = inset;
             if (t === 1 && shape.inset?.mitreEnd) mitre = -inset;
         }
-        return [0.5 + point.reach, point.height, t - 0.5 + mitre];
+        return [
+            0.5 + point.reach,
+            point.height + mitre * slope,
+            t - 0.5 + mitre,
+        ];
     };
     sections.forEach((section, column) => {
         section.forEach((point, row) => {
@@ -821,17 +832,18 @@ export function createTerrainRimStripGeometry(
             mesh.snowLayers?.push(point.snowLayer ?? 1);
             // Measured from the lip's own top, which a groove dips.
             mesh.snowTopDistances?.push(
-                Math.max(
-                    0,
-                    (section[0]?.height ?? shape.nodes[column]?.y ?? 0) -
-                        point.height,
-                ),
+                row === 0
+                    ? 0
+                    : Math.max(
+                          0,
+                          (section[inset > 0 ? 1 : 0]?.height ??
+                              shape.nodes[column]?.y ??
+                              0) - point.height,
+                      ),
             );
         });
     });
     addGridIndices(mesh, 0, sections.length - 1, rows);
-    const firstNode = shape.nodes[0];
-    const lastNode = shape.nodes[shape.nodes.length - 1];
     if (shape.capStart && firstNode) {
         addStripCap(mesh, sections[0], firstNode.t - 0.5, -1);
     }
