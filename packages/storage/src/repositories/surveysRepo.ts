@@ -1161,7 +1161,7 @@ export async function createSurveyAssignments({
             contextKey: normalizeText(contextKey, 'contextKey'),
             status: 'pending' as const,
             context,
-            expiresAt: expiresAt ?? null,
+            expiresAt: isAdventGiftSurvey ? null : (expiresAt ?? null),
             createdAt: now,
             updatedAt: now,
         };
@@ -1278,6 +1278,10 @@ export async function createSurveySend({
     const preview = await previewSurveyAudience(normalizedAudience);
     const sendId = randomUUID();
     const now = new Date();
+    const effectiveScheduledAt = isAdventGiftSurvey ? null : scheduledAt;
+    const isScheduled = Boolean(
+        effectiveScheduledAt && effectiveScheduledAt > now,
+    );
 
     const [send] = await storage()
         .insert(surveySends)
@@ -1285,7 +1289,7 @@ export async function createSurveySend({
             id: sendId,
             surveyId: survey.id,
             versionId: version.id,
-            status: scheduledAt && scheduledAt > now ? 'scheduled' : 'sent',
+            status: isScheduled ? 'scheduled' : 'sent',
             name: normalizeText(name, 'send name'),
             audience: normalizedAudience,
             channelPolicy,
@@ -1294,8 +1298,8 @@ export async function createSurveySend({
             targetCount: preview.targetCount,
             createdByUserId: createdByUserId ?? null,
             createdFromAccountId: createdFromAccountId ?? null,
-            scheduledAt: scheduledAt ?? null,
-            sentAt: scheduledAt && scheduledAt > now ? null : now,
+            scheduledAt: effectiveScheduledAt ?? null,
+            sentAt: isScheduled ? null : now,
             createdAt: now,
             updatedAt: now,
         })

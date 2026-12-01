@@ -118,6 +118,8 @@ test('Advent survey sends only after closing to earned accounts and removes fulf
             versionId,
             contextKey: advent2026SurveyContextKey,
             channelPolicy: { email: false, inApp: true },
+            expiresAt: new Date(advent2026EndsAt - 1),
+            scheduledAt: new Date(advent2026EndsAt + 60_000),
             audience: {
                 type: 'explicit',
                 recipients: [{ accountId: otherAccountId }],
@@ -131,7 +133,10 @@ test('Advent survey sends only after closing to earned accounts and removes fulf
     const assigned = first.assignments[0]?.assignment;
     assert.ok(assigned);
     assert.equal(first.createdCount, 1);
+    assert.equal(first.send.status, 'sent');
+    assert.equal(first.send.scheduledAt, null);
     assert.equal(assigned.accountId, earnedAccountId);
+    assert.equal(assigned.expiresAt, null);
     const retry = await send();
     assert.equal(retry.createdCount, 0);
     assert.equal(retry.assignments[0]?.assignment.id, assigned.id);

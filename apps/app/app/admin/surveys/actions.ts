@@ -12,6 +12,7 @@ import {
     getAccountUsers,
     getAdventPhysicalGifts,
     getSurveyById,
+    getSurveyByKey,
     getSurveyVersion,
     getUser,
     previewSurveyAudience,
@@ -685,7 +686,14 @@ export async function sendSurveyAction(
         const surveyId = textField(formData, 'surveyId');
         const surveyKey = textField(formData, 'surveyKey') || undefined;
         const versionId = textField(formData, 'versionId') || undefined;
-        const survey = surveyId ? await getSurveyById(surveyId) : null;
+        const ownerSurveyId = versionId
+            ? (await getSurveyVersion(versionId))?.surveyId
+            : surveyId;
+        const survey = ownerSurveyId
+            ? await getSurveyById(ownerSurveyId)
+            : surveyKey
+              ? await getSurveyByKey(surveyKey)
+              : null;
         const isAdventGiftSurvey =
             survey?.key === advent2026SurveyKey ||
             surveyKey === advent2026SurveyKey ||
@@ -720,7 +728,7 @@ export async function sendSurveyAction(
             );
         }
         const send = await createSurveySend({
-            surveyId: surveyId || undefined,
+            surveyId: survey?.id || surveyId || undefined,
             surveyKey,
             versionId,
             name: textField(formData, 'name') || surveyTitle,
