@@ -320,6 +320,9 @@ style. It lives in `packages/game/src/modals/advent` (`WinterAdvent*`).
 - The scene and door artwork is cut from the game's block renders. After
   the tree or the gift boxes are re-rendered, run
   `pnpm --filter garden generate:advent-calendar-art`.
+  Block renders use a summer date, where the advent pine has no snow.
+  Render `PineAdvent` with a winter `BLOCK_SNAPSHOT_FREEZE_TIME` (from 21
+  December) so the calendar tree stays snowy.
 
 ## Accessibility and interaction
 

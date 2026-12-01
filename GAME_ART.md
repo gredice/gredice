@@ -814,6 +814,10 @@ first target's fat teardrops.
   70 degrees, so the branches stay whole against snowy ground). The crown
   returns in spring as the sparse stage and is fresh
   green from its first day.
+- **Advent pine**: in winter (from 21 December, or in a winter or holiday
+  garden) it keeps a fixed cover of 0.7 whatever the weather. In spring,
+  summer and autumn it follows the lying snow like every other overlay
+  (`entities/pineAdventSnow.ts`).
 
 ### Fog and mist
 

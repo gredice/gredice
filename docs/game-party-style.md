@@ -1016,7 +1016,7 @@ improvements below to follow-ups under #5933.
 - 6, oversized props: #5920.
 - 7 and 8, night grade, night water and day shadow hue: #5918.
 - 9, spring blossom: #5916.
-- 10, advent pine snow: #5917.
+- 10, advent pine snow: done in #5917.
 - Performance: verges and rim lips #5925, low-tier mulch #5926.
 
 1. How far to go: the full party style, or stop at "Renderer only" plus bevels
@@ -1057,9 +1057,12 @@ improvements below to follow-ups under #5933.
 9. Spring: spring canopies only lean 35% toward the spring green role, and
    there is no blossom pink anywhere in the game. Add blossom, which needs new
    geometry, or accept spring as fresh green only?
-10. Advent pine: it is snowed over in every season and weather, so it reads
+10. ~~Advent pine: it is snowed over in every season and weather, so it reads
     as a lilac-white cone on a summer lawn. Keep the permanent snow, or show it
-    only in winter weather?
+    only in winter weather?~~ Decided 2026-12-01 (#5917): it keeps its snow
+    cover in winter (the game's season, from 21 December, or a winter or
+    holiday garden). In spring, summer and autumn it follows the lying snow
+    like every other snow overlay, so it has no snow without snow weather.
 11. ~~Animal colours and budget: sheep wool shows almost pure white and the
     goat's cream is at saturation 0.08, against the neutral range of 0.10 to
     0.25. The horse is a dark chestnut at or under the 0.7 value floor and
