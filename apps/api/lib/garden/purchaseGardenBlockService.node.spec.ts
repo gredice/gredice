@@ -57,6 +57,7 @@ type TestState = {
     blocks: {
         id: string;
         name: string;
+        paidSunflowers?: number | null;
         rotation: number | null;
         variant: number | null;
     }[];
@@ -188,6 +189,7 @@ function makeHarness(options: HarnessOptions = {}) {
             requestedBlockName,
             variant,
             receivedTransaction,
+            paidSunflowers,
         ) => {
             assert.equal(receivedTransaction, transaction);
             const id = `placed-${nextBlockId.toString()}`;
@@ -195,6 +197,7 @@ function makeHarness(options: HarnessOptions = {}) {
             state.blocks.push({
                 id,
                 name: requestedBlockName,
+                paidSunflowers,
                 rotation: null,
                 variant,
             });
@@ -781,6 +784,23 @@ describe('purchaseGardenBlock', () => {
         assert.equal(state.receipts.size, 1);
     });
 
+    it('records the debited price on the purchased block and 0 in sandboxes', async () => {
+        const real = makeHarness({ directoryPrice: 64 });
+        const sandbox = makeHarness({ directoryPrice: 64, sandbox: true });
+
+        const realResult = await real.service(real.command());
+        const sandboxResult = await sandbox.service(sandbox.command());
+
+        assert.equal(realResult.ok && sandboxResult.ok, true);
+        assert.equal(real.state().blocks.at(-1)?.paidSunflowers, 64);
+        assert.deepEqual(
+            real.state().debits.map((debit) => debit.amount),
+            [64],
+        );
+        assert.equal(sandbox.state().blocks.at(-1)?.paidSunflowers, 0);
+        assert.deepEqual(sandbox.state().debits, []);
+    });
+
     it('keeps sandbox raised-bed purchases free while creating the isolated planting projection', async () => {
         const harness = makeHarness({
             availableNow: false,
@@ -811,6 +831,24 @@ describe('purchaseGardenBlock', () => {
             const result = await harness.service(harness.command());
 
             assert.equal(!result.ok && result.code, expectedCode);
+            const state = harness.state();
+            assert.equal(state.blocks.length, 1);
+            assert.equal(state.debits.length, 0);
+            assert.equal(state.receipts.size, 0);
+        }
+    });
+
+    it('refuses new purchases of the legacy corner stair alias even with a sale price', async () => {
+        for (const sandbox of [false, true]) {
+            const harness = makeHarness({
+                blockName: 'Block_Stone_Stairs_Half',
+                directoryPrice: 75,
+                sandbox,
+            });
+
+            const result = await harness.service(harness.command());
+
+            assert.equal(!result.ok && result.code, 'BLOCK_NOT_FOUND');
             const state = harness.state();
             assert.equal(state.blocks.length, 1);
             assert.equal(state.debits.length, 0);

@@ -1,13 +1,13 @@
 'use client';
 
 import { temporaryAccountLoginOpenChangedEvent } from '@gredice/game';
-import { Alert } from '@gredice/ui/Alert';
+import { GameCandyButton, gameCardClassName } from '@gredice/game/game-pieces';
 import { authCurrentUserQueryKeys } from '@gredice/ui/auth';
-import { Button } from '@gredice/ui/Button';
 import { Row } from '@gredice/ui/Row';
 import { Spinner } from '@gredice/ui/Spinner';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
+import { cx } from '@gredice/ui/utils';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import {
@@ -18,6 +18,7 @@ import {
     useState,
 } from 'react';
 import LoginModal from './LoginModal';
+import styles from './LoginModal.module.css';
 
 let temporaryAccountBootstrapPromise: Promise<void> | null = null;
 
@@ -152,50 +153,59 @@ export function TemporaryAccountBootstrap({
         <>
             {children}
             {showStatus && (
-                <div className="fixed inset-x-0 bottom-4 z-[55] flex justify-center px-4 pointer-events-none">
+                <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--game-safe-area-bottom,0px)+1rem)] z-[55] flex justify-center px-4">
                     {status === 'checking' || status === 'creating' ? (
                         <Row
-                            spacing={3}
-                            className="pointer-events-auto rounded-full border bg-background/90 px-4 py-2 shadow-lg backdrop-blur"
+                            spacing={2.5}
+                            className={cx(
+                                gameCardClassName,
+                                styles.statusPill,
+                                'pointer-events-auto',
+                            )}
                         >
                             <Spinner
                                 loading
-                                className="size-4"
+                                className="size-4 shrink-0"
                                 loadingLabel="Pripremamo tvoj vrt..."
                             />
-                            <Typography level="body2" semiBold>
+                            <Typography
+                                level="body2"
+                                className="font-extrabold"
+                            >
                                 Pripremamo tvoj vrt...
                             </Typography>
                         </Row>
                     ) : (
-                        <Alert
-                            color="warning"
-                            className="pointer-events-auto max-w-md shadow-lg"
+                        <div
+                            className={cx(
+                                gameCardClassName,
+                                'pointer-events-auto max-w-md px-4 pt-3 pb-3.5',
+                            )}
+                            role="alert"
                         >
                             <Stack spacing={3}>
-                                <Typography level="body2" semiBold>
+                                <Typography
+                                    level="body2"
+                                    className="font-extrabold"
+                                >
                                     Nismo uspjeli pripremiti privremeni vrt.
                                 </Typography>
                                 <Row spacing={2} className="flex-wrap">
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="solid"
+                                    <GameCandyButton
                                         onClick={handleRetry}
+                                        tone="grass"
                                     >
                                         Pokušaj ponovno
-                                    </Button>
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="plain"
+                                    </GameCandyButton>
+                                    <GameCandyButton
                                         onClick={() => setShowLogin(true)}
+                                        tone="cream"
                                     >
                                         Prijava
-                                    </Button>
+                                    </GameCandyButton>
                                 </Row>
                             </Stack>
-                        </Alert>
+                        </div>
                     )}
                 </div>
             )}

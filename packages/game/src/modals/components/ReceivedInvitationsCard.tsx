@@ -1,12 +1,11 @@
-import { Button } from '@gredice/ui/Button';
-import { Card, CardContent } from '@gredice/ui/Card';
 import { GameMailboxIcon } from '@gredice/ui/GameIcons';
-import { Row } from '@gredice/ui/Row';
 import { Spinner } from '@gredice/ui/Spinner';
-import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
 import { useAcceptInvitation } from '../../hooks/useInvitationMutations';
 import { usePendingInvitations } from '../../hooks/usePendingInvitations';
+import { GameCandyButton } from '../../shared-ui/game-pieces/GamePieces';
+import { GameSettingsCard } from '../../shared-ui/game-pieces/GameSettingsCard';
+import { GameSettingsRow } from '../../shared-ui/game-pieces/GameSettingsRow';
+import { gameSettingsLabelClassName } from '../../shared-ui/game-pieces/gameSettingsClassNames';
 
 export function ReceivedInvitationsCard() {
     const pendingInvitations = usePendingInvitations();
@@ -27,46 +26,29 @@ export function ReceivedInvitationsCard() {
     }
 
     return (
-        <Card>
-            <CardContent noHeader>
-                <Stack spacing={4}>
-                    <Typography
-                        level="body1"
-                        semiBold
-                        className="flex items-center gap-2"
+        <GameSettingsCard>
+            <span
+                className={`${gameSettingsLabelClassName} flex items-center gap-2`}
+            >
+                <GameMailboxIcon aria-hidden className="size-6 shrink-0" />
+                Pozivnice
+            </span>
+            {pendingInvitations.data.map((invitation) => (
+                <GameSettingsRow
+                    key={invitation.id}
+                    label={`${invitation.invitedBy.displayName} te poziva da se pridružiš računu`}
+                >
+                    <GameCandyButton
+                        aria-busy={acceptInvitation.isPending || undefined}
+                        disabled={acceptInvitation.isPending}
+                        onClick={() =>
+                            acceptInvitation.mutate(invitation.token)
+                        }
                     >
-                        <GameMailboxIcon
-                            aria-hidden
-                            className="size-6 shrink-0"
-                        />
-                        Pozivnice
-                    </Typography>
-                    {pendingInvitations.data.map((invitation) => (
-                        <Row
-                            key={invitation.id}
-                            spacing={4}
-                            className="items-center justify-between"
-                        >
-                            <Stack spacing={0}>
-                                <Typography level="body2">
-                                    {invitation.invitedBy.displayName} te poziva
-                                    da se pridružiš računu
-                                </Typography>
-                            </Stack>
-                            <Button
-                                variant="solid"
-                                size="sm"
-                                onClick={() =>
-                                    acceptInvitation.mutate(invitation.token)
-                                }
-                                loading={acceptInvitation.isPending}
-                            >
-                                Prihvati
-                            </Button>
-                        </Row>
-                    ))}
-                </Stack>
-            </CardContent>
-        </Card>
+                        Prihvati
+                    </GameCandyButton>
+                </GameSettingsRow>
+            ))}
+        </GameSettingsCard>
     );
 }

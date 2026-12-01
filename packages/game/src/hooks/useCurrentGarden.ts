@@ -12,7 +12,9 @@ import {
 import { useCallback, useMemo } from 'react';
 import { createAllAnimalDebugStacks } from '../entities/animals/allAnimalDebugStacks';
 import type { GardenPreviewImage } from '../gardenPreview';
+import { useIsLocalHudPreview } from '../localPreview';
 import {
+    type LocalSandboxGarden,
     loadLocalSandboxGarden,
     localSandboxGardenId,
 } from '../localSandboxGarden';
@@ -1072,6 +1074,8 @@ export function createMockGarden(
         isPublic: false,
         backgroundPalette: defaultGameBackgroundPaletteKey,
         homeCamera: null,
+        // Block_Ground stacks form a soil trail along one side of the lawn and
+        // across it, so the path and its grass banks show in the default garden.
         stacks: [
             {
                 position: createGardenPosition(
@@ -1177,7 +1181,7 @@ export function createMockGarden(
                 blocks: [
                     {
                         id: '7',
-                        name: 'Block_Grass',
+                        name: 'Block_Ground',
                         rotation: 0,
                     },
                 ],
@@ -1191,7 +1195,7 @@ export function createMockGarden(
                 blocks: [
                     {
                         id: '9',
-                        name: 'Block_Grass',
+                        name: 'Block_Ground',
                         rotation: 0,
                     },
                 ],
@@ -1205,7 +1209,7 @@ export function createMockGarden(
                 blocks: [
                     {
                         id: '10',
-                        name: 'Block_Grass',
+                        name: 'Block_Ground',
                         rotation: 0,
                     },
                 ],
@@ -1233,7 +1237,7 @@ export function createMockGarden(
                 blocks: [
                     {
                         id: '13',
-                        name: 'Block_Grass',
+                        name: 'Block_Ground',
                         rotation: 0,
                     },
                 ],
@@ -1261,7 +1265,7 @@ export function createMockGarden(
                 blocks: [
                     {
                         id: '15',
-                        name: 'Block_Grass',
+                        name: 'Block_Ground',
                         rotation: 0,
                     },
                 ],
@@ -1281,10 +1285,32 @@ function isHighTargetOperationVisualsProfile(profile: MockGardenProfile) {
     );
 }
 
+export function mergeMockGardenSandbox(
+    seed: CurrentGarden,
+    sandbox: LocalSandboxGarden,
+): CurrentGarden {
+    const raisedBedBlockIds = new Set(
+        sandbox.stacks.flatMap((stack) =>
+            stack.blocks.flatMap((block) =>
+                block.name === 'Raised_Bed' ? [block.id] : [],
+            ),
+        ),
+    );
+
+    return {
+        ...seed,
+        ...sandbox,
+        raisedBeds: seed.raisedBeds.filter((bed) =>
+            raisedBedBlockIds.has(String(bed.blockId)),
+        ),
+    };
+}
+
 export function useCurrentGarden(): UseQueryResult<useCurrentGardenResponse | null> {
     const authenticatedGardenQueriesEnabled = useGameState(
         (state) => state.authenticatedGardenQueriesEnabled,
     );
+    const isLocalHudPreview = useIsLocalHudPreview();
     const isMock = useGameState((state) => state.isMock);
     const localSandboxStorageKey = useGameState(
         (state) => state.localSandboxStorageKey,
@@ -1333,6 +1359,21 @@ export function useCurrentGarden(): UseQueryResult<useCurrentGardenResponse | nu
         ),
         queryFn: async () => {
             if (localSandboxStorageKey) {
+                if (isLocalHudPreview) {
+                    const seed = createMockGarden(
+                        winterMode,
+                        mockGardenProfile,
+                    );
+                    return mergeMockGardenSandbox(
+                        seed,
+                        loadLocalSandboxGarden(localSandboxStorageKey, {
+                            name: seed.name,
+                            backgroundPalette: seed.backgroundPalette,
+                            stacks: seed.stacks,
+                        }),
+                    );
+                }
+
                 return loadLocalSandboxGarden(localSandboxStorageKey, {
                     stacks: localSandboxInitialStacks ?? undefined,
                 });
@@ -1403,6 +1444,7 @@ export function useCurrentGarden(): UseQueryResult<useCurrentGardenResponse | nu
                                       rotation: block.rotation ?? 0,
                                       variant: block.variant,
                                       message: block.message,
+                                      paidSunflowers: block.paidSunflowers,
                                   };
                               })
                             : [],

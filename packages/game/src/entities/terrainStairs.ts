@@ -1,5 +1,13 @@
-export const legacyStoneCornerStairsBlockName = 'Block_Stone_Stairs_Half';
-export const stoneCornerStairsBlockName = 'Block_Stone_Stairs_Corner';
+import {
+    legacyStoneCornerStairsBlockName,
+    stoneCornerStairsBlockName,
+} from '@gredice/js/blocks';
+
+export {
+    legacyStoneCornerStairsBlockName,
+    resolveCurrentTerrainBlockName,
+    stoneCornerStairsBlockName,
+} from '@gredice/js/blocks';
 
 export const terrainStraightStairBlockNames = [
     'Block_Stone_Stairs',
@@ -29,10 +37,4 @@ export function isTerrainStairBlockName(blockName: string) {
         isTerrainStraightStairBlockName(blockName) ||
         isTerrainCornerStairBlockName(blockName)
     );
-}
-
-export function resolveCurrentTerrainBlockName(blockName: string) {
-    return blockName === legacyStoneCornerStairsBlockName
-        ? stoneCornerStairsBlockName
-        : blockName;
 }

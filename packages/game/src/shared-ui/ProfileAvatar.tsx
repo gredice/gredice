@@ -19,8 +19,11 @@ export function ProfileAvatar({
             achievementCount={currentUser.data?.achievementCount}
             displayName={currentUser.data?.displayName ?? ''}
             className={cx(
-                variant === 'transparentOnMobile' &&
-                    'select-none border-none bg-transparent md:bg-muted md:border',
+                // The muted fill is near black at night; a lit slate disc
+                // reads as an avatar token instead of a hole in the card.
+                variant === 'transparentOnMobile'
+                    ? 'select-none border-none bg-transparent md:bg-muted md:border dark:md:bg-accent'
+                    : 'dark:bg-accent',
                 className,
             )}
             size={size}

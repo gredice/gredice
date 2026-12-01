@@ -1,7 +1,8 @@
-import { Chip } from '@gredice/ui/Chip';
 import type { OperationImageProps } from '@gredice/ui/OperationImage';
 import { OperationImage } from '@gredice/ui/OperationImage';
 import { PlantOrSortImage, type PlantSortLike } from '@gredice/ui/plants';
+import { cx } from '@gredice/ui/utils';
+import { gameToneClassName } from '../shared-ui/game-pieces/GamePieces';
 import type {
     GardenOperationsDayBubble,
     GardenOperationsDayBubbleItem,
@@ -15,6 +16,21 @@ export type GardenOperationsBubbleItem = GardenOperationsDayBubbleItem & {
     operationData?: OperationImageProps['operation'];
     plantSortData?: PlantSortLike;
 };
+
+/**
+ * A small cream token with a thick rim: grass for plantings, cream for
+ * other operations. The grass one takes the tinted grass surface, which
+ * darkens at night.
+ */
+const bubbleClassName =
+    'inline-flex h-8 shrink-0 items-center gap-1 rounded-full border-2 border-b-[3px] px-1 text-xs font-extrabold tabular-nums leading-none';
+const bubbleToneClassNames = {
+    neutral: 'border-tertiary bg-background text-foreground',
+    planting: cx(
+        gameToneClassName,
+        'border-(--tone) border-b-(--tone-rim) bg-(--tone-surface) text-(--tone-surface-ink)',
+    ),
+} as const;
 
 function BubbleMedia({ bubble }: { bubble: GardenOperationsBubbleItem }) {
     if (bubble.plantSortData) {
@@ -49,27 +65,36 @@ export function GardenOperationsDayBubbles({
     return (
         <>
             {bubbles.map((bubble) => (
-                <Chip
+                <span
                     key={bubble.key}
-                    color={bubble.kind === 'planting' ? 'success' : 'neutral'}
-                    size="lg"
-                    variant="outlined"
+                    className={cx(
+                        bubbleClassName,
+                        'pr-2',
+                        bubbleToneClassNames[
+                            bubble.kind === 'planting' ? 'planting' : 'neutral'
+                        ],
+                    )}
+                    data-tone={bubble.kind === 'planting' ? 'grass' : undefined}
                     title={`${bubble.label} (${bubble.count})`}
-                    startDecorator={<BubbleMedia bubble={bubble} />}
                 >
+                    <span className="grid size-6 shrink-0 place-items-center overflow-hidden rounded-full bg-white shadow-[inset_0_-2px_0_rgb(42_27_15_/_0.12)] dark:bg-white/15 dark:shadow-[inset_0_-2px_0_rgb(0_0_0_/_0.25)]">
+                        <BubbleMedia bubble={bubble} />
+                    </span>
                     {bubble.count}
                     <span className="sr-only">{bubble.label}</span>
-                </Chip>
+                </span>
             ))}
             {overflowCount > 0 ? (
-                <Chip
-                    color="neutral"
-                    size="lg"
-                    variant="outlined"
+                <span
+                    className={cx(
+                        bubbleClassName,
+                        'px-2.5',
+                        bubbleToneClassNames.neutral,
+                    )}
                     title={`Još ${overflowCount} radnji`}
                 >
                     +{overflowCount}
-                </Chip>
+                </span>
             ) : null}
         </>
     );

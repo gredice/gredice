@@ -1070,8 +1070,10 @@ test('renders the shared HUD over a React-only 2D garden overview', async ({
     );
     const panBounds = await overviewScrollport.boundingBox();
     expect(panBounds).not.toBeNull();
+    // Above the bottom HUD, where Suncokret's greeting stacks over its
+    // medallion on phones once it pops in.
     const panStartX = (panBounds?.x ?? 0) + (panBounds?.width ?? 0) * 0.7;
-    const panStartY = (panBounds?.y ?? 0) + (panBounds?.height ?? 0) * 0.7;
+    const panStartY = (panBounds?.y ?? 0) + (panBounds?.height ?? 0) * 0.45;
     await page.mouse.move(panStartX, panStartY);
     await page.mouse.down();
     await page.mouse.move(panStartX - 100, panStartY, { steps: 5 });

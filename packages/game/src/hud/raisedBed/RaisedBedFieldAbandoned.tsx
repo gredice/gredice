@@ -6,6 +6,7 @@ import {
     RAISED_BED_ABANDONED_DUE_TO_INACTIVITY_MESSAGE,
     RAISED_BED_ABANDONED_MESSAGE,
 } from '../../raisedBedConstants';
+import { RaisedBedCard } from './RaisedBedCard';
 
 export function RaisedBedFieldAbandoned({
     reason,
@@ -20,16 +21,24 @@ export function RaisedBedFieldAbandoned({
     return (
         <div className="flex h-full flex-col items-center mt-4">
             <Stack spacing={2}>
-                <Typography level="h5" semiBold center className="text-white">
-                    {message}
-                </Typography>
-                <Typography
-                    level="body1"
-                    center
-                    className="text-balance text-white/80"
-                >
-                    {RAISED_BED_ABANDONED_ACTIONS_DISABLED_MESSAGE}
-                </Typography>
+                <RaisedBedCard className="px-4 py-3">
+                    <Stack spacing={1}>
+                        <Typography
+                            level="h5"
+                            center
+                            className="font-extrabold text-foreground"
+                        >
+                            {message}
+                        </Typography>
+                        <Typography
+                            level="body2"
+                            center
+                            className="text-balance text-foreground/80"
+                        >
+                            {RAISED_BED_ABANDONED_ACTIONS_DISABLED_MESSAGE}
+                        </Typography>
+                    </Stack>
+                </RaisedBedCard>
                 <div className="relative left-14 opacity-70 grayscale">
                     <BlockImage
                         blockName="Raised_Bed"

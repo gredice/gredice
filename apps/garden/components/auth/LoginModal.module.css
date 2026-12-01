@@ -1,0 +1,395 @@
+/*
+ * biome-ignore-all lint/correctness/noUnknownPseudoClass: `:global()` is CSS
+ * modules syntax. This app's biome.json sets `css.parser`, which turns off
+ * Biome's own detection of `.module.css` files; `css.parser.cssModules` there
+ * would make this line unnecessary.
+ */
+
+/*
+ * The sign-in card of the garden, in the party-game style: the game's
+ * start screen. It is a game modal (cream card with a chunky rim, a rimmed
+ * bottom sheet on phones) with a centred hero, a grass candy to play as a
+ * guest, and the sign-in providers and the email form as cream pieces.
+ * Pieces come from @gredice/game/game-pieces; these rules shape only what
+ * is specific to signing in. They are unlayered, like the game pieces, so
+ * they win over the Tailwind utilities of the UI primitives they restyle.
+ */
+
+/*
+ * The banner above the card (LoginBanner) publishes the height of the strip
+ * it takes at the top of the screen as `--login-banner-strip`. The card
+ * stays out of that strip: the phone sheet stops below it, and the desktop
+ * card is centred in the space under it.
+ */
+.belowBanner {
+    max-height: calc(100dvh - var(--login-banner-strip, 6.75rem));
+}
+
+@media (min-width: 768px) {
+    .belowBanner {
+        top: calc(50% + var(--login-banner-strip, 5.25rem) / 2);
+        max-height: calc(100dvh - 2rem - var(--login-banner-strip, 5.25rem));
+    }
+}
+
+/*
+ * The start of the game: on desktop the garden stays in view behind the
+ * card, under a light dusk instead of the cream wash of other modals.
+ * Phones already dim the scene that way.
+ */
+@media (min-width: 768px) {
+    .startBackdrop {
+        background-color: rgb(20 40 68 / 0.26);
+        backdrop-filter: blur(2px);
+    }
+
+    :global(.dark) .startBackdrop {
+        background-color: rgb(8 12 20 / 0.45);
+    }
+}
+
+/* Body text on the card: softer than the title, still above 4.5:1. */
+.soft {
+    color: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 76%,
+        hsl(var(--background))
+    );
+}
+
+.hero {
+    width: 11rem;
+    height: auto;
+    animation: login-hero-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) 60ms both;
+}
+
+@media (max-height: 600px) {
+    .hero {
+        width: 8rem;
+    }
+}
+
+@keyframes login-hero-pop {
+    from {
+        opacity: 0;
+        transform: translateY(6px) scale(0.86);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* "ili se prijavi": a small label between two card rules. */
+.dividerLabel {
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    line-height: 1rem;
+    text-transform: uppercase;
+}
+
+/*
+ * A way to sign in: a cream candy with the provider's logo in a fixed
+ * column on the left, so the three logos line up, and the label centred
+ * in the button.
+ */
+.provider {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1.75rem minmax(0, 1fr) 1.75rem;
+    align-items: center;
+    column-gap: 0.5rem;
+    padding-inline: 0.875rem;
+}
+
+.providerIcon {
+    display: grid;
+    width: 1.75rem;
+    height: 1.75rem;
+    place-items: center;
+}
+
+/* Brand logos keep their own colours and shape; only their size is set. */
+.providerIcon > svg {
+    width: 1.375rem;
+    height: 1.375rem;
+}
+
+/* Game artwork fills the column and stands on a soft shadow. */
+.providerIcon > .providerArt {
+    width: 1.75rem;
+    height: 1.75rem;
+    filter: drop-shadow(0 2px 1px rgb(42 27 15 / 0.25));
+    /* Decorative: no hover, so the artwork's own title never shows. */
+    pointer-events: none;
+}
+
+.providerLabel {
+    overflow: hidden;
+    text-align: center;
+    text-overflow: ellipsis;
+}
+
+/* "Zadnje korišteno": a sunflower sticker on the top right of the button. */
+.lastUsed {
+    position: absolute;
+    top: -0.6875rem;
+    right: 0.625rem;
+    padding: 0.0625rem 0.5rem;
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    white-space: nowrap;
+    pointer-events: none;
+    transform: rotate(2deg);
+}
+
+/* Login and registration: two chip tabs side by side. */
+.tabs {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+/* The chips colour themselves, so the sliding indicator is not drawn. */
+.tabs > :not([role="tab"]) {
+    display: none;
+}
+
+.tabs > [role="tab"] {
+    min-height: 2.75rem;
+    justify-content: center;
+    font-size: 0.875rem;
+}
+
+/*
+ * The email form. A field is a well sunk into the card with a game icon at
+ * its start; it lights up grass green while typing, like the chat message
+ * box. Text is 16 px so phones do not zoom into the field.
+ */
+.form label {
+    padding-left: 0.25rem;
+    font-size: 0.8125rem;
+    font-weight: 800;
+    line-height: 1.25rem;
+}
+
+.field {
+    --field-well: color-mix(in srgb, hsl(var(--tertiary)) 16%, #ffffff);
+
+    height: 3rem;
+    overflow: hidden;
+    border: 2px solid color-mix(in srgb, hsl(var(--tertiary)) 80%, transparent);
+    border-radius: 0.875rem;
+    background-color: var(--field-well);
+    box-shadow: inset 0 2px 4px rgb(42 27 15 / 0.08);
+    transition:
+        border-color 160ms ease-out,
+        box-shadow 160ms ease-out;
+}
+
+/* Night: the well is darker than the card, with a lit lower edge. */
+:global(.dark) .field {
+    --field-well: color-mix(
+        in srgb,
+        hsl(var(--tertiary)) 55%,
+        hsl(var(--background))
+    );
+
+    border-color: color-mix(in srgb, hsl(var(--foreground)) 18%, transparent);
+    box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.3);
+}
+
+.field:focus-within {
+    border-color: #7bd03a;
+    box-shadow:
+        inset 0 2px 4px rgb(42 27 15 / 0.08),
+        0 0 0 4px rgb(123 208 58 / 0.22);
+}
+
+:global(.dark) .field:focus-within {
+    border-color: #7bd03a;
+    box-shadow:
+        inset 0 2px 4px rgb(0 0 0 / 0.3),
+        0 0 0 4px rgb(123 208 58 / 0.22);
+}
+
+.field input {
+    height: 100%;
+    padding-inline: 0.625rem 0.875rem;
+    color: hsl(var(--foreground));
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+/* A saved login keeps the well's colour instead of the browser's fill. */
+.field input:-webkit-autofill,
+.field input:-webkit-autofill:hover,
+.field input:-webkit-autofill:focus {
+    box-shadow: 0 0 0 100rem var(--field-well) inset;
+    caret-color: hsl(var(--foreground));
+    -webkit-text-fill-color: hsl(var(--foreground));
+}
+
+.fieldIcon {
+    width: 1.5rem;
+    height: 1.5rem;
+    flex-shrink: 0;
+    margin-left: 0.625rem;
+    filter: drop-shadow(0 2px 1px rgb(42 27 15 / 0.25));
+    pointer-events: none;
+}
+
+/* A problem to fix: a ripe-red panel with a "!" token. */
+.notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.5625rem 0.75rem 0.625rem 0.625rem;
+    border: 2px solid color-mix(in srgb, var(--tone) 50%, transparent);
+    border-bottom-width: 4px;
+    border-radius: 0.875rem;
+    background-color: var(--tone-surface);
+    color: var(--tone-surface-ink);
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.25rem;
+}
+
+.noticeMark {
+    display: grid;
+    width: 1.25rem;
+    height: 1.25rem;
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: 9999px;
+    background-color: var(--tone-face);
+    color: var(--tone-ink);
+    font-size: 0.8125rem;
+    font-weight: 900;
+    line-height: 1;
+    box-shadow: 0 2px 0 var(--tone-rim);
+}
+
+/* "Zaboravljena zaporka?": a bold text link with a 44 px target. */
+.textLink {
+    display: inline-flex;
+    width: 100%;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.75rem;
+    color: hsl(var(--foreground));
+    font-size: 0.875rem;
+    font-weight: 800;
+    text-decoration: underline;
+    text-decoration-color: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 35%,
+        transparent
+    );
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+}
+
+.textLink:hover {
+    text-decoration-color: currentColor;
+}
+
+.textLink:focus-visible {
+    outline: 3px solid hsl(var(--primary));
+    outline-offset: -3px;
+}
+
+/* "Pripremamo tvoj vrt…": a cream pill at the bottom of the screen. */
+.statusPill {
+    padding: 0.4375rem 1rem 0.5rem 0.75rem;
+    border-width: 2px;
+    border-bottom-width: 4px;
+    border-radius: 9999px;
+}
+
+/*
+ * The banner above the card: a small cream game card that lifts on hover
+ * and sinks on press. It slides in once the card is up.
+ */
+.banner {
+    border-width: 2px;
+    border-bottom-width: 5px;
+    border-radius: 1.25rem;
+    transition:
+        transform 160ms ease-out,
+        border-bottom-width 120ms ease-out,
+        filter 160ms ease-out;
+    animation: login-banner-drop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) 120ms
+        both;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.banner:hover {
+    filter: brightness(1.02);
+    transform: translateY(-2px);
+}
+
+.banner:active {
+    transform: translateY(1px);
+}
+
+.banner:focus-visible {
+    outline: 3px solid hsl(var(--primary));
+    outline-offset: 3px;
+}
+
+/* "Posjeti gredice.com": the call to action, as a grass chip. */
+.bannerAction {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.1875rem 0.625rem 0.25rem;
+    border: 2px solid #4c9a1d;
+    border-bottom-width: 3px;
+    border-radius: 9999px;
+    background: linear-gradient(180deg, #a4dd77 0%, #7bd03a 55%);
+    color: #163b06;
+    font-size: 0.75rem;
+    font-weight: 800;
+    line-height: 1.125rem;
+    white-space: nowrap;
+    box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.45);
+}
+
+@keyframes login-banner-drop {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hero,
+    .banner {
+        animation: none;
+    }
+
+    .field,
+    .banner {
+        transition: none;
+    }
+
+    .banner:hover,
+    .banner:active {
+        transform: none;
+    }
+}

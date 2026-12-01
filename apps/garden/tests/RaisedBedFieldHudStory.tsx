@@ -6,13 +6,17 @@ import { type PropsWithChildren, useEffect, useMemo, useState } from 'react';
 import { GameAnalyticsProvider } from '../../../packages/game/src/analytics/GameAnalyticsContext';
 import { GameFlagsContext } from '../../../packages/game/src/GameFlagsContext';
 import { useCurrentGarden } from '../../../packages/game/src/hooks/useCurrentGarden';
-import { favoritesQueryKey } from '../../../packages/game/src/hooks/useFavorites';
+import {
+    favoritesQueryKey,
+    useSetFavorite,
+} from '../../../packages/game/src/hooks/useFavorites';
 import { gardenOperationsQueryKey } from '../../../packages/game/src/hooks/useGardenOperations';
 import { operationDefinitionsQueryKey } from '../../../packages/game/src/hooks/useOperations';
 import { queryKeys as raisedBedAiHistoryQueryKeys } from '../../../packages/game/src/hooks/useRaisedBedAiHistory';
 import { queryKeys as raisedBedDiaryQueryKeys } from '../../../packages/game/src/hooks/useRaisedBedDiaryEntries';
 import { queryKeys as raisedBedFieldDiaryQueryKeys } from '../../../packages/game/src/hooks/useRaisedBedFieldDiaryEntries';
 import { RaisedBedFieldHud } from '../../../packages/game/src/hud/RaisedBedFieldHud';
+import { FavoriteToggleButton } from '../../../packages/game/src/hud/raisedBed/FavoriteToggleButton';
 import { RaisedBedField } from '../../../packages/game/src/hud/raisedBed/RaisedBedField';
 import { RaisedBedFieldItem } from '../../../packages/game/src/hud/raisedBed/RaisedBedFieldItem';
 import { RaisedBedFieldSuggestions } from '../../../packages/game/src/hud/raisedBed/RaisedBedFieldSuggestions';
@@ -66,6 +70,7 @@ function buildGarden(scenario: RaisedBedScenario) {
 function createScenarioQueryClient(
     scenario: RaisedBedScenario,
     favorites: FavoriteItem[] = [],
+    authenticated = true,
 ) {
     const queryClient = new ReactQuery.QueryClient({
         defaultOptions: {
@@ -74,7 +79,10 @@ function createScenarioQueryClient(
     });
     const garden = buildGarden(scenario);
 
-    queryClient.setQueryData(['currentUser'], { id: 'test-user' });
+    queryClient.setQueryData(
+        ['currentUser'],
+        authenticated ? { id: 'test-user' } : null,
+    );
     queryClient.setQueryData(['gardens'], [{ id: TEST_GARDEN_ID }]);
     queryClient.setQueryData(
         ['gardens', 'current', 'summer', TEST_GARDEN_ID],
@@ -85,7 +93,9 @@ function createScenarioQueryClient(
         items: scenario.cartItems ?? [],
     });
     queryClient.setQueryData(['inventory'], { items: [] });
-    queryClient.setQueryData(favoritesQueryKey, favorites);
+    if (authenticated) {
+        queryClient.setQueryData(favoritesQueryKey, favorites);
+    }
     queryClient.setQueryData(['plants'], scenario.plants ?? allPlants);
     queryClient.setQueryData(['sorts'], scenario.sorts ?? allSorts);
     queryClient.setQueryData(['operations'], scenario.operations ?? []);
@@ -102,7 +112,7 @@ function createScenarioQueryClient(
         raisedBedOperationDiaryEntries,
     );
     queryClient.setQueryData(
-        raisedBedAiHistoryQueryKeys.byId(TEST_RAISED_BED_ID),
+        raisedBedAiHistoryQueryKeys.byId(TEST_GARDEN_ID, TEST_RAISED_BED_ID),
         [...raisedBedOperationDiaryEntries, ...operationDiaryEntries],
     );
     queryClient.setQueryData(
@@ -166,8 +176,11 @@ function createScenarioQueryClient(
     return queryClient;
 }
 
+type FavoriteTestMode = 'authenticated' | 'guest' | 'mock' | 'sandbox';
+
 type ProvidersProps = PropsWithChildren<{
     favorites?: FavoriteItem[];
+    favoriteTestMode?: FavoriteTestMode;
     scenario: RaisedBedScenario;
     searchParams?: string;
 }>;
@@ -176,21 +189,29 @@ export function RaisedBedHudTestProviders({
     children,
     scenario,
     favorites = [],
+    favoriteTestMode = 'authenticated',
     searchParams,
 }: ProvidersProps) {
     const queryClient = useMemo(
-        () => createScenarioQueryClient(scenario, favorites),
-        [favorites, scenario],
+        () =>
+            createScenarioQueryClient(
+                scenario,
+                favorites,
+                favoriteTestMode === 'authenticated',
+            ),
+        [favorites, scenario, favoriteTestMode],
     );
     const gameStore = useMemo(
         () =>
             createGameState({
                 appBaseUrl: 'http://localhost',
                 freezeTime: new Date('2026-05-13T12:00:00.000Z'),
-                isMock: false,
+                isMock: favoriteTestMode === 'mock',
+                localSandboxStorageKey:
+                    favoriteTestMode === 'sandbox' ? 'test-sandbox' : undefined,
                 winterMode: 'summer',
             }),
-        [],
+        [favoriteTestMode],
     );
 
     return (
@@ -221,6 +242,82 @@ export function RaisedBedHudTestProviders({
                 </GameStateContext.Provider>
             </ReactQuery.QueryClientProvider>
         </NuqsTestingAdapter>
+    );
+}
+
+export function OperationFavoriteTestStory({
+    favoriteTestMode,
+    entityIds = [171],
+    favorites,
+}: {
+    favoriteTestMode: FavoriteTestMode;
+    entityIds?: number[];
+    favorites?: FavoriteItem[];
+}) {
+    return (
+        <RaisedBedHudTestProviders
+            favoriteTestMode={favoriteTestMode}
+            favorites={favorites}
+            scenario={{ fields: [] }}
+        >
+            {entityIds.map((entityId) => (
+                <FavoriteToggleButton
+                    key={entityId}
+                    entityId={entityId}
+                    entityType="operation"
+                    label={`Radnja ${entityId}`}
+                />
+            ))}
+        </RaisedBedHudTestProviders>
+    );
+}
+
+export function RemountedOperationFavoriteTestStory() {
+    return (
+        <RaisedBedHudTestProviders scenario={{ fields: [] }}>
+            <RemountedOperationFavoriteTestContent />
+        </RaisedBedHudTestProviders>
+    );
+}
+
+function RemountedOperationFavoriteTestContent() {
+    const [open, setOpen] = useState(true);
+    const [duplicateError, setDuplicateError] = useState('');
+    const favorite = useSetFavorite('operation', 171);
+
+    return (
+        <>
+            {open && (
+                <div data-testid="dialog-favorite">
+                    <FavoriteToggleButton
+                        entityId={171}
+                        entityType="operation"
+                        label="Radnja 171"
+                    />
+                </div>
+            )}
+            <div data-testid="other-favorite">
+                <FavoriteToggleButton
+                    entityId={171}
+                    entityType="operation"
+                    label="Radnja 171"
+                />
+            </div>
+            <button type="button" onClick={() => setOpen(!open)}>
+                {open ? 'Close dialog' : 'Reopen dialog'}
+            </button>
+            <button
+                type="button"
+                onClick={() =>
+                    favorite.mutate(false, {
+                        onError: (error) => setDuplicateError(error.message),
+                    })
+                }
+            >
+                Attempt overlapping removal
+            </button>
+            <output>{duplicateError}</output>
+        </>
     );
 }
 

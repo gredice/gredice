@@ -1,14 +1,14 @@
-import { Button } from '@gredice/ui/Button';
-import { Card, CardContent } from '@gredice/ui/Card';
-import { Chip } from '@gredice/ui/Chip';
 import { GameSunflowerIcon } from '@gredice/ui/GameIcons';
 import { ExpandDown } from '@gredice/ui/icons';
 import { Row } from '@gredice/ui/Row';
+import { Spinner } from '@gredice/ui/Spinner';
 import { SunflowerPackageVisual } from '@gredice/ui/SunflowerVisuals';
 import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
+import type { ReactNode } from 'react';
 import type { SunflowerPackageData } from '../../hooks/useSunflowerPackages';
 import { formatSunflowers } from '../../utils/sunflowerPricing';
+import { GameCandyButton, gameChipClassName } from '../game-pieces/GamePieces';
 
 const euroFormatter = new Intl.NumberFormat('hr-HR', {
     currency: 'EUR',
@@ -17,6 +17,31 @@ const euroFormatter = new Intl.NumberFormat('hr-HR', {
 
 function packagePrice(pkg: SunflowerPackageData) {
     return euroFormatter.format(pkg.priceCents / 100);
+}
+
+/**
+ * The package total as a sunflower chip. The amount and the sunflower stay
+ * in one element so the total reads as "42.000 Suncokreti".
+ */
+function PackageTotalChip({
+    children,
+    className,
+}: {
+    children: ReactNode;
+    className?: string;
+}) {
+    return (
+        <span
+            className={cx(
+                gameChipClassName,
+                'inline-flex items-center gap-0.5 whitespace-nowrap py-px pr-0.5 pl-1.5',
+                className,
+            )}
+        >
+            {children}{' '}
+            <GameSunflowerIcon className="inline-block size-[1.3em] shrink-0" />
+        </span>
+    );
 }
 
 export function SunflowerPackageCard({
@@ -79,29 +104,34 @@ export function SunflowerPackageCard({
     );
 
     return (
-        <Card
+        <div
             key={pkg.code}
             data-sunflower-package={pkg.code}
             className={cx(
-                '@container/package relative min-w-0 border-tertiary/30 p-1',
+                // A cream game card: a 3 px rim, thicker along the bottom.
+                '@container/package relative min-w-0 rounded-[1.25rem] border-[3px] border-tertiary border-b-[6px] bg-background p-1 shadow-[0_6px_14px_rgb(42_27_15/0.12)]',
                 featured && 'col-span-3',
                 featured && 'border-primary/40 bg-primary/5',
                 isPopular &&
-                    'border-amber-300 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/40',
+                    'border-[#ffb300] border-b-[#c98500] bg-amber-50/70 dark:bg-amber-950/40',
             )}
         >
             {pkg.tag ? (
-                <Chip
+                <span
                     data-package-tag
-                    size="sm"
-                    variant="soft"
-                    color={isPopular ? 'warning' : 'neutral'}
-                    className="absolute left-1/2 top-0 z-10 min-h-5 w-max max-w-[calc(100%-0.5rem)] -translate-x-1/2 -translate-y-1/2 justify-center whitespace-normal break-words px-1 py-0 text-center text-[9px] leading-tight @[12rem]/package:min-h-6 @[12rem]/package:whitespace-nowrap @[12rem]/package:px-1.5 @[12rem]/package:py-0.5 @[12rem]/package:text-xs"
+                    className={cx(
+                        // `top` offsets the 3 px rim so the tag centres on the
+                        // card's outer top edge.
+                        'absolute left-1/2 top-[-3px] z-10 inline-flex min-h-5 w-max max-w-[calc(100%-0.5rem)] -translate-x-1/2 -translate-y-1/2 items-center justify-center whitespace-normal break-words rounded-full px-1.5 py-0 text-center font-extrabold text-[9px] leading-tight @[12rem]/package:min-h-6 @[12rem]/package:whitespace-nowrap @[12rem]/package:px-2 @[12rem]/package:py-0.5 @[12rem]/package:text-xs',
+                        isPopular
+                            ? gameChipClassName
+                            : 'border-2 border-tertiary bg-background text-foreground',
+                    )}
                 >
                     {pkg.tag}
-                </Chip>
+                </span>
             ) : null}
-            <CardContent noHeader className="h-full p-1.5 @[12rem]/package:p-2">
+            <div className="h-full p-1.5 @[12rem]/package:p-2">
                 <div className="flex h-full flex-col">
                     <SunflowerPackageVisual
                         packageCode={pkg.code}
@@ -111,8 +141,7 @@ export function SunflowerPackageCard({
                     <div className="min-w-0">
                         <Typography
                             level="body1"
-                            bold
-                            className="min-w-0 text-xs leading-tight @[12rem]/package:text-base"
+                            className="min-w-0 font-extrabold text-xs leading-tight @[12rem]/package:text-base"
                         >
                             {pkg.name}
                         </Typography>
@@ -130,7 +159,7 @@ export function SunflowerPackageCard({
                         <>
                             <div
                                 data-package-breakdown="desktop"
-                                className="mt-1 hidden rounded-lg border bg-muted/20 p-3 @[28rem]/package:block"
+                                className="mt-1 hidden rounded-2xl bg-tertiary/20 p-3 @[28rem]/package:block"
                             >
                                 <Typography
                                     level="body3"
@@ -150,13 +179,9 @@ export function SunflowerPackageCard({
                                     >
                                         Ukupno
                                     </Typography>
-                                    <Typography
-                                        level="h4"
-                                        className="whitespace-nowrap text-right tabular-nums"
-                                    >
-                                        {formatSunflowers(pkg.sunflowers)}{' '}
-                                        <GameSunflowerIcon className="inline-block size-[1.2em] align-[-0.2em]" />
-                                    </Typography>
+                                    <PackageTotalChip className="text-base">
+                                        {formatSunflowers(pkg.sunflowers)}
+                                    </PackageTotalChip>
                                 </div>
                             </div>
 
@@ -175,15 +200,10 @@ export function SunflowerPackageCard({
                                             Ukupno
                                         </Typography>
                                     </span>
-                                    <span className="flex shrink-0 items-center gap-1">
-                                        <Typography
-                                            level="body3"
-                                            bold
-                                            className="whitespace-nowrap text-[10px] tabular-nums @[12rem]/package:text-base"
-                                        >
-                                            {formatSunflowers(pkg.sunflowers)}{' '}
-                                            <GameSunflowerIcon className="inline-block size-[1.2em] align-[-0.2em]" />
-                                        </Typography>
+                                    <span className="flex min-w-0 max-w-full flex-wrap items-center gap-1 @[12rem]/package:shrink-0 @[12rem]/package:flex-nowrap">
+                                        <PackageTotalChip className="text-[10px] @[12rem]/package:text-sm">
+                                            {formatSunflowers(pkg.sunflowers)}
+                                        </PackageTotalChip>
                                         <ExpandDown className="size-3 text-foreground/75 transition-transform group-open:rotate-180 @[12rem]/package:size-4" />
                                     </span>
                                 </summary>
@@ -205,36 +225,39 @@ export function SunflowerPackageCard({
                             >
                                 Ukupno
                             </Typography>
-                            <Typography
-                                level="body3"
-                                bold
-                                className="whitespace-nowrap text-[10px] tabular-nums @[12rem]/package:text-base"
-                            >
-                                {formatSunflowers(pkg.sunflowers)}{' '}
-                                <GameSunflowerIcon className="inline-block size-[1.2em] align-[-0.2em]" />
-                            </Typography>
+                            <PackageTotalChip className="text-[10px] @[12rem]/package:text-sm">
+                                {formatSunflowers(pkg.sunflowers)}
+                            </PackageTotalChip>
                         </div>
                     )}
 
                     <div className="mt-auto pt-2 @[12rem]/package:pt-3">
-                        <Button
+                        <GameCandyButton
                             data-package-cta
                             size="sm"
                             fullWidth
-                            variant={isPopular ? 'solid' : 'soft'}
-                            className="px-1 tabular-nums @[12rem]/package:px-3"
-                            disabled={disabled}
-                            loading={loading}
+                            tone={isPopular ? 'grass' : 'cream'}
+                            className="px-1 text-xs tabular-nums @[12rem]/package:px-3 @[12rem]/package:text-sm"
+                            aria-busy={loading || undefined}
+                            disabled={disabled || loading}
+                            startDecorator={
+                                loading ? (
+                                    <Spinner
+                                        loadingLabel="Učitavanje"
+                                        className="shrink-0"
+                                    />
+                                ) : undefined
+                            }
                             onClick={onSelect}
                         >
                             <span className="sr-only">
                                 Odaberi {pkg.name} za{' '}
                             </span>
                             <span data-package-price>{packagePrice(pkg)}</span>
-                        </Button>
+                        </GameCandyButton>
                     </div>
                 </div>
-            </CardContent>
-        </Card>
+            </div>
+        </div>
     );
 }

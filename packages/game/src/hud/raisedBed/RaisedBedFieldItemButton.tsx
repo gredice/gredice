@@ -1,48 +1,181 @@
+import { GameSeedPacketIcon } from '@gredice/ui/GameIcons';
 import { Spinner } from '@gredice/ui/Spinner';
-import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
-import { ButtonGreen } from '../../shared-ui/ButtonGreen';
+import type { ButtonHTMLAttributes } from 'react';
+import {
+    type GameTone,
+    gameToneClassName,
+} from '../../shared-ui/game-pieces/GamePieces';
+import styles from './RaisedBedFieldTile.module.css';
+import { raisedBedFieldGrowthLabel } from './raisedBedFieldGrowth';
+
+/**
+ * How a field tile looks: `planted` is the grass candy tile, `ready` its
+ * sunflower variant for a plant ready to harvest, and `empty` the dashed
+ * cream outline on the soil.
+ */
+export type RaisedBedFieldTileAppearance = 'empty' | 'planted' | 'ready';
+
+const appearanceTones: Record<RaisedBedFieldTileAppearance, GameTone | null> = {
+    empty: null,
+    planted: 'grass',
+    ready: 'sunflower',
+};
+
+/** The plant artwork standing on a tile, at about two thirds of it. */
+export const raisedBedFieldArtClassName = styles.art;
+
+/** Plants sharing one field, side by side; set their grid columns inline. */
+export const raisedBedFieldSplitArtClassName = styles.splitArt;
+
+/** A grass candy tile for a field that is not a button. */
+export const raisedBedFieldTileClassName = cx(gameToneClassName, styles.tile);
+
+/**
+ * A round badge in a field's corner stack. Pass `data-tone` with its tone;
+ * see `raisedBedFieldCreamBadgeClassName` for one that stays cream.
+ */
+export const raisedBedFieldBadgeClassName = cx(
+    gameToneClassName,
+    styles.stackBadge,
+);
+
+/** A cream badge in a field's corner stack, cream on the soil in any theme. */
+export const raisedBedFieldCreamBadgeClassName = cx(
+    styles.stackBadge,
+    styles.stackBadgeCream,
+);
+
+/** Generated artwork (a game icon) inside a corner badge. */
+export const raisedBedFieldBadgeArtClassName = styles.badgeArt;
+
+/** A line icon inside a corner badge. */
+export const raisedBedFieldBadgeGlyphClassName = styles.badgeGlyph;
+
+/** An earlier plant's picture filling a corner badge. */
+export const raisedBedFieldBadgeAvatarClassName = styles.badgeAvatar;
+
+/** A good or bad neighbour mark; pass `data-tone` with its tone. */
+export const raisedBedFieldRelationBadgeClassName = cx(
+    gameToneClassName,
+    styles.relationBadge,
+);
+
+/** The heart or lightning inside a neighbour mark. */
+export const raisedBedFieldRelationArtClassName = styles.relationArt;
+
+export function RaisedBedFieldPositionLabel({
+    positionIndex,
+}: {
+    positionIndex: number;
+}) {
+    return (
+        <span
+            className={styles.positionLabel}
+            data-raised-bed-field-position-label
+        >
+            {positionIndex + 1}
+        </span>
+    );
+}
+
+/**
+ * The seed packet medallion and its label in the middle of an empty field.
+ * Decorative: the field button carries the name.
+ */
+export function RaisedBedFieldEmptyContent({
+    label = 'Posadi',
+}: {
+    label?: string | null;
+}) {
+    return (
+        <span aria-hidden className={styles.emptyContent}>
+            <span className={styles.emptyMedallion}>
+                <GameSeedPacketIcon className={styles.emptyArt} />
+            </span>
+            {label ? <span className={styles.emptyLabel}>{label}</span> : null}
+        </span>
+    );
+}
+
+/**
+ * The growth bar along the bottom edge of a growing field. Its text gives
+ * the percentage; a plant that died or waits for removal gets a full red
+ * bar named by `stoppedLabel` instead.
+ */
+export function RaisedBedFieldGrowthBar({
+    progress,
+    stoppedLabel,
+}: {
+    progress: number;
+    stoppedLabel?: string;
+}) {
+    const isStopped = Boolean(stoppedLabel);
+    const width = isStopped ? 100 : Math.min(100, Math.max(0, progress));
+
+    return (
+        <span
+            className={styles.growth}
+            data-field-growth-progress={isStopped ? 'stopped' : width}
+            data-growth-state={isStopped ? 'stopped' : 'growing'}
+        >
+            <span
+                aria-hidden
+                className={styles.growthFill}
+                style={{ width: `${width.toString()}%` }}
+            />
+            <span className="sr-only">
+                {stoppedLabel ?? raisedBedFieldGrowthLabel(width)}
+            </span>
+        </span>
+    );
+}
+
+/** The "Spremno" pill centred on the bottom edge of a field ready to harvest. */
+export function RaisedBedFieldReadyPill() {
+    return (
+        <span className={styles.readyPill} data-field-ready-pill>
+            Spremno
+        </span>
+    );
+}
 
 type RaisedBedFieldItemButtonProps = Omit<
-    React.ButtonHTMLAttributes<HTMLButtonElement>,
+    ButtonHTMLAttributes<HTMLButtonElement>,
     'color'
 > & {
+    appearance?: RaisedBedFieldTileAppearance;
     isLoading?: boolean;
     positionIndex: number;
 };
 
+/** A field of the raised bed close-up as a game tile. */
 export function RaisedBedFieldItemButton({
+    appearance = 'empty',
     isLoading,
     children,
     className,
     positionIndex,
+    type = 'button',
     ...rest
 }: RaisedBedFieldItemButtonProps) {
+    const tone = appearanceTones[appearance];
+
     return (
-        <ButtonGreen
-            className={cx(
-                'relative flex size-full items-center justify-center rounded-xs p-0 dark:ring-1 dark:ring-lime-100/10',
-                className,
-            )}
+        <button
+            className={cx(raisedBedFieldTileClassName, className)}
+            data-field-appearance={appearance}
+            data-tone={tone ?? undefined}
+            type={type}
             {...rest}
         >
-            <div
-                className="absolute left-0.5 top-0"
-                data-raised-bed-field-position-label
-            >
-                <Typography
-                    level="body3"
-                    className="text-lime-700 dark:text-lime-200"
-                >
-                    {positionIndex + 1}
-                </Typography>
-            </div>
+            <RaisedBedFieldPositionLabel positionIndex={positionIndex} />
             {isLoading && (
-                <div className="absolute right-1 top-1">
+                <span className="absolute right-1 top-1">
                     <Spinner loadingLabel={'Učitavanje...'} />
-                </div>
+                </span>
             )}
             {children}
-        </ButtonGreen>
+        </button>
     );
 }

@@ -1,4 +1,7 @@
 import { Redo, Undo } from '@gredice/ui/icons';
+import { cx } from '@gredice/ui/utils';
+import { gameToneClassName } from '../../shared-ui/game-pieces/GamePieces';
+import styles from './ControlsTooltip.module.css';
 import type { RotateDirection } from './types';
 
 export type RotateButtonProps = {
@@ -7,6 +10,10 @@ export type RotateButtonProps = {
     keyLabel?: string;
 };
 
+/**
+ * A rotate keycap with its key letter under it; the active one turns grass
+ * and sinks into its rim.
+ */
 export function RotateButton({
     direction,
     activeDirection,
@@ -15,20 +22,23 @@ export function RotateButton({
     const isClockwise = direction === 'cw';
     const isActive = direction === activeDirection;
     const Icon = isClockwise ? Redo : Undo;
+    const pressed = isActive ? 'true' : undefined;
 
     return (
-        <div className="flex flex-col items-center gap-0.5">
+        <div className="flex flex-col items-center gap-1">
             <div
-                className={`flex size-7 items-center justify-center rounded border transition-colors duration-100 ${
-                    isActive
-                        ? 'border-muted-foreground/50 bg-muted-foreground/15 text-muted-foreground/70'
-                        : 'border-muted-foreground/20 text-muted-foreground/35'
-                }`}
+                className={cx(gameToneClassName, styles.key, 'size-7')}
+                data-pressed={pressed}
+                data-tone={isActive ? 'grass' : 'cream'}
             >
-                <Icon className="size-3.5" aria-hidden="true" />
+                <Icon
+                    className="size-3.5"
+                    strokeWidth={2.75}
+                    aria-hidden="true"
+                />
             </div>
             {keyLabel && (
-                <span className="font-mono text-[8px] text-muted-foreground/45">
+                <span className={styles.keyLegend} data-pressed={pressed}>
                     {keyLabel}
                 </span>
             )}

@@ -155,8 +155,10 @@ const forecastDays = Array.from({ length: 7 }, (_, index) => ({
 
 function createWeatherHudQueryClient({
     alerts = [],
+    forecastOnly = false,
 }: {
     alerts?: WeatherHudAlert[];
+    forecastOnly?: boolean;
 } = {}) {
     const queryClient = new ReactQuery.QueryClient({
         defaultOptions: {
@@ -188,8 +190,10 @@ function createWeatherHudQueryClient({
         windDirection: 'N',
         windSpeed: 1,
     };
-    queryClient.setQueryData(['weather', 'now', 1], weatherNow);
-    queryClient.setQueryData(['weather', 'now', null], weatherNow);
+    // Without the weather now the queries hold null, so nothing is fetched.
+    const shownWeatherNow = forecastOnly ? null : weatherNow;
+    queryClient.setQueryData(['weather', 'now', 1], shownWeatherNow);
+    queryClient.setQueryData(['weather', 'now', null], shownWeatherNow);
     queryClient.setQueryData(['weather', 'forecast'], forecastDays);
 
     return queryClient;
@@ -197,13 +201,17 @@ function createWeatherHudQueryClient({
 
 function WeatherHudTestProviders({
     alerts,
+    chatEnabled,
     children,
+    forecastOnly,
 }: PropsWithChildren<{
     alerts?: WeatherHudAlert[];
+    chatEnabled: boolean;
+    forecastOnly?: boolean;
 }>) {
     const queryClient = useMemo(
-        () => createWeatherHudQueryClient({ alerts }),
-        [alerts],
+        () => createWeatherHudQueryClient({ alerts, forecastOnly }),
+        [alerts, forecastOnly],
     );
     const gameStore = useMemo(
         () =>
@@ -221,7 +229,10 @@ function WeatherHudTestProviders({
             <NuqsTestingAdapter>
                 <GameStateContext.Provider value={gameStore}>
                     <GameFlagsContext.Provider value={{}}>
-                        <SuncokretChatProvider gardenId={currentGarden.id}>
+                        <SuncokretChatProvider
+                            enabled={chatEnabled}
+                            gardenId={currentGarden.id}
+                        >
                             {children}
                         </SuncokretChatProvider>
                     </GameFlagsContext.Provider>
@@ -232,13 +243,20 @@ function WeatherHudTestProviders({
 }
 
 export function WeatherHudStory({
+    chatEnabled = true,
+    forecastOnly = false,
     withAlerts = false,
 }: {
+    chatEnabled?: boolean;
+    /** Leaves out the weather now, as when only the forecast loads. */
+    forecastOnly?: boolean;
     withAlerts?: boolean;
 } = {}) {
     return (
         <WeatherHudTestProviders
             alerts={withAlerts ? groupedWeatherAlerts : undefined}
+            chatEnabled={chatEnabled}
+            forecastOnly={forecastOnly}
         >
             <div className="relative h-screen w-screen overflow-hidden">
                 <div className="absolute right-2 top-2">

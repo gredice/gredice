@@ -1,11 +1,26 @@
 'use client';
+import { croatianPlural } from '@gredice/js/i18n';
+import { Close } from '@gredice/ui/icons';
+import { cx } from '@gredice/ui/utils';
 import dynamic from 'next/dynamic';
-import { type ReactNode, useMemo } from 'react';
-import { useCurrentGarden } from '../hooks/useCurrentGarden';
+import {
+    type ReactNode,
+    useEffect,
+    useMemo,
+    useState,
+    useSyncExternalStore,
+} from 'react';
+import {
+    type CurrentGarden,
+    useCurrentGarden,
+} from '../hooks/useCurrentGarden';
+import { useAllSorts } from '../hooks/usePlantSorts';
+import { gameCardClassName } from '../shared-ui/game-pieces/GamePieces';
 import { useGameState } from '../useGameState';
 import { useOverviewSectionParam } from '../useUrlState';
 import { findRaisedBedByBlockId } from '../utils/raisedBedBlocks';
-import { HudCard } from './components/HudCard';
+import { isRaisedBedFieldOccupied } from '../utils/raisedBedFields';
+import styles from './SuncokretChat.module.css';
 import { SuncokretChatPanel } from './SuncokretChatPanel';
 import { SuncokretChatPositioner } from './SuncokretChatPositioner';
 import { useSuncokretChat } from './SuncokretChatProvider';
@@ -21,12 +36,198 @@ const SuncokretPhotoAnalysisChat = dynamic(() =>
     ),
 );
 
+type SuncokretGreeting = {
+    /** Identifies the situation, so a dismissed greeting stays dismissed. */
+    key: string;
+    text: string;
+    /** The phone bubble, kept short so it stays clear of the item tray. */
+    shortText: string;
+};
+
+const defaultGreeting: SuncokretGreeting = {
+    key: 'default',
+    text: 'Bok! Trebaš li pomoć u vrtu?',
+    shortText: 'Bok! Trebaš pomoć?',
+};
+
+function readyToHarvestSortIds(garden: CurrentGarden | null | undefined) {
+    return (garden?.raisedBeds ?? [])
+        .filter((raisedBed) => raisedBed.status === 'active')
+        .flatMap((raisedBed) =>
+            raisedBed.fields.flatMap((field) =>
+                isRaisedBedFieldOccupied(field) &&
+                field.plantStatus === 'ready' &&
+                typeof field.plantSortId === 'number'
+                    ? [field.plantSortId]
+                    : [],
+            ),
+        );
+}
+
+function suncokretGreeting({
+    readyCount,
+    readyPlantName,
+}: {
+    readyCount: number;
+    readyPlantName?: string;
+}): SuncokretGreeting {
+    if (readyCount <= 0) {
+        return defaultGreeting;
+    }
+
+    const harvest = readyPlantName
+        ? `${readyPlantName} čeka berbu`
+        : `${readyCount} ${croatianPlural(readyCount, {
+              one: 'biljka',
+              few: 'biljke',
+              many: 'biljaka',
+          })} ${croatianPlural(readyCount, {
+              one: 'čeka',
+              few: 'čekaju',
+              many: 'čeka',
+          })} berbu`;
+
+    return {
+        key: `harvest-${readyCount}`,
+        text: `Bok! ${harvest}. Trebaš li pomoć?`,
+        shortText: `${harvest}!`,
+    };
+}
+
+/** Greets with what the garden already shows, like plants ready to harvest. */
+function useSuncokretGreeting(garden: CurrentGarden | null | undefined) {
+    const readySortIds = readyToHarvestSortIds(garden);
+    const readyCount = readySortIds.length;
+    const singleSortId =
+        readyCount > 0 && readySortIds.every((id) => id === readySortIds[0])
+            ? readySortIds[0]
+            : null;
+    // The garden scene already loads every sort, so this reads the cache.
+    const { data: sorts } = useAllSorts(singleSortId !== null);
+    const readyPlantName =
+        singleSortId === null
+            ? undefined
+            : sorts?.find((sort) => sort.id === singleSortId)?.information.name;
+
+    return suncokretGreeting({ readyCount, readyPlantName });
+}
+
+// The greeting is dismissed for the browser session: by its close button or
+// by opening the chat. Storage can be unavailable, so memory backs it up.
+const dismissedGreetingStorageKey = 'gredice-suncokret-greeting-dismissed';
+const dismissedGreetingListeners = new Set<() => void>();
+let dismissedGreetingInMemory: string | null = null;
+
+function subscribeToDismissedGreeting(listener: () => void) {
+    dismissedGreetingListeners.add(listener);
+    return () => {
+        dismissedGreetingListeners.delete(listener);
+    };
+}
+
+function dismissedGreetingSnapshot() {
+    try {
+        return (
+            window.sessionStorage.getItem(dismissedGreetingStorageKey) ??
+            dismissedGreetingInMemory
+        );
+    } catch {
+        return dismissedGreetingInMemory;
+    }
+}
+
+function dismissGreeting(key: string) {
+    if (dismissedGreetingSnapshot() === key) {
+        return;
+    }
+
+    dismissedGreetingInMemory = key;
+    try {
+        window.sessionStorage.setItem(dismissedGreetingStorageKey, key);
+    } catch {
+        // Memory keeps it dismissed until the page reloads.
+    }
+    for (const listener of dismissedGreetingListeners) {
+        listener();
+    }
+}
+
+function subscribeToNothing() {
+    return () => {};
+}
+
+/**
+ * Lifts the closed chat above the item tray while they would overlap, as on
+ * phones, so neither the medallion nor the greeting covers the tray.
+ */
+function useItemTrayClearance(triggerArea: HTMLElement | null) {
+    const [clearance, setClearance] = useState(0);
+
+    useEffect(() => {
+        const bottomItems = document.querySelector(
+            '[data-game-hud-bottom-items]',
+        );
+        if (!triggerArea || !(bottomItems instanceof HTMLElement)) {
+            setClearance(0);
+            return;
+        }
+
+        const measure = () => {
+            const tray = bottomItems.firstElementChild ?? bottomItems;
+            const trayBox = tray.getBoundingClientRect();
+            const triggerBox = triggerArea.getBoundingClientRect();
+            const overlaps =
+                trayBox.width > 0 &&
+                trayBox.left < triggerBox.right &&
+                trayBox.right > triggerBox.left;
+            // Both sit on the bottom edge; layout height ignores the tray's
+            // entrance transform.
+            setClearance(overlaps ? bottomItems.offsetHeight : 0);
+        };
+
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(bottomItems);
+        observer.observe(triggerArea);
+        if (bottomItems.firstElementChild) {
+            observer.observe(bottomItems.firstElementChild);
+        }
+        window.addEventListener('resize', measure);
+        return () => {
+            observer.disconnect();
+            window.removeEventListener('resize', measure);
+        };
+    }, [triggerArea]);
+
+    return clearance;
+}
+
 export function SuncokretChatHud() {
     const chat = useSuncokretChat();
     const { data: currentGarden } = useCurrentGarden();
     const [settingsSection] = useOverviewSectionParam();
     const view = useGameState((state) => state.view);
     const closeupBlock = useGameState((state) => state.closeupBlock);
+    const [medallion, setMedallion] = useState<HTMLButtonElement | null>(null);
+    const [triggerArea, setTriggerArea] = useState<HTMLDivElement | null>(null);
+    const greeting = useSuncokretGreeting(currentGarden);
+    const hydrated = useSyncExternalStore(
+        subscribeToNothing,
+        () => true,
+        () => false,
+    );
+    const dismissedGreeting = useSyncExternalStore(
+        subscribeToDismissedGreeting,
+        dismissedGreetingSnapshot,
+        () => null,
+    );
+    const trayClearance = useItemTrayClearance(triggerArea);
+    const chatOpen = chat?.open ?? false;
+    useEffect(() => {
+        if (chatOpen) {
+            dismissGreeting(greeting.key);
+        }
+    }, [chatOpen, greeting.key]);
     const raisedBed = closeupBlock
         ? findRaisedBedByBlockId(currentGarden, closeupBlock.id)
         : null;
@@ -56,6 +257,8 @@ export function SuncokretChatHud() {
     };
     const isCloseup = view === 'closeup';
     if (!chat) return null;
+    const showGreeting =
+        hydrated && !chat.open && dismissedGreeting !== greeting.key;
     const renderPanel = (panel: ReactNode) =>
         chat.open ? (
             <SuncokretChatPositioner
@@ -69,18 +272,74 @@ export function SuncokretChatHud() {
     return (
         <>
             {!isCloseup && (
-                <HudCard
-                    open
-                    position="floating"
-                    className="static border-amber-400 bg-amber-100 p-0 dark:border-amber-700 dark:bg-amber-950"
+                <div
+                    ref={setTriggerArea}
+                    className={styles.hudTrigger}
                     data-suncokret-hud-trigger
+                    style={
+                        trayClearance
+                            ? { marginBottom: trayClearance }
+                            : undefined
+                    }
                 >
+                    {showGreeting && (
+                        <div
+                            className={styles.greeting}
+                            data-suncokret-greeting={greeting.key}
+                        >
+                            <button
+                                type="button"
+                                aria-haspopup="dialog"
+                                className={cx(
+                                    gameCardClassName,
+                                    styles.greetingBubble,
+                                )}
+                                onClick={(event) => {
+                                    // The panel anchors to the medallion,
+                                    // which stays once the bubble is gone.
+                                    chat.toggleDefaultChat(
+                                        medallion ?? event.currentTarget,
+                                    );
+                                }}
+                            >
+                                <span className={styles.greetingName}>
+                                    Suncokret
+                                    <span className="sr-only">: </span>
+                                </span>
+                                <span className={styles.greetingText}>
+                                    <span className="md:hidden">
+                                        {greeting.shortText}
+                                    </span>
+                                    <span className="max-md:hidden">
+                                        {greeting.text}
+                                    </span>
+                                </span>
+                                <span
+                                    aria-hidden="true"
+                                    className={styles.greetingTail}
+                                />
+                            </button>
+                            <button
+                                type="button"
+                                aria-label="Sakrij poruku Suncokreta"
+                                title="Sakrij poruku"
+                                className={styles.greetingDismiss}
+                                onClick={() => {
+                                    dismissGreeting(greeting.key);
+                                    medallion?.focus();
+                                }}
+                            >
+                                <Close aria-hidden="true" />
+                            </button>
+                        </div>
+                    )}
                     <SuncokretChatTrigger
+                        ref={setMedallion}
                         action="toggle-default"
                         title="Suncokret AI"
                         variant="hud"
                     />
-                </HudCard>
+                </div>
             )}
             <SuncokretChatPanel
                 key={defaultGardenId}

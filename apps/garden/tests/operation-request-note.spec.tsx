@@ -15,12 +15,15 @@ for (const theme of ['light', 'dark']) {
             );
         }, theme);
 
+        // The calendar board and the note field are wells set into the
+        // card, so neither may blend into it or into the other.
         const surfaces = await page.evaluate(() => {
             const dialog = document.querySelector('[role="dialog"]');
-            const card = dialog?.querySelector('.bg-card');
             const calendar = dialog?.querySelector('[data-event-calendar]');
-            const note = dialog?.querySelector('textarea[name="requestNote"]');
-            if (!dialog || !card || !calendar || !note) {
+            const note = dialog?.querySelector(
+                'textarea[name="requestNote"]',
+            )?.parentElement;
+            if (!dialog || !calendar || !note) {
                 throw new Error('Schedule form surfaces are missing');
             }
 
@@ -28,15 +31,14 @@ for (const theme of ['light', 'dark']) {
                 getComputedStyle(element).backgroundColor;
             return {
                 dialog: background(dialog),
-                card: background(card),
                 calendar: background(calendar),
                 note: background(note),
             };
         });
 
-        expect(surfaces.calendar).toBe(surfaces.card);
+        expect(surfaces.calendar).not.toBe(surfaces.dialog);
         expect(surfaces.note).not.toBe(surfaces.dialog);
-        expect(surfaces.note).not.toBe(surfaces.card);
+        expect(surfaces.note).not.toBe(surfaces.calendar);
     });
 }
 

@@ -88,8 +88,12 @@ test('raised-bed onboarding uses a near full-screen desktop modal', async ({
 
     const actionsBox = await actions.boundingBox();
     const progressBox = await progress.boundingBox();
-    const guideBox = await page
-        .getByRole('link', { name: /Detaljan vodič/ })
+    // The guide is the modal's help medallion, just left of the close one.
+    const guide = dialog.getByRole('link', { name: /Detaljan vodič/ });
+    await expect(guide).toHaveAttribute('target', '_blank');
+    const guideBox = await guide.boundingBox();
+    const closeBox = await dialog
+        .getByRole('button', { name: 'Zatvori' })
         .boundingBox();
     const dialogCenter = (dialogBox?.x ?? 0) + (dialogBox?.width ?? 0) / 2;
     const actionsCenter = (actionsBox?.x ?? 0) + (actionsBox?.width ?? 0) / 2;
@@ -98,7 +102,13 @@ test('raised-bed onboarding uses a near full-screen desktop modal', async ({
 
     expect(Math.abs(actionsCenter - dialogCenter)).toBeLessThan(8);
     expect(Math.abs(progressCenter - dialogCenter)).toBeLessThan(8);
-    expect((guideBox?.y ?? 0) - (progressBox?.y ?? 0)).toBeGreaterThan(0);
+    expect(guideBox?.y ?? 0).toBeLessThan(progressBox?.y ?? 0);
+    expect(Math.abs((guideBox?.y ?? 0) - (closeBox?.y ?? 0))).toBeLessThan(1);
+    expect(
+        Math.abs(
+            (closeBox?.x ?? 0) - ((guideBox?.x ?? 0) + (guideBox?.width ?? 0)),
+        ),
+    ).toBeLessThan(1);
     expect(
         (dialogBox?.y ?? 0) +
             (dialogBox?.height ?? 0) -
@@ -162,8 +172,10 @@ test('raised-bed onboarding trigger matches HUD sizing with a green border-only 
     await expect(trigger).toBeVisible();
     await expect(trigger).toContainText('Prva gredica');
 
+    // The 40 px trigger in the HUD game card: 2 px padding, a 3 px rim
+    // and a 6 px bottom rim.
     const hudBox = await hud.boundingBox();
-    expect(Math.round(hudBox?.height ?? 0)).toBe(48);
+    expect(Math.round(hudBox?.height ?? 0)).toBe(53);
 
     const styles = await hud.evaluate((node) => {
         const button = node.querySelector<HTMLButtonElement>(

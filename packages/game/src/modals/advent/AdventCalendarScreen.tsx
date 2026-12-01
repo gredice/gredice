@@ -70,7 +70,7 @@ export function AdventCalendarScreen({
                 <Stack spacing={0}>
                     <Typography
                         level="h4"
-                        className={`font-bold ${adventTitleFont.className}`}
+                        className={`font-extrabold ${adventTitleFont.className}`}
                     >
                         Adventski kalendar
                     </Typography>
@@ -122,7 +122,7 @@ export function AdventCalendarScreen({
             </Typography>
 
             {/* Calendar grid */}
-            <div className="bg-[#C1977C] p-3 border-4 border-[#E6CAB5] relative">
+            <div className="relative rounded-[1.125rem] border-4 border-b-8 border-[#E6CAB5] bg-[#C1977C] p-3 shadow-[0_6px_14px_rgb(42_27_15_/_0.16)]">
                 <div className="grid grid-cols-5 gap-0 grid-rows-[repeat(5,1fr)] h-full aspect-[0.625] w-full">
                     {calendarLayout.map((dayNum) => {
                         const dayData = dayMap.get(dayNum);

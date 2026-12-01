@@ -62,8 +62,8 @@ export function GardenOperationsDayGroup({
                 aria-expanded={isExpanded}
                 onClick={() => onToggle(dayKey)}
                 className={cx(
-                    'flex w-full min-w-0 items-start gap-3 rounded-xl px-2 py-2 text-left transition-colors hover:bg-muted/50',
-                    isExpanded && 'bg-muted/30',
+                    'flex w-full min-w-0 items-start gap-3 rounded-2xl border-2 border-transparent px-2 py-2 text-left transition-colors hover:bg-tertiary/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#4c9a1d]',
+                    isExpanded && 'border-tertiary/60 bg-tertiary/15',
                 )}
             >
                 <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
@@ -73,8 +73,7 @@ export function GardenOperationsDayGroup({
                     >
                         <Typography
                             level="body2"
-                            semiBold
-                            className="min-w-0 truncate first-letter:uppercase"
+                            className="min-w-0 truncate font-extrabold first-letter:uppercase"
                         >
                             {gardenOperationsDayLabel(dayKey)}
                         </Typography>

@@ -222,24 +222,35 @@ test('direct public route and real Link transition fence private reads while pre
             'same-document',
         );
     });
-    await page.getByRole('link', { name: 'Otvori vrt', exact: true }).click();
+    const [signedOutClaims] = await Promise.all([
+        page.waitForResponse('**/api/gredice/api/auth/current-claims'),
+        page.getByRole('link', { name: 'Otvori vrt', exact: true }).click(),
+    ]);
     await expect(page).toHaveURL(/\/$/);
-    await expect
-        .poll(() =>
-            privateRequests.some((url) => url.includes('/auth/current-claims')),
-        )
-        .toBe(true);
-    await page
-        .getByRole('button', { name: 'Nastavi kao gost', exact: true })
-        .click();
-    await expect.poll(() => temporaryAccountCreated).toBe(true);
-    await expect(
-        page.getByRole('dialog', { name: 'Prijava', exact: true }),
-    ).toHaveCount(0);
-    // Let the guest bootstrap settle first. Its closing router.refresh()
-    // would otherwise queue behind the Link navigation and hold its commit.
-    // The loading text also clears on failure, so require the ready state.
-    await expect(page.getByText('Pripremamo tvoj vrt...')).toHaveCount(0);
+    expect(signedOutClaims.status()).toBe(401);
+    const guestBootstrapUi = page
+        .getByRole('dialog', { name: 'Prijava', exact: true })
+        .or(page.getByText('Pripremamo tvoj vrt...', { exact: true }));
+    // Measure both UI checks from the account response. The private garden
+    // list can finish later while the scene starts.
+    const [guestGardens] = await Promise.all([
+        page.waitForResponse('**/api/gredice/api/gardens'),
+        page
+            .waitForResponse('**/api/gredice/api/auth/temporary')
+            .then((response) => {
+                expect(response.request().method()).toBe('POST');
+                expect(response.status()).toBe(201);
+                return expect(guestBootstrapUi).toHaveCount(0, {
+                    timeout: 5_000,
+                });
+            }),
+        page
+            .getByRole('button', { name: 'Nastavi kao gost', exact: true })
+            .click(),
+    ]);
+    expect(temporaryAccountCreated).toBe(true);
+    expect(guestGardens.request().method()).toBe('GET');
+    expect(guestGardens.ok()).toBe(true);
     await expect(
         page.getByText('Nismo uspjeli pripremiti privremeni vrt.'),
     ).toHaveCount(0);

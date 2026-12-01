@@ -3,17 +3,9 @@ import { isRaisedBedAbandoned } from '@gredice/js/raisedBeds';
 import { firstRaisedBedTutorialTasks } from '@gredice/js/raisedBedTutorial';
 import { Alert } from '@gredice/ui/Alert';
 import { Button } from '@gredice/ui/Button';
-import { Chip } from '@gredice/ui/Chip';
 import { GameSeedlingIcon as Sprout } from '@gredice/ui/GameIcons';
 import { IconButton } from '@gredice/ui/IconButton';
-import {
-    Check,
-    ExternalLink,
-    Info,
-    Left,
-    Navigate,
-    ShoppingCart,
-} from '@gredice/ui/icons';
+import { Check, Info, Left, Navigate, ShoppingCart } from '@gredice/ui/icons';
 import { PlantOrSortImage } from '@gredice/ui/plants';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
@@ -41,6 +33,13 @@ import {
 } from '../hooks/useShoppingCartTransientHub';
 import { KnownPages } from '../knownPages';
 import { GameModal } from '../shared-ui/game-modal';
+import {
+    GameMedallion,
+    GameMedallionButton,
+    gameCandyClassName,
+    gameCardClassName,
+    gameTagClassName,
+} from '../shared-ui/game-pieces/GamePieces';
 import { useGameState } from '../useGameState';
 import { useSetRaisedBedCloseupParam } from '../useRaisedBedCloseup';
 import { isRaisedBedFieldOccupied } from '../utils/raisedBedFields';
@@ -241,12 +240,8 @@ function StepProgress({ step }: { step: RaisedBedOnboardingStep }) {
             {onboardingSteps.map((item, index) => {
                 return (
                     <span
-                        className={cx(
-                            'h-1 flex-1 rounded-full transition-colors',
-                            index <= currentIndex
-                                ? 'bg-green-600'
-                                : 'bg-green-100 dark:bg-green-950',
-                        )}
+                        className={styles.progressSegment}
+                        data-done={index <= currentIndex ? 'true' : undefined}
                         key={item.id}
                     />
                 );
@@ -293,7 +288,8 @@ function LayoutSuggestionCard({
     return (
         <div
             className={cx(
-                'grid w-full gap-4 rounded-lg border border-green-200 bg-white p-4 text-left shadow-lg md:grid-cols-[minmax(0,1fr)_16rem] md:items-center dark:border-green-800/60 dark:bg-slate-950/45 dark:text-slate-100 dark:shadow-black/30',
+                gameCardClassName,
+                'grid w-full gap-4 p-4 text-left md:grid-cols-[minmax(0,1fr)_16rem] md:items-center',
                 styles.layoutSuggestionCard,
             )}
             data-card-motion={motion}
@@ -309,7 +305,7 @@ function LayoutSuggestionCard({
                     spacing={3}
                 >
                     <Stack spacing={1} className="min-w-0">
-                        <Typography className="text-lg leading-tight" semiBold>
+                        <Typography className="text-lg font-extrabold leading-tight">
                             {layout.title}
                         </Typography>
                         <Typography level="body3" secondary>
@@ -344,21 +340,16 @@ function LayoutSuggestionCard({
                 </Row>
                 <div className="flex flex-wrap gap-1.5">
                     {layout.highlights.map((highlight) => (
-                        <Chip key={highlight} size="sm" variant="soft">
+                        <span className={gameTagClassName} key={highlight}>
                             {highlight}
-                        </Chip>
+                        </span>
                     ))}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                     {cropCounts(layout).map((item) => (
-                        <Chip
-                            key={item.label}
-                            color="success"
-                            size="sm"
-                            variant="soft"
-                        >
+                        <span className={styles.cropTag} key={item.label}>
                             {item.label} x{item.count.toString()}
-                        </Chip>
+                        </span>
                     ))}
                 </div>
             </Stack>
@@ -1008,22 +999,24 @@ export function RaisedBedOnboardingModal({
             data-raised-bed-onboarding-actions="true"
         >
             {previousStep ? (
-                <IconButton
-                    className="justify-self-start text-muted-foreground hover:text-foreground"
+                <GameMedallionButton
+                    className="justify-self-start"
                     disabled={isApplying}
+                    icon={<Left className="size-5 stroke-[2.5]" />}
+                    label="Natrag"
                     onClick={() => goToStep(previousStep)}
-                    title="Natrag"
-                    variant="plain"
-                >
-                    <Left className="size-5" />
-                </IconButton>
+                />
             ) : (
                 <span aria-hidden="true" />
             )}
             <div className="justify-self-center">
                 {step === 'goal' ? (
                     <Button
-                        className="min-w-36 bg-green-700 px-6 font-semibold text-white hover:bg-green-800"
+                        className={gameCandyClassName(
+                            'min-w-36 min-h-12 px-6 text-base',
+                        )}
+                        data-tone="grass"
+                        variant="plain"
                         endDecorator={<Navigate className="size-5" />}
                         onClick={() => goToStep('care')}
                         size="lg"
@@ -1033,7 +1026,11 @@ export function RaisedBedOnboardingModal({
                 ) : null}
                 {step === 'care' ? (
                     <Button
-                        className="min-w-44 bg-green-700 px-6 font-semibold text-white hover:bg-green-800"
+                        className={gameCandyClassName(
+                            'min-w-44 min-h-12 px-6 text-base',
+                        )}
+                        data-tone="grass"
+                        variant="plain"
                         endDecorator={<Navigate className="size-5" />}
                         onClick={() => goToStep('layouts')}
                         size="lg"
@@ -1043,7 +1040,11 @@ export function RaisedBedOnboardingModal({
                 ) : null}
                 {step === 'layouts' ? (
                     <Button
-                        className="min-w-36 bg-green-700 px-6 font-semibold text-white hover:bg-green-800"
+                        className={gameCandyClassName(
+                            'min-w-36 min-h-12 px-6 text-base',
+                        )}
+                        data-tone="grass"
+                        variant="plain"
                         disabled={!selectedLayout}
                         endDecorator={<Navigate className="size-5" />}
                         onClick={() => goToStep('tasks')}
@@ -1054,7 +1055,11 @@ export function RaisedBedOnboardingModal({
                 ) : null}
                 {step === 'tasks' ? (
                     <Button
-                        className="min-w-52 bg-green-700 px-6 font-semibold text-white hover:bg-green-800"
+                        className={gameCandyClassName(
+                            'min-w-52 min-h-12 px-6 text-base',
+                        )}
+                        data-tone="grass"
+                        variant="plain"
                         disabled={!selectedLayout}
                         loading={isApplying}
                         onClick={applyLayout}
@@ -1107,10 +1112,18 @@ export function RaisedBedOnboardingModal({
                 ) : undefined
             }
             disableMobile
+            help={{
+                href: KnownPages.GrediceFirstRaisedBedGuide,
+                label: 'Detaljan vodič',
+                onClick: () =>
+                    track('game_raised_bed_onboarding_guide_opened', {
+                        ...onboardingAnalyticsProperties(),
+                    }),
+            }}
             overlayClassName="bg-black/45 backdrop-blur-md"
-            className="!inset-0 !h-dvh !max-h-dvh !w-screen !max-w-none !translate-x-0 !translate-y-0 !overflow-hidden !rounded-none !border-0 !p-0 [&>button:last-child]:!top-[calc(var(--game-safe-area-top,0px)+0.25rem)] [&>button:last-child]:!right-[calc(var(--game-safe-area-right,0px)+0.25rem)] md:!inset-auto md:!left-1/2 md:!top-1/2 md:!h-[calc(100dvh-var(--game-safe-area-top,0px)-var(--game-safe-area-bottom,0px)-2rem)] md:!w-[calc(100vw-var(--game-safe-area-left,0px)-var(--game-safe-area-right,0px)-1.5rem)] md:!max-w-none md:!-translate-x-1/2 md:!-translate-y-1/2 md:!rounded-lg md:!border md:!border-green-200 md:!border-b-4 md:!border-b-green-500"
+            className="!inset-0 !h-dvh !max-h-dvh !w-screen !max-w-none !translate-x-0 !translate-y-0 !overflow-hidden !rounded-none !border-0 !p-0 md:!inset-auto md:!left-1/2 md:!top-1/2 md:!h-[calc(100dvh-var(--game-safe-area-top,0px)-var(--game-safe-area-bottom,0px)-2rem)] md:!w-[calc(100vw-var(--game-safe-area-left,0px)-var(--game-safe-area-right,0px)-1.5rem)] md:!max-w-none md:!-translate-x-1/2 md:!-translate-y-1/2 md:!rounded-[1.625rem] md:!border-[3px] md:!border-b-[6px] md:!border-tertiary"
         >
-            <div className="flex h-full min-h-0 flex-col bg-gradient-to-br from-green-50 via-background to-white dark:from-green-950/30 dark:via-background dark:to-background">
+            <div className="flex h-full min-h-0 flex-col bg-background bg-[radial-gradient(ellipse_at_50%_0%,rgb(229_247_210_/_0.85)_0,transparent_60%)] dark:bg-[radial-gradient(ellipse_at_50%_0%,rgb(22_59_6_/_0.4)_0,transparent_60%)]">
                 <div className="flex min-h-0 flex-1 overflow-y-auto [padding-top:calc(var(--game-safe-area-top,0px)+2rem)] [padding-right:calc(var(--game-safe-area-right,0px)+1rem)] [padding-bottom:calc(var(--game-safe-area-bottom,0px)+2rem)] [padding-left:calc(var(--game-safe-area-left,0px)+1rem)] md:[padding-right:calc(var(--game-safe-area-right,0px)+2rem)] md:[padding-left:calc(var(--game-safe-area-left,0px)+2rem)]">
                     <Stack
                         spacing={6}
@@ -1128,11 +1141,19 @@ export function RaisedBedOnboardingModal({
                         >
                             {step === 'goal' ? (
                                 <Stack spacing={2} className="items-center">
-                                    <span className="inline-flex items-center gap-2 rounded-full bg-green-700 px-4 py-2 text-base font-semibold text-white shadow-sm md:text-lg">
-                                        <Sprout className="size-5" />
+                                    <span
+                                        className={cx(
+                                            styles.firstBedTag,
+                                            'text-base md:text-lg',
+                                        )}
+                                    >
+                                        <Sprout className="size-6" />
                                         Prva gredica
                                     </span>
-                                    <Typography level="h2" className="text-2xl">
+                                    <Typography
+                                        level="h2"
+                                        className="text-2xl font-extrabold"
+                                    >
                                         Tvoja nova personalizirana gredica
                                     </Typography>
                                     <Typography level="body2" secondary>
@@ -1148,10 +1169,7 @@ export function RaisedBedOnboardingModal({
                                     spacing={2}
                                     className="w-full items-center"
                                 >
-                                    <Typography
-                                        className="text-lg md:text-xl"
-                                        semiBold
-                                    >
+                                    <Typography className="text-lg font-extrabold md:text-xl">
                                         Što želiš najčešće jesti?
                                     </Typography>
                                     <div className="grid w-full max-w-2xl gap-2">
@@ -1159,9 +1177,10 @@ export function RaisedBedOnboardingModal({
                                             (option) => (
                                                 <button
                                                     className={cx(
-                                                        'rounded-lg border bg-card p-3 text-left transition-colors hover:bg-green-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2 dark:hover:bg-green-950/30',
+                                                        styles.option,
+                                                        'p-3 text-left',
                                                         goal === option.value &&
-                                                            'border-green-500 bg-green-50/80 ring-1 ring-green-500 dark:bg-green-950/40',
+                                                            styles.optionSelected,
                                                     )}
                                                     key={option.value}
                                                     onClick={() => {
@@ -1186,9 +1205,7 @@ export function RaisedBedOnboardingModal({
                                                         spacing={2}
                                                     >
                                                         <Stack spacing={1}>
-                                                            <Typography
-                                                                semiBold
-                                                            >
+                                                            <Typography className="font-extrabold">
                                                                 {option.label}
                                                             </Typography>
                                                             <Typography
@@ -1202,7 +1219,12 @@ export function RaisedBedOnboardingModal({
                                                         </Stack>
                                                         {goal ===
                                                         option.value ? (
-                                                            <Check className="size-5 shrink-0 text-green-700" />
+                                                            <GameMedallion
+                                                                size="xs"
+                                                                tone="grass"
+                                                            >
+                                                                <Check className="size-4 stroke-[3]" />
+                                                            </GameMedallion>
                                                         ) : null}
                                                     </Row>
                                                 </button>
@@ -1217,10 +1239,7 @@ export function RaisedBedOnboardingModal({
                                     spacing={2}
                                     className="w-full items-center"
                                 >
-                                    <Typography
-                                        className="text-lg md:text-xl"
-                                        semiBold
-                                    >
+                                    <Typography className="text-lg font-extrabold md:text-xl">
                                         Kakav ritam želiš?
                                     </Typography>
                                     <div className="grid w-full max-w-2xl gap-2">
@@ -1228,9 +1247,10 @@ export function RaisedBedOnboardingModal({
                                             (option) => (
                                                 <button
                                                     className={cx(
-                                                        'rounded-lg border bg-card p-3 text-left transition-colors hover:bg-green-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2 dark:hover:bg-green-950/30',
+                                                        styles.option,
+                                                        'p-3 text-left',
                                                         care === option.value &&
-                                                            'border-green-500 bg-green-50/80 ring-1 ring-green-500 dark:bg-green-950/40',
+                                                            styles.optionSelected,
                                                     )}
                                                     key={option.value}
                                                     onClick={() => {
@@ -1254,14 +1274,17 @@ export function RaisedBedOnboardingModal({
                                                             justifyContent="space-between"
                                                             spacing={2}
                                                         >
-                                                            <Typography
-                                                                semiBold
-                                                            >
+                                                            <Typography className="font-extrabold">
                                                                 {option.label}
                                                             </Typography>
                                                             {care ===
                                                             option.value ? (
-                                                                <Check className="size-5 shrink-0 text-green-700" />
+                                                                <GameMedallion
+                                                                    size="xs"
+                                                                    tone="grass"
+                                                                >
+                                                                    <Check className="size-4 stroke-[3]" />
+                                                                </GameMedallion>
                                                             ) : null}
                                                         </Row>
                                                         <Typography
@@ -1284,10 +1307,7 @@ export function RaisedBedOnboardingModal({
                                     className="w-full items-center"
                                 >
                                     <Stack spacing={1} className="items-center">
-                                        <Typography
-                                            className="text-lg md:text-xl"
-                                            semiBold
-                                        >
+                                        <Typography className="text-lg font-extrabold md:text-xl">
                                             Odaberi raspored
                                         </Typography>
                                         <Typography level="body2" secondary>
@@ -1324,10 +1344,7 @@ export function RaisedBedOnboardingModal({
                                     className="w-full items-center"
                                 >
                                     <Stack spacing={1} className="items-center">
-                                        <Typography
-                                            className="text-lg md:text-xl"
-                                            semiBold
-                                        >
+                                        <Typography className="text-lg font-extrabold md:text-xl">
                                             Tvoji zadaci
                                         </Typography>
                                         <Typography level="body2" secondary>
@@ -1358,11 +1375,11 @@ export function RaisedBedOnboardingModal({
                                                                     : undefined
                                                             }
                                                             className={cx(
-                                                                'grid grid-cols-[2rem_minmax(0,1fr)] gap-3 rounded-lg border p-3 transition-colors',
+                                                                styles.task,
+                                                                'grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-3 p-3',
                                                                 taskState ===
-                                                                    'current'
-                                                                    ? 'border-green-500 bg-green-50/90 shadow-sm ring-1 ring-green-400/70 dark:border-green-700 dark:bg-green-950/40 dark:ring-green-800'
-                                                                    : 'border-green-100 bg-white/85 dark:border-green-900/60 dark:bg-background/80',
+                                                                    'current' &&
+                                                                    styles.taskCurrent,
                                                             )}
                                                             data-raised-bed-onboarding-task-id={
                                                                 task.id
@@ -1373,21 +1390,17 @@ export function RaisedBedOnboardingModal({
                                                             key={task.id}
                                                         >
                                                             <span
-                                                                className={cx(
-                                                                    'grid size-8 place-items-center rounded-md text-sm font-semibold',
-                                                                    taskState ===
-                                                                        'complete'
-                                                                        ? 'bg-green-600 text-white dark:bg-green-700'
-                                                                        : taskState ===
-                                                                            'current'
-                                                                          ? 'bg-green-100 text-green-950 ring-2 ring-green-500 dark:bg-green-900 dark:text-green-50'
-                                                                          : 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200',
-                                                                )}
+                                                                className={
+                                                                    styles.taskBadge
+                                                                }
                                                                 data-raised-bed-onboarding-task-badge="true"
+                                                                data-task-state={
+                                                                    taskState
+                                                                }
                                                             >
                                                                 {taskState ===
                                                                 'complete' ? (
-                                                                    <Check className="size-4" />
+                                                                    <Check className="size-4 stroke-[3]" />
                                                                 ) : (
                                                                     displayIndex.toString()
                                                                 )}
@@ -1397,7 +1410,7 @@ export function RaisedBedOnboardingModal({
                                                             >
                                                                 <Typography
                                                                     level="body2"
-                                                                    semiBold
+                                                                    className="font-extrabold"
                                                                 >
                                                                     {task.title}
                                                                 </Typography>
@@ -1421,8 +1434,13 @@ export function RaisedBedOnboardingModal({
                                         >
                                             <Stack spacing={3}>
                                                 <Row spacing={2}>
-                                                    <Info className="size-4 text-green-700" />
-                                                    <Typography semiBold>
+                                                    <GameMedallion
+                                                        size="xs"
+                                                        tone="grass"
+                                                    >
+                                                        <Info className="size-4 stroke-[2.5]" />
+                                                    </GameMedallion>
+                                                    <Typography className="font-extrabold">
                                                         Spremno za košaru
                                                     </Typography>
                                                 </Row>
@@ -1435,9 +1453,7 @@ export function RaisedBedOnboardingModal({
                                                             selected
                                                         />
                                                         <Stack spacing={1}>
-                                                            <Typography
-                                                                semiBold
-                                                            >
+                                                            <Typography className="font-extrabold">
                                                                 {
                                                                     selectedLayout.title
                                                                 }
@@ -1467,31 +1483,7 @@ export function RaisedBedOnboardingModal({
 
                         <Stack spacing={5} className="items-center">
                             {onboardingActions}
-                            <Stack spacing={4} className="items-center">
-                                <StepProgress step={step} />
-                                <Button
-                                    className="w-fit px-0 text-sm"
-                                    color="success"
-                                    href={KnownPages.GrediceFirstRaisedBedGuide}
-                                    onClick={() =>
-                                        track(
-                                            'game_raised_bed_onboarding_guide_opened',
-                                            {
-                                                ...onboardingAnalyticsProperties(),
-                                            },
-                                        )
-                                    }
-                                    rel="noreferrer"
-                                    size="sm"
-                                    target="_blank"
-                                    variant="link"
-                                    endDecorator={
-                                        <ExternalLink className="size-3.5" />
-                                    }
-                                >
-                                    Detaljan vodič
-                                </Button>
-                            </Stack>
+                            <StepProgress step={step} />
                         </Stack>
                     </Stack>
                 </div>

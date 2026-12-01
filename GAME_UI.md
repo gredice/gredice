@@ -1,0 +1,317 @@
+# Game UI Guide
+
+Use this guide for everything drawn over the 3D garden: the HUD, pop-ups,
+in-game cards and dialogs, the item tray, the raised-bed screen and
+Suncokret. The scene itself follows [GAME_ART.md](./GAME_ART.md). The layout,
+responsive and Storybook rules in [DESIGN.md](./DESIGN.md) still apply. The
+review decisions behind this guide, what is still open and what we learned
+building it are in
+[docs/game-ui-party-style.md](./docs/game-ui-party-style.md).
+
+## Status
+
+Agreed on 2026-11-29 from the HUD mockups (see the record above). Block
+options were built first and are the reference implementation: the pop-up,
+the remove confirmation, the carry hint, the Expand bar and the item picker
+drop zone ([docs/game-block-options.md](./docs/game-block-options.md)). The
+rest of the in-game UI moved to this style on the `design/party-game-style`
+branch (#5874), and the owner settled its open choices on 2026-12-01.
+Follow-ups are tracked in #5933.
+
+## The look
+
+The interface is made of chunky game pieces you can press, in the same toy
+language as the scene and the generated icons. It has cream cards with a thick
+rim, round candy medallions holding illustrated artwork, and candy buttons
+that sink into their rim. Each colour always means the same thing. The
+reference is the playful interface of modern party board games such as Super
+Mario Party Jamboree.
+
+- Borrow principles only: thick rims, bold type, colour by role and bouncy
+  feedback. Never copy that game's interface motifs, icons, fonts, sounds,
+  characters or screen layouts.
+- It is still a real garden with real money. Prices, refunds, plant state and
+  confirmations stay exact and easy to read. The playfulness is in shape and
+  motion, never in hiding information.
+
+## Pieces
+
+Build every in-game element from these pieces. Do not style a new card or
+button from scratch. The pieces live in
+`packages/game/src/shared-ui/game-pieces` (`GamePieces.tsx` and
+`GamePieces.module.css`), extracted from the block options pieces in
+`packages/game/src/blockOptions/BlockOptionsArt.tsx`.
+
+| Piece | Use it for | Code |
+| --- | --- | --- |
+| Game card | Any panel, pop-up, sheet, bar or dialog over the scene | `gameCardClassName`; `gameCardRuleClassName` between sections |
+| Medallion | A round token holding one piece of artwork | `GameMedallion` |
+| Medallion button | Round HUD buttons: tasks, basket, inventory, camera, sound | `GameMedallionButton` |
+| Candy button | Text actions: confirm, delete, Postavi, Zalij | `GameCandyButton`, `gameCandyClassName` |
+| Sunflower chip | Sunflower balances and prices | `gameChipClassName` |
+| Chip tab | Filters and sub-categories | `gameChipTabClassName` |
+| Socket | A slot an item stands in: tray categories, item grids | `gameSocketClassName` |
+| Tag | A short label under a socket | `gameTagClassName` |
+| Badge | A red count, or a dot, on a button | `GameBadge` |
+| Drop zone | Where a carried block can be dropped | `blockOptionsDropZoneClassName`, `blockOptionsDropBadgeClassName` |
+| Burst | A one-shot confetti ring when a game moment opens | `BlockOptionsBurst` |
+| Game modal | In-game dialogs, with a medallion header, close and "?" help | `GameModal` in `shared-ui/game-modal` |
+| Settings card and row | Settings pages and their rows | `GameSettingsCard`, `GameSettingsRow`, `GameSectionHeader` |
+| Switch | Any on/off setting | `GameToggle` |
+| Checkbox | Consent only | `GameCheckbox` |
+| Slider | Volumes and other ranges | `GameSlider`, `GameSliderField` |
+| Select and input | Choices and text fields, 44 px wells | `GameSelect`, `GameInput` |
+| Notice | Status, error and paused messages | `GameNotice` |
+| Empty state | A list with nothing in it | `GameEmptyState` in `shared-ui` |
+| Calendar | Picking a day for an operation or watering | `shared-ui/game-calendar` |
+
+When a piece needs its own CSS, colour it by tone: put `gameToneClassName`
+and a `data-tone` on the element and use the `--tone`, `--tone-tint`,
+`--tone-rim`, `--tone-face` and `--tone-ink` variables. Do not copy hex
+values into a new module.
+
+## Shape
+
+- Every raised piece has a thicker bottom edge than its sides, as if it stood
+  on a table. Cards have a 3 px rim with a 6 px bottom, candy buttons 2 px
+  with 4 px, and raised-bed fields 2 px with 5 px. Medallions have a 3 px rim
+  shadow.
+- Pressing sinks a piece into that edge: it moves down 2 px and the bottom
+  edge shrinks.
+- Corners are round: cards 22 px, fields 20 px, sockets 18 px and candy
+  buttons 14 px. Medallions, chips, tags and badges are fully round. Game
+  pieces never have square corners.
+- Rims are at least 2 px. No hairline borders on game pieces.
+- Shadows are soft and warm (about `0 10px 24px rgb(42 27 15 / 0.16)` under a
+  card), never cool grey or hard black.
+- Gloss comes only from the defined gradients: the medallion's highlight at
+  the upper left and the lighter top of a candy button. Add no other
+  gradients, glass, blur or see-through panels. The garden must not show
+  through a card.
+- One card per job. Do not nest cards in cards. Split the sections of a card
+  with a card rule.
+
+## Colour
+
+Each piece takes a tone. A tone is a meaning, not a decoration, so an action
+has the same colour everywhere.
+
+| Tone | Means | Examples | Face | Rim | Ink |
+| --- | --- | --- | --- | --- | --- |
+| `sunflower` | Sunflowers, rewards, ready to harvest, Expand | balance, prices, Spremno, Proširi | `#ffd31c` | `#c98500` | `#4a3300` |
+| `water` | Water, weather, turning | Zalij, forecast, Okreni | `#35b4ff` | `#1b86c9` | `#062b44` |
+| `grass` | Go ahead, plants and growth, selected | confirm, Posadi, Recikliraj, growth bar, open category | `#7bd03a` | `#4c9a1d` | `#163b06` |
+| `ripe` | Remove, alerts | Obriši, delete confirmation, count badges | `#d93224` | `#9d1f15` | `#ffffff` |
+| `carrot` | Move and carry | Pomakni, carry hint | `#ff8a1c` | `#c8620a` | `#3f1d00` |
+| `cream` | Neutral and secondary | cards, Odustani, camera, sound | theme `--background` | theme `--tertiary` | theme `--foreground` |
+
+Each tone also has a tint for medallion fills and tinted surfaces (`#fff1b8`,
+`#dcf2ff`, `#e5f7d2`, `#ffe2dd`, `#ffe8d1`). Its base `--tone` is the
+matching role colour in [GAME_ART.md](./GAME_ART.md).
+
+- The HUD and the scene share one palette. A new meaning needs a new tone in
+  `GamePieces.module.css` and a new role in the GAME_ART.md table, never a
+  one-off hex.
+- Text on a tone uses that tone's ink. The ripe face is darker than the ripe
+  role colour so white text keeps a 4.5:1 contrast.
+- Cream follows the theme tokens, so cards turn dark in the dark theme while
+  the tones stay the same. Check both themes.
+- Never show state by colour alone. A ready field also says Spremno, and a
+  growing field's progress bar gives screen readers its percentage.
+
+## Type
+
+- Use the garden's Montserrat. Labels on pieces, buttons, chips, tags and
+  badges are weight 800. Running text in a card stays at regular weight.
+- Counts, prices and temperatures use tabular figures, so they do not shift
+  as they change.
+- State labels on tiles, such as Spremno, are short uppercase pills.
+- No text is smaller than 11 px, the size of tags and price chips.
+- Copy is Croatian and short. Reuse the names already in the code and in
+  [PRODUCT_SENSE.md](./PRODUCT_SENSE.md); do not invent new names for
+  existing things.
+
+## Artwork and icons
+
+- Every icon on a game piece is illustrated game artwork: first
+  `@gredice/ui/GameIcons`, then the HUD artwork in
+  `apps/garden/public/assets/hud`.
+- Line icons (`@gredice/ui/icons`) never go on game pieces, small utility
+  controls included. In review, the camera rotate buttons stood out at once
+  because they still used line icons.
+- Generate missing artwork in the same style and keep its prompt in a
+  `.prompt.json` beside it, following
+  `apps/garden/public/assets/hud/README.md` and
+  `packages/ui/src/GameIcons/README.md`. Do not ship hand-drawn SVG stand-ins.
+- Artwork fills about 80% of a medallion and gets the piece's small drop
+  shadow. It is decorative (`aria-hidden`); the control around it carries
+  the name.
+- Every icon in a group (a toolbar, a tray, a tab list) gets the same
+  treatment.
+- When a file's game icon imports change, update the usage baseline in
+  `apps/storybook/stories/packages/game/icons/gameIconUsage.ts`.
+
+## Motion
+
+These follow the motion rules in [GAME_ART.md](./GAME_ART.md).
+
+- A piece pops in from about 30% scale with a slight turn, overshoots by 6%
+  to 10% and settles within 450 ms. A row of pieces staggers by about 45 ms
+  each.
+- Hover lifts a piece 1 to 2 px and scales it to between 1.06 and 1.09.
+  Pressing sinks it 2 px into its rim.
+- Overshooting state changes use `cubic-bezier(0.34, 1.56, 0.64, 1)`.
+- A pop-up grows out of what it belongs to (its tail, a block or a button),
+  not out of the middle of the screen.
+- The confetti burst marks the opening of a game moment, such as block
+  options. Routine panels do not get it.
+- Do not scale an element whose size or position is measured while it
+  enters, or one that must work at once. The Expand bar rises 8 px with a
+  bounce instead, so its measured lift and 44 px buttons hold.
+- Do not start from transparent when the element must show before the page
+  draws frames.
+- Under `prefers-reduced-motion` nothing moves and no burst is drawn: changes
+  are instant or fade.
+- Use CSS transitions or the existing springs. No frame loops for interface
+  motion.
+
+## Layout
+
+These layouts were agreed in the 2026-11-29 review.
+
+### Top HUD
+
+- Top left: a profile card with the avatar, the garden name with the garden
+  switcher, and notifications. Round medallion buttons for tasks, basket and
+  inventory follow it.
+- Round buttons have no text labels under them. Counts show as red badges and
+  stay in the accessible name, for example "Zadaci, 3 od 5".
+- Top right: the sunflower balance on a sunflower chip, then the weather
+  button. The forecast opens from it as a card under it, with a "Pitaj
+  Suncokreta o prognozi" button. There is no separate in-game clock.
+
+### Bottom HUD
+
+- The item tray is one card of sockets, each with a tag under it: Gredica,
+  Alat, Dekoracija, Jesen and Blokovi. The open category's socket turns grass
+  with a soft ring. Its items open above the tray in a card, with
+  sub-categories as chip tabs.
+- While a block is carried, the tray becomes the drop zone described in
+  [docs/game-block-options.md](./docs/game-block-options.md).
+- Camera rotate and sound are cream medallion buttons with game artwork.
+- Suncokret is a speech bubble whose tail points at the sunflower. It has a
+  small "Suncokret" name line and one short opening message drawn from the
+  garden, for example "Bok! Jagode su spremne za berbu. Trebaš li pomoć?".
+  The whole bubble is the tap target and opens the chat.
+
+### Raised bed
+
+- Always show the whole bed on one screen: all 18 fields in a 3 × 6 grid,
+  phones included. Never half a bed.
+- Fields are raised tiles in four states:
+  - In the basket: the plant with a small basket badge.
+  - Growing: a green progress bar along the bottom of the tile, which
+    replaces the "Raste" pill and the old progress ring. Screen readers hear
+    the percentage. It turns red when the plant has died or waits for removal.
+    The owner chose the
+    bar over a ring on 2026-12-01.
+  - Ready: the sunflower tone with a glow and a Spremno label.
+  - Empty: a dashed cream outline with the icon and "Posadi" centred both
+    ways.
+- Actions sit in a bar along the bottom: Zalij, Radnje and Suncokret.
+
+### Phones
+
+- Primary controls sit along the bottom edge, where the thumb is.
+- The item tray on phones is a dock along the bottom edge. A category opens
+  as a bottom sheet, and items are dragged out of it into the garden. The
+  sheet closes with X, Escape, a tap outside or a swipe on its handle.
+- Tap-then-confirm placement on phones was approved on 2026-12-01 and is
+  tracked in #5928: tap an item, move it, rotate it, then "Postavi".
+- A touch drag cancels native scrolling once it starts, so a fling cannot
+  swallow the next tap.
+
+### Settings and dialogs
+
+- Dialogs use `GameModal`: a medallion header and a cream medallion close
+  button. Guides sit behind a "?" medallion beside the close button (a
+  `help` link or an inline tip), not in the dialog body.
+- On/off settings are `GameToggle` switches named by their row label.
+  `GameCheckbox` is only for consent, such as "Razumijem posljedice
+  brisanja".
+- Buttons in settings cards size to their text at the card's end from 640 px
+  up, and fill the card on phones.
+- Sound sliders and unmuted mute medallions use the grass tone.
+- Operation prices, photo requests included, show in euros, as the
+  scheduling dialog does. In-game items show sunflower chips. Decided on
+  2026-12-01.
+
+## Accessibility and interaction
+
+- Touch targets are at least 44 × 44 px. A round button is at least the `md`
+  medallion, which is 44 px.
+- Decorative artwork and badges are `aria-hidden`. Name the control, with any
+  count its badge shows.
+- Every piece shows a 3 px `--primary` focus outline when focused from the
+  keyboard.
+- A disabled piece is desaturated. It stays focusable when it has to explain
+  why it is unavailable, as block options tiles do.
+- Restyling keeps the data attributes, roles and labels that tests use. Tests
+  find elements by role, label or a `data-*` attribute, never by position in
+  the DOM.
+
+## Building
+
+- Restyle with the pieces and leave behaviour, data flow and test hooks alone
+  in the same change. Change behaviour in its own change.
+- Some HUD sources are byte-pinned by the autumn release preflight:
+  - `packages/game/src/hud/ItemsHud.tsx` and
+    `packages/game/src/hud/autumnItemCollections.ts` are listed in
+    `docs/autumn-release-2026/pilot-selection.json`. After editing one,
+    update its `sha256` there and add its previous and new hash, with a
+    note, to
+    `docs/autumn-starter-pack-review-2026/party-toy-restyle-recapture.json`.
+  - `packages/game/src/blockOptions/blockEditingState.ts` is also pinned in
+    every proof of the reviewed evidence,
+    `apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json`. Changing
+    it means refreshing those pins in a new recapture record, so keep UI
+    changes out of it where possible.
+  - If the change can show in the arrangement captures, recapture instead,
+    as [docs/autumn-release-preflight.md](./docs/autumn-release-preflight.md)
+    describes.
+- New reusable pieces and new states get Storybook stories. Storybook serves
+  the garden's HUD artwork.
+
+## Verify
+
+From the repository root, for a HUD change:
+
+```sh
+pnpm lint --filter @gredice/game
+pnpm typecheck --filter @gredice/game
+pnpm --filter @gredice/game test
+pnpm --filter garden exec playwright test --project=chromium tests/<surface>.spec.tsx
+```
+
+Block options changes also run
+`pnpm --filter garden exec playwright test --project=chromium-webgl-block-options`.
+
+Look at the change at 360 px wide and on desktop, in the light and dark
+themes, with reduced motion on, and over a bright midday scene and a night
+scene.
+
+## Review checklist
+
+- [ ] Built from the game pieces, with no one-off card, button or colour.
+- [ ] Every colour is a tone used for its meaning, with that tone's ink.
+- [ ] Raised pieces have the thick bottom edge and press into it.
+- [ ] Only game artwork on pieces, with no line icons.
+- [ ] Round HUD buttons have no labels under them. Counts are badges and are
+      in the accessible name.
+- [ ] Targets are at least 44 px, focus is visible, and state is not shown by
+      colour alone.
+- [ ] Pops overshoot 6% to 10% and settle within 450 ms. Nothing moves under
+      reduced motion.
+- [ ] Checked at 360 px and on desktop, in light and dark, by day and night.
+- [ ] Pinned sources and the game icon usage baseline are updated.
+- [ ] Nothing is copied from the reference game.

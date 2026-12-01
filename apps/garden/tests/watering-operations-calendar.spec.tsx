@@ -26,7 +26,13 @@ const wateringEntries: WateringCalendarEntry[] = [
     },
 ];
 
-test('watering calendar keeps the header quiet and gives today a contrasting dark-mode marker', async ({
+/** Night colours of the calendar's pieces, from the GAME_ART.md roles. */
+const nightWater = 'rgb(53, 180, 255)';
+const nightSunflower = 'rgb(255, 179, 0)';
+const grassCandyInk = 'rgb(22, 59, 6)';
+const transparent = 'rgba(0, 0, 0, 0)';
+
+test('watering calendar keeps the header quiet and gives today a sunflower ring at night', async ({
     mount,
     page,
 }) => {
@@ -52,31 +58,44 @@ test('watering calendar keeps the header quiet and gives today a contrasting dar
             )?.trim(),
         )
         .toContain('lipanj 2026.');
-    await expect(
-        page.locator(
-            'button:has([data-event-calendar-today-marker]):has([data-event-calendar-marker])',
+    const today = page.locator(
+        'button:has([data-event-calendar-today-marker]):has([data-event-calendar-marker])',
+    );
+    await expect(today).toHaveCount(1);
+    await expect(today).toHaveAttribute('aria-current', 'date');
+    // Today wears a sunflower ring instead of a white disc.
+    expect(
+        await today.evaluate(
+            (element) => getComputedStyle(element, '::after').borderTopColor,
         ),
-    ).toHaveCount(1);
-    await expect(
-        page.locator('[data-event-calendar-today-marker]'),
-    ).toHaveClass(/dark:bg-slate-200/);
-    await expect(
-        page.locator('[data-event-calendar-today-marker]'),
-    ).toHaveClass(/dark:text-slate-950/);
-    await expect(
-        page.locator('[data-event-calendar-marker]').first(),
-    ).toHaveClass(/bg-sky-600/);
+    ).toBe(nightSunflower);
+    await expect(today).toHaveCSS('background-color', transparent);
+
+    // A done watering is a filled water dot, a planned one a hollow ring.
+    const completedMarker = page.locator(
+        '[data-event-calendar-tone="completed"]',
+    );
+    await expect(completedMarker).toHaveCSS('background-color', nightWater);
 
     const scheduledMarker = page.locator(
         '[data-event-calendar-tone="scheduled"]',
     );
-    await expect(scheduledMarker).toHaveClass(/bg-sky-600/);
-    await expect(scheduledMarker).toHaveCSS('height', '6px');
-    await expect(scheduledMarker).toHaveCSS('width', '6px');
+    await expect(scheduledMarker).toHaveCSS('background-color', transparent);
+    await expect(scheduledMarker).toHaveCSS(
+        'box-shadow',
+        `${nightWater} 0px 0px 0px 2px inset`,
+    );
+    await expect(scheduledMarker).toHaveCSS('height', '8px');
+    await expect(scheduledMarker).toHaveCSS('width', '8px');
 
     await expect(
         page.locator('[data-event-calendar-tone="preview"]'),
-    ).toHaveClass(/bg-sky-600/);
+    ).toHaveCSS('background-color', nightWater);
+
+    // The legend names only the markers on the calendar, then today.
+    await expect(
+        page.locator('[data-game-calendar-legend]').getByRole('listitem'),
+    ).toHaveText(['Obavljeno', 'Zakazano', 'Danas']);
 });
 
 test('watering calendar keeps edit selection distinct from today in dark mode', async ({
@@ -95,19 +114,24 @@ test('watering calendar keeps edit selection distinct from today in dark mode', 
         />,
     );
 
-    const todayMarker = page.locator(
-        '[data-event-calendar-today-marker="true"]',
+    const today = page.locator(
+        'button:has([data-event-calendar-today-marker="true"])',
     );
-    const selectedMarker = page.locator(
-        '[data-event-calendar-selected="true"] > span:last-child',
-    );
+    const selected = page.locator('[data-event-calendar-selected="true"]');
 
-    await expect(todayMarker).toHaveClass(/dark:bg-slate-200/);
-    await expect(todayMarker).toHaveClass(/dark:text-slate-950/);
-    await expect(todayMarker).not.toHaveClass(/bg-sky-600/);
-    await expect(selectedMarker).toHaveClass(/bg-sky-600/);
-    await expect(selectedMarker).toHaveClass(/text-white/);
-    await expect(selectedMarker).not.toHaveClass(/dark:bg-slate-200/);
+    // The picked day is a grass candy; today stays a socket with its ring.
+    await expect(selected).toHaveAttribute('aria-pressed', 'true');
+    await expect(selected).toHaveAttribute('data-tone', 'grass');
+    await expect(selected).toHaveCSS('color', grassCandyInk);
+    await expect(selected).toHaveCSS('border-bottom-width', '4px');
+    await expect(today).toHaveAttribute('aria-pressed', 'false');
+    await expect(today).not.toHaveAttribute('data-tone');
+    await expect(today).not.toHaveCSS('color', grassCandyInk);
+    expect(
+        await today.evaluate(
+            (element) => getComputedStyle(element, '::after').borderTopColor,
+        ),
+    ).toBe(nightSunflower);
 });
 
 test('watering calendar opens day details on mobile tap', async ({
@@ -124,7 +148,9 @@ test('watering calendar opens day details on mobile tap', async ({
 
     await page.getByRole('button', { name: /Sljedeće zalijevanje/ }).click();
 
-    await expect(page.getByText('Sljedeće zalijevanje')).toBeVisible();
-    await expect(page.getByText('Zakazano', { exact: true })).toBeVisible();
+    // The legend names "Zakazano" too, so read the day's details card.
+    const details = page.locator('[data-game-calendar-day-details]');
+    await expect(details.getByText('Sljedeće zalijevanje')).toBeVisible();
+    await expect(details.getByText('Zakazano', { exact: true })).toBeVisible();
     await expect(page.getByText(/18 min/)).toHaveCount(0);
 });

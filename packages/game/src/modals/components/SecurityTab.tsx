@@ -1,15 +1,20 @@
 import { clientPublic } from '@gredice/client';
-import { Button } from '@gredice/ui/Button';
-import { Card, CardContent } from '@gredice/ui/Card';
 import { GameLockIcon } from '@gredice/ui/GameIcons';
 import { CompanyFacebook, Security } from '@gredice/ui/icons';
-import { Row } from '@gredice/ui/Row';
 import { Spinner } from '@gredice/ui/Spinner';
 import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
 import { useCallback, useState } from 'react';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useUserLogins } from '../../hooks/useUserLogins';
+import { GameNotice } from '../../shared-ui/game-pieces/GameNotice';
+import {
+    GameCandyButton,
+    GameMedallion,
+} from '../../shared-ui/game-pieces/GamePieces';
+import { GameSectionHeader } from '../../shared-ui/game-pieces/GameSectionHeader';
+import { GameSettingsCard } from '../../shared-ui/game-pieces/GameSettingsCard';
+import { GameSettingsRow } from '../../shared-ui/game-pieces/GameSettingsRow';
+import { gameSettingsHintClassName } from '../../shared-ui/game-pieces/gameSettingsClassNames';
 import { CompanyGoogle } from './CompanyGoogle';
 import { FacebookLoginButton } from './FacebookLoginButton';
 import { GoogleLoginButton } from './GoogleLoginButton';
@@ -48,104 +53,90 @@ export function SecurityTab() {
     }, [currentUser.data?.userName]);
 
     return (
-        <Stack spacing={8}>
-            <Typography
-                level="h4"
-                className="hidden md:flex items-center gap-2"
-            >
-                <GameLockIcon aria-hidden className="size-8 shrink-0" />
+        <Stack spacing={6}>
+            <GameSectionHeader icon={<GameLockIcon aria-hidden />}>
                 Sigurnost
-            </Typography>
-            <Stack spacing={4}>
-                <Card>
-                    <CardContent noHeader>
-                        <Typography level="body2">
-                            Prijava putem email adrese:{' '}
-                            <strong>{currentUser.data?.userName}</strong>
-                        </Typography>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardContent noHeader>
-                        <Stack spacing={4}>
-                            <Stack spacing={4}>
-                                <Typography level="body2">
-                                    Prijava putem emaila i zaporke.
-                                </Typography>
-                                {passwordLoginConnected && (
-                                    <Row spacing={4}>
-                                        <Security className="size-8" />
-                                        <Typography level="body1">
-                                            Tvoj račun ima postavljenu zaporku.
-                                        </Typography>
-                                    </Row>
-                                )}
-                                {!passwordLoginConnected && (
-                                    <Typography level="body3">
-                                        Trenutno nemaš postavljenu zaporku.
-                                    </Typography>
-                                )}
-                            </Stack>
-                            <Stack spacing={2}>
-                                {changePasswordSent ? (
-                                    <Typography level="body2">
-                                        Link za promjenu zaporke je poslan na
-                                        tvoj email.
-                                    </Typography>
-                                ) : (
-                                    <Button
-                                        variant="outlined"
-                                        onClick={handleSendChangePassword}
-                                        loading={changePasswordPending}
-                                        fullWidth
-                                    >
-                                        {passwordLoginConnected
-                                            ? 'Promijeni zaporku'
-                                            : 'Postavi zaporku'}
-                                    </Button>
-                                )}
-                            </Stack>
-                        </Stack>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardContent noHeader>
-                        {userLoginsLoading && (
-                            <Spinner
-                                loading
-                                className="size-5"
-                                loadingLabel="Učitavanje prijava..."
-                            />
-                        )}
-                        {!userLoginsLoading && (
-                            <Stack spacing={6}>
-                                <Stack spacing={6}>
-                                    <Typography level="body2">
-                                        Poveži svoj račun društvene mrežame za
-                                        bržu i sigurniju prijavu.
-                                    </Typography>
-                                    {facebookConnected && (
-                                        <Row spacing={4}>
-                                            <CompanyFacebook className="size-8" />
-                                            <Typography level="body1">
-                                                Tvoj Facebook račun je povezan.
-                                            </Typography>
-                                        </Row>
-                                    )}
-                                    {googleConnected && (
-                                        <Row spacing={4}>
-                                            <CompanyGoogle className="size-8" />
-                                            <Typography level="body1">
-                                                Tvoj Google račun je povezan.
-                                            </Typography>
-                                        </Row>
-                                    )}
-                                    {!facebookConnected && !googleConnected && (
-                                        <Typography level="body3">
-                                            Trenutno nemaš povezanih računa.
-                                        </Typography>
-                                    )}
-                                </Stack>
+            </GameSectionHeader>
+            <Stack spacing={3}>
+                <GameSettingsCard>
+                    <GameSettingsRow
+                        description={currentUser.data?.userName}
+                        label="Prijava putem email adrese"
+                    />
+                </GameSettingsCard>
+                <GameSettingsCard>
+                    <GameSettingsRow
+                        description={
+                            passwordLoginConnected
+                                ? 'Tvoj račun ima postavljenu zaporku.'
+                                : 'Trenutno nemaš postavljenu zaporku.'
+                        }
+                        icon={
+                            passwordLoginConnected ? (
+                                <GameMedallion tone="grass">
+                                    <Security className="size-5" />
+                                </GameMedallion>
+                            ) : undefined
+                        }
+                        label="Prijava putem emaila i zaporke."
+                    />
+                    {changePasswordSent ? (
+                        <GameNotice role="status" tone="grass">
+                            Link za promjenu zaporke je poslan na tvoj email.
+                        </GameNotice>
+                    ) : (
+                        <GameCandyButton
+                            aria-busy={changePasswordPending || undefined}
+                            disabled={changePasswordPending}
+                            fullWidth
+                            onClick={handleSendChangePassword}
+                            tone="cream"
+                        >
+                            {passwordLoginConnected
+                                ? 'Promijeni zaporku'
+                                : 'Postavi zaporku'}
+                        </GameCandyButton>
+                    )}
+                </GameSettingsCard>
+                <GameSettingsCard>
+                    {userLoginsLoading && (
+                        <Spinner
+                            loading
+                            className="size-5"
+                            loadingLabel="Učitavanje prijava..."
+                        />
+                    )}
+                    {!userLoginsLoading && (
+                        <>
+                            <span className={gameSettingsHintClassName}>
+                                Poveži svoj račun društvene mrežame za bržu i
+                                sigurniju prijavu.
+                            </span>
+                            {facebookConnected && (
+                                <GameSettingsRow
+                                    icon={
+                                        <CompanyFacebook
+                                            aria-hidden
+                                            className="size-8 shrink-0"
+                                        />
+                                    }
+                                    label="Tvoj Facebook račun je povezan."
+                                />
+                            )}
+                            {googleConnected && (
+                                <GameSettingsRow
+                                    icon={
+                                        <CompanyGoogle className="size-8 shrink-0" />
+                                    }
+                                    label="Tvoj Google račun je povezan."
+                                />
+                            )}
+                            {!facebookConnected && !googleConnected && (
+                                <span className={gameSettingsHintClassName}>
+                                    Trenutno nemaš povezanih računa.
+                                </span>
+                            )}
+                            {(!facebookConnected || !googleConnected) && (
                                 <Stack spacing={2}>
                                     {!facebookConnected && (
                                         <FacebookLoginButton
@@ -158,10 +149,10 @@ export function SecurityTab() {
                                         />
                                     )}
                                 </Stack>
-                            </Stack>
-                        )}
-                    </CardContent>
-                </Card>
+                            )}
+                        </>
+                    )}
+                </GameSettingsCard>
             </Stack>
         </Stack>
     );

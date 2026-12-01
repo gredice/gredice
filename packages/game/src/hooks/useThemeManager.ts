@@ -1,58 +1,53 @@
-import { useTheme } from 'next-themes';
-import { useEffect } from 'react';
-import * as SunCalc from 'suncalc';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
     DAY_NIGHT_CYCLE_DISABLED_CHANGE_EVENT,
+    DAY_NIGHT_CYCLE_DISABLED_STORAGE_KEY,
     isDayNightCycleDisabled,
 } from '../utils/dayNightCycle';
-import { resolveDayNightTheme } from './dayNightTheme';
+import {
+    defaultGameLocation,
+    getGardenClockTheme,
+} from '../utils/gardenClockTheme';
+import { gameThemeSource } from './gameThemeSource';
 import { startThemeManagerClock } from './themeManagerClock';
 
-// Zagreb, Croatia coordinates
-const defaultLocation = { lat: 45.739, lon: 16.572 };
-
-function isDaytime(now: Date): boolean {
-    const times = SunCalc.getTimes(
-        now,
-        defaultLocation.lat,
-        defaultLocation.lon,
-    );
-    const { sunrise, sunset } = times;
-
-    if (sunrise && sunset) {
-        return now >= sunrise && now < sunset;
-    }
-
-    if (times.alwaysUp) {
-        return true;
-    }
-
-    if (times.alwaysDown) {
-        return false;
-    }
-
-    return (
-        SunCalc.getPosition(now, defaultLocation.lat, defaultLocation.lon)
-            .altitude >= 0
+function readClockTheme() {
+    return getGardenClockTheme(
+        Date.now(),
+        defaultGameLocation,
+        isDayNightCycleDisabled(),
     );
 }
 
 /**
- * Syncs the next-themes theme based on actual sunrise/sunset times and the
- * user's forced daytime setting.
- * Should be mounted once at the app level (inside a ThemeProvider).
+ * Follows the mounted garden's sky, with real sunrise/sunset elsewhere.
+ * Only the real-clock theme is safe to persist across tabs.
  */
-export function useThemeManager() {
-    const { resolvedTheme, setTheme } = useTheme();
+export function useThemeManager(
+    readInitialTheme?: () => ReturnType<typeof readClockTheme> | undefined,
+) {
+    const [clockTheme, setClockTheme] = useState(() => {
+        if (typeof window !== 'undefined') {
+            return readInitialTheme?.() ?? readClockTheme();
+        }
+    });
+    const sceneTheme = useSyncExternalStore(
+        gameThemeSource.subscribe,
+        gameThemeSource.getTheme,
+        () => undefined,
+    );
 
     useEffect(() => {
-        function sync() {
-            const nextTheme = resolveDayNightTheme({
-                dayNightCycleDisabled: isDayNightCycleDisabled(),
-                isDaytime: isDaytime(new Date()),
-            });
-            if (resolvedTheme !== nextTheme) {
-                setTheme(nextTheme);
+        function syncClockTheme() {
+            setClockTheme(readClockTheme());
+        }
+
+        function syncSharedDayNightSetting(event: StorageEvent) {
+            if (
+                event.key === DAY_NIGHT_CYCLE_DISABLED_STORAGE_KEY &&
+                event.storageArea === window.localStorage
+            ) {
+                syncClockTheme();
             }
         }
 
@@ -62,16 +57,23 @@ export function useThemeManager() {
             now: Date.now,
             setTimeout: (callback, delayMs) =>
                 globalThis.setTimeout(callback, delayMs),
-            sync,
+            sync: syncClockTheme,
             windowTarget: window,
         });
-        window.addEventListener(DAY_NIGHT_CYCLE_DISABLED_CHANGE_EVENT, sync);
+        window.addEventListener(
+            DAY_NIGHT_CYCLE_DISABLED_CHANGE_EVENT,
+            syncClockTheme,
+        );
+        window.addEventListener('storage', syncSharedDayNightSetting);
         return () => {
             stopClock();
             window.removeEventListener(
                 DAY_NIGHT_CYCLE_DISABLED_CHANGE_EVENT,
-                sync,
+                syncClockTheme,
             );
+            window.removeEventListener('storage', syncSharedDayNightSetting);
         };
-    }, [resolvedTheme, setTheme]);
+    }, []);
+
+    return { clockTheme, effectiveTheme: sceneTheme ?? clockTheme };
 }

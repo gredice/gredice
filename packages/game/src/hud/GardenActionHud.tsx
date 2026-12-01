@@ -1,5 +1,4 @@
 import { readGardenAction } from '@gredice/js/gardenActions';
-import { Button } from '@gredice/ui/Button';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { useQueries } from '@tanstack/react-query';
@@ -15,6 +14,7 @@ import {
 import { useAllSorts } from '../hooks/usePlantSorts';
 import { useShoppingCart } from '../hooks/useShoppingCart';
 import { GameModal } from '../shared-ui/game-modal';
+import { GameCandyButton } from '../shared-ui/game-pieces/GamePieces';
 import { useSetRaisedBedCloseupParam } from '../useRaisedBedCloseup';
 import {
     useCurrentGardenIdParam,
@@ -235,7 +235,13 @@ export function GardenActionHud({ enabled = true }: { enabled?: boolean }) {
             >
                 <Stack spacing={4}>
                     <Typography>{openedAction.message}</Typography>
-                    <Button onClick={() => setOpened(null)}>U redu</Button>
+                    <GameCandyButton
+                        fullWidth
+                        onClick={() => setOpened(null)}
+                        tone="grass"
+                    >
+                        U redu
+                    </GameCandyButton>
                 </Stack>
             </GameModal>
         );

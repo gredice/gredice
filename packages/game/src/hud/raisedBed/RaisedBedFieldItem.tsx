@@ -1,5 +1,4 @@
 import { ADVANCED_SOWING_MAX_PLANTINGS_PER_FIELD } from '@gredice/js/plants';
-import { GameSeedPacketIcon as PlantingSeedIcon } from '@gredice/ui/GameIcons';
 import { useEffect } from 'react';
 import { useCurrentGarden } from '../../hooks/useCurrentGarden';
 import type { ShoppingCartItemData } from '../../hooks/useShoppingCart';
@@ -11,7 +10,10 @@ import {
     findRaisedBedOccupiedField,
     getRaisedBedFieldPlantHistory,
 } from '../../utils/raisedBedFields';
-import { RaisedBedFieldItemButton } from './RaisedBedFieldItemButton';
+import {
+    RaisedBedFieldEmptyContent,
+    RaisedBedFieldItemButton,
+} from './RaisedBedFieldItemButton';
 import { RaisedBedFieldItemEmpty } from './RaisedBedFieldItemEmpty';
 import { RaisedBedFieldItemPlanted } from './RaisedBedFieldItemPlanted';
 
@@ -129,7 +131,7 @@ export function RaisedBedFieldItem({
                 positionIndex={positionIndex}
                 title="Polje već ima dvije sadnje"
             >
-                <PlantingSeedIcon className="size-8 opacity-40" />
+                <RaisedBedFieldEmptyContent label={null} />
             </RaisedBedFieldItemButton>
         );
     }

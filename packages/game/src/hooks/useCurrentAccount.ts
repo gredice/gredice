@@ -1,17 +1,22 @@
 import { clientAuthenticated } from '@gredice/client';
 import { useQuery } from '@tanstack/react-query';
+import { useIsLocalHudPreview } from '../localPreview';
 import { useOptionalGameState } from '../useGameState';
 
 export const currentAccountKeys = ['accounts', 'current'];
 
 export function useCurrentAccount(enabled = true) {
+    const isLocalHudPreview = useIsLocalHudPreview();
     const authenticatedGardenQueriesEnabled = useOptionalGameState(
         (state) => state.authenticatedGardenQueriesEnabled,
         true,
     );
     return useQuery({
-        queryKey: currentAccountKeys,
-        enabled: authenticatedGardenQueriesEnabled && enabled,
+        queryKey: isLocalHudPreview
+            ? [...currentAccountKeys, 'local-hud-preview']
+            : currentAccountKeys,
+        enabled:
+            authenticatedGardenQueriesEnabled && enabled && !isLocalHudPreview,
         queryFn: async () => {
             const [accountResponse, sunflowersResponse] = await Promise.all([
                 clientAuthenticated().api.accounts.current.$get(),

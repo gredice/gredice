@@ -4,6 +4,7 @@ import {
     buildAdvancedSowingSelectionRequestV1,
     resolveLegacySowingDensityLayoutKey,
 } from '@gredice/js/plants';
+import { Alert } from '@gredice/ui/Alert';
 import { Button } from '@gredice/ui/Button';
 import {
     CalendarDatePicker,
@@ -49,6 +50,7 @@ import {
     useOutletOffers,
 } from '../../hooks/useOutletOffers';
 import { useAllSorts } from '../../hooks/usePlantSorts';
+import { usePreviewWriteNotice } from '../../hooks/usePreviewWriteNotice';
 import { useSandboxPlant } from '../../hooks/useSandboxPlant';
 import { useSetShoppingCartItem } from '../../hooks/useSetShoppingCartItem';
 import {
@@ -243,6 +245,12 @@ export function PlantPicker({
     selectedCartItemId,
 }: PlantPickerProps) {
     const [open, setOpen] = useState(defaultOpen);
+    const {
+        blockPreviewWrite,
+        clearPreviewWriteNotice,
+        isLocalHudPreview,
+        notice,
+    } = usePreviewWriteNotice();
     const { track } = useGameAnalytics();
     const steps = [
         {
@@ -267,7 +275,7 @@ export function PlantPicker({
     const { data: inventory } = useInventory();
     // Derive sandbox from the gardens list by id (the picker already receives
     // gardenId) so it stays decoupled from the game-state context.
-    const { data: gardens } = useGardens();
+    const { data: gardens } = useGardens(isLocalHudPreview);
     const isSandbox = Boolean(
         gardens?.find((garden) => garden.id === gardenId)?.isSandbox,
     );
@@ -427,6 +435,7 @@ export function PlantPicker({
     }
 
     async function handleRemove() {
+        if (blockPreviewWrite()) return;
         track('game_planting_removed', {
             garden_id: gardenId,
             in_shopping_cart: inShoppingCart,
@@ -451,6 +460,7 @@ export function PlantPicker({
         if (!selectedSortId || sowingBlocksMutation) {
             return;
         }
+        if (blockPreviewWrite()) return;
 
         // Sandbox gardens plant directly at the chosen age — no cart/economy.
         if (isSandbox) {
@@ -598,6 +608,7 @@ export function PlantPicker({
     }
 
     function handleOpenChange(open: boolean) {
+        clearPreviewWriteNotice();
         if (open) {
             track('game_plant_picker_opened', {
                 garden_id: gardenId,
@@ -959,6 +970,11 @@ export function PlantPicker({
             className="md:max-w-2xl"
         >
             <Stack spacing={4}>
+                {notice && (
+                    <Alert color="info" role="status">
+                        {notice}
+                    </Alert>
+                )}
                 <SegmentedProgress
                     className="pb-4 pr-8 w-full md:w-80 self-center"
                     segments={steps.map((step, stepIndex) => ({

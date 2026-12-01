@@ -13,7 +13,6 @@ import {
 
 const iconSize = 32;
 const iconSpread = 24;
-const hoverPadding = 8;
 const stackOffsetXStep = 4;
 const stackOffsetYStep = 1;
 
@@ -139,23 +138,27 @@ export function RaisedBedFieldIconStack({ children }: { children: ReactNode }) {
         return null;
     }
 
-    const maxSpread = (items.length - 1) * iconSpread;
-    const maxStackOffsetY = (items.length - 1) * stackOffsetYStep;
-    const expandedWidth = iconSize + maxSpread + hoverPadding;
-    const expandedHeight = iconSize + maxStackOffsetY + hoverPadding;
+    // The box only anchors the medallions to the field's corner. It and the
+    // medallion wrappers never take the pointer: only the medallion buttons
+    // do, so the empty space around them, collapsed or spread out, passes
+    // clicks and hovers through to the field tile and its neighbours. Spread
+    // medallions overlap a little, so moving along them never leaves the
+    // stack's hover.
+    const collapsedWidth = iconSize + (items.length - 1) * stackOffsetXStep;
+    const collapsedHeight = iconSize + (items.length - 1) * stackOffsetYStep;
 
     return (
         <fieldset
             ref={stackRef}
             aria-label="Pokazatelji polja"
-            className="group absolute -right-1.5 -top-1.5 z-30 m-0 min-w-0 border-0 p-0"
+            className="group pointer-events-none absolute -right-1.5 -top-1.5 z-30 m-0 min-w-0 border-0 p-0"
             data-field-icon-stack
             data-touch-expanded={isTouchExpanded ? 'true' : 'false'}
             onClickCapture={handleClickCapture}
             onPointerDownCapture={handlePointerDownCapture}
             style={{
-                height: `${expandedHeight}px`,
-                width: `${expandedWidth}px`,
+                height: `${collapsedHeight}px`,
+                width: `${collapsedWidth}px`,
             }}
         >
             {items.map((item, index) => {
@@ -173,6 +176,7 @@ export function RaisedBedFieldIconStack({ children }: { children: ReactNode }) {
                         }
                         className={cx(
                             'absolute origin-top-right transition-[filter,transform] duration-150 ease-out',
+                            '[&_button]:pointer-events-auto',
                             'group-hover:translate-x-[calc(var(--field-icon-spread)*-1)]',
                             'group-hover:scale-110 group-hover:drop-shadow-lg',
                             'group-focus-within:translate-x-[calc(var(--field-icon-spread)*-1)]',

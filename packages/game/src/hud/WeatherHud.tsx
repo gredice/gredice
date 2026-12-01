@@ -1,20 +1,43 @@
 'use client';
 
-import { Button } from '@gredice/ui/Button';
 import { Warning } from '@gredice/ui/icons';
 import { Popper } from '@gredice/ui/Popper';
-import { Row } from '@gredice/ui/Row';
-import { Typography } from '@gredice/ui/Typography';
+import { cx } from '@gredice/ui/utils';
+import { useEffect, useState } from 'react';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useWeatherForecast } from '../hooks/useWeatherForecast';
 import { useWeatherNow } from '../hooks/useWeatherNow';
+import {
+    GameMedallion,
+    gameCardClassName,
+} from '../shared-ui/game-pieces/GamePieces';
 import { HudCard } from './components/HudCard';
-import { WeatherForecastDetails } from './components/weather/WeatherForecastDetails';
-import { weatherIcons } from './components/weather/WeatherIcons';
-import { WeatherNowDetails } from './components/weather/WeatherNowDetails';
+import { WeatherDetails } from './components/weather/WeatherDetails';
+import {
+    weatherConditionLabels,
+    weatherIcons,
+} from './components/weather/WeatherIcons';
+import type { WeatherPopoverView } from './components/weather/WeatherViewToggle';
+import styles from './WeatherHud.module.css';
 
-const weatherPopperClassName =
-    'w-fit max-w-[calc(100vw-1rem)] overflow-hidden border-tertiary border-b-4';
+const weatherPopperClassName = cx(
+    gameCardClassName,
+    'w-fit max-w-[calc(100vw-1rem)] overflow-hidden p-0',
+);
+
+/** Opens the weather panel, e.g. from a tutorial task. */
+export const WEATHER_HUD_OPEN_EVENT = 'gredice:weather-hud-open';
+
+/** Opens the weather panel of the HUD on the given view. */
+export function openWeatherHud(view: WeatherPopoverView = 'current') {
+    window.dispatchEvent(
+        new CustomEvent(WEATHER_HUD_OPEN_EVENT, { detail: view }),
+    );
+}
+
+function isWeatherPopoverView(value: unknown): value is WeatherPopoverView {
+    return value === 'current' || value === 'forecast' || value === 'graph';
+}
 
 export function WeatherHud({ noWeather }: { noWeather?: boolean }) {
     const weatherEnabled = !noWeather;
@@ -22,88 +45,119 @@ export function WeatherHud({ noWeather }: { noWeather?: boolean }) {
     const farmId = currentGarden?.farmId;
     const { data: weatherData } = useWeatherNow(weatherEnabled, farmId);
     const { data: forecastData } = useWeatherForecast(weatherEnabled);
+    const [open, setOpen] = useState(false);
+    const [view, setView] = useState<WeatherPopoverView>('current');
+
+    useEffect(() => {
+        function handleOpen(event: Event) {
+            const requestedView =
+                event instanceof CustomEvent &&
+                isWeatherPopoverView(event.detail)
+                    ? event.detail
+                    : 'current';
+            setView(requestedView);
+            setOpen(true);
+        }
+
+        window.addEventListener(WEATHER_HUD_OPEN_EVENT, handleOpen);
+        return () =>
+            window.removeEventListener(WEATHER_HUD_OPEN_EVENT, handleOpen);
+    }, []);
+
     if (!weatherEnabled) return null;
     // TODO: Add loading indicator
     // TODO: Add error message
     // TODO: Show night icons when it's night for weather
+    if (!weatherData && !forecastData) return null;
 
-    const WeatherIcon =
-        weatherData?.symbol != null ? weatherIcons[weatherData.symbol] : null;
+    // Without the weather now, the chip shows today's forecast instead.
+    const today = weatherData ? undefined : forecastData?.[0];
+    const symbol = weatherData?.symbol ?? today?.symbol;
+    const WeatherIcon = symbol != null ? weatherIcons[symbol] : null;
+    const conditionLabel = weatherData
+        ? weatherData.symbol != null
+            ? weatherConditionLabels[weatherData.symbol]
+            : undefined
+        : 'Prognoza';
     const hasAlerts = (weatherData?.alerts?.length ?? 0) > 0;
+    const temperature = weatherData
+        ? `${weatherData.measuredTemperature?.toFixed(1) ?? weatherData.temperature ?? '—'} °C`
+        : today
+          ? `${today.maxTemp}° / ${today.minTemp}°`
+          : '—';
+
+    function handleOpenChange(nextOpen: boolean) {
+        setOpen(nextOpen);
+        // The panel opens on the weather now again next time.
+        if (!nextOpen) setView('current');
+    }
 
     return (
-        <HudCard open position="floating" className="static md:px-1">
-            <Row>
-                {weatherData && (
-                    <Popper
-                        side="bottom"
-                        sideOffset={12}
-                        className={weatherPopperClassName}
-                        trigger={
-                            <Button
-                                title="Trenutno vrijeme"
-                                variant="plain"
-                                className="rounded-full px-2 justify-between pr-4 md:pr-2"
-                            >
-                                <Row>
-                                    {WeatherIcon && (
-                                        <WeatherIcon.day className="size-6" />
-                                    )}
-                                    {hasAlerts && (
-                                        <Warning className="size-4 shrink-0 text-amber-600" />
-                                    )}
-                                    <Typography
-                                        level="body2"
-                                        className="text-base pl-0.5"
-                                    >
-                                        {weatherData.measuredTemperature?.toFixed(
-                                            1,
-                                        ) ??
-                                            weatherData.temperature ??
-                                            '—'}
-                                        °C
-                                    </Typography>
-                                </Row>
-                            </Button>
-                        }
+        <HudCard
+            open
+            position="floating"
+            className={cx(styles.card, 'static flex items-center p-0.5 md:p-0')}
+        >
+            <Popper
+                open={open}
+                onOpenChange={handleOpenChange}
+                side="bottom"
+                sideOffset={12}
+                className={weatherPopperClassName}
+                trigger={
+                    <button
+                        type="button"
+                        title="Vrijeme"
+                        className={cx(
+                            styles.segment,
+                            'flex py-0.5 pr-3 pl-0.5 md:p-1 md:pr-3',
+                        )}
                     >
-                        <WeatherNowDetails farmId={farmId} />
-                    </Popper>
-                )}
-                {weatherData && forecastData && (
-                    <div className="w-[1px] h-4 border-r" />
-                )}
-                {forecastData && (
-                    <Popper
-                        side="bottom"
-                        sideOffset={12}
-                        className={weatherPopperClassName}
-                        trigger={
-                            <Button
-                                title="Prognoza vremena"
-                                variant="plain"
-                                className="rounded-full px-2 justify-between pr-4 md:pr-2 hidden md:flex"
+                        <span className="sr-only">Vrijeme: </span>
+                        <span className="relative shrink-0">
+                            <GameMedallion
+                                tone="water"
+                                className={styles.medallion}
                             >
-                                <Row spacing={2}>
-                                    {forecastData.slice(0, 3).map((day) => {
-                                        const ForecastIcon =
-                                            weatherIcons[day.symbol];
-                                        if (!ForecastIcon) return null;
-                                        return (
-                                            <ForecastIcon.day
-                                                key={day.date}
-                                                className="size-6"
-                                            />
-                                        );
-                                    })}
-                                </Row>
-                            </Button>
-                        }
-                    >
-                        <WeatherForecastDetails />
-                    </Popper>
-                )}
-            </Row>
+                                {WeatherIcon ? <WeatherIcon.day /> : null}
+                            </GameMedallion>
+                            {hasAlerts && (
+                                <span className={styles.alertBadge}>
+                                    <Warning
+                                        aria-hidden
+                                        className="size-3 shrink-0"
+                                    />
+                                    <span className="sr-only">
+                                        Vremensko upozorenje
+                                    </span>
+                                </span>
+                            )}
+                        </span>
+                        <span className="flex min-w-0 flex-col">
+                            {conditionLabel && (
+                                <span className="hidden max-w-[9.5rem] truncate text-base font-extrabold leading-5 md:block">
+                                    {conditionLabel}
+                                </span>
+                            )}
+                            <span
+                                className={cx(
+                                    'whitespace-nowrap text-base font-extrabold leading-5 tabular-nums',
+                                    conditionLabel &&
+                                        'md:font-semibold md:text-muted-foreground md:text-xs md:leading-4',
+                                )}
+                            >
+                                {temperature}
+                            </span>
+                        </span>
+                    </button>
+                }
+            >
+                <WeatherDetails
+                    farmId={farmId}
+                    view={view}
+                    onViewChange={setView}
+                />
+            </Popper>
         </HudCard>
     );
 }

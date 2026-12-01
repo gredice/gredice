@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { GameFlagsContext } from '../../../packages/game/src/GameFlagsContext';
-import { TimeDisplay } from '../../../packages/game/src/hud/components/TimeDisplay';
+import { TimeOfDayDetails } from '../../../packages/game/src/hud/components/TimeOfDayDetails';
 import {
     createGameState,
     GameStateContext,
@@ -40,7 +40,7 @@ export function TimeDisplayStory({ debug = false }: { debug?: boolean }) {
         <GameStateContext.Provider value={gameStore}>
             <GameFlagsContext.Provider value={flags}>
                 <div className="w-[22rem]">
-                    <TimeDisplay />
+                    <TimeOfDayDetails />
                     <TimeDisplayStatus />
                 </div>
             </GameFlagsContext.Provider>

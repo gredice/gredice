@@ -1,3 +1,5 @@
+import { isLegacyBlockAlias } from '@gredice/js/blocks';
+
 const environmentAnimalEntityNames = new Set(['Ladybug']);
 
 export function isEnvironmentAnimalEntityName(name: string) {
@@ -5,5 +7,5 @@ export function isEnvironmentAnimalEntityName(name: string) {
 }
 
 export function isUserPlaceableEntityName(name: string) {
-    return !isEnvironmentAnimalEntityName(name);
+    return !isEnvironmentAnimalEntityName(name) && !isLegacyBlockAlias(name);
 }

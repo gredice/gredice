@@ -1,3 +1,4 @@
+import { GameMailboxIcon } from '@gredice/ui/GameIcons';
 import { useSearchParam } from '@gredice/ui/hooks';
 import { Stack } from '@gredice/ui/Stack';
 import { useRouter } from 'next/navigation';
@@ -11,6 +12,8 @@ import {
     notificationsViewSearchParam,
 } from '../notificationFilters';
 import { GameModal } from '../shared-ui/game-modal';
+import { GameSectionHeader } from '../shared-ui/game-pieces/GameSectionHeader';
+import { NoNotificationsPlaceholder } from '../shared-ui/NoNotificationsPlaceholder';
 import { ProfileInfo } from '../shared-ui/ProfileInfo';
 import { AccountUsersTab } from './components/AccountUsersTab';
 import { AchievementsTab } from './components/AchievementsTab';
@@ -25,10 +28,26 @@ import { SoundTab } from './components/SoundTab';
 import { SunflowersTab } from './components/SunflowersTab';
 import { OverviewNavigation } from './OverviewNavigation';
 import { overviewNavItems } from './overviewNavigationItems';
+import { overviewSectionHelp } from './overviewSectionHelp';
 
-export function OverviewModal() {
+const localOverviewSections = new Set([
+    'igra',
+    'zvuk',
+    'obavijesti',
+    'suncokreti',
+]);
+
+export function OverviewModal({
+    readOnly = false,
+}: {
+    readOnly?: boolean;
+} = {}) {
     const router = useRouter();
-    const [settingsMode, setProfileModalOpen] = useSearchParam('pregled');
+    const [requestedMode, setProfileModalOpen] = useSearchParam('pregled');
+    const settingsMode =
+        readOnly && requestedMode && !localOverviewSections.has(requestedMode)
+            ? 'igra'
+            : requestedMode;
     const [notificationsFilterParam] = useSearchParam(
         notificationsFilterSearchParam,
     );
@@ -50,6 +69,7 @@ export function OverviewModal() {
 
     useEffect(() => {
         if (
+            readOnly ||
             settingsMode !== 'obavijesti' ||
             markedNotificationChecklistTasksRef.current
         ) {
@@ -62,6 +82,7 @@ export function OverviewModal() {
     }, [
         markConfigureNotificationsTaskReady,
         markNotificationsTaskReady,
+        readOnly,
         settingsMode,
     ]);
 
@@ -98,12 +119,21 @@ export function OverviewModal() {
             open={Boolean(settingsMode)}
             onOpenChange={handleOpenChange}
             className="max-h-[90dvh] overflow-hidden md:min-w-full lg:min-w-[80%] xl:min-w-[60%] md:min-h-[70%] md:max-h-full"
+            help={settingsMode ? overviewSectionHelp[settingsMode] : undefined}
             title="Profil"
         >
             <div className="grid max-h-[calc(90dvh-5rem)] min-h-0 grid-rows-[auto_1fr] gap-4 overflow-y-auto pr-1 md:gap-0 md:grid-rows-1 md:grid-cols-[minmax(230px,auto)_1fr] md:overflow-hidden md:pr-0">
-                <Stack spacing={4} className="md:border-r md:pl-2">
-                    <ProfileInfo />
+                <Stack
+                    spacing={4}
+                    className="md:border-r-2 md:border-tertiary/50 md:pl-1"
+                >
+                    <div className="rounded-[1.125rem] border-2 border-tertiary/60 bg-tertiary/20 p-2 md:mr-4">
+                        <ProfileInfo />
+                    </div>
                     <OverviewNavigation
+                        allowedSections={
+                            readOnly ? localOverviewSections : undefined
+                        }
                         value={settingsMode}
                         onValueChange={handleNavSelection}
                     />
@@ -115,13 +145,25 @@ export function OverviewModal() {
                     {settingsMode === 'sigurnost' && <SecurityTab />}
                     {settingsMode === 'dostava' && <DeliveryTab />}
                     {settingsMode === 'zvuk' && <SoundTab />}
-                    {settingsMode === 'obavijesti' && (
-                        <NotificationsTab
-                            initialFilter={notificationsFilter}
-                            initialView={notificationsView}
-                        />
+                    {settingsMode === 'obavijesti' &&
+                        (readOnly ? (
+                            <Stack spacing={6}>
+                                <GameSectionHeader
+                                    icon={<GameMailboxIcon aria-hidden />}
+                                >
+                                    Obavijesti
+                                </GameSectionHeader>
+                                <NoNotificationsPlaceholder />
+                            </Stack>
+                        ) : (
+                            <NotificationsTab
+                                initialFilter={notificationsFilter}
+                                initialView={notificationsView}
+                            />
+                        ))}
+                    {settingsMode === 'suncokreti' && (
+                        <SunflowersTab readOnly={readOnly} />
                     )}
-                    {settingsMode === 'suncokreti' && <SunflowersTab />}
                     {settingsMode === 'postignuca' && <AchievementsTab />}
                     {settingsMode === 'korisnici' && <AccountUsersTab />}
                     {settingsMode === 'preporuke' && <ReferralsTab />}

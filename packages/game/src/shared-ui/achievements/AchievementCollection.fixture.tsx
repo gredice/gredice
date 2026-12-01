@@ -7,6 +7,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { accountAchievementsKeys } from '../../hooks/useAccountAchievements';
 import { AchievementsTab } from '../../modals/components/AchievementsTab';
+import { overviewSectionHelp } from '../../modals/overviewSectionHelp';
+import { GameModal } from '../game-modal';
 import { AchievementsOverview } from './AchievementsOverview';
 
 export type CollectionState =
@@ -138,7 +140,19 @@ export function AchievementCollectionShowcase({
                         Svaka nova razina donosi posebnu nagradu za tvoju
                         zbirku.
                     </p>
-                    {showGuide ? <AchievementsTab /> : <AchievementsOverview />}
+                    {showGuide ? (
+                        // The section as the profile modal shows it, with
+                        // the guide on the modal's help medallion.
+                        <GameModal
+                            open
+                            title="Postignuća"
+                            help={overviewSectionHelp.postignuca}
+                        >
+                            <AchievementsTab />
+                        </GameModal>
+                    ) : (
+                        <AchievementsOverview />
+                    )}
                     {allowApproval && (
                         <button
                             type="button"

@@ -1,7 +1,9 @@
 'use client';
 
 import { Button } from '@gredice/ui/Button';
+import { GameReceiptIcon } from '@gredice/ui/GameIcons';
 import { Navigate } from '@gredice/ui/icons';
+import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { sunflowerMascotArtwork } from '@gredice/ui/SunflowerVisuals';
 import { Typography } from '@gredice/ui/Typography';
@@ -9,6 +11,10 @@ import Image from 'next/image';
 import Confetti from 'react-confetti-boom';
 import { useGameAudio } from '../hooks/useGameAudio';
 import { GameModal } from '../shared-ui/game-modal';
+import {
+    GameMedallion,
+    gameCandyClassName,
+} from '../shared-ui/game-pieces/GamePieces';
 import { usePaymentStatusParam } from '../useUrlState';
 
 export function PaymentSuccessfulMessage() {
@@ -43,12 +49,20 @@ export function PaymentSuccessfulMessage() {
             onOpenChange={handleOpenChange}
             className="max-w-screen-md"
         >
-            <div className="grid md:grid-cols-2 [grid-template-areas:'sunflower'_'content'] md:[grid-template-areas:'content_sunflower'] md:p-4 gap-4">
-                <Stack spacing={6} className="[grid-area:content]">
+            <div className="grid md:grid-cols-2 [grid-template-areas:'sunflower'_'content'] md:[grid-template-areas:'content_sunflower'] md:p-2 gap-4 md:gap-6">
+                <Stack spacing={5} className="[grid-area:content]">
                     <Stack spacing={3}>
-                        <Typography level="h2" gutterBottom>
-                            {title}
-                        </Typography>
+                        <Row spacing={3} className="mb-1">
+                            <GameMedallion size="lg" tone="grass">
+                                <GameReceiptIcon />
+                            </GameMedallion>
+                            <Typography
+                                level="h2"
+                                className="min-w-0 text-3xl font-extrabold md:text-4xl"
+                            >
+                                {title}
+                            </Typography>
+                        </Row>
                         {messages.text.map((text) => (
                             <Typography key={`${text}`} level="body1">
                                 {text}
@@ -56,16 +70,18 @@ export function PaymentSuccessfulMessage() {
                         ))}
                     </Stack>
                     <Button
-                        variant="solid"
+                        variant="plain"
+                        data-tone="grass"
+                        className={gameCandyClassName('min-h-12 text-base')}
                         endDecorator={
-                            <Navigate className="size-5 animate-pulse" />
+                            <Navigate className="size-5 motion-safe:animate-pulse" />
                         }
                         onClick={() => handleOpenChange(false)}
                     >
                         Kreni u avanturu
                     </Button>
                 </Stack>
-                <div className="w-full h-full rounded-3xl bg-card flex flex-row items-end justify-center [grid-area:sunflower]">
+                <div className="flex h-full w-full flex-row items-end justify-center rounded-[1.375rem] border-2 border-tertiary/60 bg-tertiary/20 bg-[radial-gradient(circle_at_50%_88%,rgb(123_208_58_/_0.4)_0,rgb(229_247_210_/_0.45)_36%,transparent_70%)] pt-4 dark:bg-[radial-gradient(circle_at_50%_88%,rgb(123_208_58_/_0.32)_0,rgb(123_208_58_/_0.1)_36%,transparent_70%)] [grid-area:sunflower]">
                     <Confetti mode="fall" />
                     <div className="size-40 relative">
                         <Image

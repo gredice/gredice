@@ -61,18 +61,22 @@ test('keeps the checklist error and retry state reachable', async ({
     await expect(trigger).toBeVisible();
 });
 
-test('tutorial checklist trigger shows icon with progress count below it', async ({
+test('tutorial checklist trigger is a sunflower medallion with progress in its name', async ({
     mount,
     page,
 }) => {
     await mount(<TutorialChecklistHudStory />);
 
     const trigger = page.locator('[data-tutorial-checklist-trigger="true"]');
-    const progress = page.locator('[data-tutorial-checklist-progress="true"]');
     const claimDot = page.locator('[data-tutorial-checklist-claim-dot="true"]');
     await expect(trigger).toBeVisible();
     await expect(trigger).not.toContainText('Zadaci');
-    await expect(progress).toHaveText('1/3');
+    await expect(trigger).toHaveAccessibleName('Zadaci 1/3');
+    await expect(trigger).toHaveAttribute('title', 'Zadaci 1/3');
+    // The progress lives in the name; no label sits under the medallion.
+    await expect(
+        page.locator('[data-tutorial-checklist-progress="true"]'),
+    ).toHaveCount(0);
     const triggerIcon = trigger.locator(
         '[data-tutorial-checklist-trigger-icon="true"]',
     );
@@ -82,43 +86,32 @@ test('tutorial checklist trigger shows icon with progress count below it', async
         /\/assets\/hud\/tutorial-task-list\.png/,
     );
     await expect(trigger.locator('svg')).toHaveCount(0);
+    await expect(
+        trigger.locator('[data-game-medallion][data-tone="sunflower"]'),
+    ).toBeVisible();
+
+    // Claimable rewards show as a red count badge on the medallion.
     await expect(claimDot).toBeVisible();
-    await expect(claimDot).toHaveText('');
+    await expect(claimDot).toHaveText('1');
+    await expect(claimDot.locator('.animate-ping')).toHaveCount(1);
 
     const triggerBox = await trigger.boundingBox();
-    expect(Math.round(triggerBox?.width ?? 0)).toBe(40);
-    expect(Math.round(triggerBox?.height ?? 0)).toBe(40);
-
+    expect(Math.round(triggerBox?.width ?? 0)).toBeGreaterThanOrEqual(44);
+    expect(Math.round(triggerBox?.height ?? 0)).toBeGreaterThanOrEqual(44);
     const iconBox = await triggerIcon.boundingBox();
-    const progressBox = await progress.boundingBox();
-    const dotBox = await claimDot.boundingBox();
-    expect(iconBox).not.toBeNull();
     expect(iconBox?.width ?? 0).toBeGreaterThanOrEqual(30);
-    expect(progressBox).not.toBeNull();
+    const dotBox = await claimDot.boundingBox();
     expect(dotBox).not.toBeNull();
-    expect(iconBox?.y ?? 0).toBeLessThan(triggerBox?.y ?? 0);
-    expect(progressBox?.y ?? 0).toBeGreaterThan(iconBox?.y ?? 0);
-    expect((iconBox?.y ?? 0) + (iconBox?.height ?? 0)).toBeLessThanOrEqual(
-        (progressBox?.y ?? 0) + 1,
-    );
-    expect(
-        (progressBox?.y ?? 0) + (progressBox?.height ?? 0),
-    ).toBeLessThanOrEqual((triggerBox?.y ?? 0) + (triggerBox?.height ?? 0) + 1);
     expect(dotBox?.x ?? 0).toBeGreaterThanOrEqual(
-        (triggerBox?.x ?? 0) + (triggerBox?.width ?? 0) - 10,
+        (triggerBox?.x ?? 0) + (triggerBox?.width ?? 0) - 16,
     );
-    expect(dotBox?.y ?? 0).toBeLessThan((triggerBox?.y ?? 0) + 2);
-    const progressFontSize = await progress.evaluate(
-        (node) => window.getComputedStyle(node).fontSize,
-    );
-    expect(progressFontSize).toBe('12px');
+    expect(dotBox?.y ?? 0).toBeLessThan((triggerBox?.y ?? 0) + 4);
     const triggerBorderRadius = await trigger.evaluate((node) =>
         Number.parseFloat(window.getComputedStyle(node).borderRadius),
     );
     expect(triggerBorderRadius).toBeGreaterThanOrEqual(
         Math.round((triggerBox?.width ?? 0) / 2),
     );
-    await expect(claimDot.locator('.animate-ping')).toHaveCount(1);
 });
 
 test('tutorial checklist modal uses claimable checklist cards and collapses completed days', async ({

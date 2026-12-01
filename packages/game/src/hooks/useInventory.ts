@@ -1,13 +1,17 @@
 import { clientAuthenticated } from '@gredice/client';
 import { useQuery } from '@tanstack/react-query';
+import { useIsLocalHudPreview } from '../localPreview';
 import { useCurrentUser } from './useCurrentUser';
 
 export const inventoryQueryKey = ['inventory'];
 
 export function useInventory() {
     const { data: user } = useCurrentUser();
+    const isLocalHudPreview = useIsLocalHudPreview();
     return useQuery({
-        queryKey: inventoryQueryKey,
+        queryKey: isLocalHudPreview
+            ? [...inventoryQueryKey, 'local-hud-preview']
+            : inventoryQueryKey,
         queryFn: async () => {
             const response = await clientAuthenticated().api.inventory.$get();
             if (response.status === 401) {

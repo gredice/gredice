@@ -1,13 +1,11 @@
-import { Typography } from '@gredice/ui/Typography';
+import { GameMailboxIcon } from '@gredice/ui/GameIcons';
+import { GameEmptyState } from './GameEmptyState';
 
 export function NoNotificationsPlaceholder() {
     return (
-        <Typography
-            level="body2"
-            className="flex items-center gap-4 p-4 justify-center"
-        >
-            <span className="text-2xl pb-1">📪</span>
-            <span>Nema novih obavijesti</span>
-        </Typography>
+        <GameEmptyState
+            icon={<GameMailboxIcon aria-hidden />}
+            title="Nema novih obavijesti"
+        />
     );
 }

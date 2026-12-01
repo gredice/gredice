@@ -1,7 +1,12 @@
 import type { BlockData, GardenPackCatalogueOffer } from '@gredice/client';
-import { Button } from '@gredice/ui/Button';
+import { GameSunflowerIcon } from '@gredice/ui/GameIcons';
+import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
 import { getAutumnArrangementPreviewUrl } from '../arrangements/autumnArrangements';
+import {
+    GameCandyButton,
+    gameChipClassName,
+} from '../shared-ui/game-pieces/GamePieces';
 import { useGameState } from '../useGameState';
 import { GardenPackOfferContents } from './GardenPackOfferContents';
 import {
@@ -27,10 +32,10 @@ export function GardenPackOfferCard({
     const comparison = getGardenPackComparison(offer);
     return (
         <article
-            className="min-w-0 border-b pb-4 space-y-3"
+            className="min-w-0 space-y-3 rounded-2xl border-2 border-tertiary/50 bg-tertiary/10 p-3"
             data-pack-offer={offer.productId}
         >
-            <h3 className="font-semibold text-lg break-words">{name}</h3>
+            <h3 className="text-lg font-extrabold break-words">{name}</h3>
             {preview && (
                 <figure className="space-y-2">
                     <Image
@@ -42,9 +47,9 @@ export function GardenPackOfferCard({
                         height={600}
                         unoptimized
                         alt={`Prijedlog uređenja: ${name}`}
-                        className="w-full h-auto rounded"
+                        className="h-auto w-full rounded-xl border-2 border-tertiary/60"
                     />
-                    <figcaption className="text-sm text-muted-foreground">
+                    <figcaption className="text-sm font-semibold text-muted-foreground">
                         Okolina nije dio paketa:{' '}
                         {preview.scenery
                             .map(
@@ -59,11 +64,17 @@ export function GardenPackOfferCard({
             {description && (
                 <p className="text-sm break-words">{description}</p>
             )}
-            <p className="font-semibold">
+            <p
+                className={cx(
+                    gameChipClassName,
+                    'inline-flex items-center gap-1 px-2.5 py-0.5 text-sm',
+                )}
+            >
                 Paket: {offer.quote.chargedSunflowers} suncokreta
+                <GameSunflowerIcon aria-hidden className="size-4" />
             </p>
             {comparison && (
-                <p className="text-sm text-muted-foreground">
+                <p className="text-sm font-semibold text-muted-foreground">
                     Isti predmeti pojedinačno: {comparison.total} suncokreta.
                     {comparison.saving > 0
                         ? ` Razlika: ${comparison.saving} suncokreta manje za paket.`
@@ -80,7 +91,7 @@ export function GardenPackOfferCard({
                 </p>
             )}
             <details>
-                <summary className="cursor-pointer rounded py-2 focus-visible:outline-2">
+                <summary className="cursor-pointer rounded-xl py-2 font-bold focus-visible:outline-2">
                     Sadržaj i pojedinačni predmeti
                 </summary>
                 <GardenPackOfferContents
@@ -89,14 +100,14 @@ export function GardenPackOfferCard({
                     individualItems
                 />
             </details>
-            <Button
+            <GameCandyButton
                 disabled={!offer.available}
-                size="sm"
+                tone="grass"
                 onClick={onReview}
                 aria-label={`Pregledaj kupnju: ${name}`}
             >
                 Pregledaj kupnju
-            </Button>
+            </GameCandyButton>
         </article>
     );
 }

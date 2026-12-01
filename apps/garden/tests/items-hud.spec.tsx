@@ -258,6 +258,7 @@ async function dispatchTouchDrag({
         pointerId,
         pointerType: 'touch',
     });
+    return pointerId;
 }
 
 function getPlacementRequestPosition(body: unknown) {
@@ -329,7 +330,7 @@ test('warms item thumbnails one menu level ahead while idle', async ({
         .toContain('LemonadeStand.webp');
 });
 
-test('item picker floats above the bottom edge without a border', async ({
+test('item picker floats above the bottom edge as a game card', async ({
     mount,
     page,
 }) => {
@@ -361,7 +362,8 @@ test('item picker floats above the bottom edge without a border', async ({
         };
     });
 
-    expect(surfaceStyle.borderWidths).toEqual(['0px', '0px', '0px', '0px']);
+    // The cream game card's rim, thicker along the bottom.
+    expect(surfaceStyle.borderWidths).toEqual(['3px', '3px', '6px', '3px']);
     expect(surfaceStyle.boxShadow).not.toBe('none');
 });
 
@@ -447,6 +449,152 @@ test('controls instructions clear the item picker on tablet layouts', async ({
     );
 });
 
+for (const viewport of [
+    { height: 800, width: 1280 },
+    { height: 900, width: 1440 },
+    { height: 1000, width: 1709 },
+    { height: 844, width: 390 },
+]) {
+    test(`controls instructions open as the popup of their button at ${viewport.width.toString()} px`, async ({
+        mount,
+        page,
+    }) => {
+        await page.setViewportSize(viewport);
+        // The popup zooms and slides in; measure where it rests, not mid-way.
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await mount(<ItemsHudControlsTooltipStory />);
+
+        const guide = page.locator('[data-controls-tooltip-hud="open"]');
+        const toggle = page.getByTitle('Sakrij kontrole');
+        const close = guide.getByRole('button', { name: 'Zatvori' });
+        await expect(guide).toBeVisible();
+        await expect(guide).toHaveAccessibleName('Kontrole');
+
+        const [guideBox, toggleBox, railBox, pickerBox, closeBox] =
+            await Promise.all([
+                guide.boundingBox(),
+                toggle.boundingBox(),
+                page.getByTestId('bottom-controls').boundingBox(),
+                page.locator('[data-items-hud]').boundingBox(),
+                close.boundingBox(),
+            ]);
+        if (!guideBox || !toggleBox || !railBox || !pickerBox || !closeBox) {
+            throw new Error('Expected the guide, its button and the tray');
+        }
+        const railInset = await page
+            .getByTestId('bottom-controls')
+            .evaluate((node) =>
+                Number.parseFloat(window.getComputedStyle(node).paddingLeft),
+            );
+
+        // Just above its button, starting at the button row's inset. The
+        // popup can land on a half pixel, so allow one pixel either way.
+        const gapAboveToggle = toggleBox.y - (guideBox.y + guideBox.height);
+        expect(Math.abs(gapAboveToggle - 16)).toBeLessThanOrEqual(1);
+        expect(Math.round(guideBox.x)).toBe(Math.round(railBox.x + railInset));
+        expect(guideBox.x + guideBox.width).toBeGreaterThanOrEqual(
+            toggleBox.x + toggleBox.width,
+        );
+        expect(guideBox.x + guideBox.width).toBeLessThanOrEqual(
+            viewport.width - 8,
+        );
+        // Clear of the item tray beside or below the button row.
+        expect(
+            guideBox.x + guideBox.width <= pickerBox.x ||
+                guideBox.y + guideBox.height <= pickerBox.y,
+        ).toBe(true);
+        // The close check is seated inside the card's corner.
+        expect(closeBox.x + closeBox.width).toBeLessThanOrEqual(
+            guideBox.x + guideBox.width,
+        );
+        expect(closeBox.y).toBeGreaterThanOrEqual(guideBox.y);
+        await expectTailOnToggleCentre(page);
+    });
+}
+
+/** The card's tail points at the centre of the controls button. */
+async function expectTailOnToggleCentre(page: Page) {
+    const tail = page.locator('[data-controls-tooltip-tail]');
+    const toggle = page.locator(
+        'button[aria-controls="game-controls-tooltip"]',
+    );
+    // The card can still be settling into place after it opens.
+    await expect
+        .poll(async () => {
+            const [tailBox, toggleBox] = await Promise.all([
+                tail.boundingBox(),
+                toggle.boundingBox(),
+            ]);
+            if (!tailBox || !toggleBox) return Number.POSITIVE_INFINITY;
+            return Math.abs(
+                tailBox.x +
+                    tailBox.width / 2 -
+                    (toggleBox.x + toggleBox.width / 2),
+            );
+        })
+        .toBeLessThanOrEqual(1.5);
+}
+
+test('controls instructions tail follows its button when the card is pushed in from the edge', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ height: 640, width: 320 });
+    await mount(<ItemsHudControlsTooltipStory />);
+    await expect(
+        page.locator('[data-controls-tooltip-hud="open"]'),
+    ).toBeVisible();
+    await expectTailOnToggleCentre(page);
+
+    // Push the button row inward so the card is clamped against the
+    // viewport's right edge instead of starting at the row's inset.
+    await page.getByTestId('bottom-controls').evaluate((node) => {
+        if (node instanceof HTMLElement) node.style.paddingLeft = '120px';
+    });
+    await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+    await expectTailOnToggleCentre(page);
+});
+
+test('controls instructions tail tracks a position-only shift in the button row', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ height: 800, width: 1280 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mount(<ItemsHudControlsTooltipStory />);
+
+    const card = page.locator('[data-controls-tooltip-hud="open"]');
+    const toggle = page.getByTitle('Sakrij kontrole');
+    const row = page.getByTestId('bottom-controls');
+    await row.evaluate((node) => {
+        if (node instanceof HTMLElement) node.style.width = '320px';
+    });
+    await expect(card).toBeVisible();
+    await expectTailOnToggleCentre(page);
+    const cardBefore = await card.boundingBox();
+    const toggleBefore = await toggle.boundingBox();
+    if (!cardBefore || !toggleBefore) throw new Error('Missing controls');
+
+    await row.evaluate((node) => {
+        const insertedControl = document.createElement('div');
+        insertedControl.className = 'h-10 w-8 shrink-0';
+        insertedControl.setAttribute('aria-hidden', 'true');
+        node.prepend(insertedControl);
+    });
+
+    await expectTailOnToggleCentre(page);
+    const cardAfter = await card.boundingBox();
+    const toggleAfter = await toggle.boundingBox();
+    if (!cardAfter || !toggleAfter) throw new Error('Missing moved controls');
+    expect(toggleAfter.x).toBeGreaterThan(toggleBefore.x + 20);
+    expect(toggleAfter.width).toBe(toggleBefore.width);
+    expect(cardAfter.width).toBe(cardBefore.width);
+    expect(Math.abs(cardAfter.x - cardBefore.x)).toBeLessThanOrEqual(1);
+    expect(
+        Math.abs(toggleAfter.y - cardAfter.y - cardAfter.height - 16),
+    ).toBeLessThanOrEqual(1);
+});
+
 test('automatically opening controls instructions preserve focus', async ({
     mount,
     page,
@@ -529,6 +677,11 @@ test('item picker reveals a recycle drop target during pickup', async ({
         'false',
     );
     await expect(page.getByText('Recikliranje')).toBeVisible();
+    await expect(picker).toHaveAttribute('data-tone', 'grass');
+    await expect(picker).toHaveCSS('border-top-style', 'dashed');
+    await expect(
+        picker.locator('[data-block-options-medallion="recycle"]'),
+    ).toBeVisible();
 });
 
 test('sandbox item picker reveals a delete drop target during pickup', async ({
@@ -541,6 +694,10 @@ test('sandbox item picker reveals a delete drop target during pickup', async ({
     const picker = page.locator('[data-items-hud]');
     await expect(picker).toHaveAttribute('data-items-hud-drop-target', 'true');
     await expect(page.getByText('Obriši')).toBeVisible();
+    await expect(picker).toHaveAttribute('data-tone', 'ripe');
+    await expect(
+        picker.locator('[data-block-options-medallion="delete"]'),
+    ).toBeVisible();
     await expect(
         page.locator('[data-sandbox-block-trash-drop-target="true"]'),
     ).toHaveCount(0);
@@ -559,7 +716,7 @@ test('item picker highlights while the picked block is over the drop target', as
         'data-items-hud-drop-target-active',
         'true',
     );
-    await expect(picker).toHaveClass(/border-red-500/u);
+    await expect(picker).toHaveCSS('border-top-style', 'solid');
 });
 
 test('pots and mulch are listed under the decoration picker', async ({
@@ -786,6 +943,35 @@ test('terrain blocks are grouped by biome or material type', async ({
     }
 });
 
+test('sandbox terrain groups variants and only offers current corner stairs', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize(TABLET_VIEWPORT);
+    await mount(<LocalSandboxItemsHudStory />);
+
+    const cornerStairs = page.getByRole('button', {
+        name: 'Kutne kamene stube',
+        exact: true,
+    });
+    const fallingSnow = page.getByRole('button', {
+        name: 'Block Snow Falling',
+        exact: true,
+    });
+
+    await page.getByRole('button', { name: 'Blokovi', exact: true }).click();
+    await expect(cornerStairs).toHaveCount(0);
+    await expect(fallingSnow).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Kamen', exact: true }).click();
+    await expect(cornerStairs).toHaveCount(1);
+    await expect(cornerStairs).toBeVisible();
+
+    await page.getByRole('button', { name: 'Natrag' }).click();
+    await page.getByRole('button', { name: 'Snijeg', exact: true }).click();
+    await expect(fallingSnow).toBeVisible();
+});
+
 test('tool picker lists functional garden boxes outside sandbox', async ({
     mount,
     page,
@@ -873,6 +1059,7 @@ test('sandbox decoration picker includes special blocks', async ({
 
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Blokovi' }).click();
+    await page.getByRole('button', { name: 'Snijeg', exact: true }).click();
 
     await expect(
         page.getByRole('button', { name: 'Block Snow Falling' }),
@@ -1061,7 +1248,7 @@ test('local sandbox decoration picker includes current decoration blocks', async
     await expect(page.getByRole('button', { name: 'MulchWood' })).toBeVisible();
 });
 
-test('item picker price buttons use the soft surface', async ({
+test('item picker price buttons use the sunflower chip', async ({
     mount,
     page,
 }) => {
@@ -1074,7 +1261,30 @@ test('item picker price buttons use the soft surface', async ({
         .filter({ hasText: '10' })
         .first();
     await expect(priceButton).toBeVisible();
-    await expect(priceButton).toHaveClass(/bg-primary\/10/u);
+    await expect(priceButton).toHaveCSS(
+        'background-color',
+        'rgb(255, 244, 194)',
+    );
+});
+
+test('item sockets in a flyout show no name but keep their accessible name', async ({
+    mount,
+    page,
+}) => {
+    await mount(<ItemsHudAlignmentStory />);
+
+    await page.getByRole('button', { name: 'Gredica 1 × 2' }).click();
+
+    const item = page.getByRole('button', {
+        name: 'Raised Bed 1 × 2',
+        exact: true,
+    });
+    await expect(item).toBeVisible();
+    await expect(item).toHaveAttribute('title', 'Raised Bed 1 × 2');
+    // Only the socket and its price chip; no name under the socket.
+    await expect(page.locator('[data-items-picker-scroll]')).not.toContainText(
+        'Raised Bed',
+    );
 });
 
 test('raised-bed picker offers one complete 1 x 2 bed at the combined price', async ({
@@ -1150,6 +1360,255 @@ test('dragging an affordable picker item requests a scene drop without opening d
     ).toHaveCount(0);
 });
 
+test('releasing a stone dragged from the flyout leaves its details closed', async ({
+    mount,
+    page,
+}) => {
+    await mount(<ItemsHudDragStateStory />);
+
+    await page.getByRole('button', { name: 'Blokovi', exact: true }).click();
+    await page.getByRole('button', { name: 'Kamen', exact: true }).click();
+    const stone = page.locator('[data-items-hud-entity="Block_Stone"]');
+    const dragState = page.getByTestId('hud-placement-drag-state');
+
+    await dragLocatorByMouse(page, stone);
+    await page.mouse.move(100, 250, { steps: 5 });
+    await expect(dragState).toHaveText('Block_Stone:drag');
+    await expect(stone).toBeHidden();
+    await page.mouse.up();
+
+    await expect(dragState).toHaveText('Block_Stone:drop');
+    await expect(stone).toBeVisible();
+    await expect(stone).toHaveAttribute('aria-expanded', 'false');
+
+    await stone.press('Enter');
+    await expect(stone).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('closing the flyout during a drag cancels placement when the socket unmounts', async ({
+    mount,
+    page,
+}) => {
+    await mount(<ItemsHudDragStateStory />);
+
+    const category = page.getByRole('button', { name: 'Blokovi', exact: true });
+    await category.click();
+    await page.getByRole('button', { name: 'Kamen', exact: true }).click();
+    const stone = page.locator('[data-items-hud-entity="Block_Stone"]');
+    const dragState = page.getByTestId('hud-placement-drag-state');
+
+    await dragLocatorByMouse(page, stone);
+    await expect(dragState).toHaveText('Block_Stone:drag');
+    await expect(stone).toBeHidden();
+    await expect(stone).toHaveCount(1);
+
+    await category.press('Enter');
+    await expect(stone).toHaveCount(0);
+    await expect(dragState).toHaveText('idle');
+
+    await page.mouse.up();
+    await expect(dragState).toHaveText('idle');
+    await expect(category).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('releasing during the picker exit animation does not request a drop', async ({
+    mount,
+    page,
+}) => {
+    await mount(<ItemsHudDragStateStory />);
+    await page.addStyleTag({
+        content: `
+            [data-items-picker-content][data-ending-style] {
+                animation-duration: 5s !important;
+            }
+        `,
+    });
+
+    const category = page.getByRole('button', { name: 'Blokovi', exact: true });
+    await category.click();
+    await page.getByRole('button', { name: 'Kamen', exact: true }).click();
+    const picker = page.locator('[data-items-picker-content="true"]');
+    const stone = picker.locator('[data-items-hud-entity="Block_Stone"]');
+    const dragState = page.getByTestId('hud-placement-drag-state');
+
+    await dragLocatorByMouse(page, stone);
+    await page.mouse.move(100, 250, { steps: 5 });
+    await expect(dragState).toHaveText('Block_Stone:drag');
+
+    await category.press('Enter');
+    await expect(picker).toHaveAttribute('data-ending-style', '');
+    await expect(stone).toHaveCount(1);
+    await page.mouse.up();
+    await expect(stone).toHaveCount(1);
+    await expect(dragState).toHaveText('idle');
+});
+
+test('losing pointer capture before release cancels placement and restores the flyout', async ({
+    mount,
+    page,
+}) => {
+    await mount(<ItemsHudDragStateStory />);
+
+    await page.getByRole('button', { name: 'Blokovi', exact: true }).click();
+    await page.getByRole('button', { name: 'Kamen', exact: true }).click();
+    const stone = page.locator('[data-items-hud-entity="Block_Stone"]');
+    const dragState = page.getByTestId('hud-placement-drag-state');
+    await stone.evaluate((element) => {
+        element.addEventListener(
+            'gotpointercapture',
+            (event) => {
+                if (event instanceof PointerEvent) {
+                    element.setAttribute(
+                        'data-test-pointer-id',
+                        String(event.pointerId),
+                    );
+                }
+            },
+            { once: true },
+        );
+    });
+
+    const point = await dragLocatorByMouse(page, stone);
+    await expect(dragState).toHaveText('Block_Stone:drag');
+    const released = await stone.evaluate((element) => {
+        const pointerId = Number(element.getAttribute('data-test-pointer-id'));
+        if (!element.hasPointerCapture(pointerId)) {
+            return false;
+        }
+        element.releasePointerCapture(pointerId);
+        return true;
+    });
+    expect(released).toBe(true);
+
+    // Chromium delivers the lost-capture event with the next pointer input.
+    await page.mouse.move(point.x, point.y - 10);
+    await expect(dragState).toHaveText('idle');
+    await expect(stone).toBeVisible();
+
+    await page.mouse.up();
+    await expect(dragState).toHaveText('idle');
+});
+
+test('a stone socket click opens details after drag click suppression expires', async ({
+    mount,
+    page,
+}) => {
+    await page.clock.install();
+    await mount(<ItemsHudDragStateStory />);
+
+    await page.getByRole('button', { name: 'Blokovi', exact: true }).click();
+    await page.getByRole('button', { name: 'Kamen', exact: true }).click();
+    const stone = page.locator('[data-items-hud-entity="Block_Stone"]');
+
+    const pointerId = await dispatchTouchDrag({
+        endEvent: 'pointerup',
+        locator: stone,
+        page,
+    });
+    await expect(page.getByTestId('hud-placement-drag-state')).toHaveText(
+        'Block_Stone:drop',
+    );
+    await expect(stone).toBeVisible();
+    await page.clock.fastForward(1_000);
+
+    // Use the same pointer and button without resetting suppression on down.
+    await stone.evaluate((element, pointerId) => {
+        element.dispatchEvent(
+            new PointerEvent('click', {
+                bubbles: true,
+                button: 0,
+                cancelable: true,
+                detail: 1,
+                pointerId,
+                pointerType: 'touch',
+            }),
+        );
+    }, pointerId);
+    await expect(stone).toHaveAttribute('aria-expanded', 'true');
+});
+
+test.describe('phone item socket', () => {
+    test.use({ hasTouch: true, viewport: MOBILE_VIEWPORT });
+
+    test('a plain touch tap opens stone details once', async ({
+        mount,
+        page,
+    }) => {
+        await mount(<ItemsHudDragStateStory />);
+
+        await page.getByRole('button', { name: 'Blokovi', exact: true }).tap();
+        await page.getByRole('button', { name: 'Kamen', exact: true }).tap();
+        const stone = page.locator('[data-items-hud-entity="Block_Stone"]');
+        await expect(stone).toHaveAttribute('aria-expanded', 'false');
+        await stone.evaluate((element) => {
+            const clicks: boolean[] = [];
+            element.addEventListener('click', (event) => {
+                clicks.push(event.isTrusted);
+                element.setAttribute(
+                    'data-test-clicks',
+                    JSON.stringify(clicks),
+                );
+            });
+        });
+
+        await stone.tap();
+        await expect(stone).toHaveAttribute('aria-expanded', 'true');
+        await expect(stone).toHaveAttribute('data-test-clicks', '[true]');
+        await expect(page.getByTestId('hud-placement-drag-state')).toHaveText(
+            'idle',
+        );
+    });
+
+    test('dragging a stone requests a drop and the next tap opens its details', async ({
+        mount,
+        page,
+    }) => {
+        await mount(<ItemsHudDragStateStory />);
+
+        await page.getByRole('button', { name: 'Blokovi', exact: true }).tap();
+        await page.getByRole('button', { name: 'Kamen', exact: true }).tap();
+        const sheet = page.locator('[data-items-picker-layout="sheet"]');
+        const stone = sheet.locator('[data-items-hud-entity="Block_Stone"]');
+        const dragState = page.getByTestId('hud-placement-drag-state');
+        await expect(stone).toBeVisible();
+        const box = await stone.boundingBox();
+        if (!box) throw new Error('Missing stone socket bounds');
+
+        const x = Math.round(box.x + box.width / 2);
+        const y = Math.round(box.y + box.height / 2);
+        const touch = await page.context().newCDPSession(page);
+        try {
+            await touch.send('Input.dispatchTouchEvent', {
+                type: 'touchStart',
+                touchPoints: [{ x, y }],
+            });
+            await touch.send('Input.dispatchTouchEvent', {
+                type: 'touchMove',
+                touchPoints: [{ x, y: y - 24 }],
+            });
+            await touch.send('Input.dispatchTouchEvent', {
+                type: 'touchMove',
+                touchPoints: [{ x, y: 125 }],
+            });
+            await expect(dragState).toHaveText('Block_Stone:drag');
+            await expect(sheet).toBeHidden();
+            await touch.send('Input.dispatchTouchEvent', {
+                type: 'touchEnd',
+                touchPoints: [],
+            });
+        } finally {
+            await touch.detach();
+        }
+
+        await expect(dragState).toHaveText('Block_Stone:drop');
+        await expect(stone).toBeVisible();
+        await expect(stone).toHaveAttribute('aria-expanded', 'false');
+
+        await stone.tap();
+        await expect(stone).toHaveAttribute('aria-expanded', 'true');
+    });
+});
+
 test('dragging a nested picker item hides and restores the same picker state on desktop', async ({
     mount,
     page,
@@ -1194,7 +1653,11 @@ test('dragging a nested picker item hides and restores the same picker state on 
         'Malč',
     );
     await expect(mulchButton).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Posude' })).toHaveCount(0);
+    await expect(
+        pickerContent.locator(
+            '[data-items-picker-group-label][aria-pressed="true"]',
+        ),
+    ).toHaveText('Malč');
 });
 
 test('dismissing a nested picker keeps its content during the close animation', async ({
@@ -1218,7 +1681,11 @@ test('dismissing a nested picker keeps its content during the close animation', 
         'data-active-items-picker',
         'Malč',
     );
-    await expect(page.getByRole('button', { name: 'Posude' })).toHaveCount(0);
+    await expect(
+        pickerContent.locator(
+            '[data-items-picker-group-label][aria-pressed="true"]',
+        ),
+    ).toHaveText('Malč');
 
     await page.waitForTimeout(220);
     await expect(pickerContent).toHaveCount(0);

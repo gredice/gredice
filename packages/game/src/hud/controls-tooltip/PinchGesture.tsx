@@ -1,15 +1,19 @@
+import { cx } from '@gredice/ui/utils';
+import styles from './ControlsTooltip.module.css';
+
 export type PinchGestureProps = { spread: number };
 
+/** Two grass fingertips pinching or spreading, with accent arrows. */
 export function PinchGesture({ spread }: PinchGestureProps) {
     const touchDistance = 4 + spread * 12;
     const isOpening = spread > 0.5;
 
     return (
-        <div className="relative flex h-8 w-16 items-center justify-center">
+        <div className="relative flex h-8 w-16 shrink-0 items-center justify-center">
             <svg
                 viewBox="0 0 36 12"
-                className="absolute h-3 w-9 stroke-muted-foreground/35"
-                strokeWidth="1.2"
+                className={cx(styles.accentStroke, 'absolute h-3 w-9')}
+                strokeWidth="1.75"
                 fill="none"
                 aria-hidden="true"
             >
@@ -38,8 +42,13 @@ export function PinchGesture({ spread }: PinchGestureProps) {
                         transition: 'transform 80ms linear',
                     }}
                 >
-                    <div className="absolute size-full animate-ping rounded-full bg-muted-foreground/20" />
-                    <div className="size-2.5 rounded-full border border-muted-foreground/30 bg-muted-foreground/60" />
+                    <div
+                        className={cx(
+                            styles.fingertipRing,
+                            'absolute size-full motion-safe:animate-ping',
+                        )}
+                    />
+                    <div className={cx(styles.fingertip, 'size-3')} />
                 </div>
             ))}
         </div>

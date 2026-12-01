@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { type BufferGeometry, Vector3 } from 'three';
 import {
     type ActiveDragPreviewTarget,
@@ -8,7 +8,6 @@ import {
 import { useBlockData } from '../../hooks/useBlockData';
 import { useCurrentGarden } from '../../hooks/useCurrentGarden';
 import { useOperations } from '../../hooks/useOperations';
-import type { GLTFResult } from '../../models/GameAssets';
 import { updateGameProfileMetadata } from '../../scene/gameProfileMetadata';
 import {
     type GameQualityProfile,
@@ -21,17 +20,13 @@ import { type ActiveDragPreview, useGameState } from '../../useGameState';
 import { getStackHeight } from '../../utils/getStackHeight';
 import { getRaisedBedFootprintSegments } from '../../utils/raisedBedBlocks';
 import { isRaisedBedFieldOccupied } from '../../utils/raisedBedFields';
-import {
-    getGridPositionFromIndex,
-    type RaisedBedOrientation,
-} from '../../utils/raisedBedOrientation';
 import { useGameGLTF } from '../../utils/useGameGLTF';
 import { chunkMeshInstances } from '../chunkedMeshGeometry';
 import {
     type EntityBlockInstance,
     EntityInstancesGeometry,
 } from '../EntityInstancesBlock';
-import { MulchPatchMaterial, useMulchPatchGeometries } from './MulchPatch';
+import { MulchPatchMaterial, useMulchPatchGeometry } from './MulchPatch';
 import {
     fullMulchPatchConnectionMask,
     isMulchBlockName,
@@ -41,8 +36,16 @@ import {
 } from './mulchPatchGeometry';
 import { appliedMulchOperationsOldestFirst } from './raisedBedMulchOperationOrder';
 import {
+    getFieldMulchPatch,
+    getRaisedBedSoilBounds,
+    getWholeBedMulchPatch,
+    type RaisedBedSoilBounds,
+} from './raisedBedMulchPlacement';
+import {
     getRaisedBedMulchRenderGroups,
+    type RaisedBedMulchRenderGroup,
     type RaisedBedMulchRenderPatch,
+    resolveRaisedBedMulchPieceOptions,
 } from './raisedBedMulchRenderGroups';
 import {
     isFieldMulchApplication,
@@ -58,13 +61,6 @@ type RaisedBedFieldData =
     CurrentGardenData['raisedBeds'][number]['fields'][number];
 
 type RaisedBedDirtGeometryName = 'Raised_Bed_U_1';
-
-type FootprintBounds = {
-    minX: number;
-    maxX: number;
-    minZ: number;
-    maxZ: number;
-};
 
 type RaisedBedPlacement = {
     block: Block;
@@ -185,31 +181,6 @@ function getRaisedBedSurfaceY(origin: [number, number, number]) {
     return origin[1] - 0.75;
 }
 
-function getFieldWorldPosition(input: {
-    blockIndex: number;
-    localPositionIndex: number;
-    orientation: RaisedBedOrientation;
-    origin: [number, number, number];
-}) {
-    const { blockIndex, localPositionIndex, orientation, origin } = input;
-    const offsetX =
-        orientation === 'vertical' ? 0.31 - blockIndex * 0.05 : 0.27;
-    const offsetZ =
-        orientation === 'vertical' ? 0.27 : 0.27 + blockIndex * 0.05;
-    const multiplierX = orientation === 'vertical' ? 0.285 : 0.27;
-    const multiplierZ = orientation === 'vertical' ? 0.27 : 0.285;
-    const { row, col } = getGridPositionFromIndex(
-        localPositionIndex,
-        orientation,
-    );
-
-    return [
-        origin[0] + col * multiplierX - offsetX,
-        getRaisedBedSurfaceY(origin),
-        origin[2] + (2 - row) * multiplierZ - offsetZ,
-    ] as [number, number, number];
-}
-
 function getPlacementForPositionIndex(
     placements: RaisedBedPlacement[],
     positionIndex: number,
@@ -229,7 +200,7 @@ function getPlacementForPositionIndex(
     return null;
 }
 
-function getGeometryFootprintBounds(geometry: BufferGeometry): FootprintBounds {
+function getGeometrySoilBounds(geometry: BufferGeometry): RaisedBedSoilBounds {
     geometry.computeBoundingBox();
     const boundingBox = geometry.boundingBox;
 
@@ -248,100 +219,6 @@ function getGeometryFootprintBounds(geometry: BufferGeometry): FootprintBounds {
         minZ: boundingBox.min.z,
         maxZ: boundingBox.max.z,
     };
-}
-
-function rotateFootprintBounds(
-    bounds: FootprintBounds,
-    rotationQuarterTurns: number,
-): FootprintBounds {
-    const normalizedTurns = ((rotationQuarterTurns % 4) + 4) % 4;
-    const corners = [
-        [bounds.minX, bounds.minZ],
-        [bounds.minX, bounds.maxZ],
-        [bounds.maxX, bounds.minZ],
-        [bounds.maxX, bounds.maxZ],
-    ] as const;
-
-    const rotatedCorners = corners.map(([x, z]) => {
-        switch (normalizedTurns) {
-            case 1:
-                return [-z, x] as const;
-            case 2:
-                return [-x, -z] as const;
-            case 3:
-                return [z, -x] as const;
-            default:
-                return [x, z] as const;
-        }
-    });
-
-    return {
-        minX: Math.min(...rotatedCorners.map(([x]) => x)),
-        maxX: Math.max(...rotatedCorners.map(([x]) => x)),
-        minZ: Math.min(...rotatedCorners.map(([, z]) => z)),
-        maxZ: Math.max(...rotatedCorners.map(([, z]) => z)),
-    };
-}
-
-function translateFootprintBounds(
-    bounds: FootprintBounds,
-    origin: [number, number, number],
-): FootprintBounds {
-    return {
-        minX: bounds.minX + origin[0],
-        maxX: bounds.maxX + origin[0],
-        minZ: bounds.minZ + origin[2],
-        maxZ: bounds.maxZ + origin[2],
-    };
-}
-
-function getUnionFootprintBounds(boundsList: FootprintBounds[]) {
-    return {
-        minX: Math.min(...boundsList.map((bounds) => bounds.minX)),
-        maxX: Math.max(...boundsList.map((bounds) => bounds.maxX)),
-        minZ: Math.min(...boundsList.map((bounds) => bounds.minZ)),
-        maxZ: Math.max(...boundsList.map((bounds) => bounds.maxZ)),
-    };
-}
-
-function getFullBedSurfaceBounds(
-    placements: RaisedBedPlacement[],
-    nodes: GLTFResult['nodes'],
-) {
-    return getUnionFootprintBounds(
-        placements.map((placement) =>
-            translateFootprintBounds(
-                rotateFootprintBounds(
-                    getGeometryFootprintBounds(
-                        nodes[placement.dirtGeometryName].geometry,
-                    ),
-                    placement.rotationQuarterTurns,
-                ),
-                placement.origin,
-            ),
-        ),
-    );
-}
-
-function getFullBedPosition(surfaceBounds: FootprintBounds, surfaceY: number) {
-    return [
-        (surfaceBounds.minX + surfaceBounds.maxX) / 2,
-        surfaceY,
-        (surfaceBounds.minZ + surfaceBounds.maxZ) / 2,
-    ] as [number, number, number];
-}
-
-function getFullBedScale(surfaceBounds: FootprintBounds) {
-    const surfaceWidth = surfaceBounds.maxX - surfaceBounds.minX;
-    const surfaceDepth = surfaceBounds.maxZ - surfaceBounds.minZ;
-
-    return [surfaceWidth, 1, surfaceDepth] satisfies [number, number, number];
-}
-
-function getFieldMulchScale(orientation: RaisedBedOrientation) {
-    return (
-        orientation === 'vertical' ? [0.285, 1, 0.27] : [0.27, 1, 0.285]
-    ) satisfies [number, number, number];
 }
 
 function getFieldMulchPatchTargets(
@@ -441,7 +318,6 @@ export function RaisedBedMulchOverlays({
     const { data: operations } = useOperations();
     const { data: blockData } = useBlockData();
     const { nodes: raisedBedNodes } = useGameGLTF('RaisedBed');
-    const mulchPatchGeometries = useMulchPatchGeometries();
     const renderInstanceCache = useRef(new Map<string, EntityBlockInstance>());
     const qualityProfile = quality ?? resolveGameQualityProfile();
     const activeDragPreview = useGameState((state) =>
@@ -535,24 +411,22 @@ export function RaisedBedMulchOverlays({
             if (fullBedAppliedMulch) {
                 const visual = fullBedAppliedMulch;
                 const ownerPlacement = placements[0];
-                const mulchGeometry = mulchPatchGeometries.get(
-                    fullMulchPatchConnectionMask,
-                );
                 if (
                     visual &&
                     ownerPlacement &&
-                    isMulchBlockName(visual.blockName) &&
-                    mulchGeometry
+                    isMulchBlockName(visual.blockName)
                 ) {
-                    const surfaceBounds = getFullBedSurfaceBounds(
-                        placements,
-                        raisedBedNodes,
-                    );
-                    const key = `raised-bed-mulch-${raisedBed.id}-${visual.blockId}`;
-                    const position = getFullBedPosition(
-                        surfaceBounds,
+                    const { position, scale } = getWholeBedMulchPatch(
+                        getRaisedBedSoilBounds(
+                            getGeometrySoilBounds(
+                                raisedBedNodes[ownerPlacement.dirtGeometryName]
+                                    .geometry,
+                            ),
+                            placements,
+                        ),
                         getRaisedBedSurfaceY(ownerPlacement.origin),
                     );
+                    const key = `raised-bed-mulch-${raisedBed.id}-${visual.blockId}`;
                     patches.push({
                         blockName: visual.blockName,
                         instance: createMulchRenderInstance({
@@ -562,7 +436,7 @@ export function RaisedBedMulchOverlays({
                             position,
                         }),
                         mask: fullMulchPatchConnectionMask,
-                        scale: getFullBedScale(surfaceBounds),
+                        scale,
                     });
                 }
                 continue;
@@ -607,7 +481,6 @@ export function RaisedBedMulchOverlays({
 
             const orientation = raisedBed.orientation ?? 'vertical';
             const fieldMulchPatches: FieldMulchPatch[] = [];
-            const fieldScale = getFieldMulchScale(orientation);
 
             for (const [
                 positionIndex,
@@ -625,13 +498,13 @@ export function RaisedBedMulchOverlays({
                     blockName,
                     key: `raised-bed-field-mulch-${raisedBed.id}-${positionIndex}-${blockName}`,
                     placement,
-                    position: getFieldWorldPosition({
+                    ...getFieldMulchPatch({
                         blockIndex: placement.blockIndex,
                         localPositionIndex: placement.localPositionIndex,
                         orientation,
                         origin: placement.origin,
+                        y: getRaisedBedSurfaceY(placement.origin),
                     }),
-                    scale: fieldScale,
                 });
             }
 
@@ -641,11 +514,6 @@ export function RaisedBedMulchOverlays({
                 const mask = target
                     ? resolveMulchPatchConnectionMask(target, fieldTargets)
                     : fullMulchPatchConnectionMask;
-                const geometry = mulchPatchGeometries.get(mask);
-
-                if (!geometry) {
-                    continue;
-                }
 
                 patches.push({
                     blockName: patch.blockName,
@@ -675,7 +543,6 @@ export function RaisedBedMulchOverlays({
         activeDragPreview,
         blockData,
         currentGarden,
-        mulchPatchGeometries,
         operations,
         raisedBedNodes,
     ]);
@@ -701,33 +568,51 @@ export function RaisedBedMulchOverlays({
                 groupCount={renderGroups.length}
                 objectCount={renderBatchCount * (renderSnow ? 2 : 1)}
             />
-            {renderGroups.map((group) => {
-                const geometry = mulchPatchGeometries.get(group.mask);
-                if (!geometry) {
-                    return null;
-                }
-
-                return (
-                    <EntityInstancesGeometry
-                        key={group.key}
-                        castShadow
-                        geometry={geometry}
-                        instanceKey={`raised-bed-mulch:${group.key}`}
-                        instances={group.instances}
-                        materialNode={
-                            <MulchPatchMaterial blockName={group.blockName} />
-                        }
-                        receiveShadow
+            {renderGroups.map((group) => (
+                // The mulch model is small and loads on first use: only an
+                // applied operation, not a garden block, names the mulch.
+                <Suspense key={group.key} fallback={null}>
+                    <RaisedBedMulchGroup
+                        group={group}
                         renderSnow={renderSnow}
-                        scale={group.scale}
-                        snow={snowPresets.mulch}
-                        snowLift={legacyMulchSnowLift}
                         snowOverlayMinCoverage={
                             qualityProfile.snowOverlayMinCoverage
                         }
                     />
-                );
-            })}
+                </Suspense>
+            ))}
         </>
+    );
+}
+
+function RaisedBedMulchGroup({
+    group,
+    renderSnow,
+    snowOverlayMinCoverage,
+}: {
+    group: RaisedBedMulchRenderGroup<EntityBlockInstance>;
+    renderSnow: boolean;
+    snowOverlayMinCoverage: number;
+}) {
+    const geometry = useMulchPatchGeometry({
+        blockName: group.blockName,
+        mask: group.mask,
+        ...resolveRaisedBedMulchPieceOptions(group),
+    });
+
+    return (
+        <EntityInstancesGeometry
+            castShadow
+            geometry={geometry}
+            instanceKey={`raised-bed-mulch:${group.key}`}
+            instances={group.instances}
+            materialNode={<MulchPatchMaterial />}
+            receiveShadow
+            renderSnow={renderSnow}
+            scale={group.scale}
+            snow={snowPresets.mulch}
+            snowLift={legacyMulchSnowLift}
+            snowOverlayMinCoverage={snowOverlayMinCoverage}
+        />
     );
 }

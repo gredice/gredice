@@ -1,0 +1,299 @@
+/*
+ * Block editing on top of the shared game pieces
+ * (`shared-ui/game-pieces`): the item picker as a drop zone, the pop-up
+ * tiles, and the one-shot sparkle burst a pop-up opens with. Pops
+ * overshoot by 6-10 % and settle within 450 ms; under reduced motion
+ * nothing moves and the burst is not drawn.
+ */
+
+/*
+ * The item picker while a block is carried: a drop zone tinted in the tone
+ * of its artwork, dashed until the block is over it, then solid and glowing.
+ * It takes the tone's surface, the light tint by day and a deep tint at
+ * night.
+ */
+.dropZone {
+    border: 2px dashed var(--tone-rim);
+    border-bottom-width: 4px;
+    background-color: color-mix(in srgb, var(--tone-surface) 94%, transparent);
+    box-shadow: 0 8px 20px rgb(15 23 42 / 0.16);
+}
+
+.dropZoneActive {
+    border-style: solid;
+    background-color: color-mix(in srgb, var(--tone) 34%, var(--tone-surface));
+    box-shadow:
+        0 0 0 4px color-mix(in srgb, var(--tone) 30%, transparent),
+        0 10px 24px rgb(15 23 42 / 0.22);
+    scale: 1.03;
+}
+
+/* The candy label in the middle of the drop zone. */
+.dropBadge {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    border: 2px solid var(--tone-rim);
+    border-bottom-width: 4px;
+    border-radius: 9999px;
+    padding: 0.125rem 0.875rem 0.125rem 0.125rem;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-size: 0.875rem;
+    font-weight: 800;
+    line-height: 1.25rem;
+    box-shadow: 0 3px 8px rgb(15 23 42 / 0.16);
+}
+
+.dropBadge[data-active="true"] {
+    background-color: var(--tone-face);
+    color: var(--tone-ink);
+}
+
+.dropBadge[data-active="true"] [data-game-medallion] {
+    transform: scale(1.08) rotate(-8deg);
+}
+
+/* A pop-up tile: the medallion bounces up on hover and presses down. */
+.tile[aria-disabled="true"] [data-game-medallion] {
+    filter: grayscale(0.9);
+}
+
+.tile:hover:not([aria-disabled="true"]) [data-game-medallion] {
+    transform: translateY(-2px) scale(1.07);
+}
+
+.tile:active:not([aria-disabled="true"]) [data-game-medallion] {
+    transform: translateY(2px) scale(0.97);
+    box-shadow:
+        0 1px 0 var(--tone-rim),
+        inset 0 -2px 4px rgb(0 0 0 / 0.08);
+}
+
+.burst {
+    position: absolute;
+    display: none;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+}
+
+.burstRing {
+    position: absolute;
+    top: -1.75rem;
+    left: -1.75rem;
+    width: 3.5rem;
+    height: 3.5rem;
+    border: 3px solid #ffd31c;
+    border-radius: 9999px;
+    opacity: 0;
+}
+
+.burstSparkle {
+    --sparkle-angle: 0deg;
+    --sparkle-distance: 2rem;
+
+    position: absolute;
+    top: -0.3125rem;
+    left: -0.3125rem;
+    width: 0.625rem;
+    height: 0.625rem;
+    background: #ffd31c;
+    opacity: 0;
+    clip-path: polygon(
+        50% 0,
+        63% 37%,
+        100% 50%,
+        63% 63%,
+        50% 100%,
+        37% 63%,
+        0 50%,
+        37% 37%
+    );
+}
+
+.burstSparkle:nth-child(2) {
+    --sparkle-angle: 51deg;
+    --sparkle-distance: 1.75rem;
+
+    background: #7bd03a;
+}
+
+.burstSparkle:nth-child(3) {
+    --sparkle-angle: 103deg;
+
+    background: #ff8a1c;
+}
+
+.burstSparkle:nth-child(4) {
+    --sparkle-angle: 154deg;
+    --sparkle-distance: 1.5rem;
+
+    background: #35b4ff;
+}
+
+.burstSparkle:nth-child(5) {
+    --sparkle-angle: 206deg;
+
+    background: #f23b2c;
+}
+
+.burstSparkle:nth-child(6) {
+    --sparkle-angle: 257deg;
+    --sparkle-distance: 1.75rem;
+
+    background: #7bd03a;
+}
+
+.burstSparkle:nth-child(7) {
+    --sparkle-angle: 309deg;
+    --sparkle-distance: 2.25rem;
+}
+
+/* The carry hint grows out of its tail. */
+.bubble {
+    transform-origin: 50% 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .pop {
+        animation: medallion-pop 300ms ease-out backwards;
+    }
+
+    .pop[data-pop-index="1"] {
+        animation-delay: 45ms;
+    }
+
+    .pop[data-pop-index="2"] {
+        animation-delay: 90ms;
+    }
+
+    .pop[data-pop-index="3"] {
+        animation-delay: 135ms;
+    }
+
+    .pop[data-pop-index="late"] {
+        animation-delay: 120ms;
+    }
+
+    .burst {
+        display: block;
+    }
+
+    .burstRing {
+        animation: burst-ring 420ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+    }
+
+    .burstSparkle {
+        animation: burst-sparkle 440ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+    }
+
+    .bubble {
+        animation: bubble-pop 340ms ease-out both;
+    }
+
+    .barPop {
+        animation: bar-pop 360ms ease-out both;
+    }
+
+    /* Overshoots by about 10 % of the change, like the pops. */
+    .dropZone,
+    .dropBadge {
+        transition:
+            background-color 150ms ease-out,
+            border-color 150ms ease-out,
+            box-shadow 150ms ease-out,
+            color 150ms ease-out,
+            scale 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .dropBadge [data-game-medallion] {
+        transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dropZone {
+        transition: none;
+    }
+}
+
+@keyframes medallion-pop {
+    0% {
+        transform: scale(0.3) rotate(-14deg);
+    }
+
+    60% {
+        transform: scale(1.08) rotate(3deg);
+    }
+
+    100% {
+        transform: none;
+    }
+}
+
+@keyframes burst-ring {
+    0% {
+        opacity: 0.95;
+        transform: scale(0.2);
+    }
+
+    100% {
+        opacity: 0;
+        transform: scale(1.15);
+    }
+}
+
+@keyframes burst-sparkle {
+    0% {
+        opacity: 1;
+        transform: rotate(var(--sparkle-angle)) translateY(0) scale(0.3);
+    }
+
+    70% {
+        opacity: 1;
+    }
+
+    100% {
+        opacity: 0;
+        transform: rotate(var(--sparkle-angle))
+            translateY(calc(-1 * var(--sparkle-distance))) scale(1)
+            rotate(45deg);
+    }
+}
+
+@keyframes bubble-pop {
+    0% {
+        transform: scale(0.5);
+    }
+
+    60% {
+        transform: scale(1.08);
+    }
+
+    100% {
+        transform: none;
+    }
+}
+
+/*
+ * Never transparent: the bar must show even before the page draws frames.
+ * Never scaled either: the bar's lift above the live HUD is measured from
+ * its height when it mounts, and its buttons keep their 44 px. It starts
+ * at most the 8 px HUD gap low, so even its first frame never covers the
+ * live controls row under it.
+ */
+@keyframes bar-pop {
+    0% {
+        transform: translateY(0.5rem);
+    }
+
+    60% {
+        transform: translateY(-0.1875rem);
+    }
+
+    100% {
+        transform: none;
+    }
+}

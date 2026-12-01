@@ -1,8 +1,14 @@
+import { GameSunflowerIcon } from '@gredice/ui/GameIcons';
 import { Row } from '@gredice/ui/Row';
 import { SunflowerText } from '@gredice/ui/SunflowerVisuals';
 import { Typography } from '@gredice/ui/Typography';
+import { cx } from '@gredice/ui/utils';
 import { useRef } from 'react';
 import { useSunflowerTransferAnimation } from '../../../indicators/SunflowerTransfer/useSunflowerTransferAnimation';
+import {
+    gameChipClassName,
+    gameToneClassName,
+} from '../../../shared-ui/game-pieces/GamePieces';
 import {
     calculateSunflowerAmountFromPrices,
     formatSunflowers,
@@ -60,10 +66,26 @@ export function ButtonPricePickPaymentMethod({
 
     return (
         <Row spacing={2}>
-            {/* Price Display */}
-            <Typography level="body1" semiBold>
-                {formattedDisplayPrice}
-            </Typography>
+            {/* Price Display: a sunflower chip, or the euro amount */}
+            {isSunflower ? (
+                <Typography
+                    level="body2"
+                    className={cx(
+                        gameChipClassName,
+                        'inline-flex items-center gap-1 px-2 py-0.5',
+                    )}
+                >
+                    {formattedDisplayPrice}
+                    <GameSunflowerIcon aria-hidden className="size-4" />
+                </Typography>
+            ) : (
+                <Typography
+                    level="body1"
+                    className="font-extrabold tabular-nums"
+                >
+                    {formattedDisplayPrice}
+                </Typography>
+            )}
 
             {/* Custom Switch */}
             <button
@@ -72,13 +94,16 @@ export function ButtonPricePickPaymentMethod({
                 onClick={handleToggle}
                 disabled={isToggleDisabled}
                 data-sunflower-payment-target
-                className={`relative inline-flex h-6 w-10 items-center rounded-full transition-colors focus:outline-1 focus:outline-[#2f6e40] focus:outline-offset-2 ${
+                data-tone="sunflower"
+                className={cx(
+                    gameToneClassName,
+                    'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
                     isToggleDisabled
-                        ? 'bg-gray-200 dark:bg-gray-700 cursor-not-allowed opacity-50'
+                        ? 'cursor-not-allowed border-tertiary/60 bg-tertiary/20 opacity-50'
                         : isSunflower
-                          ? 'bg-yellow-200 dark:bg-yellow-400'
-                          : 'bg-gray-300 dark:bg-slate-600'
-                }`}
+                          ? 'border-(--tone-rim) bg-(--tone-face) shadow-[inset_0_2px_0_rgb(255_255_255/0.45)]'
+                          : 'border-tertiary bg-tertiary/40',
+                )}
                 role="switch"
                 aria-checked={isSunflower}
                 aria-label={
@@ -93,9 +118,11 @@ export function ButtonPricePickPaymentMethod({
                 }
             >
                 <span
-                    className={`size-5 transform rounded-full bg-white text-black shadow-lg transition-transform flex items-center justify-center text-md font-medium ${
-                        isSunflower ? 'translate-x-5' : 'translate-x-0.5'
-                    } ${isToggleDisabled ? 'opacity-60' : ''}`}
+                    className={cx(
+                        'flex size-5 items-center justify-center rounded-full bg-white text-md font-bold text-black shadow-[0_2px_0_rgb(42_27_15/0.2)] transition-transform',
+                        isSunflower ? 'translate-x-5.5' : 'translate-x-0.5',
+                        isToggleDisabled && 'opacity-60',
+                    )}
                 >
                     <SunflowerText>{isSunflower ? '🌻' : '€'}</SunflowerText>
                 </span>

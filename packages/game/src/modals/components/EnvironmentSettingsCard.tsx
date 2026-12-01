@@ -1,10 +1,11 @@
-import { Card, CardContent } from '@gredice/ui/Card';
-import { Checkbox } from '@gredice/ui/Checkbox';
-import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
+import { useId } from 'react';
+import { GameSettingsCard } from '../../shared-ui/game-pieces/GameSettingsCard';
+import { GameSettingsRow } from '../../shared-ui/game-pieces/GameSettingsRow';
+import { GameToggle } from '../../shared-ui/game-pieces/GameToggle';
 import { useGameState } from '../../useGameState';
 
 export function EnvironmentSettingsCard() {
+    const id = useId();
     const dayNightCycleDisabled = useGameState(
         (state) => state.dayNightCycleDisabled,
     );
@@ -19,37 +20,33 @@ export function EnvironmentSettingsCard() {
     );
 
     return (
-        <Card>
-            <CardContent noHeader>
-                <Stack spacing={4}>
-                    <Stack spacing={3}>
-                        <Checkbox
-                            label="Uvijek dan"
-                            checked={dayNightCycleDisabled}
-                            onCheckedChange={(checked: boolean) =>
-                                setDayNightCycleDisabled(checked)
-                            }
-                        />
-                        <Typography level="body3" secondary>
-                            Isključi izmjenu dana i noći za stalni dnevni prikaz
-                            vrta.
-                        </Typography>
-                    </Stack>
-                    <Stack spacing={3}>
-                        <Checkbox
-                            label="Uvijek sunčano"
-                            checked={weatherVisualizationDisabled}
-                            onCheckedChange={(checked: boolean) =>
-                                setWeatherVisualizationDisabled(checked)
-                            }
-                        />
-                        <Typography level="body3" secondary>
-                            Isključi prikaz vremena za stalno sunčani prikaz
-                            vrta.
-                        </Typography>
-                    </Stack>
-                </Stack>
-            </CardContent>
-        </Card>
+        <GameSettingsCard>
+            <GameSettingsRow
+                description="Isključi izmjenu dana i noći za stalni dnevni prikaz vrta."
+                descriptionId={`${id}-day-hint`}
+                label="Uvijek dan"
+                labelId={`${id}-day`}
+            >
+                <GameToggle
+                    aria-describedby={`${id}-day-hint`}
+                    aria-labelledby={`${id}-day`}
+                    checked={dayNightCycleDisabled}
+                    onCheckedChange={setDayNightCycleDisabled}
+                />
+            </GameSettingsRow>
+            <GameSettingsRow
+                description="Isključi prikaz vremena za stalno sunčani prikaz vrta."
+                descriptionId={`${id}-sunny-hint`}
+                label="Uvijek sunčano"
+                labelId={`${id}-sunny`}
+            >
+                <GameToggle
+                    aria-describedby={`${id}-sunny-hint`}
+                    aria-labelledby={`${id}-sunny`}
+                    checked={weatherVisualizationDisabled}
+                    onCheckedChange={setWeatherVisualizationDisabled}
+                />
+            </GameSettingsRow>
+        </GameSettingsCard>
     );
 }

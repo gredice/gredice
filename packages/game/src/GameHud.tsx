@@ -1,9 +1,9 @@
 'use client';
 
-import { IconButton } from '@gredice/ui/IconButton';
-import { Megaphone } from '@gredice/ui/icons';
+import { GameIdeaIcon } from '@gredice/ui/GameIcons';
 import { cx } from '@gredice/ui/utils';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
+import { BlockOptionsHud } from './blockOptions/BlockOptionsHud';
 import type { GardenViewMode } from './gardenViewMode';
 import { useCurrentGarden } from './hooks/useCurrentGarden';
 import { useCurrentUser } from './hooks/useCurrentUser';
@@ -17,6 +17,7 @@ import { AutumnActivityHud } from './hud/AutumnActivityHud';
 import { AutumnPhotoHud } from './hud/AutumnPhotoHud';
 import { CameraHud } from './hud/CameraHud';
 import { ControlsTooltipHud } from './hud/ControlsTooltipHud';
+import { HudControlButton } from './hud/components/HudControlButton';
 import { HudListItemPresence } from './hud/components/HudListItemPresence';
 import { DebugHudDynamic } from './hud/DebugHudDynamic';
 import { GardenActionHud } from './hud/GardenActionHud';
@@ -41,17 +42,29 @@ import { TutorialChecklistHud } from './hud/TutorialChecklistHud';
 import { WeatherHud } from './hud/WeatherHud';
 import { WelcomeMessage } from './hud/WelcomeMessage';
 import { WhatsNewWidget } from './hud/WhatsNewWidget';
+import { useIsLocalHudPreview } from './localPreview';
 import { AdventModal } from './modals/advent/AdventModal';
 import { GiftBoxModal } from './modals/GiftBoxModal';
 import { OverviewModal } from './modals/OverviewModal';
 import { WoodenSignModal } from './modals/WoodenSignModal';
 import { useGameState } from './useGameState';
 
+/**
+ * Below 1280 px the bottom-left medallions stack above the item tray: side
+ * by side, the game-card tray runs under them on tablets and small laptops.
+ */
 export const gameHudBottomBarClassName =
-    'pointer-events-none absolute bottom-[var(--game-safe-area-bottom,0px)] left-[var(--game-safe-area-left,0px)] right-[var(--game-safe-area-right,0px)] flex flex-col items-center md:block';
+    'pointer-events-none absolute bottom-[var(--game-safe-area-bottom,0px)] left-[var(--game-safe-area-left,0px)] right-[var(--game-safe-area-right,0px)] flex flex-col items-center xl:block';
 
+/**
+ * The bottom-left row of cream medallions (rotate, sound, photo, help).
+ * They stand on the scene 12 px from the edges on phones, 16 px on
+ * tablets and 20 px on wide screens, where they sit beside the item tray;
+ * a crowded phone row wraps instead of running off the screen. The item
+ * tray and Suncokret's medallion keep the same insets from the bottom.
+ */
 export const gameHudBottomControlsClassName =
-    'self-start flex flex-row items-end justify-start p-2 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4 motion-safe:duration-300 motion-safe:ease-out md:absolute md:bottom-0 md:left-0';
+    'self-start flex flex-row flex-wrap items-end justify-start gap-2.5 pt-3 pb-2 pl-3 md:p-4 xl:p-5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4 motion-safe:duration-300 motion-safe:ease-out xl:absolute xl:bottom-0 xl:left-0';
 
 export const gameHudBottomItemsClassName = 'flex w-full justify-center';
 
@@ -109,6 +122,14 @@ export function GameHud({
         )
             cancelPackPreview(null);
     }, [viewMode, gardenAvatarView, packPreviewLocked, cancelPackPreview]);
+    const blockExpandActive = useGameState(
+        (state) => state.blockEditing?.mode === 'expand',
+    );
+    const closeBlockEditing = useGameState((state) => state.closeBlockEditing);
+    useEffect(() => {
+        // The 2D overview has no block editing (pop-up, move, Expand).
+        if (viewMode !== '3d') closeBlockEditing();
+    }, [viewMode, closeBlockEditing]);
     const packPlacementMutation = useGardenPackUnitPlace();
     const packPlacement = {
         place: packPlacementMutation.mutateAsync,
@@ -122,6 +143,9 @@ export function GameHud({
     const isLocalSandbox = useGameState(
         (state) => state.localSandboxStorageKey !== null,
     );
+    const isLocalHudPreview = useIsLocalHudPreview();
+    const showGameHud = !isLocalSandbox || isLocalHudPreview;
+    const chatEnabled = Boolean(currentGarden) && !isSandbox && !isLocalSandbox;
     const showAccountEconomy =
         !isLocalSandbox && (!isSandbox || Boolean(currentUser?.isTemporary));
     const showAdventSimulation = useAdventDateSimulation().active;
@@ -150,10 +174,12 @@ export function GameHud({
     const whatsNewHudEnabled =
         !isLocalSandbox && !suppressOpeningHud && openingFlowComplete;
 
+    // `BlockOptionsHud` keeps one place in every view (below), so a view
+    // switch never remounts it: a pending Expand keeps its state.
     if (gardenAvatarView !== 'overview') {
         // Interacting with a garden box or a sign while walking has to open its
         // modal right away, so those keep rendering without their HUD shells.
-        return (
+        return withBlockOptionsHud(
             <>
                 {!isLocalSandbox && currentUser?.isTemporary ? (
                     <TemporaryAccountAuthHud />
@@ -169,12 +195,12 @@ export function GameHud({
                 <WoodenSignModal />
                 <PackLayoutPreviewHud />
                 {debugHud && viewMode === '3d' ? <DebugHudDynamic /> : null}
-            </>
+            </>,
         );
     }
 
-    return (
-        <SuncokretChatProvider gardenId={currentGarden?.id ?? null}>
+    return withBlockOptionsHud(
+        <SuncokretChatProvider enabled={chatEnabled} gardenId={currentGardenId}>
             {!isLocalSandbox && (
                 <GardenActionHud enabled={openingFlowComplete} />
             )}
@@ -183,14 +209,19 @@ export function GameHud({
             ) : null}
             <div
                 data-game-hud-top-left
-                inert={packLayoutActive ? true : undefined}
+                inert={packLayoutActive || blockExpandActive ? true : undefined}
                 className={cx(
-                    'absolute top-[calc(var(--game-safe-area-top,0px)+0.5rem)] left-[calc(var(--game-safe-area-left,0px)+0.5rem)] flex flex-col items-start gap-2',
+                    'absolute top-[calc(var(--game-safe-area-top,0px)+0.5rem)] left-[calc(var(--game-safe-area-left,0px)+0.5rem)] flex flex-col items-start gap-3 [&>*:first-child]:mb-1',
                     gameHudEntranceClassName,
                     'motion-safe:slide-in-from-left-4',
                 )}
             >
-                {!isLocalSandbox && <AccountHud viewMode={viewMode} />}
+                {showGameHud && (
+                    <AccountHud
+                        readOnly={isLocalHudPreview}
+                        viewMode={viewMode}
+                    />
+                )}
                 {!isLocalSandbox && raisedBedOnboardingAvailable && (
                     <RaisedBedOnboardingModal
                         autoOpen={raisedBedOnboardingEnabled}
@@ -213,22 +244,31 @@ export function GameHud({
                         enabled={Boolean(currentGarden) && !isSandbox}
                     />
                 )}
-                {!isLocalSandbox && (
-                    <ShoppingCartHud enabled={showLoadedAccountEconomy} />
+                {showGameHud && (
+                    <ShoppingCartHud
+                        enabled={showLoadedAccountEconomy || isLocalHudPreview}
+                    />
                 )}
                 {(showLoadedAccountEconomy || showAdventSimulation) && (
                     <div className={closeupHiddenHudClassName}>
                         <AdventHud />
                     </div>
                 )}
-                {!isLocalSandbox && (
+                {showGameHud && (
                     <HudListItemPresence
                         className={closeupHiddenHudClassName}
-                        visible={showLoadedAccountEconomy}
+                        visible={
+                            showLoadedAccountEconomy ||
+                            Boolean(isLocalHudPreview && currentGarden)
+                        }
                     >
                         <InventoryHud
-                            packPlacement={packPlacement}
-                            previewLayouts={viewMode === '3d'}
+                            packPlacement={
+                                isLocalHudPreview ? undefined : packPlacement
+                            }
+                            previewLayouts={
+                                !isLocalHudPreview && viewMode === '3d'
+                            }
                         />
                     </HudListItemPresence>
                 )}
@@ -258,25 +298,29 @@ export function GameHud({
             <div
                 data-game-hud-top-right
                 className={cx(
-                    'absolute top-[calc(var(--game-safe-area-top,0px)+0.5rem)] right-[calc(var(--game-safe-area-right,0px)+0.5rem)] flex items-end flex-col-reverse gap-1 md:flex-row md:gap-2',
+                    'absolute top-[calc(var(--game-safe-area-top,0px)+0.5rem)] right-[calc(var(--game-safe-area-right,0px)+0.5rem)] flex items-end flex-col-reverse gap-3 md:flex-row md:items-center',
                     gameHudEntranceClassName,
                     'motion-safe:slide-in-from-right-4',
                 )}
             >
                 <div className={closeupHiddenHudClassName}>
-                    {isSandbox ? (
+                    {isSandbox && !isLocalHudPreview ? (
                         <SandboxEnvironmentHud />
                     ) : (
                         <WeatherHud noWeather={noWeather} />
                     )}
                 </div>
-                {showAccountEconomy && <SunflowersHud />}
+                {(showAccountEconomy || isLocalHudPreview) && (
+                    <SunflowersHud readOnly={isLocalHudPreview} />
+                )}
             </div>
-            {currentGarden && !isSandbox && !isLocalSandbox && (
+            {chatEnabled && (
                 <div
                     data-game-hud-bottom-right
                     className={cx(
-                        'pointer-events-none absolute right-[calc(var(--game-safe-area-right,0px)+0.5rem)] bottom-[calc(var(--game-safe-area-bottom,0px)+0.5rem)] z-40',
+                        // The same insets as the bottom-left medallions: on
+                        // phones it stands just above the tray, like them.
+                        'pointer-events-none absolute right-[calc(var(--game-safe-area-right,0px)+0.75rem)] bottom-[calc(var(--game-safe-area-bottom,0px)+0.5rem)] z-40 md:right-[calc(var(--game-safe-area-right,0px)+1rem)] md:bottom-[calc(var(--game-safe-area-bottom,0px)+1rem)] xl:right-[calc(var(--game-safe-area-right,0px)+1.25rem)] xl:bottom-[calc(var(--game-safe-area-bottom,0px)+1.25rem)]',
                         gameHudEntranceClassName,
                         'motion-safe:slide-in-from-right-4',
                     )}
@@ -287,8 +331,14 @@ export function GameHud({
             <div className={gameHudBottomBarClassName}>
                 <div
                     data-game-hud-bottom-controls
-                    aria-hidden={isCloseup || packLayoutActive}
-                    inert={isCloseup || packLayoutActive ? true : undefined}
+                    aria-hidden={
+                        isCloseup || packLayoutActive || blockExpandActive
+                    }
+                    inert={
+                        isCloseup || packLayoutActive || blockExpandActive
+                            ? true
+                            : undefined
+                    }
                     className={cx(
                         gameHudBottomControlsClassName,
                         getGameHudBottomCloseupClassName(isCloseup),
@@ -302,24 +352,27 @@ export function GameHud({
                         <ControlsTooltipHud isCloseup={isCloseup} />
                     ) : null}
                     {whatsNewHudEnabled && (
-                        <IconButton
-                            title="Što je novo"
-                            variant="plain"
+                        <HudControlButton
+                            icon={<GameIdeaIcon />}
+                            label="Što je novo"
                             onClick={() =>
                                 setWhatsNewOpenRequestId(
                                     (current) => current + 1,
                                 )
                             }
-                            className="pointer-events-auto hover:bg-muted"
-                        >
-                            <Megaphone className="size-5" />
-                        </IconButton>
+                        />
                     )}
                 </div>
                 <div
                     data-game-hud-bottom-items
-                    aria-hidden={isCloseup || packLayoutActive}
-                    inert={isCloseup || packLayoutActive ? true : undefined}
+                    aria-hidden={
+                        isCloseup || packLayoutActive || blockExpandActive
+                    }
+                    inert={
+                        isCloseup || packLayoutActive || blockExpandActive
+                            ? true
+                            : undefined
+                    }
                     className={cx(
                         gameHudBottomItemsClassName,
                         getGameHudBottomCloseupClassName(isCloseup),
@@ -328,13 +381,13 @@ export function GameHud({
                     <ItemsHud />
                 </div>
             </div>
-            {!isLocalSandbox && (
+            {showGameHud && (
                 <RaisedBedFieldHud
                     instantTransition={viewMode === '2d'}
                     show2DPlaceholder={viewMode === '2d'}
                 />
             )}
-            {!isLocalSandbox && <OverviewModal />}
+            {showGameHud && <OverviewModal readOnly={isLocalHudPreview} />}
             {(!isLocalSandbox || showAdventSimulation) && <AdventModal />}
             {!isLocalSandbox && <GiftBoxModal />}
             <WoodenSignModal />
@@ -355,6 +408,16 @@ export function GameHud({
             {!isLocalSandbox && <PaymentSuccessfulMessage />}
             <PackLayoutPreviewHud />
             {debugHud && viewMode === '3d' ? <DebugHudDynamic /> : null}
-        </SuncokretChatProvider>
+        </SuncokretChatProvider>,
+    );
+}
+
+/** The view's HUD, then `BlockOptionsHud` at the same tree position. */
+function withBlockOptionsHud(viewHud: ReactNode) {
+    return (
+        <>
+            {viewHud}
+            <BlockOptionsHud />
+        </>
     );
 }

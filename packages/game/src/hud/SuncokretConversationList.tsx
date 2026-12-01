@@ -1,9 +1,12 @@
 'use client';
 
-import { History, LoaderSpinner } from '@gredice/ui/icons';
+import { GameHistoryIcon } from '@gredice/ui/GameIcons';
+import { LoaderSpinner } from '@gredice/ui/icons';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
+import { GameMedallion } from '../shared-ui/game-pieces/GamePieces';
+import styles from './SuncokretChat.module.css';
 
 export type SuncokretConversationSummary = {
     id: string;
@@ -46,7 +49,13 @@ export function SuncokretConversationList({
 }) {
     if (loading) {
         return (
-            <div className="grid flex-1 place-items-center" role="status">
+            <div
+                className={cx(
+                    'grid flex-1 place-items-center',
+                    styles.messages,
+                )}
+                role="status"
+            >
                 <LoaderSpinner className="size-5 animate-spin text-muted-foreground" />
                 <span className="sr-only">Učitavanje razgovora</span>
             </div>
@@ -55,10 +64,15 @@ export function SuncokretConversationList({
 
     if (error) {
         return (
-            <div className="grid flex-1 place-items-center px-6 text-center">
+            <div
+                className={cx(
+                    'grid flex-1 place-items-center px-6 text-center',
+                    styles.messages,
+                )}
+            >
                 <Typography
                     level="body2"
-                    className="text-red-700 dark:text-red-400"
+                    className="font-semibold text-red-700 dark:text-red-400"
                 >
                     {error}
                 </Typography>
@@ -71,16 +85,22 @@ export function SuncokretConversationList({
             <Stack
                 alignItems="center"
                 spacing={3}
-                className="flex-1 justify-center px-6 text-center"
+                className={cx(
+                    'flex-1 justify-center px-6 text-center',
+                    styles.messages,
+                )}
             >
-                <span className="grid size-12 place-items-center rounded-full bg-muted">
-                    <History className="size-5 text-muted-foreground" />
-                </span>
+                <GameMedallion size="lg">
+                    <GameHistoryIcon />
+                </GameMedallion>
                 <Stack spacing={1} alignItems="center">
-                    <Typography level="body2" semiBold>
+                    <Typography level="body2" className="font-extrabold">
                         Još nema razgovora
                     </Typography>
-                    <Typography level="body3" className="text-muted-foreground">
+                    <Typography
+                        level="body3"
+                        className="font-semibold text-muted-foreground"
+                    >
                         Započni novi razgovor i pronaći ćeš ga ovdje.
                     </Typography>
                 </Stack>
@@ -90,10 +110,10 @@ export function SuncokretConversationList({
 
     return (
         <div
-            className="flex-1 overflow-y-auto p-2"
+            className={cx('flex-1 overflow-y-auto p-3', styles.messages)}
             data-suncokret-conversations
         >
-            <Stack spacing={1}>
+            <Stack spacing={2}>
                 {conversations.map((conversation) => {
                     const selected = conversation.id === currentConversationId;
                     const title =
@@ -105,24 +125,20 @@ export function SuncokretConversationList({
                             type="button"
                             aria-current={selected ? 'true' : undefined}
                             onClick={() => onSelect(conversation.id)}
-                            className={cx(
-                                'w-full rounded-xl px-3 py-3 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                                selected &&
-                                    'bg-amber-50 ring-1 ring-amber-200 dark:bg-amber-950/40 dark:ring-amber-900',
-                            )}
+                            className={styles.conversation}
                         >
-                            <span className="flex items-center gap-2">
+                            <span className="flex items-center gap-2.5">
                                 <span
                                     className={cx(
-                                        'size-1.5 shrink-0 rounded-full bg-muted-foreground/35',
+                                        'size-2 shrink-0 rounded-full bg-muted-foreground/35',
                                         selected && 'bg-emerald-500',
                                     )}
                                 />
                                 <span className="min-w-0 flex-1">
-                                    <span className="block truncate text-sm font-medium">
+                                    <span className="block truncate text-sm font-extrabold">
                                         {title}
                                     </span>
-                                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                                    <span className="mt-0.5 block text-xs font-semibold text-muted-foreground">
                                         {formatConversationDate(
                                             conversation.lastMessageAt ??
                                                 conversation.createdAt,

@@ -18,7 +18,7 @@ export default async function DebugEntitiesPage({
         Array.isArray(query.date) ? query.date[0] : query.date,
     );
     return (
-        <div className="flex h-screen w-screen flex-col bg-[#e7e2cc]">
+        <div className="flex h-screen w-screen flex-col bg-game-sky">
             <div className="border-b border-neutral-700 bg-neutral-950 p-4">
                 <h1 className="text-xl font-bold text-white">Entity Sandbox</h1>
                 <p className="text-neutral-400 text-sm">

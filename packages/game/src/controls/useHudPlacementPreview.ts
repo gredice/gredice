@@ -6,7 +6,7 @@ import { useBlockPlace } from '../hooks/useBlockPlace';
 import { useCurrentAccount } from '../hooks/useCurrentAccount';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { getHudEntityPlacementAvailability } from '../hud/itemPlacementAvailability';
-import { useGameState } from '../useGameState';
+import { useGameState, useGameStateStore } from '../useGameState';
 import {
     type HudPlacementGridPosition,
     resolveHudPlacementPreview,
@@ -19,10 +19,8 @@ export function useHudPlacementPreview(
     const { data: garden } = useCurrentGarden();
     const { data: account, isLoading: isAccountLoading } = useCurrentAccount();
     const { mutate: placeBlock } = useBlockPlace();
+    const store = useGameStateStore();
     const hudPlacementDrag = useGameState((state) => state.hudPlacementDrag);
-    const clearHudPlacementDrag = useGameState(
-        (state) => state.clearHudPlacementDrag,
-    );
     const timeOfDay = useGameState((state) => state.timeOfDay);
     const blockName = hudPlacementDrag?.blockName;
     const pointerX = pointerPosition?.x;
@@ -63,15 +61,21 @@ export function useHudPlacementPreview(
             : null;
     const isBlocked =
         !availability?.canPlace || (placementPreview?.isBlocked ?? true);
-    const dropRequestSequence = hudPlacementDrag?.dropRequest?.sequence ?? null;
+    const dropRequest = hudPlacementDrag?.dropRequest;
 
     useEffect(() => {
-        if (!blockName || dropRequestSequence === null) {
+        if (!blockName || !dropRequest) {
             return;
         }
 
+        const { hudPlacementDrag: currentDrag, clearHudPlacementDrag } =
+            store.getState();
+        if (currentDrag?.dropRequest !== dropRequest) {
+            return;
+        }
+        clearHudPlacementDrag();
+
         if (!placementPreview || isBlocked || !availability?.canPlace) {
-            clearHudPlacementDrag();
             return;
         }
 
@@ -83,16 +87,15 @@ export function useHudPlacementPreview(
             },
             variant: hudPlacementDrag?.variant,
         });
-        clearHudPlacementDrag();
     }, [
         availability?.canPlace,
         blockName,
-        clearHudPlacementDrag,
-        dropRequestSequence,
+        dropRequest,
         isBlocked,
         placeBlock,
         placementPreview,
         hudPlacementDrag?.variant,
+        store,
     ]);
 
     return {

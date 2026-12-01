@@ -1,4 +1,5 @@
 import { clientAuthenticated } from '@gredice/client';
+import { resolveCurrentTerrainBlockName } from '@gredice/js/blocks';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { useGameState } from '../useGameState';
@@ -256,7 +257,11 @@ export function useGardenBoxPlaceBlock() {
             const targetBlockData = blockData?.find(
                 (block) => block.id.toString() === args.entityId,
             );
-            const blockName = targetBlockData?.information.name;
+            const blockName = targetBlockData
+                ? resolveCurrentTerrainBlockName(
+                      targetBlockData.information.name,
+                  )
+                : undefined;
             const garden = previousGarden ?? currentGarden;
             const optimisticBlockId =
                 !args.packUnit && blockName

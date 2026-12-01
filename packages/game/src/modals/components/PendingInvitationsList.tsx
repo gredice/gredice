@@ -1,10 +1,13 @@
-import { Button } from '@gredice/ui/Button';
-import { Row } from '@gredice/ui/Row';
 import { Spinner } from '@gredice/ui/Spinner';
-import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
 import { useAccountInvitations } from '../../hooks/useAccountInvitations';
 import { useCancelInvitation } from '../../hooks/useInvitationMutations';
+import { GameCandyButton } from '../../shared-ui/game-pieces/GamePieces';
+import { GameSettingsRow } from '../../shared-ui/game-pieces/GameSettingsRow';
+import {
+    gameSettingsHintClassName,
+    gameSettingsLabelClassName,
+    gameSettingsRuleClassName,
+} from '../../shared-ui/game-pieces/gameSettingsClassNames';
 
 export function PendingInvitationsList() {
     const invitations = useAccountInvitations();
@@ -22,9 +25,9 @@ export function PendingInvitationsList() {
 
     if (invitations.isError) {
         return (
-            <Typography level="body3">
+            <span className={gameSettingsHintClassName}>
                 Došlo je do greške pri učitavanju pozivnica.
-            </Typography>
+            </span>
         );
     }
 
@@ -33,32 +36,31 @@ export function PendingInvitationsList() {
     }
 
     return (
-        <Stack spacing={2}>
-            <Typography level="body2" semiBold>
+        <>
+            <div className={gameSettingsRuleClassName} />
+            <span className={gameSettingsLabelClassName}>
                 Poslane pozivnice
-            </Typography>
-            {invitations.data.map((invitation) => (
-                <Row
-                    key={invitation.id}
-                    spacing={4}
-                    className="items-center justify-between"
-                >
-                    <Stack spacing={0}>
-                        <Typography level="body2">
-                            {invitation.email}
-                        </Typography>
-                        <Typography level="body3">Na čekanju</Typography>
-                    </Stack>
-                    <Button
-                        variant="plain"
-                        size="sm"
-                        onClick={() => cancelInvitation.mutate(invitation.id)}
-                        loading={cancelInvitation.isPending}
+            </span>
+            <div className="flex flex-col gap-2">
+                {invitations.data.map((invitation) => (
+                    <GameSettingsRow
+                        key={invitation.id}
+                        description="Na čekanju"
+                        label={invitation.email}
                     >
-                        Otkaži
-                    </Button>
-                </Row>
-            ))}
-        </Stack>
+                        <GameCandyButton
+                            aria-busy={cancelInvitation.isPending || undefined}
+                            disabled={cancelInvitation.isPending}
+                            onClick={() =>
+                                cancelInvitation.mutate(invitation.id)
+                            }
+                            tone="cream"
+                        >
+                            Otkaži
+                        </GameCandyButton>
+                    </GameSettingsRow>
+                ))}
+            </div>
+        </>
     );
 }

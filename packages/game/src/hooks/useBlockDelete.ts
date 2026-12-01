@@ -87,6 +87,13 @@ export function useBlockDelete() {
                 gardenQueryKey,
                 {
                     stacks: updatedStacks,
+                    ...(localSandboxStorageKey && garden.raisedBeds.length > 0
+                        ? {
+                              raisedBeds: garden.raisedBeds.filter(
+                                  (bed) => !blockIdSet.has(String(bed.blockId)),
+                              ),
+                          }
+                        : {}),
                 },
             );
             if (localSandboxStorageKey) {

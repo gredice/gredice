@@ -145,7 +145,7 @@ test.describe('Garden operations HUD', () => {
         await expect(page.locator('.animate-progress')).toHaveCount(0);
         await expect(page.getByText(/^Kreirano:/)).toHaveCount(0);
         await expect(page.getByText(/Sljedeći korak/)).toHaveCount(0);
-        await expect(page.getByText('Nema nedovršenih radnji.')).toHaveCount(0);
+        await expect(page.getByText('Nema nedovršenih radnji')).toHaveCount(0);
 
         const rescheduleButtons = page.getByRole('button', {
             name: /^\d+\. svibnja$/,
@@ -533,7 +533,8 @@ test.describe('Garden operations HUD', () => {
                         (dialogBox.x + dialogBox.width),
                 );
             })
-            .toBeLessThanOrEqual(2);
+            // The scroll area runs to the inside of the modal's 3px rim.
+            .toBeLessThanOrEqual(3);
 
         const cards = dialog.locator('[data-garden-operation-card]');
         await expect(cards.nth(10)).toBeVisible();

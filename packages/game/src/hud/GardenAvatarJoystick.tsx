@@ -1,6 +1,7 @@
 'use client';
 
 import { type PointerEvent, useEffect, useState } from 'react';
+import { GameMedallion } from '../shared-ui/game-pieces/GamePieces';
 import { useGameState } from '../useGameState';
 
 const joystickRadius = 42;
@@ -44,7 +45,7 @@ export function GardenAvatarJoystick() {
     return (
         <div
             aria-label="Upravljač za hodanje"
-            className="pointer-events-auto relative size-28 touch-none rounded-full border border-border/60 bg-background/55 shadow-lg backdrop-blur-md"
+            className="pointer-events-auto relative size-28 touch-none rounded-full border-[3px] border-tertiary bg-background/70 shadow-[0_4px_0_hsl(var(--tertiary)),0_10px_24px_rgb(42_27_15/0.16)] backdrop-blur-sm"
             onPointerDown={(event) => {
                 event.preventDefault();
                 event.currentTarget.setPointerCapture(event.pointerId);
@@ -59,14 +60,18 @@ export function GardenAvatarJoystick() {
             onPointerCancel={stopMoving}
             role="application"
         >
-            <div className="absolute inset-4 rounded-full border border-border/40" />
+            <div className="absolute inset-4 rounded-full border-2 border-dashed border-tertiary" />
             <div
-                className="absolute top-1/2 left-1/2 size-12 -translate-x-1/2 -translate-y-1/2 rounded-full border border-border/70 bg-background/90 shadow-md"
+                className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
                 style={{
                     marginLeft: knob.x,
                     marginTop: knob.y,
                 }}
-            />
+            >
+                <GameMedallion className="size-12" tone="grass">
+                    <span className="size-5 rounded-full border-[3px] border-[#7bd03a]/70" />
+                </GameMedallion>
+            </div>
         </div>
     );
 }

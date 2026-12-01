@@ -1,19 +1,21 @@
 import { sanitizeRaisedBedAiMarkdown } from '@gredice/js/ai';
-import { Button } from '@gredice/ui/Button';
 import { ChatMarker } from '@gredice/ui/Chat';
 import { LoaderSpinner } from '@gredice/ui/icons';
 import { Stack } from '@gredice/ui/Stack';
+import { cx } from '@gredice/ui/utils';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { AiAnalysisRequestError } from '../hooks/aiAnalysisError';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useRaisedBedAiAnalysis } from '../hooks/useRaisedBedAiAnalysis';
 import { useRaisedBedAiHistory } from '../hooks/useRaisedBedAiHistory';
 import { useRaisedBedFieldAiAnalysis } from '../hooks/useRaisedBedFieldAiAnalysis';
+import { GameCandyButton } from '../shared-ui/game-pieces/GamePieces';
 import type { PhotoAnalysisRequest } from './raisedBed/photoAnalysisChat';
 import {
     buildRaisedBedAnalysisChatSeed,
     getRaisedBedAnalysisConversationId,
 } from './raisedBed/raisedBedAnalysisChatSeed';
+import styles from './SuncokretChat.module.css';
 import { SuncokretChatMessage } from './SuncokretChatMessage';
 import { SuncokretChatPanel } from './SuncokretChatPanel';
 import type { SuncokretChatTarget } from './SuncokretChatProvider';
@@ -144,41 +146,48 @@ export function SuncokretPhotoAnalysisChat({
                 addToolApprovalResponse={async () => {}}
             />
             {failure ? (
-                <div role="alert" className="text-sm text-destructive">
+                <div
+                    role="alert"
+                    className="flex flex-wrap items-center gap-2 text-sm font-semibold text-destructive"
+                >
                     {failure.message}
                     {!(
                         failure instanceof AiAnalysisRequestError &&
                         failure.status === 429
                     ) && (
-                        <Button
+                        <GameCandyButton
                             size="sm"
-                            variant="plain"
+                            tone="cream"
                             onClick={beginAnalysis}
                         >
                             Pokušaj ponovno
-                        </Button>
+                        </GameCandyButton>
                     )}
                 </div>
             ) : waitingForHistory ? (
-                <div role="status" className="text-sm text-muted-foreground">
+                <div
+                    role="status"
+                    className="flex flex-wrap items-center gap-2 text-sm font-semibold text-muted-foreground"
+                >
                     {currentUser.isError ||
                     history.isError ||
                     (!currentUser.isLoading && !history.isFetching)
                         ? 'Razgovor još nije dostupan.'
                         : 'Pripremam razgovor...'}
-                    <Button
+                    <GameCandyButton
                         size="sm"
-                        variant="plain"
+                        tone="cream"
                         onClick={() => {
                             void currentUser.refetch();
                             if (!selected) void history.refetch();
                         }}
                     >
                         Pokušaj ponovno
-                    </Button>
+                    </GameCandyButton>
                 </div>
             ) : (
                 <ChatMarker
+                    className={styles.statusPill}
                     role="status"
                     icon={
                         <LoaderSpinner className="animate-spin motion-reduce:animate-none" />
@@ -195,7 +204,7 @@ export function SuncokretPhotoAnalysisChat({
         (analysis.historyEntries?.length ?? 0) > 1 ? (
             <select
                 aria-label="Odaberi analizu"
-                className="w-full rounded-lg border bg-background px-2 py-1 text-xs"
+                className={cx(styles.select, 'w-full px-3 py-1.5 text-xs')}
                 value={selectedId}
                 onChange={(event) => {
                     requestId.current += 1;

@@ -1,6 +1,3 @@
-import { Button } from '@gredice/ui/Button';
-import { Divider } from '@gredice/ui/Divider';
-import { DotIndicator } from '@gredice/ui/DotIndicator';
 import {
     GameContactIcon,
     GameGardenIcon,
@@ -13,7 +10,7 @@ import {
 } from '@gredice/ui/GameIcons';
 import { useSearchParam } from '@gredice/ui/hooks';
 import { IconButton } from '@gredice/ui/IconButton';
-import { Approved, ExternalLink, Save } from '@gredice/ui/icons';
+import { Approved, ExpandDown, ExternalLink, Save } from '@gredice/ui/icons';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -26,6 +23,7 @@ import { Row } from '@gredice/ui/Row';
 import { Skeleton } from '@gredice/ui/Skeleton';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
+import { cx } from '@gredice/ui/utils';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import { useGameAnalytics } from '../analytics/GameAnalyticsContext';
@@ -41,12 +39,32 @@ import {
     notificationsFilterSearchParam,
     notificationsViewSearchParam,
 } from '../notificationFilters';
+import { GameEmptyState } from '../shared-ui/GameEmptyState';
+import {
+    GameCandyButton,
+    GameMedallionButton,
+    gameCardClassName,
+    gameCardRuleClassName,
+} from '../shared-ui/game-pieces/GamePieces';
 import { ProfileAvatar } from '../shared-ui/ProfileAvatar';
 import { ProfileInfo } from '../shared-ui/ProfileInfo';
 import { HudCard } from './components/HudCard';
 import { GardenAccountMenuItems } from './GardenAccountMenuItems';
 import { GardenOperationsHud } from './GardenOperationsHud';
 import { NotificationList } from './NotificationList';
+
+function countUnreadNotifications(
+    notifications: { readAt: Date | null }[] | undefined,
+) {
+    return (
+        notifications?.filter((notification) => !notification.readAt).length ??
+        0
+    );
+}
+
+function formatBadgeCount(count: number) {
+    return count > 99 ? '99+' : count;
+}
 
 function useOpenNotificationsOverview() {
     const router = useRouter();
@@ -75,10 +93,12 @@ function useOpenNotificationsOverview() {
     );
 }
 
-function NotificationsCard({
+export function NotificationsCard({
     onNotificationSelected,
+    readOnly = false,
 }: {
     onNotificationSelected: () => void;
+    readOnly?: boolean;
 }) {
     const openNotificationsOverview = useOpenNotificationsOverview();
     const markAllNotificationsRead = useMarkAllNotificationsRead();
@@ -98,38 +118,37 @@ function NotificationsCard({
 
     return (
         <Stack>
-            <Row
-                className="bg-background px-4 py-2"
-                justifyContent="space-between"
-            >
-                <Typography level="body2" bold>
+            <Row className="px-4 pt-2.5 pb-1.5" justifyContent="space-between">
+                <Typography level="body1" className="font-extrabold">
                     Obavijesti
                 </Typography>
-                <IconButton
-                    variant="plain"
-                    size="sm"
-                    title="Označi sve kao pročitane"
-                    onClick={handleMarkAllNotificationsRead}
-                >
-                    <Approved />
-                </IconButton>
+                {!readOnly && (
+                    <IconButton
+                        variant="plain"
+                        size="sm"
+                        className="rounded-full"
+                        title="Označi sve kao pročitane"
+                        onClick={handleMarkAllNotificationsRead}
+                    >
+                        <Approved />
+                    </IconButton>
+                )}
             </Row>
-            <Divider />
             <div className="overflow-y-auto max-h-[50vh]">
-                {hasUnreadNotifications || !notifications ? (
+                {!readOnly && (hasUnreadNotifications || !notifications) ? (
                     <NotificationList
                         short
                         unreadOnly
                         onNotificationSelected={onNotificationSelected}
                     />
                 ) : (
-                    <Stack className="p-4" spacing={2} alignItems="center">
-                        <Typography level="body3" className="text-center">
-                            Nema nepročitanih obavijesti.
-                        </Typography>
-                        <Button
-                            variant="plain"
+                    <GameEmptyState
+                        icon={<Inbox aria-hidden />}
+                        title="Nema nepročitanih obavijesti"
+                    >
+                        <GameCandyButton
                             size="sm"
+                            tone="cream"
                             onClick={() => {
                                 track('game_notifications_view_all_opened', {
                                     source: 'quick_panel_no_unread',
@@ -138,17 +157,14 @@ function NotificationsCard({
                             }}
                         >
                             Prikaži sve pročitane
-                        </Button>
-                    </Stack>
+                        </GameCandyButton>
+                    </GameEmptyState>
                 )}
             </div>
-            <Divider />
-            <Stack>
-                <Button
-                    variant="plain"
-                    size="sm"
+            <div className="px-2.5 pt-1 pb-2.5">
+                <GameCandyButton
                     fullWidth
-                    className="rounded-t-none"
+                    tone="cream"
                     onClick={() => {
                         track('game_notifications_view_all_opened', {
                             source: 'quick_panel',
@@ -157,22 +173,28 @@ function NotificationsCard({
                     }}
                 >
                     Prikaži sve obavijesti
-                </Button>
-            </Stack>
+                </GameCandyButton>
+            </div>
         </Stack>
     );
 }
 
-function ProfileCard({ viewMode }: { viewMode: GardenViewMode }) {
+function ProfileCard({
+    viewMode,
+    readOnly,
+}: {
+    viewMode: GardenViewMode;
+    readOnly: boolean;
+}) {
     const [, setProfileModalOpen] = useSearchParam('pregled');
     const openNotificationsOverview = useOpenNotificationsOverview();
     const { track } = useGameAnalytics();
     const searchParams = useSearchParams();
     const { data: currentUser } = useCurrentUser();
     const { data: notifications } = useNotifications(currentUser?.id, false);
-    const hasUnreadNotifications = notifications?.some(
-        (notification) => !notification.readAt,
-    );
+    const unreadNotificationsCount = readOnly
+        ? 0
+        : countUnreadNotifications(notifications);
     const nextViewMode = viewMode === '2d' ? '3d' : '2d';
     const viewModeHref = getGardenViewModeHref(
         viewMode,
@@ -187,75 +209,96 @@ function ProfileCard({ viewMode }: { viewMode: GardenViewMode }) {
     };
 
     return (
-        <DropdownMenuContent className="w-80 p-4" align="end" sideOffset={12}>
+        <DropdownMenuContent
+            className={cx(gameCardClassName, 'w-80 p-4')}
+            align="end"
+            sideOffset={12}
+        >
             <ProfileInfo />
-            {currentUser?.isTemporary && (
+            {!readOnly && currentUser?.isTemporary && (
                 <Stack
                     spacing={2}
-                    className="mt-3 rounded-md bg-primary/10 p-3"
+                    className="mt-3 rounded-2xl border-2 border-tertiary/60 bg-tertiary/15 p-3"
                 >
-                    <Typography level="body3" semiBold>
+                    <Typography level="body3" className="font-extrabold">
                         Privremeni vrt
                     </Typography>
-                    <Typography level="body3">
+                    <Typography
+                        level="body3"
+                        className="font-semibold text-muted-foreground"
+                    >
                         Spremi račun za plaćanje i povratak kasnije.
                     </Typography>
-                    <Button
-                        size="sm"
-                        variant="soft"
+                    <GameCandyButton
                         fullWidth
+                        size="sm"
+                        tone="grass"
                         startDecorator={<Save className="size-4" />}
                         onClick={handleSaveTemporaryAccount}
                     >
                         Spremi račun
-                    </Button>
+                    </GameCandyButton>
                 </Stack>
             )}
             <DropdownMenuSeparator className="my-4" />
-            <GardenAccountMenuItems
-                onGardenOverviewOpen={() => setProfileModalOpen('vrt')}
-            />
+            {!readOnly && (
+                <GardenAccountMenuItems
+                    onGardenOverviewOpen={() => setProfileModalOpen('vrt')}
+                />
+            )}
+            {!readOnly && (
+                <DropdownMenuItem
+                    className="gap-3 rounded-xl font-semibold"
+                    href={viewModeHref}
+                    onClick={() =>
+                        track('game_view_mode_changed', {
+                            from: viewMode,
+                            source: 'profile_menu',
+                            to: nextViewMode,
+                        })
+                    }
+                >
+                    {nextViewMode === '2d' ? (
+                        <GameGardenPlanIcon
+                            aria-hidden
+                            className="size-6 shrink-0"
+                        />
+                    ) : (
+                        <GameGardenIcon
+                            aria-hidden
+                            className="size-6 shrink-0"
+                        />
+                    )}
+                    <span>{nextViewMode.toUpperCase()} prikaz vrta</span>
+                </DropdownMenuItem>
+            )}
+            {!readOnly && <DropdownMenuSeparator className="my-4" />}
             <DropdownMenuItem
-                className="gap-3"
-                href={viewModeHref}
-                onClick={() =>
-                    track('game_view_mode_changed', {
-                        from: viewMode,
-                        source: 'profile_menu',
-                        to: nextViewMode,
-                    })
-                }
-            >
-                {nextViewMode === '2d' ? (
-                    <GameGardenPlanIcon
-                        aria-hidden
-                        className="size-6 shrink-0"
-                    />
-                ) : (
-                    <GameGardenIcon aria-hidden className="size-6 shrink-0" />
-                )}
-                <span>{nextViewMode.toUpperCase()} prikaz vrta</span>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator className="my-4" />
-            <DropdownMenuItem
-                className="gap-3"
+                className="gap-3 rounded-xl font-semibold"
                 onClick={() => setProfileModalOpen('generalno')}
             >
                 <GameProfileIcon aria-hidden className="size-6 shrink-0" />
                 <span>Profil</span>
             </DropdownMenuItem>
             <DropdownMenuItem
-                className="gap-3"
+                className="gap-3 rounded-xl font-semibold"
                 onClick={() => openNotificationsOverview()}
                 endDecorator={
-                    hasUnreadNotifications && <DotIndicator color={'success'} />
+                    unreadNotificationsCount > 0 ? (
+                        <span
+                            aria-hidden
+                            className="ml-auto inline-grid h-5 min-w-5 place-items-center rounded-full bg-[#d93224] px-1.5 text-xs font-extrabold tabular-nums leading-none text-white shadow-[0_2px_0_#9d1f15]"
+                        >
+                            {formatBadgeCount(unreadNotificationsCount)}
+                        </span>
+                    ) : undefined
                 }
             >
                 <Inbox aria-hidden className="size-6 shrink-0" />
                 <span>Obavijesti</span>
             </DropdownMenuItem>
             <DropdownMenuItem
-                className="gap-3"
+                className="gap-3 rounded-xl font-semibold"
                 onClick={() => setProfileModalOpen('generalno')}
             >
                 <GameSettingsIcon aria-hidden className="size-6 shrink-0" />
@@ -263,7 +306,7 @@ function ProfileCard({ viewMode }: { viewMode: GardenViewMode }) {
             </DropdownMenuItem>
             <DropdownMenuSeparator className="my-4" />
             <DropdownMenuItem
-                className="gap-3 justify-between"
+                className="gap-3 justify-between rounded-xl font-semibold"
                 href={KnownPages.GredicePlants}
                 onClick={() =>
                     track('game_external_link_opened', {
@@ -279,7 +322,7 @@ function ProfileCard({ viewMode }: { viewMode: GardenViewMode }) {
                 <ExternalLink className="size-4 self-end" />
             </DropdownMenuItem>
             <DropdownMenuItem
-                className="gap-3 justify-between"
+                className="gap-3 justify-between rounded-xl font-semibold"
                 href={KnownPages.GrediceContact}
                 onClick={() =>
                     track('game_external_link_opened', {
@@ -294,107 +337,151 @@ function ProfileCard({ viewMode }: { viewMode: GardenViewMode }) {
                 </Row>
                 <ExternalLink className="size-4 self-end" />
             </DropdownMenuItem>
-            <DropdownMenuSeparator className="my-4" />
-            <DropdownMenuItem className="gap-3" href="/odjava">
-                <GameLogoutIcon aria-hidden className="size-6 shrink-0" />
-                <span>Odjava</span>
-            </DropdownMenuItem>
+            {!readOnly && (
+                <>
+                    <DropdownMenuSeparator className="my-4" />
+                    <DropdownMenuItem
+                        className="gap-3 rounded-xl font-semibold"
+                        href="/odjava"
+                    >
+                        <GameLogoutIcon
+                            aria-hidden
+                            className="size-6 shrink-0"
+                        />
+                        <span>Odjava</span>
+                    </DropdownMenuItem>
+                </>
+            )}
         </DropdownMenuContent>
     );
 }
 
-export function AccountHud({ viewMode = '3d' }: { viewMode?: GardenViewMode }) {
+export function AccountHud({
+    viewMode = '3d',
+    readOnly = false,
+}: {
+    viewMode?: GardenViewMode;
+    readOnly?: boolean;
+}) {
     const { track } = useGameAnalytics();
+    const [isProfileMenuOpen, setProfileMenuOpen] = useState(false);
     const [isNotificationsOpen, setNotificationsOpen] = useState(false);
     const { data: currentUser } = useCurrentUser();
     const { data: currentGarden, isLoading } = useCurrentGarden();
     const { data: notifications } = useNotifications(currentUser?.id, false);
-    const hasUnreadNotifications = notifications?.some(
-        (notification) => !notification.readAt,
-    );
+    const unreadNotificationsCount = readOnly
+        ? 0
+        : countUnreadNotifications(notifications);
 
     return (
-        <HudCard open position="floating" className="p-0.5 md:px-2 static">
-            <Row spacing={2}>
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <IconButton
-                            className="size-10 md:size-auto relative rounded-full p-0.5 aspect-square shrink-0 md:hover:outline outline-offset-2 outline-tertiary-foreground"
-                            variant="plain"
-                            title="Profil"
-                            onClick={() => track('game_profile_menu_opened')}
-                        >
-                            <ProfileAvatar variant="transparentOnMobile" />
-                        </IconButton>
-                    </DropdownMenuTrigger>
-                    <ProfileCard viewMode={viewMode} />
-                </DropdownMenu>
-                <div className="hidden md:block md:order-1">
-                    {isLoading ? (
-                        <Skeleton className="w-32 h-7" />
-                    ) : (
-                        currentGarden && (
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <Button
-                                        className="w-32 justify-start overflow-hidden px-2"
-                                        variant="plain"
-                                        title="Odaberi vrt"
-                                    >
-                                        <Typography noWrap>
-                                            {currentGarden.name}
-                                        </Typography>
-                                    </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent
-                                    className="w-72 p-2"
-                                    align="start"
-                                    sideOffset={12}
-                                >
-                                    <GardenAccountMenuItems />
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        )
-                    )}
-                </div>
-                <div className="md:order-3">
-                    <Popper
-                        className="w-[min(24rem,calc(100vw-1rem))] overflow-hidden border-tertiary border-b-4"
-                        side="bottom"
-                        sideOffset={12}
-                        open={isNotificationsOpen}
-                        onOpenChange={setNotificationsOpen}
-                        trigger={
-                            <Button
-                                className="relative rounded-full p-0 aspect-square"
-                                variant="plain"
-                                title="Obavijesti"
-                                onClick={() =>
-                                    track('game_notifications_opened', {
-                                        source: 'quick_panel',
-                                    })
-                                }
-                            >
-                                {hasUnreadNotifications && (
-                                    <div className="absolute right-1 top-1">
-                                        <DotIndicator color={'success'} />
-                                    </div>
-                                )}
-                                <Inbox className="size-8" />
-                            </Button>
+        <HudCard
+            open
+            position="floating"
+            className="static flex items-center gap-2 p-1.5 md:gap-2.5 md:p-1.5 md:pr-2.5"
+        >
+            <DropdownMenu onOpenChange={setProfileMenuOpen}>
+                <DropdownMenuTrigger asChild>
+                    <GameMedallionButton
+                        active={isProfileMenuOpen}
+                        icon={
+                            <ProfileAvatar className="size-9 border-none md:size-10" />
                         }
-                    >
-                        <NotificationsCard
-                            onNotificationSelected={() =>
-                                setNotificationsOpen(false)
-                            }
-                        />
-                    </Popper>
-                </div>
-                <div className="md:order-4">
-                    <GardenOperationsHud />
-                </div>
-            </Row>
+                        label="Profil"
+                        medallionClassName="md:size-12"
+                        onClick={() => track('game_profile_menu_opened')}
+                        size="md"
+                        tone="cream"
+                    />
+                </DropdownMenuTrigger>
+                <ProfileCard readOnly={readOnly} viewMode={viewMode} />
+            </DropdownMenu>
+            {isLoading ? (
+                <Skeleton className="hidden h-10 w-28 rounded-xl md:block" />
+            ) : (
+                currentGarden && (
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <button
+                                type="button"
+                                className="hidden min-h-11 max-w-44 min-w-0 flex-col items-start justify-center rounded-xl px-1.5 text-left transition-colors hover:bg-tertiary/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:flex"
+                                title="Odaberi vrt"
+                            >
+                                <span className="w-full truncate text-[15px] font-extrabold leading-5">
+                                    {currentGarden.name}
+                                </span>
+                                <span
+                                    aria-hidden
+                                    className="flex items-center gap-1 text-xs font-semibold text-muted-foreground"
+                                >
+                                    Odaberi vrt
+                                    <ExpandDown
+                                        aria-hidden
+                                        className="size-3 shrink-0"
+                                        strokeWidth={3}
+                                    />
+                                </span>
+                            </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent
+                            className={cx(gameCardClassName, 'w-72 p-2')}
+                            align="start"
+                            sideOffset={12}
+                        >
+                            {readOnly ? (
+                                <DropdownMenuItem disabled>
+                                    {currentGarden.name}
+                                </DropdownMenuItem>
+                            ) : (
+                                <GardenAccountMenuItems />
+                            )}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                )
+            )}
+            <span
+                aria-hidden
+                className={cx(gameCardRuleClassName, 'mx-0.5 h-8 w-0.5')}
+            />
+            <Popper
+                className={cx(
+                    gameCardClassName,
+                    'w-[min(24rem,calc(100vw-1rem))] overflow-hidden',
+                )}
+                side="bottom"
+                sideOffset={12}
+                open={isNotificationsOpen}
+                onOpenChange={setNotificationsOpen}
+                trigger={
+                    <GameMedallionButton
+                        active={isNotificationsOpen}
+                        aria-label={
+                            unreadNotificationsCount > 0
+                                ? `Obavijesti, nepročitano: ${unreadNotificationsCount}`
+                                : 'Obavijesti'
+                        }
+                        badge={
+                            unreadNotificationsCount > 0
+                                ? formatBadgeCount(unreadNotificationsCount)
+                                : undefined
+                        }
+                        icon={<Inbox />}
+                        label="Obavijesti"
+                        onClick={() =>
+                            track('game_notifications_opened', {
+                                source: 'quick_panel',
+                            })
+                        }
+                        size="md"
+                        tone="water"
+                    />
+                }
+            >
+                <NotificationsCard
+                    onNotificationSelected={() => setNotificationsOpen(false)}
+                    readOnly={readOnly}
+                />
+            </Popper>
+            <GardenOperationsHud />
         </HudCard>
     );
 }

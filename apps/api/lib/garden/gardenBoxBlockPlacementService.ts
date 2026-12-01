@@ -1,4 +1,5 @@
 import type { BlockData } from '@gredice/directory-types';
+import { resolveCurrentTerrainBlockName } from '@gredice/js/blocks';
 import { isAppearanceVariantEntityName } from '@gredice/js/entityAppearanceVariants';
 import type { GardenBlockPlacementResult } from '@gredice/js/gardenBlocks';
 import {
@@ -13,6 +14,7 @@ import {
     type GardenMutationOperationStoredResponse,
     type GardenPlacementTransaction,
     getGardenBlockForUpdate,
+    getGardenBoxBlockUnitPaidSunflowers,
     getGardenMutationAuthorityForUpdate,
     getGardenPlacementSnapshotForUpdate,
     updateGardenStack,
@@ -54,14 +56,18 @@ export type GardenBoxBlockPlacementDependencies<Transaction> = Readonly<{
             entityTypeName: string;
             entityId: string;
             amount: number;
+            /** The paid price the taken-out unit carries onto the new block. */
+            paidSunflowers: number | null;
             source: string;
         }>,
         transaction: Transaction,
     ) => Promise<void>;
+    /** Insert the block recording the paid price carried from the box. */
     createGardenBlock: (
         gardenId: number,
         blockName: string,
         transaction: Transaction,
+        paidSunflowers: number | null,
     ) => Promise<string>;
     createGardenStack: (
         gardenId: number,
@@ -78,6 +84,16 @@ export type GardenBoxBlockPlacementDependencies<Transaction> = Readonly<{
         }>,
         transaction: Transaction,
     ) => Promise<Readonly<{ id: string; name: string }> | null>;
+    /** Paid price for the next unit of this block taken out of the box. */
+    getGardenBoxBlockUnitPaidSunflowers: (
+        input: Readonly<{
+            accountId: string;
+            entityId: string;
+            gardenBoxBlockId: string;
+            gardenId: number;
+        }>,
+        transaction: Transaction,
+    ) => Promise<number | null>;
     getGardenMutationAuthorityForUpdate: (
         gardenId: number,
         transaction: Transaction,
@@ -418,7 +434,9 @@ export function createGardenBoxBlockPlacementService<Transaction>(
                                                 command.entityId,
                                             );
                                         const blockName =
-                                            requestedBlock.information.name;
+                                            resolveCurrentTerrainBlockName(
+                                                requestedBlock.information.name,
+                                            );
                                         assertPlaceableGardenBoxBlock(
                                             blockName,
                                         );
@@ -441,6 +459,14 @@ export function createGardenBoxBlockPlacementService<Transaction>(
                                                 block,
                                             ]),
                                         );
+                                        if (!blockDataByName.has(blockName)) {
+                                            // Recycle and storage also need the canonical directory row.
+                                            fail(
+                                                'BLOCK_DIRECTORY_UNAVAILABLE',
+                                                503,
+                                                'Garden block directory data is unavailable',
+                                            );
+                                        }
                                         const placement =
                                             dependencies.resolveGardenBlockPlacement(
                                                 {
@@ -484,11 +510,24 @@ export function createGardenBoxBlockPlacementService<Transaction>(
                                                 operationTransaction,
                                             );
                                         }
+                                        const paidSunflowers =
+                                            await dependencies.getGardenBoxBlockUnitPaidSunflowers(
+                                                {
+                                                    accountId:
+                                                        command.accountId,
+                                                    entityId: command.entityId,
+                                                    gardenBoxBlockId:
+                                                        command.gardenBoxBlockId,
+                                                    gardenId: command.gardenId,
+                                                },
+                                                operationTransaction,
+                                            );
                                         const createdBlockId =
                                             await dependencies.createGardenBlock(
                                                 command.gardenId,
                                                 blockName,
                                                 operationTransaction,
+                                                paidSunflowers,
                                             );
                                         await dependencies.updateGardenStack(
                                             command.gardenId,
@@ -511,6 +550,7 @@ export function createGardenBoxBlockPlacementService<Transaction>(
                                                 entityTypeName: 'block',
                                                 entityId: command.entityId,
                                                 amount: 1,
+                                                paidSunflowers,
                                                 source: 'gardenBox:place',
                                             },
                                             operationTransaction,
@@ -591,11 +631,14 @@ export function createGardenBoxBlockPlacementService<Transaction>(
 const defaultDependencies: GardenBoxBlockPlacementDependencies<GardenPlacementTransaction> =
     {
         consumeGardenBoxInventoryItem,
-        createGardenBlock: (gardenId, blockName, transaction) =>
-            createGardenBlock(gardenId, blockName, transaction),
+        createGardenBlock: (gardenId, blockName, transaction, paidSunflowers) =>
+            createGardenBlock(gardenId, blockName, null, transaction, {
+                paidSunflowers,
+            }),
         createGardenStack,
         getBlockData,
         getGardenBlockForUpdate,
+        getGardenBoxBlockUnitPaidSunflowers,
         getGardenMutationAuthorityForUpdate,
         getGardenPlacementSnapshotForUpdate,
         resolveGardenBlockPlacement,

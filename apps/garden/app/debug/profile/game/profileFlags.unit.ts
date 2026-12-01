@@ -1,17 +1,63 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+    getGameProfileSandboxStorageKey,
     highTargetOperationVisualHighlightTarget,
     resolveGameProfileAdaptiveHigh,
     resolveGameProfileControllerEnabled,
     resolveGameProfileFlags,
     resolveGameProfileGardenAvatar,
     resolveGameProfileOperationVisuals,
+    resolveGameProfileSandboxEnabled,
     resolveGameProfileStaticIdle,
     resolveGameProfileStaticSceneCache,
     resolveGameProfileStaticSceneCacheOcclusionFixture,
     resolveGameProfileWeatherSurface,
 } from './profileFlags.ts';
+
+describe('editable game profiles', () => {
+    const interactive = {
+        controls: true,
+        debugHud: true,
+        hud: true,
+        measurement: false,
+    };
+
+    it('enables the sandbox for the interactive HUD profile', () => {
+        assert.equal(resolveGameProfileSandboxEnabled(interactive), true);
+    });
+
+    it('keeps partial HUD, no-controls, and measurement profiles read-only', () => {
+        const readOnlyProfiles = [
+            { ...interactive, controls: false },
+            { ...interactive, debugHud: false },
+            { ...interactive, hud: false },
+            { ...interactive, measurement: true },
+        ];
+        for (const profile of readOnlyProfiles) {
+            assert.equal(resolveGameProfileSandboxEnabled(profile), false);
+        }
+    });
+
+    it('isolates each selectable fixture and its winter layout', () => {
+        assert.equal(
+            getGameProfileSandboxStorageKey(undefined, undefined),
+            'gredice.debug.profile.v1.default',
+        );
+        assert.equal(
+            getGameProfileSandboxStorageKey('fauna-heavy', 'summer'),
+            'gredice.debug.profile.v1.fauna-heavy',
+        );
+        assert.equal(
+            getGameProfileSandboxStorageKey('high-target', 'summer'),
+            'gredice.debug.profile.v1.high-target',
+        );
+        assert.equal(
+            getGameProfileSandboxStorageKey('high-target', 'winter'),
+            'gredice.debug.profile.v1.high-target.winter',
+        );
+    });
+});
 
 describe('resolveGameProfileAdaptiveHigh', () => {
     it('keeps adaptive High opt-in', () => {

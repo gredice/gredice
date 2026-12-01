@@ -1,12 +1,11 @@
 'use client';
 
-import { Card } from '@gredice/ui/Card';
-import { Row } from '@gredice/ui/Row';
-import { Stack } from '@gredice/ui/Stack';
-import { Switch } from '@gredice/ui/Switch';
-import { Typography } from '@gredice/ui/Typography';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useUpdateUser } from '../../hooks/useUpdateUser';
+import { GameSettingsCard } from '../../shared-ui/game-pieces/GameSettingsCard';
+import { GameSettingsRow } from '../../shared-ui/game-pieces/GameSettingsRow';
+import { GameToggle } from '../../shared-ui/game-pieces/GameToggle';
+import { gameSettingsHintClassName } from '../../shared-ui/game-pieces/gameSettingsClassNames';
 
 export function WhatsNewNotificationToggle() {
     const { data: currentUser, isError, isPending } = useCurrentUser();
@@ -15,31 +14,12 @@ export function WhatsNewNotificationToggle() {
     const disabled = isPending || updateUser.isPending || !currentUser;
 
     return (
-        <Card className="bg-card p-2">
-            <Row
-                alignItems="center"
-                className="gap-4"
-                justifyContent="space-between"
+        <GameSettingsCard>
+            <GameSettingsRow
+                description="Prikaži mali widget s najnovijom objavom u igri."
+                label="Što je novo u vrtu"
             >
-                <Stack spacing={0.5} className="min-w-0 flex-1">
-                    <Typography level="body1" semiBold>
-                        Što je novo u vrtu
-                    </Typography>
-                    <Typography level="body3" secondary>
-                        Prikaži mali widget s najnovijom objavom u igri.
-                    </Typography>
-                    {isError ? (
-                        <Typography level="body3" secondary>
-                            Postavka widgeta nije učitana.
-                        </Typography>
-                    ) : null}
-                    {updateUser.isError ? (
-                        <Typography level="body3" secondary>
-                            Postavka widgeta nije spremljena.
-                        </Typography>
-                    ) : null}
-                </Stack>
-                <Switch
+                <GameToggle
                     aria-label="Prikaži widget Što je novo u vrtu"
                     checked={widgetEnabled}
                     disabled={disabled}
@@ -49,7 +29,17 @@ export function WhatsNewNotificationToggle() {
                         })
                     }
                 />
-            </Row>
-        </Card>
+            </GameSettingsRow>
+            {isError ? (
+                <span className={gameSettingsHintClassName}>
+                    Postavka widgeta nije učitana.
+                </span>
+            ) : null}
+            {updateUser.isError ? (
+                <span className={gameSettingsHintClassName}>
+                    Postavka widgeta nije spremljena.
+                </span>
+            ) : null}
+        </GameSettingsCard>
     );
 }

@@ -1,9 +1,9 @@
-import { BlockImage } from '@gredice/ui/BlockImage';
+import { GameWaterIcon } from '@gredice/ui/GameIcons';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { useState } from 'react';
-import { ButtonGreen } from '../../shared-ui/ButtonGreen';
 import { GameModal } from '../../shared-ui/game-modal';
+import { GameCandyButton } from '../../shared-ui/game-pieces/GamePieces';
 import { RaisedBedWateringCalendar } from './RaisedBedWateringCalendar';
 import { OperationsList } from './shared/OperationsList';
 
@@ -22,21 +22,18 @@ export function RaisedBedWatering({
             open={open}
             onOpenChange={setOpen}
             trigger={
-                <ButtonGreen
-                    className="rounded-full size-10 md:w-full p-0 md:pr-4 gap-0"
-                    fullWidth
+                <GameCandyButton
+                    className="pl-2.5"
                     startDecorator={
-                        <BlockImage
-                            width={56}
-                            height={56}
-                            alt="Zalijevanje"
-                            blockName="Bucket"
-                            className="size-10 md:size-14 md:-mt-3"
+                        <GameWaterIcon
+                            aria-hidden
+                            className="size-7 shrink-0"
                         />
                     }
+                    tone="water"
                 >
-                    <span className="hidden md:block -ml-2">Zalijevanje</span>
-                </ButtonGreen>
+                    Zalijevanje
+                </GameCandyButton>
             }
         >
             <Stack spacing={4}>

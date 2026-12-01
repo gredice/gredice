@@ -1,7 +1,7 @@
 'use client';
 
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
-import type { HTMLAttributes, ReactNode } from 'react';
+import type { HTMLAttributes, ReactElement, ReactNode } from 'react';
 import { useCallback, useState } from 'react';
 import type {
     UiAlign,
@@ -46,7 +46,8 @@ export type PopperProps = Omit<HTMLAttributes<HTMLDivElement>, 'onSelect'> & {
     side?: UiSide;
     sideOffset?: number;
     align?: UiAlign;
-    alignOffset?: number;
+    alignOffset?: PopoverPrimitive.Positioner.Props['alignOffset'];
+    arrow?: ReactElement;
     /** `event` is what asked for the change, e.g. an outside press. */
     onOpenChange?: (open: boolean, event: Event) => void;
     onOpenAutoFocus?(event: Event): void;
@@ -67,6 +68,7 @@ export type PopperProps = Omit<HTMLAttributes<HTMLDivElement>, 'onSelect'> & {
 export function Popper({
     align,
     alignOffset,
+    arrow,
     arrowPadding,
     avoidCollisions,
     children,
@@ -166,7 +168,9 @@ export function Popper({
                         collisionPadding ??
                         Math.max(
                             Math.abs(resolvedSideOffset),
-                            Math.abs(resolvedAlignOffset),
+                            typeof resolvedAlignOffset === 'number'
+                                ? Math.abs(resolvedAlignOffset)
+                                : 0,
                         )
                     }
                     data-base-ui-swipe-ignore
@@ -193,6 +197,9 @@ export function Popper({
                             </PopoverPrimitive.Close>
                         ) : null}
                         {children}
+                        {arrow ? (
+                            <PopoverPrimitive.Arrow render={arrow} />
+                        ) : null}
                     </PopoverPrimitive.Popup>
                 </PopoverPrimitive.Positioner>
             </PopoverPrimitive.Portal>

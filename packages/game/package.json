@@ -11,6 +11,8 @@
         ".": "./src/index.ts",
         "./seasonal-debug": "./src/scene/seasonDebugDates.ts",
         "./analytics": "./src/analytics/GameAnalyticsContext.tsx",
+        "./game-modal": "./src/shared-ui/game-modal/index.ts",
+        "./game-pieces": "./src/shared-ui/game-pieces/GamePieces.tsx",
         "./garden-2d": "./src/GardenOverview2DDynamic.tsx",
         "./garden-scene-transition": "./src/GardenSceneTransition.tsx",
         "./outlet-garden": "./src/viewers/OutletGardenViewer.tsx",
@@ -18,6 +20,7 @@
         "./outlet-garden-commerce": "./src/viewers/OutletGardenCommerce.tsx",
         "./outlet-garden-list": "./src/viewers/OutletGardenBrowserViewer.tsx",
         "./theme": "./src/hooks/useThemeManager.ts",
+        "./theme-clock": "./src/utils/gardenClockTheme.ts",
         "./autumn-arrangements": "./src/arrangements/autumnArrangements.ts",
         "./kestenijada": "./src/kestenijada/KestenijadaViewer.tsx",
         "./pumpkin-trail": "./src/pumpkinTrail/PumpkinTrailViewer.tsx"
@@ -54,10 +57,10 @@
         "@tailwindcss/typography": "0.5.20",
         "@tanstack/react-query": "5.108.4",
         "@types/chroma-js": "3.1.3",
-        "@types/react": "19.3.1",
+        "@types/react": "19.3.3",
         "@types/react-dom": "19.3.0",
         "@types/suncalc": "1.9.2",
-        "@types/three": "0.186.0",
+        "@types/three": "0.187.0",
         "@use-gesture/react": "10.3.1",
         "chroma-js": "3.3.0",
         "next": "16.4.6",
@@ -70,7 +73,7 @@
         "suncalc": "2.1.4",
         "tailwindcss": "4.3.5",
         "tailwindcss-animate": "1.0.7",
-        "three": "0.186.1",
+        "three": "0.187.0",
         "three-custom-shader-material": "6.4.0",
         "three-stdlib": "2.36.1",
         "tsx": "4.23.15",
@@ -88,9 +91,9 @@
         "tailwindcss-animate": ">=1"
     },
     "dependencies": {
-        "@ai-sdk/react": "4.0.170",
-        "@vvo/tzdb": "6.204.0",
-        "ai": "7.0.166",
+        "@ai-sdk/react": "4.0.187",
+        "@vvo/tzdb": "6.207.0",
+        "ai": "7.0.182",
         "nuqs": "2.10.3"
     }
 }

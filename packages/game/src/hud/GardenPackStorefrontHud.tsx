@@ -1,14 +1,17 @@
-import { Button } from '@gredice/ui/Button';
 import { GameGiftIcon } from '@gredice/ui/GameIcons';
-import { IconButton } from '@gredice/ui/IconButton';
 import { useEffect, useRef, useState } from 'react';
 import { useBlockData } from '../hooks/useBlockData';
 import { useGardenPackCatalogue } from '../hooks/useGardenPackCatalogue';
 import { useGardenPackPurchase } from '../hooks/useGardenPackPurchase';
 import { GameModal } from '../shared-ui/game-modal';
+import {
+    GameCandyButton,
+    GameMedallionButton,
+} from '../shared-ui/game-pieces/GamePieces';
 import { useBackpackOpenParam, useBackpackTabParam } from '../useUrlState';
 import { GardenPackOfferCard } from './GardenPackOfferCard';
 import { GardenPackPurchaseReview } from './GardenPackPurchaseReview';
+import railStyles from './HudRail.module.css';
 
 export function GardenPackStorefrontHud() {
     const [open, setOpen] = useState(false);
@@ -37,20 +40,21 @@ export function GardenPackStorefrontHud() {
             open={open}
             onOpenChange={setOpen}
             title="Paketi za vrt"
+            className={railStyles.panel}
             trigger={
-                <IconButton
-                    variant="plain"
-                    aria-label="Paketi za vrt"
-                    title="Paketi za vrt"
-                    className="size-10"
-                >
-                    <GameGiftIcon className="size-8" />
-                </IconButton>
+                <GameMedallionButton
+                    active={open}
+                    icon={<GameGiftIcon />}
+                    label="Paketi za vrt"
+                    medallionClassName="md:size-14"
+                    size="md"
+                    tone="carrot"
+                />
             }
         >
             <div className="min-w-0 space-y-4">
-                <Button
-                    variant="plain"
+                <GameCandyButton
+                    tone="cream"
                     onClick={() => {
                         setOpen(false);
                         void setInventoryTab('gardenPacks');
@@ -58,7 +62,7 @@ export function GardenPackStorefrontHud() {
                     }}
                 >
                     Moji paketi
-                </Button>
+                </GameCandyButton>
                 {review ? (
                     <GardenPackPurchaseReview
                         purchase={purchase}
@@ -76,21 +80,27 @@ export function GardenPackStorefrontHud() {
                 ) : (
                     <>
                         {catalogue.isPending && (
-                            <p role="status">Učitavanje ponude paketa…</p>
+                            <p
+                                role="status"
+                                className="font-semibold text-muted-foreground"
+                            >
+                                Učitavanje ponude paketa…
+                            </p>
                         )}
                         {catalogue.isError && (
-                            <div role="alert">
+                            <div role="alert" className="space-y-2">
                                 <p>
                                     Ponudu paketa trenutačno nije moguće
                                     učitati.
                                 </p>
-                                <Button
+                                <GameCandyButton
+                                    tone="cream"
                                     onClick={() => {
                                         void catalogue.refetch();
                                     }}
                                 >
                                     Pokušaj ponovno
-                                </Button>
+                                </GameCandyButton>
                             </div>
                         )}
                         {catalogue.data &&

@@ -1,14 +1,14 @@
 'use client';
 
 import { Alert } from '@gredice/ui/Alert';
-import { Button } from '@gredice/ui/Button';
-import { Card, CardContent } from '@gredice/ui/Card';
 import { useSearchParam } from '@gredice/ui/hooks';
 import { Check } from '@gredice/ui/icons';
 import { Row } from '@gredice/ui/Row';
+import { Spinner } from '@gredice/ui/Spinner';
 import { Stack } from '@gredice/ui/Stack';
 import { SunflowerPackageVisual } from '@gredice/ui/SunflowerVisuals';
 import { Typography } from '@gredice/ui/Typography';
+import { cx } from '@gredice/ui/utils';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useGameAnalytics } from '../../analytics/GameAnalyticsContext';
@@ -23,7 +23,14 @@ import {
     useSunflowerPackages,
 } from '../../hooks/useSunflowerPackages';
 import { formatSunflowers } from '../../utils/sunflowerPricing';
+import { GameCandyButton, gameCardClassName } from '../game-pieces/GamePieces';
 import { SunflowerPackageCard } from './SunflowerPackageCard';
+
+function CandySpinner({ loading }: { loading: boolean }) {
+    return loading ? (
+        <Spinner loadingLabel="Učitavanje" className="shrink-0" />
+    ) : null;
+}
 
 function packagesByCodes(
     packages: SunflowerPackageData[],
@@ -178,8 +185,13 @@ export function SunflowerPackagesPanel() {
             data-sunflower-packages-panel
         >
             <Stack spacing={1}>
-                <Typography level="h5">Paketi suncokreta</Typography>
-                <Typography level="body3" className="text-muted-foreground">
+                <Typography level="h5" className="font-extrabold">
+                    Paketi suncokreta
+                </Typography>
+                <Typography
+                    level="body3"
+                    className="font-semibold text-muted-foreground"
+                >
                     Nadoplati Gredice saldo za sadnju, zalijevanje,
                     plijevljenje, fotografiranje, berbu i dostavu.
                 </Typography>
@@ -211,7 +223,7 @@ export function SunflowerPackagesPanel() {
                 </Alert>
             ) : null}
             {isLoading ? (
-                <Card className="min-h-32 animate-pulse bg-muted/40" />
+                <div className="min-h-32 animate-pulse rounded-[1.25rem] bg-tertiary/25 motion-reduce:animate-none" />
             ) : null}
 
             {initialOffers.length > 0 || mainPackages.length > 0 ? (
@@ -222,77 +234,92 @@ export function SunflowerPackagesPanel() {
             ) : null}
 
             {upsellPackage && upsellTriggerPackage ? (
-                <Card className="border-primary/40 bg-primary/5">
-                    <CardContent noHeader>
-                        <Stack spacing={4}>
-                            <Row spacing={3} alignItems="start">
-                                <SunflowerPackageVisual
-                                    packageCode={upsellPackage.code}
-                                    className="size-16 shrink-0"
-                                    aria-hidden
-                                />
-                                <Stack spacing={1}>
-                                    <Typography level="body1" bold>
-                                        Želiš veći saldo?
-                                    </Typography>
-                                    <Typography
-                                        level="body3"
-                                        className="text-muted-foreground"
-                                    >
-                                        Umjesto paketa{' '}
-                                        {upsellTriggerPackage.name}
-                                        možeš uzeti {upsellPackage.name} s
-                                        ukupno{' '}
-                                        {formatSunflowers(
-                                            upsellPackage.sunflowers,
-                                        )}{' '}
-                                        suncokreta.
-                                    </Typography>
-                                </Stack>
-                            </Row>
-                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                <Button
-                                    size="sm"
-                                    loading={
-                                        activeCheckoutCode ===
-                                        upsellPackage.code
-                                    }
-                                    onClick={() =>
-                                        startCheckout(
-                                            upsellPackage,
-                                            'upsell_accept',
-                                        )
-                                    }
+                <div className={cx(gameCardClassName, 'p-4')}>
+                    <Stack spacing={4}>
+                        <Row spacing={3} alignItems="start">
+                            <SunflowerPackageVisual
+                                packageCode={upsellPackage.code}
+                                className="size-16 shrink-0"
+                                aria-hidden
+                            />
+                            <Stack spacing={1}>
+                                <Typography
+                                    level="body1"
+                                    className="font-extrabold"
                                 >
-                                    {upsellPackage.cta ?? 'Odaberi veći paket'}
-                                </Button>
-                                <Button
-                                    size="sm"
-                                    variant="outlined"
-                                    loading={
-                                        activeCheckoutCode ===
-                                        upsellTriggerPackage.code
-                                    }
-                                    onClick={() =>
-                                        startCheckout(
-                                            upsellTriggerPackage,
-                                            'upsell_decline',
-                                        )
-                                    }
+                                    Želiš veći saldo?
+                                </Typography>
+                                <Typography
+                                    level="body3"
+                                    className="font-semibold text-muted-foreground"
                                 >
-                                    Nastavi s {upsellTriggerPackage.name}
-                                </Button>
-                            </div>
-                            <Button
+                                    Umjesto paketa {upsellTriggerPackage.name}{' '}
+                                    možeš uzeti {upsellPackage.name} s ukupno{' '}
+                                    {formatSunflowers(upsellPackage.sunflowers)}{' '}
+                                    suncokreta.
+                                </Typography>
+                            </Stack>
+                        </Row>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <GameCandyButton
                                 size="sm"
-                                variant="plain"
-                                onClick={() => setUpsellTriggerCode(null)}
+                                tone="grass"
+                                className="whitespace-normal"
+                                disabled={
+                                    activeCheckoutCode === upsellPackage.code
+                                }
+                                startDecorator={
+                                    <CandySpinner
+                                        loading={
+                                            activeCheckoutCode ===
+                                            upsellPackage.code
+                                        }
+                                    />
+                                }
+                                onClick={() =>
+                                    startCheckout(
+                                        upsellPackage,
+                                        'upsell_accept',
+                                    )
+                                }
                             >
-                                Vrati me na pakete
-                            </Button>
-                        </Stack>
-                    </CardContent>
-                </Card>
+                                {upsellPackage.cta ?? 'Odaberi veći paket'}
+                            </GameCandyButton>
+                            <GameCandyButton
+                                size="sm"
+                                tone="cream"
+                                className="whitespace-normal"
+                                disabled={
+                                    activeCheckoutCode ===
+                                    upsellTriggerPackage.code
+                                }
+                                startDecorator={
+                                    <CandySpinner
+                                        loading={
+                                            activeCheckoutCode ===
+                                            upsellTriggerPackage.code
+                                        }
+                                    />
+                                }
+                                onClick={() =>
+                                    startCheckout(
+                                        upsellTriggerPackage,
+                                        'upsell_decline',
+                                    )
+                                }
+                            >
+                                Nastavi s {upsellTriggerPackage.name}
+                            </GameCandyButton>
+                        </div>
+                        <button
+                            type="button"
+                            className="self-center rounded-full px-3 py-1.5 font-bold text-muted-foreground text-sm hover:bg-tertiary/25 hover:text-foreground focus-visible:outline-3 focus-visible:outline-primary"
+                            onClick={() => setUpsellTriggerCode(null)}
+                        >
+                            Vrati me na pakete
+                        </button>
+                    </Stack>
+                </div>
             ) : null}
         </Stack>
     );

@@ -1,18 +1,21 @@
 import { GameRaisedBedIcon as RaisedBedIcon } from '@gredice/ui/GameIcons';
-import { Check, Navigate } from '@gredice/ui/icons';
-import { Row } from '@gredice/ui/Row';
-import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
+import { Navigate } from '@gredice/ui/icons';
 import { cx } from '@gredice/ui/utils';
+import Image from 'next/image';
 import { type CSSProperties, useState } from 'react';
 import { useGameAnalytics } from '../analytics/GameAnalyticsContext';
+import { blockOptionsArtSrc } from '../blockOptions/blockOptionsArtwork';
 import {
     useCurrentGarden,
     useIsSandboxGarden,
 } from '../hooks/useCurrentGarden';
+import { useIsLocalHudPreview } from '../localPreview';
 import { isRaisedBedAbandoned } from '../raisedBedConstants';
-import { ButtonGreen } from '../shared-ui/ButtonGreen';
 import { GameModal } from '../shared-ui/game-modal';
+import {
+    GameMedallion,
+    GameMedallionButton,
+} from '../shared-ui/game-pieces/GamePieces';
 import { useGameState } from '../useGameState';
 import { useRemoveRaisedBedCloseupParam } from '../useRaisedBedCloseup';
 import {
@@ -32,10 +35,17 @@ import { suncokretContextConversationLabel } from './suncokretChatContext';
 
 const GRID_SIZE = 240;
 const GRID_HEIGHT_ADDITIONAL = 30;
-const BUTTON_HEIGHT = 40;
-const GRID_TOP_ANCHOR_OFFSET = 10;
+/** Space between the title card and the top row of fields. */
+const TITLE_GAP = 10;
 const SIDE_PANEL_MD_LEFT_OFFSET = GRID_SIZE / 2 + 4;
-const MOBILE_CLOSE_BUTTON_LEFT_OFFSET = GRID_SIZE / 2 + 2;
+const MOBILE_SIDE_PANEL_LEFT_OFFSET = GRID_SIZE / 2 + 2;
+
+/**
+ * The cream game card of the close-up HUD, in utilities so it can be a pill
+ * (`gameCardClassName` fixes its corner radius).
+ */
+const closeupCardClassName =
+    'border-[3px] border-b-[6px] border-tertiary bg-background text-foreground shadow-[0_10px_24px_rgb(42_27_15_/_0.16)]';
 
 function centerOffset(offset: number) {
     const operator = offset >= 0 ? '+' : '-';
@@ -51,6 +61,8 @@ export function RaisedBedFieldHud({
 }) {
     const { data: currentGarden } = useCurrentGarden();
     const isSandbox = useIsSandboxGarden();
+    const isLocalHudPreview = useIsLocalHudPreview();
+    const showGardenBedDetails = !isSandbox || isLocalHudPreview;
     const { track } = useGameAnalytics();
     const [isInfoOpen, setIsInfoOpen] = useState(false);
     const view = useGameState((state) => state.view);
@@ -69,20 +81,34 @@ export function RaisedBedFieldHud({
     const gridHeight = isDoubleRaisedBed
         ? GRID_SIZE * 2 + GRID_HEIGHT_ADDITIONAL
         : GRID_SIZE;
-    const gridTopOffset = (gridHeight + GRID_HEIGHT_ADDITIONAL) / 2;
-    const uiTopAnchor =
-        -gridTopOffset - BUTTON_HEIGHT / 2 - GRID_TOP_ANCHOR_OFFSET;
+    // The grid sits 1 px above the centre; the title card stands on its top
+    // edge and the quick sowing card starts level with it.
+    const gridTop = -(gridHeight / 2) - 1;
     const hudStyles: CSSProperties & Record<string, string> = {
         '--raised-bed-side-panel-left': `${SIDE_PANEL_MD_LEFT_OFFSET}px`,
-        '--raised-bed-ui-top': centerOffset(uiTopAnchor),
-        '--raised-bed-ui-top-mobile': `calc(${centerOffset(uiTopAnchor)} + 48px)`,
+        '--raised-bed-grid-top': centerOffset(gridTop),
+        '--raised-bed-title-bottom': centerOffset(gridTop - TITLE_GAP),
         '--raised-bed-title-left': centerOffset(-(GRID_SIZE / 2)),
-        '--raised-bed-close-button-left': centerOffset(
-            MOBILE_CLOSE_BUTTON_LEFT_OFFSET,
+        '--raised-bed-side-panel-left-mobile': centerOffset(
+            MOBILE_SIDE_PANEL_LEFT_OFFSET,
         ),
         '--raised-bed-grid-size': `${GRID_SIZE}px`,
         '--raised-bed-grid-height': `${gridHeight}px`,
     };
+    const closeRaisedBed = () => {
+        track('game_raised_bed_closed', {
+            garden_id: currentGarden?.id,
+            raised_bed_id: raisedBed?.id,
+            raised_bed_name: raisedBed?.name,
+        });
+        removeRaisedBedCloseupParam();
+    };
+    const showRaisedBedActions = Boolean(
+        currentGarden &&
+            raisedBed &&
+            canUseRaisedBedActions &&
+            showGardenBedDetails,
+    );
 
     return (
         <div
@@ -96,85 +122,125 @@ export function RaisedBedFieldHud({
             )}
             style={hudStyles}
         >
-            {currentGarden && raisedBed && (
-                <div className="absolute z-40 top-[var(--raised-bed-ui-top)] left-[var(--raised-bed-title-left)]">
-                    {!isSandbox && (
-                        <SuncokretChatTrigger
-                            title="Pitaj Suncokreta o ovoj gredici"
-                            className="absolute top-1/2 right-full mr-2 -translate-y-1/2"
-                            target={{
-                                conversationLabel:
-                                    suncokretContextConversationLabel({
-                                        gardenName: currentGarden.name,
-                                        raisedBedName: raisedBed.name,
-                                        uiContext: {
-                                            surface: 'raised-bed',
-                                        },
-                                    }),
-                                gardenId: currentGarden.id,
-                                positionIndex: null,
-                                raisedBedId: raisedBed.id,
-                                uiContext: { surface: 'raised-bed' },
-                            }}
-                        />
+            {/*
+             * The title card stands on the top edge of the bed; on a short
+             * screen it stays below the top of the screen instead.
+             */}
+            <div className="absolute z-40 top-[max(calc(var(--game-safe-area-top,0px)+4.5rem),var(--raised-bed-title-bottom))] left-[var(--raised-bed-title-left)] -translate-y-full">
+                {currentGarden && raisedBed && !isSandbox && (
+                    <SuncokretChatTrigger
+                        title="Pitaj Suncokreta o ovoj gredici"
+                        className="absolute top-1/2 right-full mr-2 -translate-y-1/2"
+                        size="md"
+                        target={{
+                            conversationLabel:
+                                suncokretContextConversationLabel({
+                                    gardenName: currentGarden.name,
+                                    raisedBedName: raisedBed.name,
+                                    uiContext: {
+                                        surface: 'raised-bed',
+                                    },
+                                }),
+                            gardenId: currentGarden.id,
+                            positionIndex: null,
+                            raisedBedId: raisedBed.id,
+                            uiContext: { surface: 'raised-bed' },
+                        }}
+                    />
+                )}
+                <div
+                    className={cx(
+                        closeupCardClassName,
+                        'group/title relative flex max-w-72 items-center gap-1.5 rounded-full p-1 md:max-w-[360px]',
                     )}
-                    <div
-                        className="relative flex max-w-72 items-stretch overflow-hidden rounded-xl bg-gradient-to-br from-lime-100/95 to-lime-100/85 text-green-950 shadow-lg ring-1 ring-black/10 dark:from-emerald-950/95 dark:to-lime-950/90 dark:text-lime-50 dark:ring-lime-100/10 md:max-w-[360px]"
-                        data-raised-bed-title-cluster
-                    >
-                        {!isSandbox && (
-                            <RaisedBedPhotosModal
-                                gardenId={currentGarden.id}
-                                raisedBedId={raisedBed.id}
-                                subjectName={raisedBed.name}
-                                triggerPlacement="hud"
-                                hideWhenEmpty
-                                className="rounded-l-xl rounded-r-none border-r border-green-950/10 ring-0 !shadow-none focus-visible:!ring-2 focus-visible:!ring-lime-700 focus-visible:!ring-offset-2 dark:border-lime-100/10"
-                            />
-                        )}
-                        <GameModal
-                            open={isInfoOpen}
-                            onOpenChange={(open) => {
-                                if (open) {
-                                    track('game_raised_bed_info_opened', {
-                                        garden_id: currentGarden.id,
-                                        raised_bed_id: raisedBed.id,
-                                        raised_bed_name: raisedBed.name,
-                                    });
-                                }
-                                setIsInfoOpen(open);
-                            }}
-                            title="Informacije o gredici"
-                            modal={false}
-                            className="overflow-x-hidden md:max-w-4xl"
-                            trigger={
-                                <ButtonGreen
-                                    className="min-w-0 flex-1 justify-between rounded-none px-3 !bg-transparent !bg-none !text-green-950 shadow-none hover:!bg-white/30 hover:!text-green-900 dark:!text-lime-50 dark:hover:!bg-white/10 dark:hover:!text-lime-100"
-                                    data-raised-bed-details-trigger
-                                    endDecorator={
-                                        <Navigate className="size-4 shrink-0" />
+                    data-raised-bed-title-cluster
+                >
+                    {currentGarden && raisedBed && (
+                        <div className="flex min-w-0 flex-1 items-center">
+                            {showGardenBedDetails && (
+                                <RaisedBedPhotosModal
+                                    gardenId={currentGarden.id}
+                                    raisedBedId={raisedBed.id}
+                                    subjectName={raisedBed.name}
+                                    triggerPlacement="hud"
+                                    hideWhenEmpty={!isLocalHudPreview}
+                                    className="rounded-full ring-2 ring-[#7bd03a] !shadow-none focus-visible:!ring-2 focus-visible:!ring-[#4c9a1d] focus-visible:!ring-offset-2"
+                                />
+                            )}
+                            <GameModal
+                                open={isInfoOpen}
+                                onOpenChange={(open) => {
+                                    if (open) {
+                                        track('game_raised_bed_info_opened', {
+                                            garden_id: currentGarden.id,
+                                            raised_bed_id: raisedBed.id,
+                                            raised_bed_name: raisedBed.name,
+                                        });
                                     }
-                                >
-                                    <Row spacing={2} className="min-w-0">
-                                        <RaisedBedIcon
-                                            physicalId={raisedBed.physicalId}
-                                            className="size-6 shrink-0"
+                                    setIsInfoOpen(open);
+                                }}
+                                title="Informacije o gredici"
+                                modal={false}
+                                className="overflow-x-hidden md:max-w-4xl"
+                                trigger={
+                                    <button
+                                        type="button"
+                                        className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full pr-2 pl-0.5 text-left text-inherit transition-colors hover:bg-tertiary/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#4c9a1d] focus-visible:ring-offset-2 group-has-[[data-raised-bed-photo-trigger=hud]]/title:pl-2.5"
+                                        data-raised-bed-details-trigger
+                                    >
+                                        {/* A photo of the bed stands in for its medallion. */}
+                                        <span className="flex shrink-0 group-has-[[data-raised-bed-photo-trigger=hud]]/title:hidden">
+                                            <GameMedallion
+                                                size="sm"
+                                                tone="grass"
+                                            >
+                                                <RaisedBedIcon
+                                                    physicalId={
+                                                        raisedBed.physicalId
+                                                    }
+                                                    className="size-6"
+                                                />
+                                            </GameMedallion>
+                                        </span>
+                                        <span className="min-w-0 truncate text-base font-extrabold leading-5">
+                                            {/* The medallion is decorative, so its label lives here. */}
+                                            <span className="sr-only">
+                                                Podignuta gredica{' '}
+                                            </span>
+                                            {raisedBed.name}
+                                        </span>
+                                        <Navigate
+                                            aria-hidden
+                                            className="size-4 shrink-0 opacity-70"
                                         />
-                                        <Typography semiBold noWrap>
-                                            {raisedBed?.name}
-                                        </Typography>
-                                    </Row>
-                                </ButtonGreen>
-                            }
-                        >
-                            <RaisedBedInfo
-                                gardenId={currentGarden.id}
-                                raisedBed={raisedBed}
+                                    </button>
+                                }
+                            >
+                                <RaisedBedInfo
+                                    gardenId={currentGarden.id}
+                                    raisedBed={raisedBed}
+                                />
+                            </GameModal>
+                        </div>
+                    )}
+                    <GameMedallionButton
+                        icon={
+                            <Image
+                                alt=""
+                                draggable={false}
+                                height={36}
+                                src={blockOptionsArtSrc.confirm}
+                                unoptimized
+                                width={36}
                             />
-                        </GameModal>
-                    </div>
+                        }
+                        label="Završi uređivanje"
+                        onClick={closeRaisedBed}
+                        size="md"
+                        tone="grass"
+                    />
                 </div>
-            )}
+            </div>
             <div
                 data-raised-bed-field-grid
                 className="absolute z-0 top-[calc(50%-1px)] left-1/2 -translate-x-1/2 -translate-y-1/2 w-[var(--raised-bed-grid-size)] h-[var(--raised-bed-grid-height)]"
@@ -191,51 +257,42 @@ export function RaisedBedFieldHud({
                     </>
                 ) : null}
             </div>
-            <Stack
-                className="absolute z-40 md:left-[calc(50%+var(--raised-bed-side-panel-left))] top-[var(--raised-bed-ui-top-mobile)] md:top-[var(--raised-bed-ui-top)] left-[var(--raised-bed-close-button-left)]"
-                spacing={2}
-                alignItems="center"
-            >
-                <ButtonGreen
-                    variant="plain"
-                    className="rounded-full size-10 md:size-auto"
-                    onClick={() => {
-                        track('game_raised_bed_closed', {
-                            garden_id: currentGarden?.id,
-                            raised_bed_id: raisedBed?.id,
-                            raised_bed_name: raisedBed?.name,
-                        });
-                        removeRaisedBedCloseupParam();
-                    }}
-                    startDecorator={<Check className="size-5 shrink-0" />}
-                    fullWidth
-                >
-                    <span className="hidden md:block">Završi uređivanje</span>
-                </ButtonGreen>
-                {currentGarden &&
-                    raisedBed &&
-                    canUseRaisedBedActions &&
-                    !isSandbox && (
-                        <>
-                            <RaisedBedFieldSuggestions
-                                gardenId={currentGarden.id}
-                                raisedBedId={raisedBed.id}
-                            />
+            {currentGarden && raisedBed && showRaisedBedActions && (
+                <>
+                    {/* Quick sowing stays beside the fields it fills. */}
+                    <div className="absolute z-40 top-[var(--raised-bed-grid-top)] left-[var(--raised-bed-side-panel-left-mobile)] md:left-[calc(50%+var(--raised-bed-side-panel-left))]">
+                        <RaisedBedFieldSuggestions
+                            gardenId={currentGarden.id}
+                            raisedBedId={raisedBed.id}
+                        />
+                    </div>
+                    {/* The bed's actions in a cream bar along the bottom. */}
+                    <div
+                        className={cx(
+                            closeupCardClassName,
+                            'absolute z-40 bottom-[calc(var(--game-safe-area-bottom,0px)+1rem)] left-1/2 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-2 rounded-[1.375rem] p-2',
+                        )}
+                        data-raised-bed-action-bar
+                    >
+                        <RaisedBedWatering
+                            gardenId={currentGarden.id}
+                            raisedBedId={raisedBed.id}
+                        />
+                        <div className="flex shrink-0 empty:hidden">
                             <RaisedBedGreenhouseSuggestion
                                 gardenId={currentGarden.id}
                                 raisedBedId={raisedBed.id}
                             />
-                            <RaisedBedWatering
-                                gardenId={currentGarden.id}
-                                raisedBedId={raisedBed.id}
-                            />
+                        </div>
+                        <div className="flex shrink-0 empty:hidden">
                             <RaisedBedSensorInfo
                                 gardenId={currentGarden.id}
                                 raisedBedId={raisedBed.id}
                             />
-                        </>
-                    )}
-            </Stack>
+                        </div>
+                    </div>
+                </>
+            )}
         </div>
     );
 }

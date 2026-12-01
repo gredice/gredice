@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createAllAnimalDebugStacks } from '../entities/animals/allAnimalDebugStacks';
+import { createDefaultLocalSandboxGarden } from '../localSandboxGarden';
 import { faunaHeavyMockGardenProfile } from '../mockGardenProfilePolicy';
-import { createMockGarden } from './useCurrentGarden';
+import { createGardenPosition } from '../types/Stack';
+import { createMockGarden, mergeMockGardenSandbox } from './useCurrentGarden';
 
 test('default mock garden contains one spanning raised bed', () => {
     const garden = createMockGarden('summer', 'default');
@@ -14,6 +16,40 @@ test('default mock garden contains one spanning raised bed', () => {
     assert.equal(raisedBedBlocks.length, 1);
     assert.equal(garden.raisedBeds[0]?.blockId, raisedBedBlocks[0]?.id);
     assert.equal(raisedBedBlocks[0]?.rotation, 1);
+});
+
+test('the editable mock garden keeps planted bed records linked to moved blocks', () => {
+    const seed = createMockGarden('summer', 'default');
+    const bed = seed.raisedBeds[0];
+    const stack = seed.stacks.find((stack) =>
+        stack.blocks.some((block) => block.id === bed.blockId),
+    );
+    assert(stack);
+    const destination = createGardenPosition(4, 0, 3);
+    const sandbox = createDefaultLocalSandboxGarden({
+        stacks: seed.stacks.map((candidate) =>
+            candidate === stack
+                ? { ...candidate, position: destination }
+                : candidate,
+        ),
+    });
+    const garden = mergeMockGardenSandbox(seed, sandbox);
+
+    assert.equal(garden.isSandbox, true);
+    assert.strictEqual(garden.stacks, sandbox.stacks);
+    assert.strictEqual(garden.raisedBeds[0], bed);
+    assert.equal(bed.fields.length, 18);
+    assert.deepEqual(
+        garden.stacks.find((candidate) =>
+            candidate.blocks.some((block) => block.id === bed.blockId),
+        )?.position,
+        destination,
+    );
+    assert.deepEqual(
+        mergeMockGardenSandbox(seed, createDefaultLocalSandboxGarden())
+            .raisedBeds,
+        [],
+    );
 });
 
 test('fauna-heavy mock garden reuses the deterministic all-animal fixture', () => {

@@ -1,0 +1,436 @@
+/*
+ * The month calendar of the game: a board the day tiles stand on. A day
+ * that can be picked is a socket of shared-ui/game-pieces, the picked day
+ * a grass candy; these rules size the tiles and draw what is specific to
+ * the calendar (flat days, today's ring, entry markers, the legend and the
+ * day details). They are unlayered, like the game pieces, so they win over
+ * Tailwind utilities.
+ */
+.calendar {
+    /* Done and planned markers; `data-accent="blue"` turns them water. */
+    --calendar-accent: #4c9a1d;
+    --calendar-cart: #c8620a;
+    --calendar-warning: #bd7a00;
+    --calendar-danger: #d93224;
+    --calendar-today: #bd7a00;
+    /* Text on the board: quiet labels, and days that cannot be picked. */
+    --calendar-soft-ink: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 74%,
+        hsl(var(--background))
+    );
+    --calendar-faint-ink: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 46%,
+        hsl(var(--background))
+    );
+
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.625rem;
+    padding: 0.625rem;
+    border: 2px solid color-mix(in srgb, hsl(var(--tertiary)) 45%, transparent);
+    border-radius: 1.25rem;
+    background-color: color-mix(
+        in srgb,
+        hsl(var(--tertiary)) 18%,
+        hsl(var(--background))
+    );
+    color: hsl(var(--foreground));
+}
+
+.calendar[data-accent="blue"] {
+    --calendar-accent: #1b86c9;
+}
+
+/* Night: a darker well, with the markers in their lit role colours. */
+:global(.dark) .calendar {
+    --calendar-accent: #7bd03a;
+    --calendar-cart: #ff8a1c;
+    --calendar-warning: #ffb300;
+    --calendar-danger: #ff7a6e;
+    --calendar-today: #ffb300;
+    --calendar-soft-ink: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 78%,
+        hsl(var(--background))
+    );
+    --calendar-faint-ink: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 44%,
+        hsl(var(--background))
+    );
+
+    border-color: color-mix(in srgb, hsl(var(--foreground)) 12%, transparent);
+    background-color: color-mix(
+        in srgb,
+        hsl(var(--tertiary)) 38%,
+        hsl(var(--background))
+    );
+}
+
+:global(.dark) .calendar[data-accent="blue"] {
+    --calendar-accent: #35b4ff;
+}
+
+.month {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+}
+
+/* Month name between the two arrow medallions. */
+.header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.title {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    font-size: 1.0625rem;
+    font-weight: 800;
+    line-height: 1.5rem;
+    text-transform: capitalize;
+}
+
+.titleSpinner {
+    flex-shrink: 0;
+    color: var(--calendar-soft-ink);
+}
+
+/* A 44 px target around the 36 px medallion; the focus ring hugs it. */
+.navButton {
+    width: 2.75rem;
+    height: 2.75rem;
+}
+
+.navButton:focus-visible {
+    outline-offset: -1px;
+}
+
+/* A line icon in a medallion stays a small, flat glyph. */
+[data-game-medallion] > .navGlyph {
+    width: 50%;
+    height: 50%;
+    filter: none;
+    stroke-width: 3;
+}
+
+.weekdays,
+.grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.25rem;
+}
+
+.weekday {
+    padding-top: 0.125rem;
+    color: var(--calendar-soft-ink);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    line-height: 1rem;
+    text-align: center;
+    text-transform: uppercase;
+}
+
+/* One day: the layout shared by flat days, sockets and the candy. */
+.calendar .day {
+    position: relative;
+    display: grid;
+    width: 100%;
+    height: 2.75rem;
+    min-width: 0;
+    place-items: center;
+    padding: 0;
+    border-radius: 0.875rem;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.calendar .day:focus-visible {
+    outline: 3px solid hsl(var(--primary));
+    outline-offset: 2px;
+}
+
+/* A day that cannot be picked lies flat on the board. */
+.dayFlat {
+    border: 2px solid transparent;
+    background: transparent;
+    color: var(--calendar-faint-ink);
+    font-weight: 700;
+}
+
+/* It still opens its entries, so it reads a little stronger. */
+button.dayFlat[data-has-entries="true"] {
+    color: var(--calendar-soft-ink);
+    cursor: pointer;
+}
+
+button.dayFlat[data-has-entries="true"]:hover {
+    background-color: color-mix(in srgb, hsl(var(--tertiary)) 24%, transparent);
+}
+
+:global(.dark) button.dayFlat[data-has-entries="true"]:hover {
+    background-color: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 8%,
+        transparent
+    );
+}
+
+/* A day that can be picked: a socket that lifts under the pointer. */
+.calendar .day[data-selectable="true"] {
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.calendar .day[data-selectable="true"]:not([data-event-calendar-selected]) {
+    color: hsl(var(--foreground));
+}
+
+.calendar
+    .day[data-selectable="true"]:not([data-event-calendar-selected]):hover {
+    filter: brightness(1.03);
+    transform: translateY(-1px);
+}
+
+.calendar
+    .day[data-selectable="true"]:not([data-event-calendar-selected]):active {
+    transform: translateY(1px);
+}
+
+/*
+ * Every number sits a little above the middle of its tile, which leaves
+ * the bottom of the tile to the entry markers and keeps a row level.
+ */
+.dayNumber {
+    position: relative;
+    transform: translateY(-0.1875rem);
+}
+
+/* Today wears a sunflower ring; the picked day does not need it. */
+.day[data-today="true"]:not([data-event-calendar-selected])::after {
+    position: absolute;
+    inset: -2px;
+    border: 2px solid var(--calendar-today);
+    border-radius: inherit;
+    content: "";
+    pointer-events: none;
+}
+
+.day[data-today="true"] .dayNumber {
+    font-weight: 900;
+}
+
+.dayFlat[data-today="true"] {
+    color: hsl(var(--foreground));
+}
+
+.markers {
+    position: absolute;
+    bottom: 0.25rem;
+    left: 50%;
+    display: flex;
+    gap: 0.125rem;
+    pointer-events: none;
+    transform: translateX(-50%);
+}
+
+/* An entry marker: filled when done, hollow while it is only planned. */
+.marker {
+    --marker: var(--calendar-accent);
+
+    display: block;
+    width: 0.5rem;
+    height: 0.5rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background-color: var(--marker);
+}
+
+.marker:is(
+    [data-marker="scheduled"],
+    [data-marker="info"],
+    [data-marker="cart"]
+) {
+    background-color: transparent;
+    box-shadow: inset 0 0 0 2px var(--marker);
+}
+
+.marker[data-marker="cart"] {
+    --marker: var(--calendar-cart);
+}
+
+.marker[data-marker="warning"] {
+    --marker: var(--calendar-warning);
+}
+
+.marker[data-marker="danger"] {
+    --marker: var(--calendar-danger);
+}
+
+.marker[data-marker="neutral"] {
+    --marker: var(--calendar-faint-ink);
+}
+
+/* On the grass candy the markers take the candy's ink. */
+.day[data-event-calendar-selected] .marker {
+    --marker: #163b06;
+}
+
+.legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.125rem 0.875rem;
+    padding-top: 0.125rem;
+    color: var(--calendar-soft-ink);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1rem;
+}
+
+.legendItem {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    white-space: nowrap;
+}
+
+.legendToday {
+    width: 0.75rem;
+    height: 0.75rem;
+    flex-shrink: 0;
+    border: 2px solid var(--calendar-today);
+    border-radius: 0.25rem;
+}
+
+/* Loading and empty lines. */
+.status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.375rem;
+    color: var(--calendar-soft-ink);
+    font-size: 0.8125rem;
+    font-weight: 700;
+}
+
+.notice {
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.875rem;
+    background-color: var(--tone-surface);
+    color: var(--tone-surface-ink);
+    font-size: 0.8125rem;
+    font-weight: 700;
+}
+
+/* The details of a day: a small game card above its tile. */
+.detailsCard {
+    width: min(calc(100vw - 2rem), 16.5rem);
+    padding: 0.75rem 0.875rem 0.875rem;
+}
+
+.details {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.detailsDate {
+    font-size: 0.8125rem;
+    font-weight: 800;
+    line-height: 1.125rem;
+}
+
+.detailsDate::first-letter {
+    text-transform: uppercase;
+}
+
+.detailsList {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.detailsEntry {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.detailsVisual {
+    display: grid;
+    width: 1.75rem;
+    height: 1.75rem;
+    flex-shrink: 0;
+    place-items: center;
+    border: 2px solid color-mix(in srgb, hsl(var(--tertiary)) 55%, transparent);
+    border-radius: 0.625rem;
+    background-color: color-mix(
+        in srgb,
+        hsl(var(--tertiary)) 22%,
+        hsl(var(--background))
+    );
+}
+
+:global(.dark) .detailsVisual {
+    border-color: color-mix(in srgb, hsl(var(--foreground)) 14%, transparent);
+    background-color: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 9%,
+        hsl(var(--background))
+    );
+}
+
+.detailsText {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    padding-top: 0.0625rem;
+}
+
+.detailsLabel {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.125rem;
+}
+
+.detailsMeta {
+    color: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 74%,
+        hsl(var(--background))
+    );
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1rem;
+}
+
+/* Phones: slightly tighter board, so seven 40 px tiles fit a 360 px sheet. */
+@media (max-width: 767px) {
+    .calendar {
+        padding: 0.5rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .calendar
+        .day[data-selectable="true"]:not([data-event-calendar-selected]):hover,
+    .calendar
+        .day[data-selectable="true"]:not(
+            [data-event-calendar-selected]
+        ):active {
+        transform: none;
+    }
+}

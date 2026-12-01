@@ -3,10 +3,12 @@
 import { cx } from '@gredice/ui/utils';
 import { animated, useSpring } from '@react-spring/web';
 import { type HTMLAttributes, useMemo } from 'react';
+import { gameCardClassName } from '../../shared-ui/game-pieces/GamePieces';
 import styles from './HudCard.module.css';
 
 type HudCardProps = HTMLAttributes<HTMLDivElement> & {
     open?: boolean;
+    /** Where the card slides in from; every card is a cream game card. */
     position:
         | 'floating'
         | 'top'
@@ -52,19 +54,10 @@ export function HudCard({
     return (
         <animated.div
             className={cx(
-                'absolute md:p-1',
-                'bg-background border-tertiary transition-all',
+                'absolute md:p-1 transition-all',
+                gameCardClassName,
                 animateHeight && open && 'h-auto',
                 animateHeight && !open && 'h-0',
-                position === 'floating' && 'rounded-full border-b-4',
-                position === 'top' && 'rounded-b-xl border-b-4',
-                position === 'bottom' && 'rounded-t-xl border-t-4',
-                position === 'right' && 'rounded-l-xl border-l-4',
-                position === 'left' && 'rounded-r-xl border-r-4',
-                position === 'top-right' && 'rounded-bl-xl border-b-4',
-                position === 'top-left' && 'rounded-br-xl border-b-4',
-                position === 'bottom-right' && 'rounded-tl-xl border-t-4',
-                position === 'bottom-left' && 'rounded-tr-xl border-t-4',
                 glow && styles.glow,
                 className,
             )}

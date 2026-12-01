@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
@@ -258,6 +258,13 @@ function sortedNames(value: unknown) {
         .toSorted();
 }
 
+/**
+ * Linear average of the shared painted path texture (sRGB #e0a765). A
+ * textured material multiplies it by its base colour factor.
+ */
+const pathTextureAverage = [0.745, 0.3864, 0.1301];
+
+/** Base colour each material shows, with any shared texture averaged in. */
 function getMaterialColors(document: Record<string, unknown>) {
     assert.ok(Array.isArray(document.materials));
     return document.materials.map((material) => {
@@ -265,7 +272,13 @@ function getMaterialColors(document: Record<string, unknown>) {
         assert.ok(isRecord(material.pbrMetallicRoughness));
         const color = material.pbrMetallicRoughness.baseColorFactor;
         assert.ok(isNumberArray(color));
-        return color.slice(0, 3);
+        const textured =
+            material.pbrMetallicRoughness.baseColorTexture !== undefined;
+        return color
+            .slice(0, 3)
+            .map((channel, index) =>
+                textured ? channel * pathTextureAverage[index] : channel,
+            );
     });
 }
 
@@ -304,6 +317,8 @@ describe('terrain block Blender assets', () => {
             allGameAssetNames.map(String).includes('BlockStoneStairsHalf'),
             false,
         );
+        // The model and its Blender source were removed; nothing loads them.
+        assert.equal(existsSync(getModelPath('BlockStoneStairsHalf')), false);
     });
 
     for (const spec of assetSpecs) {
@@ -364,7 +379,12 @@ describe('terrain block Blender assets', () => {
             assertClose(minimum[0], -0.5);
             assertClose(maximum[0], 0.5);
             assertClose(minimum[1], 0);
-            assertClose(maximum[1], 0.4);
+            // The ramp still rises at 0.4 per tile. Its crest starts
+            // rounding toward the joint 0.045 before the high edge.
+            const bevelledRamp =
+                spec.name === 'BlockStoneAngle' ||
+                spec.name === 'BlockPolishedStoneAngle';
+            assertClose(maximum[1], bevelledRamp ? 0.4 * (1 - 0.045) : 0.4);
             assertClose(minimum[2], spec.zBounds[0]);
             assertClose(maximum[2], spec.zBounds[1]);
             assert.ok(vertexCount <= 1_000);
@@ -457,6 +477,37 @@ describe('terrain block Blender assets', () => {
         assert.deepEqual(treadLevels, [0.2, 0.4]);
         assert.ok(middleTread);
         assert.ok(topTread);
+    });
+
+    it('rounds each stone high edge over the same tile and slab joints', () => {
+        for (const spec of assetSpecs) {
+            if (!spec.name.includes('Stone')) continue;
+            const model = readFileSync(getModelPath(spec.name));
+            const document = readGlbDocument(model);
+            const vertices = spec.objects.flatMap((name) =>
+                getPositionVertices(model, document, name),
+            );
+            const onHighWall = vertices.filter(
+                ([x]) => Math.abs(x - 0.5) <= 0.000_01,
+            );
+            assertClose(Math.max(...onHighWall.map(([, y]) => y)), 0.355);
+
+            const crestHeight = spec.name.endsWith('Angle') ? 0.382 : 0.4;
+            const crest = vertices.filter(
+                ([x, y]) =>
+                    Math.abs(x - 0.455) <= 0.000_01 &&
+                    Math.abs(y - crestHeight) <= 0.000_01,
+            );
+            const zCoordinates = [
+                ...new Set(crest.map(([, , z]) => z.toFixed(3))),
+            ].toSorted();
+            const expected = spec.name.endsWith('Corner')
+                ? ['-0.045', '-0.455']
+                : spec.name.includes('Polished')
+                  ? ['-0.455', '0.455']
+                  : ['-0.045', '-0.455', '0.045', '0.455'];
+            assert.deepEqual(zCoordinates, expected, spec.name);
+        }
     });
 
     it('makes both corner stairs full-tile L stairs with the top at +X/-Z', () => {

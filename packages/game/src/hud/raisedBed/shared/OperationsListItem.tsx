@@ -93,12 +93,8 @@ export function OperationsListItem({
         animateFlyToShoppingCart.run();
     }
 
-    const operationButton = (
-        <Button
-            variant="plain"
-            className="justify-start text-start p-0 h-auto py-1 gap-3 px-4 rounded-none font-normal"
-            disabled={setShoppingCartItem.isPending}
-        >
+    const operationContent = (
+        <>
             <AnimateFlyToItem {...animateFlyToShoppingCart.props}>
                 <OperationImage operation={operation} size={32} />
             </AnimateFlyToItem>
@@ -165,6 +161,15 @@ export function OperationsListItem({
                     </Typography>
                 )}
             </Stack>
+        </>
+    );
+    const operationButton = (
+        <Button
+            variant="plain"
+            className="justify-start text-start p-0 h-auto py-1 gap-3 px-4 rounded-none font-normal"
+            disabled={setShoppingCartItem.isPending}
+        >
+            {operationContent}
         </Button>
     );
 
