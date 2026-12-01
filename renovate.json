@@ -48,6 +48,18 @@
                 "@axe-core/playwright>playwright-core"
             ],
             "allowedVersions": "1.62.1"
+        },
+        {
+            "description": "Batch routine updates by manager after applying existing groups.",
+            "matchUpdateTypes": [
+                "minor",
+                "patch",
+                "digest"
+            ],
+            "matchJsonata": [
+                "$not(groupName or sharedVariableName or isVulnerabilityAlert)"
+            ],
+            "groupName": "{{manager}} non-major updates"
         }
     ],
     "dependencyDashboard": true,
