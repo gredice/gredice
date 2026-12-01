@@ -148,13 +148,18 @@ test('direct public route and real Link transition fence private reads while pre
     const privateRequests: string[] = [];
     const modelOrigins: string[] = [];
     let temporaryAccountCreated = false;
+    const guestReads = Promise.withResolvers<void>();
     page.on('request', (request) => {
         if (new URL(request.url()).pathname.startsWith('/assets/models/'))
             modelOrigins.push(new URL(request.url()).origin);
     });
     page.on('pageerror', (error) => console.error(error.message));
-    await page.route('**/api/gredice/**', (route) => {
+    await page.route('**/api/gredice/**', async (route) => {
         const url = route.request().url();
+        // Once the account exists, every read but its claims waits until the
+        // guest bootstrap UI has closed (see below).
+        if (temporaryAccountCreated && !url.includes('/auth/current-claims'))
+            await guestReads.promise;
         if (url.includes('/directories/entities/block'))
             return route.fulfill({ json: offers });
         if (url.includes('/directories/')) return route.fulfill({ json: [] });
@@ -231,18 +236,32 @@ test('direct public route and real Link transition fence private reads while pre
     const guestBootstrapUi = page
         .getByRole('dialog', { name: 'Prijava', exact: true })
         .or(page.getByText('Pripremamo tvoj vrt...', { exact: true }));
-    // Measure both UI checks from the account response. The private garden
-    // list can finish later while the scene starts.
+    // Choose once the signed-out preview scene is up behind the dialog, so
+    // its queries are active when the bootstrap refetches.
+    await expect(page.locator('canvas')).toBeVisible({
+        timeout: canvasStartupTimeout,
+    });
+    // The guest bootstrap UI closes once the new account's claims are known.
+    // Every other read (the private garden list, the queries the bootstrap
+    // refetches) is held until then, so a UI that waited for any of them
+    // would never close. This pins what the UI waits for rather than a
+    // wall-clock bound: on CI's software WebGL, starting the signed-out
+    // preview scene and swapping it for the guest scene hold the page's main
+    // thread for seconds, and the claims response waits behind that work.
     const [guestGardens] = await Promise.all([
         page.waitForResponse('**/api/gredice/api/gardens'),
         page
             .waitForResponse('**/api/gredice/api/auth/temporary')
-            .then((response) => {
-                expect(response.request().method()).toBe('POST');
-                expect(response.status()).toBe(201);
-                return expect(guestBootstrapUi).toHaveCount(0, {
-                    timeout: 5_000,
-                });
+            .then(async (response) => {
+                try {
+                    expect(response.request().method()).toBe('POST');
+                    expect(response.status()).toBe(201);
+                    await expect(guestBootstrapUi).toHaveCount(0, {
+                        timeout: canvasStartupTimeout,
+                    });
+                } finally {
+                    guestReads.resolve();
+                }
             }),
         page
             .getByRole('button', { name: 'Nastavi kao gost', exact: true })
