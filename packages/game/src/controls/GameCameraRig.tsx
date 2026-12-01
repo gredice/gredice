@@ -2,10 +2,17 @@
 
 import { useFrame, useThree } from '@react-three/fiber';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MathUtils, OrthographicCamera, Vector2, Vector3 } from 'three';
+import {
+    MathUtils,
+    Matrix4,
+    OrthographicCamera,
+    Vector2,
+    Vector3,
+} from 'three';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useSceneCurrentGarden } from '../hooks/useSceneCurrentGarden';
 import { usePendingHudPlacement } from '../hud/pendingHudPlacement';
+import { useRaisedBedCloseupFrame } from '../hud/raisedBed/raisedBedCloseupFrame';
 import {
     sceneFrameRates,
     useSceneRenderRequest,
@@ -95,6 +102,8 @@ type CameraCloseupTarget = {
     key: string;
     mode: 'preserve-angle' | 'top-down';
     orientation?: 'vertical' | 'horizontal';
+    /** Pixels from the middle of the screen to where the target is drawn. */
+    screenOffset?: Readonly<{ x: number; y: number }>;
     target: Vector3;
     zoom: number;
 };
@@ -190,6 +199,46 @@ function getCloseupCameraPosition({
         cameraY,
         isHorizontalCloseup ? target.z + 1 : target.z,
     );
+}
+
+/**
+ * The camera target that draws `focusTarget` `screenOffset` pixels right of
+ * and below the middle of the screen, for a camera that will look from
+ * `cameraPosition` at `focusTarget`. Move the position by the same amount
+ * to keep that angle.
+ */
+export function getScreenOffsetCameraTarget({
+    cameraPosition,
+    cameraUp = up,
+    focusTarget,
+    screenOffset,
+    zoom,
+}: {
+    cameraPosition: Vector3;
+    cameraUp?: Vector3;
+    focusTarget: Vector3;
+    screenOffset: Readonly<{ x: number; y: number }>;
+    zoom: number;
+}) {
+    if (
+        zoom <= 0 ||
+        !Number.isFinite(zoom) ||
+        (screenOffset.x === 0 && screenOffset.y === 0)
+    ) {
+        return focusTarget.clone();
+    }
+
+    const screenRight = new Vector3();
+    const screenUp = new Vector3();
+    new Matrix4()
+        .lookAt(cameraPosition, focusTarget, cameraUp)
+        .extractBasis(screenRight, screenUp, new Vector3());
+
+    // An orthographic camera draws one world unit as `zoom` pixels.
+    return focusTarget
+        .clone()
+        .addScaledVector(screenRight, -screenOffset.x / zoom)
+        .addScaledVector(screenUp, screenOffset.y / zoom);
 }
 
 export function getPreservedAngleCameraPosition({
@@ -359,6 +408,7 @@ export function GameCameraRig({
         ) || isHudPlacementPreviewDragging;
     const { data: gardenData } = useCurrentGarden();
     const garden = useSceneCurrentGarden(gardenData);
+    const raisedBedCloseupFrame = useRaisedBedCloseupFrame();
     const resolvedMinZoom = MathUtils.clamp(minZoom, 1, maxZoom);
     useSceneTimeInvalidation(
         'camera-interaction',
@@ -463,14 +513,22 @@ export function GameCameraRig({
                 ),
             closeupBlockPosition.clone(),
         );
+        // The close-up HUD draws the fields over the bed. When it makes
+        // them smaller or moves them to fit the screen, the bed follows.
+        const zoom = closeupZoom * (raisedBedCloseupFrame?.scale ?? 1);
+        const screenOffset = {
+            x: raisedBedCloseupFrame?.offsetX ?? 0,
+            y: raisedBedCloseupFrame?.offsetY ?? 0,
+        };
         return {
-            key: `${closeupBlock.id}:top-down:${raisedBed.orientation ?? 'vertical'}:${target.x}:${target.y}:${target.z}:${closeupZoom}`,
+            key: `${closeupBlock.id}:top-down:${raisedBed.orientation ?? 'vertical'}:${target.x}:${target.y}:${target.z}:${zoom}:${screenOffset.x}:${screenOffset.y}`,
             mode: 'top-down',
             orientation: raisedBed.orientation,
+            screenOffset,
             target,
-            zoom: closeupZoom,
+            zoom,
         };
-    }, [closeupBlock, closeupFocus, garden]);
+    }, [closeupBlock, closeupFocus, garden, raisedBedCloseupFrame]);
 
     const controlsDisabled =
         !controlsEnabled ||
@@ -1219,7 +1277,7 @@ export function GameCameraRig({
                 };
             }
 
-            const endPosition =
+            const focusedPosition =
                 closeupTarget.mode === 'preserve-angle'
                     ? getPreservedAngleCameraPosition({
                           cameraPosition: camera.position,
@@ -1238,12 +1296,25 @@ export function GameCameraRig({
                           closeupTarget.zoom,
                       )
                     : closeupTarget.zoom;
+            const endTarget = closeupTarget.screenOffset
+                ? getScreenOffsetCameraTarget({
+                      cameraPosition: focusedPosition,
+                      cameraUp: camera.up,
+                      focusTarget: closeupTarget.target,
+                      screenOffset: closeupTarget.screenOffset,
+                      zoom: endZoom,
+                  })
+                : closeupTarget.target;
+            const endPosition = focusedPosition
+                .clone()
+                .add(endTarget)
+                .sub(closeupTarget.target);
 
             closeupTransitionKeyRef.current = closeupTarget.key;
             startAnimation({
                 duration: animationDurationSeconds,
                 endPosition,
-                endTarget: closeupTarget.target,
+                endTarget,
                 endZoom,
                 onComplete: () => setCloseupCameraSettled(true),
             });

@@ -210,8 +210,9 @@
 
 .emptyMedallion {
     display: grid;
-    width: 2rem;
-    height: 2rem;
+    /* A phone draws the fields smaller; the medallion keeps its share. */
+    width: calc(2rem * var(--raised-bed-field-scale, 1));
+    height: calc(2rem * var(--raised-bed-field-scale, 1));
     place-items: center;
     border: 2px solid #e1cbb8;
     border-radius: 9999px;

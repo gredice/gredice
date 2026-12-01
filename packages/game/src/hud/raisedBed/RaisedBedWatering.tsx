@@ -32,7 +32,9 @@ export function RaisedBedWatering({
                     }
                     tone="water"
                 >
-                    Zalijevanje
+                    {/* Phones get the short name, so the bar stays one row. */}
+                    <span className="md:hidden">Zalij</span>
+                    <span className="max-md:hidden">Zalijevanje</span>
                 </GameCandyButton>
             }
         >

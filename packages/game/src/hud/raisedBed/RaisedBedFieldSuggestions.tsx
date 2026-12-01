@@ -161,7 +161,8 @@ const quickSeedOptions: Record<
     },
 };
 
-const quickSowingButtonClassName = 'size-10 rounded-full md:size-auto';
+// A 44 px round touch target on phones, a labelled button from tablets up.
+const quickSowingButtonClassName = 'size-11 rounded-full md:size-auto';
 
 function getSeasonForDate(date: Date | null): QuickSeedType {
     if (!date || Number.isNaN(date.getTime())) {
