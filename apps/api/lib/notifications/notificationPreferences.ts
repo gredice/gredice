@@ -1,3 +1,4 @@
+import { isAdventReminderCategory } from '@gredice/storage';
 import { z } from 'zod';
 
 export function isValidNotificationTimeZone(timeZone: string) {
@@ -19,7 +20,10 @@ const notificationTimeZoneSchema = z
 export const notificationPreferenceUpdateSchema = z
     .object({
         scope: z.enum(['global', 'account']),
-        category: z.string().min(1),
+        category: z
+            .string()
+            .min(1)
+            .refine((category) => !isAdventReminderCategory(category)),
         channel: z.enum(['in_app', 'email', 'push', 'sms']),
         enabled: z.boolean(),
         quietHoursStartMinute: z

@@ -1,6 +1,7 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useGameFlags } from '../../GameFlagsContext';
 import {
     type AdventCalendar,
     type AdventCalendarDay,
@@ -8,28 +9,37 @@ import {
     AdventRequestError,
     isAdventOpenUncertain,
 } from '../../hooks/adventCampaignRequests';
+import { GameCandyButton } from '../../shared-ui/game-pieces/GamePieces';
+import {
+    getAdventDecorationProgress,
+    getAdventGiftHistory,
+} from '../../utils/adventGiftHistory';
 import { AdventAlreadyOpenedScreen } from './AdventAlreadyOpenedScreen';
 import { AdventAwardScreen } from './AdventAwardScreen';
 import { AdventCalendarScreen } from './AdventCalendarScreen';
+import { AdventGiftCollection } from './AdventGiftCollection';
 import { AdventMissedDayScreen } from './AdventMissedDayScreen';
 import { AdventWelcomeScreen } from './AdventWelcomeScreen';
+import { LiveAdventGiftCollection } from './LiveAdventGiftCollection';
 
 type AdventScreen =
-    | { kind: 'welcome' | 'calendar' }
+    | { kind: 'welcome' | 'calendar' | 'collection' | 'reminders' }
     | { kind: 'award'; receipt: AdventReceipt; index: number }
     | { kind: 'missed'; day: number }
-    | { kind: 'opened'; receipt: AdventReceipt };
+    | { kind: 'opened'; receipt: AdventReceipt; origin?: 'collection' };
 
 type AdventCalendarFlowProps = {
     calendar: AdventCalendar;
     openDay: (input: {
         day: number;
         verifyFirst?: boolean;
-    }) => Promise<{ receipt: AdventReceipt }>;
+    }) => Promise<{ receipt: AdventReceipt } | null>;
     isOpening?: boolean;
     refreshFailed?: boolean;
     refresh?: () => void;
     simulated?: boolean;
+    onClose?: () => void;
+    reminderSettings?: ReactNode;
 };
 
 export function AdventCalendarFlow({
@@ -39,7 +49,10 @@ export function AdventCalendarFlow({
     refreshFailed = false,
     refresh,
     simulated = false,
+    onClose,
+    reminderSettings,
 }: AdventCalendarFlowProps) {
+    const { enableAdventCalendarRedesignFlag: redesign } = useGameFlags();
     const [screen, setScreen] = useState<AdventScreen>(() => ({
         kind:
             calendar.campaign.status === 'active' &&
@@ -51,8 +64,29 @@ export function AdventCalendarFlow({
     const [futureDay, setFutureDay] = useState<number | null>(null);
     const [failedDay, setFailedDay] = useState<number | null>(null);
     const [openError, setOpenError] = useState<string | null>(null);
+    const [focusDay, setFocusDay] = useState<number | null>(null);
     const opening = useRef(false);
-    const returnToCalendar = () => setScreen({ kind: 'calendar' });
+    const detailRef = useRef<HTMLElement>(null);
+    const reminderTrigger = useRef<HTMLButtonElement>(null);
+    const restoreReminderFocus = useRef(false);
+
+    useEffect(() => {
+        if (screen.kind === 'calendar' || screen.kind === 'welcome') {
+            if (restoreReminderFocus.current) reminderTrigger.current?.focus();
+            restoreReminderFocus.current = false;
+            return;
+        }
+        detailRef.current?.focus({ preventScroll: true });
+    }, [screen.kind]);
+
+    function returnToCalendar(day?: number | null) {
+        setFocusDay(day ?? null);
+        setScreen({ kind: 'calendar' });
+    }
+
+    function showGiftCollection() {
+        setScreen({ kind: 'collection' });
+    }
 
     async function openReward(day: number, verifyFirst = false) {
         if (opening.current) return;
@@ -62,7 +96,9 @@ export function AdventCalendarFlow({
         setOpenError(null);
 
         try {
-            const { receipt } = await openDay({ day, verifyFirst });
+            const result = await openDay({ day, verifyFirst });
+            if (!result) return;
+            const { receipt } = result;
             setScreen(
                 receipt.rewards.length > 0
                     ? { kind: 'award', receipt, index: 0 }
@@ -123,20 +159,70 @@ export function AdventCalendarFlow({
                 rulesUrl={calendar.campaign.rulesUrl}
                 privacyUrl={calendar.campaign.privacyUrl}
                 simulated={simulated}
-                onContinue={returnToCalendar}
+                onContinue={() => returnToCalendar()}
             />
         );
     }
 
+    if (screen.kind === 'calendar' || screen.kind === 'welcome') {
+        return (
+            <AdventCalendarScreen
+                calendar={calendar}
+                simulated={simulated}
+                onDayClick={handleDayClick}
+                isOpening={isOpening}
+                futureDay={futureDay}
+                focusDay={focusDay}
+                retryDay={failedDay}
+                openError={openError}
+                retryOpen={
+                    failedDay === null
+                        ? undefined
+                        : () => void openReward(failedDay, true)
+                }
+                refresh={refreshFailed ? refresh : undefined}
+                actions={
+                    redesign || reminderSettings ? (
+                        <div className="flex flex-wrap gap-2">
+                            {redesign && (
+                                <GameCandyButton
+                                    tone="grass"
+                                    size="sm"
+                                    onClick={showGiftCollection}
+                                >
+                                    Moji adventski pokloni
+                                </GameCandyButton>
+                            )}
+                            {reminderSettings && (
+                                <GameCandyButton
+                                    ref={reminderTrigger}
+                                    tone="grass"
+                                    size="sm"
+                                    onClick={() =>
+                                        setScreen({ kind: 'reminders' })
+                                    }
+                                >
+                                    Podsjetnici
+                                </GameCandyButton>
+                            )}
+                        </div>
+                    ) : undefined
+                }
+            />
+        );
+    }
+
+    let detail: ReactNode;
     switch (screen.kind) {
         case 'award':
-            return (
+            detail = (
                 <AdventAwardScreen
                     receipt={screen.receipt}
                     index={screen.index}
                     timeZone={calendar.campaign.timeZone}
                     nextOpensAt={calendar.campaign.nextOpensAt}
                     simulated={simulated}
+                    showDestination={Boolean(redesign && !simulated)}
                     finalRewardEarned={
                         screen.receipt.day === 24 &&
                         calendar.finalReward.status === 'earned'
@@ -145,44 +231,96 @@ export function AdventCalendarFlow({
                         if (screen.index + 1 < screen.receipt.rewards.length) {
                             setScreen({ ...screen, index: screen.index + 1 });
                         } else {
-                            returnToCalendar();
+                            returnToCalendar(screen.receipt.day);
                         }
                     }}
                 />
             );
+            break;
         case 'opened':
-            return (
+            detail = (
                 <AdventAlreadyOpenedScreen
                     receipt={screen.receipt}
                     timeZone={calendar.campaign.timeZone}
                     simulated={simulated}
-                    onClose={returnToCalendar}
+                    showDestination={Boolean(redesign && !simulated)}
+                    backLabel={
+                        screen.origin === 'collection'
+                            ? 'Natrag na poklone'
+                            : undefined
+                    }
+                    onClose={
+                        screen.origin === 'collection'
+                            ? showGiftCollection
+                            : () => returnToCalendar(screen.receipt.day)
+                    }
                 />
             );
+            break;
         case 'missed':
-            return (
+            detail = (
                 <AdventMissedDayScreen
                     day={screen.day}
-                    onClose={returnToCalendar}
-                />
-            );
-        case 'welcome':
-        case 'calendar':
-            return (
-                <AdventCalendarScreen
-                    calendar={calendar}
-                    simulated={simulated}
-                    onDayClick={handleDayClick}
-                    isOpening={isOpening}
-                    futureDay={futureDay}
-                    openError={openError}
-                    retryOpen={
-                        failedDay === null
-                            ? undefined
-                            : () => void openReward(failedDay, true)
+                    today={calendar.campaign.today}
+                    onClose={() =>
+                        returnToCalendar(calendar.campaign.today ?? screen.day)
                     }
-                    refresh={refreshFailed ? refresh : undefined}
                 />
             );
+            break;
+        case 'collection': {
+            const receipts = getAdventGiftHistory(calendar);
+            const collectionProps = {
+                receipts,
+                onBack: () => returnToCalendar(),
+                onOpenReceipt: (receipt: AdventReceipt) =>
+                    setScreen({
+                        kind: 'opened',
+                        receipt,
+                        origin: 'collection',
+                    }),
+            };
+            detail = simulated ? (
+                <AdventGiftCollection
+                    {...collectionProps}
+                    simulated
+                    progress={getAdventDecorationProgress(receipts)}
+                />
+            ) : (
+                <LiveAdventGiftCollection
+                    {...collectionProps}
+                    onClose={onClose}
+                />
+            );
+            break;
+        }
+        case 'reminders':
+            detail = (
+                <div className="mx-auto flex w-full max-w-lg flex-col gap-4 p-5 sm:p-8">
+                    {reminderSettings}
+                    <GameCandyButton
+                        tone="grass"
+                        size="md"
+                        onClick={() => {
+                            restoreReminderFocus.current = true;
+                            returnToCalendar();
+                        }}
+                    >
+                        Natrag na kalendar
+                    </GameCandyButton>
+                </div>
+            );
+            break;
     }
+
+    return (
+        <section
+            ref={detailRef}
+            tabIndex={-1}
+            aria-label="Detalji adventskog kalendara"
+            className="outline-none"
+        >
+            {detail}
+        </section>
+    );
 }

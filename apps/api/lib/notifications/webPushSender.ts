@@ -22,6 +22,7 @@ import {
     type Urgency,
     WebPushError,
 } from 'web-push';
+import { isAdventReminderPushEligible } from '../occasions/adventReminderPolicy';
 import { notificationRolloutFlags } from './notificationRollout';
 
 const webPushQueueProvider = 'web_push_queue';
@@ -475,10 +476,12 @@ export async function processWebPushAttempts({
 
 export async function getQueuedWebPushAttempts({
     limit = defaultBatchLimit,
+    category,
     notificationId,
     now = new Date(),
 }: {
     limit?: number;
+    category?: string;
     notificationId?: string;
     now?: Date;
 } = {}): Promise<QueuedWebPushAttempt[]> {
@@ -536,6 +539,7 @@ export async function getQueuedWebPushAttempts({
                     ),
                     lte(notificationDeliveryAttempts.attemptedAt, claimCutoff),
                 ),
+                category ? eq(notifications.category, category) : undefined,
                 notificationId
                     ? eq(
                           notificationDeliveryAttempts.notificationId,
@@ -552,6 +556,7 @@ export async function getQueuedWebPushAttempts({
 }
 
 export async function sendQueuedWebPushAttempts({
+    category,
     limit = defaultBatchLimit,
     maxRetryFailures = defaultMaxRetryFailures,
     notificationId,
@@ -559,6 +564,7 @@ export async function sendQueuedWebPushAttempts({
     richPushEnabled,
     send,
 }: {
+    category?: string;
     limit?: number;
     maxRetryFailures?: number;
     notificationId?: string;
@@ -566,13 +572,15 @@ export async function sendQueuedWebPushAttempts({
     richPushEnabled?: boolean;
     send?: WebPushSend;
 } = {}): Promise<WebPushBatchResult> {
-    await promoteDeferredWebPushDeliveryAttempts({
-        limit,
-        notificationId,
-        now,
-    });
+    if (!category)
+        await promoteDeferredWebPushDeliveryAttempts({
+            limit,
+            notificationId,
+            now,
+        });
     const config = readWebPushVapidConfig();
     const attempts = await getQueuedWebPushAttempts({
+        category,
         limit,
         notificationId,
         now,
@@ -627,6 +635,7 @@ export async function sendQueuedWebPushAttempts({
         revalidate: async (attempt) =>
             await revalidateQueuedWebPushDeliveryAttempt({
                 attemptId: attempt.attemptId,
+                isAdventReminderEligible: isAdventReminderPushEligible,
                 now: now ?? new Date(),
             }),
         send: resolvedSend,

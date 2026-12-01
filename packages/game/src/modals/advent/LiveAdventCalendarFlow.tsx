@@ -4,12 +4,14 @@ import type {
 } from '../../hooks/adventCampaignRequests';
 import { useOpenAdventDay } from '../../hooks/useOpenAdventDay';
 import { AdventCalendarFlow } from './AdventCalendarFlow';
+import { AdventReminderSettings } from './AdventReminderSettings';
 
 type LiveAdventCalendarFlowProps = {
     scope: AdventScope;
     calendar: AdventCalendar;
     refreshFailed: boolean;
     refresh: () => void;
+    onClose?: () => void;
 };
 
 export function LiveAdventCalendarFlow({
@@ -22,6 +24,9 @@ export function LiveAdventCalendarFlow({
             {...props}
             openDay={mutateAsync}
             isOpening={isPending}
+            reminderSettings={
+                <AdventReminderSettings mode="live" scope={scope} />
+            }
         />
     );
 }

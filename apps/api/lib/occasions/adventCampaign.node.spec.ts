@@ -176,6 +176,8 @@ type Dependencies = NonNullable<Parameters<typeof createOccasionsRoutes>[0]>;
 function makeApp(overrides: Partial<Dependencies> = {}, isTemporary = false) {
     return createOccasionsRoutes({
         getEnabledAdventCampaign: () => campaign,
+        getAdventCalendar2025Status: async () =>
+            assert.fail('Unexpected historical read'),
         getAdventCampaignProgress: async () =>
             assert.fail('Unexpected receipt read'),
         openAdventCampaignDay: async () => assert.fail('Unexpected grant'),
@@ -412,4 +414,14 @@ test('grant uses the locked clock and a saved receipt can replay after its windo
         replayed: true,
         finalReward: { status: 'eligible' },
     });
+});
+
+test('historical calendar rejects an account mismatch before loading private history', async () => {
+    const app = makeApp();
+    const response = await app.request(
+        `/advent/calendar-2025?expectedAccountId=${randomUUID()}`,
+    );
+    assert.equal(response.status, 409);
+    assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+    assert.equal((await response.json()).code, 'ADVENT_ACCOUNT_CHANGED');
 });

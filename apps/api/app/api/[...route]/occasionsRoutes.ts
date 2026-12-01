@@ -49,6 +49,7 @@ const openDayRequest = expectedAccount.extend({
 });
 const defaults = {
     authValidator,
+    getAdventCalendar2025Status,
     getEnabledAdventCampaign,
     getAdventCampaignProgress,
     openAdventCampaignDay,
@@ -83,11 +84,34 @@ export function createOccasionsRoutes(
             `/advent/${ADVENT_CALENDAR_2025_ID}`,
             describeRoute({
                 description: 'Status adventskog kalendara 2025',
+                security: authSecurity,
+                responses: {
+                    200: { description: 'Read-only calendar history.' },
+                    400: { description: 'Invalid expected account.' },
+                    401: { description: 'Authentication required.' },
+                    409: { description: 'The active account changed.' },
+                },
             }),
-            authValidator(['user', 'admin']),
+            async (context, next) => {
+                context.header('Cache-Control', 'private, no-store');
+                await next();
+            },
+            dependencies.authValidator(['user', 'admin']),
+            zValidator(
+                'query',
+                z.object({ expectedAccountId: z.uuid().optional() }),
+            ),
             async (context) => {
                 const { accountId } = context.get('authContext');
-                const status = await getAdventCalendar2025Status(accountId);
+                const { expectedAccountId } = context.req.valid('query');
+                if (
+                    expectedAccountId !== undefined &&
+                    expectedAccountId !== accountId
+                ) {
+                    return context.json(accountChanged, 409);
+                }
+                const status =
+                    await dependencies.getAdventCalendar2025Status(accountId);
                 return context.json(status);
             },
         )

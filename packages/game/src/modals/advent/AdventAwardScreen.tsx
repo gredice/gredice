@@ -17,12 +17,14 @@ import type {
 } from '../../hooks/adventCampaignRequests';
 import { useBlockData } from '../../hooks/useBlockData';
 import { usePlantSort } from '../../hooks/usePlantSorts';
+import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
 import { SantaCapIcon } from '../../icons/SantaCap';
 import {
     gameCandyClassName,
     gameChipClassName,
 } from '../../shared-ui/game-pieces/GamePieces';
 import { AdventOutletCouponDetails } from './AdventOutletCouponDetails';
+import { AdventRewardDestination } from './AdventRewardDestination';
 import { formatAdventOpening } from './adventOpeningTime';
 
 type AdventAwardScreenProps = {
@@ -32,6 +34,7 @@ type AdventAwardScreenProps = {
     nextOpensAt: string | null;
     finalRewardEarned: boolean;
     simulated?: boolean;
+    showDestination?: boolean;
     onContinue: () => void;
 };
 
@@ -90,15 +93,17 @@ export function AdventAwardScreen({
     nextOpensAt,
     finalRewardEarned,
     simulated = false,
+    showDestination = false,
     onContinue,
 }: AdventAwardScreenProps) {
+    const reducedMotion = usePrefersReducedMotion();
     const reward = receipt.rewards[index];
     if (!reward) return null;
 
     const total = receipt.rewards.length;
     return (
         <Stack spacing={8} className="items-center text-center p-8 relative">
-            {index === 0 && (
+            {index === 0 && !reducedMotion && (
                 <div aria-hidden className="hidden motion-safe:block">
                     <Confetti mode="fall" particleCount={50} />
                 </div>
@@ -140,6 +145,7 @@ export function AdventAwardScreen({
                                 className="size-11"
                             />
                             {reward.amount}
+                            <span className="sr-only"> suncokreta</span>
                         </>
                     ) : (
                         reward.title
@@ -183,6 +189,10 @@ export function AdventAwardScreen({
                     </Typography>
                 )}
             </Stack>
+
+            {showDestination && reward.kind !== 'outlet-seedling-coupon' && (
+                <AdventRewardDestination kind={reward.kind} />
+            )}
 
             <Button
                 variant="plain"

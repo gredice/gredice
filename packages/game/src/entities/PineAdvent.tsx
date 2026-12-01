@@ -1,12 +1,21 @@
 import { Line } from '@react-three/drei';
 import { useMemo } from 'react';
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { useAdventCalendar2025 } from '../hooks/useAdventCalendar';
+import { useGameFlags } from '../GameFlagsContext';
+import {
+    useAdventCalendar,
+    useAdventCalendar2025,
+} from '../hooks/useAdventCalendar';
+import { useAdventDateSimulation } from '../hud/AdventDateSimulationProvider';
 import { animated } from '../scene/sceneSpring';
 import { seasonalEmissive, seasonalRoles } from '../scene/seasonalRoles';
 import { SnowOverlay } from '../snow/SnowOverlay';
 import { snowPresets } from '../snow/snowPresets';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
+import {
+    getAdventDecorationProgress,
+    getAdventGiftHistory,
+} from '../utils/adventGiftHistory';
 import { useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
@@ -339,10 +348,20 @@ export function PineAdvent({
     const { nodes, materials } = useGameGLTF('Pine');
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
     const currentStackHeight = useStackHeight(stack, block);
-    const { data: calendar } = useAdventCalendar2025();
-    const openCalendarDays =
-        (variant ?? 0) > 99 ? 24 : (calendar?.openedCount ?? 0);
-    const showStar = calendar?.days.find((d) => d.day === 24)?.opened ?? false;
+    const { enableAdventCalendarRedesignFlag } = useGameFlags();
+    const simulation = useAdventDateSimulation();
+    const allowLive = !simulation.active;
+    const { data: historical } = useAdventCalendar2025(allowLive);
+    const { data: latest } = useAdventCalendar(
+        Boolean(enableAdventCalendarRedesignFlag && allowLive),
+    );
+    const calendar = simulation.active ? simulation.calendar : latest;
+    const { openDays: openCalendarDays, showStar } =
+        getAdventDecorationProgress(
+            calendar ? getAdventGiftHistory(calendar) : [],
+            allowLive ? historical : undefined,
+            allowLive ? variant : undefined,
+        );
 
     // Ball decorations count
     const ballDecorationCount = Math.min(

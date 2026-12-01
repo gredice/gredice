@@ -2,7 +2,7 @@
 
 import { Check } from '@gredice/ui/icons';
 import { cx } from '@gredice/ui/utils';
-import { useState } from 'react';
+import { type Ref, useId, useState } from 'react';
 import type { AdventCalendarDay } from '../../hooks/adventCampaignRequests';
 import { adventDayFont } from './fonts';
 
@@ -16,6 +16,7 @@ type AdventDayCellProps = {
     onClick?: () => void;
     disabled?: boolean;
     colSpan?: number;
+    buttonRef?: Ref<HTMLButtonElement>;
 };
 
 const dayLabels = {
@@ -25,6 +26,14 @@ const dayLabels = {
     missed: 'propušteno',
 };
 
+export function getAdventDayLabel(
+    day: number,
+    isToday: boolean,
+    status: AdventCalendarDay['status'],
+) {
+    return `Dan ${day}${isToday ? ' – danas' : ''}, ${dayLabels[status]}`;
+}
+
 // Deterministic variant based on day number
 export function getDayVariant(day: number): DayCellVariant {
     const variants: DayCellVariant[] = ['red', 'green', 'brown', 'striped'];
@@ -32,6 +41,7 @@ export function getDayVariant(day: number): DayCellVariant {
 }
 
 function StripedPattern() {
+    const patternId = useId();
     return (
         <svg
             className="absolute inset-0.5 w-full h-full rounded-xs"
@@ -40,7 +50,7 @@ function StripedPattern() {
         >
             <defs>
                 <pattern
-                    id="diagonal-stripes"
+                    id={patternId}
                     patternUnits="userSpaceOnUse"
                     width="10"
                     height="10"
@@ -50,12 +60,13 @@ function StripedPattern() {
                     <rect x="5" y="0" width="5" height="10" fill="#DAA520" />
                 </pattern>
             </defs>
-            <rect width="100%" height="100%" fill="url(#diagonal-stripes)" />
+            <rect width="100%" height="100%" fill={`url(#${patternId})`} />
         </svg>
     );
 }
 
 function DotsPattern() {
+    const patternId = useId();
     return (
         <svg
             className="absolute inset-0.5 w-full h-full rounded-xs"
@@ -64,7 +75,7 @@ function DotsPattern() {
         >
             <defs>
                 <pattern
-                    id="dots-pattern"
+                    id={patternId}
                     patternUnits="userSpaceOnUse"
                     width="12"
                     height="12"
@@ -73,12 +84,13 @@ function DotsPattern() {
                     <circle cx="9" cy="9" r="2" fill="rgba(255,255,255,0.3)" />
                 </pattern>
             </defs>
-            <rect width="100%" height="100%" fill="url(#dots-pattern)" />
+            <rect width="100%" height="100%" fill={`url(#${patternId})`} />
         </svg>
     );
 }
 
 function WavePattern() {
+    const patternId = useId();
     return (
         <svg
             className="absolute inset-0.5 w-full h-full rounded-xs"
@@ -87,7 +99,7 @@ function WavePattern() {
         >
             <defs>
                 <pattern
-                    id="wave-pattern"
+                    id={patternId}
                     patternUnits="userSpaceOnUse"
                     width="20"
                     height="10"
@@ -100,7 +112,7 @@ function WavePattern() {
                     />
                 </pattern>
             </defs>
-            <rect width="100%" height="100%" fill="url(#wave-pattern)" />
+            <rect width="100%" height="100%" fill={`url(#${patternId})`} />
         </svg>
     );
 }
@@ -113,6 +125,7 @@ export function AdventDayCell({
     onClick,
     disabled,
     colSpan = 1,
+    buttonRef,
 }: AdventDayCellProps) {
     const [isWobbling, setIsWobbling] = useState(false);
     const isOpen = status === 'opened';
@@ -149,7 +162,7 @@ export function AdventDayCell({
 
     const baseClasses = cx(
         'overflow-hidden relative w-full rounded-xs h-full flex items-center justify-center font-bold text-2xl transition-all duration-200',
-        'cursor-pointer hover:bg-white/30 hover:scale-105 active:scale-95',
+        'cursor-pointer hover:bg-white/30 motion-safe:hover:scale-105 motion-safe:active:scale-95 motion-reduce:transition-none',
     );
 
     const wrapperClasses = cx(
@@ -165,7 +178,8 @@ export function AdventDayCell({
                 onClick={handleClick}
                 disabled={disabled}
                 aria-current={isToday ? 'date' : undefined}
-                aria-label={`Dan ${day}${isToday ? ' – danas' : ''}, ${dayLabels[status]}`}
+                aria-label={getAdventDayLabel(day, isToday, status)}
+                ref={buttonRef}
                 className={cx(
                     baseClasses,
                     !isOpen && variantClasses[variant],

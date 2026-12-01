@@ -1,6 +1,7 @@
 import { vercelAdapter } from '@flags-sdk/vercel';
 import { booleanFlagOptions } from '@gredice/js/featureFlags';
 import { flag } from 'flags/next';
+import { isAdventEpicPreviewEnabled } from './adventEpicPreview';
 
 export const deliveryChargeAtCheckoutFlag = flag<boolean>({
     key: 'deliveryChargeAtCheckout',
@@ -27,6 +28,19 @@ export const enableDebugCloseupFlag = flag<boolean>({
 export const enableDebugHudFlag = flag<boolean>({
     key: 'enableDebugHud',
     decide: () => false,
+    options: booleanFlagOptions,
+});
+
+export const enableAdventEpicTestingFlag = flag<boolean>({
+    key: 'enableAdventEpicTesting',
+    description:
+        'Enable the isolated Advent testing tools and Zimski vrt in preview builds.',
+    decide: () =>
+        isAdventEpicPreviewEnabled(
+            process.env.VERCEL_ENV,
+            process.env.GREDICE_ADVENT_EPIC_PREVIEW,
+        ),
+    defaultValue: false,
     options: booleanFlagOptions,
 });
 

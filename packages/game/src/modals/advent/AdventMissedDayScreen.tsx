@@ -7,11 +7,13 @@ import { gameCandyClassName } from '../../shared-ui/game-pieces/GamePieces';
 
 type AdventMissedDayScreenProps = {
     day: number;
+    today: number | null;
     onClose: () => void;
 };
 
 export function AdventMissedDayScreen({
     day,
+    today,
     onClose,
 }: AdventMissedDayScreenProps) {
     return (
@@ -22,8 +24,9 @@ export function AdventMissedDayScreen({
                     Dan {day}
                 </Typography>
                 <Typography level="body2">
-                    Ovo polje je isteklo. Poklon je bio dostupan na dan kojem
-                    polje pripada.
+                    {today === null
+                        ? 'Ovo je polje završilo. Poklon je bio dostupan samo na taj dan.'
+                        : 'Ovo je polje završilo. Današnje polje možeš pogledati u kalendaru.'}
                 </Typography>
             </Stack>
 
@@ -35,7 +38,7 @@ export function AdventMissedDayScreen({
                 data-tone="grass"
                 onClick={onClose}
             >
-                Natrag na kalendar
+                {today === null ? 'Natrag na kalendar' : 'Na današnje polje'}
             </Button>
         </Stack>
     );

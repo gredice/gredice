@@ -15,7 +15,61 @@ const dayDuration = 24 * 60 * 60 * 1000;
 const dayCount = 24;
 const endsAt = startsAt + dayCount * dayDuration;
 const rulesUrl =
+    process.env.NEXT_PUBLIC_ADVENT_SIMULATION_RULES_URL ||
     'https://www.gredice.com/legalno/natjecaji/adventski-kalendar-2026';
+
+const inputFormatter = new Intl.DateTimeFormat('sv-SE', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+});
+const offsetFormatter = new Intl.DateTimeFormat('en', {
+    timeZone,
+    timeZoneName: 'longOffset',
+});
+
+export const adventSimulationPresets = [
+    { label: 'Prije Adventa', date: `${year}-11-30T12:00` },
+    { label: '1. prosinca', date: `${year}-12-01T12:00` },
+    { label: '12. prosinca', date: `${year}-12-12T12:00` },
+    { label: '24. prosinca', date: `${year}-12-24T12:00` },
+    { label: 'Nakon Adventa', date: `${year}-12-25T00:00` },
+];
+
+export type AdventSimulationScenario =
+    | 'calendar'
+    | 'loading'
+    | 'load-error'
+    | 'open-error';
+
+export function formatAdventSimulationInputValue(date: Date) {
+    return inputFormatter.format(date).replace(' ', 'T');
+}
+
+export function parseAdventSimulationInputValue(value: string) {
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/u.test(value)) return null;
+    const wallTime = Date.parse(`${value}:00Z`);
+    if (!Number.isFinite(wallTime)) return null;
+
+    // Try both sides of any clock change. A duplicated local time picks the
+    // earlier instant, and a skipped or invalid local time has no match.
+    for (const reference of [wallTime - dayDuration, wallTime + dayDuration]) {
+        const offset = offsetFormatter
+            .formatToParts(reference)
+            .find(({ type }) => type === 'timeZoneName')?.value;
+        const date = new Date(`${value}:00${offset?.slice(3) || 'Z'}`);
+        if (
+            Number.isFinite(date.getTime()) &&
+            formatAdventSimulationInputValue(date) === value
+        )
+            return date;
+    }
+    return null;
+}
 
 export type AdventSimulationCalendar = AdventCalendar & {
     source: 'simulation';
