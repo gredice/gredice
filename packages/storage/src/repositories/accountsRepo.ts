@@ -300,7 +300,12 @@ export function getAccountUsers(accountId: string) {
 export async function createAccount(
     timeZone?: string,
     db: DatabaseClient = storage(),
-) {
+): Promise<string> {
+    // Keep the new account invisible to evaluation until registration commits.
+    if (!('rollback' in db)) {
+        return db.transaction((tx) => createAccount(timeZone, tx));
+    }
+
     const account = db
         .insert(accounts)
         .values({
