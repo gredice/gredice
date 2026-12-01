@@ -252,6 +252,8 @@ function ActorGroundingShadowBatch({
         });
 
         return () => {
+            // The batch owns its instance buffer and borrows geometry and material.
+            mesh.dispose();
             clearActorGroundingShadowProfile(owner);
         };
     }, [owner, registry]);
