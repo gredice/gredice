@@ -21,11 +21,14 @@ import {
     gameSocketClassName,
 } from '../../shared-ui/game-pieces/GamePieces';
 import { AdventOutletCouponDetails } from './AdventOutletCouponDetails';
+import { AdventRewardDestination } from './AdventRewardDestination';
 
 type AdventAlreadyOpenedScreenProps = {
     receipt: AdventReceipt;
     timeZone: string;
     simulated?: boolean;
+    showDestination?: boolean;
+    backLabel?: string;
     onClose: () => void;
 };
 
@@ -76,6 +79,8 @@ export function AdventAlreadyOpenedScreen({
     receipt,
     timeZone,
     simulated = false,
+    showDestination = false,
+    backLabel = 'Natrag na kalendar',
     onClose,
 }: AdventAlreadyOpenedScreenProps) {
     return (
@@ -141,6 +146,14 @@ export function AdventAlreadyOpenedScreen({
                     ),
                 )}
             </ul>
+            {showDestination &&
+                receipt.rewards.some(({ kind }) => kind === 'sunflowers') && (
+                    <AdventRewardDestination kind="sunflowers" />
+                )}
+            {showDestination &&
+                receipt.rewards.some(({ kind }) => kind === 'inventory') && (
+                    <AdventRewardDestination kind="inventory" />
+                )}
 
             <Button
                 variant="plain"
@@ -149,7 +162,7 @@ export function AdventAlreadyOpenedScreen({
                 data-tone="grass"
                 onClick={onClose}
             >
-                Natrag na kalendar
+                {backLabel}
             </Button>
         </Stack>
     );

@@ -25,6 +25,7 @@ import {
     sql,
 } from 'drizzle-orm';
 import { storage } from '..';
+import { isAdventReminderCategory } from '../adventReminderContract';
 import {
     customerDeliveryNotificationRecipientRoles,
     deliveryLifecycleNotificationCategory,
@@ -1894,7 +1895,10 @@ async function routeNotificationDeliveryWithDatabase(
 ) {
     const notification = await getNotificationWithDatabase(db, notificationId);
     if (!notification) return [];
-    const targetChannels: DeliveryChannel[] = ['in_app', 'email', 'push'];
+    const adventReminder = isAdventReminderCategory(notification.category);
+    const targetChannels: DeliveryChannel[] = adventReminder
+        ? [notification.primaryChannel === 'push' ? 'push' : 'in_app']
+        : ['in_app', 'email', 'push'];
     const recipients = await getNotificationDeliveryRecipients(
         db,
         notification,
@@ -1963,11 +1967,21 @@ async function routeNotificationDeliveryWithDatabase(
                 return {
                     ...decideDeliveryOutcome({
                         channel,
-                        defaultPreference: notificationPreferenceDefault(
-                            notification.category,
-                            channel,
-                        ),
-                        preference: accountPref ?? globalPref,
+                        defaultPreference: adventReminder
+                            ? {
+                                  category: notification.category,
+                                  channel,
+                                  defaultEnabled: false,
+                                  digestEligible: false,
+                                  required: false,
+                              }
+                            : notificationPreferenceDefault(
+                                  notification.category,
+                                  channel,
+                              ),
+                        preference:
+                            accountPref ??
+                            (adventReminder ? undefined : globalPref),
                         hasPushSubscription:
                             recipient.userId != null &&
                             pushSubscriptionUserIds.has(recipient.userId),
@@ -2248,9 +2262,15 @@ export async function promoteDeferredWebPushDeliveryAttempts({
 export async function revalidateQueuedWebPushDeliveryAttempt({
     attemptId,
     now = new Date(),
+    isAdventReminderEligible,
 }: {
     attemptId: number;
     now?: Date;
+    isAdventReminderEligible?: (
+        notification: SelectNotification,
+        now: Date,
+        db: TransactionClient,
+    ) => Promise<boolean>;
 }): Promise<QueuedWebPushDeliveryRevalidation> {
     const candidate = await storage()
         .select({
@@ -2368,6 +2388,23 @@ export async function revalidateQueuedWebPushDeliveryAttempt({
                 status: 'dropped',
             });
             return { reason: 'notification_expired', status: 'dropped' };
+        }
+
+        if (
+            isAdventReminderCategory(notification.category) &&
+            !(await isAdventReminderEligible?.(notification, now, tx))
+        ) {
+            await updatePendingPushAttempt(tx, {
+                attemptId,
+                now,
+                provider: 'web_push_queue',
+                providerResponseCode: 'advent_reminder_no_longer_due',
+                status: 'dropped',
+            });
+            return {
+                reason: 'advent_reminder_no_longer_due',
+                status: 'dropped',
+            };
         }
 
         const decisions = await routeNotificationDeliveryWithDatabase(
@@ -4742,6 +4779,7 @@ export async function notificationsDigest({
             .where(
                 and(
                     isNull(notifications.readAt), // only unread notifications
+                    ne(notifications.type, 'advent_reminder'),
                     or(
                         eq(notifications.userId, user.id), // directly to user
                         and(

@@ -6,6 +6,7 @@ import { sessionCookieName } from '../../../lib/auth/sessionConfig';
 import { openApiDocs } from '../../../lib/docs/openApiDocs';
 import { resolveCorsOrigin } from '../../../lib/http/corsOrigins';
 import accountsRoutes from './accountsRoutes';
+import adventReminderRoutes from './adventReminderRoutes';
 import aiOperationNotesRoutes from './aiOperationNotesRoutes';
 import aiSuncokretRoutes from './aiSuncokretRoutes';
 import authRoutes from './authRoutes';
@@ -96,6 +97,7 @@ const app = new Hono()
     .route('/gardens', gardensRoutes)
     .route('/feedback', feedbackRoutes)
     .route('/occasions', occasionsRoutes)
+    .route('/advent-reminders', adventReminderRoutes)
     .route('/inventory', inventoryRoutes)
     .route('/shopping-cart', shoppingCartRoutes)
     .route('/checkout', checkoutRoutes)
@@ -132,6 +134,10 @@ app.get('/docs/auth', docs(authRoutes, 'Auth API', 'auth'))
     .get('/docs/data', docs(dataRoutes, 'Data API', 'data'))
     .get('/docs/feedback', docs(feedbackRoutes, 'Feedback API', 'feedback'))
     .get('/docs/occasions', docs(occasionsRoutes, 'Occasions API', 'occasions'))
+    .get(
+        '/docs/advent-reminders',
+        docs(adventReminderRoutes, 'Advent Reminders API', 'advent-reminders'),
+    )
     .get(
         '/docs/shopping-cart',
         docs(shoppingCartRoutes, 'Shopping Cart API', 'shopping-cart'),

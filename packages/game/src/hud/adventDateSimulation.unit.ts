@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+    formatAdventSimulationInputValue,
     getAdventSimulationCalendar,
     getAdventSimulationDate,
     getAdventSimulationReceipt,
+    parseAdventSimulationInputValue,
 } from './adventDateSimulation';
 
 const flags = {
@@ -110,4 +112,29 @@ test('keeps fake openings replayable through a light change and hidden when rewo
             .openedCount,
         0,
     );
+});
+
+test('matches explicit controls to the Zagreb clock and rejects invalid wall times', () => {
+    for (const [input, iso] of [
+        ['2026-12-01T00:00', '2026-11-30T23:00:00.000Z'],
+        ['2026-12-24T23:59', '2026-12-24T22:59:00.000Z'],
+        ['2027-01-01T00:00', '2026-12-31T23:00:00.000Z'],
+        ['2026-06-03T22:00', '2026-06-03T20:00:00.000Z'],
+        ['2026-10-25T02:30', '2026-10-25T00:30:00.000Z'],
+    ]) {
+        const date = parseAdventSimulationInputValue(input ?? '');
+        assert.ok(date);
+        assert.equal(date.toISOString(), iso);
+        assert.equal(formatAdventSimulationInputValue(date), input);
+    }
+
+    for (const invalid of [
+        '',
+        '1.12.2026.',
+        '2026-02-29T12:00',
+        '2026-12-01T24:00',
+        '2026-03-29T02:30',
+        '2026-12-01T00:00Z',
+    ])
+        assert.equal(parseAdventSimulationInputValue(invalid), null);
 });

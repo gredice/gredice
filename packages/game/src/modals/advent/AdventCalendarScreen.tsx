@@ -3,6 +3,8 @@
 import { Button } from '@gredice/ui/Button';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
+import { type ReactNode, useEffect, useRef } from 'react';
+import { useGameFlags } from '../../GameFlagsContext';
 import type {
     AdventCalendar,
     AdventCalendarDay,
@@ -12,8 +14,12 @@ import { AdventDayCell, getDayVariant } from './AdventDayCell';
 import { AdventLegalLinks } from './AdventLegalLinks';
 import { formatAdventOpening } from './adventOpeningTime';
 import { adventTitleFont } from './fonts';
+import { WinterAdventCalendar } from './WinterAdventCalendar';
 
-type AdventCalendarScreenProps = {
+export type AdventCalendarScreenProps = {
+    actions?: ReactNode;
+    focusDay?: number | null;
+    retryDay?: number | null;
     calendar: AdventCalendar;
     onDayClick: (day: AdventCalendarDay) => void;
     isOpening: boolean;
@@ -53,8 +59,42 @@ export function AdventCalendarScreen({
     openError,
     retryOpen,
     refresh,
+    actions,
+    focusDay,
+    retryDay,
 }: AdventCalendarScreenProps) {
+    const { enableAdventCalendarRedesignFlag } = useGameFlags();
+    const focusRef = useRef<HTMLButtonElement>(null);
+
+    useEffect(() => {
+        if (focusDay && !isOpening) focusRef.current?.focus();
+    }, [focusDay, isOpening]);
+
     const { campaign, days, finalReward } = calendar;
+    const rewardStatusMessage = (
+        simulated ? simulatedFinalRewardMessages : finalRewardMessages
+    )[finalReward.status];
+
+    if (enableAdventCalendarRedesignFlag) {
+        return (
+            <WinterAdventCalendar
+                actions={actions}
+                calendar={calendar}
+                focusDay={focusDay}
+                focusRef={focusRef}
+                futureDay={futureDay}
+                isOpening={isOpening}
+                onDayClick={onDayClick}
+                openError={openError}
+                refresh={refresh}
+                retryDay={retryDay}
+                retryOpen={retryOpen}
+                rewardStatusMessage={rewardStatusMessage}
+                simulated={simulated}
+            />
+        );
+    }
+
     const dayMap = new Map(days.map((d) => [d.day, d]));
     const future = futureDay === null ? undefined : dayMap.get(futureDay);
     const today =
@@ -113,13 +153,7 @@ export function AdventCalendarScreen({
                 rulesUrl={campaign.rulesUrl}
                 privacyUrl={campaign.privacyUrl}
             />
-            <Typography level="body3">
-                {
-                    (simulated
-                        ? simulatedFinalRewardMessages
-                        : finalRewardMessages)[finalReward.status]
-                }
-            </Typography>
+            <Typography level="body3">{rewardStatusMessage}</Typography>
 
             {/* Calendar grid */}
             <div className="relative rounded-[1.125rem] border-4 border-b-8 border-[#E6CAB5] bg-[#C1977C] p-3 shadow-[0_6px_14px_rgb(42_27_15_/_0.16)]">
@@ -132,6 +166,9 @@ export function AdventCalendarScreen({
                             <AdventDayCell
                                 key={dayNum}
                                 day={dayNum}
+                                buttonRef={
+                                    focusDay === dayNum ? focusRef : undefined
+                                }
                                 variant={getDayVariant(dayNum)}
                                 status={dayData.status}
                                 isToday={today?.day === dayNum}
@@ -178,6 +215,7 @@ export function AdventCalendarScreen({
                     Provjeri ponovno
                 </Button>
             )}
+            {actions}
             {refresh && !retryOpen && (
                 <Stack spacing={2}>
                     <p role="alert" className="text-sm">

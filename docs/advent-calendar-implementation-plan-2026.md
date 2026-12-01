@@ -23,9 +23,9 @@ Plan prati [prijedloge i odabrani V6](./advent-calendar-improvements-2026.md). D
 
 `enableAdventCalendarRedesign` odvaja novi izgled od postojećeg kalendara. `enableAdventCalendarDateSimulation`, zajedno s postojećim `enableDebugHud`, omogućuje izbor Advent datuma i povratak na stvarno vrijeme. Oba nova flaga početno su isključena.
 
-U Vercel Toolbaru razvojnog ili pretpreglednog okruženja uključi `enableDebugHud` i `enableAdventCalendarDateSimulation`. U Debug HUD-u zamrzni sat vrta kontrolom **Time of year** i odaberi datum kampanje. Otvori **Adventski kalendar · simulacija** u HUD-u. Simulirani kalendar prati isti sat kao sezona i svjetlo vrta. Granice pojedinih dana računaju se u zoni `Europe/Zagreb`.
+U Vercel Toolbaru razvojnog ili pretpreglednog okruženja uključi `enableDebugHud` i `enableAdventCalendarDateSimulation`. U Debug HUD-u otvori **Time**, zatim **Simulacija Adventa**. Upiši datum i vrijeme u zoni `Europe/Zagreb` ili odaberi razdoblje prije Adventa, 1., 12. ili 24. prosinca ili vrijeme nakon Adventa. **Dan** i **Noć** mijenjaju sat na odabranom datumu. Otvori **Adventski kalendar · simulacija** u HUD-u. Kalendar prati isti sat kao sezona i svjetlo vrta.
 
-Simulirani HUD, današnje polje, dostupnost i otvaranja koriste iste izolirane testne podatke. Nema stvarnih dodjela, promjene računa ni miješanja testne i stvarne predmemorije. **Reset time** ili isključivanje zastavice briše ogledni napredak i vraća stvarno stanje. Poslužitelj i dalje odlučuje o stvarnoj dostupnosti i dodjeli.
+Izbornik **Ogledno stanje kalendara** prikazuje učitavanje, grešku učitavanja ili grešku pri otvaranju polja. Ponovni pokušaj učitava ogledni kalendar ili otvara ogledno polje. Simulacija čuva otvaranja u memoriji i koristi ogledne nagrade i podatke. **Vrati stvarno vrijeme**, **Reset time** ili isključivanje zastavice briše ogledni napredak i vraća stvarno stanje. Poslužitelj odlučuje o stvarnoj dostupnosti i dodjeli.
 
 ## Redoslijed
 
@@ -95,3 +95,20 @@ dostupno 90 dana od primitka uputa. Evidentiraj uručenje po računu u **Prigoda
 
 Zapisi o napretku, dodjelama, rezervaciji kupona i fizičkom poklonu koriste
 postojeću tablicu događaja. Dodatna migracija nije potrebna.
+
+### Pretpregled cijelog Adventa
+
+Na Garden projektu `GREDICE_ADVENT_EPIC_PREVIEW=true` u Vercel Preview
+okruženju uključuje `enableAdventEpicTesting`. Ta zastavica zajedno uključuje
+Debug HUD, izoliranu simulaciju i Zimski vrt. Postavi je samo na grani za
+pretpregled. Produkcijski API i objava pravila koriste zasebne zastavice.
+
+U simulaciji su pokloni i postavke podsjetnika ogledni i ostaju u memoriji.
+U stvarnoj kampanji propušteno polje istječe prema pravilima za 2026. Pregled
+propuštenog polja vodi natrag do današnjeg polja. Nadoknada za buduće kampanje
+traži zasebna pravila, posebno za uvjet svih 24 otvaranja.
+
+Podsjetnik je dobrovoljan i sprema se po računu. Sudionik bira lokalno
+vrijeme, vremensku zonu i obavijest u vrtu ili pregledniku. Ako je odabrano
+vrijeme danas već prošlo, podsjetnik počinje sutra. Slanje traži aktivnu
+kampanju i danas dostupno, još neotvoreno polje.

@@ -54,6 +54,7 @@ import {
 } from '../scene/gameProfileMetadata';
 import { useGameState } from '../useGameState';
 import { clampTimeOfDay, createDateForGameTimeOfDay } from '../utils/timeOfDay';
+import { AdventDateControl } from './components/AdventDateControl';
 import { SeasonDateControl } from './components/SeasonDateControl';
 import { TimeOfDayVisualization } from './components/TimeOfDayVisualization';
 import {
@@ -1264,6 +1265,7 @@ export function DebugHud() {
                             }
                         >
                             <SeasonDateControl />
+                            <AdventDateControl />
                             <TimeOfDayVisualization
                                 interactive
                                 onChange={updateTimeOfDay}

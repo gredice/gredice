@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { createAccessProof } from 'flags';
+import { isAdventEpicPreviewEnabled } from '../app/adventEpicPreview';
 import { gardenTestFlagsSecret } from '../playwright/gardenFlagTestSupport';
 
 const gardenFlagKeys = [
@@ -8,6 +9,7 @@ const gardenFlagKeys = [
     'addressDistanceVerification',
     'enableDebugCloseup',
     'enableDebugHud',
+    'enableAdventEpicTesting',
     'enableAdventCalendarRedesign',
     'enableAdventCalendarDateSimulation',
     'enableSuncokretDebug',
@@ -64,6 +66,13 @@ test('flag discovery merges all code-defined and managed Vercel metadata', () =>
         expect(managedFlagDeclaration).toContain('decide: () => false');
         expect(managedFlagDeclaration).toContain('defaultValue: false');
     }
+});
+
+test('Advent testing environment opt-in is limited to preview builds', () => {
+    expect(isAdventEpicPreviewEnabled('preview', 'true')).toBe(true);
+    expect(isAdventEpicPreviewEnabled('preview', undefined)).toBe(false);
+    expect(isAdventEpicPreviewEnabled('production', 'true')).toBe(false);
+    expect(isAdventEpicPreviewEnabled('development', 'true')).toBe(false);
 });
 
 test('authenticated discovery endpoint exposes every Garden flag', async ({

@@ -108,9 +108,10 @@ export function useAdventCalendar(live = true) {
     };
 }
 
-export function useAdventCalendar2025() {
+export function useAdventCalendar2025(live = true) {
     const enabled = useGameState(
         (state) =>
+            live &&
             state.authenticatedGardenQueriesEnabled &&
             !state.isMock &&
             state.localSandboxStorageKey === null,
@@ -128,9 +129,14 @@ export function useAdventCalendar2025() {
         enabled: enabled && Boolean(account && user),
         staleTime: 5 * 60_000,
         queryFn: async ({ signal }) => {
+            if (!account?.id)
+                throw new Error('Historical Advent account is unavailable');
             const response = await clientAuthenticated().api.occasions.advent[
                 'calendar-2025'
-            ].$get({}, { init: { signal } });
+            ].$get(
+                { query: { expectedAccountId: account.id } },
+                { init: { signal } },
+            );
             if (!response.ok) throw await AdventRequestError.from(response);
             return response.json();
         },

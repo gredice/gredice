@@ -14,6 +14,18 @@
             "requestMethod": "GET",
             "jitter": 1
         },
+        "advent-reminders": {
+            "path": "/api/internal/cron/advent-reminders",
+            "schedule": "* * 1-24 12 *",
+            "requestMethod": "GET",
+            "jitter": 1
+        },
+        "advent-reminders-opening": {
+            "path": "/api/internal/cron/advent-reminders",
+            "schedule": "* 23 30 11 *",
+            "requestMethod": "GET",
+            "jitter": 1
+        },
         "web-push": {
             "path": "/api/internal/cron/web-push",
             "schedule": "0 * * * *",

@@ -6,6 +6,8 @@
     "exports": {
         "./package.json": "./package.json",
         "./utilities.css": "./src/utilities.css",
+        "./patrick-hand.css": "./src/PaperNote/PatrickHand.css",
+        "./public-environment-stars": "./src/PublicChrome/PublicEnvironmentStars.tsx",
         "./*": "./src/*/index.ts"
     },
     "scripts": {

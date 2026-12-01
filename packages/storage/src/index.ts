@@ -1,5 +1,6 @@
 export { sql } from 'drizzle-orm';
 export * from './@types/EntityStandardized';
+export * from './adventReminderContract';
 export * from './automations/defaults';
 export * from './automations/executor';
 export * from './automations/modules';
@@ -37,6 +38,7 @@ export * from './repositories/accountsRepo';
 export * from './repositories/achievementsRepo';
 export * from './repositories/adventCampaignsRepo';
 export * from './repositories/adventPhysicalGiftsRepo';
+export * from './repositories/adventRemindersRepo';
 export * from './repositories/aiChatRepo';
 export * from './repositories/analyticsRepo';
 export * from './repositories/approvalRequestsRepo';

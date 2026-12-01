@@ -7,10 +7,14 @@ import {
     useState,
 } from 'react';
 import { useGameFlags } from '../GameFlagsContext';
-import type { AdventReceipt } from '../hooks/adventCampaignRequests';
+import {
+    type AdventReceipt,
+    AdventRequestError,
+} from '../hooks/adventCampaignRequests';
 import { useGameState, useGameStateStore } from '../useGameState';
 import {
     type AdventSimulationCalendar,
+    type AdventSimulationScenario,
     getAdventSimulationCalendar,
     getAdventSimulationDate,
     getAdventSimulationReceipt,
@@ -20,9 +24,20 @@ type AdventDateSimulation =
     | {
           active: true;
           calendar: AdventSimulationCalendar;
-          openDay: (day: number) => AdventReceipt | null;
+          calendarState: 'ready' | 'loading' | 'error';
+          scenario: AdventSimulationScenario;
+          setScenario: (scenario: AdventSimulationScenario) => void;
+          retryCalendar: () => void;
+          openingDay: number | null;
+          openDay: (day: number) => Promise<AdventReceipt | null>;
       }
     | { active: false; calendar: null };
+
+type SimulationSession = {
+    receipts: AdventReceipt[];
+    scenario: AdventSimulationScenario;
+    openingDay: number | null;
+};
 
 const inactiveSimulation: AdventDateSimulation = {
     active: false,
@@ -31,48 +46,112 @@ const inactiveSimulation: AdventDateSimulation = {
 const AdventDateSimulationContext =
     createContext<AdventDateSimulation>(inactiveSimulation);
 
+const previewDelay = () => new Promise((resolve) => setTimeout(resolve, 750));
+
 export function AdventDateSimulationProvider({ children }: PropsWithChildren) {
     const flags = useGameFlags();
     const gameState = useGameStateStore();
     const date = useGameState((state) =>
         getAdventSimulationDate(flags, state.freezeTime),
     );
-    const [receipts, setReceipts] = useState<AdventReceipt[] | null>(null);
+    const [session, setSession] = useState<SimulationSession | null>(null);
 
     // Keep progress while scrubbing the clock. Leaving simulation starts a new session.
-    if (date && !receipts) setReceipts([]);
-    if (!date && receipts) setReceipts(null);
+    if (date && !session)
+        setSession({ receipts: [], scenario: 'calendar', openingDay: null });
+    if (!date && session) setSession(null);
 
-    const calendar =
-        date && receipts ? getAdventSimulationCalendar(date, receipts) : null;
+    let simulation: AdventDateSimulation = inactiveSimulation;
+    if (date && session) {
+        const calendar = getAdventSimulationCalendar(date, session.receipts);
+        const { scenario, openingDay } = session;
+        const calendarState =
+            scenario === 'loading'
+                ? 'loading'
+                : scenario === 'load-error'
+                  ? 'error'
+                  : 'ready';
 
-    function openDay(day: number) {
-        const currentDate = getAdventSimulationDate(
-            flags,
-            gameState.getState().freezeTime,
-        );
-        if (!calendar || currentDate?.getTime() !== date?.getTime())
-            return null;
+        simulation = {
+            active: true,
+            calendar,
+            calendarState,
+            scenario,
+            openingDay,
+            setScenario(nextScenario) {
+                setSession(
+                    (current) =>
+                        current && {
+                            ...current,
+                            scenario: nextScenario,
+                            openingDay: null,
+                        },
+                );
+            },
+            retryCalendar() {
+                if (calendarState !== 'error') return;
+                const loading: SimulationSession = {
+                    ...session,
+                    scenario: 'loading',
+                };
+                setSession(loading);
+                void previewDelay().then(() => {
+                    setSession((current) =>
+                        current === loading
+                            ? { ...current, scenario: 'calendar' }
+                            : current,
+                    );
+                });
+            },
+            async openDay(day) {
+                const currentDate = getAdventSimulationDate(
+                    flags,
+                    gameState.getState().freezeTime,
+                );
+                if (
+                    calendarState !== 'ready' ||
+                    openingDay !== null ||
+                    currentDate?.getTime() !== date.getTime()
+                )
+                    return null;
 
-        const receipt = getAdventSimulationReceipt(calendar, day);
-        if (receipt) {
-            setReceipts((current) => {
-                if (!current || current.some((entry) => entry.day === day))
-                    return current;
-                return [...current, receipt];
-            });
-        }
-        return receipt;
+                const receipt = getAdventSimulationReceipt(calendar, day);
+                if (!receipt || session.receipts.includes(receipt))
+                    return receipt;
+
+                if (scenario === 'open-error') {
+                    const pending = { ...session, openingDay: day };
+                    setSession(pending);
+                    await previewDelay();
+                    setSession((current) =>
+                        current === pending
+                            ? {
+                                  ...current,
+                                  scenario: 'calendar',
+                                  openingDay: null,
+                              }
+                            : current,
+                    );
+                    throw new AdventRequestError(
+                        503,
+                        'ADVENT_REWARD_UNAVAILABLE',
+                    );
+                }
+
+                setSession((current) => {
+                    if (current !== session) return current;
+                    return {
+                        ...current,
+                        receipts: [...current.receipts, receipt],
+                    };
+                });
+                return receipt;
+            },
+        };
     }
 
     return (
-        <AdventDateSimulationContext.Provider
-            value={
-                calendar
-                    ? { active: true, calendar, openDay }
-                    : inactiveSimulation
-            }
-        >
+        <AdventDateSimulationContext.Provider value={simulation}>
             {children}
         </AdventDateSimulationContext.Provider>
     );
