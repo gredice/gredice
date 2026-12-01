@@ -47,7 +47,7 @@
         "ai": "7.0.183",
         "date-fns": "4.4.0",
         "drizzle-orm": "0.45.4",
-        "hono": "4.13.22",
+        "hono": "4.13.23",
         "hono-openapi": "1.6.0",
         "hono-rate-limiter": "0.5.4",
         "next": "16.5.0-rc.0",
