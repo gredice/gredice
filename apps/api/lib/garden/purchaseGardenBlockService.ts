@@ -8,7 +8,10 @@ import {
     requiresExplicitAppearanceVariantSelection,
 } from '@gredice/js/entityAppearanceVariants';
 import type { GardenBlockPlacementResult } from '@gredice/js/gardenBlocks';
-import { validateNewRotatedBlockPlacement } from '@gredice/js/rotatedBlockPlacement';
+import {
+    raisedBedOrientationForRotation,
+    validateNewRotatedBlockPlacement,
+} from '@gredice/js/rotatedBlockPlacement';
 import {
     AccountDeletionInProgressError,
     AccountNotFoundError,
@@ -86,6 +89,9 @@ export type PurchaseGardenBlockDependencies<Transaction> = Readonly<{
             accountId: string;
             blockId: string;
             gardenId: number;
+            orientation?: Parameters<
+                typeof createRaisedBedInTransaction
+            >[0]['orientation'];
             status: 'new';
         }>,
         transaction: Transaction,
@@ -760,6 +766,15 @@ export function createPurchaseGardenBlockService<Transaction>(
                                                                 createdBlockId,
                                                             gardenId:
                                                                 command.gardenId,
+                                                            ...(command.rotation ===
+                                                            undefined
+                                                                ? {}
+                                                                : {
+                                                                      orientation:
+                                                                          raisedBedOrientationForRotation(
+                                                                              command.rotation,
+                                                                          ),
+                                                                  }),
                                                             status: 'new',
                                                         },
                                                         operationTransaction,

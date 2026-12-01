@@ -5,8 +5,15 @@ import {
     getGardenBlockFootprintOffsets,
     isWaterBlockName,
     isWaterOrSwampBlockName,
+    normalizeGardenBlockRotation,
     requiresWaterOrSwampSupport,
 } from '../gardenBlocks';
+export function raisedBedOrientationForRotation(rotation: number | null) {
+    return normalizeGardenBlockRotation(rotation) % 2 === 1
+        ? 'vertical'
+        : 'horizontal';
+}
+
 export type GardenRotationSnapshot = Readonly<{
     blocks: readonly Readonly<{
         id: string;

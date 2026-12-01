@@ -160,7 +160,10 @@ test('real sandbox purchase creates its isolated raised-bed projection without c
     });
 
     assert.equal(result.ok, true);
-    assert.equal((await getGarden(gardenId))?.raisedBeds.length, 1);
+    assert.equal(
+        (await getGarden(gardenId))?.raisedBeds[0]?.orientation,
+        'vertical',
+    );
     assert.equal(await getSunflowers(accountId), beforeBalance);
     assert.equal((await getGardenBlocks(gardenId)).length, 2);
     assert.ok(
@@ -332,5 +335,26 @@ test('overlapping existing stands elsewhere do not block a rotated purchase', {
     assert.equal(
         blocks.find((block) => block.id === result.blockId)?.rotation,
         -1,
+    );
+});
+
+test('a rotated raised-bed purchase creates the matching planting orientation', {
+    skip: !storageIntegrationEnabled,
+}, async () => {
+    const { accountId, gardenId, groundId } = await fixture();
+    const result = await integrationService({ failAfterDebit: false })({
+        accountId,
+        gardenId,
+        blockName: 'Raised_Bed',
+        operationId: randomUUID(),
+        expectedExistingBlocks: [groundId],
+        position: { x: 0, y: 0 },
+        rotation: 2,
+    });
+
+    assert.ok(result.ok);
+    assert.equal(
+        (await getGarden(gardenId))?.raisedBeds[0]?.orientation,
+        'horizontal',
     );
 });
