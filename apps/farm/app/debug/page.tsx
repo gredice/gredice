@@ -13,6 +13,16 @@ type DebugGroup = {
 
 const debugGroups: DebugGroup[] = [
     {
+        title: 'Configuration',
+        pages: [
+            {
+                href: '/debug/flags',
+                title: 'Feature flags',
+                description: 'Override flag values in this browser.',
+            },
+        ],
+    },
+    {
         title: 'Labels',
         pages: [
             {

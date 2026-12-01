@@ -4,6 +4,7 @@
     "tasks": {
         "build": {
             "env": [
+                "FLAGS_SECRET",
                 "GREDICE_DIRECTORY_CACHE_PREFIX",
                 "GREDICE_API_HOST",
                 "NEXT_PUBLIC_GREDICE_WWW_ORIGIN",

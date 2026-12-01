@@ -75,6 +75,16 @@ test('Advent testing environment opt-in is limited to preview builds', () => {
     expect(isAdventEpicPreviewEnabled('development', 'true')).toBe(false);
 });
 
+test('the Garden override page requires an administrator session', async ({
+    request,
+}) => {
+    const response = await request.get('/debug/flags');
+    expect(response.ok()).toBe(true);
+    const html = await response.text();
+    expect(html).toContain('Prijavi se s administratorskim računom');
+    expect(html).not.toContain('name="enableDebugHud"');
+});
+
 test('authenticated discovery endpoint exposes every Garden flag', async ({
     request,
 }) => {
