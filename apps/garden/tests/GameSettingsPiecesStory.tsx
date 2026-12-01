@@ -22,6 +22,9 @@ export function GameSettingsPiecesStory() {
     const [alwaysDay, setAlwaysDay] = useState(false);
     const [understood, setUnderstood] = useState(false);
     const [volume, setVolume] = useState(50);
+    // Every value the volume slider took and committed, for touch tests.
+    const [volumeChanges, setVolumeChanges] = useState<number[]>([]);
+    const [volumeCommits, setVolumeCommits] = useState<number[]>([]);
     const [quality, setQuality] = useState('auto');
     const [name, setName] = useState('Moj vrt');
 
@@ -58,11 +61,27 @@ export function GameSettingsPiecesStory() {
                 <GameSliderField
                     label="Glavno"
                     max={100}
-                    onValueChange={(value) => setVolume(value[0] ?? volume)}
+                    onValueChange={(value) => {
+                        const nextVolume = value[0] ?? volume;
+                        setVolume(nextVolume);
+                        setVolumeChanges((changes) => [...changes, nextVolume]);
+                    }}
+                    onValueCommit={(value) =>
+                        setVolumeCommits((commits) => [
+                            ...commits,
+                            value[0] ?? volume,
+                        ])
+                    }
                     step={1}
                     value={[volume]}
                     valueLabel={volume}
                 />
+                <output data-testid="volume-changes" hidden>
+                    {volumeChanges.join(',')}
+                </output>
+                <output data-testid="volume-commits" hidden>
+                    {volumeCommits.join(',')}
+                </output>
                 <GameSelect
                     items={qualityItems}
                     label="Kvaliteta prikaza"

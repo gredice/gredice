@@ -2,7 +2,12 @@
 
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { Slider as SliderPrimitive } from '@base-ui/react/slider';
-import type { HTMLAttributes, ReactNode } from 'react';
+import type {
+    HTMLAttributes,
+    ReactNode,
+    PointerEvent as ReactPointerEvent,
+    TouchEvent as ReactTouchEvent,
+} from 'react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { UiDirection, UiOrientation } from '../lib/primitiveTypes';
 import { cx } from '../utils';
@@ -37,6 +42,73 @@ function invertValues(values: number[] | undefined, min: number, max: number) {
     }
 
     return values.map((value) => min + max - value).reverse();
+}
+
+/**
+ * Keeps a drag with the pointer that started it. Base UI's pointer drag
+ * follows every pointer on the page, so another finger moved the thumb and
+ * ended the drag when it lifted. A finger drags through Base UI's touch drag
+ * instead, which keeps to the touch that started it, and a held slider
+ * ignores presses from other pointers until it is released.
+ */
+function useHeldPointerDrag() {
+    const heldRef = useRef<{
+        pointerId: number;
+        pointerType: string;
+        touchId?: number;
+    } | null>(null);
+
+    return {
+        onPointerDownCapture(event: ReactPointerEvent<HTMLDivElement>) {
+            const held = heldRef.current;
+            if (held && held.pointerId !== event.pointerId) {
+                event.stopPropagation();
+                return;
+            }
+
+            const { pointerId, pointerType } = event;
+            const doc = event.currentTarget.ownerDocument;
+            heldRef.current = { pointerId, pointerType };
+            function release(releaseEvent: PointerEvent) {
+                if (releaseEvent.pointerId !== pointerId) {
+                    return;
+                }
+
+                if (heldRef.current?.pointerId === pointerId) {
+                    heldRef.current = null;
+                }
+                doc.removeEventListener('pointerup', release, true);
+                doc.removeEventListener('pointercancel', release, true);
+            }
+            doc.addEventListener('pointerup', release, true);
+            doc.addEventListener('pointercancel', release, true);
+        },
+        onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+            // Base UI skips its pointer drag for a press with its default
+            // prevented and starts its touch drag on the touchstart that
+            // follows. Without touch events, fingers keep the pointer drag.
+            if (event.pointerType === 'touch' && 'ontouchstart' in window) {
+                event.preventDefault();
+            }
+        },
+        onTouchStartCapture(event: ReactTouchEvent<HTMLDivElement>) {
+            const held = heldRef.current;
+            // A pen press can be followed by its own touchstart (Apple Pencil).
+            if (!held || held.pointerType === 'pen') {
+                return;
+            }
+
+            const touches = Array.from(event.changedTouches);
+            if (held.pointerType === 'touch' && held.touchId === undefined) {
+                held.touchId = touches[0]?.identifier;
+                return;
+            }
+
+            if (!touches.some((touch) => touch.identifier === held.touchId)) {
+                event.stopPropagation();
+            }
+        },
+    };
 }
 
 export function Slider({
@@ -88,6 +160,7 @@ export function Slider({
         : value;
     const thumbInputRefs = useRef<Array<HTMLInputElement | null>>([]);
     const thumbCount = value?.length ?? defaultValue?.length ?? 1;
+    const heldPointerDrag = useHeldPointerDrag();
 
     function toPublicValue(nextValue: number | number[]) {
         // Base UI sends a number for single-thumb pointer input, even with array values.
@@ -160,6 +233,7 @@ export function Slider({
                     className={cx(
                         'relative flex w-full touch-none select-none items-center data-[orientation=vertical]:h-full data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col',
                     )}
+                    {...heldPointerDrag}
                 >
                     <SliderPrimitive.Track
                         className={cx(
