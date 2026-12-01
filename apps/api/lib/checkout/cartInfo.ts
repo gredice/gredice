@@ -68,6 +68,7 @@ type InventoryAvailabilityItem = Pick<
 
 const RAISED_BED_BLOCKS_PER_BED = 2;
 const REQUIRED_PLANT_ITEMS_PER_NEW_RAISED_BED = 9;
+const stripeMinimumEurChargeCents = 50;
 
 function getInventoryKey(
     item: Pick<InventoryAvailabilityItem, 'entityId' | 'entityTypeName'>,
@@ -225,6 +226,25 @@ export function getMinimumOrderNote(totalCartValueCents: number) {
     }
 
     return `Minimalna vrijednost narudžbe je ${minimumShoppingCartAmountEur} €.`;
+}
+
+export function getCartMinimumOrderNote(
+    items: (CartValueItem & { outlet?: { status: string } })[],
+) {
+    const total = getTotalCartValueCents(items);
+    const hasOrdinaryEurItem = items.some(
+        (item) =>
+            item.status !== 'paid' &&
+            item.currency === 'eur' &&
+            item.outlet?.status !== 'held',
+    );
+    if (hasOrdinaryEurItem) {
+        return getMinimumOrderNote(total);
+    }
+    if (total > 0 && total < stripeMinimumEurChargeCents) {
+        return 'Za kartično plaćanje potrebno je najmanje 0,50 €. Za manji iznos odaberi plaćanje suncokretima.';
+    }
+    return null;
 }
 
 export async function getCartInfo(
@@ -572,8 +592,7 @@ export async function getCartInfo(
         allowPurchase = false;
     }
 
-    const totalCartValueCents = getTotalCartValueCents(cartItemsWithShopInfo);
-    const minimumOrderNote = getMinimumOrderNote(totalCartValueCents);
+    const minimumOrderNote = getCartMinimumOrderNote(cartItemsWithShopInfo);
     if (minimumOrderNote) {
         notes.push(minimumOrderNote);
         allowPurchase = false;
