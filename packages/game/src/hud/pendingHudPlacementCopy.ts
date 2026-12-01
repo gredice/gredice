@@ -4,6 +4,8 @@ export const pendingHudPlacementCopy = {
     hint: (label: string) => `Povuci ${label} ili dodirni mjesto`,
     blocked: 'Ovdje se ne može postaviti. Dodirni drugo mjesto.',
     handle: (label: string) => `Pomakni ${label}`,
+    details: 'Detalji o predmetu',
+    moreInformation: 'Više informacija',
     cancel: 'Odustani',
     rotateLeft: 'Okreni predmet lijevo',
     rotateRight: 'Okreni predmet desno',

@@ -2,12 +2,15 @@
 
 import { createEntityAppearanceVariantForPlacement } from '@gredice/js/entityAppearanceVariants';
 import { BlockImage } from '@gredice/ui/BlockImage';
+import { Info } from '@gredice/ui/icons';
+import { Link } from '@gredice/ui/Link';
 import { SunflowerText } from '@gredice/ui/SunflowerVisuals';
 import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
 import {
     useCallback,
     useEffect,
+    useId,
     useLayoutEffect,
     useMemo,
     useRef,
@@ -27,6 +30,7 @@ import {
     type GardenBlockMutationTarget,
     useCurrentGardenQuery,
 } from '../hooks/useCurrentGarden';
+import { KnownPages } from '../knownPages';
 import { GameNotice } from '../shared-ui/game-pieces/GameNotice';
 import {
     GameCandyButton,
@@ -59,7 +63,8 @@ const cardEntranceClassName =
  * in place of the item dock while a tapped item waits in the garden:
  *
  * - a hint card: "Povuci <item> ili dodirni mjesto", or why it cannot go
- *   where it stands;
+ *   where it stands. Its info medallion opens the item's details above it,
+ *   since the tap that started placing skipped the details card;
  * - a confirm card: Odustani, turn left, turn right and "Postavi · <price>".
  *
  * "Postavi" buys and places the item at the chosen rotation. An uncertain
@@ -102,7 +107,11 @@ export function PendingPlacementHud() {
     }, [pendingStore, scope]);
     const [rejectedPlacementId, setRejectedPlacementId] = useState<number>();
     const [showDetachedRejection, setShowDetachedRejection] = useState(false);
+    // Details belong to one waiting item, so a new item starts without them.
+    const [detailsPlacementId, setDetailsPlacementId] = useState<number>();
+    const detailsId = useId();
     const active = placement !== null;
+    const detailsOpen = active && detailsPlacementId === placement.id;
     const gardenIdRef = useRef(gardenId);
 
     const cancel = useCallback(
@@ -121,11 +130,16 @@ export function PendingPlacementHud() {
             }
 
             event.preventDefault();
+            // Escape closes the details first, then drops the item.
+            if (detailsOpen) {
+                setDetailsPlacementId(undefined);
+                return;
+            }
             cancel();
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [active, cancel, placement?.confirming]);
+    }, [active, cancel, detailsOpen, placement?.confirming]);
 
     useLayoutEffect(
         () =>
@@ -358,9 +372,42 @@ export function PendingPlacementHud() {
                 data-items-hud-surface="true"
                 data-pending-placement-hud
             >
-                <p
-                    aria-atomic="true"
-                    aria-live="polite"
+                {detailsOpen && (
+                    <section
+                        aria-label={label}
+                        className={cx(
+                            gameCardClassName,
+                            cardEntranceClassName,
+                            'flex min-w-0 items-start gap-3 p-3',
+                        )}
+                        data-pending-placement-details
+                        id={detailsId}
+                    >
+                        <BlockImage
+                            alt=""
+                            blockName={placement.blockName}
+                            className="size-16 shrink-0 rounded-lg border"
+                            draggable={false}
+                            height={64}
+                            width={64}
+                        />
+                        <div className="flex min-w-0 flex-1 flex-col items-start gap-1 text-sm leading-5">
+                            <p className="m-0 font-bold">{label}</p>
+                            <p className="m-0">
+                                {block.information.shortDescription}
+                            </p>
+                            <Link
+                                className="inline-flex min-h-11 items-center gap-1.5 font-bold text-primary underline-offset-2 hover:underline"
+                                href={KnownPages.GrediceBlock(label)}
+                                target="_blank"
+                            >
+                                <Info aria-hidden="true" className="size-4" />
+                                {pendingHudPlacementCopy.moreInformation}
+                            </Link>
+                        </div>
+                    </section>
+                )}
+                <div
                     className={cx(
                         gameCardClassName,
                         cardEntranceClassName,
@@ -382,12 +429,33 @@ export function PendingPlacementHud() {
                             width={32}
                         />
                     </GameMedallion>
-                    <span className="min-w-0 flex-1">
+                    <p
+                        aria-atomic="true"
+                        aria-live="polite"
+                        className="m-0 min-w-0 flex-1"
+                    >
                         {placement.confirming
                             ? pendingHudPlacementCopy.confirming
                             : hint}
-                    </span>
-                </p>
+                    </p>
+                    {/* p-1 keeps a 44 px target around the 36 px medallion. */}
+                    <GameMedallionButton
+                        active={detailsOpen}
+                        aria-controls={detailsOpen ? detailsId : undefined}
+                        aria-expanded={detailsOpen}
+                        className="-m-1 p-1"
+                        data-pending-placement-action="details"
+                        icon={<Info aria-hidden="true" className="size-5" />}
+                        label={pendingHudPlacementCopy.details}
+                        onClick={() =>
+                            setDetailsPlacementId(
+                                detailsOpen ? undefined : placement.id,
+                            )
+                        }
+                        size="sm"
+                        tone="water"
+                    />
+                </div>
                 {rejectedPlacementId === placement.id && (
                     <GameNotice role="alert" tone="ripe">
                         {pendingHudPlacementCopy.purchaseFailed}

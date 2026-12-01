@@ -488,6 +488,52 @@ test.describe('phone tap-then-confirm placement', () => {
         expect(requests).toEqual([]);
     });
 
+    test('the hint card info medallion shows the item details and Escape closes them first', async ({
+        mount,
+        page,
+    }) => {
+        const requests = await routeGardenBlockWrites(page);
+        await mount(<ItemsHudTapPlacementStory />);
+
+        await tapStoneInSheet(page);
+        const state = page.getByTestId('pending-placement-state');
+        await expect(state).toHaveText('Block_Stone@12,-8:r0');
+
+        const info = page.getByRole('button', { name: 'Detalji o predmetu' });
+        const details = page.getByRole('region', { name: 'Kamen' });
+        await expect(info).toHaveAttribute('aria-expanded', 'false');
+        await expect(details).toHaveCount(0);
+        const infoBox = await info.boundingBox();
+        expect(infoBox?.width).toBeGreaterThanOrEqual(44);
+        expect(infoBox?.height).toBeGreaterThanOrEqual(44);
+
+        await info.tap();
+        await expect(info).toHaveAttribute('aria-expanded', 'true');
+        await expect(details).toBeVisible();
+        await expect(
+            details.getByRole('link', { name: 'Više informacija' }),
+        ).toHaveAttribute('href', 'https://www.gredice.com/blokovi/kamen');
+        // The item keeps waiting, and the hint keeps its text.
+        await expect(state).toHaveText('Block_Stone@12,-8:r0');
+        await expect(page.locator('[data-pending-placement-hint]')).toHaveText(
+            'Povuci Kamen ili dodirni mjesto',
+        );
+
+        await info.tap();
+        await expect(details).toHaveCount(0);
+
+        await info.tap();
+        await expect(details).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(details).toHaveCount(0);
+        await expect(state).toHaveText('Block_Stone@12,-8:r0');
+
+        await page.keyboard.press('Escape');
+        await expect(state).toHaveText('idle');
+        await page.waitForTimeout(300);
+        expect(requests).toEqual([]);
+    });
+
     test('a blocked spot shows the blocked state and disables Postavi', async ({
         mount,
         page,
