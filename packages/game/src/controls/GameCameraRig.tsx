@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MathUtils, OrthographicCamera, Vector2, Vector3 } from 'three';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useSceneCurrentGarden } from '../hooks/useSceneCurrentGarden';
+import { usePendingHudPlacement } from '../hud/pendingHudPlacement';
 import {
     sceneFrameRates,
     useSceneRenderRequest,
@@ -348,10 +349,14 @@ export function GameCameraRig({
     const view = useGameState((state) => state.view);
     const setView = useGameState((state) => state.setView);
     const closeupBlock = useGameState((state) => state.closeupBlock);
-    const isBlockPlacementActive = useGameState(
-        (state) =>
-            Boolean(state.pickupBlock) || Boolean(state.hudPlacementDrag),
+    const isHudPlacementPreviewDragging = usePendingHudPlacement(
+        (state) => state.placement?.dragging === true,
     );
+    const isBlockPlacementActive =
+        useGameState(
+            (state) =>
+                Boolean(state.pickupBlock) || Boolean(state.hudPlacementDrag),
+        ) || isHudPlacementPreviewDragging;
     const { data: gardenData } = useCurrentGarden();
     const garden = useSceneCurrentGarden(gardenData);
     const resolvedMinZoom = MathUtils.clamp(minZoom, 1, maxZoom);

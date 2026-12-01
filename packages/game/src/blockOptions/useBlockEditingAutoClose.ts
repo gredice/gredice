@@ -3,6 +3,7 @@
 import { useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
+import { usePendingHudPlacementActive } from '../hud/pendingHudPlacement';
 import { useGameState, useGameStateStore } from '../useGameState';
 import { isBlockEditingBlockGone } from './blockEditingTarget';
 import { clearBlockExpansionPlanCache } from './expand/useBlockExpansionPlan';
@@ -57,14 +58,16 @@ export function useBlockEditingAutoClose() {
             state.blockEditing.pending,
     );
     const closeBlockEditing = useGameState((state) => state.closeBlockEditing);
-    const interrupted = useGameState(
-        (state) =>
-            state.view === 'closeup' ||
-            state.gardenAvatarView !== 'overview' ||
-            state.packLayoutPreview !== null ||
-            state.hudPlacementDrag !== null ||
-            state.pickupBlock !== null,
-    );
+    const pendingPlacementActive = usePendingHudPlacementActive();
+    const interrupted =
+        useGameState(
+            (state) =>
+                state.view === 'closeup' ||
+                state.gardenAvatarView !== 'overview' ||
+                state.packLayoutPreview !== null ||
+                state.hudPlacementDrag !== null ||
+                state.pickupBlock !== null,
+        ) || pendingPlacementActive;
     const pickupActive = useGameState((state) => state.pickupBlock !== null);
     const { data: garden } = useCurrentGarden();
     const gardenId = garden === undefined ? undefined : (garden?.id ?? null);

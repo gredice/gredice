@@ -10,7 +10,10 @@ import { TerrainRimPreview } from '../entities/terrainRim/TerrainRimInstances';
 import type { Block } from '../types/Block';
 import type { Stack } from '../types/Stack';
 import { useGameState } from '../useGameState';
-import type { HudPlacementGridPosition } from './hudPlacement';
+import type {
+    HudPlacementGridPosition,
+    HudPlacementPreview,
+} from './hudPlacement';
 import { PlacementFootprintIndicator } from './PlacementFootprintIndicator';
 import { useHudPlacementPreview } from './useHudPlacementPreview';
 
@@ -97,44 +100,74 @@ export function HudPlacementDragPreview() {
         placementPreview,
     } = useHudPlacementPreview(pointerPosition);
 
-    const block = useMemo<Block | null>(() => {
-        if (!activeHudPlacementDrag || !placementPreview) {
-            return null;
-        }
+    if (!activeHudPlacementDrag || !placementPreview) {
+        return null;
+    }
 
-        return {
-            id: `hud-placement-preview:${activeHudPlacementDrag.blockName}`,
-            name: activeHudPlacementDrag.blockName,
-            rotation: 0,
-            variant: activeHudPlacementDrag.variant,
-        };
-    }, [activeHudPlacementDrag, placementPreview]);
+    return (
+        <group name="Interaction:HudPlacementDragPreview">
+            <HudPlacementPreviewModel
+                blockName={activeHudPlacementDrag.blockName}
+                isBlocked={isBlocked}
+                placementPreview={placementPreview}
+                variant={activeHudPlacementDrag.variant}
+            />
+        </group>
+    );
+}
 
-    const stack = useMemo<Stack | null>(() => {
-        if (!block || !placementPreview) {
-            return null;
-        }
+/** Ground ring under a placeable preview that marks its footprint. */
+const placeableFootprintColor = 0x7bd03a;
+const blockedFootprintColor = 0xff0000;
 
-        return {
+/**
+ * A new item standing over its cell before it is bought: outlined, with a
+ * red footprint and slightly shrunk where it cannot go. With
+ * `showPlaceableFootprint` a placeable spot gets a green footprint ring too.
+ */
+export function HudPlacementPreviewModel({
+    blockName,
+    isBlocked,
+    placementPreview,
+    rotation = 0,
+    showPlaceableFootprint = false,
+    variant,
+}: {
+    blockName: string;
+    isBlocked: boolean;
+    placementPreview: HudPlacementPreview;
+    rotation?: number;
+    showPlaceableFootprint?: boolean;
+    variant?: number;
+}) {
+    const block = useMemo<Block>(
+        () => ({
+            id: `hud-placement-preview:${blockName}`,
+            name: blockName,
+            rotation,
+            variant,
+        }),
+        [blockName, rotation, variant],
+    );
+
+    const stack = useMemo<Stack>(
+        () => ({
             blocks: [...placementPreview.baseBlocks, block],
             position: new Vector3(
                 placementPreview.position.x,
                 0,
                 placementPreview.position.z,
             ),
-        };
-    }, [block, placementPreview]);
-
-    if (!activeHudPlacementDrag || !placementPreview || !block || !stack) {
-        return null;
-    }
+        }),
+        [block, placementPreview],
+    );
 
     const previewY = placementPreview.hoverHeight + previewLift;
     const blockData = placementPreview.blockData;
 
     return (
-        <group name="Interaction:HudPlacementDragPreview">
-            {isBlocked && (
+        <>
+            {isBlocked || showPlaceableFootprint ? (
                 <group
                     position={[
                         placementPreview.position.x,
@@ -144,11 +177,16 @@ export function HudPlacementDragPreview() {
                 >
                     <PlacementFootprintIndicator
                         blockData={blockData}
-                        color={0xff0000}
-                        opacity={0.9}
+                        color={
+                            isBlocked
+                                ? blockedFootprintColor
+                                : placeableFootprintColor
+                        }
+                        opacity={isBlocked ? 0.9 : 0.75}
+                        rotation={rotation}
                     />
                 </group>
-            )}
+            ) : null}
             <group
                 position={[
                     placementPreview.position.x,
@@ -193,6 +231,6 @@ export function HudPlacementDragPreview() {
                     </HoverOutline>
                 </Suspense>
             </group>
-        </group>
+        </>
     );
 }

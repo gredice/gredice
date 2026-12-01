@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { BlockData } from '@gredice/client';
+import { fallenLog } from '@gredice/js/fallenLog';
 import { Vector3 } from 'three';
 import type { Stack } from '../types/Stack';
 import { resolveHudPlacementPreview } from './hudPlacement';
@@ -75,6 +76,12 @@ const blockData = [
         name: 'IceCreamCart',
         spanDepth: 2,
         spanWidth: 3,
+        stackable: false,
+    }),
+    createBlockData({
+        name: fallenLog.name,
+        spanDepth: 1,
+        spanWidth: 2,
         stackable: false,
     }),
 ];
@@ -161,5 +168,75 @@ describe('resolveHudPlacementPreview', () => {
         assert.equal(preview?.hoverHeight, 0.01);
         assert.equal(preview?.blockData?.attributes.spanWidth, 3);
         assert.equal(preview?.blockData?.attributes.spanDepth, 2);
+    });
+
+    it('blocks a long decoration whose turned footprint is taken', () => {
+        // Facing 0 it lies along x: (0, 0) and (1, 0). Turned once it lies
+        // along z: (0, 0) and (0, 1), where a stone stands.
+        const garden = { stacks: [createStack(0, 1, 'StoneLarge')] };
+        const facingZero = resolveHudPlacementPreview({
+            blockData,
+            blockName: fallenLog.name,
+            garden,
+            position: { x: 0, z: 0 },
+        });
+        const turned = resolveHudPlacementPreview({
+            blockData,
+            blockName: fallenLog.name,
+            garden,
+            position: { x: 0, z: 0 },
+            rotation: 1,
+        });
+        const turnedBack = resolveHudPlacementPreview({
+            blockData,
+            blockName: fallenLog.name,
+            garden,
+            position: { x: 0, z: 0 },
+            rotation: 2,
+        });
+
+        assert.equal(facingZero?.isBlocked, false);
+        assert.equal(turned?.isBlocked, true);
+        assert.match(turned?.error ?? '', /rotation/u);
+        assert.equal(turnedBack?.isBlocked, false);
+    });
+
+    it('needs the cells of both footprints for a turned long decoration', () => {
+        // The purchase places it facing 0 before the turn is saved, so a
+        // stone on (1, 0) blocks it even though the turned cells are free.
+        const preview = resolveHudPlacementPreview({
+            blockData,
+            blockName: fallenLog.name,
+            garden: { stacks: [createStack(1, 0, 'StoneLarge')] },
+            position: { x: 0, z: 0 },
+            rotation: -1,
+        });
+
+        assert.equal(preview?.isBlocked, true);
+
+        const free = resolveHudPlacementPreview({
+            blockData,
+            blockName: fallenLog.name,
+            garden: { stacks: [createStack(5, 5, 'StoneLarge')] },
+            position: { x: 0, z: 0 },
+            rotation: -1,
+        });
+        assert.equal(free?.isBlocked, false);
+        assert.equal(free?.error, null);
+    });
+
+    it('stands a turned item on the support under its turned footprint', () => {
+        const preview = resolveHudPlacementPreview({
+            blockData,
+            blockName: 'IceCreamCart',
+            garden: {
+                stacks: [createStack(0, 2, 'Block_Grass')],
+            },
+            position: { x: 0, z: 0 },
+            rotation: 1,
+        });
+
+        // Turned, the 3 × 2 cart covers x 0…1 and z 0…2.
+        assert.equal(preview?.hoverHeight, 0.2);
     });
 });

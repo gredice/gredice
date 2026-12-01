@@ -1,0 +1,200 @@
+import { useStore } from 'zustand';
+import { createStore } from 'zustand/vanilla';
+import { type GameStateStore, useGameStateStore } from '../useGameState';
+
+/** A garden cell in world axes (`z` is the garden's depth axis). */
+export type PendingHudPlacementCell = { x: number; z: number };
+
+export type PendingHudPlacementRotateDirection = 'left' | 'right';
+
+/**
+ * An item tapped in the phone tray and shown as a preview in the garden,
+ * not bought yet: the player moves and turns it, then confirms with
+ * "Postavi" or cancels. Nothing is charged until it is confirmed.
+ */
+export type PendingHudPlacement = {
+    blockName: string;
+    /** The cell the item stands on (its anchor, as sent with the purchase). */
+    cell: PendingHudPlacementCell;
+    /** The preview is being dragged: the camera must not pan meanwhile. */
+    dragging: boolean;
+    /** Grows with every placement, so a stale gesture can tell it ended. */
+    id: number;
+    /**
+     * Quarter turns as the preview shows them, counted from the placed
+     * rotation: +1 for each turn left, −1 for each turn right. It is not
+     * wrapped, so the preview always turns the way the button points.
+     */
+    rotation: number;
+    variant?: number;
+};
+
+export type PendingHudPlacementStart = Pick<
+    PendingHudPlacement,
+    'blockName' | 'cell' | 'variant'
+> & {
+    /** Runs when the placement is cancelled, e.g. to bring the sheet back. */
+    onCancel?: () => void;
+};
+
+type PendingHudPlacementState = {
+    placement: PendingHudPlacement | null;
+    /**
+     * Mounted garden previews that can show, move and turn a waiting item
+     * (the 3D scene). Without one, as in the 2D overview, a tap on an item
+     * opens its details instead.
+     */
+    previewSurfaces: number;
+    /** Registers a preview; the returned function removes it once. */
+    registerPreviewSurface: () => () => void;
+    begin: (start: PendingHudPlacementStart) => void;
+    moveTo: (cell: PendingHudPlacementCell) => void;
+    rotate: (direction: PendingHudPlacementRotateDirection) => void;
+    setDragging: (dragging: boolean) => void;
+    /** Drops the placement without buying anything and runs its `onCancel`. */
+    cancel: () => void;
+    /** Ends the placement for the purchase and returns it (once). */
+    take: () => PendingHudPlacement | null;
+};
+
+export type PendingHudPlacementStore = ReturnType<
+    typeof createPendingHudPlacementStore
+>;
+
+export function createPendingHudPlacementStore() {
+    let nextId = 1;
+    let onCancel: (() => void) | undefined;
+
+    return createStore<PendingHudPlacementState>((set, get) => ({
+        placement: null,
+        previewSurfaces: 0,
+        registerPreviewSurface: () => {
+            set({ previewSurfaces: get().previewSurfaces + 1 });
+            let registered = true;
+            return () => {
+                if (!registered) {
+                    return;
+                }
+
+                registered = false;
+                const previewSurfaces = Math.max(0, get().previewSurfaces - 1);
+                set({ previewSurfaces });
+                // A waiting item nobody can see or move is dropped.
+                if (previewSurfaces === 0) {
+                    get().cancel();
+                }
+            };
+        },
+        begin: ({ onCancel: nextOnCancel, ...start }) => {
+            onCancel = nextOnCancel;
+            set({
+                placement: {
+                    ...start,
+                    cell: { x: start.cell.x, z: start.cell.z },
+                    dragging: false,
+                    id: nextId++,
+                    rotation: 0,
+                },
+            });
+        },
+        moveTo: (cell) => {
+            const placement = get().placement;
+            if (
+                !placement ||
+                (placement.cell.x === cell.x && placement.cell.z === cell.z)
+            ) {
+                return;
+            }
+
+            set({
+                placement: { ...placement, cell: { x: cell.x, z: cell.z } },
+            });
+        },
+        rotate: (direction) => {
+            const placement = get().placement;
+            if (!placement) {
+                return;
+            }
+
+            set({
+                placement: {
+                    ...placement,
+                    rotation:
+                        placement.rotation + (direction === 'left' ? 1 : -1),
+                },
+            });
+        },
+        setDragging: (dragging) => {
+            const placement = get().placement;
+            if (!placement || placement.dragging === dragging) {
+                return;
+            }
+
+            set({ placement: { ...placement, dragging } });
+        },
+        cancel: () => {
+            if (!get().placement) {
+                return;
+            }
+
+            const cancelled = onCancel;
+            onCancel = undefined;
+            set({ placement: null });
+            cancelled?.();
+        },
+        take: () => {
+            const placement = get().placement;
+            if (!placement) {
+                return null;
+            }
+
+            onCancel = undefined;
+            set({ placement: null });
+            return placement;
+        },
+    }));
+}
+
+/**
+ * The rotation to save for a newly placed item (placed facing 0): the
+ * preview's turns wrapped to −1…2, so the item turns the short way.
+ */
+export function getPendingHudPlacementSavedRotation(rotation: number) {
+    const quarterTurns = (((Math.round(rotation) % 4) + 4) % 4) + 0;
+    return quarterTurns === 3 ? -1 : quarterTurns;
+}
+
+// Each game store owns its own pending placement, like its HUD drag.
+const pendingHudPlacementStores = new WeakMap<
+    GameStateStore,
+    PendingHudPlacementStore
+>();
+
+export function getPendingHudPlacementStore(gameStore: GameStateStore) {
+    let store = pendingHudPlacementStores.get(gameStore);
+    if (!store) {
+        store = createPendingHudPlacementStore();
+        pendingHudPlacementStores.set(gameStore, store);
+    }
+    return store;
+}
+
+export function usePendingHudPlacementStore() {
+    return getPendingHudPlacementStore(useGameStateStore());
+}
+
+export function usePendingHudPlacement<T>(
+    selector: (state: PendingHudPlacementState) => T,
+): T {
+    return useStore(usePendingHudPlacementStore(), selector);
+}
+
+/** Whether a garden preview can show a tapped item (see `previewSurfaces`). */
+export function usePendingHudPlacementSupported() {
+    return usePendingHudPlacement((state) => state.previewSurfaces > 0);
+}
+
+/** Whether an item waits for "Postavi" in the garden. */
+export function usePendingHudPlacementActive() {
+    return usePendingHudPlacement((state) => state.placement !== null);
+}

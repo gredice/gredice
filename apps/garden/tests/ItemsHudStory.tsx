@@ -50,7 +50,7 @@ import { woodlandMushrooms } from '@gredice/js/woodlandMushrooms';
 import { cx } from '@gredice/ui/utils';
 import * as ReactQuery from '@tanstack/react-query';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
-import { type PropsWithChildren, useMemo } from 'react';
+import { type PropsWithChildren, useEffect, useMemo } from 'react';
 import type {
     GameCameraRigApi,
     GameCameraSnapshot,
@@ -65,6 +65,10 @@ import {
 import { currentAccountKeys } from '../../../packages/game/src/hooks/useCurrentAccount';
 import { ControlsTooltipHud } from '../../../packages/game/src/hud/ControlsTooltipHud';
 import { ItemsHud } from '../../../packages/game/src/hud/ItemsHud';
+import {
+    usePendingHudPlacement,
+    usePendingHudPlacementStore,
+} from '../../../packages/game/src/hud/pendingHudPlacement';
 import { defaultLocalSandboxStorageKey } from '../../../packages/game/src/localSandboxGarden';
 import {
     createGameState,
@@ -778,6 +782,8 @@ type ItemsHudStoryOptions = {
     localSandboxStorageKey?: string;
     pickupBlock?: boolean;
     pickupHudDropTargetActive?: boolean;
+    /** Garden cells that already hold a tree. */
+    occupiedCells?: Array<{ x: number; z: number }>;
 };
 
 function createItemsHudQueryClient({
@@ -807,6 +813,7 @@ function createItemsHudQueryClient({
     includeHalloweenAccents = true,
     includeAutumnEntrances = true,
     isSandbox = false,
+    occupiedCells = [],
 }: ItemsHudStoryOptions) {
     const queryClient = new ReactQuery.QueryClient({
         defaultOptions: {
@@ -904,7 +911,10 @@ function createItemsHudQueryClient({
         name: 'Test garden',
         isSandbox,
         backgroundPalette: 'current',
-        stacks: [],
+        stacks: occupiedCells.map(({ x, z }) => ({
+            position: { x, y: 0, z },
+            blocks: [{ id: `occupied:${x}:${z}`, name: 'Tree', rotation: 0 }],
+        })),
         location: { lat: 45.739, lon: 16.572 },
         raisedBeds: [],
     });
@@ -946,12 +956,14 @@ function ItemsHudTestProviders({
     closeup = false,
     pickupBlock = false,
     pickupHudDropTargetActive = false,
+    occupiedCells,
 }: PropsWithChildren<ItemsHudStoryOptions>) {
     const queryClient = useMemo(
         () =>
             createItemsHudQueryClient({
                 accountSunflowers,
                 isSandbox,
+                occupiedCells,
                 includeHarvestPumpkins,
                 includeGardenScarecrow,
                 includeHarvestCrates,
@@ -1004,6 +1016,7 @@ function ItemsHudTestProviders({
             includePumpkinLanterns,
             includeHalloweenAccents,
             includeAutumnEntrances,
+            occupiedCells,
         ],
     );
     const gameStore = useMemo(() => {
@@ -1094,6 +1107,90 @@ function HudPlacementDragStateProbe() {
                 ? `${drag.blockName}:${drag.dropRequest ? 'drop' : 'drag'}${drag.variant === undefined ? '' : `:${drag.variant.toString()}`}`
                 : 'idle'}
         </output>
+    );
+}
+
+function PendingPlacementStateProbe() {
+    const placement = usePendingHudPlacement((state) => state.placement);
+
+    return (
+        <output data-testid="pending-placement-state">
+            {placement
+                ? `${placement.blockName}@${placement.cell.x.toString()},${placement.cell.z.toString()}:r${placement.rotation.toString()}`
+                : 'idle'}
+        </output>
+    );
+}
+
+/**
+ * Stands in for the 3D scene's preview of a tapped item
+ * (`PendingHudPlacementPreview`), which the tray needs to offer tap
+ * placement. Stories without it behave like the 2D overview.
+ */
+function PendingPlacementPreviewSurfaceStandIn() {
+    const pendingStore = usePendingHudPlacementStore();
+    useEffect(
+        () => pendingStore.getState().registerPreviewSurface(),
+        [pendingStore],
+    );
+    return null;
+}
+
+/** Stands in for a tap on a garden cell, which needs the 3D scene. */
+function PendingPlacementMoveControl({
+    cell,
+}: {
+    cell: { x: number; z: number };
+}) {
+    const moveTo = usePendingHudPlacement((state) => state.moveTo);
+
+    return (
+        <button
+            type="button"
+            data-testid="pending-placement-move"
+            className="absolute top-12 left-2 size-11"
+            onClick={() => moveTo(cell)}
+        >
+            {`${cell.x.toString()},${cell.z.toString()}`}
+        </button>
+    );
+}
+
+/**
+ * The tray with tap-then-confirm placement: the camera looks at (12.4,
+ * −7.6), so a tapped item starts on (12, −8) when that cell is free.
+ */
+export function ItemsHudTapPlacementStory({
+    accountSunflowers = 50,
+    moveTarget,
+    occupiedCells,
+}: {
+    accountSunflowers?: number;
+    moveTarget?: { x: number; z: number };
+    occupiedCells?: Array<{ x: number; z: number }>;
+}) {
+    return (
+        <ItemsHudTestProviders
+            accountSunflowers={accountSunflowers}
+            cameraTarget={[12.4, 0, -7.6]}
+            occupiedCells={occupiedCells}
+        >
+            <div className="relative h-screen w-screen overflow-hidden">
+                <PendingPlacementPreviewSurfaceStandIn />
+                <PendingPlacementStateProbe />
+                <HudPlacementDragStateProbe />
+                {moveTarget ? (
+                    <PendingPlacementMoveControl cell={moveTarget} />
+                ) : null}
+                <div
+                    data-testid="bottom-hud"
+                    className={gameHudBottomBarClassName}
+                >
+                    <BottomControlsTestFrame />
+                    <ItemsHudTestFrame />
+                </div>
+            </div>
+        </ItemsHudTestProviders>
     );
 }
 
@@ -1196,6 +1293,7 @@ export function ItemsHudDragStateStory({
     return (
         <ItemsHudTestProviders accountSunflowers={accountSunflowers}>
             <div className="relative h-screen w-screen overflow-hidden">
+                <PendingPlacementPreviewSurfaceStandIn />
                 <HudPlacementDragStateProbe />
                 <div
                     data-testid="bottom-hud"

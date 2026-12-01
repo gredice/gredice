@@ -60,7 +60,6 @@ import { isUserPlaceableEntityName } from '../entities/ladybugs/environmentAnima
 import { arrowSignNames } from '../entities/signageConfig';
 import { useBlockData } from '../hooks/useBlockData';
 import { useBlockPlace } from '../hooks/useBlockPlace';
-import { useCurrentAccount } from '../hooks/useCurrentAccount';
 import { useIsSandboxGarden } from '../hooks/useCurrentGarden';
 import { isInternalSceneBlockData } from '../internalSceneBlockData';
 import {
@@ -81,15 +80,22 @@ import { AutumnArrangementPreview } from './AutumnArrangementPreview';
 import { getAutumnItemCollections } from './autumnItemCollections';
 import { createHudDragSession } from './hudDragSession';
 import {
+    getHudEntityPriceText,
+    useHudEntityPlacementState,
+} from './hudEntityPlacementState';
+import {
     type HudImagePreload,
     preloadHudImages,
     scheduleHudImagePreload,
 } from './hudImagePreload';
 import styles from './ItemsHud.module.css';
+import { PendingPlacementHud } from './PendingPlacementHud';
 import {
-    getHudEntityPlacementAvailability,
-    type HudEntityPlacementAvailability,
-} from './itemPlacementAvailability';
+    type PendingHudPlacementStart,
+    usePendingHudPlacementActive,
+    usePendingHudPlacementSupported,
+} from './pendingHudPlacement';
+import { useBeginPendingHudPlacement } from './useBeginPendingHudPlacement';
 
 type HudItemEntity = {
     type: 'entity';
@@ -542,41 +548,6 @@ function hudDragStartDistance(pointerType: string) {
     return pointerType === 'touch'
         ? touchHudDragStartDistance
         : mouseHudDragStartDistance;
-}
-
-type HudEntityPlacementState = {
-    availability: HudEntityPlacementAvailability;
-    block: BlockData;
-};
-
-function useHudEntityPlacementState(
-    name: string,
-): HudEntityPlacementState | null {
-    const { data: blockData } = useBlockData();
-    const timeOfDay = useGameState((state) => state.timeOfDay);
-    const { data: account, isLoading: isAccountLoading } = useCurrentAccount();
-    const isSandbox = useIsSandboxGarden();
-    const block = blockData?.find((block) => block.information.name === name);
-    // Scene-only fallbacks keep authored public/outlet scenes renderable before
-    // their catalog row is deployed, but they must never become a shop item.
-    if (
-        !block ||
-        isInternalSceneBlockData(block) ||
-        !isUserPlaceableEntityName(name)
-    ) {
-        return null;
-    }
-
-    return {
-        availability: getHudEntityPlacementAvailability({
-            accountSunflowers: account?.sunflowers.amount,
-            block,
-            isAccountLoading,
-            isSandbox,
-            timeOfDay,
-        }),
-        block,
-    };
 }
 
 type HudDragOptions = {
@@ -1209,21 +1180,6 @@ function getHudItems({
     });
 }
 
-function getHudEntityPriceText(
-    availability: HudEntityPlacementAvailability,
-    isSandbox: boolean,
-) {
-    if (isSandbox) {
-        return '🌻 0';
-    }
-
-    if (availability.hasSunflowerPrice && availability.isAvailableNow) {
-        return `🌻 ${availability.sunflowerPrice}`;
-    }
-
-    return availability.availabilityMessage ? 'Noću' : 'Nedostupno';
-}
-
 type HudEntityPlacementActionOptions = {
     name: string;
     onPlaced?: () => void;
@@ -1440,11 +1396,23 @@ function HorseCoatPicker({
     );
 }
 
+type HudTapPlacementStart = Omit<PendingHudPlacementStart, 'cell' | 'onCancel'>;
+
 type EntityItemProps = HudItemEntity &
     HudDragOptions & {
         /** Called as soon as the item is bought and placed with a tap. */
         onPlacementRequested?: () => void;
+        /**
+         * Tap-then-confirm placement (phones): a touch or pen tap on the
+         * socket shows the item in the garden instead of its details, once
+         * it can be placed. A mouse click or the keyboard still opens them.
+         */
+        onTapPlacement?: (start: HudTapPlacementStart) => void;
     };
+
+function isTapPlacementPointerType(pointerType: string | null) {
+    return pointerType === 'touch' || pointerType === 'pen';
+}
 
 /**
  * An item as a socket with its price chip. It shows no name: the picture
@@ -1458,6 +1426,7 @@ export function EntityItem({
     onHudDragEnd,
     onHudDragStart,
     onPlacementRequested,
+    onTapPlacement,
     pickerCloseSignal,
 }: EntityItemProps) {
     const [open, setOpen] = useState(false);
@@ -1465,18 +1434,49 @@ export function EntityItem({
         useState<HorseAppearanceVariant | null>(null);
     const isHorse = name === horseAppearanceVariants.entityName;
     const entityPlacement = useHudEntityPlacementState(name);
+    const canStartPlacement =
+        (entityPlacement?.availability.canPlace ?? false) &&
+        (!isHorse || horseVariant !== null);
     const dragPlacement = useHudEntityDragPlacement({
         blockName: name,
-        enabled:
-            (entityPlacement?.availability.canPlace ?? false) &&
-            (!isHorse || horseVariant !== null),
+        enabled: canStartPlacement,
         onHudDragEnd,
         onHudDragStart,
         pickerCloseSignal,
         variant: horseVariant ?? undefined,
     });
+    const pressPointerTypeRef = useRef<string | null>(null);
 
     if (!entityPlacement) return null;
+
+    const handleSocketPointerDown = (
+        event: ReactPointerEvent<HTMLButtonElement>,
+    ) => {
+        pressPointerTypeRef.current = event.pointerType;
+        dragPlacement.onPointerDown(event);
+    };
+    const handleSocketClickCapture = (event: ReactMouseEvent<HTMLElement>) => {
+        dragPlacement.onClickCapture(event);
+        const pointerType = pressPointerTypeRef.current;
+        pressPointerTypeRef.current = null;
+        if (
+            !onTapPlacement ||
+            !canStartPlacement ||
+            event.isPropagationStopped() ||
+            event.detail === 0 ||
+            !isTapPlacementPointerType(pointerType)
+        ) {
+            return;
+        }
+
+        // Before the details card's trigger sees the tap.
+        event.preventDefault();
+        event.stopPropagation();
+        onTapPlacement({
+            blockName: name,
+            variant: horseVariant ?? undefined,
+        });
+    };
 
     const { block } = entityPlacement;
     const displayLabel = footprintLabel
@@ -1517,9 +1517,9 @@ export function EntityItem({
                             )}
                             data-items-hud-entity={name}
                             ref={dragPlacement.ref}
-                            onClickCapture={dragPlacement.onClickCapture}
+                            onClickCapture={handleSocketClickCapture}
                             onDragStart={dragPlacement.onDragStart}
-                            onPointerDown={dragPlacement.onPointerDown}
+                            onPointerDown={handleSocketPointerDown}
                         >
                             <BlockImage
                                 blockName={name}
@@ -2030,6 +2030,28 @@ function PickerItem({
         [handleOpenChange],
     );
 
+    const beginPendingPlacement = useBeginPendingHudPlacement();
+    const tapPlacementSupported = usePendingHudPlacementSupported();
+
+    // On a phone a tapped item waits in the garden for "Postavi": the sheet
+    // closes but keeps its group, and Odustani brings it back as it was.
+    const handleTapPlacement = useCallback(
+        (start: HudTapPlacementStart) => {
+            beginPendingPlacement({
+                ...start,
+                onCancel: () => {
+                    resetSubPickerAfterCloseRef.current = false;
+                    handleOpenChange(true);
+                },
+            });
+            handleOpenChange(false);
+            // Opening the category again later starts from its top level.
+            clearSubPickerResetTimeout();
+            resetSubPickerAfterCloseRef.current = true;
+        },
+        [beginPendingPlacement, clearSubPickerResetTimeout, handleOpenChange],
+    );
+
     // A newly picked group starts at the top of its list.
     const showSubPicker = (picker: HudItemPicker | null) => {
         scrollRef.current?.scrollTo({ top: 0 });
@@ -2251,6 +2273,11 @@ function PickerItem({
                                 onHudDragEnd={handleHudDragEnd}
                                 onHudDragStart={handleHudDragStart}
                                 onPlacementRequested={handlePlacementRequested}
+                                onTapPlacement={
+                                    isSheet && tapPlacementSupported
+                                        ? handleTapPlacement
+                                        : undefined
+                                }
                                 pickerCloseSignal={pickerCloseController.signal}
                             />
                         );
@@ -2295,6 +2322,9 @@ export function ItemsHud() {
         () => getNextLevelHudImagePreloads(hudItems),
         [hudItems],
     );
+    // While a tapped item waits for "Postavi", its bars stand in for the dock.
+    // The dock stays mounted, so Odustani can bring back the open category.
+    const pendingPlacementActive = usePendingHudPlacementActive();
     const dropTargetVisible = Boolean(pickupBlock);
     const dropTargetLabel = isSandbox ? 'Obriši' : 'Recikliranje';
     // Sandbox gardens delete with no refund: the red bin, not the crate.
@@ -2307,84 +2337,90 @@ export function ItemsHud() {
     );
 
     return (
-        <div
-            ref={trayRef}
-            data-items-hud
-            data-items-hud-surface="true"
-            {...(dropTargetVisible
-                ? {
-                      [itemsHudDropTargetAttribute]: 'true',
-                      [itemsHudDropTargetActiveAttribute]: dropTargetActive
-                          ? 'true'
-                          : 'false',
-                      'data-tone': dropTargetTone,
-                  }
-                : {})}
-            className={cx(
-                gameCardClassName,
-                // A dock along the bottom edge on phones, a centred tray above.
-                'pointer-events-auto relative mx-3 mb-3 min-w-0 flex-1 px-2.5 pb-2 pt-0.5 md:mx-auto md:mb-4 md:w-fit md:max-w-[calc(100vw-1rem)] md:flex-none md:px-3 xl:mb-5',
-                'motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4 motion-safe:duration-300 motion-safe:ease-out',
-                dropTargetVisible &&
-                    blockOptionsDropZoneClassName(dropTargetActive),
-            )}
-        >
-            {dropTargetVisible && (
-                <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 z-10 grid place-items-center px-3"
-                >
-                    <div
-                        className={blockOptionsDropBadgeClassName}
-                        data-active={dropTargetActive ? 'true' : 'false'}
-                        data-tone={dropTargetTone}
-                    >
-                        <BlockOptionsMedallion
-                            art={dropTargetArt}
-                            pop
-                            size="sm"
-                        />
-                        <span>{dropTargetLabel}</span>
-                    </div>
-                </div>
-            )}
+        <>
+            <PendingPlacementHud />
             <div
+                ref={trayRef}
+                aria-hidden={pendingPlacementActive ? true : undefined}
+                inert={pendingPlacementActive ? true : undefined}
+                data-items-hud
+                data-items-hud-surface="true"
+                {...(dropTargetVisible
+                    ? {
+                          [itemsHudDropTargetAttribute]: 'true',
+                          [itemsHudDropTargetActiveAttribute]: dropTargetActive
+                              ? 'true'
+                              : 'false',
+                          'data-tone': dropTargetTone,
+                      }
+                    : {})}
                 className={cx(
-                    // The whole slot is the target on a phone; narrow phones scroll the row.
-                    'flex items-end justify-between gap-1 overflow-x-auto overflow-y-hidden px-0.5 pt-2.5 md:justify-center md:gap-1.5 md:overflow-visible md:px-0 md:pt-3',
-                    dropTargetVisible && 'opacity-35',
+                    gameCardClassName,
+                    // A dock along the bottom edge on phones, a centred tray above.
+                    'pointer-events-auto relative mx-3 mb-3 min-w-0 flex-1 px-2.5 pb-2 pt-0.5 md:mx-auto md:mb-4 md:w-fit md:max-w-[calc(100vw-1rem)] md:flex-none md:px-3 xl:mb-5',
+                    'motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4 motion-safe:duration-300 motion-safe:ease-out',
+                    dropTargetVisible &&
+                        blockOptionsDropZoneClassName(dropTargetActive),
+                    pendingPlacementActive && 'hidden',
                 )}
             >
-                {hudItems.map((item, index) => {
-                    if (item.type === 'separator') {
-                        return (
-                            <span
-                                aria-hidden="true"
-                                className="mx-0.5 mb-3.5 h-11 shrink-0 self-center border-l-2 border-dashed border-tertiary md:mx-1 md:mb-3 md:h-14"
-                                // biome-ignore lint/suspicious/noArrayIndexKey: Allowed
-                                key={index}
+                {dropTargetVisible && (
+                    <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 z-10 grid place-items-center px-3"
+                    >
+                        <div
+                            className={blockOptionsDropBadgeClassName}
+                            data-active={dropTargetActive ? 'true' : 'false'}
+                            data-tone={dropTargetTone}
+                        >
+                            <BlockOptionsMedallion
+                                art={dropTargetArt}
+                                pop
+                                size="sm"
                             />
-                        );
-                    }
+                            <span>{dropTargetLabel}</span>
+                        </div>
+                    </div>
+                )}
+                <div
+                    className={cx(
+                        // The whole slot is the target on a phone; narrow phones scroll the row.
+                        'flex items-end justify-between gap-1 overflow-x-auto overflow-y-hidden px-0.5 pt-2.5 md:justify-center md:gap-1.5 md:overflow-visible md:px-0 md:pt-3',
+                        dropTargetVisible && 'opacity-35',
+                    )}
+                >
+                    {hudItems.map((item, index) => {
+                        if (item.type === 'separator') {
+                            return (
+                                <span
+                                    aria-hidden="true"
+                                    className="mx-0.5 mb-3.5 h-11 shrink-0 self-center border-l-2 border-dashed border-tertiary md:mx-1 md:mb-3 md:h-14"
+                                    // biome-ignore lint/suspicious/noArrayIndexKey: Allowed
+                                    key={index}
+                                />
+                            );
+                        }
 
-                    if (item.type === 'entity') {
-                        return <EntityItem key={item.name} {...item} />;
-                    }
+                        if (item.type === 'entity') {
+                            return <EntityItem key={item.name} {...item} />;
+                        }
 
-                    if (item.type === 'picker') {
-                        return (
-                            <PickerItem
-                                key={item.label}
-                                {...item}
-                                layout={layout}
-                                sheetAnchorRef={sheetAnchorRef}
-                            />
-                        );
-                    }
+                        if (item.type === 'picker') {
+                            return (
+                                <PickerItem
+                                    key={item.label}
+                                    {...item}
+                                    layout={layout}
+                                    sheetAnchorRef={sheetAnchorRef}
+                                />
+                            );
+                        }
 
-                    return null;
-                })}
+                        return null;
+                    })}
+                </div>
             </div>
-        </div>
+        </>
     );
 }
