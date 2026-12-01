@@ -5,6 +5,12 @@ import {
     Uint32BufferAttribute,
     type Vector4,
 } from 'three';
+import type { BlockFaceCoverage } from './blockFaceCoverage';
+import {
+    hiddenBlockFaces,
+    meshBlockSurfaces,
+    prepareBlockGeometry,
+} from './greedyBlockGeometry';
 import type { WaterBlockDepthSamples } from './waterBlockDepth';
 import {
     createWaterRimCornerColumnQuads,
@@ -383,173 +389,6 @@ function stackPositionKey(x: number, z: number) {
     return `${x}|${z}`;
 }
 
-function segmentGroupKey(segment: WaterSideSegment) {
-    return [
-        segment.axis,
-        segment.line,
-        segment.normal.join(','),
-        segment.hasDepthMap,
-        segment.depthStart,
-        segment.depthEnd,
-        segment.hasShoreDepthMap,
-        segment.shoreDepthStart,
-        segment.shoreDepthEnd,
-        segment.surfaceY,
-        segment.fallFloors?.join(',') ?? '-',
-        segment.yMin,
-        segment.yMax,
-    ].join('|');
-}
-
-function verticalSegmentGroupKey(segment: WaterSideSegment) {
-    return [
-        segment.axis,
-        segment.line,
-        segment.normal.join(','),
-        segment.hasDepthMap,
-        segment.depthStart,
-        segment.depthEnd,
-        segment.hasShoreDepthMap,
-        segment.shoreDepthStart,
-        segment.shoreDepthEnd,
-        segment.surfaceY,
-        segment.fallFloors?.join(',') ?? '-',
-        segment.start,
-        segment.end,
-    ].join('|');
-}
-
-function mergeVerticalSideSegments(segments: WaterSideSegment[]) {
-    const segmentGroups = new Map<string, WaterSideSegment[]>();
-
-    for (const segment of segments) {
-        const key = verticalSegmentGroupKey(segment);
-        const group = segmentGroups.get(key);
-
-        if (group) {
-            group.push(segment);
-        } else {
-            segmentGroups.set(key, [segment]);
-        }
-    }
-
-    const mergedSegments: WaterSideSegment[] = [];
-
-    for (const group of segmentGroups.values()) {
-        const sortedGroup = [...group].sort(
-            (left, right) => left.yMin - right.yMin,
-        );
-        const [firstSegment] = sortedGroup;
-        let currentSegment: WaterSideSegment | null = firstSegment
-            ? { ...firstSegment }
-            : null;
-
-        for (const segment of sortedGroup.slice(1)) {
-            if (
-                currentSegment &&
-                segment.yMin <= currentSegment.yMax + segmentMergeEpsilon
-            ) {
-                currentSegment.yMax = Math.max(
-                    currentSegment.yMax,
-                    segment.yMax,
-                );
-                continue;
-            }
-
-            if (currentSegment) {
-                mergedSegments.push(currentSegment);
-            }
-            currentSegment = { ...segment };
-        }
-
-        if (currentSegment) {
-            mergedSegments.push(currentSegment);
-        }
-    }
-
-    return mergedSegments;
-}
-
-function sideSegmentSamplesConnect(
-    currentSegment: WaterSideSegment,
-    nextSegment: WaterSideSegment,
-) {
-    return (
-        Math.abs(currentSegment.depthEnd - nextSegment.depthStart) <=
-            segmentMergeEpsilon &&
-        Math.abs(currentSegment.shoreDepthEnd - nextSegment.shoreDepthStart) <=
-            segmentMergeEpsilon
-    );
-}
-
-/**
- * A floor that slopes along a wall is interpolated across one face only, so
- * only walls with a level floor (or none) merge along their run.
- */
-function sideSegmentFloorIsLevel(segment: WaterSideSegment) {
-    return (
-        segment.fallFloors === null ||
-        Math.abs(segment.fallFloors[0] - segment.fallFloors[1]) <=
-            segmentMergeEpsilon
-    );
-}
-
-function mergeHorizontalSideSegments(segments: WaterSideSegment[]) {
-    const segmentGroups = new Map<string, WaterSideSegment[]>();
-
-    for (const segment of segments) {
-        const key = segmentGroupKey(segment);
-        const group = segmentGroups.get(key);
-
-        if (group) {
-            group.push(segment);
-        } else {
-            segmentGroups.set(key, [segment]);
-        }
-    }
-
-    const mergedSegments: WaterSideSegment[] = [];
-
-    for (const group of segmentGroups.values()) {
-        const sortedGroup = [...group].sort(
-            (left, right) => left.start - right.start,
-        );
-        const [firstSegment] = sortedGroup;
-        let currentSegment: WaterSideSegment | null = firstSegment
-            ? { ...firstSegment }
-            : null;
-
-        for (const segment of sortedGroup.slice(1)) {
-            if (
-                currentSegment &&
-                segment.start <= currentSegment.end + segmentMergeEpsilon &&
-                sideSegmentSamplesConnect(currentSegment, segment) &&
-                sideSegmentFloorIsLevel(currentSegment)
-            ) {
-                currentSegment.end = Math.max(currentSegment.end, segment.end);
-                currentSegment.depthEnd = segment.depthEnd;
-                currentSegment.shoreDepthEnd = segment.shoreDepthEnd;
-                continue;
-            }
-
-            if (currentSegment) {
-                mergedSegments.push(currentSegment);
-            }
-            currentSegment = { ...segment };
-        }
-
-        if (currentSegment) {
-            mergedSegments.push(currentSegment);
-        }
-    }
-
-    return mergedSegments;
-}
-
-function mergeSideSegments(segments: WaterSideSegment[]) {
-    return mergeHorizontalSideSegments(mergeVerticalSideSegments(segments));
-}
-
 function segmentDepthsForFace(
     segment: Pick<
         WaterSideSegment,
@@ -876,13 +715,12 @@ type WaterSideCall = {
  * visible top, where the top's lip takes over, and two exposed walls meet in
  * a rounded vertical corner.
  */
-export function createMergedWaterSideGeometry(
+export function prepareMergedWaterSideGeometry(
     instances: WaterSideInstance[],
-    options: { neighborInstances?: WaterSideInstance[] } = {},
+    neighborInstances: WaterSideInstance[] = instances,
 ) {
-    const stackGroups = groupWaterSideInstancesByStackPosition(
-        options.neighborInstances ?? instances,
-    );
+    const stackGroups =
+        groupWaterSideInstancesByStackPosition(neighborInstances);
     const sideSegments: WaterSideSegment[] = [];
     const cornerFaces: WaterFace[] = [];
 
@@ -1088,8 +926,26 @@ export function createMergedWaterSideGeometry(
         }
     }
 
-    return createGeometryFromFaces([
-        ...mergeSideSegments(sideSegments).map(waterSideSegmentToFace),
+    const geometry = createGeometryFromFaces([
+        ...sideSegments.map(waterSideSegmentToFace),
         ...cornerFaces,
     ]);
+    return prepareBlockGeometry(geometry);
+}
+
+export function createMergedWaterSideGeometry(
+    instances: WaterSideInstance[],
+    options: {
+        neighborInstances?: WaterSideInstance[];
+        solidFaces?: readonly BlockFaceCoverage[];
+    } = {},
+) {
+    const plan = prepareMergedWaterSideGeometry(
+        instances,
+        options.neighborInstances,
+    );
+    return meshBlockSurfaces(
+        plan,
+        hiddenBlockFaces(plan, options.solidFaces ?? []),
+    );
 }

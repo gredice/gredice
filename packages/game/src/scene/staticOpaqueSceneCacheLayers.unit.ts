@@ -3,9 +3,11 @@ import { describe, it } from 'node:test';
 import {
     BoxGeometry,
     Group,
+    InstancedMesh,
     type Material,
     Mesh,
     MeshStandardMaterial,
+    PlaneGeometry,
     Scene,
     ShaderMaterial,
 } from 'three';
@@ -56,6 +58,24 @@ function createLayeredScene() {
 }
 
 describe('layered static opaque scene cache', () => {
+    it('counts the submitted geometry as terrain switches from an instanced fallback to a merged surface', () => {
+        const registry = new StaticOpaqueSceneCacheRegistry(() => {});
+        const { entry, mesh } = createBoundary('base-terrain', new Scene());
+        entry.root.remove(mesh);
+        const fallback = new InstancedMesh(mesh.geometry, mesh.material, 25);
+        entry.root.add(fallback);
+        registry.setBoundary(Symbol(), {
+            ...entry,
+            measureMeshCounts: true,
+            triangleCount: 300,
+        });
+        assert.equal(registry.getSnapshot().triangleCount, 300);
+        entry.root.remove(fallback);
+        entry.root.add(new Mesh(new PlaneGeometry(5, 5), mesh.material));
+        registry.markContentDirty();
+        assert.equal(registry.getSnapshot().triangleCount, 2);
+        assert.equal(registry.getSnapshot().submissionCount, 1);
+    });
     it('refreshes replaced compiler renderables once after all committed handoffs', () => {
         const { registry, props, invalidations } = createLayeredScene();
         const before = registry.getSnapshot();

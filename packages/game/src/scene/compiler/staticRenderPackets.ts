@@ -16,6 +16,7 @@ export type StaticRenderPacketContribution = {
     chunkKey: string;
     family: Exclude<GardenMaterialFamily, 'transparent'>;
     geometry: BufferGeometry;
+    blockSurface?: 'solid' | 'rim';
     /** Authored stable inputs for pending compiles; never owned or disposed by the packet. */
     fallbackGeometry?: BufferGeometry;
     fallbackMaterial?: Material;
@@ -72,6 +73,7 @@ export function staticRenderPacketKey(
         contribution.receiveShadow ? 'receive' : 'no-receive',
         contribution.renderOrder ?? 0,
         contribution.layoutSignature,
+        ...(contribution.blockSurface ? [contribution.blockSurface] : []),
     ].join('|');
 }
 

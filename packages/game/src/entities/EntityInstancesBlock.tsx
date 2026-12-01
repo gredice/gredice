@@ -90,6 +90,7 @@ import {
     getIndexedEntityBlocks,
     useEntityBlockInstanceIndex,
 } from './entityBlockInstanceIndex';
+import { canMeshBlockMaterial, GreedyBlockMesh } from './GreedyBlockMesh';
 import { blockPickupOutlineStyle } from './helpers/blockPickupOutlineStyle';
 import { HoverOutline } from './helpers/HoverOutline';
 import { QueuedPlacementDropAnimation } from './helpers/PlacementDropAnimation';
@@ -877,6 +878,16 @@ function EntityInstancesGeometryRenderer(
         integratedStableWeather?.material ?? material ?? concreteMaterialNode;
     const integratesStableSnow =
         integratedStableWeather?.integratesSnow === true;
+    const blockSurface =
+        renderStableChunksAsMergedGeometry &&
+        staticOpaqueCacheGroup === 'base-terrain' &&
+        !integratesStableSnow &&
+        canMeshBlockMaterial(stableMaterial) &&
+        supportsStaticPacketVisibility(stableGeometry)
+            ? instanceKey.startsWith('TerrainRim:')
+                ? 'rim'
+                : 'solid'
+            : undefined;
     const stableMaterialNode =
         integratedStableWeather || concreteMaterialNode
             ? undefined
@@ -929,7 +940,11 @@ function EntityInstancesGeometryRenderer(
         renderStableChunksAsMergedGeometry || stockCompatible;
     let packetFallbackReason: StaticRenderPacketFallbackReason | undefined;
     if (packetRegistry && packetRequested) {
-        if (renderStableChunksAsMergedGeometry && weatherIntegrated)
+        if (
+            renderStableChunksAsMergedGeometry &&
+            weatherIntegrated &&
+            !blockSurface
+        )
             packetFallbackReason = 'weather-integrated';
         else if (
             stableMaterialNode !== undefined &&
@@ -973,7 +988,7 @@ function EntityInstancesGeometryRenderer(
     );
     const sharedPacketMaterial = useSharedGardenMaterial(
         stableMaterial,
-        packetEnabled && !stockPacketSource.stock,
+        packetEnabled && !stockPacketSource.stock && !integratedStableWeather,
     );
     const preparedPacketMaterial = stockPacketSource.stock
         ? stockPacketSource.material
@@ -1002,6 +1017,7 @@ function EntityInstancesGeometryRenderer(
             const contribution: StaticRenderPacketContribution =
                 old &&
                 old.instances === chunk.instances &&
+                old.blockSurface === blockSurface &&
                 old.geometry === packetGeometry &&
                 old.material === packetMaterial &&
                 old.fallbackGeometry === stableGeometry &&
@@ -1020,6 +1036,7 @@ function EntityInstancesGeometryRenderer(
                 old.placementSignature === placementSignature
                     ? old
                     : {
+                          blockSurface,
                           cacheGroup: staticOpaqueCacheGroup,
                           castShadow,
                           chunkKey: chunk.key,
@@ -1052,6 +1069,7 @@ function EntityInstancesGeometryRenderer(
     }, [
         castShadow,
         instanceKey,
+        blockSurface,
         localTransform,
         originalPacketGroup,
         originalVisibilityMode,
@@ -1265,6 +1283,7 @@ function EntityInstancesGeometryRenderer(
             {!packetContributions && (
                 <StaticOpaqueSceneCacheBoundary
                     contentKey={staticOpaqueCacheContentKey}
+                    measureMeshCounts={Boolean(blockSurface)}
                     group={staticOpaqueCacheGroup}
                     instanceCount={stableInstanceCount}
                     submissionCount={stableChunks.length}
@@ -1276,6 +1295,7 @@ function EntityInstancesGeometryRenderer(
 
                         return renderStableChunksAsMergedGeometry ? (
                             <ChunkedMergedMesh
+                                blockSurface={blockSurface}
                                 key={`${instanceKey}:${chunk.key}`}
                                 castShadow={castShadow}
                                 chunk={chunk}
@@ -1445,6 +1465,7 @@ export const ChunkedInstancedMesh = memo(function ChunkedInstancedMesh({
 });
 
 const ChunkedMergedMesh = memo(function ChunkedMergedMesh({
+    blockSurface,
     castShadow,
     chunk,
     debugName,
@@ -1457,6 +1478,7 @@ const ChunkedMergedMesh = memo(function ChunkedMergedMesh({
     renderOrder,
     scale,
 }: {
+    blockSurface?: 'solid' | 'rim';
     castShadow: boolean;
     chunk: MeshInstanceChunk<EntityBlockInstance>;
     debugName: string;
@@ -1517,6 +1539,19 @@ const ChunkedMergedMesh = memo(function ChunkedMergedMesh({
     }
     if (!mergedGeometry.getAttribute('position')) return null;
 
+    if (blockSurface && material && !Array.isArray(material))
+        return (
+            <GreedyBlockMesh
+                chunkKey={chunk.key}
+                solid={blockSurface === 'solid'}
+                geometry={mergedGeometry}
+                material={material}
+                name={debugName}
+                castShadow={castShadow}
+                receiveShadow={receiveShadow}
+                renderOrder={renderOrder}
+            />
+        );
     return (
         <mesh
             name={debugName}

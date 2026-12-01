@@ -20,8 +20,10 @@ import {
     DepthTexture,
     GLSL3,
     type Group,
+    InstancedMesh,
     type Material,
     Matrix4,
+    Mesh,
     NearestFilter,
     NoBlending,
     type Object3D,
@@ -98,11 +100,14 @@ import {
     groundMistShaderFunctions,
     suspendGroundMist,
 } from './weather/fog/groundMistShaderChunk';
+import { countGeometryTriangles } from './weatherSurfaceGeometry';
 
 export type StaticOpaqueSceneCacheGroup = 'base-terrain' | 'static-props';
 
 type StaticOpaqueSceneCacheBoundaryEntry = {
     contentKey: unknown;
+    /** A compiled surface can shrink or disappear as neighbor chunks arrive. */
+    measureMeshCounts?: boolean;
     group: StaticOpaqueSceneCacheGroup;
     instanceCount: number;
     root: Object3D;
@@ -180,6 +185,7 @@ export class StaticOpaqueSceneCacheRegistry {
         if (
             previous &&
             previous.contentKey === boundary.contentKey &&
+            previous.measureMeshCounts === boundary.measureMeshCounts &&
             previous.group === boundary.group &&
             previous.instanceCount === boundary.instanceCount &&
             previous.root === boundary.root &&
@@ -227,8 +233,18 @@ export class StaticOpaqueSceneCacheRegistry {
             boundaries.push(boundary);
             renderables.push(...boundaryRenderables);
             instanceCount += boundary.instanceCount;
-            submissionCount += boundary.submissionCount;
-            triangleCount += boundary.triangleCount;
+            if (boundary.measureMeshCounts) {
+                for (const mesh of boundaryRenderables) {
+                    if (!(mesh instanceof Mesh)) continue;
+                    triangleCount +=
+                        countGeometryTriangles(mesh.geometry) *
+                        (mesh instanceof InstancedMesh ? mesh.count : 1);
+                    submissionCount++;
+                }
+            } else {
+                submissionCount += boundary.submissionCount;
+                triangleCount += boundary.triangleCount;
+            }
             meshCount += boundaryRenderables.length;
         }
         this.snapshot = {
@@ -269,6 +285,7 @@ export function useStaticOpaqueSceneCacheContent(
 export function StaticOpaqueSceneCacheBoundary({
     children,
     contentKey,
+    measureMeshCounts,
     group,
     instanceCount,
     submissionCount,
@@ -276,6 +293,7 @@ export function StaticOpaqueSceneCacheBoundary({
 }: {
     children: ReactNode;
     contentKey: unknown;
+    measureMeshCounts?: boolean;
     group?: StaticOpaqueSceneCacheGroup;
     instanceCount: number;
     submissionCount: number;
@@ -293,6 +311,7 @@ export function StaticOpaqueSceneCacheBoundary({
 
         registry.setBoundary(id, {
             contentKey,
+            measureMeshCounts,
             group,
             instanceCount,
             root,
@@ -301,6 +320,7 @@ export function StaticOpaqueSceneCacheBoundary({
         });
     }, [
         contentKey,
+        measureMeshCounts,
         group,
         id,
         instanceCount,

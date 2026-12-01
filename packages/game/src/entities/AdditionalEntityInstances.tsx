@@ -47,6 +47,7 @@ import {
 } from './entityBlockInstanceIndex';
 import { fenceExtensionName, fenceVariantNames } from './Fence';
 import type { FenceConnectionShape } from './fenceConnections';
+import { useMeshedWaterGeometry } from './GreedyBlockMesh';
 import { GardenFlowerModel } from './helpers/GardenFlowerModel';
 import { giftBoxPalettes, giftBoxRibbonRoughness } from './helpers/GiftBox';
 import {
@@ -105,7 +106,7 @@ import {
     resolveWaterFoamEdges,
     resolveWaterRimExposure,
 } from './waterBlockFoam';
-import { createMergedWaterSideGeometry } from './waterBlockGeometry';
+import { prepareMergedWaterSideGeometry } from './waterBlockGeometry';
 import {
     getWaterBlockCenterY,
     getWaterBlockVisualHeight,
@@ -118,7 +119,7 @@ import {
 } from './waterBlockNames';
 import { isWaterBlockTopSurfaceVisible } from './waterBlockSurface';
 import {
-    createWaterTopChunkGeometry,
+    prepareWaterTopChunkGeometry,
     type WaterTopChunkInstance,
 } from './waterChunkGeometry';
 import { smoothWaterTopDepthSamples } from './waterDepthSmoothing';
@@ -1014,12 +1015,11 @@ function WaterBlockTopChunk({
     chunk: MeshInstanceChunk<StyledWaterTopChunkInstance>;
     material: ReturnType<typeof useWaterBlockMaterial>;
 }) {
-    const geometry = useMemo(
-        () => createWaterTopChunkGeometry(chunk.instances),
+    const plan = useMemo(
+        () => prepareWaterTopChunkGeometry(chunk.instances),
         [chunk.instances],
     );
-
-    useEffect(() => () => geometry.dispose(), [geometry]);
+    const geometry = useMeshedWaterGeometry(chunk.key, plan);
 
     if ((geometry.getIndex()?.count ?? 0) === 0) {
         return null;
@@ -1110,32 +1110,31 @@ function WaterBlockMergedSideChunk({
         previousNeighbors.current = neighbors;
     }
     const retainedNeighbors = previousNeighbors.current;
-    const geometry = useMemo(
+    const plan = useMemo(
         () =>
-            createMergedWaterSideGeometry(chunk.instances, {
-                neighborInstances: retainedNeighbors,
-            }),
-        [retainedNeighbors, chunk.instances],
+            prepareMergedWaterSideGeometry(chunk.instances, retainedNeighbors),
+        [chunk.instances, retainedNeighbors],
     );
+    const geometry = useMeshedWaterGeometry(chunk.key, plan);
     const hasSideFaces = (geometry.getIndex()?.count ?? 0) > 0;
 
-    useEffect(() => () => geometry.dispose(), [geometry]);
-
-    if (!hasSideFaces) {
+    if (!hasSideFaces && !waterfallColumns.length) {
         return null;
     }
 
     return (
         <>
-            <mesh
-                castShadow={false}
-                receiveShadow={false}
-                geometry={geometry}
-                material={material}
-                name={`WaterSideChunk:${chunk.key}:count:${chunk.instances.length}`}
-                renderOrder={1}
-                raycast={() => null}
-            />
+            {hasSideFaces && (
+                <mesh
+                    castShadow={false}
+                    receiveShadow={false}
+                    geometry={geometry}
+                    material={material}
+                    name={`WaterSideChunk:${chunk.key}:count:${chunk.instances.length}`}
+                    renderOrder={1}
+                    raycast={() => null}
+                />
+            )}
             {waterfallColumns.length > 0 ? (
                 <WaterfallExtras
                     columns={waterfallColumns}

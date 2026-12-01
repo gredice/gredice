@@ -295,6 +295,9 @@ function TerrainRimPieces({
             instanceKey={`${instanceKey}:${geometryKey}${lifted ? ':lifted' : ''}`}
             instances={instances}
             material={material}
+            renderStableChunksAsMergedGeometry={
+                !lifted && (first.kind === 'edge' || first.kind === 'strip')
+            }
             staticOpaqueCacheGroup={lifted ? undefined : 'base-terrain'}
             {...(weather
                 ? {

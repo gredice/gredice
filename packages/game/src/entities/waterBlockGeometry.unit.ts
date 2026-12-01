@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { Vector4 } from 'three';
+import { BoxGeometry, Vector4 } from 'three';
+import { indexBlockFaces } from './blockFaceCoverage';
+import { prepareBlockGeometry } from './greedyBlockGeometry';
 import {
     createMergedWaterSideGeometry,
     createWaterBlockGeometry,
@@ -235,6 +237,16 @@ describe('createMergedWaterSideGeometry', () => {
         geometry.dispose();
     });
 
+    it('draws each exterior wall once when stacked water ranges overlap', () => {
+        const geometry = createMergedWaterSideGeometry([
+            { position: [0, 0, 0], waterHeight: 0.4 },
+            { position: [0, 0.2, 0], waterHeight: 0.4 },
+        ]);
+        assert.equal(geometry.index?.count, 24);
+        assert.deepEqual(geometryYExtents(geometry), [-0.2, 0.4]);
+        geometry.dispose();
+    });
+
     it('uses neighbor instances to hide side walls across chunk boundaries', () => {
         const geometry = createMergedWaterSideGeometry(
             [{ position: [0, 0, 0] }],
@@ -388,5 +400,25 @@ describe('createMergedWaterSideGeometry', () => {
         assert.deepEqual(negativeXShoreDepths, [1, 1, 0, 0]);
 
         geometry.dispose();
+    });
+});
+
+describe('water sides against opaque blocks', () => {
+    it('removes the bank wall before joining the other walls along the row', () => {
+        const bank = new BoxGeometry(1, 1, 1).translate(0, 0, -1);
+        bank.clearGroups();
+        const solidFaces = [
+            indexBlockFaces(prepareBlockGeometry(bank).boundaries.values()),
+        ];
+        const geometry = createMergedWaterSideGeometry(
+            [{ position: [0, 0, 0] }, { position: [1, 0, 0] }],
+            { solidFaces },
+        );
+        const p = geometry.getAttribute('position'),
+            n = geometry.getAttribute('normal');
+        const exposed = [];
+        for (let i = 0; i < p.count; i++)
+            if (n.getZ(i) === -1) exposed.push(p.getX(i));
+        assert.deepEqual([...new Set(exposed)].sort(), [0.5, 1.5]);
     });
 });
