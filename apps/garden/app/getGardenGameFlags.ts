@@ -1,4 +1,6 @@
 import type { GameFeatureFlags } from '@gredice/game';
+import { getFeatureFlagRequest } from '@gredice/ui/FeatureFlagOverrides/server';
+import { evaluate } from 'flags/next';
 import { isAdventEpicPreviewEnabled } from './adventEpicPreview';
 import {
     enableAdventCalendarDateSimulationFlag,
@@ -20,15 +22,18 @@ export async function getGardenGameFlags(): Promise<GameFeatureFlags> {
         enableSuncokretDebug,
         enableAdventCalendarRedesign,
         enableAdventCalendarDateSimulation,
-        enableAdventEpicTesting,
-    ] = await Promise.all([
-        enableDebugHudFlag(),
-        enableGardenAvatarFlag(),
-        enableSuncokretDebugFlag(),
-        enableAdventCalendarRedesignFlag(),
-        enableAdventCalendarDateSimulationFlag(),
-        adventEpicPreview && enableAdventEpicTestingFlag(),
-    ]);
+    ] = await evaluate(
+        [
+            enableDebugHudFlag,
+            enableGardenAvatarFlag,
+            enableSuncokretDebugFlag,
+            enableAdventCalendarRedesignFlag,
+            enableAdventCalendarDateSimulationFlag,
+        ],
+        await getFeatureFlagRequest('garden'),
+    );
+    const enableAdventEpicTesting =
+        adventEpicPreview && (await enableAdventEpicTestingFlag());
 
     return {
         enableDebugHudFlag: enableDebugHud || enableAdventEpicTesting,

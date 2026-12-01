@@ -68,7 +68,7 @@ function getEnvironmentHosts(): EnvironmentHosts {
         garden: `https://vrt.${domain}`,
         news: isProduction
             ? `https://www.${domain}/novosti`
-            : `https://novosti.${domain}`,
+            : `https://novosti.${domain}/novosti`,
         status: `https://status.${domain}`,
         storybook: `https://storybook.${storybookDomain}`,
         www: `https://www.${domain}`,
@@ -77,6 +77,18 @@ function getEnvironmentHosts(): EnvironmentHosts {
 
 function getDevelopmentSections(hosts: EnvironmentHosts): DevelopmentSection[] {
     const operationalDebugResources: DevelopmentResource[] = [
+        {
+            title: 'Zastavice značajki · WWW',
+            description: 'Privremeno promijeni vrijednosti za javnu stranicu.',
+            href: `${hosts.www}/debug/flags`,
+            icon: '⚑',
+        },
+        {
+            title: 'Zastavice značajki · Novosti',
+            description: 'Privremeno promijeni vrijednosti za Novosti.',
+            href: `${hosts.news}/debug/flags`,
+            icon: '⚑',
+        },
         {
             title: 'Farma debug indeks',
             description:

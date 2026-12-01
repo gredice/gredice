@@ -100,6 +100,20 @@ pnpm regenerate
 
 Many package lint scripts run `biome check --write`, so linting may modify files. Review the diff after linting.
 
+### Feature flag overrides
+
+Sign in with a Gredice admin account and open `/debug/flags` in Garden, Farm
+or WWW, or `/novosti/debug/flags` in News. Set a flag to a declared value or
+restore its normal evaluation. Overrides expire one hour after saving and
+apply to this app in the current browser. Use **Otvori aplikaciju** after
+saving, or reload a tab where the app is already open. Garden's isolated
+Advent testing mode still requires its preview environment opt-in.
+
+Each app needs a server-only `FLAGS_SECRET` with a base64url-encoded 32-byte
+key in the environment where overrides are used. Reuse an existing Flags SDK
+secret on that project. The tool uses the Gredice API to check the current
+administrator session.
+
 ### Full release CI
 
 Manually dispatching the `CI` workflow runs every configured app/package suite,

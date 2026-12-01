@@ -1314,6 +1314,9 @@ importers:
       '@gredice/directory-types':
         specifier: workspace:*
         version: link:../directory-types
+      '@gredice/js':
+        specifier: workspace:*
+        version: link:../js
       '@gredice/storage':
         specifier: workspace:*
         version: link:../storage
@@ -1886,6 +1889,9 @@ importers:
       clsx:
         specifier: 2.1.1
         version: 2.1.1
+      flags:
+        specifier: 4.5.1
+        version: 4.5.1(@opentelemetry/api@1.10.0)(next@16.4.6(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
         specifier: 1.80.0
         version: 1.80.0(@types/react@19.3.3)(react@19.3.1)
@@ -1919,6 +1925,9 @@ importers:
       sanitize-html:
         specifier: 2.18.2
         version: 2.18.2
+      server-only:
+        specifier: 0.0.1
+        version: 0.0.1
       sonner:
         specifier: 2.0.8
         version: 2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

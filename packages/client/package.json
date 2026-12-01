@@ -16,6 +16,7 @@
     },
     "dependencies": {
         "@gredice/directory-types": "workspace:*",
+        "@gredice/js": "workspace:*",
         "openapi-fetch": "0.17.0",
         "@gredice/storage": "workspace:*"
     },

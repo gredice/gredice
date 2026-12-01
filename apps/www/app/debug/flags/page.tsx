@@ -1,0 +1,24 @@
+import {
+    createFeatureFlagOverrides,
+    FeatureFlagOverridePage,
+} from '@gredice/ui/FeatureFlagOverrides/server';
+import * as flags from '../../flags';
+
+export { metadata } from '@gredice/ui/FeatureFlagOverrides/server';
+
+const overrides = createFeatureFlagOverrides('www', flags);
+
+async function saveAction(_state: unknown, formData: FormData) {
+    'use server';
+    return overrides.save(formData);
+}
+
+export default function PublicFeatureFlagOverridePage() {
+    return (
+        <FeatureFlagOverridePage
+            appName="WWW"
+            load={overrides.load}
+            saveAction={saveAction}
+        />
+    );
+}
