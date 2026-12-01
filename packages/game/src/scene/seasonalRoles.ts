@@ -194,7 +194,7 @@ export const seasonalRoles = {
         roughness: 0.8,
         season: 'winter',
     },
-    /** Ice, icicles and the body of the magic snow block. */
+    /** Ice and icicles. */
     iceBlue: {
         screen: '#6ac6f0',
         albedo: '#457e98',
