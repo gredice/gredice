@@ -300,7 +300,8 @@ function activeDragTargetTouchesBlockNames(
     return blockName ? blockNameMatches(blockName, name, names) : false;
 }
 
-function activeDragPreviewTouchesBlockNames(
+/** Whether a drag carries a block of one of the given names. */
+export function activeDragPreviewTouchesBlockNames(
     preview: ActiveDragPreview | null,
     blockNameByActiveDragTargetKey: ReadonlyMap<string, string>,
     name: string | undefined,
