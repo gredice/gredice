@@ -393,6 +393,54 @@ test('#26 sends the source rotation as quarter turns', async ({
     expect(backend.unhandledGets).toEqual([]);
 });
 
+test('expands dry soil across grass at the same height', async ({
+    mount,
+    page,
+}) => {
+    const blockName = 'Block_Dry_Ground';
+    const sourceId = 'stacked-dry-soil';
+    const stacks = [
+        {
+            position: { x: 0, y: 0, z: 0 },
+            blocks: [
+                { id: 'source-grass', name: 'Block_Grass', rotation: 0 },
+                { id: sourceId, name: blockName, rotation: 0 },
+            ],
+        },
+        {
+            position: { x: 1, y: 0, z: 0 },
+            blocks: [{ id: 'target-grass', name: 'Block_Grass', rotation: 0 }],
+        },
+    ];
+    const backend = await installBlockOptionsBackend(page, {
+        garden: createBlockOptionsFixtureGarden({ stacks }),
+        respondToWrite: (write) =>
+            batchPath.test(write.path)
+                ? { json: batchReceipt(batchBody(write)) }
+                : undefined,
+    });
+    await page.setViewportSize(blockOptionsFixtureStageSizes.desktop);
+    await mount(<BlockOptionsFixture stacks={stacks} />);
+    await waitForBlockOptionsFixture(page, { blockId: sourceId });
+
+    await startExpand(page, sourceId, { x: 2, z: 0 });
+    const bar = region(page);
+    await expect(bar).toContainText('1 novi blok');
+    await expect(bar).toContainText('Preskočena polja: 1');
+    await bar.getByRole('button', { name: 'Potvrdi postavljanje' }).click();
+    await expectReceipt(page, bar, 'Postavljeno: 1 blok.');
+
+    expect(batchBody(backend.writesTo(batchPath, 'POST')[0])).toMatchObject({
+        blockName,
+        placements: [
+            {
+                position: { x: 1, y: 0 },
+                expectedExistingBlocks: ['target-grass'],
+            },
+        ],
+    });
+});
+
 test('#27 sandbox gardens send expectedUnitPrice 0 and show 🌻 0', async ({
     mount,
     page,

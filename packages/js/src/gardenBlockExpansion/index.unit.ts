@@ -24,6 +24,7 @@ import {
 
 const blockDataByName = new Map<string, GardenBlockDataLike>([
     ['Block_Grass', { attributes: { height: 1, stackable: true } }],
+    ['Block_Dry_Ground', { attributes: { height: 1, stackable: true } }],
     // Shaped terrain: water on it collapses to its surface.
     ['Block_Grass_Angle', { attributes: { height: 1, stackable: true } }],
     ['Block_Water', { attributes: { height: 1, stackable: true } }],
@@ -131,9 +132,9 @@ function spyValidator(validator: GardenBlockPlacementValidator) {
         inner: GardenBlockPlacementValidator,
     ): GardenBlockPlacementValidator => ({
         blockName: inner.blockName,
-        validate: (position, rotation) => {
+        validate: (position, rotation, options) => {
             calls.validate.push({ position, rotation });
-            return inner.validate(position, rotation);
+            return inner.validate(position, rotation, options);
         },
         getCellTopHeight: (position) => inner.getCellTopHeight(position),
         isCellEmpty: (position) => inner.isCellEmpty(position),
@@ -486,6 +487,51 @@ describe('planGardenBlockExpansion', () => {
         ]);
         assert.equal(plan.skippedCount, 3);
         assert.equal(plan.rotation, 0);
+    });
+
+    it('expands dry soil onto compatible stacks at the source level', () => {
+        const blockName = 'Block_Dry_Ground';
+        const validator = createValidator(blockName, [
+            [0, 0, [grass('g0'), { id: 'source', name: blockName }]],
+            [1, 0, [grass('g1')]],
+            [3, 0, [grass('g3'), { id: 'existing-soil', name: blockName }]],
+            [4, 0, [{ id: 'crate', name: 'Crate' }]],
+            [5, 0, [water('w5')]],
+        ]);
+
+        const plan = planGardenBlockExpansion({
+            blockName,
+            rotation: 0,
+            source: { x: 0, y: 0 },
+            sourceBlockId: 'source',
+            corner: { x: 5, y: 0 },
+            validator,
+        });
+
+        assert.deepStrictEqual(
+            plan.cells.map((cell) => cell.status),
+            [
+                'source',
+                'place',
+                'other-level',
+                'occupied',
+                'invalid',
+                'invalid',
+            ],
+        );
+        assert.deepStrictEqual(plan.placements, [
+            { position: { x: 1, y: 0 }, expectedExistingBlocks: ['g1'] },
+        ]);
+        assert.deepStrictEqual(copyTopHeights(validator, plan), [2]);
+        assert.deepStrictEqual(
+            validateGardenBlockBatchPlacements({
+                blockName,
+                rotation: plan.rotation,
+                placements: plan.placements,
+                validator,
+            }),
+            { ok: true },
+        );
     });
 
     it('fills a flower on grass only into grass at the same height', () => {

@@ -99,6 +99,7 @@ export type GardenBlockPlacementValidator = {
     validate(
         position: GardenBlockGridPosition,
         rotation?: number | null,
+        options?: { allowStackedTerrain?: boolean },
     ): GardenBlockPlacementValidationResult;
     /** Highest surface over the cell, including blocks anchored on neighbours. */
     getCellTopHeight(position: GardenBlockGridPosition): number;
@@ -722,12 +723,14 @@ function validateStackBlockIds(
 
 function validatePlacementAtPosition(params: {
     requestedRotation?: number;
+    allowStackedTerrain?: boolean;
     blockName: string;
     position: Position;
     index: PlacementIndex;
     blockDataByName: Map<string, GardenBlockDataLike>;
 }): GardenBlockPlacementValidationResult {
-    const { blockName, position, index, blockDataByName } = params;
+    const { allowStackedTerrain, blockName, position, index, blockDataByName } =
+        params;
     const blockData = blockDataByName.get(blockName);
     const existingBlocks = getIndexedStack(index, position)?.slice() ?? [];
     const blockNameOf: BlockNameLookup = (blockId) =>
@@ -757,7 +760,11 @@ function validatePlacementAtPosition(params: {
 
         if (
             isGroundBlock(blockName) &&
-            (footprintStack.length > 0 || topOccupiedCell)
+            (footprintStack.length > 0 || topOccupiedCell) &&
+            // Stacked terrain needs support in its own stack because that
+            // stack determines the placed block's height.
+            (!allowStackedTerrain ||
+                topOccupiedCell?.blockId !== footprintStack.at(-1))
         ) {
             return {
                 valid: false,
@@ -901,13 +908,14 @@ function createValidatorFromIndex(params: {
 
     return {
         blockName,
-        validate: (position, rotation) =>
+        validate: (position, rotation, options) =>
             validatePlacementAtPosition({
                 blockName,
                 blockDataByName,
                 index,
                 position,
                 requestedRotation: rotation ?? undefined,
+                allowStackedTerrain: options?.allowStackedTerrain,
             }),
         getCellTopHeight: (position) =>
             getIndexedCellTopHeight(index, position, blockDataByName),

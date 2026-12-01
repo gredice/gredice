@@ -372,7 +372,9 @@ function classifyExpansionCell(params: {
         }
     }
 
-    const validation = validator.validate(position, rotation);
+    const validation = validator.validate(position, rotation, {
+        allowStackedTerrain: true,
+    });
     if (!validation.valid) {
         return { status: 'invalid' };
     }
@@ -644,7 +646,11 @@ export function validateGardenBlockBatchPlacements(input: {
             return;
         }
 
-        if (!validator.validate(position, rotation).valid) {
+        if (
+            !validator.validate(position, rotation, {
+                allowStackedTerrain: true,
+            }).valid
+        ) {
             conflicts.push({ index, reason: 'invalid-placement' });
             return;
         }
