@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/experimental-ct-react';
+import { getAdventSimulationCalendar } from '../../../packages/game/src/hud/adventDateSimulation';
 import { AdventDateSimulationFixture } from './AdventDateSimulationFixture';
 
 test('opens an isolated simulated day and resets to live discovery with no simulated progress', async ({
@@ -100,10 +101,13 @@ test('keeps reminder preferences and collected gifts isolated in the redesigned 
     page,
 }) => {
     const adventRequests: string[] = [];
-    await page.route('**/api/**/occasions/advent/**', (route) => {
-        adventRequests.push(route.request().url());
-        return route.abort();
-    });
+    await page.route(
+        /\/api\/(?:gredice\/api\/)?(?:occasions\/advent|advent-reminders)\//,
+        (route) => {
+            adventRequests.push(route.request().url());
+            return route.abort();
+        },
+    );
     await mount(<AdventDateSimulationFixture redesign />);
     await page
         .getByRole('button', { name: 'Adventski kalendar · simulacija' })
@@ -119,13 +123,16 @@ test('keeps reminder preferences and collected gifts isolated in the redesigned 
     await expect(today).toBeFocused();
 
     await calendar.getByRole('button', { name: 'Podsjetnici' }).click();
-    await calendar
-        .getByRole('button', { name: 'Postavke podsjetnika' })
-        .click();
     await calendar.getByRole('checkbox').check();
     await calendar.getByLabel('Vrijeme', { exact: true }).fill('13:30');
     await calendar.getByRole('button', { name: 'Spremi podsjetnik' }).click();
     await expect(calendar.getByText('Podsjetnik je spremljen.')).toBeVisible();
+    await calendar.getByRole('button', { name: 'Natrag na kalendar' }).click();
+    await calendar.getByRole('button', { name: 'Podsjetnici' }).click();
+    await expect(calendar.getByRole('checkbox')).toBeChecked();
+    await expect(calendar.getByLabel('Vrijeme', { exact: true })).toHaveValue(
+        '13:30',
+    );
     await calendar.getByRole('button', { name: 'Natrag na kalendar' }).click();
 
     await today.click();
@@ -139,6 +146,132 @@ test('keeps reminder preferences and collected gifts isolated in the redesigned 
     await calendar.getByRole('button', { name: /12\. prosinca/ }).click();
     await expect(calendar.getByText(/120/)).toBeVisible();
     expect(adventRequests).toEqual([]);
+});
+
+test('legacy calendar keeps opt-out reachable and resets reminder settings when leaving simulation', async ({
+    mount,
+    page,
+}) => {
+    const reminderRequests: string[] = [];
+    await page.route(
+        /\/api\/(?:gredice\/api\/)?advent-reminders\//,
+        (route) => {
+            reminderRequests.push(route.request().url());
+            return route.abort();
+        },
+    );
+    await page.route('**/api/**/occasions/advent/active', (route) =>
+        route.fulfill({ json: { campaign: null } }),
+    );
+    await mount(<AdventDateSimulationFixture />);
+    const preview = page.getByRole('button', {
+        name: 'Adventski kalendar · simulacija',
+    });
+    const calendar = page.getByRole('dialog', {
+        name: 'Adventski kalendar · simulacija',
+    });
+    const enabled = calendar.getByRole('checkbox', {
+        name: 'Podsjeti me na današnje vratašce',
+    });
+    const openReminderSettings = async () => {
+        await calendar.getByRole('button', { name: 'Podsjetnici' }).click();
+    };
+    const save = calendar.getByRole('button', { name: 'Spremi podsjetnik' });
+    await preview.click();
+    await openReminderSettings();
+    await expect(enabled).not.toBeChecked();
+    await enabled.check();
+    await save.click();
+    await calendar.getByRole('button', { name: 'Natrag na kalendar' }).click();
+    await expect(
+        calendar.getByRole('button', { name: 'Podsjetnici' }),
+    ).toBeFocused();
+    await openReminderSettings();
+    await expect(enabled).toBeChecked();
+    await enabled.uncheck();
+    await save.click();
+    await expect(calendar.getByText('Podsjetnik je isključen.')).toBeVisible();
+    await enabled.check();
+    await save.click();
+    await expect(calendar.getByText('Podsjetnik je spremljen.')).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Reset time' }).click();
+    await expect(preview).toHaveCount(0);
+    await page.getByRole('button', { name: 'Freeze time' }).click();
+    await preview.click();
+    await openReminderSettings();
+    await expect(enabled).not.toBeChecked();
+    expect(reminderRequests).toEqual([]);
+});
+
+test('a live legacy calendar can opt out with browser push unavailable', async ({
+    mount,
+    page,
+}) => {
+    const campaignId = 'calendar-2026';
+    const accountId = 'real-account';
+    const sample = getAdventSimulationCalendar(
+        new Date('2026-12-12T12:00:00+01:00'),
+        [],
+    );
+    const campaign = { ...sample.campaign, id: campaignId };
+    await page.route(
+        /\/api\/(?:gredice\/api\/)?occasions\/advent\/active$/,
+        (route) => route.fulfill({ json: { campaign } }),
+    );
+    await page.route(
+        /\/api\/(?:gredice\/api\/)?occasions\/advent\/campaigns\/calendar-2026\?/,
+        (route) => route.fulfill({ json: { ...sample, accountId, campaign } }),
+    );
+
+    let settings = {
+        enabled: true,
+        channel: 'push',
+        minuteOfDay: 18 * 60,
+        timeZone: 'Europe/Zagreb',
+    };
+    const writes: unknown[] = [];
+    await page.route(
+        /\/api\/(?:gredice\/api\/)?advent-reminders\/calendar-2026(?:\?|$)/,
+        (route) => {
+            if (route.request().method() === 'GET')
+                return route.fulfill({
+                    json: { settings, pushAvailable: false, canEnable: true },
+                });
+            const body: unknown = route.request().postDataJSON();
+            writes.push(body);
+            settings = { ...settings, enabled: false };
+            return route.fulfill({ json: { settings } });
+        },
+    );
+
+    await mount(<AdventDateSimulationFixture previewAt={null} />);
+    await page
+        .getByRole('button', { name: 'Adventski kalendar', exact: true })
+        .click();
+    const calendar = page.getByRole('dialog', { name: 'Adventski kalendar' });
+    await calendar.getByRole('button', { name: 'Podsjetnici' }).click();
+    const enabled = calendar.getByRole('checkbox', {
+        name: 'Podsjeti me na današnje vratašce',
+    });
+    await expect(enabled).toBeChecked();
+    const save = calendar.getByRole('button', { name: 'Spremi podsjetnik' });
+    await expect(save).toBeDisabled();
+    await enabled.uncheck();
+    await save.click();
+    await expect(calendar.getByText('Podsjetnik je isključen.')).toBeVisible();
+    expect(writes).toEqual([
+        {
+            expectedAccountId: accountId,
+            settings: {
+                enabled: false,
+                channel: 'push',
+                minuteOfDay: 18 * 60,
+                timeZone: 'Europe/Zagreb',
+            },
+        },
+    ]);
 });
 
 for (const [debug, dateSimulation] of [

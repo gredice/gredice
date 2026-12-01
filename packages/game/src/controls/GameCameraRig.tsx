@@ -670,7 +670,10 @@ export function GameCameraRig({
     );
 
     const focusOnPosition = useCallback(
-        (position: Vector3, options?: GameCameraFocusOptions) => {
+        (
+            position: Parameters<GameCameraRigApi['focus']>[0],
+            options?: GameCameraFocusOptions,
+        ) => {
             if (!isOrthographicCamera) {
                 return;
             }
@@ -681,16 +684,17 @@ export function GameCameraRig({
             );
             const endZoom = options?.zoom ?? camera.zoom;
             const canvasBounds = gl.domElement.getBoundingClientRect();
+            const focusTarget = new Vector3(position.x, position.y, position.z);
             const endTarget = options?.screenPosition
                 ? getScreenPositionAdjustedCameraTarget({
                       camera,
-                      focusTarget: position,
+                      focusTarget,
                       screenPosition: options.screenPosition,
                       viewportHeight: canvasBounds.height,
                       viewportWidth: canvasBounds.width,
                       zoom: endZoom,
                   })
-                : position.clone();
+                : focusTarget;
             const endPosition = endTarget.clone().add(cameraOffset);
 
             startAnimation({

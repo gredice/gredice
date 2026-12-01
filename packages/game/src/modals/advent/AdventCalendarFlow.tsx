@@ -67,9 +67,15 @@ export function AdventCalendarFlow({
     const [focusDay, setFocusDay] = useState<number | null>(null);
     const opening = useRef(false);
     const detailRef = useRef<HTMLElement>(null);
+    const reminderTrigger = useRef<HTMLButtonElement>(null);
+    const restoreReminderFocus = useRef(false);
 
     useEffect(() => {
-        if (screen.kind === 'calendar' || screen.kind === 'welcome') return;
+        if (screen.kind === 'calendar' || screen.kind === 'welcome') {
+            if (restoreReminderFocus.current) reminderTrigger.current?.focus();
+            restoreReminderFocus.current = false;
+            return;
+        }
         detailRef.current?.focus({ preventScroll: true });
     }, [screen.kind]);
 
@@ -174,17 +180,20 @@ export function AdventCalendarFlow({
                 }
                 refresh={refreshFailed ? refresh : undefined}
                 actions={
-                    redesign ? (
+                    redesign || reminderSettings ? (
                         <div className="flex flex-wrap gap-2">
-                            <GameCandyButton
-                                tone="grass"
-                                size="sm"
-                                onClick={showGiftCollection}
-                            >
-                                Moji adventski pokloni
-                            </GameCandyButton>
+                            {redesign && (
+                                <GameCandyButton
+                                    tone="grass"
+                                    size="sm"
+                                    onClick={showGiftCollection}
+                                >
+                                    Moji adventski pokloni
+                                </GameCandyButton>
+                            )}
                             {reminderSettings && (
                                 <GameCandyButton
+                                    ref={reminderTrigger}
                                     tone="grass"
                                     size="sm"
                                     onClick={() =>
@@ -290,7 +299,10 @@ export function AdventCalendarFlow({
                     <GameCandyButton
                         tone="grass"
                         size="md"
-                        onClick={() => returnToCalendar()}
+                        onClick={() => {
+                            restoreReminderFocus.current = true;
+                            returnToCalendar();
+                        }}
                     >
                         Natrag na kalendar
                     </GameCandyButton>

@@ -188,3 +188,96 @@ test('retries a transient failure from the matching card', async ({
         dialog.getByText('Ogledna nagrada za provjeru kalendara.'),
     ).toBeVisible();
 });
+
+test('exposes calendar, rules, retry and reward to assistive technology while zoomed', async ({
+    browserName,
+    mount,
+    page,
+}) => {
+    test.skip(
+        browserName !== 'chromium',
+        'Browser pinch zoom uses Chromium CDP',
+    );
+    await page.setViewportSize({ width: 640, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mount(<AdventDateSimulationFixture redesign showControls />);
+    await page
+        .getByRole('combobox', { name: 'Ogledno stanje kalendara' })
+        .click();
+    await page
+        .getByRole('option', { name: 'Greška pri otvaranju polja' })
+        .click();
+    await page.getByRole('button', { name: previewButton }).click();
+
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
+    await expect
+        .poll(() =>
+            page.evaluate(() => {
+                const viewport = window.visualViewport;
+                return (
+                    viewport && {
+                        scale: viewport.scale,
+                        width: Math.round(viewport.width),
+                    }
+                );
+            }),
+        )
+        .toEqual({ scale: 2, width: 320 });
+
+    const dialog = page.getByRole('dialog', { name: previewButton });
+    const calendar = dialog.getByRole('region', { name: 'Zimski vrt' });
+    const board = calendar.getByRole('group', {
+        name: 'Dani adventskog kalendara',
+    });
+    expect(await board.ariaSnapshot()).toContain('button "Dan 1, propušteno"');
+    expect(await board.ariaSnapshot()).toContain(
+        'button "Dan 13, još nije dostupno"',
+    );
+    const todayName = 'Dan 12 – danas, dostupno za otvaranje';
+    const today = board.getByRole('button', { name: todayName });
+    await expect(today).toHaveAccessibleDescription('12. prosinca');
+
+    const about = calendar.getByRole('link', { name: 'O kalendaru' });
+    await about.focus();
+    await page.keyboard.press('Enter');
+    const rules = calendar.getByRole('navigation', {
+        name: 'Dokumenti adventskog darivanja',
+    });
+    const rulesTree = await rules.ariaSnapshot();
+    expect(rulesTree).toContain('link "Pravila darivanja"');
+    expect(rulesTree).toContain('link "Obavijest o privatnosti"');
+    await expect(
+        rules.getByRole('link', { name: 'Pravila darivanja' }),
+    ).toHaveAttribute('href', /adventski-kalendar-2026$/);
+    await expect(
+        rules.getByRole('link', { name: 'Obavijest o privatnosti' }),
+    ).toHaveAttribute('href', /#privatnost$/);
+
+    await today.focus();
+    await page.keyboard.press('Enter');
+    const alert = calendar.getByRole('alert');
+    await expect(alert).toContainText('Nagrada je privremeno nedostupna.');
+    expect(await alert.ariaSnapshot()).toContain('alert:');
+    const retry = board.getByRole('button', {
+        name: `${todayName}, pokušaj ponovno`,
+    });
+    await expect(retry).toHaveAccessibleDescription('12. prosinca');
+    await retry.focus();
+    await page.keyboard.press('Enter');
+    const award = dialog.getByRole('status');
+    await expect(
+        award.getByRole('heading', { name: '120 suncokreta' }),
+    ).toBeVisible();
+    expect(await award.ariaSnapshot()).toContain(
+        'Ogledna nagrada za provjeru kalendara.',
+    );
+    await expect(dialog.locator('canvas')).toHaveCount(0);
+
+    await dialog.getByRole('button', { name: 'Natrag na kalendar' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(
+        board.getByRole('button', { name: 'Dan 12 – danas, otvoreno' }),
+    ).toBeFocused();
+    await cdp.detach();
+});

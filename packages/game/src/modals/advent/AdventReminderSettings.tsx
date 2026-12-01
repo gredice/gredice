@@ -5,10 +5,12 @@ import { Button } from '@gredice/ui/Button';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import {
+    type AdventReminderPreferences,
     AdventRequestError,
     type AdventScope,
 } from '../../hooks/adventCampaignRequests';
 import { usePushPermissionOnboarding } from '../../hooks/usePushPermissionOnboarding';
+import { useAdventDateSimulation } from '../../hud/AdventDateSimulationProvider';
 import { GameInput } from '../../shared-ui/game-pieces/GameInput';
 import { GameSettingsCard } from '../../shared-ui/game-pieces/GameSettingsCard';
 
@@ -16,10 +18,6 @@ type AdventReminderSettingsProps =
     | { mode: 'live'; scope: AdventScope }
     | { mode: 'simulation' };
 
-type ReminderRoute = ReturnType<
-    typeof clientAuthenticated
->['api']['advent-reminders'][':campaignId'];
-type Preferences = Parameters<ReminderRoute['$put']>[0]['json']['settings'];
 const reminderTimeZones = Array.from(
     new Set([
         'UTC',
@@ -27,13 +25,6 @@ const reminderTimeZones = Array.from(
         ...(Intl.supportedValuesOf?.('timeZone') ?? []),
     ]),
 );
-const previewPreferences = {
-    enabled: false,
-    channel: 'in_app',
-    minuteOfDay: 18 * 60,
-    timeZone: 'Europe/Zagreb',
-} satisfies Preferences;
-
 function reminderRoute() {
     return clientAuthenticated().api['advent-reminders'][':campaignId'];
 }
@@ -42,7 +33,7 @@ function formatReminderTime(minute: number) {
     return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
 }
 
-function channelLabel(channel: Preferences['channel']) {
+function channelLabel(channel: AdventReminderPreferences['channel']) {
     return channel === 'push' ? 'Obavijest preglednika' : 'Obavijest u vrtu';
 }
 
@@ -70,11 +61,13 @@ function ReminderForm({
     save,
     busy,
 }: {
-    settings: Preferences;
+    settings: AdventReminderPreferences;
     canEnable: boolean;
     pushAvailable: boolean;
     enablePush?: () => Promise<boolean>;
-    save: (settings: Preferences) => Promise<Preferences>;
+    save: (
+        settings: AdventReminderPreferences,
+    ) => Promise<AdventReminderPreferences>;
     busy: boolean;
 }) {
     const fieldId = useId();
@@ -256,7 +249,7 @@ function LiveReminderSettings({ scope }: { scope: AdventScope }) {
         retry: false,
     });
     const save = useMutation({
-        mutationFn: async (settings: Preferences) => {
+        mutationFn: async (settings: AdventReminderPreferences) => {
             const response = await reminderRoute().$put({
                 param,
                 json: { expectedAccountId: scope.accountId, settings },
@@ -301,43 +294,38 @@ function LiveReminderSettings({ scope }: { scope: AdventScope }) {
     );
 }
 
+function SimulatedReminderSettings() {
+    const simulation = useAdventDateSimulation();
+    if (!simulation.active) return null;
+
+    return (
+        <>
+            <p className="mb-2 text-sm">
+                Ogledne postavke. Obavijesti se ne šalju.
+            </p>
+            <ReminderForm
+                settings={simulation.reminderPreferences}
+                canEnable={simulation.calendar.campaign.status !== 'closed'}
+                pushAvailable
+                busy={false}
+                save={async (settings) => {
+                    simulation.saveReminderPreferences(settings);
+                    return settings;
+                }}
+            />
+        </>
+    );
+}
+
 export function AdventReminderSettings(props: AdventReminderSettingsProps) {
-    const [expanded, setExpanded] = useState(false);
-    const [preview, setPreview] = useState<Preferences>(previewPreferences);
-    const regionId = useId();
     return (
         <GameSettingsCard className="w-full space-y-3 p-3 text-left">
-            <Button
-                type="button"
-                className="min-h-11"
-                aria-expanded={expanded}
-                aria-controls={regionId}
-                onClick={() => setExpanded(!expanded)}
-            >
-                Postavke podsjetnika
-            </Button>
-            <div id={regionId} hidden={!expanded}>
-                {expanded &&
-                    (props.mode === 'live' ? (
-                        <LiveReminderSettings scope={props.scope} />
-                    ) : (
-                        <>
-                            <p className="mb-2 text-sm">
-                                Ogledne postavke. Obavijesti se ne šalju.
-                            </p>
-                            <ReminderForm
-                                settings={preview}
-                                canEnable
-                                pushAvailable
-                                busy={false}
-                                save={async (settings) => {
-                                    setPreview(settings);
-                                    return settings;
-                                }}
-                            />
-                        </>
-                    ))}
-            </div>
+            <h3 className="font-bold">Postavke podsjetnika</h3>
+            {props.mode === 'live' ? (
+                <LiveReminderSettings scope={props.scope} />
+            ) : (
+                <SimulatedReminderSettings />
+            )}
         </GameSettingsCard>
     );
 }

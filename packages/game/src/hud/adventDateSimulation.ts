@@ -15,6 +15,7 @@ const dayDuration = 24 * 60 * 60 * 1000;
 const dayCount = 24;
 const endsAt = startsAt + dayCount * dayDuration;
 const rulesUrl =
+    process.env.NEXT_PUBLIC_ADVENT_SIMULATION_RULES_URL ||
     'https://www.gredice.com/legalno/natjecaji/adventski-kalendar-2026';
 
 const inputFormatter = new Intl.DateTimeFormat('sv-SE', {

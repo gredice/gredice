@@ -102,6 +102,9 @@ Na Garden projektu `GREDICE_ADVENT_EPIC_PREVIEW=true` u Vercel Preview
 okruženju uključuje `enableAdventEpicTesting`. Ta zastavica zajedno uključuje
 Debug HUD, izoliranu simulaciju i Zimski vrt. Postavi je samo na grani za
 pretpregled. Produkcijski API i objava pravila koriste zasebne zastavice.
+Za provjeru pravila postavi `GREDICE_ADVENT_2026_RULES_PUBLISHED=1` samo na
+WWW Preview grani i upiši adresu te stranice u Gardenovu varijablu
+`GREDICE_ADVENT_EPIC_PREVIEW_RULES_URL` na istoj Preview grani.
 
 U simulaciji su pokloni i postavke podsjetnika ogledni i ostaju u memoriji.
 U stvarnoj kampanji propušteno polje istječe prema pravilima za 2026. Pregled

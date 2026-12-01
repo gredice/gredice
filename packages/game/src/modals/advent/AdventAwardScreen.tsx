@@ -17,8 +17,8 @@ import type {
 } from '../../hooks/adventCampaignRequests';
 import { useBlockData } from '../../hooks/useBlockData';
 import { usePlantSort } from '../../hooks/usePlantSorts';
+import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
 import { SantaCapIcon } from '../../icons/SantaCap';
-import { usePrefersReducedMotion } from '../../scene/IdleBreathingMotion';
 import {
     gameCandyClassName,
     gameChipClassName,

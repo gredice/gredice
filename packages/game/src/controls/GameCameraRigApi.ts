@@ -1,4 +1,4 @@
-import type { Camera, Vector3 } from 'three';
+import type { Camera, Vector3, Vector3Like } from 'three';
 import type { DragEdgeAutopanPointer } from './dragEdgeAutopan';
 
 export type GameCameraSnapshot = {
@@ -17,7 +17,7 @@ export type GameCameraFocusOptions = {
 };
 
 export type GameCameraRigApi = {
-    focus: (position: Vector3, options?: GameCameraFocusOptions) => void;
+    focus: (position: Vector3Like, options?: GameCameraFocusOptions) => void;
     getCamera: () => Camera | null;
     getDomElement: () => HTMLElement | null;
     getSnapshot: () => GameCameraSnapshot;

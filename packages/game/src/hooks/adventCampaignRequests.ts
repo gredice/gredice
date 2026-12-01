@@ -6,6 +6,19 @@ export type AdventScope = {
     userId: string;
 };
 
+type AdventReminderRoute = ReturnType<
+    typeof clientAuthenticated
+>['api']['advent-reminders'][':campaignId'];
+export type AdventReminderPreferences = Parameters<
+    AdventReminderRoute['$put']
+>[0]['json']['settings'];
+export const defaultAdventReminderPreferences = {
+    enabled: false,
+    channel: 'in_app',
+    minuteOfDay: 18 * 60,
+    timeZone: 'Europe/Zagreb',
+} satisfies AdventReminderPreferences;
+
 export class AdventRequestError extends Error {
     constructor(
         readonly status: number,

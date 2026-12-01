@@ -6,6 +6,7 @@ import {
     localAppHostnameUrl,
 } from '../../scripts/app-registry.ts';
 import { getBlockImageAssetVersion } from '../../scripts/block-image-version.ts';
+import { isAdventEpicPreviewEnabled } from './app/adventEpicPreview.ts';
 
 const app = getAppByName('garden');
 const apiApp = getAppByName('api');
@@ -32,6 +33,12 @@ const gameProfileSourceDirty =
 const gameProfileComparisonContractVersion =
     process.env.NEXT_PUBLIC_GAME_PROFILE_COMPARISON_CONTRACT_VERSION?.trim() ||
     '1';
+const adventSimulationRulesUrl = isAdventEpicPreviewEnabled(
+    process.env.VERCEL_ENV,
+    process.env.GREDICE_ADVENT_EPIC_PREVIEW,
+)
+    ? process.env.GREDICE_ADVENT_EPIC_PREVIEW_RULES_URL?.trim()
+    : undefined;
 
 const assetCacheHeaders = [
     {
@@ -51,6 +58,7 @@ const nextConfig: NextConfig = {
     cacheComponents: true,
     partialPrefetching: true,
     env: {
+        NEXT_PUBLIC_ADVENT_SIMULATION_RULES_URL: adventSimulationRulesUrl ?? '',
         NEXT_PUBLIC_BLOCK_IMAGE_VERSION: blockImageAssetVersion,
         NEXT_PUBLIC_GAME_PROFILE_COMPARISON_CONTRACT_VERSION:
             gameProfileComparisonContractVersion,

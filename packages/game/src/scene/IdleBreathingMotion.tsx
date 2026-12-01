@@ -7,9 +7,9 @@ import {
     useLayoutEffect,
     useMemo,
     useRef,
-    useSyncExternalStore,
 } from 'react';
 import { type BufferGeometry, type Group, Material, Vector3 } from 'three';
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 import { useRainWetOverlayVisible } from '../rain/RainWetOverlay';
 import { useGameState } from '../useGameState';
 import {
@@ -33,7 +33,8 @@ import {
     useSceneTimeUniform,
 } from './SceneTime';
 
-const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
+export { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
+
 /**
  * A breathing entity looks for meshes and materials that changed (a model
  * that finished loading, a swapped material) every this many rendered
@@ -41,30 +42,6 @@ const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
  * pose.
  */
 const idleBreathingRebindFrames = 30;
-
-function subscribeReducedMotion(listener: () => void) {
-    if (typeof window === 'undefined' || !window.matchMedia) return () => {};
-    const media = window.matchMedia(reducedMotionQuery);
-    media.addEventListener('change', listener);
-    return () => media.removeEventListener('change', listener);
-}
-
-function readReducedMotion() {
-    return (
-        typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia(reducedMotionQuery).matches
-    );
-}
-
-/** Follows the system setting, including changes while the garden is open. */
-export function usePrefersReducedMotion() {
-    return useSyncExternalStore(
-        subscribeReducedMotion,
-        readReducedMotion,
-        () => false,
-    );
-}
 
 function useIdleBreathingAmplitude(role: IdleBreathingRole, enabled: boolean) {
     const fixedTime = useSceneFixedTimeSeconds();

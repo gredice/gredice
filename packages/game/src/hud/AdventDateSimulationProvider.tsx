@@ -9,7 +9,9 @@ import {
 import { useGameFlags } from '../GameFlagsContext';
 import {
     type AdventReceipt,
+    type AdventReminderPreferences,
     AdventRequestError,
+    defaultAdventReminderPreferences,
 } from '../hooks/adventCampaignRequests';
 import { useGameState, useGameStateStore } from '../useGameState';
 import {
@@ -29,6 +31,10 @@ type AdventDateSimulation =
           setScenario: (scenario: AdventSimulationScenario) => void;
           retryCalendar: () => void;
           openingDay: number | null;
+          reminderPreferences: AdventReminderPreferences;
+          saveReminderPreferences: (
+              preferences: AdventReminderPreferences,
+          ) => void;
           openDay: (day: number) => Promise<AdventReceipt | null>;
       }
     | { active: false; calendar: null };
@@ -37,6 +43,7 @@ type SimulationSession = {
     receipts: AdventReceipt[];
     scenario: AdventSimulationScenario;
     openingDay: number | null;
+    reminderPreferences: AdventReminderPreferences;
 };
 
 const inactiveSimulation: AdventDateSimulation = {
@@ -58,7 +65,12 @@ export function AdventDateSimulationProvider({ children }: PropsWithChildren) {
 
     // Keep progress while scrubbing the clock. Leaving simulation starts a new session.
     if (date && !session)
-        setSession({ receipts: [], scenario: 'calendar', openingDay: null });
+        setSession({
+            receipts: [],
+            scenario: 'calendar',
+            openingDay: null,
+            reminderPreferences: defaultAdventReminderPreferences,
+        });
     if (!date && session) setSession(null);
 
     let simulation: AdventDateSimulation = inactiveSimulation;
@@ -78,6 +90,16 @@ export function AdventDateSimulationProvider({ children }: PropsWithChildren) {
             calendarState,
             scenario,
             openingDay,
+            reminderPreferences: session.reminderPreferences,
+            saveReminderPreferences(preferences) {
+                setSession(
+                    (current) =>
+                        current && {
+                            ...current,
+                            reminderPreferences: preferences,
+                        },
+                );
+            },
             setScenario(nextScenario) {
                 setSession(
                     (current) =>

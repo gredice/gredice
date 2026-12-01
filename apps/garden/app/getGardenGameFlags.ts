@@ -1,4 +1,5 @@
 import type { GameFeatureFlags } from '@gredice/game';
+import { isAdventEpicPreviewEnabled } from './adventEpicPreview';
 import {
     enableAdventCalendarDateSimulationFlag,
     enableAdventCalendarRedesignFlag,
@@ -9,6 +10,10 @@ import {
 } from './flags';
 
 export async function getGardenGameFlags(): Promise<GameFeatureFlags> {
+    const adventEpicPreview = isAdventEpicPreviewEnabled(
+        process.env.VERCEL_ENV,
+        process.env.GREDICE_ADVENT_EPIC_PREVIEW,
+    );
     const [
         enableDebugHud,
         enableGardenAvatar,
@@ -22,7 +27,7 @@ export async function getGardenGameFlags(): Promise<GameFeatureFlags> {
         enableSuncokretDebugFlag(),
         enableAdventCalendarRedesignFlag(),
         enableAdventCalendarDateSimulationFlag(),
-        enableAdventEpicTestingFlag(),
+        adventEpicPreview && enableAdventEpicTestingFlag(),
     ]);
 
     return {

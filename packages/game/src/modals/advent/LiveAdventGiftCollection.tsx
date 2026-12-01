@@ -1,10 +1,9 @@
 'use client';
 
-import { Vector3 } from 'three';
 import type { AdventReceipt } from '../../hooks/adventCampaignRequests';
 import { useAdventCalendar2025 } from '../../hooks/useAdventCalendar';
 import { useCurrentGarden } from '../../hooks/useCurrentGarden';
-import { usePrefersReducedMotion } from '../../scene/IdleBreathingMotion';
+import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
 import { useGameState } from '../../useGameState';
 import { getAdventDecorationProgress } from '../../utils/adventGiftHistory';
 import { AdventGiftCollection } from './AdventGiftCollection';
@@ -43,12 +42,12 @@ export function LiveAdventGiftCollection({
             onShowTree={
                 treeStack && onClose
                     ? () => {
-                          const { x, y, z } = treeStack.position;
                           if (camera) {
-                              camera.focus(new Vector3(x, y, z), {
+                              camera.focus(treeStack.position, {
                                   immediate: reducedMotion,
                               });
                           } else {
+                              const { x, z } = treeStack.position;
                               const cells =
                                   document.querySelectorAll<HTMLElement>(
                                       '[data-garden-grid-position="true"]',
