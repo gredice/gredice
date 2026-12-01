@@ -1,20 +1,24 @@
+import {
+    type MacOSDynamicWallpaperSize,
+    macOSDynamicWallpaperSizes,
+} from '@gredice/js/macOSDynamicWallpaperSizes';
+
 export type WallpaperBranding = 'clean' | 'gredice';
 export type WallpaperPhase = 'morning' | 'day' | 'evening' | 'night';
-export type WallpaperSizeKey =
-    | 'fullHd'
-    | 'mobile'
-    | 'tablet'
-    | 'uhd'
-    | 'ultrawide';
+export type WallpaperSizeKey = MacOSDynamicWallpaperSize | 'mobile' | 'tablet';
 export type WallpaperTemplate = 'minimal' | 'standard';
 export type WallpaperTheme = 'water' | 'grass' | 'sand' | 'dirt';
 
 export const wallpaperSizes = {
+    fiveK: {
+        ...macOSDynamicWallpaperSizes.fiveK,
+        label: '5K Retina · 5120 × 2880',
+        shortLabel: '5K',
+    },
     fullHd: {
-        height: 1080,
+        ...macOSDynamicWallpaperSizes.fullHd,
         label: '1080p · 1920 × 1080',
         shortLabel: '1080p',
-        width: 1920,
     },
     mobile: {
         height: 2796,
@@ -29,16 +33,14 @@ export const wallpaperSizes = {
         width: 2048,
     },
     uhd: {
-        height: 2160,
+        ...macOSDynamicWallpaperSizes.uhd,
         label: '4K · 3840 × 2160',
         shortLabel: '4K',
-        width: 3840,
     },
     ultrawide: {
-        height: 1440,
+        ...macOSDynamicWallpaperSizes.ultrawide,
         label: 'Ultrawide · 3440 × 1440',
         shortLabel: 'Ultrawide',
-        width: 3440,
     },
 } satisfies Record<
     WallpaperSizeKey,
@@ -46,7 +48,7 @@ export const wallpaperSizes = {
 >;
 
 export const wallpaperCaptureRenderScale = 1.5;
-const wallpaperCaptureMaxDimension = 4096;
+const wallpaperSupersamplingMaxDimension = 4096;
 
 export function getWallpaperCaptureSize({
     height,
@@ -55,10 +57,13 @@ export function getWallpaperCaptureSize({
     height: number;
     width: number;
 }) {
-    const scale = Math.min(
-        wallpaperCaptureRenderScale,
-        wallpaperCaptureMaxDimension / height,
-        wallpaperCaptureMaxDimension / width,
+    // Cap the extra supersampling. Large exports still render at native size.
+    const scale = Math.max(
+        1,
+        Math.min(
+            wallpaperCaptureRenderScale,
+            wallpaperSupersamplingMaxDimension / Math.max(height, width),
+        ),
     );
     return {
         height: Math.round(height * scale),
@@ -391,6 +396,7 @@ export async function composeWallpaper({
     if (!context) {
         throw new Error('Tvoj preglednik ne podržava izradu pozadine.');
     }
+    context.imageSmoothingQuality = 'high';
 
     const palette = resolveWallpaperPalette(theme, phase);
     const sceneImage = await loadBlobImage(scene);

@@ -33,8 +33,10 @@ async function commandError(result: {
 }
 
 export async function encodeMacOSDynamicWallpaper({
+    dimensions,
     frames,
 }: {
+    dimensions: { height: number; width: number };
     frames: ReadonlyMap<MacOSDynamicWallpaperPhase, Uint8Array>;
 }) {
     const source = sandboxSource();
@@ -83,7 +85,7 @@ export async function encodeMacOSDynamicWallpaper({
         );
 
         const encode = await sandbox.runCommand({
-            args: ['--no-alpha', '-q', '90', '-o', outputPath, ...inputPaths],
+            args: ['--no-alpha', '-q', '96', '-o', outputPath, ...inputPaths],
             cmd: 'heif-enc',
         });
         if (encode.exitCode !== 0) {
@@ -98,10 +100,10 @@ export async function encodeMacOSDynamicWallpaper({
         });
         if (
             info.exitCode !== 0 ||
-            !hasMacOSDynamicWallpaperFrames(await info.stdout())
+            !hasMacOSDynamicWallpaperFrames(await info.stdout(), dimensions)
         ) {
             throw new MacOSDynamicWallpaperEncodingError(
-                'HEIC validation did not find all wallpaper frames with XMP on the primary image.',
+                'HEIC validation did not find all wallpaper frames at the requested dimensions with XMP on the primary image.',
             );
         }
 

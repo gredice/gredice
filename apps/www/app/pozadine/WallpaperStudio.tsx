@@ -64,6 +64,7 @@ const wallpaperPhases = [
     'night',
 ] satisfies WallpaperPhase[];
 const wallpaperSizeKeys = [
+    'fiveK',
     'uhd',
     'fullHd',
     'ultrawide',
@@ -150,7 +151,7 @@ export function WallpaperStudio() {
         null,
     );
     const [phase, setPhase] = useState<WallpaperPhase>('day');
-    const [sizeKey, setSizeKey] = useState<WallpaperSizeKey>('ultrawide');
+    const [sizeKey, setSizeKey] = useState<WallpaperSizeKey>('fiveK');
     const [branding, setBranding] = useState<WallpaperBranding>('gredice');
     const [activity, setActivity] = useState<WallpaperActivity>('idle');
     const [error, setError] = useState<string | null>(null);

@@ -11,6 +11,12 @@ import {
 
 describe('wallpaper sizes', () => {
     it('keeps the required native launch dimensions', () => {
+        assert.deepEqual(wallpaperSizes.fiveK, {
+            height: 2880,
+            label: '5K Retina · 5120 × 2880',
+            shortLabel: '5K',
+            width: 5120,
+        });
         assert.deepEqual(wallpaperSizes.fullHd, {
             height: 1080,
             label: '1080p · 1920 × 1080',
@@ -44,6 +50,10 @@ describe('wallpaper sizes', () => {
     });
 
     it('creates preview dimensions with the selected aspect ratio', () => {
+        assert.deepEqual(getWallpaperPreviewSize('fiveK'), {
+            height: 675,
+            width: 1200,
+        });
         assert.deepEqual(getWallpaperPreviewSize('fullHd'), {
             height: 675,
             width: 1200,
@@ -95,6 +105,13 @@ describe('wallpaper sizes', () => {
                 width: 1890,
             },
         );
+    });
+
+    it('captures 5K at native resolution even above the supersampling cap', () => {
+        assert.deepEqual(getWallpaperCaptureSize(wallpaperSizes.fiveK), {
+            height: 2880,
+            width: 5120,
+        });
     });
 });
 

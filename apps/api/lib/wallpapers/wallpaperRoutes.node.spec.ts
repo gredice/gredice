@@ -48,13 +48,13 @@ function pngHeader(width = 3440, height = 1440) {
     return bytes;
 }
 
-function wallpaperRequest() {
+function wallpaperRequest(size = 'ultrawide') {
     return {
         branding: 'gredice',
         conversionId,
         encryptionKey,
         gardenId: 42,
-        size: 'ultrawide',
+        size,
         template: 'standard',
     };
 }
@@ -67,9 +67,9 @@ function encryptedPng(pathname: string, width = 3440, height = 1440) {
     });
 }
 
-function requestInit(method: 'DELETE' | 'POST' = 'POST') {
+function requestInit(method: 'DELETE' | 'POST' = 'POST', size?: string) {
     return {
-        body: JSON.stringify(wallpaperRequest()),
+        body: JSON.stringify(wallpaperRequest(size)),
         headers: { 'Content-Type': 'application/json' },
         method,
     };
@@ -207,6 +207,33 @@ test('macOS wallpaper route returns an encrypted HEIC download and deletes input
     assert.deepEqual(deleted, [
         [...macOSDynamicWallpaperFramePathnames(wallpaperRequest()).values()],
     ]);
+});
+
+test('macOS wallpaper route accepts all four native 5K frames', async () => {
+    const app = createWallpaperRoutes(
+        deps({
+            encodeMacOSDynamicWallpaper: async ({ dimensions, frames }) => {
+                assert.deepEqual(dimensions, { height: 2880, width: 5120 });
+                assert.equal(frames.size, 4);
+                return new TextEncoder().encode('heic');
+            },
+            readBlob: async (pathname) => {
+                const bytes = encryptedPng(pathname, 5120, 2880);
+                return {
+                    bytes,
+                    contentType: 'application/octet-stream',
+                    size: bytes.byteLength,
+                };
+            },
+        }),
+    );
+
+    const response = await app.request(
+        '/macos-dynamic',
+        requestInit('POST', 'fiveK'),
+    );
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /fiveK-potpis-mac-dinamicka\.heic/);
 });
 
 test('macOS wallpaper route rejects missing frames and wrong dimensions', async () => {

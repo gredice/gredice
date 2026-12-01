@@ -1,3 +1,7 @@
+import {
+    macOSDynamicWallpaperSizeKeys,
+    macOSDynamicWallpaperSizes,
+} from '@gredice/js/macOSDynamicWallpaperSizes';
 import { getGarden } from '@gredice/storage';
 import type { HandleUploadBody } from '@vercel/blob/client';
 import { Hono, type MiddlewareHandler } from 'hono';
@@ -11,7 +15,6 @@ import {
 import {
     type MacOSDynamicWallpaperPhase,
     macOSDynamicWallpaperPhases,
-    macOSDynamicWallpaperSizes,
     readPngDimensions,
 } from '../../../lib/wallpapers/macOSDynamicWallpaper';
 import {
@@ -44,7 +47,7 @@ const wallpaperRequestSchema = z
         conversionId: z.uuid(),
         encryptionKey: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
         gardenId: z.number().int().positive(),
-        size: z.enum(['fullHd', 'uhd', 'ultrawide']),
+        size: z.enum(macOSDynamicWallpaperSizeKeys),
         template: z.literal('standard'),
     })
     .strict();
@@ -63,6 +66,7 @@ export type WallpaperRouteDeps = {
     }): Promise<unknown>;
     deleteBlobs(pathnames: ReadonlyArray<string>): Promise<void>;
     encodeMacOSDynamicWallpaper(input: {
+        dimensions: { height: number; width: number };
         frames: ReadonlyMap<MacOSDynamicWallpaperPhase, Uint8Array>;
     }): Promise<Uint8Array>;
     getGarden(gardenId: number): Promise<{ accountId: string } | null>;
@@ -214,7 +218,7 @@ export function createWallpaperRoutes(deps: WallpaperRouteDeps = defaultDeps) {
             '/macos-dynamic',
             describeRoute({
                 description:
-                    'Convert four authenticated, client-encrypted garden wallpaper frames into a native macOS dynamic HEIC download. Temporary encrypted blobs are deleted after conversion or download and by a scheduled expiry cleanup.',
+                    'Convert four authenticated, client-encrypted garden wallpaper frames into a native macOS dynamic HEIC download at the selected resolution, up to 5K (5120 × 2880). Temporary encrypted blobs are deleted after conversion or download and by a scheduled expiry cleanup.',
                 security: authSecurity,
             }),
             deps.authValidator(['user', 'admin']),
@@ -350,6 +354,7 @@ export function createWallpaperRoutes(deps: WallpaperRouteDeps = defaultDeps) {
                     }
 
                     const heic = await deps.encodeMacOSDynamicWallpaper({
+                        dimensions,
                         frames,
                     });
                     const fileName = responseFileName(request.data);
