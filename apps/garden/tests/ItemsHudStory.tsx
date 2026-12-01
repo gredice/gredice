@@ -1296,11 +1296,13 @@ export function ItemsHudTapPlacementStory({
     moveTarget,
     occupiedCells,
     raceControls = false,
+    showHud = true,
 }: {
     accountSunflowers?: number;
     moveTarget?: { x: number; z: number };
     occupiedCells?: Array<{ x: number; z: number }>;
     raceControls?: boolean;
+    showHud?: boolean;
 }) {
     return (
         <ItemsHudTestProviders
@@ -1322,7 +1324,7 @@ export function ItemsHudTapPlacementStory({
                     className={gameHudBottomBarClassName}
                 >
                     <BottomControlsTestFrame />
-                    <ItemsHudTestFrame />
+                    {showHud ? <ItemsHudTestFrame /> : null}
                 </div>
             </div>
         </ItemsHudTestProviders>

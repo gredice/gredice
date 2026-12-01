@@ -1,5 +1,6 @@
 'use client';
 
+import { createEntityAppearanceVariantForPlacement } from '@gredice/js/entityAppearanceVariants';
 import { BlockImage } from '@gredice/ui/BlockImage';
 import { SunflowerText } from '@gredice/ui/SunflowerVisuals';
 import { cx } from '@gredice/ui/utils';
@@ -8,6 +9,7 @@ import {
     useCallback,
     useEffect,
     useLayoutEffect,
+    useMemo,
     useRef,
     useState,
 } from 'react';
@@ -16,10 +18,11 @@ import { canRotatePlacedBlock } from '../controls/blockRotation';
 import { usePendingHudPlacementPreview } from '../controls/usePendingHudPlacementPreview';
 import {
     BlockPlacementRejectedError,
+    BlockPlacementUnconfirmedError,
     type BlockPlaceVariables,
     useBlockPlace,
 } from '../hooks/useBlockPlace';
-import { useBlockRotate } from '../hooks/useBlockRotate';
+import { useCurrentAccount } from '../hooks/useCurrentAccount';
 import {
     type GardenBlockMutationTarget,
     useCurrentGardenQuery,
@@ -40,25 +43,16 @@ import {
 } from './hudEntityPlacementState';
 import {
     getPendingHudPlacementSavedRotation,
+    getPendingHudPurchaseScope,
     hasCompetingHudPlacement,
+    type PendingHudPurchaseCommand,
+    usePendingHudPlacement,
     usePendingHudPlacementStore,
 } from './pendingHudPlacement';
 import { pendingHudPlacementCopy } from './pendingHudPlacementCopy';
 
 const cardEntranceClassName =
     'animate-in fade-in-0 duration-200 ease-out motion-safe:slide-in-from-bottom-3';
-
-type PlacementConfirmation = {
-    id: number;
-    purchase: BlockPlaceVariables & { target: GardenBlockMutationTarget };
-    rotation: number;
-};
-
-type PlacementNotice = {
-    key: string;
-    message: string;
-    retry?: () => Promise<void>;
-};
 
 /**
  * The bars of tap-then-confirm placement on phones ("Dodirni pa potvrdi"),
@@ -68,13 +62,8 @@ type PlacementNotice = {
  *   where it stands;
  * - a confirm card: Odustani, turn left, turn right and "Postavi · <price>".
  *
- * "Postavi" buys and places the item with the one purchase request a drag
- * sends, then saves the chosen turn with the rotate call (the purchase does
- * not take a rotation). It is disabled where the garden shows the spot as
- * blocked. Odustani and Escape drop the item without buying anything.
- *
- * Keep it mounted with the tray so it can report the result after the
- * confirmation bar closes.
+ * "Postavi" buys and places the item at the chosen rotation. An uncertain
+ * purchase stays recoverable after the preview or tray goes away.
  */
 export function PendingPlacementHud() {
     const pendingStore = usePendingHudPlacementStore();
@@ -91,11 +80,29 @@ export function PendingPlacementHud() {
     } = useCurrentGardenQuery();
     const view = useGameState((state) => state.view);
     const { mutateAsync: placeBlock } = useBlockPlace();
-    const { mutateAsync: rotateBlock } = useBlockRotate();
-    const [rejectedPlacementId, setRejectedPlacementId] = useState<number>();
-    const [notices, setNotices] = useState<PlacementNotice[]>([]);
-    const active = placement !== null;
+    const { data: account } = useCurrentAccount();
+    const accountId = account?.id;
     const gardenId = garden?.id;
+    const scope = useMemo(
+        () =>
+            getPendingHudPurchaseScope(
+                gardenId,
+                accountId,
+                localSandboxStorageKey,
+            ),
+        [gardenId, accountId, localSandboxStorageKey],
+    );
+    const pendingPurchase = usePendingHudPlacement((state) =>
+        scope ? state.purchases[scope.key] : undefined,
+    );
+    useEffect(() => {
+        if (scope) {
+            pendingStore.getState().restorePurchase(scope);
+        }
+    }, [pendingStore, scope]);
+    const [rejectedPlacementId, setRejectedPlacementId] = useState<number>();
+    const [showDetachedRejection, setShowDetachedRejection] = useState(false);
+    const active = placement !== null;
     const gardenIdRef = useRef(gardenId);
 
     const cancel = useCallback(
@@ -145,90 +152,120 @@ export function PendingPlacementHud() {
     }, [cancel, gardenId]);
     useEffect(() => cancel, [cancel]);
 
-    function showNotice(notice: PlacementNotice) {
-        setNotices((current) => [
-            ...current.filter((item) => item.key !== notice.key),
-            notice,
-        ]);
-    }
-
-    function dismissNotice(key: string) {
-        setNotices((current) => current.filter((notice) => notice.key !== key));
-    }
-
-    async function purchasePlacement(confirmation: PlacementConfirmation) {
-        const { id, purchase, rotation } = confirmation;
-        const purchaseKey = `purchase:${id.toString()}`;
-        let placed: Awaited<ReturnType<typeof placeBlock>>;
+    async function purchasePlacement(
+        purchaseScope: NonNullable<typeof scope>,
+        command: PendingHudPurchaseCommand,
+        target: GardenBlockMutationTarget,
+        previewId?: number,
+    ) {
+        const replay = previewId === undefined;
+        const pending = pendingStore.getState();
+        const current = pending.restorePurchase(purchaseScope);
+        if (
+            replay
+                ? current?.command.operationId !== command.operationId ||
+                  current.status === 'sending'
+                : Boolean(current)
+        ) {
+            return;
+        }
+        pending.savePurchase(purchaseScope, { command, status: 'sending' });
+        const variables: BlockPlaceVariables = {
+            ...command,
+            target,
+            replay,
+        };
         try {
-            placed = await placeBlock(purchase);
+            await placeBlock(variables);
         } catch (error) {
-            const pending = pendingStore.getState();
-            const stillSelected = pending.placement?.id === id;
-            if (
-                error instanceof BlockPlacementRejectedError ||
-                !purchase.purchaseSent
-            ) {
+            const latest = pendingStore.getState();
+            const stillSelected =
+                previewId !== undefined && latest.placement?.id === previewId;
+            if (error instanceof BlockPlacementRejectedError) {
+                latest.savePurchase(purchaseScope, undefined);
                 if (stillSelected) {
-                    setRejectedPlacementId(id);
-                    pending.setConfirming(false);
+                    setRejectedPlacementId(previewId);
+                    latest.setConfirming(false);
                 } else {
-                    showNotice({
-                        key: purchaseKey,
-                        message: pendingHudPlacementCopy.purchaseFailed,
-                    });
+                    setShowDetachedRejection(true);
                 }
                 return;
             }
 
-            if (stillSelected) {
-                pending.take();
-            }
-            showNotice({
-                key: purchaseKey,
-                message: pendingHudPlacementCopy.purchaseUnconfirmed,
-                retry: () => purchasePlacement(confirmation),
+            latest.savePurchase(purchaseScope, {
+                command,
+                status:
+                    error instanceof BlockPlacementUnconfirmedError &&
+                    error.status === 401
+                        ? 'sign-in'
+                        : 'unconfirmed',
             });
+            if (stillSelected) {
+                latest.take();
+            }
             return;
         }
 
-        dismissNotice(purchaseKey);
-        const pending = pendingStore.getState();
-        if (pending.placement?.id === id) {
-            pending.take();
-        }
-        if (rotation !== 0) {
-            const rotate = () =>
-                rotateBlock({
-                    blockId: placed.id,
-                    rotation,
-                    target: purchase.target,
-                });
-            try {
-                await rotate();
-            } catch {
-                const key = `rotation:${id.toString()}`;
-                showNotice({
-                    key,
-                    message: pendingHudPlacementCopy.rotationFailed,
-                    retry: async () => {
-                        await rotate();
-                        dismissNotice(key);
-                    },
-                });
-            }
+        pendingStore.getState().savePurchase(purchaseScope, undefined);
+        if (
+            previewId !== undefined &&
+            pendingStore.getState().placement?.id === previewId
+        ) {
+            pendingStore.getState().take();
         }
     }
 
-    const noticeStack = notices.length > 0 && (
+    const target = garden && { garden, gardenQueryKey, localSandboxStorageKey };
+    const recoveryVisible = pendingPurchase && !placement?.confirming;
+    const noticeStack = (recoveryVisible || showDetachedRejection) && (
         <div className="pointer-events-auto absolute bottom-full left-1/2 z-50 mb-2 flex w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 flex-col gap-2">
-            {notices.map((notice) => (
-                <PlacementResultNotice
-                    key={notice.key}
-                    notice={notice}
-                    onDismiss={() => dismissNotice(notice.key)}
-                />
-            ))}
+            {recoveryVisible && scope && target && (
+                <GameNotice
+                    action={
+                        <GameCandyButton
+                            disabled={pendingPurchase.status === 'sending'}
+                            onClick={() =>
+                                void purchasePlacement(
+                                    scope,
+                                    pendingPurchase.command,
+                                    target,
+                                )
+                            }
+                            tone="water"
+                        >
+                            {pendingHudPlacementCopy.retry}
+                        </GameCandyButton>
+                    }
+                    role={
+                        pendingPurchase.status === 'sending'
+                            ? 'status'
+                            : 'alert'
+                    }
+                    tone="ripe"
+                >
+                    {pendingPurchase.status === 'sending'
+                        ? pendingHudPlacementCopy.confirming
+                        : pendingPurchase.status === 'sign-in'
+                          ? pendingHudPlacementCopy.purchaseSignIn
+                          : pendingHudPlacementCopy.purchaseUnconfirmed}
+                </GameNotice>
+            )}
+            {showDetachedRejection && (
+                <GameNotice
+                    action={
+                        <GameCandyButton
+                            onClick={() => setShowDetachedRejection(false)}
+                            tone="cream"
+                        >
+                            {pendingHudPlacementCopy.dismiss}
+                        </GameCandyButton>
+                    }
+                    role="alert"
+                    tone="ripe"
+                >
+                    {pendingHudPlacementCopy.purchaseFailed}
+                </GameNotice>
+            )}
         </div>
     );
 
@@ -253,10 +290,12 @@ export function PendingPlacementHud() {
         Boolean(garden?.isSandbox),
     );
 
+    const canSubmit = canConfirm && Boolean(scope) && !pendingPurchase;
     const confirm = () => {
         if (
-            !canConfirm ||
-            !garden ||
+            !canSubmit ||
+            !scope ||
+            !target ||
             hasCompetingHudPlacement(gameStore.getState())
         ) {
             return;
@@ -264,26 +303,40 @@ export function PendingPlacementHud() {
 
         const pending = pendingStore.getState();
         const current = pending.placement;
-        if (!current || current.id !== placement.id || current.confirming) {
+        if (
+            !current ||
+            current.id !== placement.id ||
+            current.confirming ||
+            pending.restorePurchase(scope)
+        ) {
             return;
         }
 
-        const target = { garden, gardenQueryKey, localSandboxStorageKey };
-        const rotation = rotatable
-            ? getPendingHudPlacementSavedRotation(current.rotation)
-            : 0;
+        const position = { x: current.cell.x, y: current.cell.z };
+        const targetStack = target.garden.stacks.find(
+            (stack) =>
+                stack.position.x === position.x &&
+                stack.position.z === position.y,
+        );
+        const command = {
+            blockName: current.blockName,
+            expectedExistingBlocks:
+                targetStack?.blocks.map((block) => block.id) ?? [],
+            operationId: globalThis.crypto.randomUUID(),
+            position,
+            rotation: rotatable
+                ? getPendingHudPlacementSavedRotation(current.rotation)
+                : undefined,
+            variant:
+                current.variant ??
+                createEntityAppearanceVariantForPlacement(
+                    current.blockName,
+                    Math.random,
+                ),
+        };
         setRejectedPlacementId(undefined);
         pending.setConfirming(true);
-        void purchasePlacement({
-            id: current.id,
-            purchase: {
-                blockName: current.blockName,
-                position: { x: current.cell.x, y: current.cell.z },
-                target,
-                variant: current.variant,
-            },
-            rotation,
-        });
+        void purchasePlacement(scope, command, target, current.id);
     };
 
     return (
@@ -375,7 +428,7 @@ export function PendingPlacementHud() {
                         data-pending-placement-rotation={getPendingHudPlacementSavedRotation(
                             placement.rotation,
                         )}
-                        disabled={!canConfirm}
+                        disabled={!canSubmit}
                         endDecorator={
                             <span
                                 className={cx(
@@ -395,55 +448,5 @@ export function PendingPlacementHud() {
                 </fieldset>
             </div>
         </>
-    );
-}
-
-function PlacementResultNotice({
-    notice,
-    onDismiss,
-}: {
-    notice: PlacementNotice;
-    onDismiss: () => void;
-}) {
-    const [pending, setPending] = useState(false);
-
-    async function tryAgain() {
-        setPending(true);
-        try {
-            await notice.retry?.();
-        } catch {
-            // Keep the failure visible so the player can retry again.
-        } finally {
-            setPending(false);
-        }
-    }
-
-    return (
-        <GameNotice
-            action={
-                <div className="flex flex-wrap gap-1">
-                    {notice.retry && (
-                        <GameCandyButton
-                            disabled={pending}
-                            onClick={tryAgain}
-                            tone="water"
-                        >
-                            {pendingHudPlacementCopy.retry}
-                        </GameCandyButton>
-                    )}
-                    <GameCandyButton
-                        disabled={pending}
-                        onClick={onDismiss}
-                        tone="cream"
-                    >
-                        {pendingHudPlacementCopy.dismiss}
-                    </GameCandyButton>
-                </div>
-            }
-            role="alert"
-            tone="ripe"
-        >
-            {notice.message}
-        </GameNotice>
     );
 }

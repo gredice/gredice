@@ -54,7 +54,8 @@ export type BlockPlaceVariables = {
     localBlockId?: string;
     operationId?: string;
     position?: BlockPlacePosition;
-    purchaseSent?: boolean;
+    replay?: boolean;
+    rotation?: number;
     target?: GardenBlockMutationTarget;
     variant?: number;
 };
@@ -66,20 +67,67 @@ type BlockPlacePosition = {
     y: number;
 };
 
-async function getBlockPlacementError(response: Response) {
-    const responseText = await response.text();
-    if (!responseText) {
-        return 'Failed to place block';
-    }
+const definitivePurchaseRejectionCodes = new Set([
+    'APPEARANCE_VARIANT_INVALID',
+    'APPEARANCE_VARIANT_REQUIRED',
+    'BLOCK_NOT_FOUND',
+    'BLOCK_NOT_FOR_SALE',
+    'BLOCK_NOT_PURCHASABLE_NOW',
+    'BLOCK_PLACEMENT_INVALID',
+    'INSUFFICIENT_SUNFLOWERS',
+]);
 
-    try {
-        const parsedResponse = JSON.parse(responseText) as {
-            error?: string;
-        };
-        return parsedResponse.error ?? responseText;
-    } catch {
-        return responseText;
+export class BlockPlacementUnconfirmedError extends Error {
+    constructor(
+        message: string,
+        readonly status: number,
+    ) {
+        super(message);
     }
+}
+
+async function getBlockPlacementError(response: Response, replay: boolean) {
+    const responseText = await response.text();
+    let body: unknown;
+    try {
+        body = JSON.parse(responseText);
+    } catch {
+        // Gateways and interrupted requests can return a non-JSON response.
+    }
+    const message =
+        body &&
+        typeof body === 'object' &&
+        'error' in body &&
+        typeof body.error === 'string'
+            ? body.error
+            : responseText || 'Failed to place block';
+    const code =
+        body && typeof body === 'object' && 'code' in body
+            ? body.code
+            : undefined;
+    // The account-deletion fence also returns GARDEN_STATE_CHANGED. Only
+    // the stack conflict runs after the transaction checks for a receipt.
+    const rejectedStack =
+        code === 'GARDEN_STATE_CHANGED' &&
+        message ===
+            'Invalid block placement: stack changed while placing block';
+    const rejectedInput =
+        !replay &&
+        response.status === 400 &&
+        body &&
+        typeof body === 'object' &&
+        'success' in body &&
+        body.success === false;
+    const definitiveRejection =
+        (response.status === 400 || response.status === 409) &&
+        ((typeof code === 'string' &&
+            definitivePurchaseRejectionCodes.has(code)) ||
+            rejectedStack ||
+            rejectedInput);
+
+    return definitiveRejection
+        ? new BlockPlacementRejectedError(message)
+        : new BlockPlacementUnconfirmedError(message, response.status);
 }
 
 function createOptimisticBlockId(blockName: string) {
@@ -123,6 +171,44 @@ export function updateCurrentAccountSunflowers(
     };
 }
 
+const pendingPlacementRefreshes = new WeakMap<
+    QueryClient,
+    Map<string, QueryKey>
+>();
+
+export function queueBlockPlacementRefresh(
+    client: QueryClient,
+    gardenQueryKey: QueryKey,
+) {
+    let gardens = pendingPlacementRefreshes.get(client);
+    if (!gardens) {
+        const batch = new Map<string, QueryKey>();
+        gardens = batch;
+        pendingPlacementRefreshes.set(client, batch);
+        const unsubscribe = client.getMutationCache().subscribe((event) => {
+            if (
+                event.type !== 'updated' ||
+                (event.action.type !== 'success' &&
+                    event.action.type !== 'error') ||
+                client.isMutating({ mutationKey }) !== 0
+            ) {
+                return;
+            }
+
+            unsubscribe();
+            pendingPlacementRefreshes.delete(client);
+            for (const queryKey of [
+                ...batch.values(),
+                currentAccountKeys,
+                tutorialChecklistKeys,
+            ]) {
+                void client.invalidateQueries({ queryKey });
+            }
+        });
+    }
+    gardens.set(JSON.stringify(gardenQueryKey), gardenQueryKey);
+}
+
 export function useBlockPlace() {
     const queryClient = useQueryClient();
     const { data: garden } = useCurrentGarden();
@@ -162,10 +248,12 @@ export function useBlockPlace() {
                 throw new Error('No garden selected');
             }
 
-            variables.variant ??= createEntityAppearanceVariantForPlacement(
-                variables.blockName,
-                Math.random,
-            );
+            if (!variables.replay) {
+                variables.variant ??= createEntityAppearanceVariantForPlacement(
+                    variables.blockName,
+                    Math.random,
+                );
+            }
             const operationId = ensureBlockPlaceOperationId(variables);
 
             if (storageKey) {
@@ -177,9 +265,6 @@ export function useBlockPlace() {
                 };
             }
 
-            if (variables.target) {
-                variables.purchaseSent = true;
-            }
             const response = await clientAuthenticated().api.gardens[
                 ':gardenId'
             ].blocks.$post({
@@ -198,33 +283,45 @@ export function useBlockPlace() {
                     ...(variables.position
                         ? { position: variables.position }
                         : {}),
+                    ...(variables.rotation === undefined
+                        ? {}
+                        : { rotation: variables.rotation }),
                     ...(variables.variant === undefined
                         ? {}
                         : { variant: variables.variant }),
                 },
             });
             if (!response.ok) {
-                const message = await getBlockPlacementError(response);
-                if (response.status < 500 && response.status !== 408) {
-                    throw new BlockPlacementRejectedError(message);
-                }
-                throw new Error(message);
+                throw await getBlockPlacementError(
+                    response,
+                    Boolean(variables.replay),
+                );
             }
 
-            return await response.json();
+            const receipt = await response.json();
+            if (typeof receipt?.id !== 'string' || !receipt.id) {
+                throw new BlockPlacementUnconfirmedError(
+                    'Missing purchase receipt',
+                    response.status,
+                );
+            }
+            return receipt;
         },
         onMutate: async (variables) => {
-            // An unconfirmed purchase must replay the exact request, even if
-            // the garden now contains the block from the first attempt.
-            if (variables.purchaseSent) {
-                return;
-            }
             const target = variables.target;
             const selectedGarden = target?.garden ?? garden;
             const queryKey = target?.gardenQueryKey ?? gardenQueryKey;
             const storageKey = target
                 ? target.localSandboxStorageKey
                 : localSandboxStorageKey;
+            if (!storageKey) {
+                queueBlockPlacementRefresh(queryClient, queryKey);
+            }
+            // An unconfirmed purchase must replay the exact request, even if
+            // the garden now contains the block from the first attempt.
+            if (variables.replay) {
+                return;
+            }
             ensureBlockPlaceOperationId(variables);
             variables.variant ??= createEntityAppearanceVariantForPlacement(
                 variables.blockName,
@@ -287,10 +384,33 @@ export function useBlockPlace() {
                                     gameCamera?.getSnapshot(),
                                 ),
                             requestedPosition: variables.position,
+                            rotation: variables.rotation,
                             variant: variables.variant,
                         },
                     );
                     if (!optimisticPlacement) {
+                        if (storageKey && target) {
+                            throw new BlockPlacementRejectedError(
+                                'Invalid placement',
+                            );
+                        }
+                        return;
+                    }
+                    if (
+                        variables.expectedExistingBlocks &&
+                        (variables.expectedExistingBlocks.length !==
+                            optimisticPlacement.existingBlocks.length ||
+                            variables.expectedExistingBlocks.some(
+                                (id, index) =>
+                                    id !==
+                                    optimisticPlacement.existingBlocks[index],
+                            ))
+                    ) {
+                        if (storageKey) {
+                            throw new BlockPlacementRejectedError(
+                                'Garden stack changed',
+                            );
+                        }
                         return;
                     }
 
@@ -298,7 +418,7 @@ export function useBlockPlace() {
                         x: optimisticPlacement.position.x,
                         y: optimisticPlacement.position.z,
                     };
-                    variables.expectedExistingBlocks =
+                    variables.expectedExistingBlocks ??=
                         optimisticPlacement.existingBlocks;
                     const nextGarden = {
                         ...currentGarden,
@@ -311,7 +431,11 @@ export function useBlockPlace() {
                     );
                     if (storageKey) {
                         persistLocalSandboxGarden(storageKey, nextGarden);
-                        return { optimisticBlockId, sunflowerAmount: 0 };
+                        return {
+                            optimisticBlockId,
+                            queryKey,
+                            sunflowerAmount: 0,
+                        };
                     }
 
                     const placedBlockData = blockData?.find(
@@ -339,12 +463,13 @@ export function useBlockPlace() {
 
                     return {
                         optimisticBlockId,
+                        queryKey,
                         sunflowerAmount: amount,
                     };
                 },
             );
         },
-        onSuccess: (data, { target }, context) => {
+        onSuccess: (data, _variables, context) => {
             if (!context?.optimisticBlockId) {
                 return;
             }
@@ -354,7 +479,7 @@ export function useBlockPlace() {
                 data.id,
             );
             queryClient.setQueryData<CurrentGardenData | null>(
-                target?.gardenQueryKey ?? gardenQueryKey,
+                context.queryKey,
                 (currentGarden) =>
                     currentGarden
                         ? replaceOptimisticBlockId(
@@ -366,11 +491,11 @@ export function useBlockPlace() {
                         : currentGarden,
             );
         },
-        onError: (error, { target }, context) => {
+        onError: (error, _variables, context) => {
             console.error('Error creating block', error);
             if (context?.optimisticBlockId) {
                 queryClient.setQueryData<CurrentGardenData | null>(
-                    target?.gardenQueryKey ?? gardenQueryKey,
+                    context.queryKey,
                     (currentGarden) =>
                         currentGarden
                             ? removeOptimisticBlockId(
@@ -390,30 +515,6 @@ export function useBlockPlace() {
                             context.sunflowerAmount,
                         ),
                 );
-            }
-        },
-        onSettled: async (_data, _error, { target }) => {
-            if (
-                target ? target.localSandboxStorageKey : localSandboxStorageKey
-            ) {
-                return;
-            }
-
-            const lastPlacement = queryClient.isMutating({ mutationKey }) === 1;
-            if (lastPlacement) {
-                await queryClient.invalidateQueries({
-                    queryKey: currentAccountKeys,
-                });
-            }
-            if (target || lastPlacement) {
-                await queryClient.invalidateQueries({
-                    queryKey: target?.gardenQueryKey ?? gardenQueryKey,
-                });
-            }
-            if (lastPlacement) {
-                await queryClient.invalidateQueries({
-                    queryKey: tutorialChecklistKeys,
-                });
             }
         },
     });

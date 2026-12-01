@@ -8,11 +8,13 @@ import {
     resolveBlockPlacement,
 } from '../hooks/optimisticBlockPlacement';
 import { useBlockData } from '../hooks/useBlockData';
-import { useCurrentGarden } from '../hooks/useCurrentGarden';
+import { useCurrentAccount } from '../hooks/useCurrentAccount';
+import { useCurrentGardenQuery } from '../hooks/useCurrentGarden';
 import type { GardenStack } from '../types/Stack';
 import { useGameStateStore } from '../useGameState';
 import {
     getPendingHudPlacementStore,
+    getPendingHudPurchaseScope,
     hasCompetingHudPlacement,
     type PendingHudPlacementCell,
     type PendingHudPlacementStart,
@@ -56,14 +58,24 @@ export function resolvePendingHudPlacementStartCell({
 export function useBeginPendingHudPlacement() {
     const gameStore = useGameStateStore();
     const { data: blockData } = useBlockData();
-    const { data: garden } = useCurrentGarden();
+    const {
+        query: { data: garden },
+        localSandboxStorageKey,
+    } = useCurrentGardenQuery();
+    const accountId = useCurrentAccount().data?.id;
 
     return useCallback(
         (start: Omit<PendingHudPlacementStart, 'cell'>) => {
             const state = gameStore.getState();
             const pending = getPendingHudPlacementStore(gameStore).getState();
+            const scope = getPendingHudPurchaseScope(
+                garden?.id,
+                accountId,
+                localSandboxStorageKey,
+            );
             if (
                 !garden ||
+                (scope && pending.restorePurchase(scope)) ||
                 pending.placement ||
                 pending.previewSurfaces === 0 ||
                 hasCompetingHudPlacement(state)
@@ -82,6 +94,6 @@ export function useBeginPendingHudPlacement() {
             });
             return true;
         },
-        [blockData, garden, gameStore],
+        [accountId, blockData, garden, gameStore, localSandboxStorageKey],
     );
 }

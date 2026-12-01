@@ -62,9 +62,14 @@ function directoryBlock(id: number, name: string, price: number): BlockData {
     };
 }
 
+const lemonadeStand = directoryBlock(3, 'LemonadeStand', 10);
 const blockData = [
     directoryBlock(1, 'Block_Grass', 0),
     directoryBlock(2, 'Raised_Bed', 75),
+    {
+        ...lemonadeStand,
+        attributes: { ...lemonadeStand.attributes, spanWidth: 3, spanDepth: 2 },
+    },
 ];
 
 function integrationService(controls: { failAfterDebit: boolean }) {
@@ -78,9 +83,11 @@ function integrationService(controls: { failAfterDebit: boolean }) {
                 variant,
                 transaction,
                 paidSunflowers,
+                rotation,
             ) =>
                 createGardenBlock(gardenId, blockName, variant, transaction, {
                     paidSunflowers,
+                    rotation,
                 }),
             createGardenStack,
             createRaisedBedInTransaction: (input, transaction) =>
@@ -226,5 +233,104 @@ test('real purchase transaction rolls block, stack, raised bed, debit, and recei
             operationId,
         }),
         null,
+    );
+});
+
+async function placeFixtureBlock(
+    gardenId: number,
+    name: string,
+    position: { x: number; y: number },
+) {
+    const id = await createGardenBlock(gardenId, name);
+    await createGardenStack(gardenId, position);
+    await updateGardenStack(gardenId, { ...position, blocks: [id] });
+}
+
+test('rotated purchase persists the chosen footprint and replays only the same rotation', {
+    skip: !storageIntegrationEnabled,
+}, async () => {
+    const { accountId, gardenId } = await fixture();
+    const service = integrationService({ failAfterDebit: false });
+    // This would overlap the facing-0 footprint but is clear of the final turn.
+    await placeFixtureBlock(gardenId, 'Block_Grass', { x: 7, y: 5 });
+    const position = { x: 5, y: 5 };
+    const command = {
+        accountId,
+        gardenId,
+        blockName: 'LemonadeStand',
+        operationId: randomUUID(),
+        position,
+        rotation: 1,
+    };
+
+    const before = await getSunflowers(accountId);
+    const first = await service(command);
+    assert.ok(first.ok);
+    assert.deepEqual(first.position, position);
+    const blocks = await getGardenBlocks(gardenId);
+    assert.equal(
+        blocks.find((block) => block.id === first.blockId)?.rotation,
+        1,
+    );
+    assert.equal(await getSunflowers(accountId), before - 10);
+
+    assert.deepEqual(await service(command), { ...first, replayed: true });
+    const changed = await service({ ...command, rotation: -1 });
+    assert.ok(!changed.ok);
+    assert.equal(changed.status, 409);
+    assert.equal(changed.code, 'OPERATION_CONFLICT');
+    assert.equal((await getGardenBlocks(gardenId)).length, blocks.length);
+    assert.equal(await getSunflowers(accountId), before - 10);
+});
+
+test('rotated footprint conflict returns 409 and leaves the ledger, blocks and receipt unchanged', {
+    skip: !storageIntegrationEnabled,
+}, async () => {
+    const { accountId, gardenId } = await fixture();
+    await placeFixtureBlock(gardenId, 'Block_Grass', { x: 5, y: 7 });
+    const before = await getSunflowers(accountId);
+    const blocksBefore = await getGardenBlocks(gardenId);
+    const operationId = randomUUID();
+    const result = await integrationService({ failAfterDebit: false })({
+        accountId,
+        gardenId,
+        blockName: 'LemonadeStand',
+        operationId,
+        position: { x: 5, y: 5 },
+        rotation: 1,
+    });
+
+    assert.ok(!result.ok);
+    assert.equal(result.status, 409);
+    assert.equal(result.code, 'BLOCK_PLACEMENT_INVALID');
+    assert.equal(await getSunflowers(accountId), before);
+    assert.deepEqual(await getGardenBlocks(gardenId), blocksBefore);
+    assert.ok(
+        !(await getGardenMutationOperationReceipt({ gardenId, operationId })),
+    );
+});
+
+test('overlapping existing stands elsewhere do not block a rotated purchase', {
+    skip: !storageIntegrationEnabled,
+}, async () => {
+    const { accountId, gardenId } = await fixture();
+    await placeFixtureBlock(gardenId, 'LemonadeStand', { x: 10, y: 10 });
+    await placeFixtureBlock(gardenId, 'LemonadeStand', { x: 11, y: 10 });
+    const before = await getSunflowers(accountId);
+    const result = await integrationService({ failAfterDebit: false })({
+        accountId,
+        gardenId,
+        blockName: 'LemonadeStand',
+        operationId: randomUUID(),
+        position: { x: 5, y: 5 },
+        rotation: -1,
+    });
+
+    assert.ok(result.ok);
+    assert.equal(await getSunflowers(accountId), before - 10);
+    const blocks = await getGardenBlocks(gardenId);
+    assert.equal(
+        blocks.find((block) => block.id === result.blockId)?.rotation,
+        -1,
     );
 });

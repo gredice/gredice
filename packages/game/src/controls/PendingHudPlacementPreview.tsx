@@ -15,6 +15,7 @@ import {
     useRef,
     useState,
 } from 'react';
+import type { Object3D } from 'three';
 import {
     getExpandArrowCellDelta,
     getExpandPointerCell,
@@ -29,10 +30,7 @@ import {
 import { pendingHudPlacementCopy } from '../hud/pendingHudPlacementCopy';
 import { useSceneRenderRequest } from '../scene/SceneTime';
 import { useGameState } from '../useGameState';
-import {
-    type BlockInteractionLayerTarget,
-    resolveBlockInteractionLayerTarget,
-} from './BlockInteractionResolver';
+import { resolveVisibleBlockSurfaceCell } from './BlockInteractionResolver';
 import { holdBlockInteractions } from './blockInteractionSuppression';
 import { HudPlacementPreviewModel } from './HudPlacementDragPreview';
 import { usePendingHudPlacementPreview } from './usePendingHudPlacementPreview';
@@ -101,9 +99,9 @@ function getFootprintCentre(
  * - While an item waits, taps on blocks do not open or move them.
  */
 export function PendingHudPlacementPreview({
-    targets,
+    blockSurfaces,
 }: {
-    targets: BlockInteractionLayerTarget[];
+    blockSurfaces: { current: Object3D | null };
 }) {
     const pendingStore = usePendingHudPlacementStore();
     const { isBlocked, placement, placementPreview } =
@@ -131,7 +129,7 @@ export function PendingHudPlacementPreview({
                 showPlaceableFootprint
                 variant={placement.variant}
             />
-            <PendingHudPlacementCanvasTaps targets={targets} />
+            <PendingHudPlacementCanvasTaps blockSurfaces={blockSurfaces} />
             <PendingHudPlacementHandle
                 blockName={placement.blockName}
                 cell={placement.cell}
@@ -145,9 +143,9 @@ export function PendingHudPlacementPreview({
 
 /** Moves the waiting item to a tapped cell; see `PendingHudPlacementPreview`. */
 function PendingHudPlacementCanvasTaps({
-    targets,
+    blockSurfaces,
 }: {
-    targets: BlockInteractionLayerTarget[];
+    blockSurfaces: { current: Object3D | null };
 }) {
     const pendingStore = usePendingHudPlacementStore();
     const camera = useThree((state) => state.camera);
@@ -222,24 +220,13 @@ function PendingHudPlacementCanvasTaps({
                 clientY: event.clientY,
                 planeHeight: groundHeight,
                 rect: canvas.getBoundingClientRect(),
-                pickSurfaceCell: (ray) => {
-                    const hit = resolveBlockInteractionLayerTarget(
-                        targets,
-                        ray,
-                    );
-                    if (!hit) {
-                        return null;
-                    }
-
-                    const anchor = hit.target.stack.position;
-                    // A side hit lies on the boundary. Nudge it into the
-                    // visible block before rounding it to a garden cell.
-                    const point = hit.hitPoint.lerp(anchor, 0.000001);
-                    return {
-                        x: Math.round(point.x) + 0,
-                        z: Math.round(point.z) + 0,
-                    };
-                },
+                pickSurfaceCell: (ray) =>
+                    blockSurfaces.current
+                        ? resolveVisibleBlockSurfaceCell(
+                              blockSurfaces.current,
+                              ray,
+                          )
+                        : null,
             });
             if (cell) {
                 pendingStore.getState().moveTo(cell);
@@ -269,7 +256,7 @@ function PendingHudPlacementCanvasTaps({
             window.removeEventListener('pointerup', handlePointerUp);
             window.removeEventListener('pointercancel', handlePointerCancel);
         };
-    }, [camera, canvas, pendingStore, targets]);
+    }, [blockSurfaces, camera, canvas, pendingStore]);
 
     return null;
 }

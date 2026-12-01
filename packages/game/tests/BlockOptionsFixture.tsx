@@ -1,8 +1,8 @@
 import type { BlockData } from '@gredice/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
-import { type CSSProperties, type ReactNode, useMemo } from 'react';
-import { Vector3 } from 'three';
+import { type CSSProperties, type ReactNode, useMemo, useRef } from 'react';
+import { type Group, Vector3 } from 'three';
 import { BlockOptionsHud } from '../src/blockOptions/BlockOptionsHud';
 import { BlockOptionsScene } from '../src/blockOptions/BlockOptionsScene';
 import { BlockInteractionLayer } from '../src/controls/BlockInteractionLayer';
@@ -335,6 +335,7 @@ function BlockOptionsFixtureScene({
         [],
     );
     const zoom = cameraZoomByViewport[viewport];
+    const blockSurfaces = useRef<Group>(null);
 
     return (
         <SceneBlockDataProvider data={blockData}>
@@ -352,31 +353,33 @@ function BlockOptionsFixtureScene({
                         <PlacementGrid />
                         <HudPlacementDragPreview />
                         <PendingHudPlacementPreview
-                            targets={retainedScene.interactions}
+                            blockSurfaces={blockSurfaces}
                         />
                         {blockOptionsUi ? <BlockOptionsScene /> : null}
-                        <group name={entitiesRootName}>
-                            <RetainedEntityChunks
-                                scene={retainedScene}
-                                farmId={garden?.farmId}
-                                noControl={false}
-                                weatherDisabled
-                            />
-                        </group>
-                        {sheep ? (
-                            <Sheep
-                                farmId={garden?.farmId}
-                                stacks={retainedScene.stacks}
-                                weatherDisabled
-                            />
-                        ) : null}
-                        <group name={instancedRootName}>
-                            <EntityInstances
-                                farmId={garden?.farmId}
-                                quality={gameQualityProfiles.low}
-                                renderGroundDecorations={false}
-                                stacks={retainedScene.stacks}
-                            />
+                        <group ref={blockSurfaces}>
+                            <group name={entitiesRootName}>
+                                <RetainedEntityChunks
+                                    scene={retainedScene}
+                                    farmId={garden?.farmId}
+                                    noControl={false}
+                                    weatherDisabled
+                                />
+                            </group>
+                            {sheep ? (
+                                <Sheep
+                                    farmId={garden?.farmId}
+                                    stacks={retainedScene.stacks}
+                                    weatherDisabled
+                                />
+                            ) : null}
+                            <group name={instancedRootName}>
+                                <EntityInstances
+                                    farmId={garden?.farmId}
+                                    quality={gameQualityProfiles.low}
+                                    renderGroundDecorations={false}
+                                    stacks={retainedScene.stacks}
+                                />
+                            </group>
                         </group>
                         <BlockInteractionLayer
                             scene={retainedScene}

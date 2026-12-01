@@ -12,8 +12,9 @@ export const pendingHudPlacementCopy = {
     purchaseFailed:
         'Kupnja nije uspjela. Suncokreti nisu naplaćeni. Pokušaj ponovno.',
     purchaseUnconfirmed:
-        'Kupnja nije potvrđena. Pokušaj ponovno provjeriti istu kupnju.',
-    rotationFailed: 'Predmet je kupljen, ali okretanje nije spremljeno.',
+        'Nismo sigurni je li kupnja prošla. Pokušaj ponovno provjeriti istu kupnju.',
+    purchaseSignIn:
+        'Nismo sigurni je li kupnja prošla. Prijavi se ponovno pa provjeri istu kupnju.',
     retry: 'Pokušaj ponovno',
     dismiss: 'Zatvori',
 };

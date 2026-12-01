@@ -7,17 +7,16 @@ import {
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 const placeRoute = /\/api(?:\/gredice)?\/gardens\/\d+\/blocks$/u;
-const rotateRoute = /\/api(?:\/gredice)?\/gardens\/\d+\/blocks\/[^/]+$/u;
 
 type RecordedRequest = { method: string; url: string; body: unknown };
 
-/** Answers the purchase and rotate calls and records every one of them. */
+/** Answers the purchase calls and records all writes. */
 async function routeGardenBlockWrites(
     page: Page,
     respond?: (
         request: RecordedRequest,
         count: number,
-    ) => number | Promise<number>,
+    ) => number | null | Promise<number | null>,
 ) {
     const requests: RecordedRequest[] = [];
     const record = (request: Request) => {
@@ -49,24 +48,23 @@ async function routeGardenBlockWrites(
 
     await page.route(placeRoute, async (route) => {
         const request = record(route.request());
-        const status = (await respond?.(request, requests.length)) ?? 200;
+        const status = respond ? await respond(request, requests.length) : 200;
+        if (status === null) {
+            return route.abort();
+        }
         await route.fulfill({
             status,
             json:
                 status === 200
                     ? { id: 'placed-block-1', variant: null }
-                    : { error: 'Placement rejected' },
+                    : {
+                          error: 'Placement rejected',
+                          ...(status === 409
+                              ? { code: 'BLOCK_PLACEMENT_INVALID' }
+                              : {}),
+                      },
         });
     });
-    await page.route(rotateRoute, async (route) => {
-        const request = record(route.request());
-        const status = (await respond?.(request, requests.length)) ?? 200;
-        await route.fulfill({
-            status,
-            json: status === 200 ? {} : { error: 'Rotation rejected' },
-        });
-    });
-
     return requests;
 }
 
@@ -85,7 +83,11 @@ function confirmButton(page: Page) {
     return page.getByRole('button', { name: /Postavi.*5/u });
 }
 
-function expectStonePurchase(request: RecordedRequest, gardenId = 1) {
+function expectStonePurchase(
+    request: RecordedRequest,
+    rotation = 0,
+    gardenId = 1,
+) {
     expect(request.method).toBe('POST');
     expect(new URL(request.url).pathname).toMatch(
         new RegExp(`/gardens/${gardenId.toString()}/blocks$`, 'u'),
@@ -95,15 +97,8 @@ function expectStonePurchase(request: RecordedRequest, gardenId = 1) {
         expectedExistingBlocks: [],
         operationId: expect.any(String),
         position: { x: 12, y: -8 },
+        rotation,
     });
-}
-
-function expectStoneRotation(request: RecordedRequest) {
-    expect(request.method).toBe('PUT');
-    expect(new URL(request.url).pathname).toMatch(
-        /\/gardens\/1\/blocks\/placed-block-1$/u,
-    );
-    expect(request.body).toEqual({ rotation: 1 });
 }
 
 test.describe('phone tap-then-confirm placement', () => {
@@ -163,12 +158,12 @@ test.describe('phone tap-then-confirm placement', () => {
         );
         await expect(page.locator('[data-items-hud]')).toBeVisible();
         await expect(sheet).toBeHidden();
-        // Facing 0: no rotate call follows the purchase.
+        // The entire placement is one write.
         await page.waitForTimeout(300);
         expect(requests).toHaveLength(1);
     });
 
-    test('the chosen rotation is saved with a rotate call after the purchase', async ({
+    test('the chosen rotation is sent in one POST without a PUT', async ({
         mount,
         page,
     }) => {
@@ -197,18 +192,9 @@ test.describe('phone tap-then-confirm placement', () => {
 
         await confirmButton(page).tap();
 
-        await expect.poll(() => requests.length).toBe(2);
-        expect(requests.map((request) => request.method)).toEqual([
-            'POST',
-            'PUT',
-        ]);
-        expect(requests[0].body).toMatchObject({
-            blockName: 'Block_Stone',
-            position: { x: 12, y: -8 },
-        });
-        expect(requests[0].body).not.toHaveProperty('rotation');
-        expect(requests[1].url).toMatch(/\/blocks\/placed-block-1$/u);
-        expect(requests[1].body).toEqual({ rotation: 1 });
+        await expect(state).toHaveText('idle');
+        expect(requests.map((request) => request.method)).toEqual(['POST']);
+        expectStonePurchase(requests[0], 1);
         await expect(state).toHaveText('idle');
     });
 
@@ -232,12 +218,12 @@ test.describe('phone tap-then-confirm placement', () => {
 
         await confirmButton(page).tap();
 
-        await expect.poll(() => requests.length).toBe(2);
-        expect(requests[1].body).toEqual({ rotation: 1 });
+        await expect.poll(() => requests.length).toBe(1);
+        expectStonePurchase(requests[0], 1);
     });
 
     for (const delay of ['optimistic update', 'purchase response']) {
-        test(`switching gardens during the ${delay} keeps both writes in the confirmed garden`, async ({
+        test(`switching gardens during the ${delay} keeps the POST in the confirmed garden`, async ({
             mount,
             page,
         }) => {
@@ -285,41 +271,13 @@ test.describe('phone tap-then-confirm placement', () => {
                 }
                 purchase.resolve(200);
 
-                await expect.poll(() => requests.length).toBe(2);
-                expectStonePurchase(requests[0]);
-                expectStoneRotation(requests[1]);
+                await expect.poll(() => requests.length).toBe(1);
+                expectStonePurchase(requests[0], 1);
             } finally {
                 purchase.resolve(200);
             }
         });
     }
-
-    test('a rejected rotation offers a retry for the same purchased block in the original garden', async ({
-        mount,
-        page,
-    }) => {
-        const requests = await routeGardenBlockWrites(page, (_, count) =>
-            count === 2 ? 409 : 200,
-        );
-        await mount(<ItemsHudTapPlacementStory raceControls />);
-        await tapStoneInSheet(page);
-        await page.getByRole('button', { name: 'Okreni predmet lijevo' }).tap();
-        await confirmButton(page).tap();
-
-        const notice = page.getByRole('alert').filter({
-            hasText: 'Predmet je kupljen, ali okretanje nije spremljeno.',
-        });
-        await expect(notice).toBeVisible();
-        await page.getByRole('button', { name: 'Drugi vrt' }).click();
-        await expect(page.getByTestId('selected-garden')).toHaveText('2');
-        await notice.getByRole('button', { name: 'Pokušaj ponovno' }).tap();
-
-        await expect(notice).toHaveCount(0);
-        expect(requests).toHaveLength(3);
-        expectStonePurchase(requests[0]);
-        expectStoneRotation(requests[1]);
-        expectStoneRotation(requests[2]);
-    });
 
     test('a rejected purchase restores the preview and reports that nothing was charged', async ({
         mount,
@@ -343,37 +301,66 @@ test.describe('phone tap-then-confirm placement', () => {
         );
         await expect(confirmButton(page)).toBeEnabled();
         expect(requests).toHaveLength(1);
-        expectStonePurchase(requests[0]);
+        expectStonePurchase(requests[0], 1);
 
         await confirmButton(page).tap();
-        await expect.poll(() => requests.length).toBe(3);
-        expectStonePurchase(requests[1]);
-        expectStoneRotation(requests[2]);
+        await expect.poll(() => requests.length).toBe(2);
+        expectStonePurchase(requests[1], 1);
     });
 
-    test('an unconfirmed purchase retries the exact same operation', async ({
+    test('an unconfirmed purchase survives HUD unmounting and a fresh game after a 401', async ({
         mount,
         page,
     }) => {
-        const requests = await routeGardenBlockWrites(page, (_, count) =>
-            count === 1 ? 503 : 200,
-        );
-        await mount(<ItemsHudTapPlacementStory />);
+        const firstResponse = Promise.withResolvers<null>();
+        const requests = await routeGardenBlockWrites(page, (_, count) => {
+            if (count === 1) return firstResponse.promise;
+            if (count === 2) return 401;
+            if (count === 3) return 503;
+            return 200;
+        });
+        const story = await mount(<ItemsHudTapPlacementStory />);
         await tapStoneInSheet(page);
         await page.getByRole('button', { name: 'Okreni predmet lijevo' }).tap();
         await confirmButton(page).tap();
+        await expect.poll(() => requests.length).toBe(1);
 
-        const notice = page
-            .getByRole('alert')
-            .filter({ hasText: 'Kupnja nije potvrđena.' });
+        await story.update(<ItemsHudTapPlacementStory showHud={false} />);
+        await expect(page.locator('[data-pending-placement-hud]')).toHaveCount(
+            0,
+        );
+        firstResponse.resolve(null);
+        await story.update(<ItemsHudTapPlacementStory />);
+        const notice = page.getByRole('alert').filter({
+            hasText: 'Nismo sigurni je li kupnja prošla.',
+        });
+        const retry = notice.getByRole('button', { name: 'Pokušaj ponovno' });
+
         await expect(notice).toBeVisible();
-        await notice.getByRole('button', { name: 'Pokušaj ponovno' }).tap();
+        await retry.tap();
+        await expect(notice).toContainText('Prijavi se ponovno');
 
+        // Signing in through OAuth reloads the app. A new game store has to
+        // recover the submitted payload from this tab.
+        await story.unmount();
+        await mount(<ItemsHudTapPlacementStory />);
+        await expect(notice).toBeVisible();
+        await retry.tap();
+        await expect(notice).toBeVisible();
+        await expect(notice).not.toContainText('Prijavi se ponovno');
+        await expect(
+            page.getByText('Suncokreti nisu naplaćeni.', { exact: false }),
+        ).toHaveCount(0);
+
+        await retry.tap();
         await expect(notice).toHaveCount(0);
-        await expect.poll(() => requests.length).toBe(3);
-        expectStonePurchase(requests[0]);
-        expect(requests[1]).toEqual(requests[0]);
-        expectStoneRotation(requests[2]);
+        expect(requests).toHaveLength(4);
+        expectStonePurchase(requests[0], 1);
+        expect(requests.slice(1)).toEqual([
+            requests[0],
+            requests[0],
+            requests[0],
+        ]);
     });
 
     test('a pack layout clears the preview and a carried block refuses a new preview without closing the sheet', async ({

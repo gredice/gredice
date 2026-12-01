@@ -38,8 +38,80 @@ export type PendingHudPlacementStart = Pick<
     onCancel?: () => void;
 };
 
+export type PendingHudPurchaseCommand = {
+    blockName: string;
+    operationId: string;
+    position: { x: number; y: number };
+    expectedExistingBlocks: string[];
+    rotation?: number;
+    variant?: number;
+};
+
+type PendingHudPurchase = {
+    command: PendingHudPurchaseCommand;
+    status: 'sending' | 'unconfirmed' | 'sign-in';
+};
+
+type PendingHudPurchaseScope = {
+    key: string;
+    persistent: boolean;
+};
+
+export function getPendingHudPurchaseScope(
+    gardenId: number | undefined,
+    accountId: string | undefined,
+    sandboxKey: string | null,
+): PendingHudPurchaseScope | null {
+    if (gardenId === undefined || (!sandboxKey && !accountId)) {
+        return null;
+    }
+    return {
+        key: JSON.stringify([sandboxKey ?? accountId, gardenId]),
+        persistent: !sandboxKey,
+    };
+}
+
+function isPendingHudPurchaseCommand(
+    value: unknown,
+): value is PendingHudPurchaseCommand {
+    return Boolean(
+        value &&
+            typeof value === 'object' &&
+            'blockName' in value &&
+            typeof value.blockName === 'string' &&
+            'operationId' in value &&
+            typeof value.operationId === 'string' &&
+            'expectedExistingBlocks' in value &&
+            Array.isArray(value.expectedExistingBlocks) &&
+            value.expectedExistingBlocks.every(
+                (id: unknown) => typeof id === 'string',
+            ) &&
+            'position' in value &&
+            value.position &&
+            typeof value.position === 'object' &&
+            'x' in value.position &&
+            Number.isInteger(value.position.x) &&
+            'y' in value.position &&
+            Number.isInteger(value.position.y) &&
+            (!('rotation' in value) || Number.isInteger(value.rotation)) &&
+            (!('variant' in value) || Number.isInteger(value.variant)),
+    );
+}
+
+function purchaseStorageKey(scope: PendingHudPurchaseScope) {
+    return `gredice.hud-purchase.v1:${scope.key}`;
+}
+
 type PendingHudPlacementState = {
     placement: PendingHudPlacement | null;
+    purchases: Partial<Record<string, PendingHudPurchase>>;
+    restorePurchase: (
+        scope: PendingHudPurchaseScope,
+    ) => PendingHudPurchase | undefined;
+    savePurchase: (
+        scope: PendingHudPurchaseScope,
+        purchase: PendingHudPurchase | undefined,
+    ) => void;
     /**
      * Mounted garden previews that can show, move and turn a waiting item
      * (the 3D scene). Without one, as in the 2D overview, a tap on an item
@@ -69,6 +141,53 @@ export function createPendingHudPlacementStore() {
 
     return createStore<PendingHudPlacementState>((set, get) => ({
         placement: null,
+        purchases: {},
+        restorePurchase: (scope) => {
+            const current = get().purchases[scope.key];
+            if (current || !scope.persistent) {
+                return current;
+            }
+            try {
+                const stored = sessionStorage.getItem(
+                    purchaseStorageKey(scope),
+                );
+                if (stored) {
+                    const command: unknown = JSON.parse(stored);
+                    if (isPendingHudPurchaseCommand(command)) {
+                        const purchase: PendingHudPurchase = {
+                            command,
+                            status: 'unconfirmed',
+                        };
+                        set(({ purchases }) => ({
+                            purchases: { ...purchases, [scope.key]: purchase },
+                        }));
+                        return purchase;
+                    }
+                }
+            } catch {
+                // Storage may be unavailable. The in-memory operation is still recoverable.
+            }
+        },
+        savePurchase: (scope, purchase) => {
+            set(({ purchases }) => ({
+                purchases: { ...purchases, [scope.key]: purchase },
+            }));
+            if (scope.persistent) {
+                try {
+                    const key = purchaseStorageKey(scope);
+                    if (purchase) {
+                        sessionStorage.setItem(
+                            key,
+                            JSON.stringify(purchase.command),
+                        );
+                    } else {
+                        sessionStorage.removeItem(key);
+                    }
+                } catch {
+                    // In-memory recovery still survives HUD unmounts.
+                }
+            }
+        },
         previewSurfaces: 0,
         registerPreviewSurface: () => {
             set({ previewSurfaces: get().previewSurfaces + 1 });

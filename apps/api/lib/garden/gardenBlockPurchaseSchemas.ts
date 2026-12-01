@@ -45,6 +45,12 @@ export const gardenBlockPurchaseBodySchema = z
             .nonnegative()
             .max(postgresInt32Maximum)
             .optional(),
+        rotation: z
+            .number()
+            .int()
+            .min(postgresInt32Minimum)
+            .max(postgresInt32Maximum)
+            .optional(),
         position: z
             .object({
                 x: z

@@ -203,13 +203,12 @@ describe('resolveHudPlacementPreview', () => {
 
         assert.equal(facingZero?.isBlocked, false);
         assert.equal(turned?.isBlocked, true);
-        assert.match(turned?.error ?? '', /rotation/u);
+        assert.match(turned?.error ?? '', /footprint/u);
         assert.equal(turnedBack?.isBlocked, false);
     });
 
-    it('needs the cells of both footprints for a turned long decoration', () => {
-        // The purchase places it facing 0 before the turn is saved, so a
-        // stone on (1, 0) blocks it even though the turned cells are free.
+    it('uses only the final footprint for a turned purchase', () => {
+        // A stone on (1, 0) is outside the turned footprint.
         const preview = resolveHudPlacementPreview({
             blockData,
             blockName: fallenLog.name,
@@ -218,7 +217,7 @@ describe('resolveHudPlacementPreview', () => {
             rotation: -1,
         });
 
-        assert.equal(preview?.isBlocked, true);
+        assert.equal(preview?.isBlocked, false);
 
         const free = resolveHudPlacementPreview({
             blockData,
@@ -229,6 +228,26 @@ describe('resolveHudPlacementPreview', () => {
         });
         assert.equal(free?.isBlocked, false);
         assert.equal(free?.error, null);
+    });
+
+    it('allows a zero-height spanning item alongside a positive-height neighbour', () => {
+        const preview = resolveHudPlacementPreview({
+            blockData: [
+                ...blockData,
+                createBlockData({
+                    name: 'FlatDecoration',
+                    height: 0,
+                    spanWidth: 2,
+                }),
+            ],
+            blockName: 'FlatDecoration',
+            garden: { stacks: [createStack(0, 1, 'StoneLarge')] },
+            position: { x: 0, z: 0 },
+            rotation: 1,
+        });
+
+        assert.equal(preview?.isBlocked, false);
+        assert.equal(preview?.hoverHeight, 0);
     });
 
     it('stands a turned item on the support under its turned footprint', () => {
@@ -260,7 +279,7 @@ describe('resolveHudPlacementPreview', () => {
                 rotation: 1,
             });
             assert.equal(turned?.isBlocked, true);
-            assert.match(turned?.error ?? '', /rotation/u);
+            assert.match(turned?.error ?? '', /footprint/u);
         }
     });
 });

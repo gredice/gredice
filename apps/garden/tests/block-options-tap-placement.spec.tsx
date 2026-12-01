@@ -16,7 +16,7 @@ import { expect as baseExpect, test } from './webglComponentTest';
 // Tap-then-confirm placement on phones (#5928) in the real garden scene:
 // the item tapped in the tray waits in the garden, its handle drags it
 // without panning the camera, a garden tap moves it, and "Postavi" buys it
-// once where it stands, then saves its turn. Every write is stubbed and
+// once where it stands with its chosen turn. Every write is stubbed and
 // recorded by the block-options harness backend.
 
 test.setTimeout(90_000);
@@ -30,11 +30,6 @@ const placePath = new RegExp(
     `^/api/gardens/${blockOptionsFixtureGardenId.toString()}/blocks$`,
     'u',
 );
-const rotatePath = new RegExp(
-    `^/api/gardens/${blockOptionsFixtureGardenId.toString()}/blocks/tap-placed-1$`,
-    'u',
-);
-
 /** The harness backend, answering the purchase with a placed block id. */
 function installTapPlacementBackend(page: Page) {
     return installBlockOptionsBackend(page, {
@@ -114,16 +109,16 @@ test('dragging the waiting item moves it without panning the camera, and Postavi
     await page.getByRole('button', { name: 'Okreni predmet lijevo' }).tap();
     await page.getByRole('button', { name: /Postavi/u }).tap();
 
-    await expect.poll(() => backend.writes.length).toBe(2);
+    await expect.poll(() => backend.writes.length).toBe(1);
     const [x, z] = (movedCell ?? '').split(',').map(Number);
     expect(backend.writesTo(placePath, 'POST')).toHaveLength(1);
     expect(backend.writes[0].body).toMatchObject({
         blockName: 'Block_Stone',
         position: { x, y: z },
+        rotation: 1,
     });
-    expect(backend.writesTo(rotatePath, 'PUT')).toHaveLength(1);
-    expect(backend.writes[1].body).toEqual({ rotation: 1 });
     await expect(handle).toHaveCount(0);
+    expect(backend.writes.map((write) => write.method)).toEqual(['POST']);
     expect(errors).toEqual([]);
 });
 

@@ -2,13 +2,13 @@ import type { BlockData } from '@gredice/client';
 import {
     createGardenBlockPlacementValidator,
     getGardenBlockFootprintOffsets,
-    normalizeGardenBlockRotation,
 } from '@gredice/js/gardenBlocks';
 import {
     createBlockDataByName,
     createBlockNameById,
     createBlockRotationById,
     createPlacementStacks,
+    resolveRotatedBlockPlacement,
 } from '../hooks/optimisticBlockPlacement';
 import type { Block } from '../types/Block';
 import type { GardenStack } from '../types/Stack';
@@ -28,9 +28,6 @@ export type HudPlacementPreview = {
     isBlocked: boolean;
     position: HudPlacementGridPosition;
 };
-
-const rotationBlockedPlacementError =
-    'Invalid block rotation: the turned footprint needs free cells on one level';
 
 type GardenWithStacks = {
     stacks: GardenStack[];
@@ -97,7 +94,7 @@ export function resolveHudPlacementPreview({
     blockName,
     garden,
     position,
-    rotation = 0,
+    rotation,
 }: {
     blockData: BlockData[] | null | undefined;
     blockName: string;
@@ -112,40 +109,45 @@ export function resolveHudPlacementPreview({
     const blockEntity = blockData.find(
         (block) => block.information.name === blockName,
     );
-    const validator = createGardenBlockPlacementValidator({
-        blockName,
-        stacks: createPlacementStacks(garden.stacks),
-        blockNameById: createBlockNameById(garden.stacks),
-        blockRotationById: createBlockRotationById(garden.stacks),
-        blockDataByName: createBlockDataByName(blockData),
-    });
     const cell = { x: position.x, y: position.z };
-    const placement = validator.validate(cell);
-    const support = getHudPlacementSupport({
-        blockData,
-        blockName,
-        position,
-        rotation,
-        stacks: garden.stacks,
-    });
-    // The purchase uses the facing-0 footprint. A later turn keeps the same
-    // anchor and base height, so also validate the turned footprint against
-    // the same garden without the proposed block in it.
-    const placementError = placement.valid ? null : placement.error;
-    const rotationBlocked =
-        placement.valid &&
-        canRotatePlacedBlock(blockName) &&
-        normalizeGardenBlockRotation(rotation) !== 0 &&
-        getGardenBlockFootprintOffsets(blockEntity, rotation).length > 1 &&
-        !validator.validate(cell, rotation).valid;
+    const rotatedPlacement =
+        rotation !== undefined && canRotatePlacedBlock(blockName)
+            ? resolveRotatedBlockPlacement(
+                  garden,
+                  blockData,
+                  blockName,
+                  cell,
+                  rotation,
+              )
+            : null;
+    const placement =
+        rotatedPlacement ??
+        createGardenBlockPlacementValidator({
+            blockName,
+            stacks: createPlacementStacks(garden.stacks),
+            blockNameById: createBlockNameById(garden.stacks),
+            blockRotationById: createBlockRotationById(garden.stacks),
+            blockDataByName: createBlockDataByName(blockData),
+        }).validate(cell);
+    const support = rotatedPlacement?.valid
+        ? {
+              baseBlocks:
+                  getStackAtPosition(garden.stacks, position)?.blocks ?? [],
+              hoverHeight: rotatedPlacement.placement.baseHeight,
+          }
+        : getHudPlacementSupport({
+              blockData,
+              blockName,
+              position,
+              rotation: rotation ?? 0,
+              stacks: garden.stacks,
+          });
+
     return {
-        baseBlocks: support.baseBlocks,
+        ...support,
         blockData: blockEntity,
-        error:
-            placementError ??
-            (rotationBlocked ? rotationBlockedPlacementError : null),
-        hoverHeight: support.hoverHeight,
-        isBlocked: !placement.valid || rotationBlocked,
+        error: placement.valid ? null : placement.error,
+        isBlocked: !placement.valid,
         position,
     };
 }

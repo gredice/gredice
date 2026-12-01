@@ -1,4 +1,12 @@
-import { Box3, type Object3D, type Ray, Vector3 } from 'three';
+import {
+    Box3,
+    type Intersection,
+    Mesh,
+    type Object3D,
+    type Ray,
+    Raycaster,
+    Vector3,
+} from 'three';
 import { isTerrainCornerStairBlockName } from '../entities/terrainStairs';
 import type { Block } from '../types/Block';
 import type { Stack } from '../types/Stack';
@@ -171,6 +179,43 @@ export function resolveBlockInteractionLayerTarget(
         ? {
               hitPoint: resolvedHitPoint,
               target: resolvedTarget,
+          }
+        : null;
+}
+
+/** Pick from the same geometry the player sees, including shaped terrain. */
+export function resolveVisibleBlockSurfaceCell(root: Object3D, ray: Ray) {
+    const raycaster = new Raycaster();
+    raycaster.ray.copy(ray);
+    const hits: Intersection[] = [];
+    let nearest: Intersection | undefined;
+
+    root.traverseVisible((object) => {
+        if (
+            !(object instanceof Mesh) ||
+            isBlockInteractionPassthrough(object)
+        ) {
+            return;
+        }
+        object.raycast(raycaster, hits);
+        for (const hit of hits) {
+            const material = Array.isArray(object.material)
+                ? object.material[hit.face?.materialIndex ?? 0]
+                : object.material;
+            if (
+                material?.visible &&
+                (!nearest || hit.distance < nearest.distance)
+            ) {
+                nearest = hit;
+            }
+        }
+        hits.length = 0;
+    });
+
+    return nearest
+        ? {
+              x: Math.round(nearest.point.x) + 0,
+              z: Math.round(nearest.point.z) + 0,
           }
         : null;
 }

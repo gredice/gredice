@@ -10,7 +10,7 @@ import {
     useRef,
     useState,
 } from 'react';
-import { Vector3 } from 'three';
+import { type Group, Vector3 } from 'three';
 import { BlockOptionsScene } from './blockOptions/BlockOptionsScene';
 import { BlockInteractionLayer } from './controls/BlockInteractionLayer';
 import { BlockInteractionRegistryProvider } from './controls/BlockInteractionRegistry';
@@ -473,6 +473,7 @@ export function GameScene({
             ? openedDetailedInspection
             : null;
     const gardenInitialViewKey = garden?.id ?? 'default';
+    const blockSurfaces = useRef<Group>(null);
     const gardenInitialHomeCameraRef = useRef<{
         key: string | number;
         homeCamera: CurrentGarden['homeCamera'];
@@ -651,7 +652,7 @@ export function GameScene({
                             {!hideHud ? <HudPlacementDragPreview /> : null}
                             {!hideHud ? (
                                 <PendingHudPlacementPreview
-                                    targets={retainedScene.interactions}
+                                    blockSurfaces={blockSurfaces}
                                 />
                             ) : null}
                             {!hideHud ? <BlockOptionsScene /> : null}
@@ -674,35 +675,38 @@ export function GameScene({
                                 stacks={retainedScene.stacks}
                             />
                             <group name="GameScene:Entities">
-                                <RetainedEntityChunks
-                                    scene={retainedScene}
-                                    farmId={garden?.farmId}
-                                    noControl={
-                                        noControls || packLayoutPreviewActive
-                                    }
-                                    weather={weather}
-                                    weatherDisabled={weatherDisabled}
-                                />
-                                {shouldRenderRaisedBedMulchOverlays && (
-                                    <EntityBlockPresenceGate
-                                        names={['Raised_Bed']}
+                                <group ref={blockSurfaces}>
+                                    <RetainedEntityChunks
+                                        scene={retainedScene}
+                                        farmId={garden?.farmId}
+                                        noControl={
+                                            noControls ||
+                                            packLayoutPreviewActive
+                                        }
+                                        weather={weather}
+                                        weatherDisabled={weatherDisabled}
+                                    />
+                                    {shouldRenderRaisedBedMulchOverlays && (
+                                        <EntityBlockPresenceGate
+                                            names={['Raised_Bed']}
+                                            stacks={retainedScene.stacks}
+                                        >
+                                            <RaisedBedMulchOverlays
+                                                quality={qualityProfile}
+                                            />
+                                        </EntityBlockPresenceGate>
+                                    )}
+                                    <EntityInstances
+                                        farmId={garden?.farmId}
+                                        quality={qualityProfile}
+                                        renderGroundDecorations={
+                                            renderDetails && zoom !== 'far'
+                                        }
                                         stacks={retainedScene.stacks}
-                                    >
-                                        <RaisedBedMulchOverlays
-                                            quality={qualityProfile}
-                                        />
-                                    </EntityBlockPresenceGate>
-                                )}
-                                <EntityInstances
-                                    farmId={garden?.farmId}
-                                    quality={qualityProfile}
-                                    renderGroundDecorations={
-                                        renderDetails && zoom !== 'far'
-                                    }
-                                    stacks={retainedScene.stacks}
-                                    renderDetails={renderDetails}
-                                    weather={weather}
-                                />
+                                        renderDetails={renderDetails}
+                                        weather={weather}
+                                    />
+                                </group>
                                 <Suspense fallback={null}>
                                     <Hedgehogs
                                         enabled={
