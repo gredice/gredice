@@ -300,6 +300,21 @@
     outline-offset: 2px;
 }
 
+/*
+ * A round candy, for an icon button in a pill card, round like the
+ * medallions beside it. `round-on-phones` keeps the 14 px corners from
+ * tablets up, where the button shows its label.
+ */
+.candy[data-shape="round"] {
+    border-radius: 9999px;
+}
+
+@media (max-width: 767.98px) {
+    .candy[data-shape="round-on-phones"] {
+        border-radius: 9999px;
+    }
+}
+
 /* A sunflower chip: counts and prices in sunflowers. */
 .chip {
     border: 2px solid #ffb300;

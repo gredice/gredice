@@ -34,8 +34,15 @@ export const gameCardClassName = styles.card;
 export const gameCardRuleClassName = styles.cardRule;
 
 /**
- * A chunky candy button in a role colour. Pass `data-tone` with the tone
- * on the same element.
+ * Corners of a candy button: `rounded` (14 px) by default, `round` for an
+ * icon button in a pill card, or `round-on-phones` for one that shows its
+ * label only from tablets up. Pass it as `data-shape`.
+ */
+export type GameCandyShape = 'rounded' | 'round' | 'round-on-phones';
+
+/**
+ * A chunky candy button in a role colour. Pass `data-tone` with the tone,
+ * and `data-shape` for a round button, on the same element.
  */
 export function gameCandyClassName(className?: string) {
     return cx(styles.toned, styles.candy, className);
@@ -200,6 +207,7 @@ const candySizes = {
 export type GameCandyButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
     fullWidth?: boolean;
     ref?: Ref<HTMLButtonElement>;
+    shape?: GameCandyShape;
     size?: keyof typeof candySizes;
     startDecorator?: ReactNode;
     endDecorator?: ReactNode;
@@ -217,6 +225,7 @@ export function GameCandyButton({
     endDecorator,
     fullWidth,
     ref,
+    shape = 'rounded',
     size = 'md',
     startDecorator,
     tone = 'grass',
@@ -233,6 +242,7 @@ export function GameCandyButton({
                     className,
                 ),
             )}
+            data-shape={shape}
             data-tone={tone}
             ref={ref}
             type={type}

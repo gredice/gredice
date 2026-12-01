@@ -78,7 +78,37 @@ for (const phone of phones) {
                     'Sakrij dobre i loše susjede',
                 ]),
             );
+            // The action bar is one row of round buttons, like the pill
+            // around them; watering shows only its drop.
+            const actionBarControls = boxes.controls.filter(
+                (control) => control.card === 'action bar',
+            );
+            expect(actionBarControls.length).toBeGreaterThan(1);
+            for (const control of actionBarControls) {
+                expect(
+                    control.y + control.height / 2,
+                    `${control.name} stands in the action bar's one row`,
+                ).toBeCloseTo(
+                    (actionBarControls[0]?.y ?? 0) +
+                        (actionBarControls[0]?.height ?? 0) / 2,
+                    0,
+                );
+            }
+            const actionBar = page.locator('[data-raised-bed-action-bar]');
+            const watering = actionBar.getByRole('button', {
+                name: 'Zalijevanje',
+            });
+            await expect(watering).toHaveCSS('border-radius', '9999px');
+            expect(await watering.boundingBox()).toMatchObject({
+                height: 44,
+                width: 44,
+            });
             if (bed === 'crowded') {
+                await expect(
+                    page
+                        .locator('[data-quick-sowing-recommendations] button')
+                        .first(),
+                ).toHaveCSS('border-radius', '9999px');
                 // Quick sowing, the basket and the tasks all show.
                 expect(boxes.cards.map((card) => card.name)).toContain(
                     'quick sowing',
