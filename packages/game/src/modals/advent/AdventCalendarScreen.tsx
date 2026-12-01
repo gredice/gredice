@@ -17,6 +17,7 @@ type AdventCalendarScreenProps = {
     calendar: AdventCalendar;
     onDayClick: (day: AdventCalendarDay) => void;
     isOpening: boolean;
+    simulated?: boolean;
     futureDay: number | null;
     openError: string | null;
     retryOpen?: () => void;
@@ -39,6 +40,7 @@ const finalRewardMessages = {
 
 export function AdventCalendarScreen({
     calendar,
+    simulated = false,
     onDayClick,
     isOpening,
     futureDay,
@@ -88,7 +90,9 @@ export function AdventCalendarScreen({
                             {today.status === 'available' &&
                                 'Otvori današnje polje.'}
                             {today.status === 'opened' &&
-                                'Današnja nagrada je spremljena.'}
+                                (simulated
+                                    ? 'Današnja ogledna nagrada je otvorena.'
+                                    : 'Današnja nagrada je spremljena.')}
                         </Typography>
                     )}
                     {today?.status === 'opened' && nextOpening && (
@@ -104,7 +108,9 @@ export function AdventCalendarScreen({
                 privacyUrl={campaign.privacyUrl}
             />
             <Typography level="body3">
-                {finalRewardMessages[finalReward.status]}
+                {simulated && finalReward.status === 'earned'
+                    ? 'Ostvario si ogledni završni poklon.'
+                    : finalRewardMessages[finalReward.status]}
             </Typography>
 
             {/* Calendar grid */}

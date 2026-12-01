@@ -25,31 +25,21 @@ type AdventAwardScreenProps = {
     timeZone: string;
     nextOpensAt: string | null;
     finalRewardEarned: boolean;
+    simulated?: boolean;
     onContinue: () => void;
 };
 
-function AwardImage({ reward }: { reward: AdventReward }) {
+function AwardImage({
+    reward,
+}: {
+    reward: Exclude<AdventReward, { kind: 'sunflowers' }>;
+}) {
     const { data: plantSort } = usePlantSort(
         reward.kind === 'inventory' && reward.entityTypeName === 'plantSort'
             ? Number(reward.entityId)
             : undefined,
     );
     const { data: blocks } = useBlockData();
-
-    if (reward.kind === 'sunflowers') {
-        return (
-            <div className="relative">
-                <SantaCapIcon className="absolute -top-4 left-1/2 -translate-x-1/2 w-16 h-12 z-10 -rotate-12" />
-                <Image
-                    src={sunflowerMascotArtwork}
-                    alt=""
-                    width={120}
-                    height={120}
-                    loading="eager"
-                />
-            </div>
-        );
-    }
 
     if (reward.kind === 'outlet-seedling-coupon') {
         return (
@@ -93,6 +83,7 @@ export function AdventAwardScreen({
     timeZone,
     nextOpensAt,
     finalRewardEarned,
+    simulated = false,
     onContinue,
 }: AdventAwardScreenProps) {
     const reward = receipt.rewards[index];
@@ -108,7 +99,20 @@ export function AdventAwardScreen({
             )}
 
             <div className="relative z-10">
-                <AwardImage reward={reward} />
+                {reward.kind === 'sunflowers' ? (
+                    <div className="relative">
+                        <SantaCapIcon className="absolute -top-4 left-1/2 -translate-x-1/2 w-16 h-12 z-10 -rotate-12" />
+                        <Image
+                            src={sunflowerMascotArtwork}
+                            alt=""
+                            width={120}
+                            height={120}
+                            loading="eager"
+                        />
+                    </div>
+                ) : (
+                    <AwardImage reward={reward} />
+                )}
             </div>
 
             <Stack spacing={2} role="status">
@@ -131,9 +135,11 @@ export function AdventAwardScreen({
                     />
                 ) : (
                     <Typography level="body1" className="text-muted-foreground">
-                        {reward.kind === 'sunflowers'
-                            ? 'Suncokreti su dodani na račun.'
-                            : 'Nagrada je dodana u ruksak.'}
+                        {simulated
+                            ? 'Ogledna nagrada za provjeru kalendara.'
+                            : reward.kind === 'sunflowers'
+                              ? 'Suncokreti su dodani na račun.'
+                              : 'Nagrada je dodana u ruksak.'}
                     </Typography>
                 )}
                 {reward.kind === 'inventory' && reward.amount > 1 && (
@@ -154,9 +160,9 @@ export function AdventAwardScreen({
                 )}
                 {index + 1 === total && finalRewardEarned && (
                     <Typography level="body2">
-                        Otvorio si svih 24 polja i ostvario pravo na fizički
-                        poklon. Poslat ćemo ti anketu za dostavu ili
-                        preuzimanje.
+                        {simulated
+                            ? 'Otvorio si svih 24 ogledna polja i ostvario ogledni završni poklon.'
+                            : 'Otvorio si svih 24 polja i ostvario pravo na fizički poklon. Poslat ćemo ti anketu za dostavu ili preuzimanje.'}
                     </Typography>
                 )}
             </Stack>

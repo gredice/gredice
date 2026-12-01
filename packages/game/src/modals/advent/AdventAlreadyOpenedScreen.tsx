@@ -18,13 +18,17 @@ import { AdventOutletCouponDetails } from './AdventOutletCouponDetails';
 type AdventAlreadyOpenedScreenProps = {
     receipt: AdventReceipt;
     timeZone: string;
+    simulated?: boolean;
     onClose: () => void;
 };
 
 function SmallAwardImage({
     reward,
 }: {
-    reward: Exclude<AdventReward, { kind: 'outlet-seedling-coupon' }>;
+    reward: Exclude<
+        AdventReward,
+        { kind: 'outlet-seedling-coupon' | 'sunflowers' }
+    >;
 }) {
     const { data: plantSort } = usePlantSort(
         reward.kind === 'inventory' && reward.entityTypeName === 'plantSort'
@@ -33,11 +37,6 @@ function SmallAwardImage({
     );
     const { data: blocks } = useBlockData();
 
-    if (reward.kind === 'sunflowers') {
-        return (
-            <Image src={sunflowerMascotArtwork} alt="" width={40} height={40} />
-        );
-    }
     if (reward.entityTypeName === 'plantSort') {
         return (
             <PlantOrSortImage
@@ -69,6 +68,7 @@ function SmallAwardImage({
 export function AdventAlreadyOpenedScreen({
     receipt,
     timeZone,
+    simulated = false,
     onClose,
 }: AdventAlreadyOpenedScreenProps) {
     return (
@@ -82,7 +82,9 @@ export function AdventAlreadyOpenedScreen({
                     Dan {receipt.day}
                 </Typography>
                 <Typography level="body2">
-                    Nagrade za ovaj dan su spremljene.
+                    {simulated
+                        ? 'Ogledne nagrade za ovaj dan.'
+                        : 'Nagrade za ovaj dan su spremljene.'}
                 </Typography>
             </Stack>
 
@@ -110,10 +112,19 @@ export function AdventAlreadyOpenedScreen({
                             }
                             className="bg-muted rounded-lg p-3 flex items-center justify-center gap-2"
                         >
-                            <SmallAwardImage reward={reward} />
+                            {reward.kind === 'sunflowers' ? (
+                                <Image
+                                    src={sunflowerMascotArtwork}
+                                    alt=""
+                                    width={40}
+                                    height={40}
+                                />
+                            ) : (
+                                <SmallAwardImage reward={reward} />
+                            )}
                             <span>
                                 {reward.kind === 'sunflowers'
-                                    ? `${reward.amount} suncokreta na računu`
+                                    ? `${reward.amount} suncokreta${simulated ? '' : ' na računu'}`
                                     : `${reward.title} × ${reward.amount} u ruksaku`}
                             </span>
                         </li>

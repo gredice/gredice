@@ -10,6 +10,7 @@ import { useCurrentUser } from './hooks/useCurrentUser';
 import { useGardenPackUnitPlace } from './hooks/useGardenPackUnitPlace';
 import { useMarkTutorialChecklistTaskReady } from './hooks/useTutorialChecklist';
 import { AccountHud } from './hud/AccountHud';
+import { useAdventDateSimulation } from './hud/AdventDateSimulationProvider';
 import { AdventHud } from './hud/AdventHud';
 import { AudioHud } from './hud/AudioHud';
 import { AutumnActivityHud } from './hud/AutumnActivityHud';
@@ -123,6 +124,7 @@ export function GameHud({
     );
     const showAccountEconomy =
         !isLocalSandbox && (!isSandbox || Boolean(currentUser?.isTemporary));
+    const showAdventSimulation = useAdventDateSimulation().active;
     const showLoadedAccountEconomy =
         Boolean(currentGarden) && showAccountEconomy;
     const closeupHiddenHudClassName = cx(
@@ -214,7 +216,7 @@ export function GameHud({
                 {!isLocalSandbox && (
                     <ShoppingCartHud enabled={showLoadedAccountEconomy} />
                 )}
-                {showLoadedAccountEconomy && (
+                {(showLoadedAccountEconomy || showAdventSimulation) && (
                     <div className={closeupHiddenHudClassName}>
                         <AdventHud />
                     </div>
@@ -333,7 +335,7 @@ export function GameHud({
                 />
             )}
             {!isLocalSandbox && <OverviewModal />}
-            {!isLocalSandbox && <AdventModal />}
+            {(!isLocalSandbox || showAdventSimulation) && <AdventModal />}
             {!isLocalSandbox && <GiftBoxModal />}
             <WoodenSignModal />
             {!isLocalSandbox && !suppressOpeningHud && (

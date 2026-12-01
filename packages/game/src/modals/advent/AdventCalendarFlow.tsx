@@ -6,10 +6,8 @@ import {
     type AdventCalendarDay,
     type AdventReceipt,
     AdventRequestError,
-    type AdventScope,
     isAdventOpenUncertain,
 } from '../../hooks/adventCampaignRequests';
-import { useOpenAdventDay } from '../../hooks/useOpenAdventDay';
 import { AdventAlreadyOpenedScreen } from './AdventAlreadyOpenedScreen';
 import { AdventAwardScreen } from './AdventAwardScreen';
 import { AdventCalendarScreen } from './AdventCalendarScreen';
@@ -23,17 +21,24 @@ type AdventScreen =
     | { kind: 'opened'; receipt: AdventReceipt };
 
 type AdventCalendarFlowProps = {
-    scope: AdventScope;
     calendar: AdventCalendar;
-    refreshFailed: boolean;
-    refresh: () => void;
+    openDay: (input: {
+        day: number;
+        verifyFirst?: boolean;
+    }) => Promise<{ receipt: AdventReceipt }>;
+    isOpening?: boolean;
+    refreshFailed?: boolean;
+    refresh?: () => void;
+    simulated?: boolean;
 };
 
 export function AdventCalendarFlow({
-    scope,
     calendar,
-    refreshFailed,
+    openDay,
+    isOpening = false,
+    refreshFailed = false,
     refresh,
+    simulated = false,
 }: AdventCalendarFlowProps) {
     const [screen, setScreen] = useState<AdventScreen>(() => ({
         kind:
@@ -47,7 +52,6 @@ export function AdventCalendarFlow({
     const [failedDay, setFailedDay] = useState<number | null>(null);
     const [openError, setOpenError] = useState<string | null>(null);
     const opening = useRef(false);
-    const openDay = useOpenAdventDay(scope);
     const returnToCalendar = () => setScreen({ kind: 'calendar' });
 
     async function openReward(day: number, verifyFirst = false) {
@@ -58,7 +62,7 @@ export function AdventCalendarFlow({
         setOpenError(null);
 
         try {
-            const { receipt } = await openDay.mutateAsync({ day, verifyFirst });
+            const { receipt } = await openDay({ day, verifyFirst });
             setScreen(
                 receipt.rewards.length > 0
                     ? { kind: 'award', receipt, index: 0 }
@@ -131,6 +135,7 @@ export function AdventCalendarFlow({
                     index={screen.index}
                     timeZone={calendar.campaign.timeZone}
                     nextOpensAt={calendar.campaign.nextOpensAt}
+                    simulated={simulated}
                     finalRewardEarned={
                         screen.receipt.day === 24 &&
                         calendar.finalReward.status === 'earned'
@@ -149,6 +154,7 @@ export function AdventCalendarFlow({
                 <AdventAlreadyOpenedScreen
                     receipt={screen.receipt}
                     timeZone={calendar.campaign.timeZone}
+                    simulated={simulated}
                     onClose={returnToCalendar}
                 />
             );
@@ -164,8 +170,9 @@ export function AdventCalendarFlow({
             return (
                 <AdventCalendarScreen
                     calendar={calendar}
+                    simulated={simulated}
                     onDayClick={handleDayClick}
-                    isOpening={openDay.isPending}
+                    isOpening={isOpening}
                     futureDay={futureDay}
                     openError={openError}
                     retryOpen={

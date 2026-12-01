@@ -6,6 +6,7 @@ import { cx } from '@gredice/ui/utils';
 import { useEffect, useState } from 'react';
 import { useAdventCalendar } from '../hooks/useAdventCalendar';
 import { SantaCapIcon } from '../icons/SantaCap';
+import { useAdventDateSimulation } from './AdventDateSimulationProvider';
 import { HudCard } from './components/HudCard';
 import { HudMessageBubble } from './components/HudMessageBubble';
 
@@ -37,7 +38,12 @@ function useAdventMessageDismissed(key: string | null) {
 export function AdventHud() {
     const [, setAdventParam] = useSearchParam('advent');
 
-    const { data: calendar, scope, isError } = useAdventCalendar();
+    const simulation = useAdventDateSimulation();
+    const { data, scope, isError } = useAdventCalendar(!simulation.active);
+    const calendar = simulation.active ? simulation.calendar : data;
+    const label = simulation.active
+        ? 'Adventski kalendar · simulacija'
+        : 'Adventski kalendar';
     const today = calendar?.campaign.today;
     const hasDayToOpen = calendar?.days.some(
         (day) => day.day === today && day.status === 'available',
@@ -50,8 +56,10 @@ export function AdventHud() {
 
     if (
         !calendar ||
-        isError ||
-        (calendar.campaign.status === 'closed' && calendar.openedCount === 0)
+        (!simulation.active &&
+            (isError ||
+                (calendar.campaign.status === 'closed' &&
+                    calendar.openedCount === 0)))
     )
         return null;
 
@@ -85,8 +93,8 @@ export function AdventHud() {
                             hasDayToOpen &&
                                 'border-[1.5px] border-green-400 !bg-green-500 dark:!bg-green-800 hover:!bg-green-400 dark:hover:!bg-green-600',
                         )}
-                        title="Adventski kalendar"
-                        aria-label="Adventski kalendar"
+                        title={label}
+                        aria-label={label}
                         onClick={() => setAdventParam('open')}
                     >
                         <SantaCapIcon className="size-6 shrink-0" />

@@ -30,6 +30,27 @@ export const enableDebugHudFlag = flag<boolean>({
     options: booleanFlagOptions,
 });
 
+export const enableAdventCalendarRedesignFlag = flag<boolean>({
+    key: 'enableAdventCalendarRedesign',
+    description: 'Show the Zimski vrt Advent calendar design.',
+    ...(process.env.FLAGS
+        ? { adapter: vercelAdapter }
+        : { decide: () => false }),
+    defaultValue: false,
+    options: booleanFlagOptions,
+});
+
+export const enableAdventCalendarDateSimulationFlag = flag<boolean>({
+    key: 'enableAdventCalendarDateSimulation',
+    description:
+        'Preview an isolated Advent calendar using the Debug HUD clock.',
+    ...(process.env.FLAGS
+        ? { adapter: vercelAdapter }
+        : { decide: () => false }),
+    defaultValue: false,
+    options: booleanFlagOptions,
+});
+
 export const enableSuncokretDebugFlag = flag<boolean>({
     key: 'enableSuncokretDebug',
     description: 'Show Suncokret AI debug metadata in chat conversations.',

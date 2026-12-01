@@ -23,9 +23,9 @@ Plan prati [prijedloge i odabrani V6](./advent-calendar-improvements-2026.md). D
 
 `enableAdventCalendarRedesign` odvaja novi izgled od postojećeg kalendara. `enableAdventCalendarDateSimulation`, zajedno s postojećim `enableDebugHud`, omogućuje izbor Advent datuma i povratak na stvarno vrijeme. Oba nova flaga početno su isključena.
 
-Postojeći `apps/garden/app/flags.ts`, `getGardenGameFlags`, `GameFlagsContext`, `SeasonDateControl`, `freezeTime` i `useLiveTime` polazište su izvedbe. Nova kontrola treba pokriti datume prije adventa, 1./12./24. prosinca i nakon adventa, granice godine te ponoć u zoni kampanje. Datum kampanje i ugođaj dan/noć provjeravaju se zajedno.
+U Vercel Toolbaru razvojnog ili pretpreglednog okruženja uključi `enableDebugHud` i `enableAdventCalendarDateSimulation`. U Debug HUD-u zamrzni sat vrta kontrolom **Time of year** i odaberi datum kampanje. Otvori **Adventski kalendar · simulacija** u HUD-u. Simulirani kalendar prati isti sat kao sezona i svjetlo vrta. Granice pojedinih dana računaju se u zoni `Europe/Zagreb`.
 
-Simulirani HUD, današnje polje, dostupnost i otvaranja koriste iste izolirane testne podatke. Nema stvarnih dodjela, promjene računa ni miješanja testne i stvarne predmemorije. Isključivanje simulacije vraća stvarno stanje; poslužitelj i dalje odlučuje o stvarnoj dostupnosti i dodjeli.
+Simulirani HUD, današnje polje, dostupnost i otvaranja koriste iste izolirane testne podatke. Nema stvarnih dodjela, promjene računa ni miješanja testne i stvarne predmemorije. **Reset time** ili isključivanje zastavice briše ogledni napredak i vraća stvarno stanje. Poslužitelj i dalje odlučuje o stvarnoj dostupnosti i dodjeli.
 
 ## Redoslijed
 
