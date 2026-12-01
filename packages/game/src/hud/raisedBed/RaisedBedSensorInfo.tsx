@@ -42,7 +42,7 @@ interface CustomTooltipProps {
     payload?: TooltipPayload[];
     header: string;
     textColor?: string;
-    label?: string;
+    label?: number | string;
     unit?: string;
 }
 
@@ -55,17 +55,21 @@ function CustomTooltip({
     unit,
 }: CustomTooltipProps) {
     if (active && payload?.length) {
-        const payloadFormatted = label
-            ? new Date(String(label)).toLocaleDateString('hr-HR', {
-                  month: 'short',
-                  day: 'numeric',
-              }) +
-              ' ' +
-              new Date(String(label)).toLocaleTimeString('hr-HR', {
-                  hour: '2-digit',
-                  minute: '2-digit',
-              })
-            : undefined;
+        // The time axis hands over the reading's timestamp as a number;
+        // turned into a string first it parsed as "Invalid Date".
+        const date = label === undefined ? undefined : new Date(label);
+        const payloadFormatted =
+            date && !Number.isNaN(date.getTime())
+                ? date.toLocaleDateString('hr-HR', {
+                      month: 'short',
+                      day: 'numeric',
+                  }) +
+                  ' ' +
+                  date.toLocaleTimeString('hr-HR', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                  })
+                : undefined;
         return (
             <div className="bg-white p-3 border border-gray-200 rounded-lg shadow-lg">
                 {payloadFormatted && (
