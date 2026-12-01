@@ -151,9 +151,39 @@ async function measureHeader(dialog: Locator) {
                 .map((rect) => Math.round(rect.top)),
         );
         const text = range.getBoundingClientRect();
+        // Ancestors up to the popup that clip their content and do not
+        // hold the whole text, e.g. a fixed-height header.
+        const clippingAncestors: string[] = [];
+        const popup = element.closest('[role="dialog"]');
+        for (
+            let parent = element.parentElement;
+            parent && popup?.contains(parent);
+            parent = parent.parentElement
+        ) {
+            const parentStyle = getComputedStyle(parent);
+            if (
+                parentStyle.overflowX === 'visible' &&
+                parentStyle.overflowY === 'visible'
+            ) {
+                continue;
+            }
+            const box = parent.getBoundingClientRect();
+            if (
+                text.top < box.top - 0.5 ||
+                text.bottom > box.bottom + 0.5 ||
+                text.left < box.left - 0.5 ||
+                text.right > box.right + 0.5
+            ) {
+                clippingAncestors.push(parent.className);
+            }
+        }
         return {
+            clientHeight: element.clientHeight,
             clientWidth: element.clientWidth,
+            clippingAncestors,
+            lineClamp: style.getPropertyValue('-webkit-line-clamp'),
             lines: lineTops.size,
+            scrollHeight: element.scrollHeight,
             scrollWidth: element.scrollWidth,
             text: {
                 bottom: text.bottom,
@@ -191,6 +221,39 @@ async function measureHeader(dialog: Locator) {
     };
 }
 
+type Header = Awaited<ReturnType<typeof measureHeader>>;
+
+/**
+ * The whole title shows: no ellipsis or line clamp, nothing clipped
+ * sideways or below, and every line of text inside the heading box, so
+ * the line count is a count of visible lines.
+ */
+function expectWholeTitle(header: Header, title: string) {
+    expect(header.title.textContent).toBe(title);
+    expect(header.title.textOverflow).not.toBe('ellipsis');
+    expect(header.title.whiteSpace).not.toBe('nowrap');
+    expect(header.title.lineClamp).toBe('none');
+    expect(header.title.scrollWidth).toBeLessThanOrEqual(
+        header.title.clientWidth,
+    );
+    expect(header.title.scrollHeight).toBeLessThanOrEqual(
+        header.title.clientHeight,
+    );
+    expect(header.title.text.left).toBeGreaterThanOrEqual(
+        header.heading.left - 0.5,
+    );
+    expect(header.title.text.right).toBeLessThanOrEqual(
+        header.heading.right + 0.5,
+    );
+    expect(header.title.text.top).toBeGreaterThanOrEqual(
+        header.heading.top - 0.5,
+    );
+    expect(header.title.text.bottom).toBeLessThanOrEqual(
+        header.heading.bottom + 0.5,
+    );
+    expect(header.title.clippingAncestors).toEqual([]);
+}
+
 for (const theme of themes) {
     for (const layout of titleLayouts) {
         for (const withHelp of [false, true]) {
@@ -224,13 +287,8 @@ for (const theme of themes) {
                         (isPhone ? 0 : 1) + (withHelp ? 1 : 0),
                     );
 
-                    // The whole title shows: no ellipsis, nothing cut off.
-                    expect(header.title.textContent).toBe(title);
-                    expect(header.title.textOverflow).not.toBe('ellipsis');
-                    expect(header.title.whiteSpace).not.toBe('nowrap');
-                    expect(header.title.scrollWidth).toBeLessThanOrEqual(
-                        header.title.clientWidth,
-                    );
+                    // The whole title shows, on more than one line.
+                    expectWholeTitle(header, title);
                     expect(header.title.lines).toBeGreaterThan(1);
 
                     // Neither the title nor its text runs under a corner
@@ -242,14 +300,8 @@ for (const theme of themes) {
                         );
                     }
 
-                    // The text stays in its heading, beside the icon
-                    // medallion and above the description.
-                    expect(header.title.text.left).toBeGreaterThanOrEqual(
-                        header.heading.left - 0.5,
-                    );
-                    expect(header.title.text.right).toBeLessThanOrEqual(
-                        header.heading.right + 0.5,
-                    );
+                    // The heading sits beside the icon medallion and above
+                    // the description.
                     expect(header.medallion.right).toBeLessThanOrEqual(
                         header.heading.left,
                     );
@@ -288,15 +340,55 @@ for (const theme of themes) {
                 const dialog = await openedDialog(page, 'Vlažnost tla');
                 const header = await measureHeader(dialog);
 
+                expectWholeTitle(header, 'Vlažnost tla');
                 expect(header.title.lines).toBe(1);
-                expect(header.title.scrollWidth).toBeLessThanOrEqual(
-                    header.title.clientWidth,
-                );
                 for (const corner of header.cornerBoxes) {
                     expect(intersects(header.heading, corner)).toBe(false);
                 }
                 expect(header.overflow.popup).toBeLessThanOrEqual(0);
             });
         }
+
+        const { title } = longTitles[0];
+        test(`a long title wraps beside a header action on ${layout.name} with help in the ${theme} theme`, async ({
+            mount,
+            page,
+        }) => {
+            await page.setViewportSize({
+                height: layout.height,
+                width: layout.width,
+            });
+            await applyTheme(page, theme);
+            await mount(
+                <GameModalTitleFixture title={title} withAction withHelp />,
+            );
+            await expectTheme(page, theme);
+
+            const dialog = await openedDialog(page, title);
+            const header = await measureHeader(dialog);
+            const action = await boxOf(
+                dialog.getByRole('button', { name: 'Osvježi' }),
+            );
+
+            expectWholeTitle(header, title);
+            expect(header.title.lines).toBeGreaterThan(1);
+
+            // The action stays to the right of the title, clear of the
+            // icon medallion and the corner medallions, inside the card.
+            expect(action.left).toBeGreaterThanOrEqual(header.heading.right);
+            for (const box of [
+                header.heading,
+                header.title.text,
+                header.medallion,
+                ...header.cornerBoxes,
+            ]) {
+                expect(intersects(action, box)).toBe(false);
+            }
+            expect(action.right).toBeLessThanOrEqual(header.popup.right);
+            expect(header.overflow.popup).toBeLessThanOrEqual(0);
+            if (header.overflow.content !== undefined) {
+                expect(header.overflow.content).toBeLessThanOrEqual(0);
+            }
+        });
     }
 }

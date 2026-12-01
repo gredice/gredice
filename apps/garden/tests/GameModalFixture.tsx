@@ -38,16 +38,28 @@ export function GameModalInitialFocusFixture({
     );
 }
 
-/** An open game modal with a header icon, a description and, optionally, help. */
+/**
+ * An open game modal with a header icon, a description and, optionally,
+ * help and a header action.
+ */
 export function GameModalTitleFixture({
     title,
+    withAction = false,
     withHelp,
 }: {
     title: string;
+    withAction?: boolean;
     withHelp: boolean;
 }) {
     return (
         <GameModal
+            headerAction={
+                withAction ? (
+                    <GameCandyButton size="sm" tone="cream" type="button">
+                        Osvježi
+                    </GameCandyButton>
+                ) : undefined
+            }
             headerDescription="Zadnjih sedam dana"
             headerIcon={<GameGiftIcon />}
             help={
