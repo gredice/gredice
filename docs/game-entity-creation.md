@@ -41,7 +41,7 @@ Shape, colour and material rules for the model are in
 1. Download the model from the task source, for example a Linear attachment.
 2. Save it as `assets/game-assets/<EntityName>.blend`.
 3. Inspect object names in Blender and rename them to stable, entity-prefixed
-   names such as `WateringCan_Body` and `WateringCan_Handle`.
+   names such as `WateringCan_Body` and `WateringCan_Rose_Head`.
 4. Assign real materials in Blender when possible. Keep runtime materials in the
    React component when weather overlays, seasonal variants, or animated
    surfaces need code control.
@@ -64,7 +64,9 @@ Add the asset to `assets/game-assets.json` with every exported object name:
     "preload": "lazy",
     "objects": [
         "WateringCan_Body",
-        "WateringCan_Handle",
+        "WateringCan_Handle_Grip",
+        "WateringCan_Rose_Face_Dots",
+        "WateringCan_Rose_Head",
         "WateringCan_Water"
     ]
 }

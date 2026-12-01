@@ -1038,7 +1038,8 @@ improvements below to follow-ups under #5933.
    value of about 0.49 on the wooden bench and the bridge stringers, under
    the 0.55 floor. Lift the deep wood for everything that uses it, or move the
    bench to the default plank? And which roughness does the shared wood use?
-6. Oversized props: the watering can is about 1.25 × 0.39 in the game, and
+6. Oversized props: the watering can is about 1.07 × 0.40 in the game (the
+   galvanised can of 2026-12-01; the can before it was 1.25 × 0.39), and
    the tree (1.12) and pine (1.09) canopies are wider than the 0.9 × 0.9 of a
    1×1 prop. All three are purchased or placed items. Shrink them, or allow
    these overhangs?

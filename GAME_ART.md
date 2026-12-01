@@ -99,34 +99,62 @@ One tile is one unit. The default camera zoom is 100 pixels per unit.
 
 ## Mulch
 
-Built 2026-11-30 (owner feedback: the flat mulch tiles looked bland).
+Built 2026-11-30 (owner feedback: the flat mulch tiles looked bland). Coconut
+and hay were redesigned on 2026-12-01, each the owner's pick from three
+options; wood stays as built.
 
-- A mulch tile is a low bed in a darker tone with chunky pieces lying on it,
-  in four tones of its role. Each of the three reads by shape as well as
+- A mulch tile is a low bed in a darker tone with pieces lying on it, in
+  four tones of its role. Each of the three reads by shape as well as
   colour:
 
   | Mulch | Pieces | Colour |
   | --- | --- | --- |
   | Wood | Flat bark chips with cut corners, laid every way | Amber-brown, a few pale cut faces |
-  | Coconut | Thick curled coir fibres, tangled over soft cushions | Rust red-brown, never yellow |
-  | Hay | Straws in bundles laid across each other | The hay role and its shade |
+  | Coconut | Shaggy locks of coir, each a brush of three or four tapered fibres, combed around a whorl like the hair on a coconut shell, over soft cushions | Chestnut red-brown, never yellow, salmon or pink |
+  | Hay | A dense thatch of fine straw, 180 stalks to a tile, most of them eight times as long as wide and more, combed one way with one stalk in four fallen across | The hay role with a deeper shade and paler dry stalks, over a deep straw bed |
 
+- Hay is an owner-approved exception, decided 2026-12-01. The owner chose
+  the dense fine thatch over the chunkier options, knowing that it breaks
+  two rules of this guide:
+  - its stalks are single flat faces with no bevelled sides, against
+    "Bevel every edge the camera can see" in [Shape](#shape);
+  - at 0.034 wide they are under the smallest detail this guide allows, 0.1
+    units across in [Textures](#textures), so hay reads as a texture more
+    than as single pieces.
+
+  The exception covers hay only. Wood, coconut and any new mulch keep both
+  rules.
+- Because the stalks are flat and take the same light, tone carries the hay:
+  its four tones are set wider apart than on chunky pieces, and stalks near
+  each other mostly share a tone, in broad soft drifts like a painted
+  texture, not an even speckle. A stalk leans very little, and no face
+  looks down: a face turned from the sun takes the cool shade tint and
+  shows as grey litter. `restyle_mulch` turns every face of a mulch model
+  up when it builds it.
 - Mulch tiles side by side are one bed. The game draws the bed, shaped to
   the neighbouring tiles, and lays the model's pieces on it. Pieces along a
   side with no mulch neighbour are left out, and the rest hang up to 0.06
   over the bed edge, so a bed has a ragged edge instead of a straight one.
 - Neighbouring tiles turn their pieces so the layout does not repeat: chips
-  and coir by quarter turns, straw by half turns like a chessboard. Straws
-  point somewhere, and quarter turns line them up into a star at every
-  corner. Rotating a mulch block turns its pieces.
+  and coir by quarter turns, straw by half turns like a chessboard. A half
+  turn keeps the way the straw is combed, so a bed is combed from end to
+  end; quarter turns would weave it into squares. The coir whorl sits off
+  the tile's middle, so the quarter turns move it on every tile. Rotating a
+  mulch block turns its pieces.
 - A layout must not aim pieces at a tile corner or frame the tile with
   pieces along its sides. Both show as a repeated figure over a large bed.
+  So does anything that stands out once per tile: straws crossed into a
+  lattice, or a few bright pieces on top.
+- Fibres are never thick, even curls in a light tone on a dark bed, and
+  straws are never short and thick: the first read as worms, the second as
+  chips of potato (owner feedback 2026-12-01).
 - In a raised bed the same pieces fill the bed up to its frame and stay
   inside the frame's inner faces, on a whole-bed patch and on single fields
   at the bed's edge. A single mulched field shows fewer, larger pieces,
   because pieces at tile scale turn into noise on a field.
 - Pieces are 0.02 to 0.06 high, so props still stand on mulch. A tile draws
-  at most 400 triangles.
+  at most 400 triangles: joined to mulch on every side, wood draws 386,
+  coconut 356 and hay 362; alone, 246, 292 and 232.
 - The dark warm tones are authored a step warmer than they should look: the
   sky fill adds blue to a top face and would turn them pink.
 - The layouts and tones are in `assets/scripts/mulch_layouts.py`, which
@@ -162,6 +190,46 @@ Built 2026-11-26 (user request: waterfalls on the edges of water blocks).
   [docs/game-party-style.md](./docs/game-party-style.md), the render cost
   in [docs/game-scene-performance.md](./docs/game-scene-performance.md).
 
+## Watering can
+
+Rebuilt 2026-12-01 as the "galvanised classic", the owner's pick from three
+options.
+
+- A classic galvanised garden can: an oval zinc drum with a swaged base hoop
+  and a riveted band, a rolled rim, a half hood over the front of the
+  opening, a long straight spout with a big brass rose, and a carrying arch
+  over the top with a wooden grip.
+- Zinc is the dominant colour, brass the secondary and the timber grip the
+  accent:
+
+  | Part | Role |
+  | --- | --- |
+  | Drum, hood, spout, strut and carrying arch | Galvanised zinc |
+  | Rose | Holiday gold, as brass |
+  | Rose holes, painted as flat dots | Iron |
+  | Grip | Timber, dark |
+  | Water in the open half | Water |
+
+- One mesh per colour: `WateringCan_Body`, `WateringCan_Handle_Grip`,
+  `WateringCan_Rose_Head` and `WateringCan_Rose_Face_Dots`, with
+  `WateringCan_Water` for the water. `wateringCanParts` in
+  `packages/game/src/entities/WateringCan.tsx` lists the lit parts with
+  their materials; the placed can, the instanced renderer and the snow
+  overlay count all read that list.
+- The can is a redesign, not a reshape, so it is the one prop whose object
+  names changed. Four parts of the old can (`WateringCan_Base_Ring`,
+  `WateringCan_Fill_Rim`, `WateringCan_Spout` and `WateringCan_Handle`) are
+  now shapes of the zinc body, and `WateringCan_Handle_Grip` is new. The
+  pivot, the spout along +X and the draw scale of 0.35 stay as they were,
+  and the base sits on the floor.
+- In the game it is about 1.07 long, 0.40 wide and 0.72 high, down from
+  1.25 long, and keeps its contact shadow. It is still longer than the
+  0.9 × 0.9 of a 1×1 prop; that overhang is open decision 6 in
+  [docs/game-party-style.md](./docs/game-party-style.md).
+- 2,616 triangles, down from 2,892.
+- `restyle_watering_can` in `assets/scripts/party-pass-props.py` builds it,
+  modelled in game units.
+
 ## Colour
 
 - Choose colours by how they look on screen. The scene lights a sunlit top
@@ -196,6 +264,7 @@ Colour roles, as the sRGB colour a sunlit face shows on screen:
 | Crop leaf, base and highlight | `#5fc93a`, `#a4e352` | 0.5 |
 | Stone | `#b3bdd3` | 0.6 |
 | Steel, tinted blue | `#8fc0ee` | 0.3 |
+| Galvanised zinc (neutral) | `#bfd2b0` | 0.4 |
 | Water | `#35b4ff` | 0.12 |
 | Ripe red | `#f23b2c` | 0.25 |
 | Carrot orange | `#ff8a1c` | 0.4 |
@@ -203,6 +272,10 @@ Colour roles, as the sRGB colour a sunlit face shows on screen:
 
 These are the values used in the example scene. Extend the table when a new
 role is needed instead of inventing a one-off colour.
+
+Galvanised zinc is a pale sage neutral, greener and quieter than steel, for
+dull weathered metal such as the [watering can](#watering-can). Steel stays
+the role for bright tools and blades.
 
 Moss is softer and lighter than the canopy, so a moss cushion reads apart
 from leaves and lawn. End grain is the cut face of a round log, with nut

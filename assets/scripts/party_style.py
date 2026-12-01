@@ -110,6 +110,7 @@ SCREEN_ROLES = {
     "crop_leaf_light": ("#a4e352", 0.5),
     "stone": ("#b3bdd3", 0.6),
     "steel": ("#8fc0ee", 0.3),
+    "galvanised_zinc": ("#bfd2b0", 0.4),
     "water": ("#35b4ff", 0.12),
     "ripe_red": ("#f23b2c", 0.25),
     "carrot_orange": ("#ff8a1c", 0.4),

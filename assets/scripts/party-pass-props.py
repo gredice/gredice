@@ -11,7 +11,9 @@ Rules this script keeps:
   the runtime keeps finding the same nodes. Shapes are authored in world
   metres and converted into each object's own space. Where an object carried
   its size in a non-uniform scale (the beach chair bars), the scale is moved
-  into the mesh so the bevels stay round.
+  into the mesh so the bevels stay round. The watering can is the exception:
+  it is a redesign with one mesh per colour, and `WateringCan.tsx` lists its
+  parts.
 - Timber materials keep the shared wood profile (`timberAssetPalette.unit.ts`),
   so only their shapes change.
 - Footprints stay inside what each prop had. The stool keeps its pinned bounds,
@@ -77,6 +79,7 @@ SCREEN = {
     name: role(name)
     for name in (
         "steel",
+        "galvanised_zinc",
         "water",
         "timber_light",
         "timber_dark",
@@ -90,6 +93,7 @@ SCREEN = {
         "pumpkin_light",
         "enamel_blue",
         "holiday_gold",
+        "iron",
     )
 }
 SCREEN.update(
@@ -1150,60 +1154,344 @@ def restyle_wooden_bench():
 
 
 # ------------------------------------------------------------- watering can
-def restyle_watering_can():
-    import numpy
+# The can is modelled in game units: one tile is 1, the floor is z = 0, the
+# pivot is the origin and the spout points along +X. WateringCan.tsx draws the
+# asset at CAN_SCALE, so the meshes are written at 1 / CAN_SCALE.
+CAN_SCALE = 0.35
 
-    paint("Material.WateringCan.Body", "enamel_blue", double_sided=True)
-    paint("Material.WateringCan.Trim", "holiday_gold", double_sided=True)
-    paint("Material.WateringCan.Dark", "steel", double_sided=True)
+
+def arc_profile(centre_r, centre_z, radius, start_degrees, end_degrees, steps):
+    """Points (radius, height) on a circular arc of a lathe profile."""
+    return [
+        (
+            centre_r + math.cos(math.radians(angle)) * radius,
+            centre_z + math.sin(math.radians(angle)) * radius,
+        )
+        for angle in (
+            start_degrees + (end_degrees - start_degrees) * step / steps
+            for step in range(steps + 1)
+        )
+    ]
+
+
+def profile_height(profile, radius):
+    """Height of a lathe profile at `radius`, by linear interpolation."""
+    for (r0, z0), (r1, z1) in zip(profile, profile[1:]):
+        low, high = min(r0, r1), max(r0, r1)
+        if low <= radius <= high and high - low > 1e-9:
+            return z0 + (z1 - z0) * (radius - r0) / (r1 - r0)
+    return profile[-1][1]
+
+
+def add_tube(bm, path, radii, segments=10, side=(0.0, 1.0, 0.0), flatten=1.0):
+    """A tube along `path` with one radius per point.
+
+    The path lies in the plane across `side`, which keeps the rings from
+    twisting. `flatten` scales the section along `side`, for a strap. The ends
+    stay open: they sit inside the parts the tube joins.
+    """
+    path = [Vector(point) for point in path]
+    side = Vector(side).normalized()
+    rings = []
+    for index, point in enumerate(path):
+        before = path[max(0, index - 1)]
+        after = path[min(len(path) - 1, index + 1)]
+        tangent = (after - before).normalized()
+        normal = side.cross(tangent).normalized()
+        radius = radii[index]
+        rings.append(
+            [
+                bm.verts.new(
+                    point
+                    + side * (math.cos(step / segments * math.tau) * radius * flatten)
+                    + normal * (math.sin(step / segments * math.tau) * radius)
+                )
+                for step in range(segments)
+            ]
+        )
+    faces = []
+    for ring, following in zip(rings, rings[1:]):
+        for step in range(segments):
+            after = (step + 1) % segments
+            faces.append(
+                bm.faces.new((ring[step], ring[after], following[after], following[step]))
+            )
+    bmesh.ops.recalc_face_normals(bm, faces=faces)
+    return faces
+
+
+def add_lathe_sector(bm, profile, segments, start, end, scale=(1.0, 1.0)):
+    """Revolves `profile` around Z from angle `start` to `end` (radians).
+
+    As `add_lathe`, but open at both ends of the sweep and without poles: a
+    radius of 0 makes a fan around the axis point.
+    """
+    rings = []
+    for radius, height in profile:
+        if radius < 1e-6:
+            rings.append([bm.verts.new((0.0, 0.0, height))])
+            continue
+        rings.append(
+            [
+                bm.verts.new(
+                    (
+                        math.cos(start + (end - start) * index / segments) * radius * scale[0],
+                        math.sin(start + (end - start) * index / segments) * radius * scale[1],
+                        height,
+                    )
+                )
+                for index in range(segments + 1)
+            ]
+        )
+    faces = []
+    for lower, upper in zip(rings, rings[1:]):
+        for index in range(segments):
+            if len(lower) == 1 and len(upper) == 1:
+                continue
+            if len(lower) == 1:
+                faces.append(bm.faces.new((lower[0], upper[index + 1], upper[index])))
+            elif len(upper) == 1:
+                faces.append(bm.faces.new((lower[index], lower[index + 1], upper[0])))
+            else:
+                faces.append(
+                    bm.faces.new(
+                        (lower[index], lower[index + 1], upper[index + 1], upper[index])
+                    )
+                )
+    return faces
+
+
+def add_flat_disc(bm, centre, normal, radius, segments=8):
+    """A flat disc facing `normal`: painted detail such as a rose hole."""
+    matrix = Matrix.Translation(Vector(centre)) @ frame_for(normal)
+    verts = [
+        bm.verts.new(
+            matrix
+            @ Vector(
+                (
+                    math.cos(step / segments * math.tau) * radius,
+                    math.sin(step / segments * math.tau) * radius,
+                    0.0,
+                )
+            )
+        )
+        for step in range(segments)
+    ]
+    return [bm.faces.new(verts)]
+
+
+def can_material(name, colour, double_sided=True):
+    """Paints a can material, creating it from the body material if needed."""
+    if bpy.data.materials.get(name) is None:
+        material = bpy.data.materials["Material.WateringCan.Body"].copy()
+        material.name = name
+    return paint(name, colour, double_sided=double_sided)
+
+
+def write_can(parts):
+    """Writes the can's meshes and drops every part that is not in `parts`.
+
+    `parts` maps an object name to (bmesh in game units, material name). New
+    objects take the body's transform, so every part keeps the mesh scale the
+    snow overlay thickness was tuned for.
+    """
+    body = bpy.data.objects["WateringCan_Body"]
+    for obj in list(bpy.data.objects):
+        if obj.name.startswith("WateringCan_") and obj.name not in parts:
+            bpy.data.objects.remove(obj, do_unlink=True)
+    for name, (bm, material_name) in parts.items():
+        obj = bpy.data.objects.get(name)
+        if obj is None:
+            obj = bpy.data.objects.new(name, bpy.data.meshes.new(name))
+            for collection in body.users_collection:
+                collection.objects.link(obj)
+            obj.location = body.location
+            obj.rotation_euler = body.rotation_euler
+            obj.scale = body.scale
+        set_slots(obj, [material_name])
+        bmesh.ops.scale(bm, vec=(1 / CAN_SCALE,) * 3, verts=bm.verts)
+        write_mesh(obj, bm)
+        if name != "WateringCan_Water":
+            obj.data.name = name
+
+
+# A classic galvanised garden can (owner's pick, 2026-12-01): an oval zinc
+# drum with a swaged base hoop and a riveted band, a rolled rim, a half hood
+# over the front of the opening, a long straight spout with a big brass rose,
+# and a top carrying arch with a wooden grip.
+CAN_OVAL = (1.0, 0.7)
+CAN_SEGMENTS = 28
+CAN_RIM = (0.25, 0.385, 0.024)  # centre radius, centre height, roll radius
+CAN_WATER = 0.352
+CAN_BAND = (0.268, 0.28)  # radius and height of the riveted band's crest
+
+
+def can_body_profile():
+    rim_r, rim_z, roll = CAN_RIM
+    return (
+        [(0.0, 0.0), (0.218, 0.0)]
+        + arc_profile(0.236, 0.02, 0.02, -60, 0, 2)
+        # Swaged base hoop.
+        + [(0.256, 0.034), (0.267, 0.043), (0.271, 0.06), (0.267, 0.077), (0.256, 0.086)]
+        # Wall, leaning in a little, with the riveted band two thirds up.
+        + [(0.254, 0.25), (0.264, 0.258), (CAN_BAND[0], CAN_BAND[1]), (0.264, 0.302), (0.251, 0.31)]
+        + [(0.25, 0.36)]
+        # Rolled rim, over the outside and down into the opening.
+        + arc_profile(rim_r, rim_z, roll, -60, 180, 7)
+        + [(rim_r - roll, 0.32)]
+    )
+
+
+def can_hood_profile():
+    """From the rim's inner side up to the crown: a low dome."""
+    return [(0.236, 0.39), (0.231, 0.401), (0.2, 0.415), (0.15, 0.427), (0.08, 0.434), (0.0, 0.436)]
+
+
+def restyle_watering_can():
+    can_material("Material.WateringCan.Body", "galvanised_zinc")
+    can_material("Material.WateringCan.Trim", "holiday_gold")
+    can_material("Material.WateringCan.Dark", "iron")
+    can_material("Material.WateringCan.Grip", "timber_dark")
     paint("Material.Water", "water")
 
-    # The original pieces are low-poly but already the right shape: smooth
-    # them instead of rebuilding, and keep the counts modest.
-    for name, levels in (
-        ("WateringCan_Body", 1),
-        ("WateringCan_Spout", 1),
-        ("WateringCan_Handle", 1),
-        ("WateringCan_Base_Ring", 1),
-        ("WateringCan_Fill_Rim", 1),
-        ("WateringCan_Rose_Head", 1),
-    ):
-        obj = bpy.data.objects[name]
-        for modifier in list(obj.modifiers):
-            obj.modifiers.remove(modifier)
-        party_style.add_party_subdivision(obj, levels)
+    # ---- Zinc: drum, hood, spout, strut and carrying arch, one mesh.
+    body = bmesh.new()
+    faces = add_lathe(body, can_body_profile(), CAN_SEGMENTS, scale=CAN_OVAL)
 
-    # The rose's holes become one domed face plate (the holes are painted
-    # detail, too small to model at game scale).
-    dots = bpy.data.objects["WateringCan_Rose_Face_Dots"]
-    if "party_plate" not in dots:
-        points = numpy.array([tuple(dots.matrix_world @ v.co) for v in dots.data.vertices])
-        centre = points.mean(axis=0)
-        _, _, axes = numpy.linalg.svd(points - centre)
-        normal = Vector(axes[2])
-        head = bpy.data.objects["WateringCan_Rose_Head"]
-        head_centre = sum((head.matrix_world @ v.co for v in head.data.vertices), Vector()) / len(
-            head.data.vertices
-        )
-        if normal.dot(Vector(centre) - head_centre) < 0:
-            normal = -normal
-        dots["party_plate"] = (*centre, *normal)
-    values = dots["party_plate"]
-    centre = Vector(values[:3])
-    normal = Vector(values[3:])
-    bm = bmesh.new()
-    faces = add_cylinder(
-        bm,
-        centre - normal * 0.02,
-        normal,
-        0.27,
-        0.06,
-        segments=20,
-        bevel=0.028,
-        bevel_segments=2,
+    hood = can_hood_profile()
+    faces += add_lathe_sector(
+        body, hood, CAN_SEGMENTS // 2, -math.pi / 2, math.pi / 2, CAN_OVAL
     )
+    # Rolled lip along the hood's straight edge.
+    half_width = 0.222 * CAN_OVAL[1]
+    lip = [
+        (0.0, y, profile_height(hood, abs(y) / CAN_OVAL[1]) - 0.008)
+        for y in (half_width * (step / 4 - 1) for step in range(9))
+    ]
+    faces += add_tube(body, lip, [0.021] * len(lip), 8, side=(1.0, 0.0, 0.0))
+
+    # Rivets on the band: chunky domes, skipping the one under the spout.
+    rivet = [(0.022, -0.004), (0.015, 0.009), (0.0, 0.013)]
+    for index in range(10):
+        theta = (index + 0.5) / 10 * math.tau
+        point = Vector(
+            (
+                math.cos(theta) * CAN_BAND[0] * CAN_OVAL[0],
+                math.sin(theta) * CAN_BAND[0] * CAN_OVAL[1],
+                CAN_BAND[1],
+            )
+        )
+        outward = Vector((math.cos(theta) * CAN_OVAL[1], math.sin(theta) * CAN_OVAL[0], 0.0))
+        faces += add_lathe(
+            body, rivet, 6, matrix=Matrix.Translation(point) @ frame_for(outward)
+        )
+
+    # Spout: straight and tapered, from low on the front to above the rim.
+    spout_start = Vector((0.17, 0.0, 0.092))
+    spout_end = Vector((0.63, 0.0, 0.48))
+    spout_axis = (spout_end - spout_start).normalized()
+    faces += add_tube(
+        body,
+        [spout_start, spout_start.lerp(spout_end, 0.3), spout_end],
+        [0.07, 0.06, 0.04],
+        12,
+    )
+    # Strut from the rim to the spout.
+    faces += add_tube(
+        body,
+        [Vector((0.235, 0.0, 0.352)), spout_start.lerp(spout_end, 0.64) + Vector((0.0, 0.0, 0.01))],
+        [0.02, 0.02],
+        6,
+    )
+
+    # Carrying arch from the hood over the opening to the back of the rim.
+    arch_centre = -0.045
+    arch_half = 0.205
+    arch_height = 0.275
+    arch_base = 0.4
+    power = 2 / 2.6
+    arch = []
+    for step in range(17):
+        phi = step / 16 * math.pi
+        c, s = math.cos(phi), math.sin(phi)
+        arch.append(
+            (
+                arch_centre + math.copysign(abs(c) ** power, c) * arch_half,
+                0.0,
+                arch_base + abs(s) ** power * arch_height,
+            )
+        )
+    faces += add_tube(body, arch, [0.032] * len(arch), 8)
     assign(faces)
-    write_mesh(dots, bm)
+
+    # ---- Wooden grip on the arch.
+    grip = bmesh.new()
+    assign(
+        add_cylinder(
+            grip,
+            (arch_centre, 0.0, arch_base + arch_height - 0.003),
+            (1.0, 0.0, 0.0),
+            0.045,
+            0.16,
+            segments=12,
+            bevel=0.018,
+            bevel_segments=2,
+        )
+    )
+
+    # ---- Brass rose: a cone flaring to a rolled edge and a domed face.
+    rose_profile = [
+        # Wider than the spout's tip, so the joint is one clean edge.
+        (0.047, -0.024),
+        (0.049, 0.0),
+        (0.064, 0.03),
+        (0.098, 0.08),
+        (0.11, 0.092),
+        (0.115, 0.105),
+        (0.11, 0.118),
+        (0.098, 0.124),
+        (0.05, 0.13),
+        (0.0, 0.131),
+    ]
+    rose_frame = Matrix.Translation(spout_end) @ frame_for(spout_axis)
+    rose = bmesh.new()
+    assign(add_lathe(rose, rose_profile, 20, matrix=rose_frame))
+
+    # ---- Rose holes: painted dots on the face.
+    dots = bmesh.new()
+    face_profile = rose_profile[-3:]
+    dot_faces = []
+    for radius, count in ((0.0, 1), (0.06, 6)):
+        for index in range(count):
+            theta = index / count * math.tau
+            local = Vector(
+                (
+                    math.cos(theta) * radius,
+                    math.sin(theta) * radius,
+                    profile_height(list(reversed(face_profile)), radius) + 0.004,
+                )
+            )
+            dot_faces += add_flat_disc(dots, rose_frame @ local, spout_axis, 0.018, 8)
+    assign(dot_faces)
+
+    # ---- Water in the open half.
+    water = bmesh.new()
+    surface = add_lathe(
+        water, [(0.0, CAN_WATER), (CAN_RIM[0] - CAN_RIM[2] + 0.004, CAN_WATER)], CAN_SEGMENTS, scale=CAN_OVAL
+    )
+    for face in surface:
+        face.normal_flip()
+    assign(surface)
+
+    write_can(
+        {
+            "WateringCan_Body": (body, "Material.WateringCan.Body"),
+            "WateringCan_Handle_Grip": (grip, "Material.WateringCan.Grip"),
+            "WateringCan_Rose_Head": (rose, "Material.WateringCan.Trim"),
+            "WateringCan_Rose_Face_Dots": (dots, "Material.WateringCan.Dark"),
+            "WateringCan_Water": (water, "Material.Water"),
+        }
+    )
 
 
 # ------------------------------------------------------------- small shovel

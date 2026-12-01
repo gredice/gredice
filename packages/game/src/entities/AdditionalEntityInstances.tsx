@@ -89,11 +89,7 @@ import {
 } from './retainedWaterChunks';
 import { stoneFenceExtensionNames, stoneFenceVariantNames } from './StoneFence';
 import { useRetainedMeshChunks } from './useRetainedMeshChunks';
-import {
-    wateringCanBodyMaterial,
-    wateringCanRoseMaterial,
-    wateringCanTrimMaterial,
-} from './WateringCan';
+import { wateringCanParts, wateringCanScale } from './WateringCan';
 import {
     whiteFenceExtensionName,
     whiteFencePoleName,
@@ -2836,50 +2832,19 @@ function WateringCanInstances({
     ...commonSnowProps
 }: { stacks: Stack[] | undefined } & CommonWeatherProps) {
     const { nodes } = useGameGLTF('WateringCan');
-    // The enamel body, trim and rose plate of WateringCan.tsx.
-    const bodyMaterial = <meshStandardMaterial {...wateringCanBodyMaterial} />;
-    const trimMaterial = <meshStandardMaterial {...wateringCanTrimMaterial} />;
-    const roseMaterial = <meshStandardMaterial {...wateringCanRoseMaterial} />;
-    const groupScale = 0.35;
 
     return (
         <>
-            {wateringCanBodyNodeNames.map((nodeName) => (
+            {wateringCanParts.map(({ nodeName, material }) => (
                 <EntityInstancesBlock
                     key={nodeName}
                     stacks={stacks}
                     name="WateringCan"
                     geometry={nodes[nodeName].geometry}
-                    materialNode={bodyMaterial}
+                    materialNode={<meshStandardMaterial {...material} />}
                     renderRainWetOverlay
                     snow={snowPresets.tool}
-                    {...transformNode(nodes[nodeName], groupScale)}
-                    {...commonSnowProps}
-                />
-            ))}
-            {wateringCanTrimNodeNames.map((nodeName) => (
-                <EntityInstancesBlock
-                    key={nodeName}
-                    stacks={stacks}
-                    name="WateringCan"
-                    geometry={nodes[nodeName].geometry}
-                    materialNode={trimMaterial}
-                    renderRainWetOverlay
-                    snow={snowPresets.tool}
-                    {...transformNode(nodes[nodeName], groupScale)}
-                    {...commonSnowProps}
-                />
-            ))}
-            {wateringCanDarkNodeNames.map((nodeName) => (
-                <EntityInstancesBlock
-                    key={nodeName}
-                    stacks={stacks}
-                    name="WateringCan"
-                    geometry={nodes[nodeName].geometry}
-                    materialNode={roseMaterial}
-                    renderRainWetOverlay
-                    snow={snowPresets.tool}
-                    {...transformNode(nodes[nodeName], groupScale)}
+                    {...transformNode(nodes[nodeName], wateringCanScale)}
                     {...commonSnowProps}
                 />
             ))}
@@ -2888,26 +2853,12 @@ function WateringCanInstances({
                 name="WateringCan"
                 geometry={nodes.WateringCan_Water.geometry}
                 materialNode={<InstancedWaterSurfaceMaterial />}
-                {...transformNode(nodes.WateringCan_Water, groupScale)}
+                {...transformNode(nodes.WateringCan_Water, wateringCanScale)}
                 {...commonSnowProps}
             />
         </>
     );
 }
-
-const wateringCanBodyNodeNames = [
-    'WateringCan_Body',
-    'WateringCan_Spout',
-] satisfies (keyof GLTFResult['nodes'])[];
-const wateringCanTrimNodeNames = [
-    'WateringCan_Base_Ring',
-    'WateringCan_Fill_Rim',
-    'WateringCan_Handle',
-    'WateringCan_Rose_Head',
-] satisfies (keyof GLTFResult['nodes'])[];
-const wateringCanDarkNodeNames = [
-    'WateringCan_Rose_Face_Dots',
-] satisfies (keyof GLTFResult['nodes'])[];
 
 function WaterWellInstances({
     stacks,
