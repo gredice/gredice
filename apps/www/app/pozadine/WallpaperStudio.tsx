@@ -5,6 +5,7 @@ import { Alert } from '@gredice/ui/Alert';
 import { Button } from '@gredice/ui/Button';
 import { ButtonGroup, buttonGroupItemClassName } from '@gredice/ui/ButtonGroup';
 import { Desktop, Laptop, Mobile, Navigate, Warning } from '@gredice/ui/icons';
+import { Progress } from '@gredice/ui/Progress';
 import { Logotype } from '@gredice/ui/PublicChrome';
 import { Spinner } from '@gredice/ui/Spinner';
 import { Stack } from '@gredice/ui/Stack';
@@ -24,6 +25,11 @@ import {
     useCurrentUser,
 } from '../../hooks/useCurrentUser';
 import { KnownPages } from '../../src/KnownPages';
+import {
+    describeMacOSDynamicWallpaperProgress,
+    type MacOSDynamicWallpaperProgress,
+    readMacOSDynamicWallpaperResponse,
+} from './macOSDynamicWallpaperProgress';
 import {
     WallpaperCaptureRenderer,
     type WallpaperCaptureRequest,
@@ -148,6 +154,9 @@ export function WallpaperStudio() {
     const [branding, setBranding] = useState<WallpaperBranding>('gredice');
     const [activity, setActivity] = useState<WallpaperActivity>('idle');
     const [error, setError] = useState<string | null>(null);
+    const [macOSProgress, setMacOSProgress] =
+        useState<MacOSDynamicWallpaperProgress | null>(null);
+    const [progressNow, setProgressNow] = useState(() => Date.now());
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
     const [captureRequest, setCaptureRequest] =
         useState<WallpaperCaptureRequest | null>(null);
@@ -228,7 +237,21 @@ export function WallpaperStudio() {
         }
         setPreviewUrl(null);
         setError(null);
+        setMacOSProgress(null);
     }, [previewConfigurationKey]);
+
+    const isConvertingMacOSWallpaper = macOSProgress?.step === 'convert';
+    useEffect(() => {
+        if (!isConvertingMacOSWallpaper) {
+            return;
+        }
+        setProgressNow(Date.now());
+        const interval = window.setInterval(
+            () => setProgressNow(Date.now()),
+            500,
+        );
+        return () => window.clearInterval(interval);
+    }, [isConvertingMacOSWallpaper]);
 
     useEffect(() => {
         return () => {
@@ -363,6 +386,7 @@ export function WallpaperStudio() {
     async function handleDownload() {
         setActivity('download');
         setError(null);
+        setMacOSProgress(null);
         try {
             const size = wallpaperSizes[sizeKey];
             const blob = await createWallpaper(size);
@@ -385,6 +409,7 @@ export function WallpaperStudio() {
     async function handleMacOSDynamicDownload() {
         setActivity('macos');
         setError(null);
+        setMacOSProgress({ step: 'prepare' });
         let cleanupRequest: Record<string, string | number> | null = null;
         try {
             if (sizeKey === 'tablet' || sizeKey === 'mobile') {
@@ -414,7 +439,15 @@ export function WallpaperStudio() {
                 template: wallpaperTemplate,
             };
 
-            for (const wallpaperPhase of wallpaperPhases) {
+            for (const [
+                frameIndex,
+                wallpaperPhase,
+            ] of wallpaperPhases.entries()) {
+                setMacOSProgress({
+                    frameIndex,
+                    phase: wallpaperPhase,
+                    step: 'render',
+                });
                 const frame = await createWallpaper({
                     ...size,
                     phase: wallpaperPhase,
@@ -433,6 +466,12 @@ export function WallpaperStudio() {
                             pathname,
                         },
                     );
+                setMacOSProgress({
+                    fraction: 0,
+                    frameIndex,
+                    phase: wallpaperPhase,
+                    step: 'upload',
+                });
                 const uploaded = await upload(pathname, encryptedFrame, {
                     access: 'public',
                     clientPayload: JSON.stringify({
@@ -444,6 +483,14 @@ export function WallpaperStudio() {
                     handleUploadUrl:
                         '/api/gredice/api/wallpapers/macos-dynamic/uploads',
                     multipart: encryptedFrame.size > 5 * 1024 * 1024,
+                    onUploadProgress: ({ loaded, total }) => {
+                        setMacOSProgress({
+                            fraction: total > 0 ? loaded / total : 0,
+                            frameIndex,
+                            phase: wallpaperPhase,
+                            step: 'upload',
+                        });
+                    },
                 });
                 if (uploaded.pathname !== pathname) {
                     throw new Error(
@@ -452,6 +499,7 @@ export function WallpaperStudio() {
                 }
             }
 
+            setMacOSProgress({ startedAt: Date.now(), step: 'convert' });
             const response = await fetch(
                 '/api/gredice/api/wallpapers/macos-dynamic',
                 {
@@ -484,6 +532,7 @@ export function WallpaperStudio() {
                 );
             }
 
+            setMacOSProgress({ fraction: null, step: 'download' });
             const downloadResponse = await fetch(conversion.downloadUrl, {
                 cache: 'no-store',
             });
@@ -492,7 +541,10 @@ export function WallpaperStudio() {
                     'Preuzimanje gotove HEIC pozadine nije uspjelo.',
                 );
             }
-            const encryptedHeic = await downloadResponse.blob();
+            const encryptedHeic = await readMacOSDynamicWallpaperResponse(
+                downloadResponse,
+                (fraction) => setMacOSProgress({ fraction, step: 'download' }),
+            );
             if (
                 encryptedHeic.size === 0 ||
                 encryptedHeic.type !== 'application/octet-stream'
@@ -501,6 +553,7 @@ export function WallpaperStudio() {
                     'Poslužitelj nije vratio valjanu HEIC pozadinu.',
                 );
             }
+            setMacOSProgress({ step: 'save' });
             const heic =
                 await macOSDynamicWallpaper.decryptMacOSDynamicWallpaperBlob({
                     blob: encryptedHeic,
@@ -509,7 +562,9 @@ export function WallpaperStudio() {
                     pathname: conversion.pathname,
                 });
             downloadBlob(heic, expectedFileName);
+            setMacOSProgress({ step: 'done' });
         } catch (downloadError) {
+            setMacOSProgress(null);
             setError(captureErrorMessage(downloadError));
         } finally {
             if (cleanupRequest) {
@@ -626,6 +681,9 @@ export function WallpaperStudio() {
     const isBusy = activity !== 'idle';
     const selectedSize = wallpaperSizes[sizeKey];
     const supportsMacOSWallpaper = sizeKey !== 'tablet' && sizeKey !== 'mobile';
+    const macOSProgressView = macOSProgress
+        ? describeMacOSDynamicWallpaperProgress(macOSProgress, progressNow)
+        : null;
 
     return (
         <>
@@ -842,6 +900,39 @@ export function WallpaperStudio() {
                             Preuzmi {selectedSize.shortLabel}
                         </Button>
                     </div>
+                    {supportsMacOSWallpaper && macOSProgressView ? (
+                        <div className="grid gap-2 rounded-lg border bg-card p-4 text-card-foreground sm:ml-auto sm:w-full sm:max-w-md">
+                            <div className="flex items-baseline justify-between gap-3">
+                                <Typography
+                                    aria-live="polite"
+                                    level="body2"
+                                    role="status"
+                                    semiBold
+                                >
+                                    {macOSProgressView.label}
+                                </Typography>
+                                <Typography
+                                    aria-hidden="true"
+                                    className="shrink-0 tabular-nums"
+                                    level="body3"
+                                >
+                                    {macOSProgressView.percent} %
+                                </Typography>
+                            </div>
+                            <Progress
+                                aria-label="Napredak izrade Mac HEIC pozadine"
+                                value={macOSProgressView.percent}
+                            />
+                            {macOSProgressView.detail ? (
+                                <Typography
+                                    className="tabular-nums"
+                                    level="body3"
+                                >
+                                    {macOSProgressView.detail}
+                                </Typography>
+                            ) : null}
+                        </div>
+                    ) : null}
                     {supportsMacOSWallpaper ? (
                         <Typography
                             className="sm:text-right"

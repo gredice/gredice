@@ -20,7 +20,7 @@
         "test:pricing": "node --experimental-strip-types --test ./app/cjenik/pricingRows.node.spec.ts ./app/landingPricingSummary.node.spec.ts ./components/attributes/shouldShowThirtyDayLowestPrice.node.spec.ts && playwright test --config playwright.pricing.config.ts",
         "test:plant-sowing-price": "node --experimental-strip-types --test ./lib/plants/resolvePlantSowingPrice.node.spec.ts",
         "test:preview-backfill": "node --experimental-strip-types --test ./app/vrtovi/publicGardenPreviewBackfill.unit.ts",
-        "test:wallpapers": "node --experimental-strip-types --test ./app/pozadine/wallpaperComposer.node.spec.ts ./app/pozadine/macOSDynamicWallpaper.node.spec.ts",
+        "test:wallpapers": "node --experimental-strip-types --test ./app/pozadine/wallpaperComposer.node.spec.ts ./app/pozadine/macOSDynamicWallpaper.node.spec.ts ./app/pozadine/macOSDynamicWallpaperProgress.node.spec.ts",
         "test:plant-operation-stages": "node --experimental-strip-types --test ./tests/plantOperationStageAvailability.node.spec.ts",
         "test:seeds": "node --experimental-strip-types --test ./app/sjeme/seedPresentation.node.spec.ts ./tests/directoryRevalidationPaths.node.spec.ts ./tests/plantSortSeeds.node.spec.ts",
         "test:block-routes": "node --experimental-strip-types --test ./lib/blocks/blockRoute.node.spec.ts ./lib/blocks/blockPagePresentation.node.spec.ts",
