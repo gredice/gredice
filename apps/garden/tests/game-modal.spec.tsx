@@ -145,12 +145,30 @@ async function measureHeader(dialog: Locator) {
         const style = getComputedStyle(element);
         const range = document.createRange();
         range.selectNodeContents(element);
-        const lineTops = new Set(
-            Array.from(range.getClientRects())
-                .filter((rect) => rect.width > 0)
-                .map((rect) => Math.round(rect.top)),
+        const lineRects = Array.from(range.getClientRects()).filter(
+            (rect) => rect.width > 0,
         );
-        const text = range.getBoundingClientRect();
+        const lineTops = new Set(lineRects.map((rect) => Math.round(rect.top)));
+        // A line's glyph box is taller than its line box when the font's
+        // ascent and descent add up to more than the line height (Noto
+        // Sans at 24/32 px), so trim that overshoot and compare the line
+        // boxes with the heading.
+        const lineHeight = Number.parseFloat(style.lineHeight);
+        const overshoot = (rect: DOMRect) =>
+            Number.isFinite(lineHeight)
+                ? Math.max(0, (rect.height - lineHeight) / 2)
+                : 0;
+        const glyphs = range.getBoundingClientRect();
+        const firstLine = lineRects[0];
+        const lastLine = lineRects[lineRects.length - 1];
+        const text = {
+            bottom: lastLine
+                ? lastLine.bottom - overshoot(lastLine)
+                : glyphs.bottom,
+            left: glyphs.left,
+            right: glyphs.right,
+            top: firstLine ? firstLine.top + overshoot(firstLine) : glyphs.top,
+        };
         // Ancestors up to the popup that clip their content and do not
         // hold the whole text, e.g. a fixed-height header.
         const clippingAncestors: string[] = [];
