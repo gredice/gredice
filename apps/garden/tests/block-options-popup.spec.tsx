@@ -263,6 +263,20 @@ test('opens four labelled tiles next to the block without taking focus, and arro
     expect(tip.side).toBe('above');
     expect(Math.abs(tip.x - anchor.x)).toBeLessThan(1.5);
     expect(Math.abs(tip.y - anchor.y)).toBeLessThan(1.5);
+    // It opens out of the 4 px bottom rim: only its sides are drawn, cut at
+    // the rim's inner edge.
+    const tail = popup(page).locator('[data-block-options-tail]');
+    await expect(tail).toHaveCSS('overflow', 'hidden');
+    const [cardBox, tailBox] = await Promise.all([
+        popupBox(page),
+        tail.boundingBox(),
+    ]);
+    expect(tailBox).not.toBeNull();
+    if (tailBox) {
+        expect(
+            Math.abs(tailBox.y - (cardBox.y + cardBox.height - 4)),
+        ).toBeLessThan(0.75);
+    }
     await captureBlockOptionsReview(page, {
         path: test.info().outputPath('popup-desktop-beach-ball.png'),
     });
@@ -966,6 +980,43 @@ test('Pomakni hands the press to the move, hides the toolbar until it ends and s
             Math.abs(hintBox.x + hintBox.width / 2 - bushAnchor.x),
         ).toBeLessThan(2);
         expect(hintBox.y + hintBox.height).toBeLessThan(bushAnchor.y);
+    }
+    // Its tail continues the card's 4 px bottom rim: a square turned
+    // exactly 45deg with alike edges, so both leave the rim at the same
+    // angle, each edge's end rising from a side corner to the rim's inner
+    // edge.
+    const carryTail = hint.locator('> span');
+    const turn = await carryTail.evaluate((node) => {
+        // Tailwind turns it with the `rotate` property, not `transform`.
+        const style = getComputedStyle(node);
+        const { a, b } = new DOMMatrix(style.transform);
+        const rotate = Number.parseFloat(style.rotate) || 0;
+        return (Math.atan2(b, a) * 180) / Math.PI + rotate;
+    });
+    expect(Math.abs((((turn % 90) + 90) % 90) - 45)).toBeLessThan(0.5);
+    const carryEdges = await carryTail.evaluate((node) => {
+        const style = getComputedStyle(node);
+        return {
+            right: Number.parseFloat(style.borderRightWidth),
+            bottom: Number.parseFloat(style.borderBottomWidth),
+        };
+    });
+    expect(carryEdges.right).toBe(carryEdges.bottom);
+    const [hintCardBox, carryTailBox] = await Promise.all([
+        hint.locator('> div').boundingBox(),
+        carryTail.boundingBox(),
+    ]);
+    expect(hintCardBox).not.toBeNull();
+    expect(carryTailBox).not.toBeNull();
+    if (hintCardBox && carryTailBox) {
+        const cardBottom = hintCardBox.y + hintCardBox.height;
+        const tailCentre = carryTailBox.y + carryTailBox.height / 2;
+        expect(
+            Math.abs(
+                tailCentre -
+                    (cardBottom - 4 + carryEdges.bottom * Math.SQRT1_2),
+            ),
+        ).toBeLessThanOrEqual(0.75);
     }
     await captureBlockOptionsReview(page, {
         path: test.info().outputPath('carry-hint-mouse.png'),

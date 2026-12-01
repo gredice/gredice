@@ -509,7 +509,56 @@ for (const viewport of [
         );
         expect(closeBox.y).toBeGreaterThanOrEqual(guideBox.y);
         await expectTailOnToggleCentre(page);
+        await expectTailJoinsCardRim(
+            page.locator('[data-controls-tooltip-tail]'),
+            guide,
+            page.locator('button[aria-controls="game-controls-tooltip"]'),
+        );
     });
+}
+
+/**
+ * A tail's side corners sit in its card's 6 px bottom rim, so its plain
+ * top half stays over the card and never shows as a loose diamond, its
+ * two rimmed edges are alike, and its tip still stops above what it points
+ * at.
+ */
+async function expectTailJoinsCardRim(
+    tail: Locator,
+    card: Locator,
+    target: Locator,
+) {
+    // A square turned exactly 45deg, so both rimmed edges leave the rim at
+    // the same angle.
+    const turn = await tail.evaluate((node) => {
+        const { a, b } = new DOMMatrix(getComputedStyle(node).transform);
+        return (Math.atan2(b, a) * 180) / Math.PI;
+    });
+    expect(Math.abs((((turn % 90) + 90) % 90) - 45)).toBeLessThan(0.5);
+
+    const [tailBox, cardBox, targetBox] = await Promise.all([
+        tail.boundingBox(),
+        card.boundingBox(),
+        target.boundingBox(),
+    ]);
+    if (!tailBox || !cardBox || !targetBox) {
+        throw new Error('Expected the tail, its card and what it points at');
+    }
+    const edges = await tail.evaluate((node) => {
+        const style = getComputedStyle(node);
+        return {
+            right: Number.parseFloat(style.borderRightWidth),
+            bottom: Number.parseFloat(style.borderBottomWidth),
+        };
+    });
+    expect(edges.right).toBe(edges.bottom);
+    // Each edge's end rises from a side corner to the rim's inner edge.
+    const cardBottom = cardBox.y + cardBox.height;
+    const tailCentre = tailBox.y + tailBox.height / 2;
+    expect(
+        Math.abs(tailCentre - (cardBottom - 6 + edges.bottom * Math.SQRT1_2)),
+    ).toBeLessThanOrEqual(0.75);
+    expect(tailBox.y + tailBox.height).toBeLessThan(targetBox.y);
 }
 
 /** The card's tail points at the centre of the controls button. */
@@ -1264,6 +1313,24 @@ test('item picker price buttons use the sunflower chip', async ({
     await expect(priceButton).toHaveCSS(
         'background-color',
         'rgb(255, 244, 194)',
+    );
+});
+
+test('the flyout tail opens out of the card rim above its socket', async ({
+    mount,
+    page,
+}) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mount(<ItemsHudAlignmentStory />);
+
+    const socket = page.getByRole('button', { name: 'Gredica 1 × 2' });
+    await socket.click();
+    const flyout = page.locator('[data-items-picker-layout="flyout"]');
+    await expect(flyout).toBeVisible();
+    await expectTailJoinsCardRim(
+        flyout.locator('[data-items-flyout-tail]'),
+        flyout,
+        socket,
     );
 });
 

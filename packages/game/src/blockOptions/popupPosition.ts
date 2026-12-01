@@ -39,8 +39,15 @@ export const blockOptionsPopupMargin = 8;
 export const blockOptionsPopupGap = 12;
 /** Extra room kept around HUD obstacles (their decorations can overhang). */
 export const blockOptionsPopupObstaclePadding = 4;
-/** The tail never comes closer to a corner than this. */
+/** The carry hint's tail never comes closer to a corner than this. */
 const tailInset = 16;
+/**
+ * The options pop-up's tail never comes closer to a corner than this, so it
+ * opens out of the straight rim: the card's 16 px corner radius, the 12 px
+ * the tail spreads at the rim, and the 2 px border inside which the offset
+ * is drawn.
+ */
+const optionsTailInset = 30;
 
 const sideOrder: readonly BlockOptionsPopupSide[] = [
     'above',
@@ -131,12 +138,20 @@ function tailOffsetFor(
 ) {
     if (side === 'above' || side === 'below') {
         const width = rect.right - rect.left;
-        return clamp(target.x - rect.left, tailInset, width - tailInset);
+        return clamp(
+            target.x - rect.left,
+            optionsTailInset,
+            width - optionsTailInset,
+        );
     }
 
     const height = rect.bottom - rect.top;
     const middleY = (target.top + target.bottom) / 2;
-    return clamp(middleY - rect.top, tailInset, height - tailInset);
+    return clamp(
+        middleY - rect.top,
+        optionsTailInset,
+        height - optionsTailInset,
+    );
 }
 
 /**

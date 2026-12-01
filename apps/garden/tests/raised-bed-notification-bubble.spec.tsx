@@ -14,9 +14,24 @@ test('renders notification media edge-to-edge and follows its raised-bed anchor'
     await expect(image).toBeVisible();
     await expect(bubble).toHaveCSS('padding', '0px');
     await expect(image).toHaveCSS('object-fit', 'cover');
-    await expect(
-        fixture.locator('[data-raised-bed-notification-arrow] path'),
-    ).toHaveAttribute('d', 'M1 0.5h18L10 9.5Z');
+    // The tail opens out of the 5 px bottom rim: only its sides are drawn,
+    // and the drawing is cut at the rim's inner edge.
+    const arrow = fixture.locator('[data-raised-bed-notification-arrow]');
+    await expect(arrow).toHaveCSS('overflow', 'hidden');
+    await expect(arrow.locator('path')).toHaveAttribute(
+        'd',
+        'M-14 -4L0 10L14 -4',
+    );
+    const [cardBox, arrowBox] = await Promise.all([
+        fixture.locator('[data-raised-bed-notification-bubble]').boundingBox(),
+        arrow.boundingBox(),
+    ]);
+    if (!cardBox || !arrowBox) {
+        throw new Error('Expected the notification card and its tail');
+    }
+    expect(
+        Math.abs(arrowBox.y - (cardBox.y + cardBox.height - 5)),
+    ).toBeLessThanOrEqual(0.5);
 
     const bubbleBox = await bubble.boundingBox();
     const imageBox = await image.boundingBox();

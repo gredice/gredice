@@ -151,9 +151,9 @@
     --sparkle-distance: 2.25rem;
 }
 
-/* The carry hint grows out of its tail. */
+/* The carry hint grows out of its tail, which can sit off centre. */
 .bubble {
-    transform-origin: 50% 100%;
+    transform-origin: calc(50% + var(--block-move-carry-tail, 0px)) 100%;
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -299,21 +299,26 @@ export function BlockOptionsToolbar({
                     {status?.kind === 'alert' ? status.message : null}
                 </p>
             </div>
+            {/* The tail opens out of the rim: only its two sides are drawn,
+                and the drawing is cut at the rim's inner edge, where the
+                svg's top edge sits on every side, so the face flows into
+                the tail and the rim turns into its sides. Its sides are
+                3 px off the 4 px bottom rim and 2 px off the others. */}
             <svg
                 aria-hidden="true"
                 className={cx(
-                    'pointer-events-none absolute h-2.5 w-5 overflow-visible',
+                    'pointer-events-none absolute h-3 w-[26px] overflow-hidden',
                     'group-data-[side=above]/block-options:top-full group-data-[side=above]/block-options:left-[var(--block-options-tail,50%)] group-data-[side=above]/block-options:-translate-x-1/2',
                     'group-data-[side=below]/block-options:bottom-full group-data-[side=below]/block-options:left-[var(--block-options-tail,50%)] group-data-[side=below]/block-options:-translate-x-1/2 group-data-[side=below]/block-options:rotate-180',
-                    'group-data-[side=right]/block-options:left-0 group-data-[side=right]/block-options:top-[var(--block-options-tail,50%)] group-data-[side=right]/block-options:-translate-x-[15px] group-data-[side=right]/block-options:-translate-y-1/2 group-data-[side=right]/block-options:rotate-90',
-                    'group-data-[side=left]/block-options:right-0 group-data-[side=left]/block-options:top-[var(--block-options-tail,50%)] group-data-[side=left]/block-options:translate-x-[15px] group-data-[side=left]/block-options:-translate-y-1/2 group-data-[side=left]/block-options:-rotate-90',
+                    'group-data-[side=right]/block-options:left-0 group-data-[side=right]/block-options:top-[var(--block-options-tail,50%)] group-data-[side=right]/block-options:-translate-x-[19px] group-data-[side=right]/block-options:-translate-y-1/2 group-data-[side=right]/block-options:rotate-90',
+                    'group-data-[side=left]/block-options:right-0 group-data-[side=left]/block-options:top-[var(--block-options-tail,50%)] group-data-[side=left]/block-options:translate-x-[19px] group-data-[side=left]/block-options:-translate-y-1/2 group-data-[side=left]/block-options:-rotate-90',
                 )}
                 data-block-options-tail
-                viewBox="0 0 20 10"
+                viewBox="-13 0 26 12"
             >
                 <path
-                    className="fill-background stroke-tertiary"
-                    d="M1 0.5h18L10 9.5Z"
+                    className="fill-background stroke-tertiary group-data-[side=above]/block-options:[stroke-width:3]"
+                    d="M-14 -4L0 10L14 -4"
                     strokeLinejoin="round"
                     strokeWidth={2}
                 />

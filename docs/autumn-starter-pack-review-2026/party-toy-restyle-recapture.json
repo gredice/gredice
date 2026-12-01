@@ -927,6 +927,12 @@
         "note": "Pin refresh only (#5928): on phones a touch tap on an item in the sheet starts tap-then-confirm placement. The item waits in the garden while the player moves and turns it, and Postavi buys it with the same purchase request as a drag. The confirm bars stand in for the dock meanwhile. Tap placement is offered only while the 3D garden preview is mounted, so the 2D overview keeps opening the details card. The item's availability helpers moved to hudEntityPlacementState.ts. Placement mode conflicts keep the picker open when a tap preview cannot start. The item picker is not drawn in the arrangement captures, so no image changed."
       },
       {
+        "path": "packages/game/src/hud/ItemsHud.tsx",
+        "previousSha256": "6f0d4b057e2ef9f2d8ece4f07bc5994ab88adf693090b91e79598c93f4916e95",
+        "currentSha256": "511f7215d7e41f45c85080803bd92d91c5391e75937857d0f4fa2f8ad4409e63",
+        "note": "Pin refresh only (#5960): the item picker flyout's tail gets a data-items-flyout-tail test hook, so specs can check that it continues the card's rim. Its look changes only in ItemsHud.module.css. The item picker is not drawn in the arrangement captures, so no image changed."
+      },
+      {
         "path": "packages/game/src/rain/RainWetOverlay.tsx",
         "previousSha256": "5936bd2ac52183b4cb2a0c6ac7b494beddfc30add8ed1dabc2c606179e81cd5a",
         "currentSha256": "9a667f2b96d5f0aa38c459c4cda5b3b2dce4150d7d658370dc29b997a4a05b91"
