@@ -756,7 +756,6 @@ export const gameIconUsage = [
             'packages/game/src/hud/raisedBed/RaisedBedPhotosModal.tsx',
             'packages/game/src/hud/raisedBed/RecommendationsCard.tsx',
             'packages/game/src/modals/advent/AdventAwardScreen.tsx',
-            'packages/game/src/modals/advent/AdventDescriptionScreen.tsx',
             'packages/game/src/modals/advent/AdventWelcomeScreen.tsx',
             'packages/game/src/shared-ui/delivery/DeliveryRequestsSection.tsx',
             'packages/game/src/shared-ui/delivery/DeliveryStep.tsx',

@@ -18,7 +18,8 @@
         "./operationTaskAdministration": "./src/operationTaskAdministration.ts",
         "./testing/gardenPackTestSchema": "./tests/helpers/gardenPackTestSchema.ts",
         "./gardenPackGroupPlacementContract": "./src/gardenPackGroupPlacementContract.ts",
-        "./autumnActivityContract": "./src/autumnActivityContract.ts"
+        "./autumnActivityContract": "./src/autumnActivityContract.ts",
+        "./adventPhysicalGiftSurveyContract": "./src/adventPhysicalGiftSurveyContract.ts"
     },
     "scripts": {
         "clean": "rimraf .turbo dist build out coverage tsconfig.tsbuildinfo",

@@ -1,24 +1,26 @@
 'use client';
 
+import { Button } from '@gredice/ui/Button';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
+import type {
+    AdventCalendar,
+    AdventCalendarDay,
+} from '../../hooks/adventCampaignRequests';
 import { SantaCapIcon } from '../../icons/SantaCap';
 import { AdventDayCell, getDayVariant } from './AdventDayCell';
+import { AdventLegalLinks } from './AdventLegalLinks';
+import { formatAdventOpening } from './adventOpeningTime';
 import { adventTitleFont } from './fonts';
 
-type AdventDay = {
-    day: number;
-    opened: boolean;
-};
-
-type DayClickType = 'canOpen' | 'opened' | 'missed' | 'future';
-
 type AdventCalendarScreenProps = {
-    days: AdventDay[];
-    currentDay: number;
-    onDayClick: (day: number, type: DayClickType) => void;
-    isLoading?: boolean;
-    todayOpened?: boolean;
+    calendar: AdventCalendar;
+    onDayClick: (day: AdventCalendarDay) => void;
+    isOpening: boolean;
+    futureDay: number | null;
+    openError: string | null;
+    retryOpen?: () => void;
+    refresh?: () => void;
 };
 
 // Calendar grid layout - shuffled positions for visual interest
@@ -28,18 +30,30 @@ const calendarLayout = [
     13, 20, 24,
 ];
 
-export function AdventCalendarScreen({
-    days,
-    currentDay,
-    onDayClick,
-    isLoading,
-    todayOpened,
-}: AdventCalendarScreenProps) {
-    const dayMap = new Map(days.map((d) => [d.day, d]));
+const finalRewardMessages = {
+    eligible: 'Za fizički poklon iznenađenja otvori svih 24 polja.',
+    earned: 'Ostvario si pravo na fizički poklon. Poslat ćemo ti anketu za dostavu ili preuzimanje.',
+    not_eligible:
+        'Za fizički poklon potrebno je otvoriti svih 24 polja. Propuštena polja više se ne mogu otvoriti.',
+};
 
-    const subtitleMessage = todayOpened
-        ? 'Već sutra te čekaju novi pokloni! Do tad uživaj u svom vrtu.'
-        : 'Otvori današnje polje i pripremi se za iznenađenje 🤩';
+export function AdventCalendarScreen({
+    calendar,
+    onDayClick,
+    isOpening,
+    futureDay,
+    openError,
+    retryOpen,
+    refresh,
+}: AdventCalendarScreenProps) {
+    const { campaign, days, finalReward } = calendar;
+    const dayMap = new Map(days.map((d) => [d.day, d]));
+    const future = futureDay === null ? undefined : dayMap.get(futureDay);
+    const today =
+        campaign.today === null ? undefined : dayMap.get(campaign.today);
+    const nextOpening = campaign.nextOpensAt
+        ? formatAdventOpening(campaign.nextOpensAt, campaign.timeZone)
+        : null;
 
     return (
         <Stack spacing={4} className="p-4 px-8">
@@ -52,56 +66,114 @@ export function AdventCalendarScreen({
                     >
                         Adventski kalendar
                     </Typography>
-                    <Typography level="body2" className="text-balance">
-                        {subtitleMessage}
-                    </Typography>
+                    {campaign.status === 'upcoming' && (
+                        <Typography level="body2">
+                            Kalendar se otvara{' '}
+                            {formatAdventOpening(
+                                campaign.startsAt,
+                                campaign.timeZone,
+                            )}
+                            .
+                        </Typography>
+                    )}
+                    {campaign.status === 'closed' && (
+                        <Typography level="body2">
+                            Darivanje je završilo. Svoje poklone možeš vidjeti u
+                            otvorenim poljima.
+                        </Typography>
+                    )}
+                    {today && (
+                        <Typography level="body2" className="text-balance">
+                            Danas je {today.day}. prosinca.{' '}
+                            {today.status === 'available' &&
+                                'Otvori današnje polje.'}
+                            {today.status === 'opened' &&
+                                'Današnja nagrada je spremljena.'}
+                        </Typography>
+                    )}
+                    {today?.status === 'opened' && nextOpening && (
+                        <Typography level="body2">
+                            Sljedeće otvaranje: {nextOpening}.
+                        </Typography>
+                    )}
                 </Stack>
             </div>
+
+            <AdventLegalLinks
+                rulesUrl={campaign.rulesUrl}
+                privacyUrl={campaign.privacyUrl}
+            />
+            <Typography level="body3">
+                {finalRewardMessages[finalReward.status]}
+            </Typography>
 
             {/* Calendar grid */}
             <div className="bg-[#C1977C] p-3 border-4 border-[#E6CAB5] relative">
                 <div className="grid grid-cols-5 gap-0 grid-rows-[repeat(5,1fr)] h-full aspect-[0.625] w-full">
                     {calendarLayout.map((dayNum) => {
                         const dayData = dayMap.get(dayNum);
-                        const isOpen = dayData?.opened ?? false;
-                        const isFuture = dayNum > currentDay;
-                        const isPast = dayNum < currentDay;
-                        const canOpen = dayNum <= currentDay && !isOpen;
-
-                        const handleDayClick = () => {
-                            if (isFuture) {
-                                // Future days - wobble is handled in AdventDayCell
-                                return;
-                            }
-                            if (isOpen) {
-                                onDayClick(dayNum, 'opened');
-                            } else if (isPast) {
-                                onDayClick(dayNum, 'missed');
-                            } else if (canOpen) {
-                                onDayClick(dayNum, 'canOpen');
-                            }
-                        };
+                        if (!dayData) return null;
 
                         return (
                             <AdventDayCell
                                 key={dayNum}
                                 day={dayNum}
                                 variant={getDayVariant(dayNum)}
-                                isOpen={isOpen}
-                                isFuture={isFuture}
-                                disabled={isLoading}
-                                onClick={handleDayClick}
+                                status={dayData.status}
+                                isToday={today?.day === dayNum}
+                                disabled={
+                                    isOpening ||
+                                    Boolean(
+                                        refresh &&
+                                            dayData.status === 'available',
+                                    )
+                                }
+                                onClick={() => onDayClick(dayData)}
                                 colSpan={dayNum === 24 ? 2 : 1}
                             />
                         );
                     })}
                 </div>
                 <SantaCapIcon
-                    className="size-24 md:size-36 absolute right-[-40px] top-[-80px] md:right-[-54px] md:top-[-120px]"
+                    className="pointer-events-none size-24 md:size-36 absolute right-[-40px] top-[-80px] md:right-[-54px] md:top-[-120px]"
                     width={512}
                     height={512}
                 />
             </div>
+            <div className="text-sm" role="status">
+                {isOpening && 'Provjeravam nagradu…'}
+                {future?.status === 'future' && (
+                    <>
+                        Dan {future.day} otvara se{' '}
+                        {formatAdventOpening(future.opensAt, campaign.timeZone)}
+                        .
+                    </>
+                )}
+            </div>
+            {openError && (
+                <p role="alert" className="text-sm">
+                    {openError}
+                </p>
+            )}
+            {retryOpen && (
+                <Button
+                    variant="outlined"
+                    onClick={retryOpen}
+                    disabled={isOpening}
+                >
+                    Provjeri ponovno
+                </Button>
+            )}
+            {refresh && !retryOpen && (
+                <Stack spacing={2}>
+                    <p role="alert" className="text-sm">
+                        Dostupnost nije moguće osvježiti.
+                    </p>
+                    <Button variant="outlined" onClick={refresh}>
+                        Osvježi kalendar
+                    </Button>
+                </Stack>
+            )}
         </Stack>
     );
 }

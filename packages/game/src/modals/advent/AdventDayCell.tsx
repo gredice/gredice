@@ -3,6 +3,7 @@
 import { Check } from '@gredice/ui/icons';
 import { cx } from '@gredice/ui/utils';
 import { useState } from 'react';
+import type { AdventCalendarDay } from '../../hooks/adventCampaignRequests';
 import { adventDayFont } from './fonts';
 
 type DayCellVariant = 'red' | 'green' | 'brown' | 'striped';
@@ -10,11 +11,18 @@ type DayCellVariant = 'red' | 'green' | 'brown' | 'striped';
 type AdventDayCellProps = {
     day: number;
     variant: DayCellVariant;
-    isOpen: boolean;
-    isFuture: boolean;
+    status: AdventCalendarDay['status'];
+    isToday: boolean;
     onClick?: () => void;
     disabled?: boolean;
     colSpan?: number;
+};
+
+const dayLabels = {
+    available: 'dostupno za otvaranje',
+    opened: 'otvoreno',
+    future: 'još nije dostupno',
+    missed: 'propušteno',
 };
 
 // Deterministic variant based on day number
@@ -100,20 +108,20 @@ function WavePattern() {
 export function AdventDayCell({
     day,
     variant,
-    isOpen,
-    isFuture,
+    status,
+    isToday,
     onClick,
     disabled,
     colSpan = 1,
 }: AdventDayCellProps) {
     const [isWobbling, setIsWobbling] = useState(false);
+    const isOpen = status === 'opened';
 
     const handleClick = () => {
-        if (isFuture && !isOpen) {
+        if (status === 'future') {
             // Trigger wobble animation for future days
             setIsWobbling(true);
             setTimeout(() => setIsWobbling(false), 500);
-            return;
         }
         onClick?.();
     };
@@ -156,10 +164,12 @@ export function AdventDayCell({
                 type="button"
                 onClick={handleClick}
                 disabled={disabled}
+                aria-current={isToday ? 'date' : undefined}
+                aria-label={`Dan ${day}${isToday ? ' – danas' : ''}, ${dayLabels[status]}`}
                 className={cx(
                     baseClasses,
                     !isOpen && variantClasses[variant],
-                    isWobbling && 'animate-wobble',
+                    isWobbling && 'motion-safe:animate-wobble',
                 )}
             >
                 {/* Pattern backgrounds with inset - show for closed cells only */}

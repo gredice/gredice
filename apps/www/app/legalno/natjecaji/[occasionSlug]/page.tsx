@@ -15,9 +15,20 @@ type OccasionPageProps = {
     params: Promise<{ occasionSlug: string }>;
 };
 
+async function getOccasion(occasionSlug: string) {
+    const occasions = await getOccasionsData();
+    const occasion = occasions.find(
+        (o) => slugify(o.information.name) === occasionSlug,
+    );
+    if (!occasion) {
+        notFound();
+    }
+    return occasion;
+}
+
 export async function generateStaticParams() {
     const occasions = await getOccasionsData();
-    return (occasions ?? []).map((occasion) => ({
+    return occasions.map((occasion) => ({
         occasionSlug: slugify(occasion.information.name),
     }));
 }
@@ -26,33 +37,24 @@ export async function generateMetadata({
     params,
 }: OccasionPageProps): Promise<Metadata> {
     const { occasionSlug } = await params;
-    const occasions = await getOccasionsData();
-    const occasion = occasions?.find(
-        (o) => slugify(o.information.name) === occasionSlug,
-    );
-
-    if (!occasion) {
-        notFound();
-    }
+    const occasion = await getOccasion(occasionSlug);
+    const rulesTitle = occasion.privacyNotice
+        ? 'Pravila darivanja'
+        : 'Pravila natječaja';
 
     return createPublicMetadata({
-        title: `Pravila natječaja ${occasion.information.name}`,
-        description: `Pročitaj službena pravila za sudjelovanje u natječaju ${occasion.information.name}.`,
+        title: `${rulesTitle} ${occasion.information.name}`,
+        description: occasion.privacyNotice
+            ? 'Pročitaj uvjete darivanja, kako dobiti dnevne i završni poklon te kako obrađujemo podatke u Adventskom kalendaru 2026.'
+            : `Pročitaj službena pravila za sudjelovanje u natječaju ${occasion.information.name}.`,
         path: `/legalno/natjecaji/${encodeURIComponent(occasionSlug)}`,
-        eyebrow: 'Pravila natječaja',
+        eyebrow: rulesTitle,
     });
 }
 
 export default async function OccasionPage({ params }: OccasionPageProps) {
     const { occasionSlug } = await params;
-    const occasions = await getOccasionsData();
-    const occasion = occasions?.find(
-        (o) => slugify(o.information.name) === occasionSlug,
-    );
-
-    if (!occasion) {
-        notFound();
-    }
+    const occasion = await getOccasion(occasionSlug);
 
     const formatDate = (dateString: string) =>
         new Date(dateString).toLocaleDateString('hr-HR', {
@@ -87,8 +89,12 @@ export default async function OccasionPage({ params }: OccasionPageProps) {
             <Stack>
                 <PageHeader
                     padded
-                    header={`Pravila natječaja - ${occasion.information.name}`}
-                    alternativeName={`Saznaj kako sudjelovati, osvojiti nagrade i koje su obveze organizatora natječaja - ${occasion.information.name}.`}
+                    header={`${occasion.privacyNotice ? 'Pravila darivanja' : 'Pravila natječaja'} - ${occasion.information.name}`}
+                    alternativeName={
+                        occasion.privacyNotice
+                            ? 'Digitalni poklon za svako valjano otvaranje i fizički poklon za sva 24 otvorena polja.'
+                            : `Saznaj kako sudjelovati, osvojiti nagrade i koje su obveze organizatora natječaja - ${occasion.information.name}.`
+                    }
                     headerChildren={
                         <Row spacing={2} className="flex-wrap">
                             <Timer className="size-5 shrink-0 opacity-60" />
@@ -108,6 +114,16 @@ export default async function OccasionPage({ params }: OccasionPageProps) {
                 />
 
                 <Markdown size="md">{occasion.information.rules}</Markdown>
+
+                {occasion.privacyNotice && (
+                    <Markdown
+                        size="md"
+                        id="privatnost"
+                        className="mt-8 scroll-mt-24"
+                    >
+                        {occasion.privacyNotice}
+                    </Markdown>
+                )}
 
                 {rulesChangedDate && (
                     <Typography level="body3" className="mt-4">

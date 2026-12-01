@@ -6,6 +6,7 @@ import {
     buildAdvancedSowingCartConfigurationV1,
 } from '@gredice/js/plants';
 import {
+    advent2026OutletCouponExpiresAt,
     assignStripeCustomerId,
     bindStripeCheckoutAttempt,
     cleanupOutletLifecycle,
@@ -27,6 +28,7 @@ import {
     OutletOfferIdentityImmutableError,
     OutletOfferUnavailableError,
     OutletReservationUnavailableError,
+    openAdventCampaignDay,
     recordStripeCheckoutAttemptReconciliationMiss,
     releaseOutletReservationForCartItem,
     releaseStripeCheckoutAttempt,
@@ -46,7 +48,12 @@ import {
     verifyStripeCheckoutAttemptLiveCart,
 } from '@gredice/storage';
 import { and, eq } from 'drizzle-orm';
-import { events, outletOfferReservations, outletOffers } from '../src/schema';
+import {
+    events,
+    outletOfferReservations,
+    outletOffers,
+    shoppingCarts,
+} from '../src/schema';
 import {
     createTestAccount,
     createTestBlock,
@@ -55,6 +62,25 @@ import {
     ensureFarmId,
 } from './helpers/testHelpers';
 import { createTestDb } from './testDb';
+
+const couponOpenedAt = new Date('2026-12-01T10:00:00.000Z');
+
+async function grantAdventOutletCoupon(accountId: string) {
+    await openAdventCampaignDay({
+        accountId,
+        campaignId: 'calendar-2026',
+        day: 1,
+        clock: () => couponOpenedAt,
+        resolveRewards: () => [
+            {
+                kind: 'outlet-seedling-coupon',
+                discountPercent: 25,
+                expiresAt: advent2026OutletCouponExpiresAt,
+                title: 'Adventski Outlet kupon',
+            },
+        ],
+    });
+}
 
 async function createTestPlantSort() {
     const entityTypeName = `outlet-plant-sort-${randomUUID()}`;
@@ -77,9 +103,20 @@ function addMinutes(date: Date, minutes: number) {
     return new Date(date.getTime() + minutes * 60 * 1000);
 }
 
-async function createCartItem(accountId: string, plantSortId: number) {
+async function createCartItem(
+    accountId: string,
+    plantSortId: number,
+    separateCart = false,
+) {
     await assignStripeCustomerId(accountId, 'cus_outlet');
-    const cart = await getOrCreateShoppingCart(accountId);
+    const cart = separateCart
+        ? (
+              await storage()
+                  .insert(shoppingCarts)
+                  .values({ accountId })
+                  .returning()
+          )[0]
+        : await getOrCreateShoppingCart(accountId);
     assert.ok(cart, 'Cart should be created');
 
     const cartItemId = await upsertOrRemoveCartItem(
@@ -134,6 +171,159 @@ async function createPublishedOffer({
         adminNotes: null,
     });
 }
+
+test('reserves an Advent coupon at checkout once, reuses it on release, and consumes it on conversion', async () => {
+    createTestDb();
+    const accountId = await createTestAccount();
+    const plantSortId = await createTestPlantSort();
+    const offerId = await createPublishedOffer({
+        plantSortId,
+        quantity: 4,
+        now: couponOpenedAt,
+    });
+    const otherOfferId = await createPublishedOffer({
+        plantSortId,
+        quantity: 2,
+        now: couponOpenedAt,
+    });
+    await grantAdventOutletCoupon(accountId);
+    const [first, second, third] = [
+        await createCartItem(accountId, plantSortId, true),
+        await createCartItem(accountId, plantSortId, true),
+        await createCartItem(accountId, plantSortId, true),
+    ];
+    const reserve = (
+        { cart, cartItemId }: Awaited<ReturnType<typeof createCartItem>>,
+        targetOfferId: number,
+    ) =>
+        reserveOutletOffer({
+            accountId,
+            cartId: cart.id,
+            cartItemId,
+            now: couponOpenedAt,
+            offerId: targetOfferId,
+        });
+    const [firstHold, secondHold] = await Promise.all([
+        reserve(first, offerId),
+        reserve(second, otherOfferId),
+    ]);
+    assert.ok(firstHold && secondHold);
+    assert.deepEqual(
+        [
+            firstHold.heldOutletPriceCents,
+            secondHold.heldOutletPriceCents,
+        ].sort(),
+        [149, 199],
+    );
+
+    const discounted = firstHold.heldOutletPriceCents === 149 ? first : second;
+    const ordinary = discounted === first ? second : first;
+    const renewed = await reserve(
+        discounted,
+        discounted === first ? offerId : otherOfferId,
+    );
+    assert.equal(
+        renewed?.id,
+        discounted === first ? firstHold.id : secondHold.id,
+    );
+    assert.equal(renewed?.heldOutletPriceCents, 149);
+
+    assert.ok(renewed);
+    const paymentAttempt = outletAttemptSnapshot({
+        cartId: discounted.cart.id,
+        cartItemId: discounted.cartItemId,
+        entityId: String(plantSortId),
+        reservation: renewed,
+    });
+    assert.equal(paymentAttempt.items[0]?.paymentAmount, 149);
+    await createStripeCheckoutAttempt(paymentAttempt, {
+        accountId,
+        now: couponOpenedAt,
+    });
+    await releaseStripeCheckoutAttempt({
+        attemptId: paymentAttempt.attemptId,
+        cartId: discounted.cart.id,
+        reason: 'cancelled',
+        sessionId: null,
+    });
+    assert.equal(
+        (await getOutletOfferReservation(renewed.id))?.status,
+        'released',
+    );
+    const thirdHold = await reserve(third, offerId);
+    assert.equal(thirdHold?.heldOutletPriceCents, 149);
+    await convertOutletReservationForCartItem(third.cartItemId, couponOpenedAt);
+    assert.equal(
+        (await getOutletOfferReservation(thirdHold.id))?.status,
+        'converted',
+    );
+
+    await releaseOutletReservationForCartItem(
+        ordinary.cartItemId,
+        couponOpenedAt,
+    );
+    const afterConversion = await reserve(
+        ordinary,
+        ordinary === first ? offerId : otherOfferId,
+    );
+    assert.equal(afterConversion?.heldOutletPriceCents, 199);
+    assert.equal((await getOutletOffer(offerId))?.outletPriceCents, 199);
+});
+
+test('caps the held Outlet coupon price at expiry and captures the ordinary price afterwards', async () => {
+    createTestDb();
+    const accountId = await createTestAccount();
+    const plantSortId = await createTestPlantSort();
+    const cutoff = new Date(advent2026OutletCouponExpiresAt);
+    const beforeCutoff = addMinutes(cutoff, -5);
+    const offerId = await createPublishedOffer({
+        plantSortId,
+        now: beforeCutoff,
+    });
+    await grantAdventOutletCoupon(accountId);
+    const { cart, cartItemId } = await createCartItem(accountId, plantSortId);
+    const reserveAt = (now: Date) =>
+        reserveOutletOffer({
+            accountId,
+            cartId: cart.id,
+            cartItemId,
+            now,
+            offerId,
+        });
+
+    const before = await reserveAt(beforeCutoff);
+    assert.ok(before);
+    assert.equal(before.heldOutletPriceCents, 149);
+    assert.equal(
+        before.holdExpiresAt.toISOString(),
+        advent2026OutletCouponExpiresAt,
+    );
+
+    const checkout = await reserveOutletOffer({
+        accountId,
+        cartId: cart.id,
+        cartItemId,
+        now: beforeCutoff,
+        holdMinutes: 35,
+        checkoutHold: true,
+        offerId,
+    });
+    assert.equal(checkout?.id, before.id);
+    assert.equal(checkout?.heldOutletPriceCents, 149);
+    assert.equal(
+        checkout?.holdExpiresAt.toISOString(),
+        addMinutes(beforeCutoff, 35).toISOString(),
+    );
+
+    const after = await reserveAt(cutoff);
+    assert.ok(after);
+    assert.notEqual(after.id, before.id);
+    assert.equal(after.heldOutletPriceCents, 199);
+    assert.equal(
+        (await getOutletOfferReservation(before.id))?.status,
+        'released',
+    );
+});
 
 function outletAttemptSnapshot({
     cartId,

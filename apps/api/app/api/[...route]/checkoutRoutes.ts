@@ -904,6 +904,7 @@ const app = new Hono<{ Variables: CheckoutVariables }>()
                         quantity: item.amount,
                         now: outletCheckoutStartedAt,
                         holdMinutes: OUTLET_CHECKOUT_HOLD_MINUTES,
+                        checkoutHold: true,
                     });
                 } catch (error) {
                     if (

@@ -9,120 +9,158 @@ import { sunflowerMascotArtwork } from '@gredice/ui/SunflowerVisuals';
 import { Typography } from '@gredice/ui/Typography';
 import Image from 'next/image';
 import Confetti from 'react-confetti-boom';
+import type {
+    AdventReceipt,
+    AdventReward,
+} from '../../hooks/adventCampaignRequests';
+import { useBlockData } from '../../hooks/useBlockData';
 import { usePlantSort } from '../../hooks/usePlantSorts';
 import { SantaCapIcon } from '../../icons/SantaCap';
-
-type AdventAward = {
-    kind: 'sunflowers' | 'plant' | 'decoration' | 'tree-decoration' | 'gift';
-    amount?: number;
-    plantSortId?: number;
-    blockId?: string;
-    day?: number;
-    title?: string;
-    gift?: string;
-    delivery?: string;
-};
-
-type AdventAwardDescription = {
-    title: string;
-    description: string;
-};
+import { AdventOutletCouponDetails } from './AdventOutletCouponDetails';
+import { formatAdventOpening } from './adventOpeningTime';
 
 type AdventAwardScreenProps = {
-    award: AdventAward;
-    description: AdventAwardDescription;
+    receipt: AdventReceipt;
+    index: number;
+    timeZone: string;
+    nextOpensAt: string | null;
+    finalRewardEarned: boolean;
     onContinue: () => void;
 };
 
-function PlantAwardImage({ plantSortId }: { plantSortId?: number }) {
-    const { data: plantSort } = usePlantSort(plantSortId);
-    return (
-        <PlantOrSortImage
+function AwardImage({ reward }: { reward: AdventReward }) {
+    const { data: plantSort } = usePlantSort(
+        reward.kind === 'inventory' && reward.entityTypeName === 'plantSort'
+            ? Number(reward.entityId)
+            : undefined,
+    );
+    const { data: blocks } = useBlockData();
+
+    if (reward.kind === 'sunflowers') {
+        return (
+            <div className="relative">
+                <SantaCapIcon className="absolute -top-4 left-1/2 -translate-x-1/2 w-16 h-12 z-10 -rotate-12" />
+                <Image
+                    src={sunflowerMascotArtwork}
+                    alt=""
+                    width={120}
+                    height={120}
+                    loading="eager"
+                />
+            </div>
+        );
+    }
+
+    if (reward.kind === 'outlet-seedling-coupon') {
+        return (
+            <span className="text-6xl" aria-hidden>
+                🎁
+            </span>
+        );
+    }
+
+    if (reward.entityTypeName === 'plantSort') {
+        return (
+            <PlantOrSortImage
+                width={120}
+                height={120}
+                className="rounded-lg"
+                plantSort={plantSort ?? null}
+            />
+        );
+    }
+
+    const blockName = blocks?.find(
+        (block) => block.id.toString() === reward.entityId,
+    )?.information.name;
+    return blockName ? (
+        <BlockImage
+            blockName={blockName}
             width={120}
             height={120}
             className="rounded-lg"
-            plantSort={plantSort ?? null}
         />
+    ) : (
+        <div className="text-6xl" aria-hidden>
+            🎁
+        </div>
     );
 }
 
-function AwardImage({ award }: { award: AdventAward }) {
-    switch (award.kind) {
-        case 'sunflowers':
-            return (
-                <div className="relative">
-                    <SantaCapIcon className="absolute -top-4 left-1/2 -translate-x-1/2 w-16 h-12 z-10 -rotate-12" />
-                    <Image
-                        src={sunflowerMascotArtwork}
-                        alt="Suncokret"
-                        width={120}
-                        height={120}
-                        loading="eager"
-                    />
-                </div>
-            );
-        case 'plant':
-            return <PlantAwardImage plantSortId={award.plantSortId} />;
-        case 'decoration':
-        case 'tree-decoration':
-            if (award.blockId) {
-                return (
-                    <BlockImage
-                        blockName={award.blockId}
-                        width={120}
-                        height={120}
-                        className="rounded-lg"
-                    />
-                );
-            }
-            return <div className="text-6xl">🎄</div>;
-        case 'gift':
-            if (award.gift === 'christmas-tree') {
-                return <div className="text-6xl">🎄</div>;
-            }
-            return <div className="text-6xl">🎁</div>;
-        default:
-            return <div className="text-6xl">🎁</div>;
-    }
-}
-
 export function AdventAwardScreen({
-    award,
-    description,
+    receipt,
+    index,
+    timeZone,
+    nextOpensAt,
+    finalRewardEarned,
     onContinue,
 }: AdventAwardScreenProps) {
+    const reward = receipt.rewards[index];
+    if (!reward) return null;
+
+    const total = receipt.rewards.length;
     return (
         <Stack spacing={8} className="items-center text-center p-8 relative">
-            <Confetti mode="fall" particleCount={50} />
-
-            {/* Award image */}
-            <div className="relative z-10">
-                <AwardImage award={award} />
-            </div>
-
-            {/* Amount for sunflowers */}
-            {award.kind === 'sunflowers' && award.amount && (
-                <Typography
-                    level="h1"
-                    className="text-5xl font-bold text-yellow-500"
-                >
-                    {award.amount}
-                </Typography>
+            {index === 0 && (
+                <div aria-hidden className="hidden motion-safe:block">
+                    <Confetti mode="fall" particleCount={50} />
+                </div>
             )}
 
-            {/* Description */}
-            <Stack spacing={2}>
-                {award.kind !== 'sunflowers' && (
-                    <Typography level="h4" className="font-bold">
-                        {description.title}
+            <div className="relative z-10">
+                <AwardImage reward={reward} />
+            </div>
+
+            <Stack spacing={2} role="status">
+                <Typography
+                    level="h4"
+                    className={
+                        reward.kind === 'sunflowers'
+                            ? 'text-5xl font-bold text-yellow-500'
+                            : 'font-bold'
+                    }
+                >
+                    {reward.kind === 'sunflowers'
+                        ? reward.amount
+                        : reward.title}
+                </Typography>
+                {reward.kind === 'outlet-seedling-coupon' ? (
+                    <AdventOutletCouponDetails
+                        coupon={reward}
+                        timeZone={timeZone}
+                    />
+                ) : (
+                    <Typography level="body1" className="text-muted-foreground">
+                        {reward.kind === 'sunflowers'
+                            ? 'Suncokreti su dodani na račun.'
+                            : 'Nagrada je dodana u ruksak.'}
                     </Typography>
                 )}
-                <Typography level="body1" className="text-muted-foreground">
-                    {description.description}
-                </Typography>
+                {reward.kind === 'inventory' && reward.amount > 1 && (
+                    <Typography level="body2">
+                        Količina: {reward.amount}
+                    </Typography>
+                )}
+                {total > 1 && (
+                    <Typography level="body2">
+                        Nagrada {index + 1} od {total}
+                    </Typography>
+                )}
+                {index + 1 === total && nextOpensAt && (
+                    <Typography level="body2">
+                        Sljedeće otvaranje:{' '}
+                        {formatAdventOpening(nextOpensAt, timeZone)}.
+                    </Typography>
+                )}
+                {index + 1 === total && finalRewardEarned && (
+                    <Typography level="body2">
+                        Otvorio si svih 24 polja i ostvario pravo na fizički
+                        poklon. Poslat ćemo ti anketu za dostavu ili
+                        preuzimanje.
+                    </Typography>
+                )}
             </Stack>
 
-            {/* Continue button */}
             <Button
                 variant="solid"
                 size="lg"
@@ -130,7 +168,7 @@ export function AdventAwardScreen({
                 onClick={onContinue}
                 endDecorator={<Navigate className="size-5 shrink-0" />}
             >
-                Preuzmi
+                {index + 1 < total ? 'Sljedeća nagrada' : 'Natrag na kalendar'}
             </Button>
         </Stack>
     );

@@ -1,10 +1,20 @@
+import { getAdventPhysicalGifts } from '@gredice/storage';
+import { advent2026CalendarId } from '@gredice/storage/adventPhysicalGiftSurveyContract';
 import { auth } from '../../../lib/auth/auth';
+import { AdventPhysicalGiftsCard } from './AdventPhysicalGiftsCard';
 import { getAdventTopUsers } from './actions';
 import { OccasionsClient } from './OccasionsClient';
 
 export default async function OccasionsPage() {
     await auth(['admin']);
-    const topAdventUsers2025 = await getAdventTopUsers(2025);
+    const [topAdventUsers2025, gifts] = await Promise.all([
+        getAdventTopUsers(2025),
+        getAdventPhysicalGifts(advent2026CalendarId),
+    ]);
 
-    return <OccasionsClient topAdventUsers2025={topAdventUsers2025} />;
+    return (
+        <OccasionsClient topAdventUsers2025={topAdventUsers2025}>
+            <AdventPhysicalGiftsCard gifts={gifts} />
+        </OccasionsClient>
+    );
 }

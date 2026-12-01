@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
     getAbandonedRaisedBedCartNote,
+    getCartMinimumOrderNote,
     getEffectiveInventoryAvailability,
     getMinimumOrderNote,
     getNewRaisedBedPlantingNote,
@@ -240,6 +241,47 @@ describe('getMinimumOrderNote', () => {
         assert.strictEqual(getMinimumOrderNote(0), null);
         assert.strictEqual(getMinimumOrderNote(100), null);
         assert.strictEqual(getMinimumOrderNote(101), null);
+    });
+});
+
+describe('getCartMinimumOrderNote', () => {
+    const outletItem = {
+        amount: 1,
+        currency: 'eur',
+        shopData: { price: 1, discountPrice: 0.75 },
+        status: 'new',
+        outlet: { status: 'held' },
+    };
+
+    it('allows a single qualifying Outlet seedling below the ordinary minimum', () => {
+        assert.strictEqual(getCartMinimumOrderNote([outletItem]), null);
+    });
+
+    it('offers Suncokreti when the Outlet total is below the card network limit', () => {
+        const lowPrice = { ...outletItem, shopData: { discountPrice: 0.49 } };
+        assert.match(
+            getCartMinimumOrderNote([lowPrice]) ?? '',
+            /odaberi plaćanje suncokretima/,
+        );
+        assert.strictEqual(
+            getCartMinimumOrderNote([{ ...lowPrice, currency: 'sunflower' }]),
+            null,
+        );
+    });
+
+    it('retains the ordinary minimum when the cart also contains a non-Outlet EUR line', () => {
+        assert.strictEqual(
+            getCartMinimumOrderNote([
+                outletItem,
+                {
+                    amount: 1,
+                    currency: 'eur',
+                    shopData: { price: 0.1 },
+                    status: 'new',
+                },
+            ]),
+            'Minimalna vrijednost narudžbe je 1 €.',
+        );
     });
 });
 
