@@ -289,14 +289,17 @@ These layouts were agreed in the 2026-11-29 review.
 - A dialog title wraps onto balanced lines and is never cut short; a single
   very long word breaks anywhere. The header medallion stays centred beside
   the title. On phones a header action drops onto its own row below the
-  title, so ordinary words never break mid-word. `GameModalHeader` keeps every line clear of the close and "?"
-  medallions (`pr-8`, and `md:pr-20` with help), so a custom header needs
-  the same right padding.
+  title, so ordinary words never break mid-word. `GameModalHeader` keeps
+  `pr-8` for the close medallion, and `GameModal` gives its own header
+  `md:pr-20` when it has help, so every line stays clear of the close and
+  "?" medallions. A header you place yourself needs the same right padding,
+  as `RaisedBedPhotosModal` does.
 - To focus something other than the dialog's first control when it opens,
   pass `initialFocus` to `GameModal`: a ref, or a function of how the
-  dialog was opened. Do not use `autoFocus` or a `focus()` after opening.
-  Left out, the desktop dialog focuses its first control and the phone
-  sheet focuses itself, so no on-screen keyboard opens.
+  dialog was opened. New dialogs use it rather than `autoFocus` or a
+  `focus()` after opening; the referral code field in `ReferralsTab` still
+  uses `autoFocus`. Left out, the desktop dialog focuses its first control
+  and the phone sheet focuses itself, so no on-screen keyboard opens.
 - On/off settings are `GameToggle` switches named by their row label.
   `GameCheckbox` is only for consent, such as "Razumijem posljedice
   brisanja".
@@ -420,7 +423,8 @@ its fields. For screenshots of every size over the real scene, run
 Sensor chart changes run `tests/raised-bed-sensor-chart-tooltip.spec.tsx`,
 `GameModal` changes `tests/game-modal.spec.tsx`, and slider changes
 `tests/game-settings-pieces.spec.tsx` and `tests/game-settings-tabs.spec.tsx`.
-Each covers the light and dark themes.
+The tooltip, modal and pieces specs cover the light and dark themes; the
+tabs spec's older two-finger cases run in the light theme only.
 
 Look at the change at 360 px wide and on desktop, in the light and dark
 themes, with reduced motion on, and over a bright midday scene and a night

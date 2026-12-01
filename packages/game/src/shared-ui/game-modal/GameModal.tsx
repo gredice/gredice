@@ -38,7 +38,7 @@ export type GameModalProps = ModalProps & {
      * A guide to the modal, shown as a "?" medallion left of the close
      * button: a link to a guide page (`href`) or a short explanation that
      * opens in a card under the medallion (`content`). Leave room for the pair on the right of the first row of a
-     * custom header (`md:pr-20`); GameModalHeader does that itself.
+     * custom header (`md:pr-20`); GameModal does that for its own header.
      */
     help?: GameModalHelp;
     hudLayer?: boolean;
