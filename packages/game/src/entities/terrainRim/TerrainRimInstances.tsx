@@ -289,15 +289,15 @@ function TerrainRimPieces({
     const instances = useMemo(() => placements.map(toInstance), [placements]);
     const [first] = placements;
     if (!instances.length || !first) return null;
+    // Keep resting corners and straight pieces in the same material batch.
+    // Curved triangles keep their shape when the flat strips merge.
     return (
         <EntityInstancesGeometry
             geometry={geometries.get(set, first)}
             instanceKey={`${instanceKey}:${geometryKey}${lifted ? ':lifted' : ''}`}
             instances={instances}
             material={material}
-            renderStableChunksAsMergedGeometry={
-                !lifted && (first.kind === 'edge' || first.kind === 'strip')
-            }
+            renderStableChunksAsMergedGeometry={!lifted}
             staticOpaqueCacheGroup={lifted ? undefined : 'base-terrain'}
             {...(weather
                 ? {
