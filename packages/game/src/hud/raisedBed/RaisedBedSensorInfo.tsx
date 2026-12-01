@@ -31,6 +31,7 @@ import { useShoppingCart } from '../../hooks/useShoppingCart';
 import { useIsLocalHudPreview } from '../../localPreview';
 import { ButtonGreen } from '../../shared-ui/ButtonGreen';
 import { GameModal } from '../../shared-ui/game-modal';
+import { gameCardClassName } from '../../shared-ui/game-pieces/GamePieces';
 import { useNeighboringRaisedBeds } from './useNeighboringRaisedBeds';
 
 interface TooltipPayload {
@@ -46,6 +47,11 @@ interface CustomTooltipProps {
     unit?: string;
 }
 
+/**
+ * The hover card of a sensor chart: a small game card with the reading's
+ * time and its value in the sensor's colour. `textColor` takes a shade for
+ * each theme that keeps 4.5:1 on the card.
+ */
 function CustomTooltip({
     active,
     payload,
@@ -71,12 +77,18 @@ function CustomTooltip({
                   })
                 : undefined;
         return (
-            <div className="bg-white p-3 border border-gray-200 rounded-lg shadow-lg">
+            <div
+                className={cx(
+                    gameCardClassName,
+                    'whitespace-nowrap px-3 py-2 text-sm leading-snug',
+                )}
+                data-game-chart-tooltip=""
+            >
                 {payloadFormatted && (
-                    <p className="text-sm font-medium text-gray-900">{`${payloadFormatted}`}</p>
+                    <p className="text-xs tabular-nums">{payloadFormatted}</p>
                 )}
                 <p
-                    className={cx('text-sm', textColor)}
+                    className={cx('font-extrabold tabular-nums', textColor)}
                 >{`${header}: ${payload[0]?.value ?? ''}${unit}`}</p>
             </div>
         );
@@ -702,7 +714,7 @@ export function RaisedBedSensorInfo({
                     unit="%"
                     yDomain={[0, 100]}
                     colors={{
-                        text: 'text-blue-500',
+                        text: 'text-blue-700 dark:text-blue-300',
                         area: '#93c5fd',
                         areaGradientStart: '#bfdbfe',
                         areaGradientEnd: '#60a5fa',
@@ -792,7 +804,7 @@ export function RaisedBedSensorInfo({
                     unit="°C"
                     yDomain={[-5, 40]}
                     colors={{
-                        text: 'text-red-500',
+                        text: 'text-red-700 dark:text-red-300',
                         area: '#fca5a5',
                         areaGradientStart: '#f87171',
                         areaGradientEnd: '#fca5a5',
@@ -865,7 +877,7 @@ export function RaisedBedSensorInfo({
                             unit="%"
                             yDomain={[0, 100]}
                             colors={{
-                                text: 'text-blue-500',
+                                text: 'text-blue-700 dark:text-blue-300',
                                 area: '#93c5fd',
                                 areaGradientStart: '#bfdbfe',
                                 areaGradientEnd: '#60a5fa',
@@ -957,7 +969,7 @@ export function RaisedBedSensorInfo({
                             unit="°C"
                             yDomain={[-5, 40]} // Adjusted for soil temperature range
                             colors={{
-                                text: 'text-red-500',
+                                text: 'text-red-700 dark:text-red-300',
                                 area: '#fca5a5',
                                 areaGradientStart: '#f87171',
                                 areaGradientEnd: '#fca5a5',
