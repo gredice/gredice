@@ -52,7 +52,7 @@ test('Stripe 23 sends the card-only filter with checkout recovery settings', asy
     ) => {
         assert.strictEqual(path, '/v1/checkout/sessions');
         assert.strictEqual(method, 'POST');
-        assert.strictEqual(headers['Stripe-Version'], '2026-09-30.endive');
+        assert.strictEqual(headers['Stripe-Version'], '2026-11-18.endive');
         assert.strictEqual(headers['Idempotency-Key'], 'checkout_attempt_test');
 
         const body = new URLSearchParams(requestData);
