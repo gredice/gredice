@@ -284,6 +284,10 @@ These layouts were agreed in the 2026-11-29 review.
   brisanja".
 - Buttons in settings cards size to their text at the card's end from 640 px
   up, and fill the card on phones.
+- Size a grid in a dialog by its card, with a container query, not by the
+  screen. The overview card is only 768 px wide on a 1280 px screen. The
+  daily reward shows four day tiles a row until all seven fit, and its
+  "Preuzmi" is a grass candy button under them (#5930).
 - Sound sliders and unmuted mute medallions use the grass tone.
 - Operation prices, photo requests included, show in euros, as the
   scheduling dialog does. In-game items show sunflower chips. Decided on
