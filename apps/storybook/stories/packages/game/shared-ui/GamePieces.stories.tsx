@@ -127,6 +127,73 @@ function GamePiecesShowcase() {
                     </span>
                 </div>
             </section>
+            <section
+                className={cx(gameCardClassName, 'flex flex-col gap-4 p-4')}
+            >
+                <h3 className="font-extrabold">Oblici gumba</h3>
+                <p className="text-sm">
+                    Gumb s ikonom u kartici u obliku pilule je okrugao (
+                    <code>round</code>). <code>round-on-phones</code> je okrugao
+                    samo na mobitelu, a od tableta pokazuje naziv s kutovima od
+                    14 px.
+                </p>
+                <div className="flex flex-wrap items-center gap-4">
+                    <div
+                        className={cx(
+                            gameCardClassName,
+                            'flex flex-col gap-2 !rounded-full p-2',
+                        )}
+                    >
+                        <GameCandyButton
+                            aria-label="Proljetni mix"
+                            className="size-11 px-0 text-xl"
+                            shape="round"
+                        >
+                            🌱
+                        </GameCandyButton>
+                        <GameCandyButton
+                            aria-label="Salata mix"
+                            className="size-11 px-0 text-xl"
+                            shape="round"
+                        >
+                            🥗
+                        </GameCandyButton>
+                    </div>
+                    <div
+                        className={cx(
+                            gameCardClassName,
+                            'flex items-center gap-2 p-2 max-md:!rounded-[2.125rem]',
+                        )}
+                    >
+                        <GameCandyButton
+                            className="max-md:size-11 max-md:px-0 md:pl-2.5"
+                            shape="round-on-phones"
+                            startDecorator={
+                                <GameWaterIcon
+                                    aria-hidden
+                                    className="size-7 shrink-0"
+                                />
+                            }
+                            tone="water"
+                        >
+                            <span className="max-md:sr-only">Zalijevanje</span>
+                        </GameCandyButton>
+                        <GameCandyButton
+                            shape="round-on-phones"
+                            size="sm"
+                            className="max-md:min-h-11"
+                            startDecorator={
+                                <GameWaterIcon
+                                    aria-hidden
+                                    className="size-5 shrink-0"
+                                />
+                            }
+                        >
+                            42%
+                        </GameCandyButton>
+                    </div>
+                </div>
+            </section>
         </div>
     );
 }
@@ -156,3 +223,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Showcase: Story = {};
+
+/** `round-on-phones` buttons turn round and drop their labels on a phone. */
+export const OnPhone: Story = { globals: { viewport: { value: 'mobile1' } } };
