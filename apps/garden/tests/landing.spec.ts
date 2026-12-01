@@ -1,4 +1,5 @@
 import { type ConsoleMessage, expect, type Page, test } from '@playwright/test';
+import type { AdventReceipt } from '../../../packages/game/src/hooks/adventCampaignRequests';
 import { getLocalSandboxBlockData } from '../../../packages/game/src/localSandboxBlockData';
 import { returningUserStorageKey } from '../lib/auth/returningUser';
 
@@ -48,20 +49,6 @@ const sandboxGarden = {
             ],
         },
     },
-};
-
-const adventCalendar = {
-    calendarId: 'calendar-2025',
-    days: Array.from({ length: 24 }, (_, index) => ({
-        day: index + 1,
-        opened: false,
-    })),
-    description: '',
-    nextDay: 1,
-    openedCount: 0,
-    remaining: 24,
-    totalDays: 24,
-    year: 2025,
 };
 
 const tutorialChecklist = {
@@ -357,8 +344,8 @@ async function mockGardenApi(
             pathname.includes('/api/accounts/current/sunflowers/drops/gardens/')
         ) {
             body = null;
-        } else if (pathname.endsWith('/api/occasions/advent/calendar-2025')) {
-            body = adventCalendar;
+        } else if (pathname.endsWith('/api/occasions/advent/active')) {
+            body = { campaign: null };
         } else if (pathname.endsWith('/api/accounts/current/sunflowers')) {
             body = { amount: 0 };
         } else if (
@@ -648,6 +635,259 @@ test('loads signed-in landing page HUD without immediate runtime failures', asyn
         page.getByRole('button', { name: 'Prijava', exact: true }),
     ).toHaveCount(0);
     await expectNoImmediateRuntimeFailures(page, failures);
+});
+
+test('hides Advent even on a direct link when discovery has no campaign', async ({
+    baseURL,
+    page,
+}) => {
+    await page.context().addCookies([
+        {
+            domain: new URL(baseURL ?? 'http://127.0.0.1').hostname,
+            name: 'gredice_impersonating',
+            path: '/',
+            value: '1',
+        },
+    ]);
+    await mockGardenApi(page, true, { withBlockData: true, withGarden: true });
+    const discovery = page.waitForResponse((response) =>
+        new URL(response.url()).pathname.endsWith(
+            '/api/occasions/advent/active',
+        ),
+    );
+
+    await page.goto('/pregled-vrta?vrt=1&advent=open');
+
+    expect(await (await discovery).json()).toEqual({ campaign: null });
+    await expect(
+        page.getByRole('dialog', { name: 'Adventski kalendar' }),
+    ).toHaveCount(0);
+    await expect(
+        page.getByRole('button', { name: 'Adventski kalendar' }),
+    ).toHaveCount(0);
+});
+
+test('uses server Advent status, reconciles a lost opening and preserves closed campaign rewards', async ({
+    baseURL,
+    page,
+}) => {
+    test.setTimeout(45_000);
+    await page.context().addCookies([
+        {
+            domain: new URL(baseURL ?? 'http://127.0.0.1').hostname,
+            name: 'gredice_impersonating',
+            path: '/',
+            value: '1',
+        },
+    ]);
+    await page.clock.setFixedTime(new Date('2026-07-01T10:00:00Z'));
+    await mockGardenApi(page, true, { withBlockData: true, withGarden: true });
+    const rulesUrl =
+        'https://www.gredice.com/legalno/natjecaji/adventski-kalendar-2026';
+    const privacyUrl = `${rulesUrl}#privatnost`;
+    const activeCampaign = {
+        id: 'calendar-2026',
+        year: 2026,
+        timeZone: 'Europe/Zagreb',
+        rulesUrl,
+        privacyUrl,
+        startsAt: '2026-11-30T23:00:00.000Z',
+        endsAt: '2026-12-24T23:00:00.000Z',
+        status: 'active',
+        today: 2,
+        nextOpensAt: '2026-12-02T23:00:00.000Z',
+        serverTime: '2026-12-02T10:00:00.000Z',
+    };
+    let closed = false;
+    const currentCampaign = () =>
+        closed
+            ? {
+                  ...activeCampaign,
+                  status: 'closed',
+                  today: null,
+                  nextOpensAt: null,
+                  serverTime: '2026-12-25T10:00:00.000Z',
+              }
+            : activeCampaign;
+    const accountId = 'test-account';
+    let openRequests = 0;
+    const receipts = new Map<number, AdventReceipt>([
+        [
+            1,
+            {
+                campaignId: activeCampaign.id,
+                day: 1,
+                openedAt: '2026-12-01T10:00:00.000Z',
+                rewards: [{ kind: 'sunflowers', amount: 5 }],
+            },
+        ],
+    ]);
+
+    await page.route(
+        (url) => url.pathname.endsWith('/api/occasions/advent/active'),
+        (route) => route.fulfill({ json: { campaign: currentCampaign() } }),
+    );
+    await page.route(
+        (url) =>
+            url.pathname.endsWith(
+                '/api/occasions/advent/campaigns/calendar-2026',
+            ),
+        (route) => {
+            const campaign = currentCampaign();
+            expect(
+                new URL(route.request().url()).searchParams.get(
+                    'expectedAccountId',
+                ),
+            ).toBe(accountId);
+            const days = Array.from({ length: 24 }, (_, index) => {
+                const day = index + 1;
+                const opensAt = new Date(
+                    Date.parse(campaign.startsAt) + index * 86_400_000,
+                ).toISOString();
+                const closesAt = new Date(
+                    Date.parse(opensAt) + 86_400_000,
+                ).toISOString();
+                return {
+                    day,
+                    opensAt,
+                    closesAt,
+                    status: receipts.has(day)
+                        ? 'opened'
+                        : day === campaign.today
+                          ? 'available'
+                          : closed ||
+                              (campaign.today !== null && day < campaign.today)
+                            ? 'missed'
+                            : 'future',
+                    receipt: receipts.get(day) ?? null,
+                };
+            });
+            return route.fulfill({
+                json: {
+                    accountId,
+                    campaign,
+                    days,
+                    openedCount: receipts.size,
+                    finalReward: { status: closed ? 'earned' : 'eligible' },
+                },
+            });
+        },
+    );
+    await page.route(
+        (url) =>
+            url.pathname.endsWith(
+                '/api/occasions/advent/campaigns/calendar-2026/open',
+            ),
+        (route) => {
+            expect(route.request().postDataJSON()).toEqual({
+                day: 2,
+                expectedAccountId: accountId,
+            });
+            openRequests += 1;
+            receipts.set(2, {
+                campaignId: activeCampaign.id,
+                day: 2,
+                openedAt: activeCampaign.serverTime,
+                rewards: [{ kind: 'sunflowers', amount: 12 }],
+            });
+            return route.abort('failed');
+        },
+    );
+
+    await page.goto('/pregled-vrta?vrt=1&advent=open');
+
+    const dialog = page.getByRole('dialog', { name: 'Adventski kalendar' });
+    await expect(
+        dialog.getByRole('link', { name: 'Pravila darivanja' }),
+    ).toHaveAttribute('href', rulesUrl);
+    await expect(
+        dialog.getByRole('link', { name: 'Obavijest o privatnosti' }),
+    ).toHaveAttribute('href', privacyUrl);
+    await dialog
+        .getByRole('button', { name: 'Dan 3, još nije dostupno' })
+        .click();
+    await expect(dialog.getByRole('status')).toContainText('Dan 3 otvara se');
+    expect(openRequests).toBe(0);
+    await dialog
+        .getByRole('button', { name: 'Dan 2 – danas, dostupno za otvaranje' })
+        .click();
+    await expect(
+        dialog.getByText('Suncokreti su dodani na račun.'),
+    ).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: '12' })).toBeVisible();
+    expect(openRequests).toBe(1);
+    await dialog.getByRole('button', { name: 'Natrag na kalendar' }).click();
+    await dialog
+        .getByRole('button', { name: 'Dan 2 – danas, otvoreno' })
+        .click();
+    await expect(dialog.getByText('12 suncokreta na računu')).toBeVisible();
+    expect(openRequests).toBe(1);
+
+    for (let day = 3; day <= 24; day += 1) {
+        receipts.set(day, {
+            campaignId: activeCampaign.id,
+            day,
+            openedAt: new Date(Date.UTC(2026, 11, day, 10)).toISOString(),
+            rewards:
+                day === 3
+                    ? [
+                          {
+                              kind: 'outlet-seedling-coupon',
+                              title: 'Kupon za Outlet presadnice',
+                              discountPercent: 25,
+                              expiresAt: '2027-06-01T22:00:00.000Z',
+                          },
+                      ]
+                    : [{ kind: 'sunflowers', amount: 5 }],
+        });
+    }
+    closed = true;
+    await page.route(
+        (url) => url.pathname.endsWith('/api/accounts/gardens'),
+        (route) =>
+            route.fulfill({
+                json: [
+                    {
+                        accountId,
+                        name: 'Test Account',
+                        isCurrent: true,
+                        gardens: [],
+                    },
+                ],
+            }),
+    );
+    await page.route(
+        (url) => /\/api\/gardens(?:\/\d+)?$/u.test(url.pathname),
+        (route) =>
+            new URL(route.request().url()).pathname.endsWith('/api/gardens')
+                ? route.fulfill({ json: [] })
+                : route.fulfill({
+                      status: 404,
+                      json: { error: 'Garden not found' },
+                  }),
+    );
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.goto('/pregled-vrta?advent=open');
+
+    await expect(page.locator('[data-garden-renderer="2d"]')).toContainText(
+        'Odaberite ili izradite vrt',
+    );
+    await expect(
+        dialog.getByText('Darivanje je završilo.', { exact: false }),
+    ).toBeVisible();
+    await expect(
+        dialog.getByText('Ostvario si pravo na fizički poklon.', {
+            exact: false,
+        }),
+    ).toBeVisible();
+    await dialog.getByRole('button', { name: 'Dan 3, otvoreno' }).click();
+    await expect(
+        dialog.getByText('25 % popusta', { exact: false }),
+    ).toBeVisible();
+    await expect(
+        dialog.getByRole('link', { name: 'Pogledaj Outlet presadnice' }),
+    ).toHaveAttribute('href', '/outlet');
+    expect(openRequests).toBe(1);
 });
 
 test('loads the signed-out React-only garden page behind the login prompt', async ({

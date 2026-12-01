@@ -1,18 +1,57 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isAdventCalendarHudPeriod } from './adventCalendarPeriod';
+import { getAdventRefreshInterval } from './adventCalendarPeriod';
 
-test('shows the historical Advent HUD only during December 2025', () => {
+const campaign = {
+    startsAt: '2026-11-30T23:00:00.000Z',
+    endsAt: '2026-12-24T23:00:00.000Z',
+};
+
+test('refreshes discovery at the server campaign start', () => {
     assert.equal(
-        isAdventCalendarHudPeriod(new Date(2025, 11, 3, 12, 0, 0)),
-        true,
+        getAdventRefreshInterval(
+            {
+                ...campaign,
+                status: 'upcoming',
+                serverTime: '2026-11-30T22:59:50.000Z',
+                nextOpensAt: campaign.startsAt,
+            },
+            1_000,
+            2_500,
+        ),
+        8_500,
     );
+});
+
+test('refreshes day availability at campaign-zone midnight', () => {
     assert.equal(
-        isAdventCalendarHudPeriod(new Date(2026, 11, 3, 12, 0, 0)),
-        false,
+        getAdventRefreshInterval(
+            {
+                ...campaign,
+                status: 'active',
+                serverTime: '2026-12-05T22:59:50.000Z',
+                nextOpensAt: '2026-12-05T23:00:00.000Z',
+            },
+            1_000,
+            1_000,
+        ),
+        10_000,
     );
+});
+
+test('refreshes at campaign close even when there is no next day', () => {
     assert.equal(
-        isAdventCalendarHudPeriod(new Date(2025, 10, 30, 12, 0, 0)),
-        false,
+        getAdventRefreshInterval(
+            {
+                ...campaign,
+                status: 'active',
+                serverTime: '2026-12-24T22:59:50.000Z',
+                nextOpensAt: null,
+            },
+            1_000,
+            21_000,
+        ),
+        1_000,
     );
+    assert.equal(getAdventRefreshInterval(null, 0, 0), 300_000);
 });

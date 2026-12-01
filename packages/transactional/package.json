@@ -14,12 +14,12 @@
         "dev": "email dev -p 4001"
     },
     "devDependencies": {
-        "@biomejs/biome": "2.6.8",
+        "@biomejs/biome": "2.6.9",
         "@gredice/ui": "workspace:*",
-        "@react-email/ui": "6.11.14",
+        "@react-email/ui": "6.11.16",
         "@tailwindcss/postcss": "4.3.5",
-        "@types/node": "26.6.6",
-        "@types/react": "19.3.0",
+        "@types/node": "26.6.10",
+        "@types/react": "19.3.1",
         "tailwindcss": "4.3.5",
         "tsx": "4.23.15",
         "typescript": "7.0.2"
@@ -28,6 +28,6 @@
         "@gredice/js": "workspace:*",
         "@gredice/notifications": "workspace:*",
         "react": "19.3.1",
-        "react-email": "6.11.14"
+        "react-email": "6.11.16"
     }
 }

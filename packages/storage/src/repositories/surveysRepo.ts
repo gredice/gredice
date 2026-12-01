@@ -13,6 +13,12 @@ import {
     sql,
 } from 'drizzle-orm';
 import {
+    advent2026CalendarId,
+    advent2026EndsAt,
+    advent2026SurveyContextKey,
+    advent2026SurveyKey,
+} from '../adventPhysicalGiftSurveyContract';
+import {
     accounts,
     accountUsers,
     type SelectSurvey,
@@ -39,6 +45,14 @@ import {
     users,
 } from '../schema';
 import { storage } from '../storage';
+import {
+    type AccountDeletionFenceTransaction,
+    withAccountDeletionFenceTransaction,
+} from './accountDeletionFenceRepo';
+import {
+    getAdventPhysicalGifts,
+    hasPendingAdventPhysicalGift,
+} from './adventPhysicalGiftsRepo';
 
 export const DELIVERY_SATISFACTION_SURVEY_KEY = 'delivery_satisfaction';
 export const DELIVERY_SATISFACTION_TYPEFORM_ID = 'X727vyBk';
@@ -1092,6 +1106,17 @@ async function resolvePublishedSurveyVersion({
     return { survey, version };
 }
 
+function assertAdventGiftSurveyCanSend(contextKey: string) {
+    if (
+        contextKey !== advent2026SurveyContextKey ||
+        Date.now() < advent2026EndsAt
+    ) {
+        throw new Error(
+            'Anketu možeš poslati nakon završetka adventskog kalendara.',
+        );
+    }
+}
+
 export async function createSurveyAssignments({
     context = {},
     contextKey,
@@ -1116,6 +1141,10 @@ export async function createSurveyAssignments({
         surveyKey,
         versionId,
     });
+    const isAdventGiftSurvey = survey.key === advent2026SurveyKey;
+    if (isAdventGiftSurvey) {
+        assertAdventGiftSurveyCanSend(contextKey);
+    }
     const normalizedRecipients = normalizeRecipients(recipients);
     const assignments: SurveyAssignmentSummary[] = [];
     const now = new Date();
@@ -1132,37 +1161,59 @@ export async function createSurveyAssignments({
             contextKey: normalizeText(contextKey, 'contextKey'),
             status: 'pending' as const,
             context,
-            expiresAt: expiresAt ?? null,
+            expiresAt: isAdventGiftSurvey ? null : (expiresAt ?? null),
             createdAt: now,
             updatedAt: now,
         };
-        const inserted = await storage()
-            .insert(surveyAssignments)
-            .values(insertRow)
-            .onConflictDoNothing()
-            .returning();
-
-        if (inserted[0]) {
-            assignments.push({
-                assignment: inserted[0],
-                duplicate: false,
+        const findExisting = (
+            db: ReturnType<typeof storage> | AccountDeletionFenceTransaction,
+        ) =>
+            db.query.surveyAssignments.findFirst({
+                where: and(
+                    eq(surveyAssignments.surveyId, survey.id),
+                    isAdventGiftSurvey
+                        ? undefined
+                        : eq(surveyAssignments.versionId, version.id),
+                    eq(surveyAssignments.targetKey, insertRow.targetKey),
+                    eq(surveyAssignments.contextKey, insertRow.contextKey),
+                ),
             });
-            continue;
-        }
-
-        const existing = await storage().query.surveyAssignments.findFirst({
-            where: and(
-                eq(surveyAssignments.versionId, version.id),
-                eq(surveyAssignments.targetKey, insertRow.targetKey),
-                eq(surveyAssignments.contextKey, insertRow.contextKey),
-            ),
-        });
-        if (existing) {
-            assignments.push({
-                assignment: existing,
-                duplicate: true,
-            });
-        }
+        const create = async (
+            db: ReturnType<typeof storage> | AccountDeletionFenceTransaction,
+        ) => {
+            const [inserted] = await db
+                .insert(surveyAssignments)
+                .values(insertRow)
+                .onConflictDoNothing()
+                .returning();
+            if (inserted) {
+                return { assignment: inserted, duplicate: false };
+            }
+            const existing = await findExisting(db);
+            return existing ? { assignment: existing, duplicate: true } : null;
+        };
+        const assignment = isAdventGiftSurvey
+            ? await withAccountDeletionFenceTransaction(
+                  recipient.accountId,
+                  async (db) => {
+                      if (
+                          recipient.userId ||
+                          !(await hasPendingAdventPhysicalGift(
+                              recipient.accountId,
+                              db,
+                              advent2026CalendarId,
+                          ))
+                      ) {
+                          return null;
+                      }
+                      const existing = await findExisting(db);
+                      return existing
+                          ? { assignment: existing, duplicate: true }
+                          : create(db);
+                  },
+              )
+            : await create(storage());
+        if (assignment) assignments.push(assignment);
     }
 
     return {
@@ -1207,10 +1258,30 @@ export async function createSurveySend({
         surveyKey,
         versionId,
     });
-    const normalizedAudience = normalizeAudience(audience);
+    const isAdventGiftSurvey = survey.key === advent2026SurveyKey;
+    if (isAdventGiftSurvey) {
+        assertAdventGiftSurveyCanSend(contextKey);
+        if (!channelPolicy.inApp || channelPolicy.email) {
+            throw new Error(
+                'Anketa za adventski poklon šalje se u aplikaciji.',
+            );
+        }
+    }
+    const normalizedAudience: SurveySendAudience = isAdventGiftSurvey
+        ? {
+              type: 'explicit',
+              recipients: (await getAdventPhysicalGifts(advent2026CalendarId))
+                  .filter((gift) => !gift.fulfilledAt)
+                  .map(({ accountId }) => ({ accountId })),
+          }
+        : normalizeAudience(audience);
     const preview = await previewSurveyAudience(normalizedAudience);
     const sendId = randomUUID();
     const now = new Date();
+    const effectiveScheduledAt = isAdventGiftSurvey ? null : scheduledAt;
+    const isScheduled = Boolean(
+        effectiveScheduledAt && effectiveScheduledAt > now,
+    );
 
     const [send] = await storage()
         .insert(surveySends)
@@ -1218,7 +1289,7 @@ export async function createSurveySend({
             id: sendId,
             surveyId: survey.id,
             versionId: version.id,
-            status: scheduledAt && scheduledAt > now ? 'scheduled' : 'sent',
+            status: isScheduled ? 'scheduled' : 'sent',
             name: normalizeText(name, 'send name'),
             audience: normalizedAudience,
             channelPolicy,
@@ -1227,8 +1298,8 @@ export async function createSurveySend({
             targetCount: preview.targetCount,
             createdByUserId: createdByUserId ?? null,
             createdFromAccountId: createdFromAccountId ?? null,
-            scheduledAt: scheduledAt ?? null,
-            sentAt: scheduledAt && scheduledAt > now ? null : now,
+            scheduledAt: effectiveScheduledAt ?? null,
+            sentAt: isScheduled ? null : now,
             createdAt: now,
             updatedAt: now,
         })
@@ -1662,18 +1733,19 @@ export async function submitSurveyResponse({
     }
 
     const now = new Date();
-    await storage().transaction(async (tx) => {
+    const { assignment, survey, version } = runtime;
+    async function saveResponse(tx: AccountDeletionFenceTransaction) {
         await tx.insert(surveyResponses).values({
             id: responseId,
-            assignmentId: runtime.assignment.id,
-            surveyId: runtime.survey.id,
-            versionId: runtime.version.id,
-            accountId: runtime.assignment.accountId ?? accountId,
+            assignmentId: assignment.id,
+            surveyId: survey.id,
+            versionId: version.id,
+            accountId: assignment.accountId ?? accountId,
             userId,
             source: 'in_app',
             status: 'submitted',
             metadata,
-            startedAt: runtime.assignment.startedAt,
+            startedAt: assignment.startedAt,
             submittedAt: now,
             createdAt: now,
         });
@@ -1691,8 +1763,43 @@ export async function submitSurveyResponse({
                 submittedAt: now,
                 updatedAt: now,
             })
-            .where(eq(surveyAssignments.id, runtime.assignment.id));
-    });
+            .where(eq(surveyAssignments.id, assignment.id));
+    }
+    if (survey.key === advent2026SurveyKey) {
+        const status = await withAccountDeletionFenceTransaction(
+            accountId,
+            async (tx) => {
+                if (
+                    !(await hasPendingAdventPhysicalGift(
+                        accountId,
+                        tx,
+                        advent2026CalendarId,
+                    ))
+                ) {
+                    return 'expired';
+                }
+                const existing = await tx.query.surveyResponses.findFirst({
+                    columns: { id: true },
+                    where: eq(surveyResponses.assignmentId, assignmentId),
+                });
+                if (existing) return 'already_submitted';
+                await saveResponse(tx);
+                return 'saved';
+            },
+        );
+        if (status !== 'saved') {
+            return {
+                ok: false,
+                status,
+                message:
+                    status === 'expired'
+                        ? 'Ova anketa više nije aktivna.'
+                        : 'Anketa je već poslana.',
+            };
+        }
+    } else {
+        await storage().transaction(saveResponse);
+    }
 
     return {
         ok: true,

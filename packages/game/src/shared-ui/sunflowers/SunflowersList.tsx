@@ -147,6 +147,12 @@ function sunflowerReasonToDescription(reason: string) {
             label: 'Poklon',
         };
     }
+    if (reason.startsWith('advent:')) {
+        return {
+            icon: <GameGiftIcon className="size-10 shrink-0" aria-hidden />,
+            label: 'Adventska nagrada',
+        };
+    }
     if (reason.startsWith('daily')) {
         return {
             icon: <GameCalendarIcon className="size-10 shrink-0" aria-hidden />,

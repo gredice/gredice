@@ -1,4 +1,5 @@
 import { and, asc, eq, gt, inArray, lte, ne, or } from 'drizzle-orm';
+import { advent2026OutletCouponDiscountPercent } from '../adventCampaignContract';
 import {
     type InsertOutletOffer,
     type OutletOfferReservationStatus,
@@ -11,6 +12,10 @@ import {
     shoppingCarts,
 } from '../schema';
 import { storage } from '../storage';
+import {
+    getAdventOutletCouponOptions,
+    recordAdventOutletCouponReservation,
+} from './adventOutletCouponsRepo';
 import { withCheckoutCartItemLock } from './checkoutCartItemLock';
 import {
     assertNoActiveStripeCheckoutAttempt,
@@ -55,6 +60,7 @@ type ReserveOutletOfferOptions = {
     quantity?: number;
     now?: Date;
     holdMinutes?: number;
+    checkoutHold?: boolean;
     db?: TransactionClient;
 };
 
@@ -490,6 +496,7 @@ async function reserveOutletOfferInTransaction(
         quantity = 1,
         now = new Date(),
         holdMinutes = OUTLET_RESERVATION_HOLD_MINUTES,
+        checkoutHold = false,
     }: ReserveOutletOfferOptions,
     tx: TransactionClient,
 ) {
@@ -581,25 +588,41 @@ async function reserveOutletOfferInTransaction(
             'Outlet reservation is already converted.',
         );
     }
-    if (existingReservation && existingReservation.outletOfferId !== offerId) {
+
+    const couponOptions = await getAdventOutletCouponOptions({
+        accountId,
+        existingReservationId: existingReservation?.id,
+        now,
+        tx,
+    });
+    const existingCoupon = couponOptions?.existingCoupon;
+    const validExistingCoupon =
+        existingCoupon &&
+        quantity === 1 &&
+        Date.parse(existingCoupon.expiresAt) > now.getTime()
+            ? existingCoupon
+            : undefined;
+    const shouldReleaseExisting =
+        existingReservation &&
+        (existingReservation.outletOfferId !== offerId ||
+            (existingCoupon && !validExistingCoupon));
+    if (shouldReleaseExisting) {
         await tx
             .update(outletOfferReservations)
             .set({ status: 'released', releasedAt: now })
             .where(eq(outletOfferReservations.id, existingReservation.id));
     }
 
-    const reusableReservation =
-        existingReservation?.outletOfferId === offerId
-            ? existingReservation
-            : null;
-    const excludeReservationId = reusableReservation?.id;
+    const reusableReservation = shouldReleaseExisting
+        ? undefined
+        : existingReservation;
     const { reservedQuantity, soldQuantity } =
         await getReservedAndConvertedQuantities({
             reservations: lockedReservations.filter(
                 (reservation) => reservation.outletOfferId === offerId,
             ),
             now,
-            excludeReservationId,
+            excludeReservationId: existingReservation?.id,
             db: tx,
         });
     const remainingQuantity = offer.quantity - reservedQuantity - soldQuantity;
@@ -607,7 +630,23 @@ async function reserveOutletOfferInTransaction(
         throw new OutletOfferUnavailableError('Outlet offer is sold out.');
     }
 
-    const holdExpiresAt = addMinutes(now, holdMinutes);
+    const coupon =
+        quantity === 1
+            ? (validExistingCoupon ?? couponOptions?.availableCoupon)
+            : undefined;
+    const selectedCoupon = reusableReservation ? existingCoupon : coupon;
+    const ordinaryHoldExpiry = addMinutes(now, holdMinutes);
+    // A card checkout started before coupon expiry needs the full session
+    // hold. Normal cart holds end at the coupon deadline.
+    const holdExpiresAt =
+        selectedCoupon && !checkoutHold
+            ? new Date(
+                  Math.min(
+                      ordinaryHoldExpiry.getTime(),
+                      Date.parse(selectedCoupon.expiresAt),
+                  ),
+              )
+            : ordinaryHoldExpiry;
     if (reusableReservation) {
         const [updated] = await tx
             .update(outletOfferReservations)
@@ -633,12 +672,28 @@ async function reserveOutletOfferInTransaction(
             quantity,
             holdExpiresAt,
             status: 'held',
-            heldOutletPriceCents: offer.outletPriceCents,
+            heldOutletPriceCents: coupon
+                ? Math.round(
+                      (offer.outletPriceCents *
+                          (100 - advent2026OutletCouponDiscountPercent)) /
+                          100,
+                  )
+                : offer.outletPriceCents,
             heldComparePriceCents: offer.comparePriceCents,
             heldSowingDate: offer.sowingDate,
             heldInitialPlantStatus: offer.initialPlantStatus,
         })
         .returning();
+
+    if (created && coupon) {
+        await recordAdventOutletCouponReservation({
+            accountId,
+            day: coupon.day,
+            expiresAt: coupon.expiresAt,
+            reservationId: created.id,
+            tx,
+        });
+    }
 
     return created;
 }

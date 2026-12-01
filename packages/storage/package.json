@@ -19,7 +19,8 @@
         "./testing/gardenPackTestSchema": "./tests/helpers/gardenPackTestSchema.ts",
         "./gardenPackGroupPlacementContract": "./src/gardenPackGroupPlacementContract.ts",
         "./gardenBlockBatchPurchaseContract": "./src/gardenBlockBatchPurchaseContract.ts",
-        "./autumnActivityContract": "./src/autumnActivityContract.ts"
+        "./autumnActivityContract": "./src/autumnActivityContract.ts",
+        "./adventPhysicalGiftSurveyContract": "./src/adventPhysicalGiftSurveyContract.ts"
     },
     "scripts": {
         "clean": "rimraf .turbo dist build out coverage tsconfig.tsbuildinfo",
@@ -77,14 +78,14 @@
         "payout-items:backfill": "tsx --conditions=react-server --env-file=.env ./scripts/backfillPayoutRequestItems.ts"
     },
     "devDependencies": {
-        "@biomejs/biome": "2.6.8",
-        "@electric-sql/pglite": "0.5.17",
+        "@biomejs/biome": "2.6.9",
+        "@electric-sql/pglite": "0.6.0",
         "@gredice/directory-types": "workspace:*",
         "@gredice/js": "workspace:*",
         "@neondatabase/serverless": "1.2.1",
         "@types/ws": "8.18.2",
-        "@upstash/redis": "1.41.0",
-        "ai": "7.0.166",
+        "@upstash/redis": "1.41.1",
+        "ai": "7.0.182",
         "dotenv": "18.0.10",
         "drizzle-kit": "0.31.11",
         "drizzle-orm": "0.45.4",

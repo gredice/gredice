@@ -336,7 +336,10 @@ export default async function PricingPage() {
                         <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
                         <span>
                             Minimalna vrijednost narudžbe iznosi{' '}
-                            {formatPrice(minimumShoppingCartAmountEur)}.
+                            {formatPrice(minimumShoppingCartAmountEur)}. Za
+                            narudžbe koje sadrže samo Outlet presadnice nema
+                            minimalnog iznosa narudžbe. Iznose ispod 0,50 € u
+                            Outletu možeš platiti suncokretima.
                         </span>
                     </Typography>
                 </Stack>

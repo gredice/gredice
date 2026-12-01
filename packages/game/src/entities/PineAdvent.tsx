@@ -1,7 +1,7 @@
 import { Line } from '@react-three/drei';
 import { useMemo } from 'react';
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { useAdventCalendar } from '../hooks/useAdventCalendar';
+import { useAdventCalendar2025 } from '../hooks/useAdventCalendar';
 import { animated } from '../scene/sceneSpring';
 import { seasonalEmissive, seasonalRoles } from '../scene/seasonalRoles';
 import { SnowOverlay } from '../snow/SnowOverlay';
@@ -339,7 +339,7 @@ export function PineAdvent({
     const { nodes, materials } = useGameGLTF('Pine');
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
     const currentStackHeight = useStackHeight(stack, block);
-    const { data: calendar } = useAdventCalendar();
+    const { data: calendar } = useAdventCalendar2025();
     const openCalendarDays =
         (variant ?? 0) > 99 ? 24 : (calendar?.openedCount ?? 0);
     const showStar = calendar?.days.find((d) => d.day === 24)?.opened ?? false;

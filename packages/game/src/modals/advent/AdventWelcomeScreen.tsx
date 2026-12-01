@@ -7,15 +7,21 @@ import { sunflowerMascotArtwork } from '@gredice/ui/SunflowerVisuals';
 import { Typography } from '@gredice/ui/Typography';
 import Image from 'next/image';
 import { SantaCapIcon } from '../../icons/SantaCap';
-import { KnownPages } from '../../knownPages';
 import { gameCandyClassName } from '../../shared-ui/game-pieces/GamePieces';
+import { AdventLegalLinks } from './AdventLegalLinks';
 import { adventTitleFont } from './fonts';
 
 type AdventWelcomeScreenProps = {
     onContinue: () => void;
+    rulesUrl: string;
+    privacyUrl: string;
 };
 
-export function AdventWelcomeScreen({ onContinue }: AdventWelcomeScreenProps) {
+export function AdventWelcomeScreen({
+    onContinue,
+    rulesUrl,
+    privacyUrl,
+}: AdventWelcomeScreenProps) {
     return (
         <Stack spacing={4} className="items-center text-center p-4">
             {/* Mascot with Santa cap */}
@@ -41,22 +47,11 @@ export function AdventWelcomeScreen({ onContinue }: AdventWelcomeScreenProps) {
 
             {/* Description */}
             <Typography level="body2" className="max-w-xs">
-                Otvori jedno polje svaki dan i pripremi se za najbolja
-                iznenađenja 🤩
+                Otvori jedno polje svaki dan i odmah dobivaš dnevni poklon. Za
+                fizički poklon iznenađenja otvori svih 24 polja.
             </Typography>
 
-            <Typography level="body3" className="max-w-xs">
-                Sudjelovanjem prihvaćaš{' '}
-                <a
-                    className="underline"
-                    href={KnownPages.AdventRules2025}
-                    target="_blank"
-                    rel="noreferrer"
-                >
-                    Pravila natječaja
-                </a>
-                .
-            </Typography>
+            <AdventLegalLinks rulesUrl={rulesUrl} privacyUrl={privacyUrl} />
 
             {/* Continue button */}
             <Button
@@ -67,7 +62,7 @@ export function AdventWelcomeScreen({ onContinue }: AdventWelcomeScreenProps) {
                 onClick={onContinue}
                 endDecorator={<Navigate className="size-5 shrink-0" />}
             >
-                Nastavi
+                Prikaži kalendar
             </Button>
         </Stack>
     );

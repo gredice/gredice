@@ -1,53 +1,57 @@
 'use client';
 
 import { useSearchParam } from '@gredice/ui/hooks';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAdventCalendar } from '../hooks/useAdventCalendar';
 import { SantaCapIcon } from '../icons/SantaCap';
 import { GameMedallionButton } from '../shared-ui/game-pieces/GamePieces';
-import { isAdventCalendarHudPeriod } from './adventCalendarPeriod';
 import { HudMessageBubble } from './components/HudMessageBubble';
 
-const ADVENT_MESSAGE_DISMISSED_KEY = 'advent-message-dismissed-day';
-
-function useAdventMessageDismissed(currentDay: number | null) {
-    const [isDismissed, setIsDismissed] = useState(true); // Default to dismissed to prevent flash
-
+function useAdventMessageDismissed(key: string | null) {
+    const [shownKey, setShownKey] = useState<string | null>(null);
     useEffect(() => {
-        if (typeof window === 'undefined' || currentDay === null) return;
-        const dismissedDay = localStorage.getItem(ADVENT_MESSAGE_DISMISSED_KEY);
-        setIsDismissed(dismissedDay === String(currentDay));
-    }, [currentDay]);
+        if (!key) return;
+        try {
+            setShownKey(localStorage.getItem(key) ? null : key);
+        } catch {
+            setShownKey(key);
+        }
+    }, [key]);
 
-    const dismiss = useCallback(() => {
-        if (typeof window === 'undefined' || currentDay === null) return;
-        localStorage.setItem(ADVENT_MESSAGE_DISMISSED_KEY, String(currentDay));
-        setIsDismissed(true);
-    }, [currentDay]);
-
-    return { isDismissed, dismiss };
+    return {
+        showMessage: Boolean(key && shownKey === key),
+        dismiss: () => {
+            if (!key) return;
+            setShownKey(null);
+            try {
+                localStorage.setItem(key, 'true');
+            } catch {
+                // The bubble still dismisses for the current page.
+            }
+        },
+    };
 }
 
 export function AdventHud() {
     const [, setAdventParam] = useSearchParam('advent');
 
-    const now = new Date();
-    const isAdventPeriod = isAdventCalendarHudPeriod(now);
-    const currentDay = now.getDate();
-
-    // Determine if there's a day to open (today's day exists and is not opened yet)
-    const { data: calendar } = useAdventCalendar(isAdventPeriod);
-    const todayStatus = calendar?.days?.find((d) => d.day === currentDay);
-    const hasDayToOpen = todayStatus && !todayStatus.opened;
-
-    const { isDismissed, dismiss } = useAdventMessageDismissed(
-        hasDayToOpen ? currentDay : null,
+    const { data: calendar, scope, isError } = useAdventCalendar();
+    const today = calendar?.campaign.today;
+    const hasDayToOpen = calendar?.days.some(
+        (day) => day.day === today && day.status === 'available',
+    );
+    const { showMessage, dismiss } = useAdventMessageDismissed(
+        hasDayToOpen && scope
+            ? `gredice:advent-dismissed:${scope.accountId}:${scope.campaignId}:${today}`
+            : null,
     );
 
-    // Only show advent period
-    if (!isAdventPeriod) {
+    if (
+        !calendar ||
+        isError ||
+        (calendar.campaign.status === 'closed' && calendar.openedCount === 0)
+    )
         return null;
-    }
 
     const handleMessageClick = () => {
         dismiss();
@@ -57,7 +61,7 @@ export function AdventHud() {
     return (
         <div className="relative flex items-center gap-2">
             {/* Message bubble */}
-            {hasDayToOpen && !isDismissed && (
+            {showMessage && (
                 <HudMessageBubble
                     position="right"
                     variant="green"

@@ -20,10 +20,10 @@
         "@gredice/storage": "workspace:*"
     },
     "devDependencies": {
-        "@biomejs/biome": "2.6.8",
-        "@types/node": "26.6.6",
+        "@biomejs/biome": "2.6.9",
+        "@types/node": "26.6.10",
         "api": "workspace:*",
-        "hono": "4.13.18",
+        "hono": "4.13.22",
         "tsx": "4.23.15",
         "typescript": "7.0.2"
     }

@@ -9,140 +9,128 @@ import { sunflowerMascotArtwork } from '@gredice/ui/SunflowerVisuals';
 import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
+import type {
+    AdventReceipt,
+    AdventReward,
+} from '../../hooks/adventCampaignRequests';
+import { useBlockData } from '../../hooks/useBlockData';
 import { usePlantSort } from '../../hooks/usePlantSorts';
 import {
     GameMedallion,
     gameCandyClassName,
-    gameChipClassName,
     gameSocketClassName,
 } from '../../shared-ui/game-pieces/GamePieces';
-
-type AdventAward = {
-    kind: 'sunflowers' | 'plant' | 'decoration' | 'tree-decoration' | 'gift';
-    amount?: number;
-    plantSortId?: number;
-    blockId?: string;
-    day?: number;
-    title?: string;
-    gift?: string;
-    delivery?: string;
-};
+import { AdventOutletCouponDetails } from './AdventOutletCouponDetails';
 
 type AdventAlreadyOpenedScreenProps = {
-    day: number;
-    awards: AdventAward[];
+    receipt: AdventReceipt;
+    timeZone: string;
     onClose: () => void;
 };
 
-function PlantAwardSmallImage({ plantSortId }: { plantSortId?: number }) {
-    const { data: plantSort } = usePlantSort(plantSortId);
-    return (
-        <PlantOrSortImage
+function SmallAwardImage({
+    reward,
+}: {
+    reward: Exclude<AdventReward, { kind: 'outlet-seedling-coupon' }>;
+}) {
+    const { data: plantSort } = usePlantSort(
+        reward.kind === 'inventory' && reward.entityTypeName === 'plantSort'
+            ? Number(reward.entityId)
+            : undefined,
+    );
+    const { data: blocks } = useBlockData();
+
+    if (reward.kind === 'sunflowers') {
+        return (
+            <Image src={sunflowerMascotArtwork} alt="" width={40} height={40} />
+        );
+    }
+    if (reward.entityTypeName === 'plantSort') {
+        return (
+            <PlantOrSortImage
+                width={40}
+                height={40}
+                className="rounded-md"
+                plantSort={plantSort ?? null}
+            />
+        );
+    }
+
+    const blockName = blocks?.find(
+        (block) => block.id.toString() === reward.entityId,
+    )?.information.name;
+    return blockName ? (
+        <BlockImage
+            blockName={blockName}
             width={40}
             height={40}
-            className="rounded-md"
-            plantSort={plantSort ?? null}
+            className="rounded-lg"
         />
+    ) : (
+        <span className="text-3xl" aria-hidden>
+            🎁
+        </span>
     );
 }
 
-function SmallAwardImage({ award }: { award: AdventAward }) {
-    switch (award.kind) {
-        case 'sunflowers':
-            return (
-                <div className="relative flex items-center gap-2">
-                    <Image
-                        src={sunflowerMascotArtwork}
-                        alt="Suncokret"
-                        width={40}
-                        height={40}
-                    />
-                    <span
-                        className={cx(gameChipClassName, 'px-2 py-0.5 text-sm')}
-                    >
-                        x{award.amount}
-                    </span>
-                </div>
-            );
-        case 'plant':
-            return <PlantAwardSmallImage plantSortId={award.plantSortId} />;
-        case 'decoration':
-        case 'tree-decoration':
-            if (award.blockId) {
-                return (
-                    <BlockImage
-                        blockName={award.blockId}
-                        width={40}
-                        height={40}
-                        className="rounded-lg"
-                    />
-                );
-            }
-            return <div className="text-3xl">🎄</div>;
-        case 'gift':
-            if (award.gift === 'christmas-tree') {
-                return <div className="text-3xl">🎄</div>;
-            }
-            return <div className="text-3xl">🎁</div>;
-        default:
-            return <div className="text-3xl">🎁</div>;
-    }
-}
-
 export function AdventAlreadyOpenedScreen({
-    day,
-    awards,
+    receipt,
+    timeZone,
     onClose,
 }: AdventAlreadyOpenedScreenProps) {
-    const isLastDay = day === 24;
-
     return (
         <Stack spacing={8} className="items-center text-center p-8">
-            {/* Checkmark icon */}
             <GameMedallion size="xl" tone="grass">
                 <Check className="size-8 stroke-[3]" />
             </GameMedallion>
 
-            {/* Message */}
             <Stack spacing={4}>
                 <Typography level="h4" className="font-extrabold">
-                    Dan {day}
+                    Dan {receipt.day}
                 </Typography>
                 <Typography level="body2">
-                    Nagrade za ovaj dan su već skupljene!
+                    Nagrade za ovaj dan su spremljene.
                 </Typography>
             </Stack>
 
-            {/* Awards list */}
-            {awards.length > 0 && (
-                <Stack spacing={4} className="w-full">
-                    <Typography
-                        level="body2"
-                        className="text-muted-foreground font-extrabold"
-                    >
-                        Nagrade:
-                    </Typography>
-                    <div className="flex flex-wrap justify-center gap-3">
-                        {awards.map((award) => (
-                            <div
-                                key={`${award.kind}-${award.blockId ?? award.amount ?? ''}`}
-                                className={cx(gameSocketClassName, 'p-3')}
-                            >
-                                <SmallAwardImage award={award} />
-                            </div>
-                        ))}
-                    </div>
-                </Stack>
-            )}
+            <ul className="flex flex-wrap justify-center gap-3">
+                {receipt.rewards.map((reward) =>
+                    reward.kind === 'outlet-seedling-coupon' ? (
+                        <li
+                            key={reward.kind}
+                            className={cx(gameSocketClassName, 'p-3')}
+                        >
+                            <Typography level="body2" semiBold>
+                                {reward.title}
+                            </Typography>
+                            <AdventOutletCouponDetails
+                                coupon={reward}
+                                timeZone={timeZone}
+                            />
+                        </li>
+                    ) : (
+                        <li
+                            key={
+                                reward.kind === 'sunflowers'
+                                    ? 'sunflowers'
+                                    : `${reward.entityTypeName}-${reward.entityId}`
+                            }
+                            className={cx(
+                                gameSocketClassName,
+                                'flex items-center justify-center gap-2 p-3',
+                            )}
+                        >
+                            <SmallAwardImage reward={reward} />
+                            <span>
+                                {reward.kind === 'sunflowers'
+                                    ? `${reward.amount} suncokreta na računu`
+                                    : `${reward.title} × ${reward.amount} u ruksaku`}
+                            </span>
+                        </li>
+                    ),
+                )}
+            </ul>
 
-            {/* Come back message */}
-            {!isLastDay && (
-                <Typography level="body2">
-                    Vrati se već sutra po nove nagrade! 🎁
-                </Typography>
-            )}
-
-            {/* Close button */}
             <Button
                 variant="plain"
                 size="lg"
@@ -150,7 +138,7 @@ export function AdventAlreadyOpenedScreen({
                 data-tone="grass"
                 onClick={onClose}
             >
-                U redu
+                Natrag na kalendar
             </Button>
         </Stack>
     );

@@ -4,12 +4,15 @@ import { sendEmail } from '@gredice/email/acs';
 import {
     archiveSurvey,
     createNotification,
+    createNotificationWithStatus,
     createSurveyDefinition,
     createSurveyDraftVersion,
     createSurveySend,
     duplicateSurveyDefinition,
     getAccountUsers,
+    getAdventPhysicalGifts,
     getSurveyById,
+    getSurveyByKey,
     getSurveyVersion,
     getUser,
     previewSurveyAudience,
@@ -22,6 +25,12 @@ import {
     seedDeliverySatisfactionSurveyDefinition,
     updateSurveyDraftVersion,
 } from '@gredice/storage';
+import {
+    advent2026CalendarId,
+    advent2026EndsAt,
+    advent2026SurveyContextKey,
+    advent2026SurveyKey,
+} from '@gredice/storage/adventPhysicalGiftSurveyContract';
 import MarkdownEmailTemplate from '@gredice/transactional/emails/markdown';
 import { revalidatePath } from 'next/cache';
 import { auth } from '../../../lib/auth/auth';
@@ -439,8 +448,21 @@ export async function archiveSurveyByIdAction(
     }
 }
 
-function buildAudience(formData: FormData): SurveySendAudience {
+async function buildAudience(formData: FormData): Promise<SurveySendAudience> {
     const targetType = textField(formData, 'targetType');
+    if (targetType === 'advent-2026') {
+        if (textField(formData, 'surveyKey') !== advent2026SurveyKey) {
+            throw new Error('Odaberi anketu za adventski poklon.');
+        }
+        const gifts = await getAdventPhysicalGifts(advent2026CalendarId);
+        return {
+            type: 'explicit',
+            recipients: gifts
+                .filter((gift) => !gift.fulfilledAt)
+                .map(({ accountId }) => ({ accountId })),
+        };
+    }
+
     const accountIds = splitIds(textField(formData, 'accountIds'));
     const userIds = splitIds(textField(formData, 'userIds'));
 
@@ -476,7 +498,9 @@ export async function previewSurveyAudienceAction(
 ): Promise<SurveyPreviewActionState> {
     try {
         await auth(['admin']);
-        const preview = await previewSurveyAudience(buildAudience(formData));
+        const preview = await previewSurveyAudience(
+            await buildAudience(formData),
+        );
         return {
             success: true,
             message: `${preview.targetCount} primatelja, ${preview.accountCount} računa, ${preview.userCount} korisnika.`,
@@ -538,6 +562,7 @@ async function sendSurveyEmail({
 
 async function sendAssignmentNotifications({
     assignment,
+    adventGift,
     emailEnabled,
     inAppEnabled,
     surveyTitle,
@@ -547,6 +572,7 @@ async function sendAssignmentNotifications({
         accountId: string | null;
         userId: string | null;
     };
+    adventGift: boolean;
     emailEnabled: boolean;
     inAppEnabled: boolean;
     surveyTitle: string;
@@ -562,12 +588,13 @@ async function sendAssignmentNotifications({
 
     if (inAppEnabled) {
         try {
-            const notificationId = await createNotification({
+            const notification: Parameters<typeof createNotification>[0] = {
                 accountId: assignment.accountId,
                 userId: assignment.userId,
                 header: `📋 ${surveyTitle}`,
-                content:
-                    'Ispuni kratku anketu i pomozi nam poboljšati Gredice.',
+                content: adventGift
+                    ? 'Ispuni anketu da dogovorimo uručenje tvojeg adventskog poklona.'
+                    : 'Ispuni kratku anketu i pomozi nam poboljšati Gredice.',
                 linkUrl: url,
                 actionUrl: url,
                 actionLabel: 'Ispuni anketu',
@@ -577,14 +604,25 @@ async function sendAssignmentNotifications({
                 metadata: {
                     surveyAssignmentId: assignment.id,
                 },
-            });
-            await recordSurveySendDelivery({
-                assignmentId: assignment.id,
-                channel: 'in_app',
-                notificationId,
-                status: 'sent',
-            });
-            notifications += 1;
+            };
+            const delivery = adventGift
+                ? await createNotificationWithStatus(notification, {
+                      idempotencyKey: `advent-2026-survey:${assignment.id}`,
+                      routeDelivery: false,
+                  })
+                : {
+                      notificationId: await createNotification(notification),
+                      created: true,
+                  };
+            if (delivery.created) {
+                await recordSurveySendDelivery({
+                    assignmentId: assignment.id,
+                    channel: 'in_app',
+                    notificationId: delivery.notificationId,
+                    status: 'sent',
+                });
+                notifications += 1;
+            }
         } catch (error) {
             await recordSurveySendDelivery({
                 assignmentId: assignment.id,
@@ -648,22 +686,62 @@ export async function sendSurveyAction(
         const surveyId = textField(formData, 'surveyId');
         const surveyKey = textField(formData, 'surveyKey') || undefined;
         const versionId = textField(formData, 'versionId') || undefined;
-        const survey = surveyId ? await getSurveyById(surveyId) : null;
+        const ownerSurveyId = versionId
+            ? (await getSurveyVersion(versionId))?.surveyId
+            : surveyId;
+        const survey = ownerSurveyId
+            ? await getSurveyById(ownerSurveyId)
+            : surveyKey
+              ? await getSurveyByKey(surveyKey)
+              : null;
+        const isAdventGiftSurvey =
+            survey?.key === advent2026SurveyKey ||
+            surveyKey === advent2026SurveyKey ||
+            textField(formData, 'targetType') === 'advent-2026';
+        if (isAdventGiftSurvey) {
+            if (
+                survey?.key !== advent2026SurveyKey ||
+                textField(formData, 'targetType') !== 'advent-2026' ||
+                versionId !== survey.activeVersionId
+            ) {
+                throw new Error(
+                    'Odaberi objavljenu anketu i račune koji su ostvarili adventski poklon.',
+                );
+            }
+            if (Date.now() < advent2026EndsAt) {
+                throw new Error(
+                    'Anketu možeš poslati nakon završetka adventskog kalendara.',
+                );
+            }
+        }
         const surveyTitle = survey?.title ?? 'Gredice anketa';
-        const inApp = boolField(formData, 'inApp');
-        const email = boolField(formData, 'email');
+        const inApp = isAdventGiftSurvey || boolField(formData, 'inApp');
+        const email = !isAdventGiftSurvey && boolField(formData, 'email');
+        const audience = await buildAudience(formData);
+        if (
+            isAdventGiftSurvey &&
+            audience.type === 'explicit' &&
+            !audience.recipients.length
+        ) {
+            throw new Error(
+                'Nema računa koji čekaju isporuku adventskog poklona.',
+            );
+        }
         const send = await createSurveySend({
-            surveyId: surveyId || undefined,
+            surveyId: survey?.id || surveyId || undefined,
             surveyKey,
             versionId,
             name: textField(formData, 'name') || surveyTitle,
-            audience: buildAudience(formData),
+            audience,
             channelPolicy: { inApp, email },
-            contextKey:
-                textField(formData, 'contextKey') ||
-                `manual:${surveyId || surveyKey || versionId}:${Date.now()}`,
+            contextKey: isAdventGiftSurvey
+                ? advent2026SurveyContextKey
+                : textField(formData, 'contextKey') ||
+                  `manual:${surveyId || surveyKey || versionId}:${Date.now()}`,
             context: {
-                sourceWorkflow: 'admin_manual_send',
+                sourceWorkflow: isAdventGiftSurvey
+                    ? advent2026SurveyKey
+                    : 'admin_manual_send',
             },
             createdByUserId: userId,
             createdFromAccountId: accountId,
@@ -673,9 +751,16 @@ export async function sendSurveyAction(
         let notifications = 0;
         let failures = 0;
         for (const item of send.assignments) {
-            if (item.duplicate) continue;
+            if (
+                item.duplicate &&
+                (!isAdventGiftSurvey ||
+                    !['pending', 'started'].includes(item.assignment.status))
+            ) {
+                continue;
+            }
             const result = await sendAssignmentNotifications({
                 assignment: item.assignment,
+                adventGift: isAdventGiftSurvey,
                 emailEnabled: email,
                 inAppEnabled: inApp,
                 surveyTitle,
