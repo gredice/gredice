@@ -122,6 +122,11 @@ export const knownEventTypes = {
     occasions: {
         adventCalendarOpen: 'occasion.advent.calendar.open',
         adventCampaignDayOpened: 'occasion.advent.campaign.day.opened',
+        adventCampaignPhysicalGiftEarned:
+            'occasion.advent.campaign.physical_gift.earned',
+        adventCampaignPhysicalGiftFulfilled:
+            'occasion.advent.campaign.physical_gift.fulfilled',
+        adventOutletCouponReserved: 'occasion.advent.outlet_coupon.reserved',
     },
     inventory: {
         add: 'inventory.add',

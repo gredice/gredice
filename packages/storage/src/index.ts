@@ -36,6 +36,7 @@ export * from './repositories/accountInvitationsRepo';
 export * from './repositories/accountsRepo';
 export * from './repositories/achievementsRepo';
 export * from './repositories/adventCampaignsRepo';
+export * from './repositories/adventPhysicalGiftsRepo';
 export * from './repositories/aiChatRepo';
 export * from './repositories/analyticsRepo';
 export * from './repositories/approvalRequestsRepo';

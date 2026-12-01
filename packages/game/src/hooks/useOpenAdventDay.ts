@@ -2,7 +2,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useGameState } from '../useGameState';
 import {
     type AdventCalendar,
-    type AdventReceipt,
     AdventRequestError,
     type AdventScope,
     adventCalendarQuery,
@@ -29,12 +28,17 @@ export function useOpenAdventDay(scope: AdventScope) {
             ...request,
             retry: false,
             staleTime: 0,
+            networkMode: 'always',
         });
-        return calendar.days.find((entry) => entry.day === day);
+        return {
+            entry: calendar.days.find((entry) => entry.day === day),
+            finalReward: calendar.finalReward,
+        };
     }
 
     return useMutation({
         retry: false,
+        networkMode: 'always',
         mutationFn: async ({
             day,
             verifyFirst = false,
@@ -43,15 +47,21 @@ export function useOpenAdventDay(scope: AdventScope) {
             verifyFirst?: boolean;
         }) => {
             if (verifyFirst) {
-                const current = await readDayFromServer(day);
-                if (current?.receipt) return current.receipt;
-                if (current?.status !== 'available')
+                const { entry, finalReward } = await readDayFromServer(day);
+                if (entry?.receipt)
+                    return { receipt: entry.receipt, finalReward };
+                if (entry?.status !== 'available')
                     throw new AdventRequestError(409, 'ADVENT_DAY_UNAVAILABLE');
             }
 
             return openAdventDayWithRecovery(
                 () => postAdventDay(scope, day),
-                async () => (await readDayFromServer(day))?.receipt ?? null,
+                async () => {
+                    const { entry, finalReward } = await readDayFromServer(day);
+                    return entry?.receipt
+                        ? { receipt: entry.receipt, finalReward }
+                        : null;
+                },
             );
         },
         onError: (error) => {
@@ -70,8 +80,12 @@ export function useOpenAdventDay(scope: AdventScope) {
                 });
             }
         },
-        onSuccess: (receipt: AdventReceipt) => {
+        onSuccess: async ({ receipt, finalReward }) => {
             // Both the POST and the recovery read return a confirmed receipt.
+            await queryClient.cancelQueries({
+                queryKey: request.queryKey,
+                exact: true,
+            });
             queryClient.setQueryData<AdventCalendar>(
                 request.queryKey,
                 (calendar) => {
@@ -79,11 +93,22 @@ export function useOpenAdventDay(scope: AdventScope) {
                     const existing = calendar.days.find(
                         (day) => day.day === receipt.day,
                     );
-                    if (!existing || existing.status === 'opened')
-                        return calendar;
+                    if (!existing) return calendar;
+                    // A late response cannot undo a previously confirmed outcome.
+                    const confirmedFinalReward =
+                        calendar.finalReward.status === 'eligible'
+                            ? finalReward
+                            : calendar.finalReward;
+                    if (existing.status === 'opened') {
+                        return {
+                            ...calendar,
+                            finalReward: confirmedFinalReward,
+                        };
+                    }
                     return {
                         ...calendar,
                         openedCount: calendar.openedCount + 1,
+                        finalReward: confirmedFinalReward,
                         days: calendar.days.map((day) =>
                             day.day === receipt.day
                                 ? { ...day, status: 'opened', receipt }

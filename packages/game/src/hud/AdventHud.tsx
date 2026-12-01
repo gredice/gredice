@@ -48,7 +48,12 @@ export function AdventHud() {
             : null,
     );
 
-    if (!calendar || isError) return null;
+    if (
+        !calendar ||
+        isError ||
+        (calendar.campaign.status === 'closed' && calendar.openedCount === 0)
+    )
+        return null;
 
     const handleMessageClick = () => {
         dismiss();

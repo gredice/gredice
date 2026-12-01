@@ -25,11 +25,12 @@ function formatDate(dateString: string) {
         day: 'numeric',
         month: 'long',
         year: 'numeric',
+        timeZone: 'Europe/Zagreb',
     });
 }
 
 export default async function OccasionsListPage() {
-    const occasions = (await getOccasionsData()) ?? [];
+    const occasions = await getOccasionsData();
     const now = new Date();
 
     return (

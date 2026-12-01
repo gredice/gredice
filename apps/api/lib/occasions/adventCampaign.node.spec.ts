@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { createOccasionsRoutes } from '../../app/api/[...route]/occasionsRoutes';
+import sampleManifest from './advent2026.sample.json';
 import {
     ADVENT_2026_CALENDAR_ID,
     AdventDayUnavailableError,
     getAdventCampaignOverview,
     getAdventCampaignStatus,
+    getAdventFinalRewardStatus,
     getEnabledAdventCampaign,
     parseAdventCampaignConfig,
     resolveAdventCampaignRewards,
@@ -19,7 +21,8 @@ const secondMidnight = '2026-12-01T23:00:00.000Z';
 const lastMidnight = '2026-12-23T23:00:00.000Z';
 const afterAdvent = '2026-12-24T23:00:00.000Z';
 const allRewards = Array.from({ length: 24 }, () => [
-    { kind: 'sunflowers', amount: 1 },
+    { kind: 'sunflowers', amount: 50 },
+    { kind: 'sunflowers', amount: 55 },
 ]);
 const validConfig = {
     rulesUrl: 'https://www.gredice.com/legalno/natjecaji/advent-2026',
@@ -29,7 +32,7 @@ const configString = JSON.stringify(validConfig);
 const campaign = parseAdventCampaignConfig(configString);
 assert.ok(campaign);
 
-test('activates only on an explicit true flag and a complete digital manifest', () => {
+test('activates only on an explicit true flag and two or more gift variants for every day', () => {
     assert.equal(
         getEnabledAdventCampaign({ GREDICE_ADVENT_2026_CONFIG: configString }),
         null,
@@ -69,6 +72,10 @@ test('activates only on an explicit true flag and a complete digital manifest', 
         }),
         JSON.stringify({
             ...validConfig,
+            rewardsByDay: [[allRewards[0][0]], ...allRewards.slice(1)],
+        }),
+        JSON.stringify({
+            ...validConfig,
             rewardsByDay: [[{ kind: 'physical' }], ...allRewards.slice(1)],
         }),
         JSON.stringify({
@@ -89,6 +96,45 @@ test('activates only on an explicit true flag and a complete digital manifest', 
     }
 });
 
+test('configured Outlet coupon days grant the same separate coupon alongside one random gift', () => {
+    const sample = parseAdventCampaignConfig(JSON.stringify(sampleManifest));
+    assert.ok(sample);
+    const couponDay = resolveAdventCampaignRewards(
+        sample,
+        1,
+        new Date(firstMidnight),
+    );
+    assert.equal(couponDay.length, 2);
+    assert.equal(couponDay[0].kind, 'sunflowers');
+    assert.deepEqual(couponDay[1], {
+        kind: 'outlet-seedling-coupon',
+        discountPercent: 25,
+        title: '25 % popusta na Outlet presadnice',
+        expiresAt: '2027-06-01T22:00:00.000Z',
+    });
+    const ordinaryDay = resolveAdventCampaignRewards(
+        sample,
+        2,
+        new Date(secondMidnight),
+    );
+    assert.equal(ordinaryDay.length, 1);
+    assert.equal(ordinaryDay[0].kind, 'sunflowers');
+
+    for (const invalid of [
+        { ...sampleManifest, outletCouponDays: [1, 1] },
+        { ...sampleManifest, outletCouponDays: [25] },
+        {
+            ...sampleManifest,
+            rewardsByDay: [
+                [allRewards[0][0], couponDay[1]],
+                ...allRewards.slice(1),
+            ],
+        },
+    ]) {
+        assert.equal(parseAdventCampaignConfig(JSON.stringify(invalid)), null);
+    }
+});
+
 test('Zagreb midnight is authoritative at opening, rollover, the last day and year boundary', () => {
     for (const [timestamp, expected] of [
         ['2026-11-30T22:59:59.999Z', ['upcoming', null, firstMidnight]],
@@ -104,9 +150,16 @@ test('Zagreb midnight is authoritative at opening, rollover, the last day and ye
         );
         assert.deepEqual([status, today, nextOpensAt], expected);
     }
-    assert.deepEqual(
-        resolveAdventCampaignRewards(campaign, 1, new Date(firstMidnight)),
-        allRewards[0],
+    const selected = resolveAdventCampaignRewards(
+        campaign,
+        1,
+        new Date(firstMidnight),
+    );
+    assert.equal(selected.length, 1);
+    const [winner] = selected;
+    assert.ok(winner?.kind === 'sunflowers');
+    assert.ok(
+        allRewards[0].some((variant) => variant.amount === winner.amount),
     );
     assert.throws(
         () =>
@@ -123,7 +176,7 @@ type Dependencies = NonNullable<Parameters<typeof createOccasionsRoutes>[0]>;
 function makeApp(overrides: Partial<Dependencies> = {}, isTemporary = false) {
     return createOccasionsRoutes({
         getEnabledAdventCampaign: () => campaign,
-        getAdventCampaignReceipts: async () =>
+        getAdventCampaignProgress: async () =>
             assert.fail('Unexpected receipt read'),
         openAdventCampaignDay: async () => assert.fail('Unexpected grant'),
         authValidator: () => async (context, next) => {
@@ -264,13 +317,16 @@ test('only the authenticated expected registered account can read and grant', as
 
 test('read filters history by campaign and returns only confirmed rewards', async () => {
     const app = makeApp({
-        getAdventCampaignReceipts: async (owner, campaignId) => {
+        getAdventCampaignProgress: async (owner, campaignId) => {
             assert.equal(owner, accountId);
             assert.equal(campaignId, ADVENT_2026_CALENDAR_ID);
-            return [
-                receipt,
-                { ...receipt, campaignId: 'calendar-2025', day: 3 },
-            ];
+            return {
+                receipts: [
+                    receipt,
+                    { ...receipt, campaignId: 'calendar-2025', day: 3 },
+                ],
+                physicalGiftEarned: false,
+            };
         },
     });
     const response = await app.request(
@@ -278,9 +334,10 @@ test('read filters history by campaign and returns only confirmed rewards', asyn
     );
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
-    const status = getAdventCampaignStatus(campaign, new Date(secondMidnight), [
-        receipt,
-    ]);
+    const status = getAdventCampaignStatus(campaign, new Date(secondMidnight), {
+        receipts: [receipt],
+        physicalGiftEarned: false,
+    });
     assert.deepEqual(await response.json(), { accountId, ...status });
     assert.deepEqual(
         status.days.slice(0, 3).map((day) => [day.status, day.receipt]),
@@ -291,7 +348,31 @@ test('read filters history by campaign and returns only confirmed rewards', asyn
         ],
     );
     assert.equal(status.openedCount, 1);
-    assert.deepEqual(status.finalReward, { status: 'not_offered' });
+    assert.deepEqual(status.finalReward, { status: 'eligible' });
+});
+
+test('only the persisted full-calendar physical gift is earned; a missed day makes an account ineligible', () => {
+    assert.deepEqual(
+        getAdventFinalRewardStatus(new Date(firstMidnight), [], false),
+        { status: 'eligible' },
+    );
+    assert.deepEqual(
+        getAdventFinalRewardStatus(new Date(secondMidnight), [], false),
+        { status: 'not_eligible' },
+    );
+    assert.deepEqual(
+        getAdventFinalRewardStatus(new Date(secondMidnight), [1], false),
+        { status: 'eligible' },
+    );
+    const allDays = Array.from({ length: 24 }, (_, index) => index + 1);
+    assert.deepEqual(
+        getAdventFinalRewardStatus(new Date(afterAdvent), allDays, true),
+        { status: 'earned' },
+    );
+    assert.deepEqual(
+        getAdventFinalRewardStatus(new Date(afterAdvent), [24], false),
+        { status: 'not_eligible' },
+    );
 });
 
 test('grant uses the locked clock and a saved receipt can replay after its window', async () => {
@@ -312,7 +393,12 @@ test('grant uses the locked clock and a saved receipt can replay after its windo
         openAdventCampaignDay: async ({ day, accountId: owner }) => {
             assert.equal(day, 1);
             assert.equal(owner, accountId);
-            return { receipt, replayed: true };
+            return {
+                receipt,
+                replayed: true,
+                openedDays: [1],
+                physicalGiftEarned: false,
+            };
         },
     });
     const response = await existing.request(
@@ -324,5 +410,6 @@ test('grant uses the locked clock and a saved receipt can replay after its windo
         accountId,
         receipt,
         replayed: true,
+        finalReward: { status: 'eligible' },
     });
 });

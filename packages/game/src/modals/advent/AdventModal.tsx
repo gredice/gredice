@@ -22,7 +22,7 @@ export function AdventModal() {
             onOpenChange={(open) => {
                 if (!open) void setAdventParam(undefined);
             }}
-            className="md:max-w-sm p-0 overflow-hidden"
+            className="md:max-w-sm p-0 overflow-x-hidden"
         >
             <div className="bg-background">
                 {calendar.data ? (

@@ -42,6 +42,10 @@ import {
     lockAccountForDeletionLifecycle,
     markAccountDeletionStarted,
 } from './accountDeletionFenceRepo';
+import {
+    deleteAdventPhysicalGiftSurveyData,
+    hasPendingAdventPhysicalGift,
+} from './adventPhysicalGiftsRepo';
 import { withCheckoutCartItemLocks } from './checkoutCartItemLock';
 import { knownEventTypes } from './eventsRepo';
 import {
@@ -58,10 +62,10 @@ const INVENTORY_EVENT_TYPES = Object.values(knownEventTypes.inventory);
 export class AccountDeletionRequiresReviewError extends Error {
     override readonly name = 'AccountDeletionRequiresReviewError';
 
-    constructor() {
-        super(
-            'Prije brisanja računa s uplatama, suncokretima ili narudžbama javite se na kontakt@gredice.com radi pregleda salda i povrata. Račun nije obrisan.',
-        );
+    constructor(
+        message = 'Prije brisanja računa s uplatama, suncokretima ili narudžbama javite se na kontakt@gredice.com radi pregleda salda i povrata. Račun nije obrisan.',
+    ) {
+        super(message);
     }
 }
 
@@ -158,6 +162,11 @@ export async function fenceAccountShoppingCartsForDeletion(accountId: string) {
             }
 
             await assertAccountHasNoRefundRecords(accountId, db);
+            if (await hasPendingAdventPhysicalGift(accountId, db)) {
+                throw new AccountDeletionRequiresReviewError(
+                    'Prije brisanja računa s neisporučenim adventskim poklonom javi se na kontakt@gredice.com. Račun nije obrisan.',
+                );
+            }
             if (liveCarts.some((cart) => cart.status !== 'new')) {
                 throw new AccountDeletionRequiresReviewError();
             }
@@ -642,6 +651,7 @@ export async function deleteAccountWithDependencies(
         );
         await storage().transaction(async (db) => {
             await lockAccountForDeletionLifecycle(accountId, db);
+            await deleteAdventPhysicalGiftSurveyData(accountId, db);
             await db.delete(events).where(eq(events.aggregateId, accountId));
             await db.delete(accounts).where(eq(accounts.id, accountId));
         });

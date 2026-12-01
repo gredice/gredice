@@ -11,7 +11,12 @@ export default async function LegalLayout({
 }: {
     children: ReactNode;
 }) {
-    const occasions = (await getOccasionsData()) ?? [];
+    const occasions = (await getOccasionsData()).map(({ id, information }) => ({
+        id,
+        name: information.name,
+        startDate: information.startDate,
+        endDate: information.endDate,
+    }));
 
     return (
         <SplitView minSize={212}>

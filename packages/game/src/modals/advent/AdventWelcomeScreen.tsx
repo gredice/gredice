@@ -7,16 +7,19 @@ import { sunflowerMascotArtwork } from '@gredice/ui/SunflowerVisuals';
 import { Typography } from '@gredice/ui/Typography';
 import Image from 'next/image';
 import { SantaCapIcon } from '../../icons/SantaCap';
+import { AdventLegalLinks } from './AdventLegalLinks';
 import { adventTitleFont } from './fonts';
 
 type AdventWelcomeScreenProps = {
     onContinue: () => void;
     rulesUrl: string;
+    privacyUrl: string;
 };
 
 export function AdventWelcomeScreen({
     onContinue,
     rulesUrl,
+    privacyUrl,
 }: AdventWelcomeScreenProps) {
     return (
         <Stack spacing={4} className="items-center text-center p-4">
@@ -43,20 +46,11 @@ export function AdventWelcomeScreen({
 
             {/* Description */}
             <Typography level="body2" className="max-w-xs">
-                Otvori jedno polje svaki dan i pripremi se za najbolja
-                iznenađenja 🤩
+                Otvori jedno polje svaki dan i odmah dobivaš dnevni poklon. Za
+                fizički poklon iznenađenja otvori svih 24 polja.
             </Typography>
 
-            <Typography level="body3" className="max-w-xs">
-                <a
-                    className="underline"
-                    href={rulesUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                >
-                    Pravila Adventa
-                </a>
-            </Typography>
+            <AdventLegalLinks rulesUrl={rulesUrl} privacyUrl={privacyUrl} />
 
             {/* Continue button */}
             <Button
@@ -66,7 +60,7 @@ export function AdventWelcomeScreen({
                 onClick={onContinue}
                 endDecorator={<Navigate className="size-5 shrink-0" />}
             >
-                Nastavi
+                Prikaži kalendar
             </Button>
         </Stack>
     );

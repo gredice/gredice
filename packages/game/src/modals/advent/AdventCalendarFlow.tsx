@@ -13,12 +13,11 @@ import { useOpenAdventDay } from '../../hooks/useOpenAdventDay';
 import { AdventAlreadyOpenedScreen } from './AdventAlreadyOpenedScreen';
 import { AdventAwardScreen } from './AdventAwardScreen';
 import { AdventCalendarScreen } from './AdventCalendarScreen';
-import { AdventDescriptionScreen } from './AdventDescriptionScreen';
 import { AdventMissedDayScreen } from './AdventMissedDayScreen';
 import { AdventWelcomeScreen } from './AdventWelcomeScreen';
 
 type AdventScreen =
-    | { kind: 'welcome' | 'description' | 'calendar' }
+    | { kind: 'welcome' | 'calendar' }
     | { kind: 'award'; receipt: AdventReceipt; index: number }
     | { kind: 'missed'; day: number }
     | { kind: 'opened'; receipt: AdventReceipt };
@@ -37,7 +36,12 @@ export function AdventCalendarFlow({
     refresh,
 }: AdventCalendarFlowProps) {
     const [screen, setScreen] = useState<AdventScreen>(() => ({
-        kind: calendar.openedCount > 0 ? 'calendar' : 'welcome',
+        kind:
+            calendar.campaign.status === 'active' &&
+            calendar.openedCount === 0 &&
+            calendar.finalReward.status === 'eligible'
+                ? 'welcome'
+                : 'calendar',
     }));
     const [futureDay, setFutureDay] = useState<number | null>(null);
     const [failedDay, setFailedDay] = useState<number | null>(null);
@@ -54,7 +58,7 @@ export function AdventCalendarFlow({
         setOpenError(null);
 
         try {
-            const receipt = await openDay.mutateAsync({ day, verifyFirst });
+            const { receipt } = await openDay.mutateAsync({ day, verifyFirst });
             setScreen(
                 receipt.rewards.length > 0
                     ? { kind: 'award', receipt, index: 0 }
@@ -105,16 +109,21 @@ export function AdventCalendarFlow({
         }
     }
 
+    if (
+        screen.kind === 'welcome' &&
+        calendar.campaign.status === 'active' &&
+        calendar.finalReward.status === 'eligible'
+    ) {
+        return (
+            <AdventWelcomeScreen
+                rulesUrl={calendar.campaign.rulesUrl}
+                privacyUrl={calendar.campaign.privacyUrl}
+                onContinue={returnToCalendar}
+            />
+        );
+    }
+
     switch (screen.kind) {
-        case 'welcome':
-            return (
-                <AdventWelcomeScreen
-                    rulesUrl={calendar.campaign.rulesUrl}
-                    onContinue={() => setScreen({ kind: 'description' })}
-                />
-            );
-        case 'description':
-            return <AdventDescriptionScreen onContinue={returnToCalendar} />;
         case 'award':
             return (
                 <AdventAwardScreen
@@ -122,6 +131,10 @@ export function AdventCalendarFlow({
                     index={screen.index}
                     timeZone={calendar.campaign.timeZone}
                     nextOpensAt={calendar.campaign.nextOpensAt}
+                    finalRewardEarned={
+                        screen.receipt.day === 24 &&
+                        calendar.finalReward.status === 'earned'
+                    }
                     onContinue={() => {
                         if (screen.index + 1 < screen.receipt.rewards.length) {
                             setScreen({ ...screen, index: screen.index + 1 });
@@ -135,6 +148,7 @@ export function AdventCalendarFlow({
             return (
                 <AdventAlreadyOpenedScreen
                     receipt={screen.receipt}
+                    timeZone={calendar.campaign.timeZone}
                     onClose={returnToCalendar}
                 />
             );
@@ -145,6 +159,7 @@ export function AdventCalendarFlow({
                     onClose={returnToCalendar}
                 />
             );
+        case 'welcome':
         case 'calendar':
             return (
                 <AdventCalendarScreen

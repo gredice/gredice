@@ -1,0 +1,169 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import test from 'node:test';
+import {
+    AccountDeletionRequiresReviewError,
+    createEvent,
+    createSurveyDefinition,
+    createSurveySend,
+    deleteAdventPhysicalGiftSurveyData,
+    fenceAccountShoppingCartsForDeletion,
+    getAdventPhysicalGifts,
+    knownEvents,
+    markAdventPhysicalGiftFulfilled,
+    publishSurveyVersion,
+    submitSurveyResponse,
+} from '../src';
+import {
+    advent2026CalendarId,
+    advent2026EndsAt,
+    advent2026SurveyContextKey,
+    advent2026SurveyKey,
+} from '../src/adventPhysicalGiftSurveyContract';
+import { accounts, accountUsers, users } from '../src/schema';
+import { storage } from '../src/storage';
+import { createTestDb } from './testDb';
+
+test('one Advent physical gift can be fulfilled, only after it is earned', async () => {
+    createTestDb();
+    const accountId = randomUUID();
+    const calendarId = `test-${randomUUID()}`;
+    const staffId = randomUUID();
+    await storage().insert(accounts).values({ id: accountId });
+
+    assert.equal(
+        await markAdventPhysicalGiftFulfilled(accountId, calendarId, staffId),
+        false,
+    );
+    await createEvent(
+        knownEvents.occasions.adventCampaignPhysicalGiftEarnedV1(accountId, {
+            calendarId,
+            year: 2026,
+        }),
+    );
+    await assert.rejects(
+        () => fenceAccountShoppingCartsForDeletion(accountId),
+        AccountDeletionRequiresReviewError,
+    );
+    const [earned] = await getAdventPhysicalGifts(calendarId);
+    assert.equal(earned?.accountId, accountId);
+    assert.equal(earned?.fulfilledAt, null);
+    assert.equal(
+        await markAdventPhysicalGiftFulfilled(
+            accountId,
+            'calendar-2025',
+            staffId,
+        ),
+        false,
+    );
+
+    assert.deepEqual(
+        await Promise.all([
+            markAdventPhysicalGiftFulfilled(accountId, calendarId, staffId),
+            markAdventPhysicalGiftFulfilled(accountId, calendarId, staffId),
+        ]),
+        [true, true],
+    );
+    const gifts = await getAdventPhysicalGifts(calendarId);
+    assert.equal(gifts.length, 1);
+    assert.ok(gifts[0]?.fulfilledAt instanceof Date);
+    assert.equal(await fenceAccountShoppingCartsForDeletion(accountId), true);
+});
+
+test('Advent survey sends only after closing to earned accounts and removes fulfillment answers after delivery', async (t) => {
+    createTestDb();
+    const earnedAccountId = randomUUID();
+    const otherAccountId = randomUUID();
+    const userId = randomUUID();
+    await storage()
+        .insert(accounts)
+        .values([{ id: earnedAccountId }, { id: otherAccountId }]);
+    await storage()
+        .insert(users)
+        .values({
+            id: userId,
+            role: 'user',
+            userName: `${userId}@example.test`,
+        });
+    await storage().insert(accountUsers).values({
+        accountId: earnedAccountId,
+        userId,
+    });
+    await createEvent(
+        knownEvents.occasions.adventCampaignPhysicalGiftEarnedV1(
+            earnedAccountId,
+            {
+                calendarId: advent2026CalendarId,
+                year: 2026,
+            },
+        ),
+    );
+    const { surveyId, versionId } = await createSurveyDefinition({
+        key: advent2026SurveyKey,
+        title: 'Advent gift',
+        questions: [
+            {
+                key: 'delivery',
+                title: 'Delivery information',
+                type: 'long_text',
+                required: true,
+                settings: { type: 'long_text' },
+            },
+        ],
+    });
+    await publishSurveyVersion({ surveyId, versionId });
+    const send = () =>
+        createSurveySend({
+            name: 'Advent gift',
+            versionId,
+            contextKey: advent2026SurveyContextKey,
+            channelPolicy: { email: false, inApp: true },
+            audience: {
+                type: 'explicit',
+                recipients: [{ accountId: otherAccountId }],
+            },
+        });
+
+    t.mock.timers.enable({ apis: ['Date'], now: advent2026EndsAt - 1 });
+    await assert.rejects(send, /nakon završetka/);
+    t.mock.timers.setTime(advent2026EndsAt);
+    const first = await send();
+    const assigned = first.assignments[0]?.assignment;
+    assert.ok(assigned);
+    assert.equal(first.createdCount, 1);
+    assert.equal(assigned.accountId, earnedAccountId);
+    const retry = await send();
+    assert.equal(retry.createdCount, 0);
+    assert.equal(retry.assignments[0]?.assignment.id, assigned.id);
+
+    const response = await submitSurveyResponse({
+        accountId: earnedAccountId,
+        userId,
+        assignmentId: assigned.id,
+        answers: [
+            { questionKey: 'delivery', value: 'Example delivery address' },
+        ],
+    });
+    assert.equal(response.ok, true);
+    await markAdventPhysicalGiftFulfilled(
+        earnedAccountId,
+        advent2026CalendarId,
+        userId,
+    );
+    assert.equal(
+        await storage().query.surveyResponses.findFirst({
+            where: (rows, { eq }) => eq(rows.assignmentId, assigned.id),
+        }),
+        undefined,
+    );
+    await storage().transaction((tx) =>
+        deleteAdventPhysicalGiftSurveyData(earnedAccountId, tx),
+    );
+    const sendRecord = await storage().query.surveySends.findFirst({
+        where: (rows, { eq }) => eq(rows.id, first.send.id),
+    });
+    assert.deepEqual(sendRecord?.audience, {
+        type: 'explicit',
+        recipients: [],
+    });
+});

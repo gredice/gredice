@@ -2,7 +2,7 @@ import {
     AccountDeletionInProgressError,
     AccountNotFoundError,
     AdventCampaignInventoryUnavailableError,
-    getAdventCampaignReceipts,
+    getAdventCampaignProgress,
     openAdventCampaignDay,
 } from '@gredice/storage';
 import { Hono } from 'hono';
@@ -21,10 +21,12 @@ import {
 } from '../../../lib/occasions/advent2025';
 import {
     ADVENT_2026_CALENDAR_ID,
+    ADVENT_2026_CAMPAIGN_YEAR,
     ADVENT_CAMPAIGN_DAYS,
     AdventDayUnavailableError,
     getAdventCampaignOverview,
     getAdventCampaignStatus,
+    getAdventFinalRewardStatus,
     getEnabledAdventCampaign,
     resolveAdventCampaignRewards,
 } from '../../../lib/occasions/adventCampaign';
@@ -48,7 +50,7 @@ const openDayRequest = expectedAccount.extend({
 const defaults = {
     authValidator,
     getEnabledAdventCampaign,
-    getAdventCampaignReceipts,
+    getAdventCampaignProgress,
     openAdventCampaignDay,
     now: () => new Date(),
 };
@@ -148,7 +150,7 @@ export function createOccasionsRoutes(
             '/advent/campaigns/:campaignId',
             describeRoute({
                 description:
-                    'Read the authenticated account’s Advent day availability and completed reward receipts.',
+                    'Read day availability, confirmed gifts, and physical gift eligibility for the authenticated account.',
                 security: authSecurity,
                 responses: {
                     200: {
@@ -173,7 +175,7 @@ export function createOccasionsRoutes(
                     return context.json(accountChanged, 409);
                 if (user.isTemporary)
                     return context.json(registeredAccountRequired, 403);
-                const receipts = await dependencies.getAdventCampaignReceipts(
+                const progress = await dependencies.getAdventCampaignProgress(
                     accountId,
                     campaignId,
                 );
@@ -182,7 +184,7 @@ export function createOccasionsRoutes(
                     ...getAdventCampaignStatus(
                         context.get('adventCampaign'),
                         dependencies.now(),
-                        receipts,
+                        progress,
                     ),
                 });
             },
@@ -191,12 +193,12 @@ export function createOccasionsRoutes(
             '/advent/campaigns/:campaignId/open',
             describeRoute({
                 description:
-                    'Open today’s Advent reward for the authenticated account, or return the existing receipt for that day.',
+                    'Open today’s Advent door to grant its daily gift and any guaranteed bonus, or return the saved receipt.',
                 security: authSecurity,
                 responses: {
                     200: {
                         description:
-                            'Saved reward receipt and replay indicator.',
+                            'Saved reward receipt, replay indicator and physical gift status.',
                     },
                     400: { description: 'Invalid day or expected account.' },
                     401: { description: 'Authentication required.' },
@@ -227,11 +229,24 @@ export function createOccasionsRoutes(
                         accountId,
                         campaignId,
                         day,
+                        physicalGiftRequiredDays: {
+                            year: ADVENT_2026_CAMPAIGN_YEAR,
+                            totalDays: ADVENT_CAMPAIGN_DAYS,
+                        },
                         clock: dependencies.now,
                         resolveRewards: ({ now }) =>
                             resolveAdventCampaignRewards(campaign, day, now),
                     });
-                    return context.json({ accountId, ...result });
+                    return context.json({
+                        accountId,
+                        receipt: result.receipt,
+                        replayed: result.replayed,
+                        finalReward: getAdventFinalRewardStatus(
+                            dependencies.now(),
+                            result.openedDays,
+                            result.physicalGiftEarned,
+                        ),
+                    });
                 } catch (error) {
                     if (error instanceof AdventDayUnavailableError)
                         return context.json(

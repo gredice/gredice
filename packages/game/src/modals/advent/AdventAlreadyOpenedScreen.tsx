@@ -13,13 +13,19 @@ import type {
 } from '../../hooks/adventCampaignRequests';
 import { useBlockData } from '../../hooks/useBlockData';
 import { usePlantSort } from '../../hooks/usePlantSorts';
+import { AdventOutletCouponDetails } from './AdventOutletCouponDetails';
 
 type AdventAlreadyOpenedScreenProps = {
     receipt: AdventReceipt;
+    timeZone: string;
     onClose: () => void;
 };
 
-function SmallAwardImage({ reward }: { reward: AdventReward }) {
+function SmallAwardImage({
+    reward,
+}: {
+    reward: Exclude<AdventReward, { kind: 'outlet-seedling-coupon' }>;
+}) {
     const { data: plantSort } = usePlantSort(
         reward.kind === 'inventory' && reward.entityTypeName === 'plantSort'
             ? Number(reward.entityId)
@@ -62,6 +68,7 @@ function SmallAwardImage({ reward }: { reward: AdventReward }) {
 
 export function AdventAlreadyOpenedScreen({
     receipt,
+    timeZone,
     onClose,
 }: AdventAlreadyOpenedScreenProps) {
     return (
@@ -80,23 +87,38 @@ export function AdventAlreadyOpenedScreen({
             </Stack>
 
             <ul className="flex flex-wrap justify-center gap-3">
-                {receipt.rewards.map((reward) => (
-                    <li
-                        key={
-                            reward.kind === 'sunflowers'
-                                ? 'sunflowers'
-                                : `${reward.entityTypeName}-${reward.entityId}`
-                        }
-                        className="bg-muted rounded-lg p-3 flex items-center justify-center gap-2"
-                    >
-                        <SmallAwardImage reward={reward} />
-                        <span>
-                            {reward.kind === 'sunflowers'
-                                ? `${reward.amount} suncokreta na računu`
-                                : `${reward.title} × ${reward.amount} u ruksaku`}
-                        </span>
-                    </li>
-                ))}
+                {receipt.rewards.map((reward) =>
+                    reward.kind === 'outlet-seedling-coupon' ? (
+                        <li
+                            key={reward.kind}
+                            className="bg-muted rounded-lg p-3"
+                        >
+                            <Typography level="body2" semiBold>
+                                {reward.title}
+                            </Typography>
+                            <AdventOutletCouponDetails
+                                coupon={reward}
+                                timeZone={timeZone}
+                            />
+                        </li>
+                    ) : (
+                        <li
+                            key={
+                                reward.kind === 'sunflowers'
+                                    ? 'sunflowers'
+                                    : `${reward.entityTypeName}-${reward.entityId}`
+                            }
+                            className="bg-muted rounded-lg p-3 flex items-center justify-center gap-2"
+                        >
+                            <SmallAwardImage reward={reward} />
+                            <span>
+                                {reward.kind === 'sunflowers'
+                                    ? `${reward.amount} suncokreta na računu`
+                                    : `${reward.title} × ${reward.amount} u ruksaku`}
+                            </span>
+                        </li>
+                    ),
+                )}
             </ul>
 
             <Button

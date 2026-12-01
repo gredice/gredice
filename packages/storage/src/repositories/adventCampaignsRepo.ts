@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, or, sql } from 'drizzle-orm';
 import {
     type AdventCampaignReceipt,
     type AdventCampaignReward,
@@ -22,6 +22,8 @@ import { addInventoryItem } from './inventoryRepo';
 export {
     type AdventCampaignReceipt,
     type AdventCampaignReward,
+    advent2026OutletCouponDiscountPercent,
+    advent2026OutletCouponExpiresAt,
     adventCampaignDaySchema,
     adventCampaignIdSchema,
     adventCampaignReceiptSchema,
@@ -31,20 +33,46 @@ export {
 export async function getAdventCampaignReceipts(
     accountId: string,
     campaignId: string,
+    db?: ReturnType<typeof storage> | AccountDeletionFenceTransaction,
+): Promise<AdventCampaignReceipt[]> {
+    return (await getAdventCampaignProgress(accountId, campaignId, db))
+        .receipts;
+}
+
+export async function getAdventCampaignProgress(
+    accountId: string,
+    campaignId: string,
     db:
         | ReturnType<typeof storage>
         | AccountDeletionFenceTransaction = storage(),
-): Promise<AdventCampaignReceipt[]> {
-    const receipts = await db.query.events.findMany({
-        columns: { data: true },
+) {
+    const dayOpened = knownEventTypes.occasions.adventCampaignDayOpened;
+    const giftEarned =
+        knownEventTypes.occasions.adventCampaignPhysicalGiftEarned;
+    const entries = await db.query.events.findMany({
+        columns: { data: true, type: true },
         where: and(
             eq(events.aggregateId, accountId),
-            eq(events.type, knownEventTypes.occasions.adventCampaignDayOpened),
-            eq(sql<string>`${events.data}->>'campaignId'`, campaignId),
+            or(
+                and(
+                    eq(events.type, dayOpened),
+                    eq(sql<string>`${events.data}->>'campaignId'`, campaignId),
+                ),
+                and(
+                    eq(events.type, giftEarned),
+                    eq(sql<string>`${events.data}->>'calendarId'`, campaignId),
+                ),
+            ),
         ),
         orderBy: [asc(events.id)],
     });
-    return receipts.map(({ data }) => adventCampaignReceiptSchema.parse(data));
+    const receipts = entries
+        .filter(({ type }) => type === dayOpened)
+        .map(({ data }) => adventCampaignReceiptSchema.parse(data));
+    return {
+        receipts,
+        physicalGiftEarned: entries.some(({ type }) => type === giftEarned),
+    };
 }
 
 export class AdventCampaignInventoryUnavailableError extends Error {
@@ -59,20 +87,27 @@ export async function openAdventCampaignDay({
     accountId,
     campaignId,
     day,
+    physicalGiftRequiredDays,
     resolveRewards,
     clock = () => new Date(),
 }: {
     accountId: string;
     campaignId: string;
     day: number;
+    physicalGiftRequiredDays?: { year: number; totalDays: number };
     resolveRewards: (context: {
         now: Date;
-        openedDays: number[];
+        openedDays: readonly number[];
     }) =>
         | readonly AdventCampaignReward[]
         | Promise<readonly AdventCampaignReward[]>;
     clock?: () => Date;
-}): Promise<{ receipt: AdventCampaignReceipt; replayed: boolean }> {
+}): Promise<{
+    receipt: AdventCampaignReceipt;
+    replayed: boolean;
+    openedDays: number[];
+    physicalGiftEarned: boolean;
+}> {
     adventCampaignIdSchema.parse(campaignId);
     adventCampaignDaySchema.parse(day);
 
@@ -82,23 +117,29 @@ export async function openAdventCampaignDay({
         withAccountDeletionFenceTransaction(
             accountId,
             async (tx) => {
-                const receipts = await getAdventCampaignReceipts(
+                const progress = await getAdventCampaignProgress(
                     accountId,
                     campaignId,
                     tx,
                 );
-                const existing = receipts.find(
+                const openedDays = progress.receipts.map(({ day }) => day);
+                const existing = progress.receipts.find(
                     (receipt) => receipt.day === day,
                 );
                 if (existing) {
-                    return { receipt: existing, replayed: true };
+                    return {
+                        receipt: existing,
+                        replayed: true,
+                        openedDays,
+                        physicalGiftEarned: progress.physicalGiftEarned,
+                    };
                 }
 
                 const now = clock();
                 const openedAt = now.toISOString();
                 const rewards = await resolveRewards({
                     now,
-                    openedDays: receipts.map((receipt) => receipt.day),
+                    openedDays,
                 });
                 const receipt = adventCampaignReceiptSchema.parse({
                     campaignId,
@@ -109,6 +150,11 @@ export async function openAdventCampaignDay({
                 const source = `advent:${campaignId}:${day}`;
 
                 for (const reward of receipt.rewards) {
+                    // The account-scoped opening receipt is the coupon grant.
+                    // A paid Outlet reservation consumes the coupon separately.
+                    if (reward.kind === 'outlet-seedling-coupon') {
+                        continue;
+                    }
                     if (reward.kind === 'sunflowers') {
                         await earnSunflowers(
                             accountId,
@@ -150,7 +196,36 @@ export async function openAdventCampaignDay({
                     ),
                     tx,
                 );
-                return { receipt, replayed: false };
+                openedDays.push(day);
+                let physicalGiftEarned = progress.physicalGiftEarned;
+                if (
+                    physicalGiftRequiredDays &&
+                    !physicalGiftEarned &&
+                    new Set(
+                        openedDays.filter(
+                            (openedDay) =>
+                                openedDay <= physicalGiftRequiredDays.totalDays,
+                        ),
+                    ).size === physicalGiftRequiredDays.totalDays
+                ) {
+                    await createEvent(
+                        knownEvents.occasions.adventCampaignPhysicalGiftEarnedV1(
+                            accountId,
+                            {
+                                calendarId: campaignId,
+                                year: physicalGiftRequiredDays.year,
+                            },
+                        ),
+                        tx,
+                    );
+                    physicalGiftEarned = true;
+                }
+                return {
+                    receipt,
+                    replayed: false,
+                    openedDays,
+                    physicalGiftEarned,
+                };
             },
             walletTx,
         ),

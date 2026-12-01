@@ -9,6 +9,7 @@ import type {
 } from '../../hooks/adventCampaignRequests';
 import { SantaCapIcon } from '../../icons/SantaCap';
 import { AdventDayCell, getDayVariant } from './AdventDayCell';
+import { AdventLegalLinks } from './AdventLegalLinks';
 import { formatAdventOpening } from './adventOpeningTime';
 import { adventTitleFont } from './fonts';
 
@@ -29,6 +30,13 @@ const calendarLayout = [
     13, 20, 24,
 ];
 
+const finalRewardMessages = {
+    eligible: 'Za fizički poklon iznenađenja otvori svih 24 polja.',
+    earned: 'Ostvario si pravo na fizički poklon. Poslat ćemo ti anketu za dostavu ili preuzimanje.',
+    not_eligible:
+        'Za fizički poklon potrebno je otvoriti svih 24 polja. Propuštena polja više se ne mogu otvoriti.',
+};
+
 export function AdventCalendarScreen({
     calendar,
     onDayClick,
@@ -38,7 +46,7 @@ export function AdventCalendarScreen({
     retryOpen,
     refresh,
 }: AdventCalendarScreenProps) {
-    const { campaign, days } = calendar;
+    const { campaign, days, finalReward } = calendar;
     const dayMap = new Map(days.map((d) => [d.day, d]));
     const future = futureDay === null ? undefined : dayMap.get(futureDay);
     const today =
@@ -58,6 +66,22 @@ export function AdventCalendarScreen({
                     >
                         Adventski kalendar
                     </Typography>
+                    {campaign.status === 'upcoming' && (
+                        <Typography level="body2">
+                            Kalendar se otvara{' '}
+                            {formatAdventOpening(
+                                campaign.startsAt,
+                                campaign.timeZone,
+                            )}
+                            .
+                        </Typography>
+                    )}
+                    {campaign.status === 'closed' && (
+                        <Typography level="body2">
+                            Darivanje je završilo. Svoje poklone možeš vidjeti u
+                            otvorenim poljima.
+                        </Typography>
+                    )}
                     {today && (
                         <Typography level="body2" className="text-balance">
                             Danas je {today.day}. prosinca.{' '}
@@ -74,6 +98,14 @@ export function AdventCalendarScreen({
                     )}
                 </Stack>
             </div>
+
+            <AdventLegalLinks
+                rulesUrl={campaign.rulesUrl}
+                privacyUrl={campaign.privacyUrl}
+            />
+            <Typography level="body3">
+                {finalRewardMessages[finalReward.status]}
+            </Typography>
 
             {/* Calendar grid */}
             <div className="bg-[#C1977C] p-3 border-4 border-[#E6CAB5] relative">
@@ -103,7 +135,7 @@ export function AdventCalendarScreen({
                     })}
                 </div>
                 <SantaCapIcon
-                    className="size-24 md:size-36 absolute right-[-40px] top-[-80px] md:right-[-54px] md:top-[-120px]"
+                    className="pointer-events-none size-24 md:size-36 absolute right-[-40px] top-[-80px] md:right-[-54px] md:top-[-120px]"
                     width={512}
                     height={512}
                 />
@@ -142,14 +174,6 @@ export function AdventCalendarScreen({
                     </Button>
                 </Stack>
             )}
-            <a
-                className="text-sm underline"
-                href={campaign.rulesUrl}
-                target="_blank"
-                rel="noreferrer"
-            >
-                Pravila Adventa
-            </a>
         </Stack>
     );
 }

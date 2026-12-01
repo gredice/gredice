@@ -1,4 +1,4 @@
-import { clientPublic } from '@gredice/client';
+import { clientAuthenticated, clientPublic } from '@gredice/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getAdventRefreshInterval } from '../hud/adventCalendarPeriod';
 import { useGameState } from '../useGameState';
@@ -29,6 +29,15 @@ export function useAdventCalendar() {
     const queryClient = useQueryClient();
     const discovery = useQuery({
         queryKey: adventDiscoveryKey,
+        queryFn: async ({ signal }) => {
+            const response =
+                await clientPublic().api.occasions.advent.active.$get(
+                    {},
+                    { init: { signal } },
+                );
+            if (!response.ok) throw await AdventRequestError.from(response);
+            return response.json();
+        },
         enabled: Boolean(userId),
         retry: false,
         staleTime: 30_000,
@@ -41,22 +50,10 @@ export function useAdventCalendar() {
                       state.data?.campaign,
                       state.dataUpdatedAt,
                   ),
-        queryFn: async ({ signal }) => {
-            const response =
-                await clientPublic().api.occasions.advent.active.$get(
-                    {},
-                    { init: { signal } },
-                );
-            if (!response.ok) throw await AdventRequestError.from(response);
-            return response.json();
-        },
     });
     const campaign = discovery.isSuccess ? discovery.data.campaign : null;
     const scope =
-        userId &&
-        account.isSuccess &&
-        account.data?.id &&
-        campaign?.status === 'active'
+        userId && account.isSuccess && account.data?.id && campaign
             ? {
                   campaignId: campaign.id,
                   accountId: account.data.id,
@@ -66,18 +63,6 @@ export function useAdventCalendar() {
     const request = adventCalendarQuery(scope);
     const calendarQuery = useQuery({
         ...request,
-        enabled: Boolean(scope),
-        staleTime: 30_000,
-        refetchOnReconnect: 'always',
-        refetchOnWindowFocus: 'always',
-        retry: false,
-        refetchInterval: ({ state }) =>
-            state.status === 'error'
-                ? failedRefreshInterval
-                : getAdventRefreshInterval(
-                      state.data?.campaign,
-                      state.dataUpdatedAt,
-                  ),
         queryFn: async (context) => {
             try {
                 return await request.queryFn(context);
@@ -96,12 +81,23 @@ export function useAdventCalendar() {
                 throw error;
             }
         },
+        enabled: Boolean(scope),
+        staleTime: 30_000,
+        refetchOnReconnect: 'always',
+        refetchOnWindowFocus: 'always',
+        retry: false,
+        refetchInterval: ({ state }) =>
+            state.status === 'error'
+                ? failedRefreshInterval
+                : state.data?.campaign.status === 'closed'
+                  ? false
+                  : getAdventRefreshInterval(
+                        state.data?.campaign,
+                        state.dataUpdatedAt,
+                    ),
     });
     const visible = Boolean(
-        scope &&
-            !isAdventAuthorityError(calendarQuery.error) &&
-            (!calendarQuery.data ||
-                calendarQuery.data.campaign.status === 'active'),
+        scope && !isAdventAuthorityError(calendarQuery.error),
     );
 
     return {
@@ -109,4 +105,33 @@ export function useAdventCalendar() {
         scope: visible ? scope : null,
         data: visible ? calendarQuery.data : undefined,
     };
+}
+
+export function useAdventCalendar2025() {
+    const enabled = useGameState(
+        (state) =>
+            state.authenticatedGardenQueriesEnabled &&
+            !state.isMock &&
+            state.localSandboxStorageKey === null,
+    );
+    const { data: user } = useCurrentUser(enabled);
+    const { data: account } = useCurrentAccount(enabled && Boolean(user));
+    return useQuery({
+        queryKey: [
+            'occasions',
+            'advent',
+            'calendar-2025',
+            account?.id,
+            user?.id,
+        ],
+        enabled: enabled && Boolean(account && user),
+        staleTime: 5 * 60_000,
+        queryFn: async ({ signal }) => {
+            const response = await clientAuthenticated().api.occasions.advent[
+                'calendar-2025'
+            ].$get({}, { init: { signal } });
+            if (!response.ok) throw await AdventRequestError.from(response);
+            return response.json();
+        },
+    });
 }

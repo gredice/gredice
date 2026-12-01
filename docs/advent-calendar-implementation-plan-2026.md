@@ -41,19 +41,57 @@ Bez njih javno otkrivanje kampanje vraća `campaign: null`, a izravni zahtjevi
 za stanje i otvaranje dobivaju 404. Povijest `calendar-2025` ostaje dostupna
 na postojećoj autentificiranoj ruti, a staro otvaranje ostaje zatvoreno.
 
-JSON konfiguracija sadrži `rulesUrl` za objavljena pravila na Gredicama i
-`rewardsByDay` s točno 24 neprazna popisa. Indeks 0 pripada 1. prosinca.
-Podržani zapisi su `{"kind":"sunflowers","amount":1}` te
-`{"kind":"inventory","entityTypeName":"block","entityId":"123","amount":1,"title":"Naziv nagrade"}`.
-Primjeri opisuju format. U stvarnom katalogu zalihe trebaju koristiti objavljene
-`block` ili `plantSort` identitete. Ista nagrada ne smije se ponoviti unutar jednog dana.
-Vratašca se mogu otvoriti od lokalne ponoći do sljedeće ponoći u `Europe/Zagreb`,
-od 1. do 24. prosinca. Nagrade pripadaju registriranom računu i ne traže vrt.
-Ova konfiguracija podržava digitalne nagrade i dnevno otvaranje tijekom tog dana.
+JSON konfiguracija sadrži `rulesUrl` i `rewardsByDay` s 24 popisa. Svaki
+popis sadrži najmanje dvije različite digitalne varijante približno jednake
+vrijednosti. Indeks 0 pripada 1. prosinca. Svako valjano otvaranje slučajno
+odabire i sprema jednu varijantu. Ponovljeni zahtjev vraća istu dodjelu.
+`outletCouponDays` navodi dane kada svako valjano otvaranje uz digitalni
+poklon donosi i kupon. [Primjer konfiguracije](../apps/api/lib/occasions/advent2026.sample.json)
+predlaže 40 ili 41 suncokret svaki dan i kupone 1., 6., 13. i 20. prosinca.
+Potvrdi popis i budžet prije uporabe u produkciji.
 
-Prije aktivacije pregledati stvarnih 24 popisa nagrada, provjeriti da pravila
-odgovaraju ponudi, učitati objavljenu stranicu pravila i potvrditi objavljene
-identitete zaliha. Provjeriti da su integracija u vrtu i korisničke provjere
-spremne. Držati produkcijsku zastavicu isključenu dok te provjere ne prođu.
-Vrijednosti okoline čitaju se u API projektu. Gašenje zastavice skriva novu
-kampanju i zaustavlja nova otvaranja. Već dodijeljene nagrade ostaju na računu.
+Vratašca su dostupna od lokalne ponoći do sljedeće ponoći u `Europe/Zagreb`,
+od 1. do 24. prosinca. Propuštena vratašca istječu. Nagrade pripadaju
+registriranom računu i ne traže vrt. Kupon automatski umanjuje cijenu jedne
+novorezervirane Outlet presadnice za 25 % bez minimalnog iznosa za Outlet.
+Vrijedi do kraja 1. lipnja 2027. prema vremenu u Hrvatskoj. Kupon se vraća
+među dostupne nakon oslobađanja rezervacije ako još vrijedi. Obična rezervacija
+s kuponom istječe najkasnije u trenutku isteka kupona. Kartično plaćanje
+započeto dok kupon vrijedi zadržava rezerviranu cijenu do završetka ili isteka
+Stripe sesije. Otkazivanje sesije oslobađa rezervaciju. Nakon pretvaranja
+rezervacije u kupnju kupon ostaje iskorišten.
+Outlet košarice nemaju Gredice prag od 1 €. Za kartičnu naplatu u eurima
+Stripe primjenjuje donju granicu od 0,50 €. Košarica za manji iznos upućuje
+korisnika na plaćanje suncokretima.
+Rezervacija po redovnoj cijeni zadržava svoju cijenu. Za primjenu novog kupona
+ukloni presadnicu i ponovno je dodaj. Redoviti Outlet posao svake pune ure
+oslobađa istekle rezervacije bez aktivnog kartičnog pokušaja. Zaseban Stripe
+posao svakih pet minuta usklađuje prekinute i napuštene pokušaje. Dok se pokušaj
+još može naplatiti, rezervacija ostaje zaštićena i kupon se ne može ponovno primijeniti.
+
+### Objava i aktivacija
+
+1. Provjeri katalog i proračun promocije. Potvrdi zalihu završnog poklona,
+   postupak preuzimanja i čuvanje podataka iz ankete.
+2. Na WWW postavi `GREDICE_ADVENT_2026_RULES_PUBLISHED=1` i provjeri da se
+   [pravila i obavijest o privatnosti](https://www.gredice.com/legalno/natjecaji/adventski-kalendar-2026)
+   otvaraju iz vrta. Pravila vrijede za konkretan katalog i način dodjele.
+3. Na API postavi pregledani JSON u `GREDICE_ADVENT_2026_CONFIG`, provjeri
+   integraciju u prijavljenom vrtu na testnom računu i aktiviraj
+   `GREDICE_ADVENT_2026_ENABLED=true` prije kraja 1. prosinca u Hrvatskoj.
+   Ako prvi dan istekne prije aktivacije, treba uskladiti raspored i pravila
+   da svaki sudionik može ostvariti svih 24 otvaranja.
+4. Nakon 24. prosinca ostavi konfiguraciju dostupnom za prikaz evidentiranih
+   otvaranja i kupona. Poslužitelj automatski zatvara nova otvaranja.
+
+### Završni poklon
+
+U administraciji pod **Prigode** otvori anketu za preuzimanje. Objavi
+pregledanu anketu i nakon zatvaranja kalendara provjeri popis primatelja i
+pošalji je računima koji još čekaju poklon. Upute trebaju sadržavati otkrivanje
+poklona, mjesto osobnog preuzimanja i način prethodne najave. Gredice snose
+dostavu unutar Hrvatske. Za sudionike izvan Hrvatske osobno preuzimanje je
+dostupno 90 dana od primitka uputa. Evidentiraj uručenje po računu u **Prigodama**.
+
+Zapisi o napretku, dodjelama, rezervaciji kupona i fizičkom poklonu koriste
+postojeću tablicu događaja. Dodatna migracija nije potrebna.

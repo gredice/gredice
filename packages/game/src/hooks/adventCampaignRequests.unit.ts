@@ -14,6 +14,8 @@ const receipt: AdventReceipt = {
     rewards: [{ kind: 'sunflowers', amount: 10 }],
 };
 
+const grant = { receipt, finalReward: { status: 'eligible' as const } };
+
 test('returns the saved Advent receipt if the grant response is lost', async () => {
     const calls: string[] = [];
     const opened = await openAdventDayWithRecovery(
@@ -23,11 +25,11 @@ test('returns the saved Advent receipt if the grant response is lost', async () 
         },
         async () => {
             calls.push('history');
-            return receipt;
+            return grant;
         },
     );
 
-    assert.deepEqual(opened, receipt);
+    assert.deepEqual(opened, grant);
     assert.deepEqual(calls, ['post', 'history']);
 });
 
@@ -54,7 +56,7 @@ test('does not recover a definitive account mismatch as a success', async () => 
             },
             async () => {
                 read = true;
-                return receipt;
+                return grant;
             },
         ),
         (error) => error === failure,

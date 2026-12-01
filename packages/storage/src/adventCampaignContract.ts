@@ -8,6 +8,8 @@ export const adventCampaignDaySchema = z.int().min(1).max(24);
 
 const maxPostgresInteger = 2_147_483_647;
 const rewardAmountSchema = z.int().positive().max(maxPostgresInteger);
+export const advent2026OutletCouponDiscountPercent = 25;
+export const advent2026OutletCouponExpiresAt = '2027-06-01T22:00:00.000Z';
 
 export const adventCampaignRewardSchema = z.discriminatedUnion('kind', [
     z.strictObject({
@@ -24,6 +26,12 @@ export const adventCampaignRewardSchema = z.discriminatedUnion('kind', [
         amount: rewardAmountSchema,
         title: z.string().trim().min(1).max(160),
     }),
+    z.strictObject({
+        kind: z.literal('outlet-seedling-coupon'),
+        discountPercent: z.literal(advent2026OutletCouponDiscountPercent),
+        expiresAt: z.literal(advent2026OutletCouponExpiresAt),
+        title: z.string().trim().min(1).max(160),
+    }),
 ]);
 
 export const adventCampaignReceiptSchema = z.object({
@@ -33,5 +41,15 @@ export const adventCampaignReceiptSchema = z.object({
     rewards: z.array(adventCampaignRewardSchema).min(1),
 });
 
+export const adventOutletCouponReservationSchema = z.object({
+    campaignId: adventCampaignIdSchema,
+    day: adventCampaignDaySchema,
+    reservationId: rewardAmountSchema,
+    expiresAt: z.iso.datetime(),
+});
+
 export type AdventCampaignReward = z.infer<typeof adventCampaignRewardSchema>;
 export type AdventCampaignReceipt = z.infer<typeof adventCampaignReceiptSchema>;
+export type AdventOutletCouponReservation = z.infer<
+    typeof adventOutletCouponReservationSchema
+>;

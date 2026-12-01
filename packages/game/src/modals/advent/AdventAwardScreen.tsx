@@ -16,6 +16,7 @@ import type {
 import { useBlockData } from '../../hooks/useBlockData';
 import { usePlantSort } from '../../hooks/usePlantSorts';
 import { SantaCapIcon } from '../../icons/SantaCap';
+import { AdventOutletCouponDetails } from './AdventOutletCouponDetails';
 import { formatAdventOpening } from './adventOpeningTime';
 
 type AdventAwardScreenProps = {
@@ -23,6 +24,7 @@ type AdventAwardScreenProps = {
     index: number;
     timeZone: string;
     nextOpensAt: string | null;
+    finalRewardEarned: boolean;
     onContinue: () => void;
 };
 
@@ -46,6 +48,14 @@ function AwardImage({ reward }: { reward: AdventReward }) {
                     loading="eager"
                 />
             </div>
+        );
+    }
+
+    if (reward.kind === 'outlet-seedling-coupon') {
+        return (
+            <span className="text-6xl" aria-hidden>
+                🎁
+            </span>
         );
     }
 
@@ -82,6 +92,7 @@ export function AdventAwardScreen({
     index,
     timeZone,
     nextOpensAt,
+    finalRewardEarned,
     onContinue,
 }: AdventAwardScreenProps) {
     const reward = receipt.rewards[index];
@@ -113,11 +124,18 @@ export function AdventAwardScreen({
                         ? reward.amount
                         : reward.title}
                 </Typography>
-                <Typography level="body1" className="text-muted-foreground">
-                    {reward.kind === 'sunflowers'
-                        ? 'Suncokreti su dodani na račun.'
-                        : 'Nagrada je dodana u ruksak.'}
-                </Typography>
+                {reward.kind === 'outlet-seedling-coupon' ? (
+                    <AdventOutletCouponDetails
+                        coupon={reward}
+                        timeZone={timeZone}
+                    />
+                ) : (
+                    <Typography level="body1" className="text-muted-foreground">
+                        {reward.kind === 'sunflowers'
+                            ? 'Suncokreti su dodani na račun.'
+                            : 'Nagrada je dodana u ruksak.'}
+                    </Typography>
+                )}
                 {reward.kind === 'inventory' && reward.amount > 1 && (
                     <Typography level="body2">
                         Količina: {reward.amount}
@@ -132,6 +150,13 @@ export function AdventAwardScreen({
                     <Typography level="body2">
                         Sljedeće otvaranje:{' '}
                         {formatAdventOpening(nextOpensAt, timeZone)}.
+                    </Typography>
+                )}
+                {index + 1 === total && finalRewardEarned && (
+                    <Typography level="body2">
+                        Otvorio si svih 24 polja i ostvario pravo na fizički
+                        poklon. Poslat ćemo ti anketu za dostavu ili
+                        preuzimanje.
                     </Typography>
                 )}
             </Stack>

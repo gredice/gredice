@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import {
     AccountDeletionInProgressError,
     AdventCampaignInventoryUnavailableError,
@@ -7,15 +7,20 @@ import {
     createAccount,
     createEvent,
     entities,
+    entityTypes,
     getAdventCalendarOpenEvents,
+    getAdventCampaignProgress,
     getAdventCampaignReceipts,
+    getAllEvents,
     getInventory,
     getSunflowers,
     knownEvents,
+    knownEventTypes,
     markAccountDeletionStarted,
     openAdventCampaignDay,
     withAccountDeletionFenceTransaction,
 } from '@gredice/storage';
+import { eq } from 'drizzle-orm';
 import { createTestDb } from './testDb';
 
 const campaignId = 'calendar-2026';
@@ -26,12 +31,32 @@ const sunflowerReward = {
     amount: 5,
 } satisfies AdventCampaignReward;
 
-async function createInventoryReward(state: 'published' | 'draft') {
-    const [entity] = await createTestDb()
+async function createInventoryReward(
+    context: TestContext,
+    state: 'published' | 'draft',
+) {
+    const db = createTestDb();
+    const existing = await db.query.entityTypes.findFirst({
+        where: eq(entityTypes.name, 'block'),
+    });
+    const seeded = existing
+        ? undefined
+        : (
+              await db
+                  .insert(entityTypes)
+                  .values({ name: 'block', label: 'Block' })
+                  .returning({ id: entityTypes.id })
+          )[0];
+    const [entity] = await db
         .insert(entities)
         .values({ entityTypeName: 'block', state })
         .returning({ id: entities.id });
     assert.ok(entity);
+    context.after(async () => {
+        await db.delete(entities).where(eq(entities.id, entity.id));
+        if (seeded)
+            await db.delete(entityTypes).where(eq(entityTypes.id, seeded.id));
+    });
     return {
         kind: 'inventory',
         entityTypeName: 'block',
@@ -41,11 +66,11 @@ async function createInventoryReward(state: 'published' | 'draft') {
     } satisfies AdventCampaignReward;
 }
 
-test('grants to wallet and account inventory once, returning the same receipt to concurrent callers', async () => {
+test('grants to wallet and account inventory once, returning the same receipt to concurrent callers', async (context) => {
     createTestDb();
     const accountId = await createAccount();
     const initialSunflowers = await getSunflowers(accountId);
-    const inventoryReward = await createInventoryReward('published');
+    const inventoryReward = await createInventoryReward(context, 'published');
     const rewards = [sunflowerReward, inventoryReward];
     let rewardSelections = 0;
     const open = () =>
@@ -108,7 +133,12 @@ test('grants to wallet and account inventory once, returning the same receipt to
                 'an existing receipt does not select or grant rewards again',
             ),
     });
-    assert.deepEqual(replay, { receipt, replayed: true });
+    assert.deepEqual(replay, {
+        receipt,
+        replayed: true,
+        openedDays: [1],
+        physicalGiftEarned: false,
+    });
 });
 
 test('reads attendance only for the current account and campaign, with legacy 2025 history intact', async () => {
@@ -173,11 +203,11 @@ test('reads attendance only for the current account and campaign, with legacy 20
     );
 });
 
-test('rolls back earlier grants if a later inventory reward is unpublished', async () => {
+test('rolls back earlier grants if a later inventory reward is unpublished', async (context) => {
     createTestDb();
     const accountId = await createAccount();
     const initialSunflowers = await getSunflowers(accountId);
-    const inventoryReward = await createInventoryReward('draft');
+    const inventoryReward = await createInventoryReward(context, 'draft');
 
     await assert.rejects(
         openAdventCampaignDay({
@@ -208,6 +238,65 @@ test('rolls back earlier grants if a later inventory reward is unpublished', asy
     assert.equal(
         await getSunflowers(accountId),
         initialSunflowers + sunflowerReward.amount,
+    );
+});
+
+test('twenty-four distinct days earn one physical gift, independently of the final random gift', async () => {
+    createTestDb();
+    const physicalCampaignId = 'calendar-2026-physical-test';
+    const accountId = await createAccount();
+    const partialAccountId = await createAccount();
+    const initialSunflowers = await getSunflowers(accountId);
+    const physicalGiftRequiredDays = { year: 2026, totalDays: 24 };
+    let rewardSelections = 0;
+    function open(day: number, owner = accountId) {
+        return openAdventCampaignDay({
+            accountId: owner,
+            campaignId: physicalCampaignId,
+            day,
+            clock: () => new Date(Date.UTC(2026, 11, day)),
+            physicalGiftRequiredDays,
+            resolveRewards: () => {
+                rewardSelections += 1;
+                return [sunflowerReward];
+            },
+        });
+    }
+    for (let day = 1; day < 24; day++) {
+        assert.equal((await open(day)).physicalGiftEarned, false);
+    }
+    const final = await Promise.all([open(24), open(24)]);
+    assert.equal(rewardSelections, 24);
+    assert.equal(final.filter((result) => !result.replayed).length, 1);
+    assert.deepEqual(final[0].receipt, final[1].receipt);
+    assert.ok(final.every((result) => result.physicalGiftEarned));
+    assert.equal(final[0].receipt.rewards.length, 1);
+    assert.equal(
+        await getSunflowers(accountId),
+        initialSunflowers + sunflowerReward.amount * 24,
+    );
+
+    const earned = await getAllEvents(
+        knownEventTypes.occasions.adventCampaignPhysicalGiftEarned,
+        [accountId, partialAccountId],
+    );
+    assert.equal(earned.length, 1);
+    assert.equal(earned[0]?.aggregateId, accountId);
+    assert.deepEqual(earned[0]?.data, {
+        calendarId: physicalCampaignId,
+        year: 2026,
+    });
+    const progress = await getAdventCampaignProgress(
+        accountId,
+        physicalCampaignId,
+    );
+    assert.equal(progress.receipts.length, 24);
+    assert.equal(progress.physicalGiftEarned, true);
+    assert.equal((await open(24, partialAccountId)).physicalGiftEarned, false);
+    assert.equal(
+        (await getAdventCampaignProgress(partialAccountId, physicalCampaignId))
+            .physicalGiftEarned,
+        false,
     );
 });
 

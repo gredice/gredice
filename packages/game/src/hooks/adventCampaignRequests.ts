@@ -92,7 +92,7 @@ export async function postAdventDay(scope: AdventScope, day: number) {
     });
     if (!response.ok) throw await AdventRequestError.from(response);
 
-    const { accountId, receipt } = await response.json();
+    const { accountId, receipt, finalReward } = await response.json();
     if (
         accountId !== scope.accountId ||
         receipt.campaignId !== scope.campaignId ||
@@ -101,8 +101,10 @@ export async function postAdventDay(scope: AdventScope, day: number) {
         throw new Error('Unexpected Advent reward receipt');
     }
 
-    return receipt;
+    return { receipt, finalReward };
 }
+
+type AdventOpenResult = Awaited<ReturnType<typeof postAdventDay>>;
 
 export function isAdventOpenUncertain(error: unknown) {
     if (
@@ -120,8 +122,8 @@ export function isAdventOpenUncertain(error: unknown) {
 }
 
 export async function openAdventDayWithRecovery(
-    post: () => Promise<AdventReceipt>,
-    recoverReceipt: () => Promise<AdventReceipt | null>,
+    post: () => Promise<AdventOpenResult>,
+    recoverReceipt: () => Promise<AdventOpenResult | null>,
 ) {
     try {
         return await post();

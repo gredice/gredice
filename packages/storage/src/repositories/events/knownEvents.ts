@@ -1,4 +1,7 @@
-import type { AdventCampaignReceipt } from '../../adventCampaignContract';
+import type {
+    AdventCampaignReceipt,
+    AdventOutletCouponReservation,
+} from '../../adventCampaignContract';
 import type { OperationTaskAdminEvent } from '../../operationTaskAdministration';
 import { knownEventTypes } from './knownEventTypes';
 import type {
@@ -826,6 +829,33 @@ export const knownEvents = {
             data: AdventCampaignReceipt,
         ) => ({
             type: knownEventTypes.occasions.adventCampaignDayOpened,
+            version: 1,
+            aggregateId,
+            data,
+        }),
+        adventCampaignPhysicalGiftEarnedV1: (
+            aggregateId: string,
+            data: { calendarId: string; year: number },
+        ) => ({
+            type: knownEventTypes.occasions.adventCampaignPhysicalGiftEarned,
+            version: 1,
+            aggregateId,
+            data,
+        }),
+        adventCampaignPhysicalGiftFulfilledV1: (
+            aggregateId: string,
+            data: { calendarId: string; fulfilledBy: string },
+        ) => ({
+            type: knownEventTypes.occasions.adventCampaignPhysicalGiftFulfilled,
+            version: 1,
+            aggregateId,
+            data,
+        }),
+        adventOutletCouponReservedV1: (
+            aggregateId: string,
+            data: AdventOutletCouponReservation,
+        ) => ({
+            type: knownEventTypes.occasions.adventOutletCouponReserved,
             version: 1,
             aggregateId,
             data,
