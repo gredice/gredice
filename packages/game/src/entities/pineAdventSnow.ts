@@ -17,7 +17,7 @@ export function resolvePineAdventSnowOverride({
 }: {
     season: Season;
     winterMode: WinterMode;
-}): number | undefined {
+}) {
     if (season === 'winter' || winterMode !== 'summer') {
         return pineAdventWinterSnow;
     }
