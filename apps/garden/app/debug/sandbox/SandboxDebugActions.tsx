@@ -10,7 +10,7 @@ export function SandboxDebugActions({ storageKey }: { storageKey: string }) {
     };
 
     return (
-        <div className="pointer-events-none absolute left-2 top-2 z-10">
+        <div className="pointer-events-none absolute left-2 top-20 z-10">
             <Button
                 className="pointer-events-auto rounded-full shadow-lg"
                 color="neutral"

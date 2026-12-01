@@ -106,6 +106,10 @@ Za provjeru pravila postavi `GREDICE_ADVENT_2026_RULES_PUBLISHED=1` samo na
 WWW Preview grani i upiši adresu te stranice u Gardenovu varijablu
 `GREDICE_ADVENT_EPIC_PREVIEW_RULES_URL` na istoj Preview grani.
 
+Otvori `/debug/sandbox?date=2026-12-12` na Garden Preview instalaciji
+i odaberi **Adventski kalendar · simulacija**. Za promjenu datuma, doba
+dana ili simuliranog odgovora otvori **Debug → Time → Simulacija Adventa**.
+
 U simulaciji su pokloni i postavke podsjetnika ogledni i ostaju u memoriji.
 U stvarnoj kampanji propušteno polje istječe prema pravilima za 2026. Pregled
 propuštenog polja vodi natrag do današnjeg polja. Nadoknada za buduće kampanje
