@@ -353,8 +353,11 @@ style. It lives in `packages/game/src/modals/advent` (`WinterAdvent*`).
   the slider or anywhere else, neither moves the thumb nor ends or commits
   the drag, and the slider commits once, when the dragging finger lifts.
   The thumb squishes on press and follows a finger from its first pixel.
-  The shared `@gredice/ui` `Slider` does this, so every slider gets it; its
-  control has `data-pressed` while a pointer holds it.
+  In a phone sheet a finger on a slider drags the thumb and never swipes
+  the sheet, even when the drag drifts down. The shared `@gredice/ui`
+  `Slider` does this, so every slider gets it; its control has
+  `data-pressed` while a pointer holds it and `data-base-ui-swipe-ignore`
+  so the sheet leaves its touches alone.
 - Decorative artwork and badges are `aria-hidden`. Name the control, with any
   count its badge shows.
 - Every piece shows a 3 px `--primary` focus outline when focused from the

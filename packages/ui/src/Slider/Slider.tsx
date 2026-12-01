@@ -83,6 +83,11 @@ function useHeldPointerDrag(disabled: boolean | undefined) {
     }, []);
 
     return {
+        // A phone sheet (Base UI Drawer) stops the document touchmoves it
+        // may swipe on before a finger drag hears them, so a slider is never
+        // a place to swipe the sheet from. Any value but the cross axis 'x'
+        // ignores the swipe outright.
+        'data-base-ui-swipe-ignore': '',
         'data-pressed': pressed ? '' : undefined,
         ref: controlRef,
         onPointerDownCapture(event: ReactPointerEvent<HTMLDivElement>) {

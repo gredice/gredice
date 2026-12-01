@@ -1,7 +1,10 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page } from '@playwright/test';
 import { readColors } from './colorContrast';
-import { GameSettingsPiecesStory } from './GameSettingsPiecesStory';
+import {
+    GameSettingsPiecesStory,
+    GameSettingsSheetSliderStory,
+} from './GameSettingsPiecesStory';
 
 const grassRim = 'rgb(76, 154, 29)';
 const ripeRim = 'rgb(157, 31, 21)';
@@ -435,6 +438,100 @@ test.describe('a second finger during a slider drag', () => {
         await expect(commits).toHaveText('70,45');
         await expect(slider).toBeFocused();
     });
+});
+
+test.describe('a finger drag on a slider in a phone sheet', () => {
+    test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+    // A sheet that does not scroll, and one scrolled to its top, where a
+    // downward move could start a swipe that closes the sheet.
+    const drags = [
+        { name: 'straight across a short sheet', tall: false, drift: 0 },
+        { name: 'drifting down in a short sheet', tall: false, drift: 4 },
+        {
+            name: 'drifting down at the top of a tall sheet',
+            tall: true,
+            drift: 4,
+        },
+    ];
+
+    for (const theme of ['light', 'dark'] as const) {
+        for (const drag of drags) {
+            test(`a finger dragging ${drag.name} moves the slider in the ${theme} theme`, async ({
+                mount,
+                page,
+            }) => {
+                await page.emulateMedia({ reducedMotion: 'reduce' });
+                if (theme === 'dark') {
+                    await page.evaluate(() =>
+                        document.documentElement.classList.add('dark'),
+                    );
+                }
+                await mount(<GameSettingsSheetSliderStory tall={drag.tall} />);
+
+                const sheet = page.getByRole('dialog', { name: 'Zvuk' });
+                await expect(sheet).toBeVisible();
+                await expect(sheet).not.toHaveAttribute('data-starting-style');
+                await expect(
+                    page.locator('[data-modal-backdrop="mobile"]'),
+                ).toHaveCount(1);
+                const scroll = await sheet
+                    .locator('[data-modal-scroll-content]')
+                    .evaluate((element) => ({
+                        overflows: element.scrollHeight > element.clientHeight,
+                        top: element.scrollTop,
+                    }));
+                expect(scroll).toEqual({ overflows: drag.tall, top: 0 });
+
+                const slider = page.getByRole('slider', { name: 'Glavno' });
+                const root = sheet.locator('[data-game-slider]');
+                const changes = page.getByTestId('volume-changes');
+                const commits = page.getByTestId('volume-commits');
+                const [trackBox, thumbBox] = await Promise.all([
+                    root.locator('[class*="sliderTrack"]').boundingBox(),
+                    root.locator('[class*="sliderThumb"]').boundingBox(),
+                ]);
+                if (!trackBox || !thumbBox) {
+                    throw new Error('Expected the slider track and thumb');
+                }
+                const onePercent = trackBox.width / 100;
+                const x = thumbBox.x + thumbBox.width / 2;
+                const y = thumbBox.y + thumbBox.height / 2;
+                const touch = await page.context().newCDPSession(page);
+
+                await touch.send('Input.dispatchTouchEvent', {
+                    type: 'touchStart',
+                    touchPoints: [{ id: 1, x, y }],
+                });
+                await expect(slider).toHaveValue('50');
+                const targets = [51, 52, 53, 60, 70];
+                for (const [index, target] of targets.entries()) {
+                    await touch.send('Input.dispatchTouchEvent', {
+                        type: 'touchMove',
+                        touchPoints: [
+                            {
+                                id: 1,
+                                x: x + onePercent * (target - 50),
+                                y: y + drag.drift * (index + 1),
+                            },
+                        ],
+                    });
+                    await expect(slider).toHaveValue(String(target));
+                }
+                await touch.send('Input.dispatchTouchEvent', {
+                    type: 'touchEnd',
+                    touchPoints: [],
+                });
+                await touch.detach();
+
+                await expect(commits).toHaveText('70');
+                await expect(changes).toHaveText(targets.join(','));
+                // The sheet stayed where it was.
+                await expect(sheet).toBeVisible();
+                await expect(sheet).not.toHaveAttribute('data-swiping');
+            });
+        }
+    }
 });
 
 test('the select well opens its list as a game card with 44 px options', async ({
