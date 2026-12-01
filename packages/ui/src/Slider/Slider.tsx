@@ -53,12 +53,15 @@ function invertValues(values: number[] | undefined, min: number, max: number) {
  * pointer holds the slider, the control has `data-pressed`, because Base UI
  * marks a finger's drag `data-dragging` only after a few moves.
  */
+type HeldPointer = {
+    pointerId: number;
+    pointerType: string;
+    /** The touch of a finger's hold, known from its touchstart. */
+    touchId?: number;
+};
+
 function useHeldPointerDrag(disabled: boolean | undefined) {
-    const heldRef = useRef<{
-        pointerId: number;
-        pointerType: string;
-        touchId?: number;
-    } | null>(null);
+    const heldRef = useRef<HeldPointer | null>(null);
     const controlRef = useRef<HTMLDivElement>(null);
     const [pressed, setPressed] = useState(false);
 
@@ -104,22 +107,49 @@ function useHeldPointerDrag(disabled: boolean | undefined) {
 
             const { pointerId, pointerType } = event;
             const doc = event.currentTarget.ownerDocument;
-            heldRef.current = { pointerId, pointerType };
+            const hold: HeldPointer = { pointerId, pointerType };
+            heldRef.current = hold;
             setPressed(true);
-            function release(releaseEvent: PointerEvent) {
-                if (releaseEvent.pointerId !== pointerId) {
-                    return;
-                }
-
-                if (heldRef.current?.pointerId === pointerId) {
+            function release() {
+                if (heldRef.current === hold) {
                     heldRef.current = null;
                     setPressed(false);
                 }
-                doc.removeEventListener('pointerup', release, true);
-                doc.removeEventListener('pointercancel', release, true);
+                doc.removeEventListener('pointerup', onPointerEnd, true);
+                doc.removeEventListener('pointercancel', onPointerEnd, true);
+                doc.removeEventListener('pointermove', onPointerMove, true);
+                doc.removeEventListener('touchend', onTouchEnd, true);
+                doc.removeEventListener('touchcancel', onTouchEnd, true);
             }
-            doc.addEventListener('pointerup', release, true);
-            doc.addEventListener('pointercancel', release, true);
+            function onPointerEnd(endEvent: PointerEvent) {
+                if (endEvent.pointerId === pointerId) {
+                    release();
+                }
+            }
+            // Base UI also ends its drag when the page never saw the
+            // pointerup: on a move with no button held, or on the touchend
+            // of the finger that drags. The hold ends with it.
+            function onPointerMove(moveEvent: PointerEvent) {
+                if (
+                    moveEvent.pointerId === pointerId &&
+                    moveEvent.buttons === 0
+                ) {
+                    release();
+                }
+            }
+            function onTouchEnd(touchEvent: TouchEvent) {
+                const touches = Array.from(touchEvent.changedTouches);
+                if (
+                    touches.some((touch) => touch.identifier === hold.touchId)
+                ) {
+                    release();
+                }
+            }
+            doc.addEventListener('pointerup', onPointerEnd, true);
+            doc.addEventListener('pointercancel', onPointerEnd, true);
+            doc.addEventListener('pointermove', onPointerMove, true);
+            doc.addEventListener('touchend', onTouchEnd, true);
+            doc.addEventListener('touchcancel', onTouchEnd, true);
         },
         onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
             // Base UI skips its pointer drag for a press with its default
