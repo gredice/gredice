@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@gredice/ui/Button';
+import { GameSantaHatIcon } from '@gredice/ui/GameIcons';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { type ReactNode, useId, useLayoutEffect, useRef } from 'react';
@@ -9,7 +10,6 @@ import type {
     AdventCalendar,
     AdventCalendarDay,
 } from '../../hooks/adventCampaignRequests';
-import { SantaCapIcon } from '../../icons/SantaCap';
 import { AdventDayCell, getDayVariant } from './AdventDayCell';
 import { AdventLegalLinks } from './AdventLegalLinks';
 import { formatAdventOpening } from './adventOpeningTime';
@@ -232,10 +232,9 @@ export function AdventCalendarScreen({
                         );
                     })}
                 </div>
-                <SantaCapIcon
+                <GameSantaHatIcon
+                    aria-hidden
                     className="pointer-events-none size-24 md:size-36 absolute right-[-40px] top-[-80px] md:right-[-54px] md:top-[-120px]"
-                    width={512}
-                    height={512}
                 />
             </div>
             <div className="text-sm" role="status">

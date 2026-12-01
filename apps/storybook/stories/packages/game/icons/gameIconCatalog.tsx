@@ -2,10 +2,12 @@ import { plantFieldStatusLabel } from '@gredice/js/plants';
 import { ArchiveIcon } from '@gredice/ui/ArchiveIcon';
 import { BackpackIcon } from '@gredice/ui/BackpackIcon';
 import {
+    GameBellIcon,
     GameBirthdayIcon,
     GamePlantStatusIcon,
     GameRefundIcon,
     GameRaisedBedIcon as RaisedBedIcon,
+    santaHatArtwork,
 } from '@gredice/ui/GameIcons';
 import { PlantGridIcon } from '@gredice/ui/GridIcons';
 import {
@@ -13,6 +15,7 @@ import {
     sunflowerGiftMascotArtwork,
     sunflowerMascotArtwork,
     sunflowerSadMascotArtwork,
+    sunflowerSantaMascotArtwork,
 } from '@gredice/ui/SunflowerVisuals';
 import { MoveIndicator } from '@packages/game/controls/components/MoveIndicator';
 import { RainIcon } from '@packages/game/hud/components/weather/icons/RainIcon';
@@ -122,10 +125,17 @@ const artwork = [
         description: 'Referral rewards and sharing sunflower gifts.',
     },
     {
-        name: 'SantaCapIcon',
-        src: '/game-icons/advent-hat-512x493.png',
-        source: 'https://cdn.gredice.com/assets/advent-hat-512x493.png',
-        usage: 'packages/game/src/icons/SantaCap.tsx',
+        name: 'Santa sunflower',
+        src: sunflowerSantaMascotArtwork,
+        source: 'packages/ui/src/SunflowerVisuals/assets/mascot-santa-3d.webp',
+        usage: 'packages/game/src/modals/advent/WinterAdventScene.tsx',
+        description: 'Advent calendar scene, welcome and reward screens.',
+    },
+    {
+        name: 'GameSantaHatIcon',
+        src: santaHatArtwork,
+        source: 'packages/ui/src/GameIcons/assets/santa-hat.webp',
+        usage: 'packages/game/src/hud/AdventHud.tsx',
         description: 'Seasonal Advent HUD and calendar artwork.',
     },
     {
@@ -164,6 +174,16 @@ export const gameIconCatalog: GameIconEntry[] = [
         sources: ['packages/game/src/shared-ui/sunflowers/SunflowersList.tsx'],
         preview: <Icon className="size-12" aria-hidden />,
     })),
+    {
+        name: 'GameBellIcon',
+        group: 'Advent calendar',
+        description: 'Reminders; a plain bell that works all year.',
+        sources: [
+            'packages/ui/src/GameIcons/GameBellIcon.tsx',
+            'packages/game/src/modals/advent/AdventCalendarFlow.tsx',
+        ],
+        preview: <GameBellIcon className="size-12" aria-hidden />,
+    },
     ...sunflowerVisualPackages.map((pkg) => ({
         name: `Sunflower package · ${pkg.name}`,
         group: 'Sunflower packages',

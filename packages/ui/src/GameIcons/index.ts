@@ -1,6 +1,8 @@
 export { default as loginGardenHeroArtwork } from './assets/login-garden-hero.webp';
+export { default as santaHatArtwork } from './assets/santa-hat.webp';
 export { GameBackpackIcon } from './GameBackpackIcon';
 export { GameBasketIcon } from './GameBasketIcon';
+export { GameBellIcon } from './GameBellIcon';
 export { GameBirthdayIcon } from './GameBirthdayIcon';
 export { GameBlocksIcon } from './GameBlocksIcon';
 export { GameBlossomIcon } from './GameBlossomIcon';
@@ -42,6 +44,7 @@ export { GameRaisedBedSimpleIcon } from './GameRaisedBedSimpleIcon';
 export { GameReceiptIcon } from './GameReceiptIcon';
 export { GameRefundIcon } from './GameRefundIcon';
 export { GameRulerIcon } from './GameRulerIcon';
+export { GameSantaHatIcon } from './GameSantaHatIcon';
 export { GameSearchIcon } from './GameSearchIcon';
 export { GameSeedlingIcon } from './GameSeedlingIcon';
 export { GameSeedPacketIcon } from './GameSeedPacketIcon';

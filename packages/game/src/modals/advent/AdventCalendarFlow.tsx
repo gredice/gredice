@@ -1,5 +1,6 @@
 'use client';
 
+import { GameBellIcon, GameGiftIcon } from '@gredice/ui/GameIcons';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useGameFlags } from '../../GameFlagsContext';
 import {
@@ -186,8 +187,14 @@ export function AdventCalendarFlow({
                         <div className="flex flex-wrap gap-2">
                             {redesign && (
                                 <GameCandyButton
-                                    tone="grass"
-                                    size="sm"
+                                    className="grow sm:grow-0"
+                                    tone="cream"
+                                    startDecorator={
+                                        <GameGiftIcon
+                                            aria-hidden
+                                            className="size-6 shrink-0"
+                                        />
+                                    }
                                     onClick={showGiftCollection}
                                 >
                                     Moji adventski pokloni
@@ -196,8 +203,19 @@ export function AdventCalendarFlow({
                             {reminderSettings && (
                                 <GameCandyButton
                                     ref={reminderTrigger}
-                                    tone="grass"
-                                    size="sm"
+                                    className={
+                                        redesign ? 'grow sm:grow-0' : undefined
+                                    }
+                                    tone={redesign ? 'cream' : 'grass'}
+                                    size={redesign ? 'md' : 'sm'}
+                                    startDecorator={
+                                        redesign ? (
+                                            <GameBellIcon
+                                                aria-hidden
+                                                className="size-6 shrink-0"
+                                            />
+                                        ) : undefined
+                                    }
                                     onClick={() =>
                                         setScreen({ kind: 'reminders' })
                                     }

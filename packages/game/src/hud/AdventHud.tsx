@@ -1,9 +1,9 @@
 'use client';
 
+import { GameSantaHatIcon } from '@gredice/ui/GameIcons';
 import { useSearchParam } from '@gredice/ui/hooks';
 import { useEffect, useState } from 'react';
 import { useAdventCalendar } from '../hooks/useAdventCalendar';
-import { SantaCapIcon } from '../icons/SantaCap';
 import { GameMedallionButton } from '../shared-ui/game-pieces/GamePieces';
 import { useAdventDateSimulation } from './AdventDateSimulationProvider';
 import { HudMessageBubble } from './components/HudMessageBubble';
@@ -100,7 +100,7 @@ export function AdventHud() {
                 )}
                 <GameMedallionButton
                     badge={hasDayToOpen ? true : undefined}
-                    icon={<SantaCapIcon draggable={false} />}
+                    icon={<GameSantaHatIcon />}
                     label={label}
                     medallionClassName="md:size-14"
                     onClick={() => setAdventParam('open')}

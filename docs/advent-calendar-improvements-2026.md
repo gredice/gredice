@@ -199,6 +199,17 @@ Aktualni [interaktivni V6](../output/design-mocks/advent-calendar-2026/index.htm
 
 [Uvećani detalj](../output/design-mocks/advent-calendar-2026/winter-v6-night-future-closeup.png), [usporedba V5 i V6 u danu i noći](../output/design-mocks/advent-calendar-2026/winter-v6-comparison.png) i [bilješke V6](../output/design-mocks/advent-calendar-2026/winter-v6-notes.md) služe pregledu ove dekorativne izmjene. V5 je sačuvan za usporedbu.
 
+### Zimski vrt — usklađenje s novim stilom igre (1. prosinca 2026.)
+
+Zimski vrt nastao je prije nego što je igra prešla na party-toy stil, pa je 1. prosinca 2026. preoblikovan prema [GAME_UI.md](../GAME_UI.md). Ovo zamjenjuje vizualne odluke iz ranijih pregleda; ponašanje, kronološki raspored i dostupni nazivi ostaju isti.
+
+1. Polja su uzdignute pločice igre s pravim poklon-kutijama iz vrta. Boje kutija više nisu ukras polja: pet kutija raspoređeno je nasumičnim, ali stalnim redoslijedom, uz blagi pomak nijanse, tako da susjedna polja nikad nemaju istu kutiju. Zlatna kutija čuva se za 24. dan i veća je od ostalih.
+2. Stanje polja vidi se po obliku: buduće je uzdignuto i ima nizak sloj snijega, današnje je u tonu suncokreta s prstenom i oznakom „Danas”, otvoreno je utisnuto i nosi kvačicu, a propušteno je ravan iscrtkani obris. Otvoreno polje ne otkriva poklon; poklon se i dalje vidi klikom na polje i u „Moji adventski pokloni”.
+3. Iznad polja stoji traka napretka s brojem otvorenih polja i poklonom na kraju. Poklon posivi i prekriži se kad završni poklon više nije dostižan.
+4. Poruka o završnom poklonu i poveznice na pravila i privatnost sele se iza gumba „?” („O kalendaru”) i više nisu dio kalendara.
+5. Scena koristi aktualne prikaze adventskog drvca i poklon-kutija, a poruku o stanju kalendara govori Suncokret u oblačiću. Suncokret nosi novu, generiranu božićnu kapu (`mascot-santa-3d.webp`); stara ravna kapa je povučena. Samo scena prati sat igre, a kartica i polja prate svijetlu i tamnu temu kao ostali dijelovi sučelja. Noću se na drvcu pale lampice: žaruljice svijetle i lagano pulsiraju, iza drvca je topao sjaj, a na snijegu ispod njega krug svjetla.
+6. Uklonjeni su serifni naslov, rukopisne brojke, poderane oznake, lučna polja i ručno crtani snježni rubovi iz V2–V6.
+
 ## GitHub izvedba i testiranje datuma
 
 [Epic #5222](https://github.com/gredice/gredice/issues/5222) prati deset prijedloga, [izvedbu redizajna #5233](https://github.com/gredice/gredice/issues/5233) i [feature flagove te simulaciju datuma #5234](https://github.com/gredice/gredice/issues/5234). [Plan implementacije](./advent-calendar-implementation-plan-2026.md) povezuje svaku stavku s podzadatkom i redoslijedom.

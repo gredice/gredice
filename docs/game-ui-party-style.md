@@ -121,6 +121,7 @@ Where each part of the in-game UI lives, for picking up the work. Check
 | Suncokret | `SuncokretChatTrigger.tsx`, `SuncokretChatHud.tsx`, `SuncokretChatPanel.tsx` |
 | Raised bed | `RaisedBedFieldHud.tsx`, `DetailedRaisedBedInspectionModal.tsx`, `RaisedBedNotificationBubbles.tsx` |
 | In-game dialogs | `packages/game/src/shared-ui/game-modal` |
+| Advent calendar | `packages/game/src/modals/advent` (`WinterAdvent*`, `AdventCalendarHelp.tsx`) |
 
 HUD files without a path are in `packages/game/src/hud`. Most have a story
 fixture under `apps/garden/tests` (for example `ItemsHudStory.tsx`,

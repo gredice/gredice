@@ -74,6 +74,70 @@
                 "removedArtifactRegionAlphaMax": 0
             },
             "processing": "Resize the complete final edited source to 768px without additional padding, retaining its composition and generated alpha. Encode WebP at quality 90 with alphaQuality 100. Artifact cleanup was done with the built-in image editing tool; no local erasing, recoloring, alpha thresholding or background extraction."
+        },
+        {
+            "file": "mascot-santa-3d.webp",
+            "use": "Advent calendar and winter holiday screens",
+            "prompt": "Use case: identity-preserve. Asset type: Gredice Advent calendar sunflower mascot. Edit the attached approved mascot. Add a Santa hat as the only visual change. Preserve this exact front-facing character: broad round warm medium-brown face with the original beveled rim, two large glossy ROUND black eyes each with one round white upper-left highlight, original tiny black U-shaped smile, two interleaved rings of thick sunny-yellow petals (eight broad front petals and eight smaller offset rear petals, except where physically obscured by the hat), short central green stem, and exactly two broad faceted green leaves in the original pose. Preserve the character proportions, palette, facial spacing, camera and toy-like broad faceted bevels. Model the hat as a classic saturated toy-red tapered Santa cap with a thick continuous faceted warm-white fur roll and one solid white faceted pompom. The crown bends over to the right, with the pompom hanging beside the upper petals. The hat is 45–55 percent of the full petal-to-petal head width. Seat its slightly tilted band snugly over the top petals with visible overlap and local contact shading; the band follows the head, and the face, both eyes, and the smile remain completely visible. Use broad matte polygon planes, warm upper-left lighting and richer right-facing shading matching the existing mascot. Fur is a solid toy volume with broad bevels and no fibers. Fit the complete character and hat on a centered square canvas with at least 7 percent clear margin on every edge. True transparent alpha, including gaps. Clean natural contour with no spill, halo, specks, backdrop, floor, outside cast shadow, checkerboard, extra accessories, other limbs, text, or snow. Give the red crown a compact softly angular fold, with the tip falling down at the right and its pompom silhouetted clearly against the upper-right petal. Match the size and silhouette of every unobscured petal and both leaves to the reference.",
+            "sourceFile": "exec-c0c0d4d4-314a-424f-aea6-0b02374877f8.png",
+            "edits": [
+                {
+                    "prompt": "Use case: identity-preserve. Asset type: transparent Gredice Advent calendar mascot. The FIRST attached image is the approved character and is the edit target. The SECOND attached image is only a reference for the red cap, angular fold, white faceted cuff and white pompom material and shape. Keep the approved character's front-facing head, original wide round warm brown face, eye spacing, two glossy round black eyes with one white highlight each, tiny U-shaped smile, eight thick sunny-yellow front petals plus eight smaller staggered rear petals, short stem, and exactly two broad faceted green leaves. Redo the same cap as a distinctly SMALL topper high on the top yellow petals. The widest part of the full hat, including its pompom, is about HALF the flower head's full petal-to-petal width; the white cuff alone is about two fifths as wide. The cap sits at the crown of the flower, its center slightly to the viewer's right. Its small thick white band wraps and overlaps the TOP yellow petals, visibly hugging the flower with a local contact shadow on the petals. Leave an uninterrupted strip of exposed YELLOW PETAL between the bottom of the band and the brown forehead. The original upper-left and upper-right broad petals should remain highly visible; only the upper ends of the top center petals may be occluded. The classic toy-red crown makes a compact angular fold to the right, one solid white faceted pompom beside the very top right petals with a distinct silhouette. Preserve the matching broad polygon planes, warm upper-left light and softly beveled geometry. No textures or fibers. Keep original character proportions and make the entire connected figure fit a square true transparent RGBA canvas with at least 8 percent fully clear margin at EVERY edge, including the complete top of the hat and the stem. Clean single connected silhouette with no detached marks, faint pixels in the transparent space, leftover background, contour spill, white or colored fringe, ground plane, checkerboard, or cast shadow outside the silhouette. No other objects, winter effects, text, or accessories.",
+                    "sourceFile": "exec-488a5334-c53e-44d6-9d85-785c9eba2cf0.png",
+                    "sourceSha256": "c555f78525b19dc2c8991e2044705d60ad5ee83bb6f7ceb4bd99d269bd96c602",
+                    "note": "Refit candidate 2 with the approved mascot as the edit target and the first candidate 2 render as the hat reference."
+                },
+                {
+                    "prompt": "Use case: precise-object-edit. First attached image is the target, a front-facing cheerful sunflower already wearing a small angular Santa cap. Second attached image is the approved Gredice mascot identity reference only. Keep the rendering, face, eye highlights, original tiny U-shaped smile, crown of thick yellow petals (including the large front petal centered just below the hat), exact short green stem and two leaves, and all their proportions from the first image with the face identity of the second. Make only two changes. First, enlarge the entire red-and-white Santa hat by approximately 15 percent relative to the flower, with the combined white brim, red fold and single pompom spanning about 48 percent of the full petal width. The cuff still sits high, slightly tilted, with contact against the top petals and an uninterrupted strip of exposed yellow petals above the face. Keep the same warm-white rounded faceted cuff and white polyhedral pompom on the right, and saturated toy red crown with chunky facets. Second, reframe the now complete figure to add clear canvas space: fit the entire whole connected silhouette in the middle 78–84 percent of a square transparent canvas, centered horizontally and vertically. Every pixel in the outer 8 percent of EACH edge is absolutely clear transparency. Ensure the gray-free contour is clean and isolated and all transparent space is uniformly alpha 0, including the gaps next to and between stem, leaves and petals. No scattered alpha specks around the contour, no white or colored fringes, no backdrop, checker, shadow, label or any added elements.",
+                    "sourceFile": "exec-b319f545-b130-462d-8950-30bedaa0cc2c.png",
+                    "sourceSha256": "74bfbac9dc9b418ddda4de976d3bfedc770a1cc027f7c1e03e25273099ffdf80",
+                    "note": "Selected final candidate 2. Saved as mascot-santa-2.png in the candidate archive.",
+                    "outputSha256": "577c0487bb308aaf643e3679b1d1607f079a26c5d7cdb5c7cadbea7f5b7df759",
+                    "validation": {
+                        "width": 768,
+                        "height": 768,
+                        "hasAlpha": true,
+                        "alphaMin": 0,
+                        "alphaMax": 255,
+                        "transparentBorderPixels": 54,
+                        "transparentPixelPercent": 71.47,
+                        "bytes": 46736
+                    },
+                    "processing": "Resize the complete final source to 660px and add 54px transparent padding on all sides for a 768px WebP with at least 7 percent clear margin. Preserve the generated alpha and internal margins. Encode at quality 90 with alpha quality 100. Hat fitting and silhouette cleanup used the built-in image tool."
+                },
+                {
+                    "prompt": "Use case: precise-object-edit. Make a tiny regional edit to an existing game artwork. The first input is the shipped Santa mascot WebP. The second input is the very same mascot's original 1254x1254 PNG before export padding. Return a 1254x1254 square PNG with the composition of input 2. Treat the whole image below y=520 as locked and trace it pixel-for-pixel from input 2: the forehead below the region of contact, the face, two original eyes and their highlights, original tiny smile, all yellow side and lower petals, the stem, the two green leaves and their exact surrounding alpha. The two eyes stay at y=640 and the base of the green stem stays at y=1148. Do not recenter, resize, redraw or move any of those features. Leave the sides of the head as they are at x=223 to x=1030. Edit only the current Santa hat and what it covers in the upper 40% of the image. Keep the red folded crown peak close to y=78 and the single white pompom to the right of the cuff. Broaden the red crown and warm-white cuff to fit down onto the head; the whole cap including the pompom is about 80% of the petal width, exactly x=348 to x=990 on the original artboard. The rolled white cuff alone spans about x=348 to x=868. The low point of its lower edge straight above the nose-less face, x=625, is y=449–456. It must physically touch the upper edge of the brown forehead at that point. Keep both eyes and smile fully visible and keep exposed yellow petals either side of the hat. Give the cuff a slight tilt and seat it with contact shading. Match original chunky matte toy surfaces with bevelled facets, saturated toy red, warm off-white, soft warm upper-left light and subdued shadows. Use clean transparent RGBA with crisp natural antialiasing and completely zero alpha in the space outside the silhouette. No color fringes, detached faint marks, dirty alpha, ground shadow, background, checkerboard, extra accessories or text. Use the smaller of the allowed hat widths while securing continuous direct cuff-to-brown contact in the center. Keep the yellow petal shape at top left as a clearly visible wedge wrapping the band. Match all below-cap pixels to input 2.",
+                    "references": [
+                        {
+                            "file": "packages/ui/src/SunflowerVisuals/assets/mascot-santa-3d.webp",
+                            "sha256": "577c0487bb308aaf643e3679b1d1607f079a26c5d7cdb5c7cadbea7f5b7df759",
+                            "use": "First exported version, attached as the edit target"
+                        },
+                        {
+                            "file": "exec-b319f545-b130-462d-8950-30bedaa0cc2c.png",
+                            "sha256": "74bfbac9dc9b418ddda4de976d3bfedc770a1cc027f7c1e03e25273099ffdf80",
+                            "use": "First version before export padding, attached for canvas registration"
+                        }
+                    ],
+                    "sourceFile": "exec-8604a93f-2921-48f8-86b2-6da8d9747144.png",
+                    "sourceSha256": "4be7ca45c6666975d721060bdb9d7be50d7c677379dfb931c08a1e2bdfebd44b",
+                    "outputSha256": "70b10497b7fb008e22260f51905bc2a75f87fd3f64903cb954e6671e5e39999f",
+                    "note": "Selected the refined candidate 3 from the larger-hat edit. Archived as mascot-santa-3.png. The warm-white cuff reaches the brown forehead while the eyes and smile stay clear. The image was resized and padded as a whole."
+                }
+            ],
+            "sourceSha256": "7983340804e58cdaec2a4d0698d8b5344dc36a5ef97961d86e6c48658a53140f",
+            "outputSha256": "70b10497b7fb008e22260f51905bc2a75f87fd3f64903cb954e6671e5e39999f",
+            "validation": {
+                "width": 768,
+                "height": 768,
+                "hasAlpha": true,
+                "alphaMin": 0,
+                "alphaMax": 255,
+                "transparentBorderPixels": 54,
+                "transparentPixelPercent": 70.7,
+                "bytes": 45892
+            },
+            "processing": "Resize the complete final source to 660px and add 54px transparent padding on all sides for a 768px WebP with at least 7 percent clear margin. Preserve the generated alpha and internal margins. Encode at quality 90 with alpha quality 100. Hat fitting and silhouette cleanup used the built-in image tool."
         }
     ],
     "referenceSha256": "6d18b9d9871e7c5a997f919aa2b9b28d21582d5664469d38eaa8f46b8a6d31d2"

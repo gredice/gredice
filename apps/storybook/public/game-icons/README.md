@@ -3,7 +3,6 @@
 Original Gredice CDN artwork, copied on 2026-09-09 to keep the in-game icon
 inventory independent of live services:
 
-- `advent-hat-512x493.png`: https://cdn.gredice.com/assets/advent-hat-512x493.png
 - `advent-gift-box-secret-766x714.png`: https://cdn.gredice.com/assets/advent-gift-box-secret-766x714.png
 
 HUD images and the recycle texture are imported directly from garden's existing

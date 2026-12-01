@@ -3,10 +3,9 @@
 import { Button } from '@gredice/ui/Button';
 import { Navigate } from '@gredice/ui/icons';
 import { Stack } from '@gredice/ui/Stack';
-import { sunflowerMascotArtwork } from '@gredice/ui/SunflowerVisuals';
+import { sunflowerSantaMascotArtwork } from '@gredice/ui/SunflowerVisuals';
 import { Typography } from '@gredice/ui/Typography';
 import Image from 'next/image';
-import { SantaCapIcon } from '../../icons/SantaCap';
 import { gameCandyClassName } from '../../shared-ui/game-pieces/GamePieces';
 import { AdventLegalLinks } from './AdventLegalLinks';
 import { adventTitleFont } from './fonts';
@@ -26,18 +25,14 @@ export function AdventWelcomeScreen({
 }: AdventWelcomeScreenProps) {
     return (
         <Stack spacing={4} className="items-center text-center p-4">
-            {/* Mascot with Santa cap */}
-            <div className="relative">
-                <SantaCapIcon className="absolute top-[-10px] left-1/2 translate-x-[-8px] size-16 z-10 rotate-12" />
-                <Image
-                    src={sunflowerMascotArtwork}
-                    alt="Suncokret"
-                    width={160}
-                    height={160}
-                    loading="eager"
-                    className="relative"
-                />
-            </div>
+            {/* Suncokret in his Santa hat */}
+            <Image
+                src={sunflowerSantaMascotArtwork}
+                alt="Suncokret"
+                width={176}
+                height={176}
+                loading="eager"
+            />
 
             {/* Title */}
             <Typography
