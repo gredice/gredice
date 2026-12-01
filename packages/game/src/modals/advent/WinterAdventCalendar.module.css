@@ -526,27 +526,33 @@
     --gift-hue: 25deg;
 }
 
-[data-advent-gift="red-white"] {
+.gift[data-advent-gift="red-white"],
+.sceneGift[data-advent-gift="red-white"] {
     background-image: url("./winter-advent-art/gift-red-white.webp");
 }
 
-[data-advent-gift="green-gold"] {
+.gift[data-advent-gift="green-gold"],
+.sceneGift[data-advent-gift="green-gold"] {
     background-image: url("./winter-advent-art/gift-green-gold.webp");
 }
 
-[data-advent-gift="blue-white"] {
+.gift[data-advent-gift="blue-white"],
+.sceneGift[data-advent-gift="blue-white"] {
     background-image: url("./winter-advent-art/gift-blue-white.webp");
 }
 
-[data-advent-gift="purple-silver"] {
+.gift[data-advent-gift="purple-silver"],
+.sceneGift[data-advent-gift="purple-silver"] {
     background-image: url("./winter-advent-art/gift-purple-silver.webp");
 }
 
-[data-advent-gift="white-green"] {
+.gift[data-advent-gift="white-green"],
+.sceneGift[data-advent-gift="white-green"] {
     background-image: url("./winter-advent-art/gift-white-green.webp");
 }
 
-[data-advent-gift="gold-red"] {
+.gift[data-advent-gift="gold-red"],
+.sceneGift[data-advent-gift="gold-red"] {
     background-image: url("./winter-advent-art/gift-gold-red.webp");
 }
 
