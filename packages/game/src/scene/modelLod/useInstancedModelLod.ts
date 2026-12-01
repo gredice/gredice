@@ -15,7 +15,11 @@ import {
     type ModelLodGeometries,
 } from '../modelLodGeometries';
 import { useSceneRenderRequest } from '../SceneTime';
-import { partitionModelLodChunks } from './instanceLodPartition';
+import {
+    type InstancedLodPresentation,
+    partitionModelLodChunks,
+    reconcileModelLodChunks,
+} from './instanceLodPartition';
 import {
     useModelDetailScale,
     useModelLodDebugMaterials,
@@ -103,16 +107,12 @@ export function useInstancedModelLod(
     const history = useMemo(
         (): {
             radius: number | undefined;
-            placements: WeakMap<
-                EntityBlockInstance['block'],
-                Map<string, ModelLodLevel>
-            >;
+            presentation?: InstancedLodPresentation;
             levels?: ModelLodGeometries;
         } => ({
             radius: canGenerateModelLod(source)
                 ? getModelLodRadius(source)
                 : undefined,
-            placements: new WeakMap(),
         }),
         [source],
     );
@@ -151,6 +151,7 @@ export function useInstancedModelLod(
 
     useLayoutEffect(() => {
         if (!subscribe || !radius || !material || Array.isArray(material)) {
+            history.presentation = undefined;
             setPresentation(undefined);
             return;
         }
@@ -169,27 +170,27 @@ export function useInstancedModelLod(
         let lastDetail = -1;
         let progress: { value: number } | undefined;
         let settle = false;
-        if (levels) {
-            const initial = partitionModelLodChunks(
-                chunks,
-                {
-                    get: (instance) =>
-                        history.placements
-                            .get(instance.block)
-                            ?.get(instance.id),
-                },
-                (_, from) => from,
+        const present = (
+            { partition, progress: fadeProgress }: InstancedLodPresentation,
+            geometries: ModelLodGeometries,
+        ) => {
+            const draws = createLodDraws(
+                partition,
+                geometries,
+                material,
+                originalChunks,
+                fadeProgress,
             );
-            current = initial.levels;
-            setPresentation({
-                original,
-                draws: createLodDraws(
-                    initial,
-                    levels,
-                    material,
-                    originalChunks,
-                ),
-            });
+            current = partition.levels;
+            progress = draws.fading.length ? fadeProgress : undefined;
+            history.presentation = { partition, progress };
+            setPresentation({ original, draws });
+        };
+        if (levels) {
+            present(
+                reconcileModelLodChunks(chunks, history.presentation),
+                levels,
+            );
         } else {
             setPresentation(undefined);
         }
@@ -297,26 +298,14 @@ export function useInstancedModelLod(
             }
             if (!settle && !needsChange()) return false;
             const partition = partitionModelLodChunks(chunks, current, select);
-            current = partition.levels;
             settle = false;
-            const fadeProgress = readReducedMotion() ? undefined : { value: 0 };
-            const draws = createLodDraws(
-                partition,
+            present(
+                {
+                    partition,
+                    progress: readReducedMotion() ? undefined : { value: 0 },
+                },
                 levels,
-                material,
-                originalChunks,
-                fadeProgress,
             );
-            if (draws.fading.length) progress = fadeProgress;
-            for (const [instance, level] of current) {
-                let placements = history.placements.get(instance.block);
-                if (!placements) {
-                    placements = new Map();
-                    history.placements.set(instance.block, placements);
-                }
-                placements.set(instance.id, level);
-            }
-            setPresentation({ original, draws });
             return true;
         });
         requestRender('instanced-model-lod', 1);

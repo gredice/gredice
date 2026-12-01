@@ -1025,6 +1025,10 @@ function EntityInstancesGeometryRenderer(
                     drawGeometry === stableGeometry
                         ? stockPacketSource.geometry
                         : drawGeometry;
+                // Whole chunks at any level still join material-compatible props.
+                // A chunk split by LOD must keep a native batch per geometry.
+                const preserveInstancing =
+                    stockPacketSource.stock && key !== chunk.key;
                 const stableLayoutSignature =
                     meshGeometryLayoutSignature(packetGeometry);
                 const placementSignature =
@@ -1049,6 +1053,7 @@ function EntityInstancesGeometryRenderer(
                     old.originalVisibilityMode === originalVisibilityMode &&
                     old.originalVisibilityGroup === originalPacketGroup &&
                     old.sourceBoundsCulling === stockPacketSource.stock &&
+                    old.preserveInstancing === preserveInstancing &&
                     old.placementSignature === placementSignature
                         ? old
                         : {
@@ -1072,6 +1077,7 @@ function EntityInstancesGeometryRenderer(
                               originalVisibilityMode,
                               originalVisibilityGroup: originalPacketGroup,
                               sourceBoundsCulling: stockPacketSource.stock,
+                              preserveInstancing,
                               placementSignature,
                               receiveShadow,
                               renderOrder,

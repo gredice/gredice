@@ -9,6 +9,37 @@ type TransitionGroup = {
     chunks: Chunk[];
 };
 
+export type InstancedLodPresentation = {
+    partition: ReturnType<typeof partitionModelLodChunks>;
+    progress?: { value: number };
+};
+
+/** Rebuild spatial draws after an immutable edit, keeping the mask for surviving placements. */
+export function reconcileModelLodChunks(
+    chunks: readonly Chunk[],
+    previous?: InstancedLodPresentation,
+): InstancedLodPresentation {
+    const groupsById = new Map<string, TransitionGroup>();
+    for (const group of previous?.partition.groups ?? []) {
+        for (const chunk of group.chunks) {
+            for (const instance of chunk.instances)
+                groupsById.set(instance.id, group);
+        }
+    }
+    const progress = previous?.progress;
+    const partition = partitionModelLodChunks(
+        chunks,
+        {
+            get: (instance) => {
+                const group = groupsById.get(instance.id);
+                return progress ? group?.from : group?.to;
+            },
+        },
+        (instance) => groupsById.get(instance.id)?.to ?? 0,
+    );
+    return { partition, progress: partition.changed ? progress : undefined };
+}
+
 /** A draw group shares a geometry pair and keeps the original spatial chunk boundaries. */
 export function partitionModelLodChunks(
     chunks: readonly Chunk[],

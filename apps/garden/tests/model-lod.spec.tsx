@@ -93,6 +93,7 @@ for (const instanced of [false, true]) {
             // mesh and the other its far mesh in the very same camera pass.
             await expect.poll(triangles).toBe((near + far) / 2);
             await expect(fixture).toHaveAttribute('data-fading-meshes', '0');
+            await expect(fixture).toHaveAttribute('data-packet-instances', '2');
             expect(await triangles()).toBe((near + far) / 2);
         }
         expect(errors).toEqual([]);
@@ -102,6 +103,27 @@ for (const instanced of [false, true]) {
         });
     });
 }
+
+test('whole instanced chunks with different geometry still share a material draw at the far level', async ({
+    mount,
+}) => {
+    const fixture = await mount(
+        <ModelLodFixture instanced includeRoaster tier="high" zoom={180} />,
+    );
+    const triangles = async () =>
+        Number(await fixture.getAttribute('data-triangles'));
+    // Both cart and roaster use the same material in this fixture.
+    await expect.poll(triangles).toBeGreaterThan(0);
+    await expect(fixture).toHaveAttribute('data-draw-calls', '1');
+    const near = await triangles();
+    await fixture.update(
+        <ModelLodFixture instanced includeRoaster tier="low" zoom={24} />,
+    );
+    await expect.poll(triangles).toBeLessThan(near / 2);
+    await expect(fixture).toHaveAttribute('data-fading-meshes', '0');
+    await expect(fixture).toHaveAttribute('data-draw-calls', '1');
+    expect(await triangles()).toBeGreaterThan(0);
+});
 
 // Read the visible wire colours from the framebuffer. Antialiased edges may
 // differ slightly from the legend, especially on the distant perspective cart.

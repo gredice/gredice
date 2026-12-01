@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Vector3 } from 'three';
 import type { EntityBlockInstance } from '../../entities/EntityInstancesBlock';
-import { partitionModelLodChunks } from './instanceLodPartition';
+import {
+    partitionModelLodChunks,
+    reconcileModelLodChunks,
+} from './instanceLodPartition';
 import type { ModelLodLevel } from './modelLod';
 
 function placement(id: string, x: number): EntityBlockInstance {
@@ -110,5 +113,70 @@ test('two copies sharing one old level can land at different target levels insid
     assert.deepEqual(groups, [
         { from: 1, to: 2, chunks: [{ key: '0:0', instances: [far] }] },
         { from: 1, to: 0, chunks: [{ key: '0:0', instances: [near] }] },
+    ]);
+});
+
+test('immutable placement edits preserve both directions and the shared progress of a running fade', () => {
+    const far = placement('far', 1);
+    const near = placement('near', 2);
+    const removed = placement('removed', 3);
+    const previous = new Map<EntityBlockInstance, ModelLodLevel>([[near, 2]]);
+    const partition = partitionModelLodChunks(
+        [{ key: '0:0', instances: [far, near, removed] }],
+        previous,
+        (instance) => (instance === near ? 0 : 2),
+    );
+    const progress = { value: 0.4 };
+    // Rebuilding the garden can recreate the block objects and their instance wrappers.
+    const revisedNear = placement('near', 2);
+    const revisedFar = placement('far', 1);
+    const added = placement('added', 4);
+    const edited = reconcileModelLodChunks(
+        [{ key: '0:0', instances: [added, revisedNear, revisedFar] }],
+        { partition, progress },
+    );
+    assert.equal(edited.progress, progress);
+    assert.deepEqual(
+        edited.partition.groups.map((g) => [
+            g.from,
+            g.to,
+            g.chunks[0].instances.map((instance) => instance.id),
+        ]),
+        [
+            [0, 0, ['added']],
+            [2, 0, ['near']],
+            [0, 2, ['far']],
+        ],
+    );
+    assert.deepEqual(
+        [...edited.partition.levels.keys()],
+        [added, revisedNear, revisedFar],
+    );
+
+    // The removed placement is new when added back. No surviving draw needs a
+    // transition once both fading placements leave the chunk.
+    progress.value = 0.65;
+    const readded = reconcileModelLodChunks(
+        [{ key: '0:0', instances: [added, removed] }],
+        edited,
+    );
+    assert.equal(readded.progress, undefined);
+    assert.deepEqual(readded.partition.groups, [
+        {
+            from: 0,
+            to: 0,
+            chunks: [{ key: '0:0', instances: [added, removed] }],
+        },
+    ]);
+
+    // An immediate reduced-motion switch leaves the previous pair in the
+    // partition but uses only its target geometry across subsequent edits.
+    const settled = reconcileModelLodChunks(
+        [{ key: '0:0', instances: [revisedFar] }],
+        { partition },
+    );
+    assert.equal(settled.progress, undefined);
+    assert.deepEqual(settled.partition.groups, [
+        { from: 2, to: 2, chunks: [{ key: '0:0', instances: [revisedFar] }] },
     ]);
 });

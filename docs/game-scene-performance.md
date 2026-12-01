@@ -166,6 +166,8 @@ To inspect a block, open `/debug/entities/DesertStoneSmall` in the garden
 dev server. Expand **Debug**, turn on **Model LOD** under **Scene**, and zoom.
 Green wireframes show full geometry (LOD 0), amber shows medium (LOD 1), and
 violet shows far (LOD 2). The wireframes add draw calls while the switch is on.
+A new single-block sandbox starts centered. If an older sandbox opens off
+center, **Reset** clears that sandbox's saved layout and loads the centered block.
 
 On 2026-12-01, a Node 26 geometry audit over the 174 shipped GLBs found a
 smaller far tier in 160 assets. Summed once across their authored scene meshes,

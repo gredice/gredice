@@ -51,7 +51,13 @@ const stacks = [
 // the carts horizontally so the near one's stall does not hide the far one.
 const depthStacks = [stack, { ...stacks[1], position: new Vector3(3, 0, 7) }];
 
-function InstancedCarts({ perspective }: { perspective: boolean }) {
+function InstancedCarts({
+    perspective,
+    includeRoaster,
+}: {
+    perspective: boolean;
+    includeRoaster: boolean;
+}) {
     const { nodes } = useGameGLTF('ChestnutRoastingCart');
     const cart = nodes.ChestnutRoastingCart_Cart;
     return (
@@ -65,6 +71,16 @@ function InstancedCarts({ perspective }: { perspective: boolean }) {
                     batchStaticMaterial
                     renderSnow={false}
                 />
+                {includeRoaster && (
+                    <EntityInstancesBlock
+                        name={block.name}
+                        stacks={perspective ? depthStacks : stacks}
+                        geometry={nodes.ChestnutRoastingCart_Roaster.geometry}
+                        material={cart.material}
+                        batchStaticMaterial
+                        renderSnow={false}
+                    />
+                )}
             </StaticRenderPacketBatchProvider>
         </SceneBlockDataBoundary>
     );
@@ -151,7 +167,11 @@ function ModelLodProbe({
                 )
                     fadingMeshes++;
                 if (!(object instanceof InstancedMesh)) return;
-                if (object.name.startsWith('StaticRenderPacket:'))
+                if (
+                    object.name.startsWith('StaticRenderPacket:') &&
+                    (object.name.endsWith(':singleton') ||
+                        object.name.endsWith(':native-instances'))
+                )
                     packetInstances += object.count;
                 if (object.name.endsWith(':lod-fade'))
                     fadingInstances += object.count;
@@ -165,6 +185,7 @@ function ModelLodProbe({
             Object.assign(output.current.dataset, {
                 stage: orthographic ? `${tier}-${zoom}` : 'perspective',
                 triangles,
+                drawCalls: gl.info.render.calls,
                 fadingMeshes,
                 peak,
                 minimum,
@@ -180,6 +201,7 @@ export function ModelLodFixture({
     tier,
     zoom,
     instanced = false,
+    includeRoaster = false,
     perspective = false,
     debugVisible,
     shrubWood = false,
@@ -187,6 +209,7 @@ export function ModelLodFixture({
     tier: GameQualityTier;
     zoom: number;
     instanced?: boolean;
+    includeRoaster?: boolean;
     perspective?: boolean;
     debugVisible?: boolean;
     shrubWood?: boolean;
@@ -233,7 +256,10 @@ export function ModelLodFixture({
                         )}
                         <Suspense fallback={null}>
                             {instanced ? (
-                                <InstancedCarts perspective={perspective} />
+                                <InstancedCarts
+                                    perspective={perspective}
+                                    includeRoaster={includeRoaster}
+                                />
                             ) : (
                                 <ModelLodGroup name="Garden models">
                                     {shrubWood ? (
