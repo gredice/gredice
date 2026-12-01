@@ -3,10 +3,15 @@ import { isLegacyBlockAlias } from '@gredice/js/blocks';
 import {
     createEntityAppearanceVariantForPlacement,
     isAppearanceVariantEntityName,
+    isAppearanceVariantRotationLocked,
     isValidEntityAppearanceVariant,
     requiresExplicitAppearanceVariantSelection,
 } from '@gredice/js/entityAppearanceVariants';
 import type { GardenBlockPlacementResult } from '@gredice/js/gardenBlocks';
+import {
+    raisedBedOrientationForRotation,
+    validateNewRotatedBlockPlacement,
+} from '@gredice/js/rotatedBlockPlacement';
 import {
     AccountDeletionInProgressError,
     AccountNotFoundError,
@@ -72,6 +77,7 @@ export type PurchaseGardenBlockDependencies<Transaction> = Readonly<{
         variant: number | null,
         transaction: Transaction,
         paidSunflowers: number,
+        rotation?: number,
     ) => Promise<string>;
     createGardenStack: (
         gardenId: number,
@@ -83,6 +89,9 @@ export type PurchaseGardenBlockDependencies<Transaction> = Readonly<{
             accountId: string;
             blockId: string;
             gardenId: number;
+            orientation?: Parameters<
+                typeof createRaisedBedInTransaction
+            >[0]['orientation'];
             status: 'new';
         }>,
         transaction: Transaction,
@@ -171,8 +180,18 @@ export type PurchaseGardenBlockCommand = Readonly<{
     gardenId: number;
     operationId: string;
     position?: Readonly<{ x: number; y: number }>;
+    rotation?: number;
     variant?: number;
 }>;
+
+type ValidatedPurchaseCommand = PurchaseGardenBlockCommand &
+    (
+        | { rotation?: undefined }
+        | {
+              rotation: number;
+              position: NonNullable<PurchaseGardenBlockCommand['position']>;
+          }
+    );
 
 type PurchaseGardenBlockFailureCode =
     | 'APPEARANCE_VARIANT_INVALID'
@@ -188,7 +207,8 @@ type PurchaseGardenBlockFailureCode =
     | 'INSUFFICIENT_SUNFLOWERS'
     | 'OPERATION_CONFLICT'
     | 'OPERATION_FAILED'
-    | 'OPERATION_RECEIPT_INVALID';
+    | 'OPERATION_RECEIPT_INVALID'
+    | 'ROTATED_BLOCK_PLACEMENT_REJECTED';
 
 type PurchaseGardenBlockStatus = 400 | 404 | 409 | 500 | 503;
 
@@ -235,7 +255,9 @@ function assertBoundedIdentifier(value: string, name: string, limit: number) {
     }
 }
 
-function assertCommand(command: PurchaseGardenBlockCommand) {
+function assertCommand(
+    command: PurchaseGardenBlockCommand,
+): asserts command is ValidatedPurchaseCommand {
     if (!command.accountId.trim()) {
         fail('GARDEN_NOT_FOUND', 404, 'Garden not found');
     }
@@ -261,6 +283,25 @@ function assertCommand(command: PurchaseGardenBlockCommand) {
             'BLOCK_PLACEMENT_INVALID',
             400,
             'Garden block position is invalid',
+        );
+    }
+    if (
+        command.rotation !== undefined &&
+        (!Number.isInteger(command.rotation) ||
+            command.rotation < -2_147_483_648 ||
+            command.rotation > 2_147_483_647)
+    ) {
+        fail(
+            'BLOCK_PLACEMENT_INVALID',
+            400,
+            'Garden block rotation is invalid',
+        );
+    }
+    if (command.rotation !== undefined && !command.position) {
+        fail(
+            'BLOCK_PLACEMENT_INVALID',
+            400,
+            'Garden block position is required with rotation',
         );
     }
     if (
@@ -372,7 +413,72 @@ function operationPayload(command: PurchaseGardenBlockCommand) {
         expectedExistingBlocks: command.expectedExistingBlocks ?? null,
         position: command.position ?? null,
         variant: command.variant ?? null,
-    } as const;
+        ...(command.rotation === undefined
+            ? {}
+            : { rotation: command.rotation }),
+    };
+}
+
+function resolvePurchasePlacement(
+    command: ValidatedPurchaseCommand,
+    snapshot: GardenBlockPurchaseSnapshot,
+    blockData: readonly BlockData[],
+    resolvePlacement: PurchaseGardenBlockDependencies<unknown>['resolveGardenBlockPlacement'],
+) {
+    const { blockName, position, rotation } = command;
+    if (
+        rotation !== undefined &&
+        rotation !== 0 &&
+        isAppearanceVariantRotationLocked(blockName)
+    ) {
+        fail(
+            'BLOCK_PLACEMENT_INVALID',
+            400,
+            'Životinju nije moguće rotirati pri postavljanju.',
+        );
+    }
+
+    if (rotation === undefined) {
+        const placement = resolvePlacement({
+            blockName,
+            stacks: snapshot.stacks.map((stack) => ({
+                ...stack,
+                blocks: [...stack.blocks],
+            })),
+            blockNameById: new Map(
+                snapshot.blocks.map((block) => [block.id, block.name]),
+            ),
+            blockRotationById: new Map(
+                snapshot.blocks.map((block) => [block.id, block.rotation]),
+            ),
+            blockDataByName: new Map(
+                blockData.map((block) => [block.information.name, block]),
+            ),
+            requestedPosition: position,
+        });
+        if (!placement.valid) {
+            fail('BLOCK_PLACEMENT_INVALID', 400, placement.error);
+        }
+        return placement.placement;
+    }
+
+    const validation = validateNewRotatedBlockPlacement({
+        blockData,
+        blockName,
+        position,
+        rotation,
+        snapshot,
+    });
+    if (!validation.valid) {
+        fail(
+            validation.status === 503
+                ? 'BLOCK_DIRECTORY_UNAVAILABLE'
+                : 'ROTATED_BLOCK_PLACEMENT_REJECTED',
+            validation.status,
+            validation.error,
+        );
+    }
+    return validation.placement;
 }
 
 function decodeStoredResponse(
@@ -589,64 +695,17 @@ export function createPurchaseGardenBlockService<Transaction>(
                                                         );
                                                     }
                                                 }
-                                                const blockNameById = new Map(
-                                                    snapshot.blocks.map(
-                                                        (block) => [
-                                                            block.id,
-                                                            block.name,
-                                                        ],
-                                                    ),
-                                                );
-                                                const blockRotationById =
-                                                    new Map(
-                                                        snapshot.blocks.map(
-                                                            (block) => [
-                                                                block.id,
-                                                                block.rotation,
-                                                            ],
-                                                        ),
-                                                    );
-                                                const blockDataByName = new Map(
-                                                    blockData.map((block) => [
-                                                        block.information.name,
-                                                        block,
-                                                    ]),
-                                                );
                                                 const placement =
-                                                    dependencies.resolveGardenBlockPlacement(
-                                                        {
-                                                            blockName:
-                                                                command.blockName,
-                                                            stacks: snapshot.stacks.map(
-                                                                (stack) => ({
-                                                                    blocks: [
-                                                                        ...stack.blocks,
-                                                                    ],
-                                                                    positionX:
-                                                                        stack.positionX,
-                                                                    positionY:
-                                                                        stack.positionY,
-                                                                }),
-                                                            ),
-                                                            blockNameById,
-                                                            blockDataByName,
-                                                            blockRotationById,
-                                                            requestedPosition:
-                                                                command.position,
-                                                        },
+                                                    resolvePurchasePlacement(
+                                                        command,
+                                                        snapshot,
+                                                        blockData,
+                                                        dependencies.resolveGardenBlockPlacement,
                                                     );
-                                                if (!placement.valid) {
-                                                    fail(
-                                                        'BLOCK_PLACEMENT_INVALID',
-                                                        400,
-                                                        placement.error,
-                                                    );
-                                                }
                                                 if (
                                                     !expectedStackMatches(
                                                         command.expectedExistingBlocks,
-                                                        placement.placement
-                                                            .existingBlocks,
+                                                        placement.existingBlocks,
                                                     )
                                                 ) {
                                                     fail(
@@ -667,22 +726,16 @@ export function createPurchaseGardenBlockService<Transaction>(
                                                     snapshot.stacks.find(
                                                         (stack) =>
                                                             stack.positionX ===
-                                                                placement
-                                                                    .placement
-                                                                    .x &&
+                                                                placement.x &&
                                                             stack.positionY ===
-                                                                placement
-                                                                    .placement
-                                                                    .y,
+                                                                placement.y,
                                                     );
                                                 if (!targetStack) {
                                                     await dependencies.createGardenStack(
                                                         command.gardenId,
                                                         {
-                                                            x: placement
-                                                                .placement.x,
-                                                            y: placement
-                                                                .placement.y,
+                                                            x: placement.x,
+                                                            y: placement.y,
                                                         },
                                                         operationTransaction,
                                                     );
@@ -698,20 +751,17 @@ export function createPurchaseGardenBlockService<Transaction>(
                                                         variant,
                                                         operationTransaction,
                                                         paidSunflowers,
+                                                        command.rotation,
                                                     );
                                                 await dependencies.updateGardenStack(
                                                     command.gardenId,
                                                     {
                                                         blocks: [
-                                                            ...placement
-                                                                .placement
-                                                                .existingBlocks,
+                                                            ...placement.existingBlocks,
                                                             createdBlockId,
                                                         ],
-                                                        x: placement.placement
-                                                            .x,
-                                                        y: placement.placement
-                                                            .y,
+                                                        x: placement.x,
+                                                        y: placement.y,
                                                     },
                                                     operationTransaction,
                                                 );
@@ -727,6 +777,15 @@ export function createPurchaseGardenBlockService<Transaction>(
                                                                 createdBlockId,
                                                             gardenId:
                                                                 command.gardenId,
+                                                            ...(command.rotation ===
+                                                            undefined
+                                                                ? {}
+                                                                : {
+                                                                      orientation:
+                                                                          raisedBedOrientationForRotation(
+                                                                              command.rotation,
+                                                                          ),
+                                                                  }),
                                                             status: 'new',
                                                         },
                                                         operationTransaction,
@@ -747,10 +806,8 @@ export function createPurchaseGardenBlockService<Transaction>(
                                                     response: {
                                                         id: createdBlockId,
                                                         position: {
-                                                            x: placement
-                                                                .placement.x,
-                                                            y: placement
-                                                                .placement.y,
+                                                            x: placement.x,
+                                                            y: placement.y,
                                                         },
                                                         variant,
                                                     },
@@ -824,9 +881,11 @@ const defaultDependencies: PurchaseGardenBlockDependencies<GardenPlacementTransa
             variant,
             transaction,
             paidSunflowers,
+            rotation,
         ) =>
             createGardenBlock(gardenId, blockName, variant, transaction, {
                 paidSunflowers,
+                rotation,
             }),
         createGardenStack,
         createRaisedBedInTransaction: (input, transaction) =>

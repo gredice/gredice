@@ -109,12 +109,14 @@ export function getExpandPointerCell({
     clientY,
     planeHeight,
     rect,
+    pickSurfaceCell,
 }: {
     camera: Camera;
     clientX: number;
     clientY: number;
     planeHeight: number;
     rect: ExpandPointerRect;
+    pickSurfaceCell?: (ray: Ray) => ExpandCell | null;
 }): ExpandCell | null {
     if (
         rect.width <= 0 ||
@@ -131,7 +133,10 @@ export function getExpandPointerCell({
     );
     camera.updateMatrixWorld();
     scratchRaycaster.setFromCamera(scratchNdc, camera);
-    return getExpandCellOnPlane(scratchRaycaster.ray, planeHeight);
+    return (
+        pickSurfaceCell?.(scratchRaycaster.ray) ??
+        getExpandCellOnPlane(scratchRaycaster.ray, planeHeight)
+    );
 }
 
 /**

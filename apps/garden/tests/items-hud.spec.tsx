@@ -1530,7 +1530,9 @@ test('a stone socket click opens details after drag click suppression expires', 
 test.describe('phone item socket', () => {
     test.use({ hasTouch: true, viewport: MOBILE_VIEWPORT });
 
-    test('a plain touch tap opens stone details once', async ({
+    // Tap-then-confirm placement (#5928): a tap shows the item in the
+    // garden for "Postavi" instead of opening its details.
+    test('a plain touch tap shows the stone in the garden instead of its details', async ({
         mount,
         page,
     }) => {
@@ -1540,30 +1542,24 @@ test.describe('phone item socket', () => {
         await page.getByRole('button', { name: 'Kamen', exact: true }).tap();
         const stone = page.locator('[data-items-hud-entity="Block_Stone"]');
         await expect(stone).toHaveAttribute('aria-expanded', 'false');
-        await stone.evaluate((element) => {
-            const clicks: boolean[] = [];
-            element.addEventListener('click', (event) => {
-                clicks.push(event.isTrusted);
-                element.setAttribute(
-                    'data-test-clicks',
-                    JSON.stringify(clicks),
-                );
-            });
-        });
 
         await stone.tap();
-        await expect(stone).toHaveAttribute('aria-expanded', 'true');
-        await expect(stone).toHaveAttribute('data-test-clicks', '[true]');
+        await expect(page.locator('[data-pending-placement-hint]')).toHaveText(
+            'Povuci Kamen ili dodirni mjesto',
+        );
+        await expect(
+            page.locator('[data-items-picker-layout="sheet"]'),
+        ).toBeHidden();
         await expect(page.getByTestId('hud-placement-drag-state')).toHaveText(
             'idle',
         );
     });
 
-    test('dragging a stone requests a drop and the next tap opens its details', async ({
+    test('dragging a stone requests a drop and the next tap still registers', async ({
         mount,
         page,
     }) => {
-        await mount(<ItemsHudDragStateStory />);
+        await mount(<ItemsHudDragStateStory finishDrop />);
 
         await page.getByRole('button', { name: 'Blokovi', exact: true }).tap();
         await page.getByRole('button', { name: 'Kamen', exact: true }).tap();
@@ -1604,8 +1600,19 @@ test.describe('phone item socket', () => {
         await expect(stone).toBeVisible();
         await expect(stone).toHaveAttribute('aria-expanded', 'false');
 
+        // The scene normally consumes the drop in its next effect. This
+        // HUD-only fixture leaves it pending until the test finishes it.
+        await page
+            .getByTestId('finish-hud-placement-drop')
+            .dispatchEvent('click');
+        await expect(dragState).toHaveText('idle');
+
+        // A fling must not swallow it: the tap starts tap placement.
         await stone.tap();
-        await expect(stone).toHaveAttribute('aria-expanded', 'true');
+        await expect(page.locator('[data-pending-placement-hint]')).toHaveText(
+            'Povuci Kamen ili dodirni mjesto',
+        );
+        await expect(stone).toHaveAttribute('aria-expanded', 'false');
     });
 });
 

@@ -408,6 +408,25 @@ function makeHarness(options: HarnessOptions = {}) {
 }
 
 describe('purchaseGardenBlock', () => {
+    it('rejects rotation without a position before preparing dependencies or acquiring locks', async () => {
+        const harness = makeHarness();
+        const before = harness.state();
+
+        assert.deepEqual(
+            await harness.service(
+                harness.command({ position: undefined, rotation: 1 }),
+            ),
+            {
+                ok: false,
+                status: 400,
+                code: 'BLOCK_PLACEMENT_INVALID',
+                error: 'Garden block position is required with rotation',
+            },
+        );
+        assert.deepEqual(harness.calls, []);
+        assert.deepEqual(harness.state(), before);
+    });
+
     it('purchases the decorative seed rack through ordinary block placement without a crop or resource reward', async () => {
         const harness = makeHarness({
             blockName: seedDryingRack.name,

@@ -3,6 +3,7 @@ import {
     isAppearanceVariantRotationLocked,
     isEntityAppearanceVariantUpdateAllowed,
 } from '@gredice/js/entityAppearanceVariants';
+import { raisedBedOrientationForRotation } from '@gredice/js/rotatedBlockPlacement';
 import {
     isValidWoodenSignMessage,
     normalizeWoodenSignMessage,
@@ -375,13 +376,6 @@ function findDirectoryBlock(
         );
     }
     return directoryBlock;
-}
-
-function raisedBedOrientationForRotation(rotation: number | null) {
-    const normalizedRotation = ((Math.round(rotation ?? 0) % 2) + 2) % 2;
-    return normalizedRotation === 1
-        ? ('vertical' as const)
-        : ('horizontal' as const);
 }
 
 function failureFrom(error: unknown): GardenBlockMutationFailure | null {

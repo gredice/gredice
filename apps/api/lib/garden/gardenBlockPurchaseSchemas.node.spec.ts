@@ -52,4 +52,42 @@ describe('garden block purchase route schemas', () => {
             },
         );
     });
+
+    it('accepts signed integer quarter turns and rejects invalid rotations', () => {
+        for (const rotation of [-1, 0, 2, 2_147_483_647]) {
+            assert.equal(
+                gardenBlockPurchaseBodySchema.parse({
+                    blockName: 'LemonadeStand',
+                    position: { x: 0, y: 0 },
+                    rotation,
+                }).rotation,
+                rotation,
+            );
+        }
+        for (const rotation of [
+            -2_147_483_649,
+            2_147_483_648,
+            0.5,
+            '1',
+            null,
+        ]) {
+            assert.equal(
+                gardenBlockPurchaseBodySchema.safeParse({
+                    blockName: 'LemonadeStand',
+                    position: { x: 0, y: 0 },
+                    rotation,
+                }).success,
+                false,
+            );
+        }
+    });
+
+    it('requires a position even when the supplied rotation is zero', () => {
+        const result = gardenBlockPurchaseBodySchema.safeParse({
+            blockName: 'LemonadeStand',
+            rotation: 0,
+        });
+        assert.equal(result.success, false);
+        assert.deepEqual(result.error?.issues[0]?.path, ['position']);
+    });
 });

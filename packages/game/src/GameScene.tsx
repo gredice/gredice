@@ -10,12 +10,13 @@ import {
     useRef,
     useState,
 } from 'react';
-import { Vector3 } from 'three';
+import { type Group, Vector3 } from 'three';
 import { BlockOptionsScene } from './blockOptions/BlockOptionsScene';
 import { BlockInteractionLayer } from './controls/BlockInteractionLayer';
 import { BlockInteractionRegistryProvider } from './controls/BlockInteractionRegistry';
 import { GameCameraRig } from './controls/GameCameraRig';
 import { HudPlacementDragPreview } from './controls/HudPlacementDragPreview';
+import { PendingHudPlacementPreview } from './controls/PendingHudPlacementPreview';
 import { CosmeticLeafRaking } from './cosmeticLeafRaking/CosmeticLeafRaking';
 import { DetailedInspectionFarmer } from './entities/avatar/DetailedInspectionFarmer';
 import { findDetailedInspectionFarmerTransform } from './entities/avatar/detailedInspectionFarmerPosition';
@@ -85,6 +86,7 @@ import { useSyncGardenBackgroundPalette } from './hooks/useSyncGardenBackgroundP
 import { useWeatherNow } from './hooks/useWeatherNow';
 import { DebugHud } from './hud/DebugHud';
 import { DetailedRaisedBedInspectionModal } from './hud/DetailedRaisedBedInspectionModal';
+import { usePendingHudPlacementActive } from './hud/pendingHudPlacement';
 import { RaisedBedNotificationBubbles } from './hud/RaisedBedNotificationBubbles';
 import { GardenLoadingIndicator } from './indicators/GardenLoadingIndicator';
 import { PlacementGrid } from './indicators/PlacementGrid';
@@ -225,15 +227,18 @@ function useAutoQualityProfileMetrics(enabled: boolean) {
 
 function useAdaptiveHighInteractionActivity(enabled: boolean) {
     const gameStateStore = useGameStateStore();
-    const placementActive = useGameState(
-        (state) =>
-            enabled &&
-            (state.isDragging ||
-                state.pickupBlock !== null ||
-                state.activeDragPreview !== null ||
-                state.hudPlacementDrag !== null ||
-                Object.keys(state.blockPlacementDropAnimations).length > 0),
-    );
+    const pendingPlacementActive = usePendingHudPlacementActive();
+    const placementActive =
+        useGameState(
+            (state) =>
+                enabled &&
+                (state.isDragging ||
+                    state.pickupBlock !== null ||
+                    state.activeDragPreview !== null ||
+                    state.hudPlacementDrag !== null ||
+                    Object.keys(state.blockPlacementDropAnimations).length > 0),
+        ) ||
+        (enabled && pendingPlacementActive);
     const [cameraActive, setCameraActive] = useState(false);
     const cameraActiveRef = useRef(false);
     const cameraActivityTimeoutRef = useRef<number | null>(null);
@@ -468,6 +473,7 @@ export function GameScene({
             ? openedDetailedInspection
             : null;
     const gardenInitialViewKey = garden?.id ?? 'default';
+    const blockSurfaces = useRef<Group>(null);
     const gardenInitialHomeCameraRef = useRef<{
         key: string | number;
         homeCamera: CurrentGarden['homeCamera'];
@@ -644,6 +650,11 @@ export function GameScene({
                             <CosmeticLeafRaking noSound={noSound} />
                             <PackLayoutPreviewScene />
                             {!hideHud ? <HudPlacementDragPreview /> : null}
+                            {!hideHud ? (
+                                <PendingHudPlacementPreview
+                                    blockSurfaces={blockSurfaces}
+                                />
+                            ) : null}
                             {!hideHud ? <BlockOptionsScene /> : null}
                             <Environment
                                 noBackground={noBackground}
@@ -664,35 +675,38 @@ export function GameScene({
                                 stacks={retainedScene.stacks}
                             />
                             <group name="GameScene:Entities">
-                                <RetainedEntityChunks
-                                    scene={retainedScene}
-                                    farmId={garden?.farmId}
-                                    noControl={
-                                        noControls || packLayoutPreviewActive
-                                    }
-                                    weather={weather}
-                                    weatherDisabled={weatherDisabled}
-                                />
-                                {shouldRenderRaisedBedMulchOverlays && (
-                                    <EntityBlockPresenceGate
-                                        names={['Raised_Bed']}
+                                <group ref={blockSurfaces}>
+                                    <RetainedEntityChunks
+                                        scene={retainedScene}
+                                        farmId={garden?.farmId}
+                                        noControl={
+                                            noControls ||
+                                            packLayoutPreviewActive
+                                        }
+                                        weather={weather}
+                                        weatherDisabled={weatherDisabled}
+                                    />
+                                    {shouldRenderRaisedBedMulchOverlays && (
+                                        <EntityBlockPresenceGate
+                                            names={['Raised_Bed']}
+                                            stacks={retainedScene.stacks}
+                                        >
+                                            <RaisedBedMulchOverlays
+                                                quality={qualityProfile}
+                                            />
+                                        </EntityBlockPresenceGate>
+                                    )}
+                                    <EntityInstances
+                                        farmId={garden?.farmId}
+                                        quality={qualityProfile}
+                                        renderGroundDecorations={
+                                            renderDetails && zoom !== 'far'
+                                        }
                                         stacks={retainedScene.stacks}
-                                    >
-                                        <RaisedBedMulchOverlays
-                                            quality={qualityProfile}
-                                        />
-                                    </EntityBlockPresenceGate>
-                                )}
-                                <EntityInstances
-                                    farmId={garden?.farmId}
-                                    quality={qualityProfile}
-                                    renderGroundDecorations={
-                                        renderDetails && zoom !== 'far'
-                                    }
-                                    stacks={retainedScene.stacks}
-                                    renderDetails={renderDetails}
-                                    weather={weather}
-                                />
+                                        renderDetails={renderDetails}
+                                        weather={weather}
+                                    />
+                                </group>
                                 <Suspense fallback={null}>
                                     <Hedgehogs
                                         enabled={

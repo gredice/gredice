@@ -3,6 +3,7 @@ import {
     type GardenBlockStack,
     resolveGardenBlockPlacement,
 } from '@gredice/js/gardenBlocks';
+import { validateNewRotatedBlockPlacement } from '@gredice/js/rotatedBlockPlacement';
 import { createGardenPosition, type GardenStack } from '../types/Stack';
 
 export type PlacementBlockData = GardenBlockDataLike & {
@@ -80,6 +81,25 @@ export function createPlacementStacks(
     }));
 }
 
+export function resolveRotatedBlockPlacement(
+    garden: GardenWithStacks,
+    blockData: PlacementBlockData[],
+    blockName: string,
+    position: BlockPlacementPosition,
+    rotation: number,
+) {
+    return validateNewRotatedBlockPlacement({
+        blockData,
+        blockName,
+        position,
+        rotation,
+        snapshot: {
+            blocks: garden.stacks.flatMap((stack) => stack.blocks),
+            stacks: createPlacementStacks(garden.stacks),
+        },
+    });
+}
+
 export function resolveBlockPlacement<TGarden extends GardenWithStacks>(
     garden: TGarden,
     blockData: PlacementBlockData[] | null | undefined,
@@ -114,13 +134,23 @@ export function createOptimisticBlockPlacement<
     options: {
         preferredPosition?: BlockPlacementPosition | null;
         requestedPosition?: BlockPlacementPosition | null;
+        rotation?: number;
         variant?: number;
     } = {},
 ) {
-    const placement = resolveBlockPlacement(garden, blockData, blockName, {
-        preferredPosition: options.preferredPosition,
-        requestedPosition: options.requestedPosition,
-    });
+    const placement =
+        options.rotation !== undefined && options.requestedPosition && blockData
+            ? resolveRotatedBlockPlacement(
+                  garden,
+                  blockData,
+                  blockName,
+                  options.requestedPosition,
+                  options.rotation,
+              )
+            : resolveBlockPlacement(garden, blockData, blockName, {
+                  preferredPosition: options.preferredPosition,
+                  requestedPosition: options.requestedPosition,
+              });
     if (!placement?.valid) {
         return null;
     }
@@ -130,7 +160,7 @@ export function createOptimisticBlockPlacement<
     const optimisticBlock = {
         id: blockId,
         name: blockName,
-        rotation: 0,
+        rotation: options.rotation ?? 0,
         ...(options.variant === undefined ? {} : { variant: options.variant }),
     };
     const stacks = garden.stacks.map((stack) => {

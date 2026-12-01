@@ -1,4 +1,15 @@
-import { Box3, type Object3D, type Ray, Vector3 } from 'three';
+import {
+    Box3,
+    InstancedMesh,
+    type Intersection,
+    Matrix3,
+    Matrix4,
+    Mesh,
+    type Object3D,
+    type Ray,
+    Raycaster,
+    Vector3,
+} from 'three';
 import { isTerrainCornerStairBlockName } from '../entities/terrainStairs';
 import type { Block } from '../types/Block';
 import type { Stack } from '../types/Stack';
@@ -40,6 +51,16 @@ const hitboxMax = new Vector3();
 const hitboxIntersection = new Vector3();
 const hitboxBounds = new Box3();
 const closerIntersectionEpsilon = 0.0001;
+const surfaceCellInset = 0.0001;
+/**
+ * Faces whose world normal points at most this far up are walls (block
+ * sides, stair risers). Flatter faces are tops and ramps.
+ */
+const sideFaceMaxNormalY = 0.5;
+const surfaceHitMatrix = new Matrix4();
+const surfaceHitInstanceMatrix = new Matrix4();
+const surfaceHitNormalMatrix = new Matrix3();
+const surfaceHitNormal = new Vector3();
 
 export const blockInteractionPassthroughUserDataKey =
     'blockInteractionPassthrough';
@@ -173,6 +194,72 @@ export function resolveBlockInteractionLayerTarget(
               target: resolvedTarget,
           }
         : null;
+}
+
+/** Pick from the same geometry the player sees, including shaped terrain. */
+export function resolveVisibleBlockSurfaceCell(root: Object3D, ray: Ray) {
+    const raycaster = new Raycaster();
+    raycaster.ray.copy(ray);
+    const hits: Intersection[] = [];
+    let nearest: Intersection | undefined;
+
+    root.traverseVisible((object) => {
+        if (
+            !(object instanceof Mesh) ||
+            !raycaster.layers.test(object.layers) ||
+            isBlockInteractionPassthrough(object)
+        ) {
+            return;
+        }
+        object.raycast(raycaster, hits);
+        for (const hit of hits) {
+            const material = Array.isArray(object.material)
+                ? object.material[hit.face?.materialIndex ?? 0]
+                : object.material;
+            if (
+                material?.visible &&
+                material.opacity > 0 &&
+                material.colorWrite &&
+                (!nearest || hit.distance < nearest.distance)
+            ) {
+                nearest = hit;
+            }
+        }
+        hits.length = 0;
+    });
+
+    if (!nearest) {
+        return null;
+    }
+    const point = nearest.point.clone();
+    const normal = getWorldSurfaceNormal(nearest);
+    // A wall hit sits on the boundary between its own cell and the next
+    // one, so step into the struck block. Tops and ramps keep their exact
+    // point: stepping along an oblique ray could cross into the next cell.
+    if (normal && Math.abs(normal.y) <= sideFaceMaxNormalY) {
+        normal.y = 0;
+        if (normal.lengthSq() > 0) {
+            point.addScaledVector(normal.normalize(), -surfaceCellInset);
+        }
+    }
+    return { x: Math.round(point.x) + 0, z: Math.round(point.z) + 0 };
+}
+
+/** The struck face's normal in world space, facing the ray. */
+function getWorldSurfaceNormal(hit: Intersection) {
+    const localNormal = hit.normal ?? hit.face?.normal;
+    if (!localNormal) {
+        return null;
+    }
+    surfaceHitMatrix.copy(hit.object.matrixWorld);
+    if (hit.object instanceof InstancedMesh && hit.instanceId !== undefined) {
+        hit.object.getMatrixAt(hit.instanceId, surfaceHitInstanceMatrix);
+        surfaceHitMatrix.multiply(surfaceHitInstanceMatrix);
+    }
+    surfaceHitNormalMatrix.getNormalMatrix(surfaceHitMatrix);
+    return surfaceHitNormal
+        .copy(localNormal)
+        .applyNormalMatrix(surfaceHitNormalMatrix);
 }
 
 export function hasCloserNonLayerIntersection({

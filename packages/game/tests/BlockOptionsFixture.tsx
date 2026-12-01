@@ -1,14 +1,15 @@
 import type { BlockData } from '@gredice/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
-import { type CSSProperties, type ReactNode, useMemo } from 'react';
-import { Vector3 } from 'three';
+import { type CSSProperties, type ReactNode, useMemo, useRef } from 'react';
+import { type Group, Vector3 } from 'three';
 import { BlockOptionsHud } from '../src/blockOptions/BlockOptionsHud';
 import { BlockOptionsScene } from '../src/blockOptions/BlockOptionsScene';
 import { BlockInteractionLayer } from '../src/controls/BlockInteractionLayer';
 import { BlockInteractionRegistryProvider } from '../src/controls/BlockInteractionRegistry';
 import { GameCameraRig } from '../src/controls/GameCameraRig';
 import { HudPlacementDragPreview } from '../src/controls/HudPlacementDragPreview';
+import { PendingHudPlacementPreview } from '../src/controls/PendingHudPlacementPreview';
 import { EntityInstances } from '../src/entities/EntityInstances';
 import { Sheep } from '../src/entities/farmAnimals/FarmAnimals';
 import { RetainedEntityChunks } from '../src/entities/RetainedEntityChunks';
@@ -38,6 +39,7 @@ import {
     useShoppingCart,
     useShoppingCartQueryKey,
 } from '../src/hooks/useShoppingCart';
+import { ItemsHud } from '../src/hud/ItemsHud';
 import { PlacementGrid } from '../src/indicators/PlacementGrid';
 import { localSandboxGardenId } from '../src/localSandboxGarden';
 import { ParticleSystemProvider } from '../src/particles/ParticleSystem';
@@ -116,6 +118,11 @@ export type BlockOptionsFixtureProps = {
      * garden: block controls work but no pop-up can be shown.
      */
     blockOptionsUi?: boolean;
+    /**
+     * Mount the real item tray (`ItemsHud`) in place of its stand-in
+     * (default false), e.g. for tap-then-confirm placement on phones.
+     */
+    itemsHud?: boolean;
 };
 
 /**
@@ -142,6 +149,7 @@ export function BlockOptionsFixture({
     sheep = false,
     profileStats = false,
     blockOptionsUi = true,
+    itemsHud = false,
 }: BlockOptionsFixtureProps) {
     const garden = useMemo(
         () =>
@@ -290,6 +298,7 @@ export function BlockOptionsFixture({
                         {hud ? (
                             <BlockOptionsFixtureHudRegions
                                 economy={!sandbox && !localSandbox}
+                                itemsHud={itemsHud}
                             />
                         ) : null}
                         {blockOptionsUi ? <BlockOptionsHud /> : null}
@@ -314,8 +323,8 @@ function BlockOptionsFixtureScene({
     viewport: BlockOptionsFixtureViewport;
 }) {
     // GameScene runs these hooks; the fixture mounts the same scene parts
-    // in the same order (grid, drag preview, block options, entities,
-    // instances, interaction layer, camera rig).
+    // in the same order (grid, drag preview, pending placement preview,
+    // block options, entities, instances, interaction layer, camera rig).
     useFocusPlacedBlock();
     const { data: blockData } = useBlockData();
     const { data: gardenData } = useCurrentGarden();
@@ -326,6 +335,7 @@ function BlockOptionsFixtureScene({
         [],
     );
     const zoom = cameraZoomByViewport[viewport];
+    const blockSurfaces = useRef<Group>(null);
 
     return (
         <SceneBlockDataProvider data={blockData}>
@@ -342,29 +352,34 @@ function BlockOptionsFixtureScene({
                     <BlockInteractionRegistryProvider>
                         <PlacementGrid />
                         <HudPlacementDragPreview />
+                        <PendingHudPlacementPreview
+                            blockSurfaces={blockSurfaces}
+                        />
                         {blockOptionsUi ? <BlockOptionsScene /> : null}
-                        <group name={entitiesRootName}>
-                            <RetainedEntityChunks
-                                scene={retainedScene}
-                                farmId={garden?.farmId}
-                                noControl={false}
-                                weatherDisabled
-                            />
-                        </group>
-                        {sheep ? (
-                            <Sheep
-                                farmId={garden?.farmId}
-                                stacks={retainedScene.stacks}
-                                weatherDisabled
-                            />
-                        ) : null}
-                        <group name={instancedRootName}>
-                            <EntityInstances
-                                farmId={garden?.farmId}
-                                quality={gameQualityProfiles.low}
-                                renderGroundDecorations={false}
-                                stacks={retainedScene.stacks}
-                            />
+                        <group ref={blockSurfaces}>
+                            <group name={entitiesRootName}>
+                                <RetainedEntityChunks
+                                    scene={retainedScene}
+                                    farmId={garden?.farmId}
+                                    noControl={false}
+                                    weatherDisabled
+                                />
+                            </group>
+                            {sheep ? (
+                                <Sheep
+                                    farmId={garden?.farmId}
+                                    stacks={retainedScene.stacks}
+                                    weatherDisabled
+                                />
+                            ) : null}
+                            <group name={instancedRootName}>
+                                <EntityInstances
+                                    farmId={garden?.farmId}
+                                    quality={gameQualityProfiles.low}
+                                    renderGroundDecorations={false}
+                                    stacks={retainedScene.stacks}
+                                />
+                            </group>
                         </group>
                         <BlockInteractionLayer
                             scene={retainedScene}
@@ -448,15 +463,79 @@ function SunflowersStandIn() {
     );
 }
 
+function BottomControlsStandIn() {
+    return (
+        <div
+            data-game-hud-bottom-controls
+            className={gameHudBottomControlsClassName}
+            style={{ gap: 4 }}
+        >
+            {['Kamera', 'Zvuk', 'Foto', 'Pomoć'].map((label) => (
+                <StandIn key={label} width={40} height={40} round>
+                    {label.slice(0, 1)}
+                </StandIn>
+            ))}
+        </div>
+    );
+}
+
 /**
  * Stand-ins for the `GameHud` regions the pop-up avoids (`data-game-hud-*`),
  * sized like the real controls. The regions use `GameHud`'s own layout
  * classes, so they stack on phones and spread out on wide screens as the
- * game does.
+ * game does. With `itemsHud` the real item tray takes the place of its
+ * stand-in, outside the hidden stand-ins so its controls can be used.
  */
-function BlockOptionsFixtureHudRegions({ economy }: { economy: boolean }) {
+function BlockOptionsFixtureHudRegions({
+    economy,
+    itemsHud,
+}: {
+    economy: boolean;
+    itemsHud: boolean;
+}) {
+    if (itemsHud) {
+        return (
+            <>
+                <div aria-hidden="true">
+                    <BlockOptionsFixtureTopHudRegions economy={economy} />
+                </div>
+                <div className={gameHudBottomBarClassName}>
+                    <div aria-hidden="true">
+                        <BottomControlsStandIn />
+                    </div>
+                    <div
+                        data-game-hud-bottom-items
+                        className={gameHudBottomItemsClassName}
+                    >
+                        <ItemsHud />
+                    </div>
+                </div>
+            </>
+        );
+    }
+
     return (
         <div aria-hidden="true">
+            <BlockOptionsFixtureTopHudRegions economy={economy} />
+            <div className={gameHudBottomBarClassName}>
+                <BottomControlsStandIn />
+                <div
+                    data-game-hud-bottom-items
+                    className={gameHudBottomItemsClassName}
+                    style={{ paddingBottom: 8 }}
+                >
+                    <StandIn width="min(320px, calc(100% - 144px))" height={72}>
+                        Predmeti
+                    </StandIn>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+function BlockOptionsFixtureTopHudRegions({ economy }: { economy: boolean }) {
+    return (
+        <>
             <div
                 data-game-hud-top-left
                 className="absolute top-[calc(var(--game-safe-area-top,0px)+0.5rem)] left-[calc(var(--game-safe-area-left,0px)+0.5rem)] flex flex-col items-start gap-2"
@@ -487,28 +566,6 @@ function BlockOptionsFixtureHudRegions({ economy }: { economy: boolean }) {
                     </StandIn>
                 </div>
             ) : null}
-            <div className={gameHudBottomBarClassName}>
-                <div
-                    data-game-hud-bottom-controls
-                    className={gameHudBottomControlsClassName}
-                    style={{ gap: 4 }}
-                >
-                    {['Kamera', 'Zvuk', 'Foto', 'Pomoć'].map((label) => (
-                        <StandIn key={label} width={40} height={40} round>
-                            {label.slice(0, 1)}
-                        </StandIn>
-                    ))}
-                </div>
-                <div
-                    data-game-hud-bottom-items
-                    className={gameHudBottomItemsClassName}
-                    style={{ paddingBottom: 8 }}
-                >
-                    <StandIn width="min(320px, calc(100% - 144px))" height={72}>
-                        Predmeti
-                    </StandIn>
-                </div>
-            </div>
-        </div>
+        </>
     );
 }

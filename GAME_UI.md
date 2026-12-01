@@ -226,8 +226,22 @@ These layouts were agreed in the 2026-11-29 review.
 - The item tray on phones is a dock along the bottom edge. A category opens
   as a bottom sheet, and items are dragged out of it into the garden. The
   sheet closes with X, Escape, a tap outside or a swipe on its handle.
-- Tap-then-confirm placement on phones was approved on 2026-12-01 and is
-  tracked in #5928: tap an item, move it, rotate it, then "Postavi".
+- On phones a touch tap on an item places it by tap-then-confirm (#5928,
+  approved on 2026-12-01):
+  - The sheet closes and the item waits in the garden with a footprint
+    ring. A hint card says "Povuci <item> ili dodirni mjesto". Its info
+    medallion opens the item's details above it: picture, name, short
+    description and "Više informacija". Escape closes the details first.
+  - Dragging the item or tapping a spot moves it. The camera stays put
+    while the item is dragged; a drag elsewhere still pans.
+  - A confirm card replaces the dock: Odustani, two rotate medallions and
+    a grass "Postavi · <price>". Odustani or Escape brings the sheet back.
+  - A blocked spot turns the footprint red and disables "Postavi".
+  - "Postavi" sends one purchase with the position and the turn. The server
+    checks the turned footprint before charging, so a rejected turn
+    charges nothing and brings the preview back.
+  - Dragging out of the sheet still places at once. A mouse click or the
+    keyboard still opens the item's details card.
 - A touch drag cancels native scrolling once it starts, so a fling cannot
   swallow the next tap.
 
@@ -276,6 +290,9 @@ These layouts were agreed in the 2026-11-29 review.
     `apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json`. Changing
     it means refreshing those pins in a new recapture record, so keep UI
     changes out of it where possible.
+  - Keep new state out of pinned files. Tap-then-confirm placement keeps
+    its state in `packages/game/src/hud/pendingHudPlacement.ts`, one small
+    store per game store, instead of `useGameState.ts`.
   - If the change can show in the arrangement captures, recapture instead,
     as [docs/autumn-release-preflight.md](./docs/autumn-release-preflight.md)
     describes.

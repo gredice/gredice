@@ -1,6 +1,23 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { Object3D, Ray, Vector3 } from 'three';
+import {
+    BoxGeometry,
+    BufferGeometry,
+    Float32BufferAttribute,
+    InstancedMesh,
+    Matrix4,
+    Mesh,
+    MeshBasicMaterial,
+    Object3D,
+    PlaneGeometry,
+    Ray,
+    Vector3,
+} from 'three';
+import {
+    createRaisedBedPlantShadowProxyGeometry,
+    createRaisedBedPlantShadowProxyMaterial,
+    GENERATED_PLANT_SHADOW_LAYER,
+} from '../entities/raisedBed/plantShadowProxy';
 import {
     type BlockInteractionLayerTarget,
     blockInteractionPassthroughUserDataKey,
@@ -9,6 +26,7 @@ import {
     getBlockInteractionRotatedHitboxFootprint,
     hasCloserNonLayerIntersection,
     resolveBlockInteractionLayerTarget,
+    resolveVisibleBlockSurfaceCell,
 } from './BlockInteractionResolver';
 
 function createTarget(
@@ -290,5 +308,193 @@ describe('hasCloserNonLayerIntersection', () => {
             }),
             false,
         );
+    });
+});
+
+describe('visible block surfaces for tap placement', () => {
+    it('keeps a +X side-face hit inside the struck block cell', () => {
+        const root = new Object3D();
+        const block = new Mesh(new BoxGeometry(), new MeshBasicMaterial());
+        root.add(block);
+        root.updateMatrixWorld(true);
+        const ray = new Ray(new Vector3(3, 0, 0), new Vector3(-1, 0, 0));
+
+        assert.deepEqual(resolveVisibleBlockSurfaceCell(root, ray), {
+            x: 0,
+            z: 0,
+        });
+    });
+
+    it('keeps an oblique top-face hit near a cell edge in the struck cell', () => {
+        const root = new Object3D();
+        const stacked = new InstancedMesh(
+            new BoxGeometry(1, 0.5, 1),
+            new MeshBasicMaterial(),
+            1,
+        );
+        stacked.setMatrixAt(0, new Matrix4().makeTranslation(0, 0.75, 0));
+        root.add(stacked);
+        root.updateMatrixWorld(true);
+        const direction = new Vector3(1, -1, 0).normalize();
+        const hit = new Vector3(0.49995, 1, 0);
+        const ray = new Ray(
+            hit.clone().addScaledVector(direction, -2),
+            direction,
+        );
+
+        assert.deepEqual(resolveVisibleBlockSurfaceCell(root, ray), {
+            x: 0,
+            z: 0,
+        });
+    });
+
+    it('keeps an oblique ramp hit near a cell edge in the struck cell', () => {
+        const root = new Object3D();
+        const slope = Math.atan(0.5);
+        const ramp = new Mesh(
+            new PlaneGeometry(1 / Math.cos(slope), 1)
+                .rotateX(-Math.PI / 2)
+                .rotateZ(slope),
+            new MeshBasicMaterial(),
+        );
+        ramp.position.y = 0.25;
+        root.add(ramp);
+        root.updateMatrixWorld(true);
+        const direction = new Vector3(1, -1, 0).normalize();
+        const hit = new Vector3(0.49995, 0.25 + 0.49995 * 0.5, 0);
+        const ray = new Ray(
+            hit.clone().addScaledVector(direction, -2),
+            direction,
+        );
+
+        assert.deepEqual(resolveVisibleBlockSurfaceCell(root, ray), {
+            x: 0,
+            z: 0,
+        });
+    });
+
+    it('picks the visible block behind a fully transparent mesh', () => {
+        const root = new Object3D();
+        const box = new BoxGeometry();
+        const hidden = new Mesh(
+            box,
+            new MeshBasicMaterial({ opacity: 0, transparent: true }),
+        );
+        const visible = new Mesh(box, new MeshBasicMaterial());
+        hidden.position.x = 2;
+        root.add(hidden, visible);
+        root.updateMatrixWorld(true);
+        const ray = new Ray(new Vector3(4, 0, 0), new Vector3(-1, 0, 0));
+
+        assert.deepEqual(resolveVisibleBlockSurfaceCell(root, ray), {
+            x: 0,
+            z: 0,
+        });
+    });
+
+    it('picks through the raised-bed plant shadow proxy', () => {
+        const root = new Object3D();
+        const shadowProxy = new InstancedMesh(
+            createRaisedBedPlantShadowProxyGeometry(),
+            createRaisedBedPlantShadowProxyMaterial(),
+            1,
+        );
+        shadowProxy.layers.set(GENERATED_PLANT_SHADOW_LAYER);
+        shadowProxy.setMatrixAt(0, new Matrix4().makeTranslation(2, 0, 0));
+        const block = new Mesh(new BoxGeometry(), new MeshBasicMaterial());
+        root.add(shadowProxy, block);
+        root.updateMatrixWorld(true);
+        const ray = new Ray(new Vector3(4, 0.25, 0), new Vector3(-1, 0, 0));
+
+        assert.deepEqual(resolveVisibleBlockSurfaceCell(root, ray), {
+            x: 0,
+            z: 0,
+        });
+    });
+
+    it('picks the hit cell of an offset multi-cell model', () => {
+        const root = new Object3D();
+        const stand = new InstancedMesh(
+            new BoxGeometry(3, 1, 2),
+            new MeshBasicMaterial(),
+            1,
+        );
+        stand.setMatrixAt(0, new Matrix4().makeTranslation(1, 0.5, 0.5));
+        root.add(stand);
+        root.updateMatrixWorld(true);
+        const ray = new Ray(new Vector3(1.2, 4, 0.8), new Vector3(0, -1, 0));
+
+        assert.equal(
+            resolveBlockInteractionLayerTarget(
+                [createTarget({ key: 'stand' })],
+                ray,
+            ),
+            null,
+        );
+        assert.deepEqual(resolveVisibleBlockSurfaceCell(root, ray), {
+            x: 1,
+            z: 1,
+        });
+    });
+
+    it('uses the nearer stacked surface when the lower one intersects a different cell', () => {
+        const root = new Object3D();
+        const material = new MeshBasicMaterial();
+        const lower = new Mesh(new BoxGeometry(1, 0.5, 1), material);
+        const upper = new Mesh(new BoxGeometry(3, 1, 1), material);
+        lower.position.set(0, 0.25, 0);
+        upper.position.set(1, 1, 0);
+        root.add(lower, upper);
+        root.updateMatrixWorld(true);
+        const ray = new Ray(
+            new Vector3(2, 3.4, 0),
+            new Vector3(-1, -2, 0).normalize(),
+        );
+        const lowerTarget = createTarget({ key: 'lower' });
+        const upperTarget = createTarget({ key: 'upper', stackHeight: 0.5 });
+
+        assert.equal(
+            resolveBlockInteractionLayerTarget([lowerTarget, upperTarget], ray)
+                ?.target,
+            lowerTarget,
+        );
+        assert.deepEqual(resolveVisibleBlockSurfaceCell(root, ray), {
+            x: 1,
+            z: 0,
+        });
+    });
+
+    it('leaves the empty corner of an island cell to the ground plane', () => {
+        const root = new Object3D();
+        const geometry = new BufferGeometry();
+        geometry.setAttribute(
+            'position',
+            new Float32BufferAttribute(
+                [-0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5, 0.5, -0.5],
+                3,
+            ),
+        );
+        root.add(new Mesh(geometry, new MeshBasicMaterial()));
+        root.updateMatrixWorld(true);
+        const emptyCorner = new Ray(
+            new Vector3(0.35, 3, 0.35),
+            new Vector3(0, -1, 0),
+        );
+        const visibleCorner = new Ray(
+            new Vector3(-0.3, 3, -0.3),
+            new Vector3(0, -1, 0),
+        );
+
+        assert.ok(
+            resolveBlockInteractionLayerTarget(
+                [createTarget({ key: 'corner' })],
+                emptyCorner,
+            ),
+        );
+        assert.equal(resolveVisibleBlockSurfaceCell(root, emptyCorner), null);
+        assert.deepEqual(resolveVisibleBlockSurfaceCell(root, visibleCorner), {
+            x: 0,
+            z: 0,
+        });
     });
 });

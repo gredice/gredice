@@ -45,6 +45,12 @@ export const gardenBlockPurchaseBodySchema = z
             .nonnegative()
             .max(postgresInt32Maximum)
             .optional(),
+        rotation: z
+            .number()
+            .int()
+            .min(postgresInt32Minimum)
+            .max(postgresInt32Maximum)
+            .optional(),
         position: z
             .object({
                 x: z
@@ -61,4 +67,12 @@ export const gardenBlockPurchaseBodySchema = z
             .strict()
             .optional(),
     })
-    .strict();
+    .strict()
+    .refine(
+        ({ position, rotation }) =>
+            rotation === undefined || position !== undefined,
+        {
+            message: 'Garden block position is required with rotation',
+            path: ['position'],
+        },
+    );

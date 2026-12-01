@@ -511,6 +511,32 @@ test.describe('Garden account menu items', () => {
         mount,
         page,
     }) => {
+        // A garden missing from a loaded list may only be cached or partial,
+        // so its unresolved purchase keeps its replay key.
+        const unlistedGardenPurchaseKey =
+            'gredice.hud-purchase.v1:["test-account",1]';
+        const listedGardenPurchaseKey =
+            'gredice.hud-purchase.v1:["other-account",3]';
+        const storedPurchase = JSON.stringify({
+            command: {
+                blockName: 'Tree',
+                expectedExistingBlocks: [],
+                operationId: 'purchase-1',
+                position: { x: 1, y: 1 },
+            },
+            createdAt: Date.now(),
+        });
+        await page.evaluate(
+            ({ keys, purchase }) => {
+                for (const key of keys) {
+                    sessionStorage.setItem(key, purchase);
+                }
+            },
+            {
+                keys: [unlistedGardenPurchaseKey, listedGardenPurchaseKey],
+                purchase: storedPurchase,
+            },
+        );
         const accountSwitchRequests: string[] = [];
         const gardenDetailRequests: string[] = [];
         let completeAccountSwitch: () => void = () => undefined;
@@ -555,6 +581,14 @@ test.describe('Garden account menu items', () => {
         await expect.poll(() => accountSwitchRequests.length).toBe(1);
         await expect(page.getByTestId('default-garden-ready')).toHaveCount(0);
         expect(gardenDetailRequests).toEqual([]);
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    (keys) => keys.map((key) => sessionStorage.getItem(key)),
+                    [unlistedGardenPurchaseKey, listedGardenPurchaseKey],
+                ),
+            )
+            .toEqual([storedPurchase, storedPurchase]);
 
         completeAccountSwitch();
 

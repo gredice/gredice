@@ -61,7 +61,8 @@ Status on 2026-12-01, after the owner's review of #5874:
 
 - **Phone item tray (1):** the dock and the bottom sheet are built, and
   dragging out of the sheet places items. Tap-then-confirm placement is
-  approved and tracked in #5928. Whether desktop follows is still open.
+  built (#5928); see "Phones" in GAME_UI.md. Whether desktop follows is
+  still open.
 - **Camera rotate artwork (2):** done. The camera rotate medallions use
   generated glossy arrow artwork.
 - **Growth progress (3):** decided. Keep the bar; the owner preferred it to a

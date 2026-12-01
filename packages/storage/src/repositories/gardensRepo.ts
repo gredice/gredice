@@ -1201,6 +1201,7 @@ export type CreateGardenBlockOptions = Readonly<{
      * Omitting it stores NULL, which recycling treats as a legacy block.
      */
     paidSunflowers?: number | null;
+    rotation?: number;
 }>;
 
 export type CreateGardenBlocksInput = Readonly<{
@@ -1283,6 +1284,7 @@ export async function createGardenBlock(
             gardenId,
             name: blockName,
             paidSunflowers,
+            rotation: options.rotation,
             variant,
         }),
         createEvent(
