@@ -18,6 +18,9 @@ const phones = [
     { height: 915, width: 412 },
     // A phone browser with its toolbars showing.
     { height: 548, width: 375 },
+    // The phones #5929 was accepted at: the narrowest one and a short one.
+    { height: 568, width: 320 },
+    { height: 640, width: 390 },
 ];
 
 async function mountCloseup(
@@ -277,20 +280,23 @@ for (const screen of [
     });
 }
 
-test('a short desktop window fits the whole bed between its title and the action bar', async ({
-    mount,
-    page,
-}) => {
-    await mountCloseup({ mount, page }, { height: 620, width: 1280 });
+// 600 px is the desktop height #5929 was accepted at.
+for (const height of [620, 600]) {
+    test(`a short 1280 × ${height} desktop window fits the whole bed between its title and the action bar`, async ({
+        mount,
+        page,
+    }) => {
+        await mountCloseup({ mount, page }, { height, width: 1280 });
 
-    await expect
-        .poll(async () =>
-            findRaisedBedCloseupLayoutProblems(
-                await readRaisedBedCloseupBoxes(page),
-            ),
-        )
-        .toEqual([]);
-    const scale = (await readRaisedBedCloseupFrame(page)).scale ?? 1;
-    expect(scale).toBeLessThan(1);
-    expect(scale).toBeGreaterThan(0.65);
-});
+        await expect
+            .poll(async () =>
+                findRaisedBedCloseupLayoutProblems(
+                    await readRaisedBedCloseupBoxes(page),
+                ),
+            )
+            .toEqual([]);
+        const scale = (await readRaisedBedCloseupFrame(page)).scale ?? 1;
+        expect(scale).toBeLessThan(1);
+        expect(scale).toBeGreaterThan(0.65);
+    });
+}
