@@ -288,7 +288,8 @@ These layouts were agreed in the 2026-11-29 review.
   `help` link or an inline tip), not in the dialog body.
 - A dialog title wraps onto balanced lines and is never cut short; a single
   very long word breaks anywhere. The header medallion stays centred beside
-  the title. `GameModalHeader` keeps every line clear of the close and "?"
+  the title. On phones a header action drops onto its own row below the
+  title, so ordinary words never break mid-word. `GameModalHeader` keeps every line clear of the close and "?"
   medallions (`pr-8`, and `md:pr-20` with help), so a custom header needs
   the same right padding.
 - To focus something other than the dialog's first control when it opens,

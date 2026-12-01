@@ -19,7 +19,10 @@ export type GameModalHeaderProps = {
  * The header of a game modal: the icon on a large candy medallion, then
  * the title in extra bold. A long title wraps onto balanced lines, never
  * cut short, and the medallion stays centred beside the title and
- * description. It leaves room on the right for the close medallion.
+ * description. The title keeps at least 10rem, so where that and the
+ * action do not fit side by side (phones) the action drops onto its own
+ * row instead of breaking the title's words. It leaves room on the right
+ * for the close medallion.
  */
 export function GameModalHeader({
     action,
@@ -32,7 +35,7 @@ export function GameModalHeader({
     return (
         <Row
             spacing={4}
-            className={cx('min-w-0 pr-8', className)}
+            className={cx('min-w-0 flex-wrap pr-8', className)}
             alignItems="center"
         >
             {icon ? (
@@ -40,7 +43,7 @@ export function GameModalHeader({
                     {icon}
                 </GameMedallion>
             ) : null}
-            <Stack spacing={0.5} className="min-w-0 flex-1">
+            <Stack spacing={0.5} className="min-w-40 flex-1">
                 <Typography
                     level="h3"
                     component="h2"

@@ -169,6 +169,26 @@ async function measureHeader(dialog: Locator) {
             right: glyphs.right,
             top: firstLine ? firstLine.top + overshoot(firstLine) : glyphs.top,
         };
+        // Words split across lines, which only a word too long for the
+        // column should be.
+        const splitWords: string[] = [];
+        const textNode = element.firstChild;
+        for (const word of (element.textContent ?? '').matchAll(/\S+/gu)) {
+            if (!textNode || word.index === undefined) {
+                break;
+            }
+            const wordRange = document.createRange();
+            wordRange.setStart(textNode, word.index);
+            wordRange.setEnd(textNode, word.index + word[0].length);
+            const wordLineTops = new Set(
+                Array.from(wordRange.getClientRects())
+                    .filter((rect) => rect.width > 0)
+                    .map((rect) => Math.round(rect.top)),
+            );
+            if (wordLineTops.size > 1) {
+                splitWords.push(word[0]);
+            }
+        }
         // Ancestors up to the popup that clip their content and do not
         // hold the whole text, e.g. a fixed-height header.
         const clippingAncestors: string[] = [];
@@ -203,6 +223,7 @@ async function measureHeader(dialog: Locator) {
             lines: lineTops.size,
             scrollHeight: element.scrollHeight,
             scrollWidth: element.scrollWidth,
+            splitWords,
             text: {
                 bottom: text.bottom,
                 left: text.left,
@@ -305,9 +326,13 @@ for (const theme of themes) {
                         (isPhone ? 0 : 1) + (withHelp ? 1 : 0),
                     );
 
-                    // The whole title shows, on more than one line.
+                    // The whole title shows, on more than one line, and
+                    // only a word too long for the column breaks.
                     expectWholeTitle(header, title);
                     expect(header.title.lines).toBeGreaterThan(1);
+                    if (name === 'long sentence') {
+                        expect(header.title.splitWords).toEqual([]);
+                    }
 
                     // Neither the title nor its text runs under a corner
                     // medallion.
@@ -368,7 +393,7 @@ for (const theme of themes) {
         }
 
         const { title } = longTitles[0];
-        test(`a long title wraps beside a header action on ${layout.name} with help in the ${theme} theme`, async ({
+        test(`a long title and a header action share the header without breaking words on ${layout.name} with help in the ${theme} theme`, async ({
             mount,
             page,
         }) => {
@@ -390,10 +415,21 @@ for (const theme of themes) {
 
             expectWholeTitle(header, title);
             expect(header.title.lines).toBeGreaterThan(1);
+            expect(header.title.splitWords).toEqual([]);
 
-            // The action stays to the right of the title, clear of the
-            // icon medallion and the corner medallions, inside the card.
-            expect(action.left).toBeGreaterThanOrEqual(header.heading.right);
+            // On phones the action drops below the title and description;
+            // wider, it stays to the right of the title. Either way it is
+            // clear of the icon medallion and the corner medallions, inside
+            // the card.
+            if (layout.width < 768) {
+                expect(action.top).toBeGreaterThanOrEqual(
+                    header.description.bottom - 0.5,
+                );
+            } else {
+                expect(action.left).toBeGreaterThanOrEqual(
+                    header.heading.right,
+                );
+            }
             for (const box of [
                 header.heading,
                 header.title.text,
