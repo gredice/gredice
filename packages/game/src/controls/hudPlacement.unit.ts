@@ -79,6 +79,12 @@ const blockData = [
         stackable: false,
     }),
     createBlockData({
+        name: 'LemonadeStand',
+        spanDepth: 2,
+        spanWidth: 3,
+        stackable: false,
+    }),
+    createBlockData({
         name: fallenLog.name,
         spanDepth: 1,
         spanWidth: 2,
@@ -238,5 +244,23 @@ describe('resolveHudPlacementPreview', () => {
 
         // Turned, the 3 × 2 cart covers x 0…1 and z 0…2.
         assert.equal(preview?.hoverHeight, 0.2);
+    });
+
+    it('validates every cell of a turned lemonade stand for occupancy and level support', () => {
+        for (const name of ['StoneLarge', 'Block_Grass']) {
+            const input = {
+                blockData,
+                blockName: 'LemonadeStand',
+                garden: { stacks: [createStack(0, 2, name)] },
+                position: { x: 0, z: 0 },
+            };
+            assert.equal(resolveHudPlacementPreview(input)?.isBlocked, false);
+            const turned = resolveHudPlacementPreview({
+                ...input,
+                rotation: 1,
+            });
+            assert.equal(turned?.isBlocked, true);
+            assert.match(turned?.error ?? '', /rotation/u);
+        }
     });
 });

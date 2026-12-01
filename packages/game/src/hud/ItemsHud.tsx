@@ -2037,13 +2037,16 @@ function PickerItem({
     // closes but keeps its group, and Odustani brings it back as it was.
     const handleTapPlacement = useCallback(
         (start: HudTapPlacementStart) => {
-            beginPendingPlacement({
+            const started = beginPendingPlacement({
                 ...start,
                 onCancel: () => {
                     resetSubPickerAfterCloseRef.current = false;
                     handleOpenChange(true);
                 },
             });
+            if (!started) {
+                return;
+            }
             handleOpenChange(false);
             // Opening the category again later starts from its top level.
             clearSubPickerResetTimeout();

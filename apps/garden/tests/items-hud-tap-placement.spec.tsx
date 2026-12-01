@@ -6,35 +6,64 @@ import {
 } from './ItemsHudStory';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
-const placeRoute = /\/api(?:\/gredice)?\/gardens\/1\/blocks$/u;
-const rotateRoute = /\/api(?:\/gredice)?\/gardens\/1\/blocks\/[^/]+$/u;
+const placeRoute = /\/api(?:\/gredice)?\/gardens\/\d+\/blocks$/u;
+const rotateRoute = /\/api(?:\/gredice)?\/gardens\/\d+\/blocks\/[^/]+$/u;
 
 type RecordedRequest = { method: string; url: string; body: unknown };
 
 /** Answers the purchase and rotate calls and records every one of them. */
-async function routeGardenBlockWrites(page: Page) {
+async function routeGardenBlockWrites(
+    page: Page,
+    respond?: (
+        request: RecordedRequest,
+        count: number,
+    ) => number | Promise<number>,
+) {
     const requests: RecordedRequest[] = [];
-    const record = (request: Request) =>
-        requests.push({
+    const record = (request: Request) => {
+        const recorded = {
             method: request.method(),
             url: request.url(),
             body: request.postDataJSON(),
-        });
+        };
+        requests.push(recorded);
+        return recorded;
+    };
+
+    // Fail closed on any unexpected API write, including a wrong endpoint.
+    await page.route('**/api/**', async (route) => {
+        const request = route.request();
+        if (request.method() === 'GET') {
+            const path = new URL(request.url()).pathname;
+            if (path.endsWith('/accounts/current/sunflowers')) {
+                return route.fulfill({ json: { amount: 50, history: [] } });
+            }
+            if (path.endsWith('/accounts/current')) {
+                return route.fulfill({ json: { id: 'test-account' } });
+            }
+            return route.fulfill({ status: 503 });
+        }
+        record(request);
+        await route.abort();
+    });
 
     await page.route(placeRoute, async (route) => {
-        record(route.request());
+        const request = record(route.request());
+        const status = (await respond?.(request, requests.length)) ?? 200;
         await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({ id: 'placed-block-1', variant: null }),
+            status,
+            json:
+                status === 200
+                    ? { id: 'placed-block-1', variant: null }
+                    : { error: 'Placement rejected' },
         });
     });
     await page.route(rotateRoute, async (route) => {
-        record(route.request());
+        const request = record(route.request());
+        const status = (await respond?.(request, requests.length)) ?? 200;
         await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({}),
+            status,
+            json: status === 200 ? {} : { error: 'Rotation rejected' },
         });
     });
 
@@ -54,6 +83,27 @@ async function tapStoneInSheet(page: Page) {
 
 function confirmButton(page: Page) {
     return page.getByRole('button', { name: /Postavi.*5/u });
+}
+
+function expectStonePurchase(request: RecordedRequest, gardenId = 1) {
+    expect(request.method).toBe('POST');
+    expect(new URL(request.url).pathname).toMatch(
+        new RegExp(`/gardens/${gardenId.toString()}/blocks$`, 'u'),
+    );
+    expect(request.body).toEqual({
+        blockName: 'Block_Stone',
+        expectedExistingBlocks: [],
+        operationId: expect.any(String),
+        position: { x: 12, y: -8 },
+    });
+}
+
+function expectStoneRotation(request: RecordedRequest) {
+    expect(request.method).toBe('PUT');
+    expect(new URL(request.url).pathname).toMatch(
+        /\/gardens\/1\/blocks\/placed-block-1$/u,
+    );
+    expect(request.body).toEqual({ rotation: 1 });
 }
 
 test.describe('phone tap-then-confirm placement', () => {
@@ -184,6 +234,214 @@ test.describe('phone tap-then-confirm placement', () => {
 
         await expect.poll(() => requests.length).toBe(2);
         expect(requests[1].body).toEqual({ rotation: 1 });
+    });
+
+    for (const delay of ['optimistic update', 'purchase response']) {
+        test(`switching gardens during the ${delay} keeps both writes in the confirmed garden`, async ({
+            mount,
+            page,
+        }) => {
+            const purchase = Promise.withResolvers<number>();
+            const waitForOptimisticUpdate = delay === 'optimistic update';
+            const requests = await routeGardenBlockWrites(page, (request) =>
+                request.method === 'POST' && !waitForOptimisticUpdate
+                    ? purchase.promise
+                    : 200,
+            );
+            await mount(<ItemsHudTapPlacementStory raceControls />);
+
+            try {
+                await tapStoneInSheet(page);
+                await page
+                    .getByRole('button', { name: 'Okreni predmet lijevo' })
+                    .tap();
+                if (waitForOptimisticUpdate) {
+                    await page
+                        .getByRole('button', {
+                            name: 'Zadrži optimističko ažuriranje',
+                        })
+                        .click();
+                }
+                await confirmButton(page).tap();
+                if (waitForOptimisticUpdate) {
+                    expect(requests).toEqual([]);
+                } else {
+                    await expect.poll(() => requests.length).toBe(1);
+                }
+
+                await page.getByRole('button', { name: 'Drugi vrt' }).click();
+                await expect(page.getByTestId('selected-garden')).toHaveText(
+                    '2',
+                );
+                await expect(
+                    page.getByTestId('pending-placement-state'),
+                ).toHaveText('idle');
+                if (waitForOptimisticUpdate) {
+                    await page
+                        .getByRole('button', {
+                            name: 'Pusti optimističko ažuriranje',
+                        })
+                        .click();
+                }
+                purchase.resolve(200);
+
+                await expect.poll(() => requests.length).toBe(2);
+                expectStonePurchase(requests[0]);
+                expectStoneRotation(requests[1]);
+            } finally {
+                purchase.resolve(200);
+            }
+        });
+    }
+
+    test('a rejected rotation offers a retry for the same purchased block in the original garden', async ({
+        mount,
+        page,
+    }) => {
+        const requests = await routeGardenBlockWrites(page, (_, count) =>
+            count === 2 ? 409 : 200,
+        );
+        await mount(<ItemsHudTapPlacementStory raceControls />);
+        await tapStoneInSheet(page);
+        await page.getByRole('button', { name: 'Okreni predmet lijevo' }).tap();
+        await confirmButton(page).tap();
+
+        const notice = page.getByRole('alert').filter({
+            hasText: 'Predmet je kupljen, ali okretanje nije spremljeno.',
+        });
+        await expect(notice).toBeVisible();
+        await page.getByRole('button', { name: 'Drugi vrt' }).click();
+        await expect(page.getByTestId('selected-garden')).toHaveText('2');
+        await notice.getByRole('button', { name: 'Pokušaj ponovno' }).tap();
+
+        await expect(notice).toHaveCount(0);
+        expect(requests).toHaveLength(3);
+        expectStonePurchase(requests[0]);
+        expectStoneRotation(requests[1]);
+        expectStoneRotation(requests[2]);
+    });
+
+    test('a rejected purchase restores the preview and reports that nothing was charged', async ({
+        mount,
+        page,
+    }) => {
+        const requests = await routeGardenBlockWrites(page, (_, count) =>
+            count === 1 ? 409 : 200,
+        );
+        await mount(<ItemsHudTapPlacementStory />);
+        await tapStoneInSheet(page);
+        await page.getByRole('button', { name: 'Okreni predmet lijevo' }).tap();
+        await confirmButton(page).tap();
+
+        await expect(
+            page
+                .getByRole('alert')
+                .filter({ hasText: 'Suncokreti nisu naplaćeni.' }),
+        ).toBeVisible();
+        await expect(page.getByTestId('pending-placement-state')).toHaveText(
+            'Block_Stone@12,-8:r1',
+        );
+        await expect(confirmButton(page)).toBeEnabled();
+        expect(requests).toHaveLength(1);
+        expectStonePurchase(requests[0]);
+
+        await confirmButton(page).tap();
+        await expect.poll(() => requests.length).toBe(3);
+        expectStonePurchase(requests[1]);
+        expectStoneRotation(requests[2]);
+    });
+
+    test('an unconfirmed purchase retries the exact same operation', async ({
+        mount,
+        page,
+    }) => {
+        const requests = await routeGardenBlockWrites(page, (_, count) =>
+            count === 1 ? 503 : 200,
+        );
+        await mount(<ItemsHudTapPlacementStory />);
+        await tapStoneInSheet(page);
+        await page.getByRole('button', { name: 'Okreni predmet lijevo' }).tap();
+        await confirmButton(page).tap();
+
+        const notice = page
+            .getByRole('alert')
+            .filter({ hasText: 'Kupnja nije potvrđena.' });
+        await expect(notice).toBeVisible();
+        await notice.getByRole('button', { name: 'Pokušaj ponovno' }).tap();
+
+        await expect(notice).toHaveCount(0);
+        await expect.poll(() => requests.length).toBe(3);
+        expectStonePurchase(requests[0]);
+        expect(requests[1]).toEqual(requests[0]);
+        expectStoneRotation(requests[2]);
+    });
+
+    test('a pack layout clears the preview and a carried block refuses a new preview without closing the sheet', async ({
+        mount,
+        page,
+    }) => {
+        const requests = await routeGardenBlockWrites(page);
+        await mount(<ItemsHudTapPlacementStory raceControls />);
+        const state = page.getByTestId('pending-placement-state');
+        const pack = page.getByRole('button', {
+            name: 'Promijeni raspored paketa',
+        });
+        const pickup = page.getByRole('button', {
+            name: 'Promijeni nošenje bloka',
+        });
+        await tapStoneInSheet(page);
+        await pack.click();
+        await expect(state).toHaveText('idle');
+        await expect(confirmButton(page)).toHaveCount(0);
+        expect(requests).toEqual([]);
+        await pack.click();
+
+        await page.getByRole('button', { name: 'Blokovi', exact: true }).tap();
+        await page.getByRole('button', { name: 'Kamen', exact: true }).tap();
+        const sheet = page.locator('[data-items-picker-layout="sheet"]');
+        const stone = sheet.locator('[data-items-hud-entity="Block_Stone"]');
+        await pickup.dispatchEvent('click');
+        await stone.tap();
+        await expect(state).toHaveText('idle');
+        await expect(sheet).toBeVisible();
+        await expect(page.locator('[data-items-hud]')).toHaveAttribute(
+            'data-items-hud-drop-target',
+            'true',
+        );
+        expect(requests).toEqual([]);
+
+        await pickup.dispatchEvent('click');
+        await stone.tap();
+        await confirmButton(page).tap();
+        await expect.poll(() => requests.length).toBe(1);
+        expectStonePurchase(requests[0]);
+    });
+
+    test('a 3 × 2 lemonade stand cannot be confirmed when the rotated footprint is occupied', async ({
+        mount,
+        page,
+    }) => {
+        const requests = await routeGardenBlockWrites(page);
+        await mount(
+            <ItemsHudTapPlacementStory occupiedCells={[{ x: 12, z: -6 }]} />,
+        );
+        const confirm = page.getByRole('button', { name: /Postavi.*10/u });
+        await page
+            .getByRole('button', { name: 'Dekoracija', exact: true })
+            .tap();
+        await page.getByRole('button', { name: 'Ljeto', exact: true }).tap();
+        await page
+            .locator(
+                '[data-items-picker-layout="sheet"] [data-items-hud-entity="LemonadeStand"]',
+            )
+            .tap();
+        await expect(confirm).toBeEnabled();
+        await expect(page.getByTestId('pending-placement-state')).toHaveText(
+            'LemonadeStand@12,-8:r0',
+        );
+        await page.getByRole('button', { name: 'Okreni predmet lijevo' }).tap();
+        await expect(confirm).toBeDisabled();
+        expect(requests).toEqual([]);
     });
 
     test('Odustani brings the sheet back and closing it places and charges nothing', async ({

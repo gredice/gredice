@@ -649,7 +649,11 @@ export function GameScene({
                             <CosmeticLeafRaking noSound={noSound} />
                             <PackLayoutPreviewScene />
                             {!hideHud ? <HudPlacementDragPreview /> : null}
-                            {!hideHud ? <PendingHudPlacementPreview /> : null}
+                            {!hideHud ? (
+                                <PendingHudPlacementPreview
+                                    targets={retainedScene.interactions}
+                                />
+                            ) : null}
                             {!hideHud ? <BlockOptionsScene /> : null}
                             <Environment
                                 noBackground={noBackground}

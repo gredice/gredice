@@ -62,7 +62,10 @@ export function usePendingHudPlacementPreview() {
 
     return {
         availability,
-        canConfirm: Boolean(availability?.canPlace) && !isSpotBlocked,
+        canConfirm:
+            Boolean(availability?.canPlace) &&
+            !isSpotBlocked &&
+            !placement?.confirming,
         isBlocked: !availability?.canPlace || isSpotBlocked,
         isSpotBlocked,
         placement,

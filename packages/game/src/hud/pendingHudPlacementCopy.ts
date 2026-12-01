@@ -8,4 +8,12 @@ export const pendingHudPlacementCopy = {
     rotateLeft: 'Okreni predmet lijevo',
     rotateRight: 'Okreni predmet desno',
     confirm: 'Postavi',
-} as const;
+    confirming: 'Postavljanje…',
+    purchaseFailed:
+        'Kupnja nije uspjela. Suncokreti nisu naplaćeni. Pokušaj ponovno.',
+    purchaseUnconfirmed:
+        'Kupnja nije potvrđena. Pokušaj ponovno provjeriti istu kupnju.',
+    rotationFailed: 'Predmet je kupljen, ali okretanje nije spremljeno.',
+    retry: 'Pokušaj ponovno',
+    dismiss: 'Zatvori',
+};

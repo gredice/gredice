@@ -30,7 +30,11 @@ import {
     currentAccountKeys,
     type useCurrentAccount,
 } from './useCurrentAccount';
-import { currentGardenKeys, useCurrentGarden } from './useCurrentGarden';
+import {
+    currentGardenKeys,
+    type GardenBlockMutationTarget,
+    useCurrentGarden,
+} from './useCurrentGarden';
 import { tutorialChecklistKeys } from './useTutorialChecklist';
 
 const mutationKey = ['gardens', 'current', 'blockPlace'];
@@ -44,14 +48,18 @@ type CurrentGardenData = NonNullable<
     ReturnType<typeof useCurrentGarden>['data']
 >;
 
-type BlockPlaceVariables = {
+export type BlockPlaceVariables = {
     blockName: string;
     expectedExistingBlocks?: string[];
     localBlockId?: string;
     operationId?: string;
     position?: BlockPlacePosition;
+    purchaseSent?: boolean;
+    target?: GardenBlockMutationTarget;
     variant?: number;
 };
+
+export class BlockPlacementRejectedError extends Error {}
 
 type BlockPlacePosition = {
     x: number;
@@ -146,7 +154,11 @@ export function useBlockPlace() {
     return useMutation({
         mutationKey,
         mutationFn: async (variables: BlockPlaceVariables) => {
-            if (!garden) {
+            const gardenId = variables.target?.garden.id ?? garden?.id;
+            const storageKey = variables.target
+                ? variables.target.localSandboxStorageKey
+                : localSandboxStorageKey;
+            if (gardenId === undefined) {
                 throw new Error('No garden selected');
             }
 
@@ -156,7 +168,7 @@ export function useBlockPlace() {
             );
             const operationId = ensureBlockPlaceOperationId(variables);
 
-            if (localSandboxStorageKey) {
+            if (storageKey) {
                 return {
                     id:
                         variables.localBlockId ??
@@ -165,11 +177,14 @@ export function useBlockPlace() {
                 };
             }
 
+            if (variables.target) {
+                variables.purchaseSent = true;
+            }
             const response = await clientAuthenticated().api.gardens[
                 ':gardenId'
             ].blocks.$post({
                 param: {
-                    gardenId: garden.id.toString(),
+                    gardenId: gardenId.toString(),
                 },
                 json: {
                     blockName: variables.blockName,
@@ -189,37 +204,51 @@ export function useBlockPlace() {
                 },
             });
             if (!response.ok) {
-                throw new Error(await getBlockPlacementError(response));
+                const message = await getBlockPlacementError(response);
+                if (response.status < 500 && response.status !== 408) {
+                    throw new BlockPlacementRejectedError(message);
+                }
+                throw new Error(message);
             }
 
             return await response.json();
         },
         onMutate: async (variables) => {
+            // An unconfirmed purchase must replay the exact request, even if
+            // the garden now contains the block from the first attempt.
+            if (variables.purchaseSent) {
+                return;
+            }
+            const target = variables.target;
+            const selectedGarden = target?.garden ?? garden;
+            const queryKey = target?.gardenQueryKey ?? gardenQueryKey;
+            const storageKey = target
+                ? target.localSandboxStorageKey
+                : localSandboxStorageKey;
             ensureBlockPlaceOperationId(variables);
             variables.variant ??= createEntityAppearanceVariantForPlacement(
                 variables.blockName,
                 Math.random,
             );
-            if (!garden) {
+            if (!selectedGarden) {
                 return;
             }
 
             return await withGardenOptimisticMutationLock(
-                JSON.stringify(gardenQueryKey),
+                JSON.stringify(queryKey),
                 async () => {
                     await cancelBlockPlacementQueries(
                         queryClient,
-                        gardenQueryKey,
-                        localSandboxStorageKey,
+                        queryKey,
+                        storageKey,
                     );
                     const currentGarden =
-                        queryClient.getQueryData<CurrentGardenData>(
-                            gardenQueryKey,
-                        ) ?? garden;
-                    const optimisticBlockId = localSandboxStorageKey
+                        queryClient.getQueryData<CurrentGardenData>(queryKey) ??
+                        selectedGarden;
+                    const optimisticBlockId = storageKey
                         ? createLocalSandboxBlockId(variables.blockName)
                         : createOptimisticBlockId(variables.blockName);
-                    variables.localBlockId = localSandboxStorageKey
+                    variables.localBlockId = storageKey
                         ? optimisticBlockId
                         : undefined;
                     if (
@@ -242,7 +271,7 @@ export function useBlockPlace() {
                             variables.variant,
                         )
                     ) {
-                        throw new Error(
+                        throw new BlockPlacementRejectedError(
                             'Odaberi varijantu izgleda prije postavljanja.',
                         );
                     }
@@ -277,14 +306,11 @@ export function useBlockPlace() {
                     };
                     queueBlockPlacementDropAnimation(optimisticBlockId);
                     queryClient.setQueryData<CurrentGardenData>(
-                        gardenQueryKey,
+                        queryKey,
                         nextGarden,
                     );
-                    if (localSandboxStorageKey) {
-                        persistLocalSandboxGarden(
-                            localSandboxStorageKey,
-                            nextGarden,
-                        );
+                    if (storageKey) {
+                        persistLocalSandboxGarden(storageKey, nextGarden);
                         return { optimisticBlockId, sunflowerAmount: 0 };
                     }
 
@@ -293,7 +319,7 @@ export function useBlockPlace() {
                             block.information.name === variables.blockName,
                     );
                     // Sandbox gardens build for free — no sunflowers are spent.
-                    const amount = garden.isSandbox
+                    const amount = selectedGarden.isSandbox
                         ? 0
                         : (placedBlockData?.prices.sunflowers ?? 0);
                     if (amount > 0) {
@@ -318,7 +344,7 @@ export function useBlockPlace() {
                 },
             );
         },
-        onSuccess: (data, _variables, context) => {
+        onSuccess: (data, { target }, context) => {
             if (!context?.optimisticBlockId) {
                 return;
             }
@@ -328,7 +354,7 @@ export function useBlockPlace() {
                 data.id,
             );
             queryClient.setQueryData<CurrentGardenData | null>(
-                gardenQueryKey,
+                target?.gardenQueryKey ?? gardenQueryKey,
                 (currentGarden) =>
                     currentGarden
                         ? replaceOptimisticBlockId(
@@ -340,11 +366,11 @@ export function useBlockPlace() {
                         : currentGarden,
             );
         },
-        onError: (error, _variables, context) => {
+        onError: (error, { target }, context) => {
             console.error('Error creating block', error);
             if (context?.optimisticBlockId) {
                 queryClient.setQueryData<CurrentGardenData | null>(
-                    gardenQueryKey,
+                    target?.gardenQueryKey ?? gardenQueryKey,
                     (currentGarden) =>
                         currentGarden
                             ? removeOptimisticBlockId(
@@ -366,18 +392,25 @@ export function useBlockPlace() {
                 );
             }
         },
-        onSettled: async () => {
-            if (localSandboxStorageKey) {
+        onSettled: async (_data, _error, { target }) => {
+            if (
+                target ? target.localSandboxStorageKey : localSandboxStorageKey
+            ) {
                 return;
             }
 
-            if (queryClient.isMutating({ mutationKey }) === 1) {
+            const lastPlacement = queryClient.isMutating({ mutationKey }) === 1;
+            if (lastPlacement) {
                 await queryClient.invalidateQueries({
                     queryKey: currentAccountKeys,
                 });
+            }
+            if (target || lastPlacement) {
                 await queryClient.invalidateQueries({
-                    queryKey: gardenQueryKey,
+                    queryKey: target?.gardenQueryKey ?? gardenQueryKey,
                 });
+            }
+            if (lastPlacement) {
                 await queryClient.invalidateQueries({
                     queryKey: tutorialChecklistKeys,
                 });

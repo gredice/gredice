@@ -50,7 +50,7 @@ import { woodlandMushrooms } from '@gredice/js/woodlandMushrooms';
 import { cx } from '@gredice/ui/utils';
 import * as ReactQuery from '@tanstack/react-query';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
-import { type PropsWithChildren, useEffect, useMemo } from 'react';
+import { type PropsWithChildren, useEffect, useMemo, useRef } from 'react';
 import type {
     GameCameraRigApi,
     GameCameraSnapshot,
@@ -62,7 +62,13 @@ import {
     gameHudBottomItemsClassName,
     getGameHudBottomCloseupClassName,
 } from '../../../packages/game/src/GameHud';
+import { withGardenOptimisticMutationLock } from '../../../packages/game/src/hooks/gardenOptimisticMutationLock';
 import { currentAccountKeys } from '../../../packages/game/src/hooks/useCurrentAccount';
+import {
+    currentGardenKeys,
+    useCurrentGarden,
+} from '../../../packages/game/src/hooks/useCurrentGarden';
+import { gardenAccountGroupsKeys } from '../../../packages/game/src/hooks/useGardenAccountGroups';
 import { ControlsTooltipHud } from '../../../packages/game/src/hud/ControlsTooltipHud';
 import { ItemsHud } from '../../../packages/game/src/hud/ItemsHud';
 import {
@@ -70,12 +76,15 @@ import {
     usePendingHudPlacementStore,
 } from '../../../packages/game/src/hud/pendingHudPlacement';
 import { defaultLocalSandboxStorageKey } from '../../../packages/game/src/localSandboxGarden';
+import { packLayoutGardenSignature } from '../../../packages/game/src/packLayouts/packLayoutPreviewState';
 import {
     createGameState,
     GameStateContext,
     useGameState,
     useGameStateStore,
 } from '../../../packages/game/src/useGameState';
+import { useCurrentGardenIdParam } from '../../../packages/game/src/useUrlState';
+import { createPackLayoutFixturePack } from '../../../packages/game/tests/ownedPackLayoutFixture';
 
 const now = '2026-05-13T00:00:00.000Z';
 
@@ -91,6 +100,15 @@ const blockFixtures: Record<
         spanWidth?: number;
     }
 > = {
+    LemonadeStand: {
+        label: 'LemonadeStand',
+        shortDescription: 'Mock block for HUD layout tests.',
+        sunflowers: 10,
+        height: 1,
+        stackable: false,
+        spanDepth: 2,
+        spanWidth: 3,
+    },
     Raised_Bed: {
         label: 'Raised Bed',
         shortDescription: 'One complete raised bed with a 1 by 2 footprint.',
@@ -751,6 +769,7 @@ const blockNames = [
 
 type ItemsHudStoryOptions = {
     appBaseUrl?: string;
+    switchable?: boolean;
     includeHarvestPumpkins?: boolean;
     includeGardenScarecrow?: boolean;
     includeHarvestCrates?: boolean;
@@ -813,6 +832,7 @@ function createItemsHudQueryClient({
     includeHalloweenAccents = true,
     includeAutumnEntrances = true,
     isSandbox = false,
+    switchable = false,
     occupiedCells = [],
 }: ItemsHudStoryOptions) {
     const queryClient = new ReactQuery.QueryClient({
@@ -906,7 +926,7 @@ function createItemsHudQueryClient({
         },
     });
     queryClient.setQueryData(['gardens'], [{ id: 1, isSandbox }]);
-    queryClient.setQueryData(['gardens', 'current', 'summer', 1], {
+    const garden = {
         id: 1,
         name: 'Test garden',
         isSandbox,
@@ -917,7 +937,26 @@ function createItemsHudQueryClient({
         })),
         location: { lat: 45.739, lon: 16.572 },
         raisedBeds: [],
-    });
+    };
+    queryClient.setQueryData(currentGardenKeys('summer', 1), garden);
+    if (switchable) {
+        queryClient.setQueryData(currentGardenKeys('summer', 2), {
+            ...garden,
+            id: 2,
+            name: 'Drugi vrt',
+            stacks: [],
+        });
+        queryClient.setQueryData(gardenAccountGroupsKeys, [
+            {
+                accountId: 'test-account',
+                isCurrent: true,
+                gardens: [
+                    { id: 1, isSandbox },
+                    { id: 2, isSandbox },
+                ],
+            },
+        ]);
+    }
 
     return queryClient;
 }
@@ -952,6 +991,7 @@ function ItemsHudTestProviders({
     accountSunflowers,
     cameraTarget,
     isSandbox = false,
+    switchable = false,
     localSandboxStorageKey,
     closeup = false,
     pickupBlock = false,
@@ -963,6 +1003,7 @@ function ItemsHudTestProviders({
             createItemsHudQueryClient({
                 accountSunflowers,
                 isSandbox,
+                switchable,
                 occupiedCells,
                 includeHarvestPumpkins,
                 includeGardenScarecrow,
@@ -992,6 +1033,7 @@ function ItemsHudTestProviders({
         [
             accountSunflowers,
             isSandbox,
+            switchable,
             includeHarvestPumpkins,
             includeGardenScarecrow,
             includeHarvestCrates,
@@ -1098,15 +1140,31 @@ function ItemsHudTestFrame({ closeup = false }: { closeup?: boolean }) {
     );
 }
 
-function HudPlacementDragStateProbe() {
+function HudPlacementDragStateProbe({
+    finishDrop = false,
+}: {
+    finishDrop?: boolean;
+} = {}) {
     const drag = useGameState((state) => state.hudPlacementDrag);
+    const clearDrag = useGameState((state) => state.clearHudPlacementDrag);
 
     return (
-        <output data-testid="hud-placement-drag-state">
-            {drag
-                ? `${drag.blockName}:${drag.dropRequest ? 'drop' : 'drag'}${drag.variant === undefined ? '' : `:${drag.variant.toString()}`}`
-                : 'idle'}
-        </output>
+        <>
+            <output data-testid="hud-placement-drag-state">
+                {drag
+                    ? `${drag.blockName}:${drag.dropRequest ? 'drop' : 'drag'}${drag.variant === undefined ? '' : `:${drag.variant.toString()}`}`
+                    : 'idle'}
+            </output>
+            {finishDrop && drag?.dropRequest && (
+                <button
+                    type="button"
+                    data-testid="finish-hud-placement-drop"
+                    onClick={clearDrag}
+                >
+                    Dovrši spuštanje
+                </button>
+            )}
+        </>
     );
 }
 
@@ -1156,6 +1214,79 @@ function PendingPlacementMoveControl({
     );
 }
 
+function PendingPlacementRaceControls() {
+    const [, selectGarden] = useCurrentGardenIdParam();
+    const { data: garden } = useCurrentGarden();
+    const store = useGameStateStore();
+    const held = useRef<(() => void) | null>(null);
+    useEffect(() => () => held.current?.(), []);
+
+    function holdOptimisticUpdate() {
+        const gate = Promise.withResolvers<void>();
+        held.current = gate.resolve;
+        void withGardenOptimisticMutationLock(
+            JSON.stringify(currentGardenKeys('summer', 1)),
+            () => gate.promise,
+        );
+    }
+
+    return (
+        <div className="absolute top-0 right-0 grid">
+            <output data-testid="selected-garden">{garden?.id}</output>
+            <button type="button" onClick={() => selectGarden(2)}>
+                Drugi vrt
+            </button>
+            <button type="button" onClick={holdOptimisticUpdate}>
+                Zadrži optimističko ažuriranje
+            </button>
+            <button type="button" onClick={() => held.current?.()}>
+                Pusti optimističko ažuriranje
+            </button>
+            <button
+                type="button"
+                onClick={() => {
+                    const state = store.getState();
+                    state.setPickupBlock(
+                        state.pickupBlock
+                            ? null
+                            : {
+                                  id: 'carried',
+                                  name: 'Block_Grass',
+                                  rotation: 0,
+                              },
+                    );
+                }}
+            >
+                Promijeni nošenje bloka
+            </button>
+            <button
+                type="button"
+                onClick={() => {
+                    const state = store.getState();
+                    state.setPackLayoutPreview(
+                        state.packLayoutPreview || !garden
+                            ? null
+                            : {
+                                  key: 'preview-fixture',
+                                  userId: 'test-user',
+                                  accountId: 'test-account',
+                                  gardenId: garden.id,
+                                  pack: createPackLayoutFixturePack(),
+                                  layoutId: 'layout-fixture',
+                                  anchor: { x: 0, y: 0 },
+                                  rotation: 0,
+                                  gardenSignature:
+                                      packLayoutGardenSignature(garden),
+                              },
+                    );
+                }}
+            >
+                Promijeni raspored paketa
+            </button>
+        </div>
+    );
+}
+
 /**
  * The tray with tap-then-confirm placement: the camera looks at (12.4,
  * −7.6), so a tapped item starts on (12, −8) when that cell is free.
@@ -1164,21 +1295,25 @@ export function ItemsHudTapPlacementStory({
     accountSunflowers = 50,
     moveTarget,
     occupiedCells,
+    raceControls = false,
 }: {
     accountSunflowers?: number;
     moveTarget?: { x: number; z: number };
     occupiedCells?: Array<{ x: number; z: number }>;
+    raceControls?: boolean;
 }) {
     return (
         <ItemsHudTestProviders
             accountSunflowers={accountSunflowers}
             cameraTarget={[12.4, 0, -7.6]}
             occupiedCells={occupiedCells}
+            switchable={raceControls}
         >
             <div className="relative h-screen w-screen overflow-hidden">
                 <PendingPlacementPreviewSurfaceStandIn />
                 <PendingPlacementStateProbe />
                 <HudPlacementDragStateProbe />
+                {raceControls ? <PendingPlacementRaceControls /> : null}
                 {moveTarget ? (
                     <PendingPlacementMoveControl cell={moveTarget} />
                 ) : null}
@@ -1287,14 +1422,16 @@ export function ItemsHudAlignmentStory({
 
 export function ItemsHudDragStateStory({
     accountSunflowers = 50,
+    finishDrop = false,
 }: {
     accountSunflowers?: number;
+    finishDrop?: boolean;
 }) {
     return (
         <ItemsHudTestProviders accountSunflowers={accountSunflowers}>
             <div className="relative h-screen w-screen overflow-hidden">
                 <PendingPlacementPreviewSurfaceStandIn />
-                <HudPlacementDragStateProbe />
+                <HudPlacementDragStateProbe finishDrop={finishDrop} />
                 <div
                     data-testid="bottom-hud"
                     className={gameHudBottomBarClassName}

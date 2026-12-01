@@ -1,16 +1,19 @@
 import type { BlockData } from '@gredice/client';
 import {
+    createGardenBlockPlacementValidator,
     getGardenBlockFootprintOffsets,
     normalizeGardenBlockRotation,
 } from '@gredice/js/gardenBlocks';
-import { canRotateSpanningDecorations } from '../entities/spanningDecorationPlacement';
 import {
-    createOptimisticBlockPlacement,
-    resolveBlockPlacement,
+    createBlockDataByName,
+    createBlockNameById,
+    createBlockRotationById,
+    createPlacementStacks,
 } from '../hooks/optimisticBlockPlacement';
 import type { Block } from '../types/Block';
 import type { GardenStack } from '../types/Stack';
 import { getStackHeight } from '../utils/stackHeightCore';
+import { canRotatePlacedBlock } from './blockRotation';
 
 export type HudPlacementGridPosition = {
     x: number;
@@ -59,8 +62,8 @@ function getHudPlacementSupport({
     const blockEntity = blockData.find(
         (block) => block.information.name === blockName,
     );
-    let support = {
-        baseBlocks: [] as Block[],
+    let support: Pick<HudPlacementPreview, 'baseBlocks' | 'hoverHeight'> = {
+        baseBlocks: [],
         hoverHeight: 0,
     };
 
@@ -82,45 +85,6 @@ function getHudPlacementSupport({
     }
 
     return support;
-}
-
-const rotationCheckBlockId = 'hud-placement-preview:rotation-check';
-
-/**
- * Whether a new item placed facing 0 at `position` can then be turned to
- * `rotation`: a turned long decoration needs free cells along its new
- * footprint. The purchase places it facing 0 and a rotate call follows, so
- * both steps must work.
- */
-function canRotateNewHudPlacement({
-    blockData,
-    blockName,
-    garden,
-    position,
-    rotation,
-}: {
-    blockData: BlockData[];
-    blockName: string;
-    garden: GardenWithStacks;
-    position: HudPlacementGridPosition;
-    rotation: number;
-}) {
-    const placed = createOptimisticBlockPlacement(
-        garden,
-        blockData,
-        blockName,
-        rotationCheckBlockId,
-        { requestedPosition: { x: position.x, y: position.z } },
-    );
-    return (
-        placed !== null &&
-        canRotateSpanningDecorations({
-            blockData,
-            blockIds: new Set([rotationCheckBlockId]),
-            rotation,
-            stacks: placed.stacks,
-        })
-    );
 }
 
 /**
@@ -148,9 +112,15 @@ export function resolveHudPlacementPreview({
     const blockEntity = blockData.find(
         (block) => block.information.name === blockName,
     );
-    const placement = resolveBlockPlacement(garden, blockData, blockName, {
-        requestedPosition: { x: position.x, y: position.z },
+    const validator = createGardenBlockPlacementValidator({
+        blockName,
+        stacks: createPlacementStacks(garden.stacks),
+        blockNameById: createBlockNameById(garden.stacks),
+        blockRotationById: createBlockRotationById(garden.stacks),
+        blockDataByName: createBlockDataByName(blockData),
     });
+    const cell = { x: position.x, y: position.z };
+    const placement = validator.validate(cell);
     const support = getHudPlacementSupport({
         blockData,
         blockName,
@@ -158,17 +128,16 @@ export function resolveHudPlacementPreview({
         rotation,
         stacks: garden.stacks,
     });
-    const placementError = placement?.valid === false ? placement.error : null;
+    // The purchase uses the facing-0 footprint. A later turn keeps the same
+    // anchor and base height, so also validate the turned footprint against
+    // the same garden without the proposed block in it.
+    const placementError = placement.valid ? null : placement.error;
     const rotationBlocked =
-        placement?.valid === true &&
+        placement.valid &&
+        canRotatePlacedBlock(blockName) &&
         normalizeGardenBlockRotation(rotation) !== 0 &&
-        !canRotateNewHudPlacement({
-            blockData,
-            blockName,
-            garden,
-            position,
-            rotation,
-        });
+        getGardenBlockFootprintOffsets(blockEntity, rotation).length > 1 &&
+        !validator.validate(cell, rotation).valid;
     return {
         baseBlocks: support.baseBlocks,
         blockData: blockEntity,
@@ -176,7 +145,7 @@ export function resolveHudPlacementPreview({
             placementError ??
             (rotationBlocked ? rotationBlockedPlacementError : null),
         hoverHeight: support.hoverHeight,
-        isBlocked: placement?.valid !== true || rotationBlocked,
+        isBlocked: !placement.valid || rotationBlocked,
         position,
     };
 }

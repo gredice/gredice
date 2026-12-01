@@ -1559,7 +1559,7 @@ test.describe('phone item socket', () => {
         mount,
         page,
     }) => {
-        await mount(<ItemsHudDragStateStory />);
+        await mount(<ItemsHudDragStateStory finishDrop />);
 
         await page.getByRole('button', { name: 'Blokovi', exact: true }).tap();
         await page.getByRole('button', { name: 'Kamen', exact: true }).tap();
@@ -1599,6 +1599,13 @@ test.describe('phone item socket', () => {
         await expect(dragState).toHaveText('Block_Stone:drop');
         await expect(stone).toBeVisible();
         await expect(stone).toHaveAttribute('aria-expanded', 'false');
+
+        // The scene normally consumes the drop in its next effect. This
+        // HUD-only fixture leaves it pending until the test finishes it.
+        await page
+            .getByTestId('finish-hud-placement-drop')
+            .dispatchEvent('click');
+        await expect(dragState).toHaveText('idle');
 
         // A fling must not swallow it: the tap starts tap placement.
         await stone.tap();

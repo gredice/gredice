@@ -351,7 +351,9 @@ function BlockOptionsFixtureScene({
                     <BlockInteractionRegistryProvider>
                         <PlacementGrid />
                         <HudPlacementDragPreview />
-                        <PendingHudPlacementPreview />
+                        <PendingHudPlacementPreview
+                            targets={retainedScene.interactions}
+                        />
                         {blockOptionsUi ? <BlockOptionsScene /> : null}
                         <group name={entitiesRootName}>
                             <RetainedEntityChunks

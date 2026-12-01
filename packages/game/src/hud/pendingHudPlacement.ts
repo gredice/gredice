@@ -16,6 +16,7 @@ export type PendingHudPlacement = {
     blockName: string;
     /** The cell the item stands on (its anchor, as sent with the purchase). */
     cell: PendingHudPlacementCell;
+    confirming: boolean;
     /** The preview is being dragged: the camera must not pan meanwhile. */
     dragging: boolean;
     /** Grows with every placement, so a stale gesture can tell it ended. */
@@ -51,6 +52,7 @@ type PendingHudPlacementState = {
     moveTo: (cell: PendingHudPlacementCell) => void;
     rotate: (direction: PendingHudPlacementRotateDirection) => void;
     setDragging: (dragging: boolean) => void;
+    setConfirming: (confirming: boolean) => void;
     /** Drops the placement without buying anything and runs its `onCancel`. */
     cancel: () => void;
     /** Ends the placement for the purchase and returns it (once). */
@@ -91,6 +93,7 @@ export function createPendingHudPlacementStore() {
                 placement: {
                     ...start,
                     cell: { x: start.cell.x, z: start.cell.z },
+                    confirming: false,
                     dragging: false,
                     id: nextId++,
                     rotation: 0,
@@ -101,6 +104,7 @@ export function createPendingHudPlacementStore() {
             const placement = get().placement;
             if (
                 !placement ||
+                placement.confirming ||
                 (placement.cell.x === cell.x && placement.cell.z === cell.z)
             ) {
                 return;
@@ -112,7 +116,7 @@ export function createPendingHudPlacementStore() {
         },
         rotate: (direction) => {
             const placement = get().placement;
-            if (!placement) {
+            if (!placement || placement.confirming) {
                 return;
             }
 
@@ -126,21 +130,36 @@ export function createPendingHudPlacementStore() {
         },
         setDragging: (dragging) => {
             const placement = get().placement;
-            if (!placement || placement.dragging === dragging) {
+            if (
+                !placement ||
+                placement.confirming ||
+                placement.dragging === dragging
+            ) {
                 return;
             }
 
             set({ placement: { ...placement, dragging } });
         },
+        setConfirming: (confirming) => {
+            const placement = get().placement;
+            if (placement) {
+                set({
+                    placement: { ...placement, confirming, dragging: false },
+                });
+            }
+        },
         cancel: () => {
-            if (!get().placement) {
+            const placement = get().placement;
+            if (!placement) {
                 return;
             }
 
             const cancelled = onCancel;
             onCancel = undefined;
             set({ placement: null });
-            cancelled?.();
+            if (!placement.confirming) {
+                cancelled?.();
+            }
         },
         take: () => {
             const placement = get().placement;
@@ -153,6 +172,18 @@ export function createPendingHudPlacementStore() {
             return placement;
         },
     }));
+}
+
+export function hasCompetingHudPlacement(
+    state: ReturnType<GameStateStore['getState']>,
+) {
+    return Boolean(
+        state.hudPlacementDrag ||
+            state.pickupBlock ||
+            state.packLayoutPreview ||
+            state.packLayoutPreviewLocked ||
+            state.blockEditing,
+    );
 }
 
 /**

@@ -6,7 +6,11 @@ import { persistLocalSandboxGarden } from '../localSandboxGarden';
 import { useGameState } from '../useGameState';
 import { rotateBlocksInStacks } from './optimisticStackUpdates';
 import { useBlockData } from './useBlockData';
-import { currentGardenKeys, useCurrentGarden } from './useCurrentGarden';
+import {
+    currentGardenKeys,
+    type GardenBlockMutationTarget,
+    useCurrentGarden,
+} from './useCurrentGarden';
 
 const mutationKey = ['gardens', 'current', 'blockRotate'];
 
@@ -31,18 +35,22 @@ export function useBlockRotate() {
             blockId,
             rotation,
             blockIds,
+            target,
         }: {
             blockId: string;
             rotation: number;
             blockIds?: string[];
+            target?: GardenBlockMutationTarget;
         }) => {
-            if (!garden) {
+            const gardenId = target?.garden.id ?? garden?.id;
+            if (gardenId === undefined) {
                 throw new Error('No garden selected');
             }
-            if (localSandboxStorageKey) {
+            if (
+                target ? target.localSandboxStorageKey : localSandboxStorageKey
+            ) {
                 return;
             }
-            const gardenId = garden.id;
             const targetBlockIds = Array.from(
                 new Set(blockIds?.length ? blockIds : [blockId]),
             );
@@ -67,9 +75,13 @@ export function useBlockRotate() {
                 }),
             );
         },
-        onMutate: async ({ blockId, rotation, blockIds }) => {
+        onMutate: async ({ blockId, rotation, blockIds, target }) => {
+            const queryKey = target?.gardenQueryKey ?? gardenQueryKey;
+            const storageKey = target
+                ? target.localSandboxStorageKey
+                : localSandboxStorageKey;
             const currentGarden =
-                queryClient.getQueryData<typeof garden>(gardenQueryKey);
+                queryClient.getQueryData<typeof garden>(queryKey);
             if (!currentGarden) {
                 return;
             }
@@ -99,13 +111,13 @@ export function useBlockRotate() {
 
             const previousItem = await handleOptimisticUpdate(
                 queryClient,
-                gardenQueryKey,
+                queryKey,
                 {
                     stacks: [...updatedStacks],
                 },
             );
-            if (localSandboxStorageKey) {
-                persistLocalSandboxGarden(localSandboxStorageKey, {
+            if (storageKey) {
+                persistLocalSandboxGarden(storageKey, {
                     ...currentGarden,
                     stacks: updatedStacks,
                 });
@@ -115,20 +127,25 @@ export function useBlockRotate() {
                 previousItem,
             };
         },
-        onError: (error, _variables, context) => {
+        onError: (error, { target }, context) => {
             console.error('Error rotating block', error);
             if (context?.previousItem) {
-                queryClient.setQueryData(gardenQueryKey, context.previousItem);
+                queryClient.setQueryData(
+                    target?.gardenQueryKey ?? gardenQueryKey,
+                    context.previousItem,
+                );
             }
         },
-        onSettled: async () => {
-            if (localSandboxStorageKey) {
+        onSettled: async (_data, _error, { target }) => {
+            if (
+                target ? target.localSandboxStorageKey : localSandboxStorageKey
+            ) {
                 return;
             }
 
-            if (queryClient.isMutating({ mutationKey }) === 1) {
+            if (target || queryClient.isMutating({ mutationKey }) === 1) {
                 await queryClient.invalidateQueries({
-                    queryKey: gardenQueryKey,
+                    queryKey: target?.gardenQueryKey ?? gardenQueryKey,
                 });
             }
         },

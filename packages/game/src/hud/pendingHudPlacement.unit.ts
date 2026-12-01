@@ -60,6 +60,27 @@ test('cancelling drops the item and runs its cancel handler once', () => {
     assert.equal(cancelled, 1);
 });
 
+test('a submitted placement freezes the preview until the purchase finishes', () => {
+    const store = createPendingHudPlacementStore();
+    const pending = store.getState();
+    pending.begin({ blockName: 'Tree', cell: { x: 0, z: 0 } });
+    pending.setDragging(true);
+    pending.rotate('left');
+    pending.setConfirming(true);
+
+    pending.moveTo({ x: 3, z: 4 });
+    pending.rotate('right');
+    pending.setDragging(true);
+    const confirming = store.getState().placement;
+    assert.deepEqual(confirming?.cell, { x: 0, z: 0 });
+    assert.equal(confirming?.rotation, 1);
+    assert.equal(confirming?.dragging, false);
+
+    pending.setConfirming(false);
+    pending.moveTo({ x: 3, z: 4 });
+    assert.deepEqual(store.getState().placement?.cell, { x: 3, z: 4 });
+});
+
 test('taking the item for the purchase ends it without cancelling, once', () => {
     const store = createPendingHudPlacementStore();
     let cancelled = 0;

@@ -127,7 +127,7 @@ test('dragging the waiting item moves it without panning the camera, and Postavi
     expect(errors).toEqual([]);
 });
 
-test('a garden tap moves the waiting item there and opens no block options', async ({
+test('a tap on a visible grass top places the item in that cell and opens no block options', async ({
     mount,
     page,
 }) => {
@@ -136,23 +136,84 @@ test('a garden tap moves the waiting item there and opens no block options', asy
     await mount(<BlockOptionsFixture viewport="phone" itemsHud />);
     await waitForBlockOptionsFixture(page);
 
-    const handle = await tapStone(page);
-    const startCell = await readCell(handle);
-    const from = await centreOf(handle);
+    // Grass can support furniture, so the selected surface can be confirmed.
+    await page.getByRole('button', { name: 'Dekoracija', exact: true }).tap();
+    await page.getByRole('button', { name: 'Namještaj', exact: true }).tap();
+    await page
+        .locator(
+            '[data-items-picker-layout="sheet"] [data-items-hud-entity="Stool"]',
+        )
+        .tap();
+    const handle = page.locator('[data-pending-placement-handle]');
+    await expect(handle).toBeVisible();
+    await expect(handle).not.toHaveAttribute(
+        'data-pending-placement-cell',
+        '2,-2',
+    );
+    const point = await page.evaluate(() =>
+        window.__blockOptionsProbe?.projectWorld(2.25, 0.4, -1.75),
+    );
+    if (!point) {
+        throw new Error('The grass top is outside the viewport.');
+    }
 
-    await page.touchscreen.tap(from.x, Math.max(120, from.y - 140));
+    await page.touchscreen.tap(point.x, point.y);
 
-    await expect.poll(() => readCell(handle)).not.toBe(startCell);
+    await expect(handle).toHaveAttribute('data-pending-placement-cell', '2,-2');
     expect(
         await page.evaluate(
             () => window.__blockOptionsProbe?.blockEditing?.mode ?? null,
         ),
     ).toBeNull();
 
-    await page.getByRole('button', { name: 'Odustani' }).tap();
-    await expect(handle).toHaveCount(0);
     expect(backend.writes).toEqual([]);
+    const confirm = page.getByRole('button', { name: /Postavi/u });
+    await expect(confirm).toBeEnabled();
+    await confirm.tap();
+    await expect.poll(() => backend.writes.length).toBe(1);
+    expect(backend.writes[0]).toMatchObject({
+        method: 'POST',
+        path: `/api/gardens/${blockOptionsFixtureGardenId}/blocks`,
+        body: {
+            blockName: 'Stool',
+            position: { x: 2, y: -2 },
+        },
+    });
+    await expect(handle).toHaveCount(0);
     expect(errors).toEqual([]);
+});
+
+test('a failed mouse pointer capture leaves the camera free to pan', async ({
+    mount,
+    page,
+}) => {
+    const backend = await installTapPlacementBackend(page);
+    await mount(<BlockOptionsFixture viewport="phone" itemsHud />);
+    await waitForBlockOptionsFixture(page);
+
+    const handle = await tapStone(page);
+    await handle.evaluate((button) => {
+        button.setPointerCapture = () => {
+            throw new DOMException('Capture unavailable');
+        };
+    });
+    const from = await centreOf(handle);
+    const startCell = await readCell(handle);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x - 20, from.y);
+    await expect(handle).toHaveAttribute('data-dragging', 'false');
+    const panStart = { x: from.x, y: Math.max(120, from.y - 160) };
+    await page.mouse.move(panStart.x, panStart.y);
+    await page.mouse.up();
+
+    const cameraBefore = await readCamera(page);
+    await page.mouse.down();
+    await page.mouse.move(panStart.x - 90, panStart.y + 35, { steps: 10 });
+    await page.mouse.up();
+    await expect.poll(() => readCamera(page)).not.toEqual(cameraBefore);
+    expect(await readCell(handle)).toBe(startCell);
+    expect(backend.writes).toEqual([]);
 });
 
 test('a finger drag on the garden still pans the view while the item waits', async ({

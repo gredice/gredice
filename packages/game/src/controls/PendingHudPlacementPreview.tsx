@@ -29,12 +29,16 @@ import {
 import { pendingHudPlacementCopy } from '../hud/pendingHudPlacementCopy';
 import { useSceneRenderRequest } from '../scene/SceneTime';
 import { useGameState } from '../useGameState';
+import {
+    type BlockInteractionLayerTarget,
+    resolveBlockInteractionLayerTarget,
+} from './BlockInteractionResolver';
 import { holdBlockInteractions } from './blockInteractionSuppression';
 import { HudPlacementPreviewModel } from './HudPlacementDragPreview';
 import { usePendingHudPlacementPreview } from './usePendingHudPlacementPreview';
 
 const renderReason = 'pending-hud-placement';
-/** Taps and drags pick cells on the ground, as a drag from the tray does. */
+/** Empty-space taps and relative handle drags use the ground plane. */
 const groundHeight = 0;
 /** The handle sits about half a block above the item's base. */
 const handleLift = 0.5;
@@ -96,11 +100,15 @@ function getFootprintCentre(
  *   usual and only a short, still press counts.
  * - While an item waits, taps on blocks do not open or move them.
  */
-export function PendingHudPlacementPreview() {
+export function PendingHudPlacementPreview({
+    targets,
+}: {
+    targets: BlockInteractionLayerTarget[];
+}) {
     const pendingStore = usePendingHudPlacementStore();
     const { isBlocked, placement, placementPreview } =
         usePendingHudPlacementPreview();
-    const active = placement !== null;
+    const active = placement !== null && !placement.confirming;
 
     // The tray offers tap placement only while a garden preview is mounted.
     useEffect(
@@ -109,7 +117,7 @@ export function PendingHudPlacementPreview() {
     );
     useEffect(() => (active ? holdBlockInteractions() : undefined), [active]);
 
-    if (!placement || !placementPreview) {
+    if (!placement || placement.confirming || !placementPreview) {
         return null;
     }
 
@@ -123,7 +131,7 @@ export function PendingHudPlacementPreview() {
                 showPlaceableFootprint
                 variant={placement.variant}
             />
-            <PendingHudPlacementCanvasTaps />
+            <PendingHudPlacementCanvasTaps targets={targets} />
             <PendingHudPlacementHandle
                 blockName={placement.blockName}
                 cell={placement.cell}
@@ -136,7 +144,11 @@ export function PendingHudPlacementPreview() {
 }
 
 /** Moves the waiting item to a tapped cell; see `PendingHudPlacementPreview`. */
-function PendingHudPlacementCanvasTaps() {
+function PendingHudPlacementCanvasTaps({
+    targets,
+}: {
+    targets: BlockInteractionLayerTarget[];
+}) {
     const pendingStore = usePendingHudPlacementStore();
     const camera = useThree((state) => state.camera);
     const canvas = useThree((state) => state.gl.domElement);
@@ -210,6 +222,24 @@ function PendingHudPlacementCanvasTaps() {
                 clientY: event.clientY,
                 planeHeight: groundHeight,
                 rect: canvas.getBoundingClientRect(),
+                pickSurfaceCell: (ray) => {
+                    const hit = resolveBlockInteractionLayerTarget(
+                        targets,
+                        ray,
+                    );
+                    if (!hit) {
+                        return null;
+                    }
+
+                    const anchor = hit.target.stack.position;
+                    // A side hit lies on the boundary. Nudge it into the
+                    // visible block before rounding it to a garden cell.
+                    const point = hit.hitPoint.lerp(anchor, 0.000001);
+                    return {
+                        x: Math.round(point.x) + 0,
+                        z: Math.round(point.z) + 0,
+                    };
+                },
             });
             if (cell) {
                 pendingStore.getState().moveTo(cell);
@@ -239,7 +269,7 @@ function PendingHudPlacementCanvasTaps() {
             window.removeEventListener('pointerup', handlePointerUp);
             window.removeEventListener('pointercancel', handlePointerCancel);
         };
-    }, [camera, canvas, pendingStore]);
+    }, [camera, canvas, pendingStore, targets]);
 
     return null;
 }
@@ -342,7 +372,9 @@ function PendingHudPlacementHandle({
             try {
                 event.currentTarget.setPointerCapture(event.pointerId);
             } catch {
-                // Pointer capture is best-effort.
+                // Without capture, a release outside the handle cannot end
+                // this gesture. Leave it unstarted so the camera stays free.
+                return;
             }
             dragRef.current = {
                 pointerId: event.pointerId,

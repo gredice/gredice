@@ -1307,6 +1307,16 @@ export function mergeMockGardenSandbox(
 }
 
 export function useCurrentGarden(): UseQueryResult<useCurrentGardenResponse | null> {
+    return useCurrentGardenQuery().query;
+}
+
+export type GardenBlockMutationTarget = {
+    garden: useCurrentGardenResponse;
+    gardenQueryKey: ReturnType<typeof currentGardenKeys>;
+    localSandboxStorageKey: string | null;
+};
+
+export function useCurrentGardenQuery() {
     const authenticatedGardenQueriesEnabled = useGameState(
         (state) => state.authenticatedGardenQueriesEnabled,
     );
@@ -1349,14 +1359,15 @@ export function useCurrentGarden(): UseQueryResult<useCurrentGardenResponse | nu
               selectedGardenId,
           });
 
-    return useQuery({
-        queryKey: currentGardenKeys(
-            winterMode,
-            currentGardenId,
-            isMock ? mockGardenProfile : undefined,
-            localSandboxStorageKey,
-            highTargetOperationVisuals ? 'operation-visuals' : undefined,
-        ),
+    const gardenQueryKey = currentGardenKeys(
+        winterMode,
+        currentGardenId,
+        isMock ? mockGardenProfile : undefined,
+        localSandboxStorageKey,
+        highTargetOperationVisuals ? 'operation-visuals' : undefined,
+    );
+    const query = useQuery({
+        queryKey: gardenQueryKey,
         queryFn: async () => {
             if (localSandboxStorageKey) {
                 if (isLocalHudPreview) {
@@ -1483,6 +1494,7 @@ export function useCurrentGarden(): UseQueryResult<useCurrentGardenResponse | nu
                 (gardens !== null &&
                     (currentGardenId !== null || gardens !== undefined))),
     });
+    return { gardenQueryKey, localSandboxStorageKey, query };
 }
 
 export function useCurrentGardenCache() {

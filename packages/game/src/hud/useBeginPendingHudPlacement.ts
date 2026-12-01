@@ -13,6 +13,7 @@ import type { GardenStack } from '../types/Stack';
 import { useGameStateStore } from '../useGameState';
 import {
     getPendingHudPlacementStore,
+    hasCompetingHudPlacement,
     type PendingHudPlacementCell,
     type PendingHudPlacementStart,
 } from './pendingHudPlacement';
@@ -59,19 +60,27 @@ export function useBeginPendingHudPlacement() {
 
     return useCallback(
         (start: Omit<PendingHudPlacementStart, 'cell'>) => {
-            getPendingHudPlacementStore(gameStore)
-                .getState()
-                .begin({
-                    ...start,
-                    cell: resolvePendingHudPlacementStartCell({
-                        blockData,
-                        blockName: start.blockName,
-                        cameraSnapshot: gameStore
-                            .getState()
-                            .gameCamera?.getSnapshot(),
-                        garden,
-                    }),
-                });
+            const state = gameStore.getState();
+            const pending = getPendingHudPlacementStore(gameStore).getState();
+            if (
+                !garden ||
+                pending.placement ||
+                pending.previewSurfaces === 0 ||
+                hasCompetingHudPlacement(state)
+            ) {
+                return false;
+            }
+
+            pending.begin({
+                ...start,
+                cell: resolvePendingHudPlacementStartCell({
+                    blockData,
+                    blockName: start.blockName,
+                    cameraSnapshot: state.gameCamera?.getSnapshot(),
+                    garden,
+                }),
+            });
+            return true;
         },
         [blockData, garden, gameStore],
     );
