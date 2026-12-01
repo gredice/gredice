@@ -8,7 +8,10 @@ test('opens an isolated simulated day and resets to live discovery with no simul
     const requests: string[] = [];
     await page.route('**/api/**', async (route) => {
         const request = route.request();
-        const path = new URL(request.url()).pathname;
+        const path = new URL(request.url()).pathname.replace(
+            /^\/api\/gredice(?=\/api\/)/u,
+            '',
+        );
         requests.push(`${request.method()} ${path}`);
         if (path === '/api/occasions/advent/active') {
             await route.fulfill({ json: { campaign: null } });
