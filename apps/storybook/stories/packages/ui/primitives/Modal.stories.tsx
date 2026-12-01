@@ -160,7 +160,13 @@ function InitialFocusModal(args: ComponentProps<typeof Modal>) {
                 <Typography level="h5">Dodaj napomenu</Typography>
                 <Input fullWidth label="Naziv" defaultValue="Gredica 12" />
                 <label className="space-y-1">
-                    <Typography level="body2">Napomena</Typography>
+                    <Typography
+                        level="body2"
+                        component="span"
+                        className="block"
+                    >
+                        Napomena
+                    </Typography>
                     <textarea
                         className="min-h-28 w-full rounded-md border bg-background p-3"
                         placeholder="Dodaj napomenu"

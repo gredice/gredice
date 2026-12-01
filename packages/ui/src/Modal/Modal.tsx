@@ -29,8 +29,9 @@ export type ModalProps = Omit<HTMLAttributes<HTMLDivElement>, 'title'> & {
      * that element, `true` the first tabbable element (or the popup when
      * there is none), and `false` leaves focus where it is. A function
      * gets the interaction that opened the modal (`mouse`, `touch`, `pen`,
-     * `keyboard` or `''`) and returns one of those, `null` for the first
-     * tabbable element or `undefined` to leave focus alone.
+     * `keyboard` or `''`) and returns an element to focus, `true` or `null`
+     * for the first tabbable element, or `false` or `undefined` to leave
+     * focus alone.
      *
      * Left out, the desktop dialog focuses its first tabbable element, or
      * itself when opened by touch, and the phone sheet focuses itself, so
