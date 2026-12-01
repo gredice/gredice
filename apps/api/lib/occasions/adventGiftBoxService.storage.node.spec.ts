@@ -28,6 +28,7 @@ import {
     createTestGarden,
     ensureFarmId,
 } from '../../../../packages/storage/tests/helpers/testHelpers';
+import { getAdventGiftBoxStatus } from './adventGiftBox';
 import {
     type AdventGiftBoxDependencies,
     createAdventGiftBoxService,
@@ -122,12 +123,30 @@ test('real gift transaction commits one inventory event, block/stack mutation, a
     const fixtureData = await fixture();
     const command = commandFromFixture(fixtureData);
     const service = integrationService();
+    const otherAccount = await createAccount();
+    const status = await getAdventGiftBoxStatus(command);
+    assert.equal(status?.status, 'available');
+    assert.equal(
+        status?.status === 'available' ? status.unlocksAt : null,
+        '2025-12-24T23:00:00.000Z',
+    );
+    assert.equal(
+        await getAdventGiftBoxStatus({ ...command, accountId: otherAccount }),
+        null,
+    );
 
     assert.deepEqual(await service(command), {
         ok: true,
         replayed: false,
         reward,
     });
+    assert.deepEqual(await getAdventGiftBoxStatus(command), {
+        status: 'opened',
+    });
+    assert.equal(
+        await getAdventGiftBoxStatus({ ...command, accountId: otherAccount }),
+        null,
+    );
     await withGardenPlacementTransaction(fixtureData.gardenId, (transaction) =>
         softDeleteGardenOnce(fixtureData.gardenId, transaction),
     );
