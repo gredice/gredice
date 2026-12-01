@@ -512,7 +512,7 @@ The improvements below are follow-ups under #5933:
   5, 6, 7): #5921;
 - frog blink, slug and bat pivots, cow graze pitch (3, 4, 9): #5922;
 - hedgehog redesign (8): #5923;
-- ladybug cover (10): #5924.
+- ladybug cover (10): #5924, settled (see 10).
 
 1. **Triangle budget.** The farm animals and pets sit at 3,402 to 3,444 of
    the 3,450 cap. The finer hoof, ear and patch rims were paid for by
@@ -558,12 +558,17 @@ The improvements below are follow-ups under #5933:
 9. **Cow graze pitch.** A grazing cow pitches its head 64° down
    (`cowPose.ts`), so the camera mostly sees the crown. A smaller pitch
    would show more face; that is a code change.
-10. **Ladybug cover.** `apps/www/public/assets/environment-animals/Ladybug.webp`,
+10. ~~**Ladybug cover.** `apps/www/public/assets/environment-animals/Ladybug.webp`,
     the ladybug's picture in the environment animal directory, is an old
     Blender render of the original low-poly ladybug, and no script in the
     repository makes it. A render of the new model at that size (768
     pixels) also shows the eight-sided antenna and leg tips, which the game
-    never shows that close. Replace it, and with what?
+    never shows that close. Replace it, and with what?~~ Decided 2026-12-01
+    (#5924): the picture is now the new ladybug at rest, underwings hidden,
+    in the game's midday light. `assets/scripts/render-ladybug-cover.py`
+    renders it from `Ladybug.blend` and gives every part a Subdivision
+    Surface for that render only, so the antenna and leg tips are round.
+    Run twice with the same Blender, it writes the same bytes.
 
 Known limitations:
 
