@@ -900,7 +900,7 @@ def restyle_bridge():
 
 
 # ------------------------------------------------------------------ mulch
-# A mulch model is one tile of mulch: a low bed with chunky pieces on it.
+# A mulch model is one tile of mulch: a low bed with pieces lying on it.
 # The pieces are laid out in mulch_layouts.py. The model keeps its original
 # footprint, a third of a tile, and world heights. The game draws the bed
 # itself, shaped to the neighbouring tiles, and scales the pieces back up
@@ -978,8 +978,15 @@ def restyle_mulch(object_name, role):
             (centre_x + 0.5, centre_y + 0.5),
         )
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
-    # Every piece is smooth all over: a stalk's ridge and a chip's rim round
-    # over, so no edge is marked sharp.
+    # A flat piece has no inside to tell which way its face looks, and no
+    # piece has an underside. A face left looking down is lit from below
+    # and takes the cool shade tint, which shows as grey litter.
+    bm.normal_update()
+    down = [face for face in bm.faces if face.normal.z < -0.0001]
+    if down:
+        bmesh.ops.reverse_faces(bm, faces=down)
+    # Every piece is smooth all over: a chip's rim and a lock's ridge round
+    # over and a stalk is one flat face, so no edge is marked sharp.
     party_style.replace_mesh(obj, bm, weighted_normals=False)
     obj.data.update()
 

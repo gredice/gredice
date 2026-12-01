@@ -18,48 +18,42 @@ type WateringCanNodeName = Extract<
 >;
 type WateringCanNode = GLTFResult['nodes'][WateringCanNodeName];
 
-const bodyNodeNames = [
-    'WateringCan_Body',
-    'WateringCan_Spout',
-] satisfies WateringCanNodeName[];
-
-const trimNodeNames = [
-    'WateringCan_Base_Ring',
-    'WateringCan_Fill_Rim',
-    'WateringCan_Handle',
-    'WateringCan_Rose_Head',
-] satisfies WateringCanNodeName[];
-
-const darkNodeNames = [
-    'WateringCan_Rose_Face_Dots',
-] satisfies WateringCanNodeName[];
+function wateringCanMaterial(color: string, roughness: number) {
+    return { color, metalness: 0, roughness, side: DoubleSide };
+}
 
 // Linear albedo in sRGB hex: the scene lights a sunlit face to about 3.2
-// times its albedo (assets/scripts/party-pass-props.py). Enamel blue body
-// #3f8ff0 and holiday gold trim #f2c040 from the roles in GAME_ART.md, and a
-// steel rose plate #8fc0ee.
-export const wateringCanBodyMaterial = {
-    color: seasonalRoles.enamelBlue.albedo,
-    metalness: 0,
-    roughness: seasonalRoles.enamelBlue.roughness,
-    side: DoubleSide,
-};
+// times its albedo (assets/scripts/party-pass-props.py). The roles are in
+// GAME_ART.md: the drum is galvanised zinc, which shows #bfd2b0, and the
+// wooden grip dark timber, #dc8427; the brass rose and its iron holes are
+// the holiday gold and iron seasonal roles.
+const zincMaterial = wateringCanMaterial('#747f6b', 0.4);
+const brassMaterial = wateringCanMaterial(
+    seasonalRoles.holidayGold.albedo,
+    seasonalRoles.holidayGold.roughness,
+);
+const gripMaterial = wateringCanMaterial('#855224', 0.55);
+const roseHoleMaterial = wateringCanMaterial(
+    seasonalRoles.iron.albedo,
+    seasonalRoles.iron.roughness,
+);
 
-export const wateringCanTrimMaterial = {
-    color: seasonalRoles.holidayGold.albedo,
-    metalness: 0,
-    roughness: seasonalRoles.holidayGold.roughness,
-    side: DoubleSide,
-};
+/**
+ * The can's lit parts, one mesh per colour. WateringCan below and the
+ * instanced renderer in AdditionalEntityInstances.tsx both draw this list.
+ */
+export const wateringCanParts = [
+    // Drum, hood, spout and carrying arch.
+    { nodeName: 'WateringCan_Body', material: zincMaterial },
+    { nodeName: 'WateringCan_Handle_Grip', material: gripMaterial },
+    { nodeName: 'WateringCan_Rose_Head', material: brassMaterial },
+    { nodeName: 'WateringCan_Rose_Face_Dots', material: roseHoleMaterial },
+] satisfies {
+    nodeName: WateringCanNodeName;
+    material: ReturnType<typeof wateringCanMaterial>;
+}[];
 
-export const wateringCanRoseMaterial = {
-    color: '#5a7895',
-    metalness: 0,
-    roughness: 0.3,
-    side: DoubleSide,
-};
-
-const wateringCanScale = 0.35;
+export const wateringCanScale = 0.35;
 
 function WateringCanPart({
     children,
@@ -93,12 +87,12 @@ export function WateringCan({ stack, block, rotation }: EntityInstanceProps) {
             rotation={animatedRotation as unknown as [number, number, number]}
             scale={wateringCanScale}
         >
-            {bodyNodeNames.map((nodeName) => {
+            {wateringCanParts.map(({ nodeName, material }) => {
                 const node = nodes[nodeName];
 
                 return (
                     <WateringCanPart key={nodeName} node={node}>
-                        <meshStandardMaterial {...wateringCanBodyMaterial} />
+                        <meshStandardMaterial {...material} />
                         <SnowOverlay
                             geometry={node.geometry}
                             {...snowPresets.tool}
@@ -109,39 +103,6 @@ export function WateringCan({ stack, block, rotation }: EntityInstanceProps) {
                             darkness={0.82}
                             glossiness={0.88}
                         />
-                    </WateringCanPart>
-                );
-            })}
-            {trimNodeNames.map((nodeName) => {
-                const node = nodes[nodeName];
-
-                return (
-                    <WateringCanPart key={nodeName} node={node}>
-                        <meshStandardMaterial {...wateringCanTrimMaterial} />
-                        <SnowOverlay
-                            geometry={node.geometry}
-                            {...snowPresets.tool}
-                        />
-                        <RainWetOverlay
-                            geometry={node.geometry}
-                            topSurfaceBias={3}
-                            darkness={0.75}
-                            glossiness={0.9}
-                        />
-                    </WateringCanPart>
-                );
-            })}
-            {darkNodeNames.map((nodeName) => {
-                const node = nodes[nodeName];
-
-                return (
-                    <WateringCanPart key={nodeName} node={node}>
-                        <meshStandardMaterial {...wateringCanRoseMaterial} />
-                        <SnowOverlay
-                            geometry={node.geometry}
-                            {...snowPresets.tool}
-                        />
-                        <RainWetOverlay geometry={node.geometry} />
                     </WateringCanPart>
                 );
             })}

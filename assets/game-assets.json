@@ -681,7 +681,7 @@
             "name": "MulchHey",
             "source": "MulchHey.blend",
             "output": "MulchHey.glb",
-            "version": "75abddb14fed",
+            "version": "a119c07b59ae",
             "preload": "primary",
             "objects": ["Mulch Hey"]
         },
@@ -689,7 +689,7 @@
             "name": "MulchCoconut",
             "source": "MulchCoconut.blend",
             "output": "MulchCoconut.glb",
-            "version": "37469f8748bb",
+            "version": "20ca45f849c4",
             "preload": "primary",
             "objects": ["Mulch Coconut"]
         },
@@ -1561,16 +1561,13 @@
             "name": "WateringCan",
             "source": "WateringCan.blend",
             "output": "WateringCan.glb",
-            "version": "6e4a908aaaa1",
+            "version": "ed9baea5dde4",
             "preload": "lazy",
             "objects": [
-                "WateringCan_Base_Ring",
                 "WateringCan_Body",
-                "WateringCan_Fill_Rim",
-                "WateringCan_Handle",
+                "WateringCan_Handle_Grip",
                 "WateringCan_Rose_Face_Dots",
                 "WateringCan_Rose_Head",
-                "WateringCan_Spout",
                 "WateringCan_Water"
             ]
         },

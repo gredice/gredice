@@ -49,6 +49,7 @@ import { TerrainRimInstances } from './terrainRim/TerrainRimInstances';
 import { TerrainVergeInstances } from './terrainRim/TerrainVergeInstances';
 import { treeEntityScale } from './treeEntityScale';
 import { tulipBouquetStems } from './tulipBouquet';
+import { wateringCanParts } from './WateringCan';
 
 export const instancedBlockNames = [
     'Block_Grass',
@@ -162,7 +163,7 @@ const instancedSnowOverlayCounts = {
     Raised_Bed: 2,
     Shade: 1,
     Stool: 1,
-    WateringCan: 7,
+    WateringCan: wateringCanParts.length,
     WaterWell: 4,
     Tree: 1,
     Tulip: tulipBouquetStems.length * 2,

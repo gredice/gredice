@@ -17,14 +17,14 @@ export const mulchBlockNames: MulchBlockName[] = [
 
 /**
  * The bed under the mulch pieces, as albedo: the `bed` tone of each mulch
- * role in `assets/scripts/mulch_layouts.py`. At midday players see deep
- * straw about #d3a148, rust coir #934a31 and bark brown #a4643a. The pieces
- * carry their own colours in the models; a unit test checks these against
- * the bed each model was built with.
+ * role in `assets/scripts/mulch_layouts.py`. Under the fine straw the bed
+ * shows only as depth between the stalks. The pieces carry their own
+ * colours in the models; a unit test checks these against the bed each
+ * model was built with.
  */
 export const mulchBedColors = {
-    MulchCoconut: '#582915',
-    MulchHey: '#7f5e21',
+    MulchCoconut: '#592c17',
+    MulchHey: '#73511e',
     MulchWood: '#633a1b',
 } satisfies Record<MulchBlockName, string>;
 
@@ -68,9 +68,9 @@ type MulchPatchCorner = {
 };
 
 /**
- * One piece lying on a mulch bed: a bark chip, a straw or a coir fibre.
- * Pieces come from the mulch models, laid out in
- * `assets/scripts/mulch_layouts.py`.
+ * One piece lying on a mulch bed: a bark chip, a lock of coir or a stalk
+ * of straw. A straw tile carries 180 stalks. Pieces come from the mulch
+ * models, laid out in `assets/scripts/mulch_layouts.py`.
  */
 export type MulchPiece = {
     /** Linear r, g, b per vertex. */
@@ -210,13 +210,11 @@ function positiveQuarterTurns(quarterTurns: number) {
  * neighbouring tiles do not repeat. Rotating the block turns its pieces a
  * quarter turn more.
  *
- * - Chips and coir curls are compact, so their tiles step a quarter turn
+ * - Chips and coir locks are compact, so their tiles step a quarter turn
  *   between neighbours and show all four turns.
- * - Straws are long and point somewhere. With quarter turns, three of the
- *   four tiles around a corner show the same corner of the layout, each a
- *   quarter turn on, and the straws there line up into a star. So straw
- *   tiles turn half round like a chessboard, and each corner of the layout
- *   meets the other three.
+ * - Straw lies combed one way. A half turn keeps that direction, so straw
+ *   tiles turn half round like a chessboard and a bed stays combed from
+ *   end to end; quarter turns would weave it into a check of squares.
  */
 export function getMulchPatchPieceTurns(
     blockName: MulchBlockName,

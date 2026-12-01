@@ -1566,13 +1566,10 @@ export type GLTFResult = GLTF & {
         Tree_AutumnThinning: THREE.Mesh;
         Tulip: THREE.Mesh;
         Tulip_Leaves: THREE.Mesh;
-        WateringCan_Base_Ring: THREE.Mesh;
         WateringCan_Body: THREE.Mesh;
-        WateringCan_Fill_Rim: THREE.Mesh;
-        WateringCan_Handle: THREE.Mesh;
+        WateringCan_Handle_Grip: THREE.Mesh;
         WateringCan_Rose_Face_Dots: THREE.Mesh;
         WateringCan_Rose_Head: THREE.Mesh;
-        WateringCan_Spout: THREE.Mesh;
         WateringCan_Water: THREE.Mesh;
         WaterWell_Rope: THREE.Mesh;
         WaterWell_Stone_Dark: THREE.Mesh;
@@ -2095,6 +2092,7 @@ export type GLTFResult = GLTF & {
         'Material.Water': THREE.MeshStandardMaterial;
         'Material.WateringCan.Body': THREE.MeshStandardMaterial;
         'Material.WateringCan.Dark': THREE.MeshStandardMaterial;
+        'Material.WateringCan.Grip': THREE.MeshStandardMaterial;
         'Material.WateringCan.Trim': THREE.MeshStandardMaterial;
         'Material.WaterWell.Rope': THREE.MeshStandardMaterial;
         'Material.WhiteFenceGate.Hardware': THREE.MeshStandardMaterial;

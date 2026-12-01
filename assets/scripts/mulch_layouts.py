@@ -6,10 +6,10 @@ also runs on its own and writes a top-down preview of the layouts:
 
     python3 assets/scripts/mulch_layouts.py /tmp/mulch-layouts.svg
 
-A mulch tile is a low bed in the darker tone with chunky pieces lying on it:
-bark chips, coir curls on soft cushions, or bundles of straw. Coordinates are
-in tile units: the tile spans -0.5 to 0.5, x to the right and y up in the top
-view. Heights are world heights above the ground.
+A mulch tile is a low bed in the darker tone with pieces lying on it: chunky
+bark chips, shaggy locks of coir on soft cushions, or a dense thatch of fine
+straw. Coordinates are in tile units: the tile spans -0.5 to 0.5, x to the
+right and y up in the top view. Heights are world heights above the ground.
 
 The game draws the bed itself, shaped to the neighbouring tiles
 (`entities/raisedBed/mulchPatchGeometry`), and adds the pieces from the
@@ -53,10 +53,11 @@ MAX_TOP = 0.06
 # Colours as `party_style.screen_to_albedo` takes them: the on-screen colour
 # of a sunlit top face. That fit ignores the blue the sky fill adds to a top
 # face, which turns a dark warm colour pink in the game, so every tone but
-# the shared roles is authored a step warmer than it should look. The
-# comments give what the game shows at midday. `bed` is the layer under the
-# pieces; `main` is the role colour that `party-pass-terrain.py` lists as
-# `mulch_wood`, `mulch_coconut` and `mulch_hay`.
+# the shared roles is authored a step warmer than it should look. A
+# comment gives what the game shows at midday, where that was measured.
+# `bed` is the layer under the pieces; `main` is the role colour that
+# `party-pass-terrain.py` lists as `mulch_wood`, `mulch_coconut` and
+# `mulch_hay`.
 TONES = {
     # Bark chips: warm amber-brown, with darker bark and a few pale cut faces.
     "mulch_wood": {
@@ -66,21 +67,26 @@ TONES = {
         "light": "#e4a039",  # shows about #dda055
         "pale": "#ecb455",  # shows about #eab56c
     },
-    # Coir: rust red-brown, well away from the amber wood and the yellow hay.
+    # Coir: chestnut brown, redder and deeper than the amber wood and well
+    # away from the yellow hay. No salmon or pink: light curls in those tones
+    # read as worms.
     "mulch_coconut": {
-        "bed": "#933f0c",  # shows about #934a31
-        "main": "#bb5819",  # shows about #b85f3d
-        "dark": "#a84b12",  # shows about #a65436
-        "light": "#d06f27",  # shows about #cc7449
-        "pale": "#e18842",  # shows about #dc8a5e
+        "bed": "#94430f",
+        "main": "#be601f",
+        "dark": "#a85016",
+        "light": "#d07829",
+        "pale": "#e09240",
     },
-    # Straw: the seasonal hay role and its shade, over a deeper straw bed.
+    # Straw: the seasonal hay role with a deeper shade and paler dry
+    # stalks, over a deep bed that shows as depth between them. The stalks
+    # are flat and all take the same light, so the tones are set wider apart
+    # than on chunky pieces: they carry the texture alone.
     "mulch_hay": {
-        "bed": "#d29a20",  # shows about #d3a148
+        "bed": "#bf851a",
         "main": party_style.SEASONAL_ROLES["hay"][0],
-        "dark": party_style.SEASONAL_ROLES["hay_shade"][0],
-        "light": "#f4d359",  # shows about #f5d56c
-        "pale": "#f5d86b",  # shows about #f8dc80
+        "dark": "#d6a23c",
+        "light": "#f5d866",
+        "pale": "#f9e9a4",
     },
 }
 
@@ -131,68 +137,39 @@ def chip(x, y, length, width, angle, top, tone, tilt=0.0, roll=0.0, skew=0.0):
     return {"centre": (x, y), "verts": foot + crown, "faces": faces, "tone": tone}
 
 
-def strand(points, width, tops, tone):
-    """A rounded stalk along `points`, with a ridge at `tops` and blunt ends.
+def tuft(x, y, heading, lengths, spread, top, tone, width=0.052, base=0.05):
+    """A lock of coir: tapered fibres that fan out from one root.
 
-    `tops` is one height, or one per point so a stalk can rise over another.
+    `lengths` has one entry per fibre and `spread` is the fan's full angle
+    around `heading`. The roots sit side by side over `base`, so the lock
+    is broad where it starts and ends in loose points. Each fibre is a
+    ridge that runs down to its tip.
     """
-    if isinstance(tops, (int, float)):
-        tops = [tops] * len(points)
-    verts = []
-    last = len(points) - 1
-    for index, (px, py) in enumerate(points):
-        ax, ay = points[max(0, index - 1)]
-        bx, by = points[min(last, index + 1)]
-        length = math.hypot(bx - ax, by - ay)
-        tx, ty = (bx - ax) / length, (by - ay) / length
-        nx, ny = -ty, tx
-        # Pull the ridge in at both ends: the end face slopes like a cut straw.
-        pull = width * 0.4 * (1 if index == 0 else -1 if index == last else 0)
-        verts.append((px + nx * width / 2, py + ny * width / 2, PIECE_FOOT))
-        verts.append((px + tx * pull, py + ty * pull, tops[index]))
-        verts.append((px - nx * width / 2, py - ny * width / 2, PIECE_FOOT))
-    faces = []
-    for index in range(last):
-        a, b = index * 3, index * 3 + 3
-        faces.append((a, a + 1, b + 1, b))
-        faces.append((a + 1, a + 2, b + 2, b + 1))
-    faces.append((0, 2, 1))
-    faces.append((last * 3, last * 3 + 1, last * 3 + 2))
-    centre = (
-        sum(point[0] for point in points) / len(points),
-        sum(point[1] for point in points) / len(points),
-    )
+    count = len(lengths)
+    across = math.radians(heading + 90)
+    verts, faces = [], []
+    for index, length in enumerate(lengths):
+        along = index / (count - 1) - 0.5 if count > 1 else 0.0
+        angle = math.radians(heading + spread * along)
+        dx, dy = math.cos(angle), math.sin(angle)
+        root_x = x + math.cos(across) * along * base
+        root_y = y + math.sin(across) * along * base
+        first = len(verts)
+        verts += [
+            (root_x - dy * width / 2, root_y + dx * width / 2, PIECE_FOOT),
+            (root_x + dx * width * 0.4, root_y + dy * width * 0.4, top),
+            (root_x + dy * width / 2, root_y - dx * width / 2, PIECE_FOOT),
+            (root_x + dx * length, root_y + dy * length, BED_TOP + 0.004),
+        ]
+        faces += [
+            (first, first + 1, first + 3),
+            (first + 1, first + 2, first + 3),
+            (first, first + 2, first + 1),
+        ]
+    xs = [vert[0] for vert in verts]
+    ys = [vert[1] for vert in verts]
+    centre = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
     return {"centre": centre, "verts": verts, "faces": faces, "tone": tone}
-
-
-def straw(x, y, length, angle, width, top, tone, lift=0.0):
-    """A straight stalk centred on (x, y). `lift` raises its far end."""
-    angle = math.radians(angle)
-    dx, dy = math.cos(angle) * length / 2, math.sin(angle) * length / 2
-    return strand(
-        [(x - dx, y - dy), (x + dx, y + dy)], width, [top - lift, top + lift], tone
-    )
-
-
-def fibre(x, y, length, heading, bend, width, top, tone, segments=4, lift=0.0):
-    """A curved fibre through (x, y): `length` long, turning `bend` degrees.
-
-    `heading` is its direction at the middle. `lift` raises its far end.
-    """
-    turn = math.radians(bend)
-    heading = math.radians(heading)
-    radius = length / turn
-    centre_x = x - math.sin(heading) * radius
-    centre_y = y + math.cos(heading) * radius
-    points, tops = [], []
-    for index in range(segments + 1):
-        along = index / segments - 0.5
-        angle = heading - math.pi / 2 + turn * along
-        points.append(
-            (centre_x + math.cos(angle) * radius, centre_y + math.sin(angle) * radius)
-        )
-        tops.append(top + lift * along * 2)
-    return strand(points, width, tops, tone)
 
 
 def cushion(x, y, length, width, angle, top, tone, sides=8):
@@ -207,6 +184,72 @@ def cushion(x, y, length, width, angle, top, tone, sides=8):
         verts.append((x + u, y + v, PIECE_FOOT))
     faces = [(0, 1 + index, 1 + (index + 1) % sides) for index in range(sides)]
     return {"centre": (x, y), "verts": verts, "faces": faces, "tone": tone}
+
+
+def scatter(seed):
+    """A repeatable stream of numbers from 0 to 1, the same on every machine."""
+    state = seed
+
+    def draw():
+        nonlocal state
+        state = (state * 1103515245 + 12345) % 2147483648
+        return state / 2147483648
+
+    return draw
+
+
+def settle(make, x, y, limit, keep_out=0.0):
+    """The piece `make(x, y)` builds, pulled toward the tile's middle until
+    it reaches no further than `limit`. A seam piece stops at `keep_out`."""
+    for _ in range(40):
+        piece = make(x, y)
+        if piece_extent(piece) <= limit or max(abs(x), abs(y)) <= keep_out:
+            return piece
+        x, y = x * 0.985, y * 0.985
+    return piece
+
+
+def stalk(x, y, length, angle, width, top, tone, lift=0.0, lean=0.0):
+    """A fine straw centred on (x, y): a thin flat blade lying on the others.
+    `lift` raises its far end and `lean` one long edge, so stalks that
+    cross do not lie in one plane and each catches the light its own way."""
+    angle = math.radians(angle)
+    dx, dy = math.cos(angle) * length / 2, math.sin(angle) * length / 2
+    nx, ny = -math.sin(angle) * width / 2, math.cos(angle) * width / 2
+    verts = [
+        (x - dx + nx, y - dy + ny, top - lift + lean),
+        (x - dx - nx, y - dy - ny, top - lift - lean),
+        (x + dx - nx, y + dy - ny, top + lift - lean),
+        (x + dx + nx, y + dy + ny, top + lift + lean),
+    ]
+    return {"centre": (x, y), "verts": verts, "faces": [(0, 1, 2, 3)], "tone": tone}
+
+
+def drift_tone(x, y, draw, tones, drifts, share=0.6):
+    """A tone for the piece at (x, y). Pieces near the same drift mostly
+    share its tone, so the litter shows broad soft patches of tone, like a
+    painted texture, instead of an even speckle."""
+    nearest = min(
+        range(len(drifts)),
+        key=lambda index: (x - drifts[index][0]) ** 2 + (y - drifts[index][1]) ** 2,
+    )
+    pick = draw()
+    if draw() < share:
+        return tones[nearest % len(tones)]
+    return tones[int(pick * len(tones)) % len(tones)]
+
+
+# Centres of the tone drifts: a loose ring off the tile's middle, sides and
+# diagonals.
+DRIFTS = (
+    (-0.30, 0.24),
+    (0.08, 0.34),
+    (0.36, 0.08),
+    (-0.10, 0.02),
+    (-0.36, -0.14),
+    (0.22, -0.20),
+    (-0.08, -0.38),
+)
 
 
 def wood_pieces():
@@ -241,128 +284,131 @@ def wood_pieces():
     ]
 
 
+# Coir locks turn around this point, off the tile's middle, like the hair
+# on a coconut shell. Tiles are turned a quarter between neighbours, so a
+# bed shows whorls and no two neighbours comb the same way.
+COIR_WHORL = (0.07, -0.05)
+
+
+def coir_heading(x, y, draw, wobble=50):
+    """Along the whorl at (x, y), with some wobble."""
+    around = math.degrees(math.atan2(y - COIR_WHORL[1], x - COIR_WHORL[0]))
+    return around + 100 + (draw() - 0.5) * wobble
+
+
 def coconut_pieces():
+    draw = scatter(11)
+    tones = ("main", "light", "pale", "dark", "light", "main", "pale")
     pieces = [
-        # Low cushions: soft swells of the mat under the fibres.
-        cushion(-0.200, 0.210, 0.40, 0.34, 25, 0.038, "dark"),
-        cushion(0.215, 0.190, 0.36, 0.32, 110, 0.039, "dark"),
-        cushion(-0.220, -0.210, 0.36, 0.32, 70, 0.039, "dark"),
-        cushion(0.205, -0.220, 0.40, 0.34, -10, 0.038, "dark"),
+        # Low cushions: soft swells of the mat under the locks.
+        cushion(-0.200, 0.210, 0.40, 0.34, 25, 0.034, "dark", sides=6),
+        cushion(0.215, 0.190, 0.36, 0.32, 110, 0.035, "dark", sides=6),
+        cushion(-0.220, -0.210, 0.36, 0.32, 70, 0.035, "dark", sides=6),
+        cushion(0.205, -0.220, 0.40, 0.34, -10, 0.034, "dark", sides=6),
     ]
-    # Core: short curled fibres, thick as rope, tangled over the whole bed.
-    # Around the edge, every other one points across it instead of along it,
-    # so they do not close into a frame.
-    for x, y, length, heading, bend, top, tone in (
-        (-0.290, 0.300, 0.20, -42, 80, 0.050, "light"),
-        (-0.090, 0.325, 0.23, -14, -70, 0.054, "pale"),
-        (0.115, 0.300, 0.19, 56, 85, 0.051, "main"),
-        (0.300, 0.285, 0.22, -72, -75, 0.055, "light"),
-        (-0.300, 0.095, 0.19, 48, -85, 0.055, "pale"),
-        (-0.110, 0.120, 0.27, -42, 65, 0.057, "main"),
-        (0.100, 0.095, 0.27, 66, -60, 0.053, "light"),
-        (0.315, 0.080, 0.23, 98, 80, 0.050, "pale"),
-        (-0.310, -0.110, 0.23, -82, 75, 0.051, "main"),
-        (-0.095, -0.100, 0.27, 78, 60, 0.054, "pale"),
-        (0.120, -0.105, 0.27, -34, -70, 0.057, "light"),
-        (0.300, -0.130, 0.19, 126, -85, 0.054, "main"),
-        (-0.295, -0.300, 0.22, -24, -75, 0.055, "light"),
-        (-0.080, -0.300, 0.19, -42, 85, 0.050, "main"),
-        (0.125, -0.325, 0.23, -12, -70, 0.053, "pale"),
-        (0.295, -0.295, 0.20, 32, 80, 0.051, "light"),
-    ):
-        pieces.append(
-            fibre(x, y, length, heading, bend, 0.076, top, tone, segments=3)
-        )
-    # Seam: shorter fibres over each side, no two sides alike.
-    for x, y, length, heading, bend, top, tone in (
-        (0.450, 0.330, 0.20, 100, 85, 0.052, "pale"),
-        (0.442, 0.050, 0.20, 72, -90, 0.049, "main"),
-        (0.450, -0.230, 0.20, 106, 85, 0.053, "light"),
-        (-0.450, -0.340, 0.20, 78, -85, 0.049, "light"),
-        (-0.445, -0.060, 0.20, 104, 90, 0.053, "pale"),
-        (-0.450, 0.220, 0.20, 76, -85, 0.051, "main"),
-        (-0.330, 0.450, 0.20, 10, 85, 0.049, "main"),
-        (-0.050, 0.455, 0.20, -16, -90, 0.053, "light"),
-        (0.230, 0.447, 0.20, 14, 85, 0.051, "pale"),
-        (0.340, -0.450, 0.20, -12, -85, 0.053, "pale"),
-        (0.060, -0.455, 0.20, 16, 90, 0.049, "light"),
-        (-0.220, -0.447, 0.20, -14, -85, 0.051, "main"),
-    ):
-        pieces.append(
-            fibre(x, y, length, heading, bend, 0.072, top, tone, segments=2)
-        )
+    # Core: shaggy locks combed around the whorl and laid over each other
+    # like fur, each a brush of four fibres that ends in loose points.
+    index = 0
+    for row in range(5):
+        for column in range(4):
+            x = -0.30 + column * 0.20 + (row % 2) * 0.07 + (draw() - 0.5) * 0.06
+            y = -0.32 + row * 0.16 + (draw() - 0.5) * 0.06
+            heading = coir_heading(x, y, draw)
+            reach = 0.22 + draw() * 0.07
+            lengths = (
+                (reach * 0.62, reach, reach * 0.86, reach * 0.55),
+                (reach * 0.8, reach * 0.94, reach, reach * 0.66),
+                (reach * 0.55, reach * 0.9, reach),
+            )[index % 3]
+            top = 0.047 + ((index * 5) % 4) * 0.0035
+            tone = tones[(index * 3 + row) % len(tones)]
+            index += 1
+            pieces.append(
+                settle(
+                    lambda px, py: tuft(
+                        px, py, heading, lengths, 38, top, tone,
+                        width=0.075, base=0.07,
+                    ),
+                    x - math.cos(math.radians(heading)) * reach * 0.45,
+                    y - math.sin(math.radians(heading)) * reach * 0.45,
+                    CORE_LIMIT,
+                )
+            )
+    # Seam: three shorter locks over each side, no two sides alike, combed
+    # the same way so the fur runs on over the tile edge.
+    for side in range(4):
+        for step in range(3):
+            along = -0.31 + step * 0.31 + (draw() - 0.5) * 0.10
+            out = 0.43 + draw() * 0.03
+            x, y = ((out, along), (-along, out), (-out, -along), (along, -out))[side]
+            heading = coir_heading(x, y, draw, wobble=30)
+            reach = 0.15 + draw() * 0.03
+            lengths = (reach * 0.8, reach, reach * 0.85)
+            top = 0.048 + ((index * 5) % 4) * 0.003
+            tone = tones[(index * 3 + side) % len(tones)]
+            index += 1
+            pieces.append(
+                settle(
+                    lambda px, py: tuft(
+                        px, py, heading, lengths, 34, top, tone,
+                        width=0.07, base=0.05,
+                    ),
+                    x - math.cos(math.radians(heading)) * reach * 0.45,
+                    y - math.sin(math.radians(heading)) * reach * 0.45,
+                    SEAM_LIMIT,
+                    keep_out=0.40,
+                )
+            )
     return pieces
 
 
-def bundle(x, y, length, angle, count, top, tones, lift=0.003, fan=5.0):
-    """Straws lying side by side, a little fanned and staggered."""
-    straws = []
-    across = math.radians(angle + 90)
-    for index in range(count):
-        offset = (index - (count - 1) / 2) * 0.066
-        slide = ((index * 7) % 3 - 1) * 0.03
-        along = math.radians(angle)
-        straws.append(
-            straw(
-                x + math.cos(across) * offset + math.cos(along) * slide,
-                y + math.sin(across) * offset + math.sin(along) * slide,
-                length * (1 - 0.08 * ((index * 5) % 3)),
-                angle + (index - (count - 1) / 2) * fan,
-                0.068,
-                top + 0.0015 * ((index * 3) % 2),
-                tones[index % len(tones)],
-                lift=lift if index % 2 == 0 else -lift,
-            )
-        )
-    return straws
+# A straw is thin against its length, eight times and more: short thick
+# ones read as chips of potato, not as straw.
+STALK_WIDTH = 0.034
+# Straw lies combed: most stalks run within a few degrees of this, off the
+# tile's sides and its diagonals. Straw tiles are turned half round between
+# neighbours (see `tile_turns`), which keeps the direction, so a bed is
+# combed one way from end to end.
+STRAW_COMB = 24.0
+
+
+def trimmed_stalk(x, y, length, angle, top, tone, lift, lean):
+    """A stalk cut short enough to lie on the tile: inside the core if its
+    middle is there, or over the seam if it lies out at a side."""
+    for _ in range(40):
+        piece = stalk(x, y, length, angle, STALK_WIDTH, top, tone, lift=lift, lean=lean)
+        seam = max(abs(x), abs(y)) >= SEAM_CENTRE_FROM + 0.01
+        if piece_extent(piece) <= (SEAM_LIMIT if seam else CORE_LIMIT):
+            break
+        length *= 0.96
+    return piece
 
 
 def hay_pieces():
+    draw = scatter(13)
+    tones = ("main", "light", "dark", "pale", "main", "light", "dark")
     pieces = []
-    # Core: bundles laid across each other, lower ones first.
-    pieces += bundle(-0.205, 0.215, 0.36, 12, 3, 0.043, ("main", "dark", "light"))
-    pieces += bundle(0.215, -0.205, 0.36, 24, 3, 0.043, ("dark", "main", "pale"))
-    pieces += bundle(0.205, 0.205, 0.36, -62, 3, 0.048, ("light", "main", "dark"))
-    pieces += bundle(-0.215, -0.205, 0.36, -52, 3, 0.048, ("main", "pale", "dark"))
-    pieces += bundle(0.000, 0.000, 0.42, 74, 3, 0.053, ("pale", "light", "main"))
-    # Loose straws in the gaps between the bundles. They point every which
-    # way: four alike around the middle would frame it like a box.
-    pieces += [
-        straw(0.020, 0.335, 0.24, 38, 0.066, 0.046, "light", lift=0.002),
-        straw(0.320, 0.010, 0.23, 14, 0.066, 0.051, "main", lift=-0.002),
-        straw(-0.030, -0.330, 0.24, -52, 0.066, 0.046, "pale", lift=0.002),
-        straw(-0.325, -0.015, 0.23, 72, 0.066, 0.051, "light", lift=-0.002),
-    ]
-    # Seam: pairs of straws lying over each side, no two sides alike.
-    for x, y, length, angle, top, tones in (
-        (0.425, 0.225, 0.25, 62, 0.045, ("main", "light")),
-        (0.405, -0.190, 0.24, 118, 0.049, ("pale", "dark")),
-        (-0.425, -0.235, 0.25, 68, 0.049, ("dark", "pale")),
-        (-0.430, 0.180, 0.24, 112, 0.045, ("main", "light")),
-        (-0.225, 0.425, 0.25, 152, 0.046, ("pale", "main")),
-        (0.190, 0.422, 0.24, 28, 0.048, ("dark", "light")),
-        (0.235, -0.425, 0.25, 158, 0.048, ("light", "dark")),
-        (-0.180, -0.418, 0.24, 22, 0.045, ("main", "pale")),
-    ):
-        pieces += bundle(x, y, length, angle, 2, top, tones, lift=0.002)
-    # One straw over the middle of each side, between the pairs.
-    pieces += [
-        straw(0.452, 0.015, 0.21, 72, 0.066, 0.052, "pale", lift=0.002),
-        straw(-0.448, -0.020, 0.21, 112, 0.066, 0.047, "main", lift=-0.002),
-        straw(-0.015, 0.450, 0.21, 164, 0.066, 0.052, "dark", lift=0.002),
-        straw(0.020, -0.452, 0.21, 22, 0.066, 0.047, "light", lift=-0.002),
-    ]
-    # A pair of straws across each corner, each at its own angle. Straw tiles
-    # are turned half round like a chessboard (see `tile_turns`), so where
-    # four tiles meet, the four different corners come together and their
-    # pairs cross into a heap.
-    for x, y, angle, top, tones in (
-        (0.405, 0.405, 128, 0.051, ("light", "main")),
-        (-0.410, 0.400, 18, 0.047, ("main", "pale")),
-        (-0.415, -0.405, 152, 0.049, ("pale", "dark")),
-        (0.400, -0.395, 74, 0.053, ("dark", "light")),
-    ):
-        pieces += bundle(x, y, 0.19, angle, 2, top, tones, lift=0.002)
+    # A thatch of fine straw on a loose grid over the whole tile. Three
+    # stalks in four lie close to the comb, the rest fall across it.
+    index = 0
+    for row in range(15):
+        for column in range(12):
+            x = -0.46 + column * 0.084 + (row % 2) * 0.04 + (draw() - 0.5) * 0.07
+            y = -0.46 + row * 0.066 + (draw() - 0.5) * 0.05
+            angle = STRAW_COMB + (draw() - 0.5) * (36 if index % 4 else 130)
+            length = 0.24 + draw() * 0.28
+            top = 0.034 + draw() * 0.016
+            lift = (draw() - 0.5) * 0.006
+            lean = (draw() - 0.5) * 0.003
+            tone = drift_tone(x, y, draw, tones, DRIFTS, share=0.4)
+            index += 1
+            pieces.append(
+                trimmed_stalk(
+                    min(0.46, max(-0.46, x)),
+                    min(0.46, max(-0.46, y)),
+                    length, angle, top, tone, lift, lean,
+                )
+            )
     return pieces
 
 
