@@ -115,6 +115,64 @@ test('exported canopy variants load as named meshes within the original triangle
     assert.ok(124 + 640 + 616 < triangles('Tree 1'));
 });
 
+function readModelBounds(fileName: string) {
+    const file = readFileSync(
+        new URL(
+            `../../../../apps/garden/public/assets/models/${fileName}`,
+            import.meta.url,
+        ),
+    );
+    const model: {
+        meshes: {
+            name: string;
+            primitives: { attributes: { POSITION: number } }[];
+        }[];
+        accessors: { min: number[]; max: number[] }[];
+    } = JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12)));
+    return (name: string) => {
+        const mesh = model.meshes.find((item) => item.name === name);
+        assert.ok(mesh, name);
+        const accessors = mesh.primitives.map(
+            (primitive) => model.accessors[primitive.attributes.POSITION],
+        );
+        return {
+            min: [0, 1, 2].map((axis) =>
+                Math.min(...accessors.map((item) => item.min[axis])),
+            ),
+            max: [0, 1, 2].map((axis) =>
+                Math.max(...accessors.map((item) => item.max[axis])),
+            ),
+        };
+    };
+}
+
+test('the sparse tree remnant sits on the branch tips, not between them', () => {
+    // glTF axes: y is up. The remnant dome covers every limb tip: it
+    // reaches down past the highest tip, rises above it, and spans the
+    // limbs' whole spread. A clump between the limbs (until 2026-12-01)
+    // left bare tips sticking out above and around it.
+    const bounds = readModelBounds('Tree.glb');
+    const sparse = bounds('Tree_AutumnSparse');
+    const branches = bounds('Tree_AutumnBranches');
+    assert.ok(sparse.min[1] < branches.max[1]);
+    assert.ok(sparse.max[1] > branches.max[1]);
+    for (const axis of [0, 2]) {
+        assert.ok(sparse.min[axis] <= branches.min[axis]);
+        assert.ok(sparse.max[axis] >= branches.max[axis]);
+    }
+});
+
+test('the sparse bush leaves are held up on the twigs, not lying on the ground', () => {
+    // The last leaves are a cushion carried by two twigs: it clears the
+    // ground and starts below the twig tops, so the twigs run up into it.
+    const bounds = readModelBounds('Bush.glb');
+    const sparse = bounds('Bush_AutumnSparse');
+    const twigs = bounds('Bush_AutumnBranches');
+    assert.ok(sparse.min[1] > 0.1);
+    assert.ok(sparse.min[1] < twigs.max[1]);
+    assert.ok(sparse.max[1] > twigs.max[1]);
+});
+
 test('the round tree is bare only once its leaves are gone and regrows in spring', () => {
     const stageOn = (date: Date, id: string) =>
         getAutumnTreeCanopyStage(

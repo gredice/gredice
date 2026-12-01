@@ -440,6 +440,12 @@ look. Nothing is a muted exception.
   fresh light green with blossom pinks. Summer is the base palette.
 - In winter the round tree is bare: branches only, no crown ball, and lying
   snow settles as thin lines on the branches (see [Snow](#snow)).
+- The last leaves of a tree or bush sit on the limb or twig tips that carry
+  them: each tip they cover ends inside the leaves, and none sticks out of
+  their top. Never a ball between the limbs, a cap on one stalk or a leaf
+  mat on the ground. The sparse round tree is its crown shrunk in place on
+  top of the limbs; the sparse bush is one cushion on two twigs beside two
+  bare ones.
 - Seasonal and holiday collections (autumn, harvest, Halloween, winter)
   follow the same colour, roughness and metalness rules as everything else.
   They take their colours from the seasonal roles in
