@@ -125,7 +125,7 @@ export function advanceSnowMotionOffset(
 // ported: soft two-tone discs and icon snowflakes in a box that covers the
 // view and scales with it, so flakes keep their pixel size, speed and
 // density at any zoom and on any screen. The world-unit field above is the
-// local snow of `BlockSnowFalling` (`Snow.tsx`).
+// local snow of the magic snow block (`Snow.tsx`, `MagicSnowfall`).
 // ---------------------------------------------------------------------------
 
 /** Every number of the restyled snowfall, in one place. */

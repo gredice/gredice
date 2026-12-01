@@ -63,6 +63,9 @@ export const terrainRimBlockShapes = {
     Block_Snow: { surface: 'snow', shape: 'flat' },
     Block_Snow_Angle: { surface: 'snow', shape: 'angle' },
     Block_Snow_Corner: { surface: 'snow', shape: 'corner' },
+    // The magic snow block: the snow of its neighbours, on a body of ice
+    // (`terrainRimBodyOf`).
+    Block_Snow_Falling: { surface: 'snow', shape: 'flat' },
     Block_Snow_Reverse_Corner: { surface: 'snow', shape: 'reverseCorner' },
     Block_Stone: { surface: 'stone', shape: 'flat' },
     Block_Stone_Angle: { surface: 'stone', shape: 'angle' },

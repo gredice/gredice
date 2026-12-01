@@ -47,14 +47,32 @@ export function terrainRimSurfaceOf(name: TerrainRimBlockName) {
 /**
  * What shows under the lip. The island is soil all the way round; a built
  * stone block is stone right through, so its rim is a rounded stone edge.
+ * The magic snow block is ice under its snow.
  */
-export type TerrainRimBody = 'polishedStone' | 'soil' | 'stone';
+export type TerrainRimBody = 'ice' | 'polishedStone' | 'soil' | 'stone';
 
 export function terrainRimBodyForSurface(
     surface: TerrainRimSurface,
 ): TerrainRimBody {
     if (surface === 'stone' || surface === 'polishedStone') return surface;
     return 'soil';
+}
+
+/** Blocks that show another body than the rest of their ground. */
+const terrainRimBodyByBlock: Partial<
+    Record<TerrainRimBlockName, TerrainRimBody>
+> = {
+    // Its lip stays snow, so it joins the snow beside it without a seam and
+    // only its exposed sides tell it apart.
+    Block_Snow_Falling: 'ice',
+};
+
+/** What shows under a rim block's lip. */
+export function terrainRimBodyOf(name: TerrainRimBlockName): TerrainRimBody {
+    return (
+        terrainRimBodyByBlock[name] ??
+        terrainRimBodyForSurface(terrainRimSurfaceOf(name))
+    );
 }
 
 /** A neighbour must reach this close to the top to hide the side. */
