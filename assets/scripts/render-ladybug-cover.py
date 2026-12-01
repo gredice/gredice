@@ -374,6 +374,9 @@ def setup_scene() -> bpy.types.Scene:
 
     # no world light: the fill is in the materials, as in three.js
     world = bpy.data.worlds.new("Ladybug Cover World")
+    if world.node_tree is None:
+        # Blender before 5.0 creates a world with its nodes switched off.
+        world.use_nodes = True
     background = world.node_tree.nodes["Background"]
     background.inputs["Color"].default_value = (0.0, 0.0, 0.0, 1.0)
     background.inputs["Strength"].default_value = 0.0
