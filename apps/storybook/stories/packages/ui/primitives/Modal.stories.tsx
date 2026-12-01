@@ -7,7 +7,7 @@ import { SelectItems } from '@gredice/ui/SelectItems';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { type ComponentProps, Suspense, useState } from 'react';
+import { type ComponentProps, Suspense, useRef, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 const meta = {
@@ -118,6 +118,59 @@ export const Form: Story = {
         </Modal>
     ),
 };
+
+export const InitialFocus: Story = {
+    parameters: {
+        docs: {
+            description: {
+                story: '`initialFocus` names the element to focus when the modal opens, on the desktop dialog and the phone sheet alike. Here it skips the name field and focuses the note. Left out, the dialog focuses its first tabbable element and the phone sheet focuses itself.',
+            },
+        },
+    },
+    args: {
+        title: 'Dodaj napomenu',
+        description: 'Fokus ide ravno na napomenu, ne na prvo polje.',
+    },
+    render: (args) => <InitialFocusModal {...args} />,
+    play: async ({ canvasElement }) => {
+        const canvas = within(canvasElement);
+        await userEvent.click(
+            await canvas.findByRole('button', { name: 'Otvori napomenu' }),
+        );
+        await waitFor(async () => {
+            await expect(
+                within(document.body).getByRole('textbox', {
+                    name: 'Napomena',
+                }),
+            ).toHaveFocus();
+        });
+    },
+};
+
+function InitialFocusModal(args: ComponentProps<typeof Modal>) {
+    const noteRef = useRef<HTMLTextAreaElement>(null);
+
+    return (
+        <Modal
+            {...args}
+            initialFocus={noteRef}
+            trigger={<Button>Otvori napomenu</Button>}
+        >
+            <Stack spacing={4}>
+                <Typography level="h5">Dodaj napomenu</Typography>
+                <Input fullWidth label="Naziv" defaultValue="Gredica 12" />
+                <label className="space-y-1">
+                    <Typography level="body2">Napomena</Typography>
+                    <textarea
+                        className="min-h-28 w-full rounded-md border bg-background p-3"
+                        placeholder="Dodaj napomenu"
+                        ref={noteRef}
+                    />
+                </label>
+            </Stack>
+        </Modal>
+    );
+}
 
 export const LongContent: Story = {
     args: {

@@ -1,0 +1,67 @@
+import { GameGiftIcon } from '@gredice/ui/GameIcons';
+import { useRef, useState } from 'react';
+import { GameModal } from '../../../packages/game/src/shared-ui/game-modal';
+import { GameInput } from '../../../packages/game/src/shared-ui/game-pieces/GameInput';
+import { GameCandyButton } from '../../../packages/game/src/shared-ui/game-pieces/GamePieces';
+
+/**
+ * A closed game modal opened from a button. The note field is its first
+ * tabbable control; with `focusSave` the modal asks to focus the save
+ * button instead, through `initialFocus`.
+ */
+export function GameModalInitialFocusFixture({
+    focusSave,
+}: {
+    focusSave: boolean;
+}) {
+    const [open, setOpen] = useState(false);
+    const saveRef = useRef<HTMLButtonElement>(null);
+
+    return (
+        <>
+            <button onClick={() => setOpen(true)} type="button">
+                Otvori bilješku
+            </button>
+            <GameModal
+                headerIcon={<GameGiftIcon />}
+                initialFocus={focusSave ? saveRef : undefined}
+                onOpenChange={setOpen}
+                open={open}
+                title="Bilješka o gredici"
+            >
+                <GameInput label="Bilješka" name="game-modal-note" />
+                <GameCandyButton ref={saveRef} tone="grass" type="button">
+                    Spremi bilješku
+                </GameCandyButton>
+            </GameModal>
+        </>
+    );
+}
+
+/** An open game modal with a header icon, a description and, optionally, help. */
+export function GameModalTitleFixture({
+    title,
+    withHelp,
+}: {
+    title: string;
+    withHelp: boolean;
+}) {
+    return (
+        <GameModal
+            headerDescription="Zadnjih sedam dana"
+            headerIcon={<GameGiftIcon />}
+            help={
+                withHelp
+                    ? {
+                          content: 'Očitanja dolaze sa senzora u gredici.',
+                          label: 'O očitanjima',
+                      }
+                    : undefined
+            }
+            open
+            title={title}
+        >
+            <p>Vlažnost tla mjeri se svakih sat vremena.</p>
+        </GameModal>
+    );
+}

@@ -17,8 +17,9 @@ export type GameModalHeaderProps = {
 
 /**
  * The header of a game modal: the icon on a large candy medallion, then
- * the title in extra bold. It leaves room on the right for the close
- * medallion.
+ * the title in extra bold. A long title wraps onto balanced lines, never
+ * cut short, and the medallion stays centred beside the title and
+ * description. It leaves room on the right for the close medallion.
  */
 export function GameModalHeader({
     action,
@@ -43,7 +44,6 @@ export function GameModalHeader({
                 <Typography
                     level="h3"
                     component="h2"
-                    noWrap
                     className="text-2xl font-extrabold"
                 >
                     {title}
