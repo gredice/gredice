@@ -2,6 +2,8 @@ import { cx } from '@gredice/ui/utils';
 import type { HTMLAttributes } from 'react';
 import styles from './GardenLoadingIndicator.module.scss';
 
+const blocks = ['back', 'middle', 'near', 'front'] as const;
+
 export function GardenLoadingIndicator({
     className,
     ...rest
@@ -14,47 +16,23 @@ export function GardenLoadingIndicator({
             )}
             {...rest}
         >
-            <div className={styles.boxes}>
-                <div
-                    style={{
-                        animationName: styles.box1,
-                    }}
-                >
-                    <div></div>
-                    <div></div>
-                    <div></div>
-                    <div></div>
+            <div className={styles.blocks}>
+                <div className={styles.shadows}>
+                    {blocks.map((block) => (
+                        <span
+                            key={block}
+                            className={cx(styles.shadow, styles[block])}
+                        />
+                    ))}
                 </div>
-                <div
-                    style={{
-                        animationName: styles.box2,
-                    }}
-                >
-                    <div></div>
-                    <div></div>
-                    <div></div>
-                    <div></div>
-                </div>
-                <div
-                    style={{
-                        animationName: styles.box3,
-                    }}
-                >
-                    <div></div>
-                    <div></div>
-                    <div></div>
-                    <div></div>
-                </div>
-                <div
-                    style={{
-                        animationName: styles.box4,
-                    }}
-                >
-                    <div></div>
-                    <div></div>
-                    <div></div>
-                    <div></div>
-                </div>
+                {blocks.map((block) => (
+                    <span
+                        key={block}
+                        className={cx(styles.block, styles[block])}
+                    >
+                        <span className={styles.cap} />
+                    </span>
+                ))}
             </div>
         </div>
     );
