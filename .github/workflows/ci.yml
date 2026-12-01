@@ -341,8 +341,10 @@ jobs:
             if (job) selected.add(job);
             if (workspace === 'apps/garden') selected.add('garden_profile');
           }
-          const typecheck = full ? [] : JSON.parse(process.env.TYPECHECK || '[]')
-            .filter((workspace) => !selected.has(jobFor(workspace)));
+          const typeConsumers = full ? [] : JSON.parse(process.env.TYPECHECK || '[]');
+          // The admin app intentionally skips build type errors. Keep its established suite.
+          if (typeConsumers.includes('apps/app')) selected.add('app_app');
+          const typecheck = typeConsumers.filter((workspace) => !selected.has(jobFor(workspace)));
           const jobs = [
             'app_www',
             'app_news',
