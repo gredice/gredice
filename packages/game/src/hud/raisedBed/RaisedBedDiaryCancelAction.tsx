@@ -13,10 +13,12 @@ import {
     type DiaryCancelTarget,
     useCancelDiaryEntry,
 } from '../../hooks/useCancelDiaryEntry';
+import { previewWriteNotice } from '../../hooks/usePreviewWriteNotice';
 import {
     type SelectedPlantingDiaryTarget,
     useSelectedPlantingOwnerAction,
 } from '../../hooks/useSelectedPlantingOwnerAction';
+import { useIsLocalHudPreview } from '../../localPreview';
 import { GameModal } from '../../shared-ui/game-modal';
 
 export function RaisedBedDiaryCancelAction({
@@ -33,6 +35,7 @@ export function RaisedBedDiaryCancelAction({
     triggerLabel?: ReactNode;
 }) {
     const [open, setOpen] = useState(false);
+    const isLocalHudPreview = useIsLocalHudPreview();
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const mutation = useCancelDiaryEntry(gardenId);
     const selectedMutation = useSelectedPlantingOwnerAction(
@@ -80,11 +83,16 @@ export function RaisedBedDiaryCancelAction({
     }
 
     async function handleCancel() {
+        if (target.type === 'selectedPlanting' && !reason.trim()) return;
         setErrorMessage(null);
+
+        if (isLocalHudPreview) {
+            setErrorMessage(previewWriteNotice);
+            return;
+        }
 
         try {
             if (target.type === 'selectedPlanting') {
-                if (!reason.trim()) return;
                 const result = await selectedMutation.mutateAsync({
                     type: 'cancel',
                     reason: reason.trim(),

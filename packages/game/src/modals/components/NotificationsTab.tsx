@@ -1,8 +1,5 @@
 import { clientAuthenticated } from '@gredice/client';
-import { Button } from '@gredice/ui/Button';
-import { Card } from '@gredice/ui/Card';
 import { GameMailboxIcon } from '@gredice/ui/GameIcons';
-import { Input } from '@gredice/ui/Input';
 import {
     Approved,
     Desktop,
@@ -12,12 +9,9 @@ import {
     Megaphone,
     Tablet,
 } from '@gredice/ui/icons';
-import { Row } from '@gredice/ui/Row';
-import { SelectItems } from '@gredice/ui/SelectItems';
 import { Stack } from '@gredice/ui/Stack';
-import { Switch } from '@gredice/ui/Switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@gredice/ui/Tabs';
-import { Typography } from '@gredice/ui/Typography';
+import { cx } from '@gredice/ui/utils';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useGameAnalytics } from '../../analytics/GameAnalyticsContext';
@@ -42,6 +36,23 @@ import {
     type NotificationsFilter,
     type NotificationsView,
 } from '../../notificationFilters';
+import { GameInput } from '../../shared-ui/game-pieces/GameInput';
+import { GameNotice } from '../../shared-ui/game-pieces/GameNotice';
+import {
+    GameCandyButton,
+    GameMedallion,
+} from '../../shared-ui/game-pieces/GamePieces';
+import { GameSectionHeader } from '../../shared-ui/game-pieces/GameSectionHeader';
+import { GameSelect } from '../../shared-ui/game-pieces/GameSelect';
+import { GameSettingsCard } from '../../shared-ui/game-pieces/GameSettingsCard';
+import { GameSettingsRow } from '../../shared-ui/game-pieces/GameSettingsRow';
+import { GameToggle } from '../../shared-ui/game-pieces/GameToggle';
+import {
+    gameSegmentedClassName,
+    gameSettingsHintClassName,
+    gameSettingsLabelClassName,
+    gameSettingsRuleClassName,
+} from '../../shared-ui/game-pieces/gameSettingsClassNames';
 import { WhatsNewNotificationToggle } from './WhatsNewNotificationToggle';
 
 type ApiClient = ReturnType<typeof clientAuthenticated>;
@@ -700,13 +711,9 @@ export function NotificationsTab({
 
     return (
         <Stack spacing={4}>
-            <Typography
-                level="h4"
-                className="hidden md:flex items-center gap-2"
-            >
-                <GameMailboxIcon aria-hidden className="size-8 shrink-0" />
+            <GameSectionHeader icon={<GameMailboxIcon aria-hidden />}>
                 Obavijesti
-            </Typography>
+            </GameSectionHeader>
             <Tabs
                 value={activeView}
                 onValueChange={(value: string) => {
@@ -716,533 +723,395 @@ export function NotificationsTab({
                 }}
                 className="flex flex-col"
             >
-                <TabsList className="w-fit self-center border">
+                <TabsList
+                    className={cx(gameSegmentedClassName, 'w-fit self-center')}
+                >
                     <TabsTrigger value="notifications">Obavijesti</TabsTrigger>
                     <TabsTrigger value="settings">Postavke</TabsTrigger>
                 </TabsList>
                 <TabsContent value="notifications" className="mt-3">
-                    <Stack spacing={2}>
-                        <Typography level="body1" semiBold>
+                    <Stack spacing={3}>
+                        <span className={gameSettingsLabelClassName}>
                             Popis obavijesti
-                        </Typography>
-                        <Card className="bg-card p-1">
-                            <Row justifyContent="space-between">
-                                <SelectItems
-                                    value={notificationsFilter}
-                                    onValueChange={(value) => {
-                                        track(
-                                            'game_notifications_filter_changed',
-                                            {
-                                                filter: value,
-                                            },
-                                        );
-                                        setNotificationsFilter(value);
-                                    }}
-                                    items={[
-                                        {
-                                            label: 'Nepročitane',
-                                            value: 'unread',
-                                            icon: <Empty className="size-4" />,
-                                        },
-                                        {
-                                            label: 'Sve obavijesti',
-                                            value: 'all',
-                                            icon: (
-                                                <Approved className="size-4" />
-                                            ),
-                                        },
-                                    ]}
-                                />
-                                <Button
-                                    variant="plain"
-                                    size="sm"
-                                    onClick={handleMarkAllNotificationsRead}
-                                    startDecorator={
-                                        <Approved className="size-4" />
-                                    }
-                                >
-                                    Sve pročitano
-                                </Button>
-                            </Row>
-                        </Card>
-                        <div className="overflow-y-auto max-h-[calc(100dvh-18rem)] md:max-h-[calc(100dvh-24rem)] rounded-lg text-card-foreground bg-card shadow-xs p-0">
+                        </span>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <GameSelect
+                                className="min-w-44"
+                                placeholder="Popis obavijesti"
+                                value={notificationsFilter}
+                                onValueChange={(value) => {
+                                    track('game_notifications_filter_changed', {
+                                        filter: value,
+                                    });
+                                    setNotificationsFilter(value);
+                                }}
+                                items={[
+                                    {
+                                        label: 'Nepročitane',
+                                        value: 'unread',
+                                        icon: <Empty className="size-4" />,
+                                    },
+                                    {
+                                        label: 'Sve obavijesti',
+                                        value: 'all',
+                                        icon: <Approved className="size-4" />,
+                                    },
+                                ]}
+                            />
+                            <GameCandyButton
+                                onClick={handleMarkAllNotificationsRead}
+                                startDecorator={
+                                    <Approved aria-hidden className="size-4" />
+                                }
+                                tone="cream"
+                            >
+                                Sve pročitano
+                            </GameCandyButton>
+                        </div>
+                        <GameSettingsCard className="max-h-[calc(100dvh-18rem)] overflow-y-auto p-0 md:max-h-[calc(100dvh-24rem)]">
                             <NotificationList
                                 read={notificationsFilter === 'all'}
                             />
-                        </div>
+                        </GameSettingsCard>
                     </Stack>
                 </TabsContent>
                 <TabsContent value="settings" className="mt-3 min-h-0">
-                    <Stack spacing={2}>
+                    <Stack spacing={3}>
                         <WhatsNewNotificationToggle />
-                        <Card className="bg-card p-2">
-                            <Stack spacing={1.5}>
-                                <Row
-                                    alignItems="center"
-                                    className="gap-4"
-                                    justifyContent="space-between"
+                        <GameSettingsCard>
+                            <GameSettingsRow
+                                description={currentDeviceStatusLabel}
+                                label="Obavijesti na ovom uređaju"
+                            >
+                                <GameToggle
+                                    aria-label={
+                                        currentDeviceNotificationsEnabled
+                                            ? 'Isključi obavijesti na ovom uređaju'
+                                            : 'Uključi obavijesti na ovom uređaju'
+                                    }
+                                    checked={currentDeviceNotificationsEnabled}
+                                    disabled={currentDeviceToggleDisabled}
+                                    onCheckedChange={handleCurrentDeviceToggle}
+                                />
+                            </GameSettingsRow>
+                            {pushStatusQuery.isError && (
+                                <span className={gameSettingsHintClassName}>
+                                    Status obavijesti nije učitan.
+                                </span>
+                            )}
+                            {pushSetupStatus === 'denied' && (
+                                <span className={gameSettingsHintClassName}>
+                                    Obavijesti su blokirane u pregledniku.
+                                    Otvori postavke preglednika i omogući
+                                    obavijesti za ovu stranicu.
+                                </span>
+                            )}
+                            {pushSetupStatus === 'failed' && (
+                                <GameNotice
+                                    aria-atomic="true"
+                                    role="alert"
+                                    tone="ripe"
                                 >
-                                    <Stack
-                                        spacing={0.5}
-                                        className="min-w-0 flex-1"
-                                    >
-                                        <Typography level="body1" semiBold>
-                                            Obavijesti na ovom uređaju
-                                        </Typography>
-                                        <Typography level="body3" secondary>
-                                            {currentDeviceStatusLabel}
-                                        </Typography>
-                                    </Stack>
-                                    <Switch
-                                        aria-label={
-                                            currentDeviceNotificationsEnabled
-                                                ? 'Isključi obavijesti na ovom uređaju'
-                                                : 'Uključi obavijesti na ovom uređaju'
-                                        }
-                                        checked={
-                                            currentDeviceNotificationsEnabled
-                                        }
-                                        disabled={currentDeviceToggleDisabled}
-                                        onCheckedChange={
-                                            handleCurrentDeviceToggle
-                                        }
-                                    />
-                                </Row>
-                                {pushStatusQuery.isError && (
-                                    <Typography level="body3" secondary>
-                                        Status obavijesti nije učitan.
-                                    </Typography>
-                                )}
-                                {pushSetupStatus === 'denied' && (
-                                    <Typography level="body3" secondary>
-                                        Obavijesti su blokirane u pregledniku.
-                                        Otvori postavke preglednika i omogući
-                                        obavijesti za ovu stranicu.
-                                    </Typography>
-                                )}
-                                {pushSetupStatus === 'failed' && (
-                                    <div role="alert" aria-atomic="true">
-                                        <Typography level="body3" secondary>
-                                            Push obavijesti nisu ponovno
-                                            povezane. Provjeri vezu i pokušaj
-                                            ponovno.
-                                        </Typography>
-                                    </div>
-                                )}
-                            </Stack>
-                        </Card>
+                                    Push obavijesti nisu ponovno povezane.
+                                    Provjeri vezu i pokušaj ponovno.
+                                </GameNotice>
+                            )}
+                        </GameSettingsCard>
 
-                        <Card className="bg-card p-2">
-                            <Stack spacing={2}>
-                                <Row justifyContent="space-between">
-                                    <Typography level="body1" semiBold>
-                                        Vrste obavijesti
-                                    </Typography>
-                                    <Button
-                                        size="sm"
-                                        variant="plain"
-                                        disabled={settingsBusy}
-                                        onClick={() =>
-                                            savePreferencesMutation.mutate(
-                                                visibleCategoryPreferences.map(
-                                                    (item) =>
-                                                        buildPreferenceUpdate(
-                                                            item,
-                                                            true,
-                                                        ),
-                                                ),
-                                            )
-                                        }
-                                    >
-                                        Omogući sve
-                                    </Button>
-                                </Row>
-                                <Stack spacing={0.5}>
-                                    {requiredNotificationGroups.map((item) => (
-                                        <Row
-                                            key={item.category}
-                                            justifyContent="space-between"
-                                            alignItems="start"
-                                            spacing={4}
-                                            className="py-2"
-                                        >
-                                            <Stack
-                                                spacing={0.5}
-                                                className="min-w-0 flex-1"
-                                            >
-                                                <Typography semiBold>
-                                                    {item.label}
-                                                </Typography>
-                                                <Typography
-                                                    level="body3"
-                                                    secondary
-                                                >
-                                                    {item.description}
-                                                </Typography>
-                                            </Stack>
-                                            <Stack
-                                                spacing={0.5}
-                                                alignItems="center"
-                                                className="shrink-0"
-                                            >
-                                                <Switch
-                                                    aria-label={`Obavezna obavijest ${item.label.toLowerCase()}`}
-                                                    checked
-                                                    readOnly
-                                                />
-                                                <Typography
-                                                    level="body3"
-                                                    secondary
-                                                >
-                                                    Obavezno
-                                                </Typography>
-                                            </Stack>
-                                        </Row>
-                                    ))}
-                                    {preferencesQuery.isPending ? (
-                                        <Typography level="body2" secondary>
-                                            Postavke se učitavaju.
-                                        </Typography>
-                                    ) : preferencesQuery.isError ? (
-                                        <Typography level="body2" secondary>
-                                            Postavke obavijesti nisu učitane.
-                                        </Typography>
-                                    ) : (
-                                        visibleCategoryPreferences.map(
-                                            (item) => {
-                                                const preference =
-                                                    findPreference(item);
-                                                const checked =
-                                                    preference?.enabled ??
-                                                    item.defaultEnabled;
-                                                return (
-                                                    <Row
-                                                        key={`${item.category}:${item.channel}`}
-                                                        justifyContent="space-between"
-                                                        alignItems="start"
-                                                        spacing={4}
-                                                        className="py-2"
-                                                    >
-                                                        <Stack
-                                                            spacing={0.5}
-                                                            className="min-w-0 flex-1"
-                                                        >
-                                                            <Typography
-                                                                semiBold
-                                                            >
-                                                                {item.label}
-                                                            </Typography>
-                                                            <Typography
-                                                                level="body3"
-                                                                secondary
-                                                            >
-                                                                {
-                                                                    item.description
-                                                                }
-                                                            </Typography>
-                                                        </Stack>
-                                                        <Switch
-                                                            aria-label={`${
-                                                                checked
-                                                                    ? 'Isključi'
-                                                                    : 'Uključi'
-                                                            } ${item.label.toLowerCase()}`}
-                                                            checked={checked}
-                                                            disabled={
-                                                                settingsBusy
-                                                            }
-                                                            onCheckedChange={(
-                                                                checked,
-                                                            ) =>
-                                                                savePreferencesMutation.mutate(
-                                                                    [
-                                                                        buildPreferenceUpdate(
-                                                                            item,
-                                                                            checked,
-                                                                        ),
-                                                                    ],
-                                                                )
-                                                            }
-                                                        />
-                                                    </Row>
-                                                );
-                                            },
+                        <GameSettingsCard>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className={gameSettingsLabelClassName}>
+                                    Vrste obavijesti
+                                </span>
+                                <GameCandyButton
+                                    disabled={settingsBusy}
+                                    onClick={() =>
+                                        savePreferencesMutation.mutate(
+                                            visibleCategoryPreferences.map(
+                                                (item) =>
+                                                    buildPreferenceUpdate(
+                                                        item,
+                                                        true,
+                                                    ),
+                                            ),
                                         )
-                                    )}
-                                </Stack>
-                                {savePreferencesMutation.isError && (
-                                    <Typography level="body3" secondary>
-                                        Postavke obavijesti nisu spremljene.
-                                    </Typography>
+                                    }
+                                    tone="cream"
+                                >
+                                    Omogući sve
+                                </GameCandyButton>
+                            </div>
+                            <div className={gameSettingsRuleClassName} />
+                            <div className="flex flex-col gap-3">
+                                {requiredNotificationGroups.map((item) => (
+                                    <GameSettingsRow
+                                        key={item.category}
+                                        description={item.description}
+                                        label={item.label}
+                                    >
+                                        <span className="flex shrink-0 flex-col items-center gap-0.5">
+                                            <GameToggle
+                                                aria-label={`Obavezna obavijest ${item.label.toLowerCase()}`}
+                                                checked
+                                                readOnly
+                                            />
+                                            <span
+                                                className={
+                                                    gameSettingsHintClassName
+                                                }
+                                            >
+                                                Obavezno
+                                            </span>
+                                        </span>
+                                    </GameSettingsRow>
+                                ))}
+                                {preferencesQuery.isPending ? (
+                                    <span className={gameSettingsHintClassName}>
+                                        Postavke se učitavaju.
+                                    </span>
+                                ) : preferencesQuery.isError ? (
+                                    <span className={gameSettingsHintClassName}>
+                                        Postavke obavijesti nisu učitane.
+                                    </span>
+                                ) : (
+                                    visibleCategoryPreferences.map((item) => {
+                                        const preference = findPreference(item);
+                                        const checked =
+                                            preference?.enabled ??
+                                            item.defaultEnabled;
+                                        return (
+                                            <GameSettingsRow
+                                                key={`${item.category}:${item.channel}`}
+                                                description={item.description}
+                                                label={item.label}
+                                            >
+                                                <GameToggle
+                                                    aria-label={`${
+                                                        checked
+                                                            ? 'Isključi'
+                                                            : 'Uključi'
+                                                    } ${item.label.toLowerCase()}`}
+                                                    checked={checked}
+                                                    disabled={settingsBusy}
+                                                    onCheckedChange={(
+                                                        checked,
+                                                    ) =>
+                                                        savePreferencesMutation.mutate(
+                                                            [
+                                                                buildPreferenceUpdate(
+                                                                    item,
+                                                                    checked,
+                                                                ),
+                                                            ],
+                                                        )
+                                                    }
+                                                />
+                                            </GameSettingsRow>
+                                        );
+                                    })
                                 )}
-                            </Stack>
-                        </Card>
+                            </div>
+                            {savePreferencesMutation.isError && (
+                                <span className={gameSettingsHintClassName}>
+                                    Postavke obavijesti nisu spremljene.
+                                </span>
+                            )}
+                        </GameSettingsCard>
                         {premiumNotificationControlsEnabled ? (
                             <>
-                                <Card className="bg-card p-2">
-                                    <Stack spacing={2}>
-                                        <Row
-                                            justifyContent="space-between"
-                                            alignItems="start"
-                                            spacing={4}
-                                        >
-                                            <Stack
-                                                spacing={0.5}
-                                                className="min-w-0 flex-1"
-                                            >
-                                                <Typography semiBold>
-                                                    Ne ometaj
-                                                </Typography>
-                                                {quietHoursEnabled ? (
-                                                    <Typography
-                                                        level="body3"
-                                                        secondary
-                                                    >
-                                                        Vrijedi samo za
-                                                        prilagodljive obavijesti
-                                                        koje podržavaju tihi
-                                                        period.
-                                                    </Typography>
-                                                ) : null}
-                                            </Stack>
-                                            <Switch
-                                                aria-label={
-                                                    quietHoursEnabled
-                                                        ? 'Isključi ne ometaj'
-                                                        : 'Uključi ne ometaj'
-                                                }
-                                                checked={quietHoursEnabled}
-                                                disabled={settingsBusy}
-                                                onCheckedChange={(checked) => {
-                                                    if (checked) {
-                                                        const timeZone =
-                                                            readCurrentTimeZone();
-                                                        if (!timeZone) {
-                                                            setQuietHoursTimeZoneError(
-                                                                quietHoursTimeZoneUnavailableMessage,
-                                                            );
-                                                            return;
-                                                        }
-                                                        setQuietHoursEnabled(
-                                                            true,
-                                                        );
-                                                        saveAllPreferenceSettings(
-                                                            {
-                                                                quietEnabled: true,
-                                                                quietTimeZone:
-                                                                    timeZone,
-                                                            },
+                                <GameSettingsCard>
+                                    <GameSettingsRow
+                                        description={
+                                            quietHoursEnabled
+                                                ? 'Vrijedi samo za prilagodljive obavijesti koje podržavaju tihi period.'
+                                                : undefined
+                                        }
+                                        label="Ne ometaj"
+                                    >
+                                        <GameToggle
+                                            aria-label={
+                                                quietHoursEnabled
+                                                    ? 'Isključi ne ometaj'
+                                                    : 'Uključi ne ometaj'
+                                            }
+                                            checked={quietHoursEnabled}
+                                            disabled={settingsBusy}
+                                            onCheckedChange={(checked) => {
+                                                if (checked) {
+                                                    const timeZone =
+                                                        readCurrentTimeZone();
+                                                    if (!timeZone) {
+                                                        setQuietHoursTimeZoneError(
+                                                            quietHoursTimeZoneUnavailableMessage,
                                                         );
                                                         return;
                                                     }
-
-                                                    setQuietHoursEnabled(false);
-                                                    setQuietHoursTimeZone(null);
+                                                    setQuietHoursEnabled(true);
                                                     saveAllPreferenceSettings({
-                                                        quietEnabled: false,
+                                                        quietEnabled: true,
+                                                        quietTimeZone: timeZone,
                                                     });
-                                                }}
-                                            />
-                                        </Row>
-                                        {quietHoursTimeZoneError && (
-                                            <div role="alert">
-                                                <Typography
-                                                    level="body3"
-                                                    secondary
-                                                >
-                                                    {quietHoursTimeZoneError}
-                                                </Typography>
-                                            </div>
-                                        )}
-                                        {quietHoursEnabled && (
-                                            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                                                <Input
-                                                    label="Od"
-                                                    type="time"
-                                                    value={minuteToTimeValue(
-                                                        quietHoursStartMinute,
-                                                    )}
-                                                    disabled={settingsBusy}
-                                                    onChange={(event) => {
-                                                        const minute =
-                                                            timeValueToMinute(
-                                                                event.target
-                                                                    .value,
-                                                            );
-                                                        if (minute === null) {
-                                                            return;
-                                                        }
-                                                        setQuietHoursStartMinute(
-                                                            minute,
-                                                        );
-                                                        saveAllPreferenceSettings(
-                                                            {
-                                                                quietStart:
-                                                                    minute,
-                                                            },
-                                                        );
-                                                    }}
-                                                />
-                                                <Input
-                                                    label="Do"
-                                                    type="time"
-                                                    value={minuteToTimeValue(
-                                                        quietHoursEndMinute,
-                                                    )}
-                                                    disabled={settingsBusy}
-                                                    onChange={(event) => {
-                                                        const minute =
-                                                            timeValueToMinute(
-                                                                event.target
-                                                                    .value,
-                                                            );
-                                                        if (minute === null) {
-                                                            return;
-                                                        }
-                                                        setQuietHoursEndMinute(
-                                                            minute,
-                                                        );
-                                                        saveAllPreferenceSettings(
-                                                            {
-                                                                quietEnd:
-                                                                    minute,
-                                                            },
-                                                        );
-                                                    }}
-                                                />
-                                            </div>
-                                        )}
-                                    </Stack>
-                                </Card>
-
-                                <Card className="bg-card p-2">
-                                    <Stack spacing={2}>
-                                        <Row
-                                            justifyContent="space-between"
-                                            alignItems="start"
-                                            spacing={4}
-                                        >
-                                            <Stack
-                                                spacing={0.5}
-                                                className="min-w-0 flex-1"
-                                            >
-                                                <Typography semiBold>
-                                                    Primaj sažetak obavijesti
-                                                </Typography>
-                                                <Typography
-                                                    level="body3"
-                                                    secondary
-                                                >
-                                                    Sažetak vrijedi za
-                                                    prilagodljive kategorije;
-                                                    obavezne poruke ne čekaju
-                                                    sažetak.
-                                                </Typography>
-                                            </Stack>
-                                            <Switch
-                                                aria-label={
-                                                    digestEnabled
-                                                        ? 'Isključi primanje sažetka obavijesti'
-                                                        : 'Uključi primanje sažetka obavijesti'
+                                                    return;
                                                 }
-                                                checked={digestEnabled}
+
+                                                setQuietHoursEnabled(false);
+                                                setQuietHoursTimeZone(null);
+                                                saveAllPreferenceSettings({
+                                                    quietEnabled: false,
+                                                });
+                                            }}
+                                        />
+                                    </GameSettingsRow>
+                                    {quietHoursTimeZoneError && (
+                                        <GameNotice role="alert" tone="ripe">
+                                            {quietHoursTimeZoneError}
+                                        </GameNotice>
+                                    )}
+                                    {quietHoursEnabled && (
+                                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                                            <GameInput
+                                                label="Od"
+                                                type="time"
+                                                value={minuteToTimeValue(
+                                                    quietHoursStartMinute,
+                                                )}
                                                 disabled={settingsBusy}
-                                                onCheckedChange={(checked) => {
-                                                    setDigestEnabled(checked);
+                                                onChange={(event) => {
+                                                    const minute =
+                                                        timeValueToMinute(
+                                                            event.target.value,
+                                                        );
+                                                    if (minute === null) {
+                                                        return;
+                                                    }
+                                                    setQuietHoursStartMinute(
+                                                        minute,
+                                                    );
                                                     saveAllPreferenceSettings({
-                                                        summaryEnabled: checked,
+                                                        quietStart: minute,
                                                     });
                                                 }}
                                             />
-                                        </Row>
-                                        {digestEnabled && (
-                                            <Stack spacing={1}>
-                                                <Typography
-                                                    level="body2"
-                                                    semiBold
-                                                >
-                                                    Razdoblje sažetka
-                                                </Typography>
-                                                <SelectItems
-                                                    value={digestFrequency}
-                                                    onValueChange={(value) => {
-                                                        if (
-                                                            !isDigestPeriod(
-                                                                value,
-                                                            )
-                                                        ) {
-                                                            return;
-                                                        }
-                                                        setDigestFrequency(
-                                                            value,
+                                            <GameInput
+                                                label="Do"
+                                                type="time"
+                                                value={minuteToTimeValue(
+                                                    quietHoursEndMinute,
+                                                )}
+                                                disabled={settingsBusy}
+                                                onChange={(event) => {
+                                                    const minute =
+                                                        timeValueToMinute(
+                                                            event.target.value,
                                                         );
-                                                        saveAllPreferenceSettings(
-                                                            {
-                                                                summaryFrequency:
-                                                                    value,
-                                                            },
-                                                        );
-                                                    }}
-                                                    items={digestFrequencyItems}
-                                                />
-                                            </Stack>
-                                        )}
-                                    </Stack>
-                                </Card>
+                                                    if (minute === null) {
+                                                        return;
+                                                    }
+                                                    setQuietHoursEndMinute(
+                                                        minute,
+                                                    );
+                                                    saveAllPreferenceSettings({
+                                                        quietEnd: minute,
+                                                    });
+                                                }}
+                                            />
+                                        </div>
+                                    )}
+                                </GameSettingsCard>
+
+                                <GameSettingsCard>
+                                    <GameSettingsRow
+                                        description="Sažetak vrijedi za prilagodljive kategorije; obavezne poruke ne čekaju sažetak."
+                                        label="Primaj sažetak obavijesti"
+                                    >
+                                        <GameToggle
+                                            aria-label={
+                                                digestEnabled
+                                                    ? 'Isključi primanje sažetka obavijesti'
+                                                    : 'Uključi primanje sažetka obavijesti'
+                                            }
+                                            checked={digestEnabled}
+                                            disabled={settingsBusy}
+                                            onCheckedChange={(checked) => {
+                                                setDigestEnabled(checked);
+                                                saveAllPreferenceSettings({
+                                                    summaryEnabled: checked,
+                                                });
+                                            }}
+                                        />
+                                    </GameSettingsRow>
+                                    {digestEnabled && (
+                                        <GameSelect
+                                            label="Razdoblje sažetka"
+                                            value={digestFrequency}
+                                            onValueChange={(value) => {
+                                                if (!isDigestPeriod(value)) {
+                                                    return;
+                                                }
+                                                setDigestFrequency(value);
+                                                saveAllPreferenceSettings({
+                                                    summaryFrequency: value,
+                                                });
+                                            }}
+                                            items={digestFrequencyItems}
+                                        />
+                                    )}
+                                </GameSettingsCard>
                             </>
                         ) : (
-                            <Card className="bg-card p-2">
-                                <Typography level="body2" secondary>
+                            <GameSettingsCard>
+                                <span className={gameSettingsHintClassName}>
                                     Napredne postavke obavijesti trenutno nisu
                                     dostupne. Kanale dostave i dalje možeš
                                     prilagoditi iznad.
-                                </Typography>
-                            </Card>
+                                </span>
+                            </GameSettingsCard>
                         )}
 
-                        <Card className="bg-card p-2">
-                            <Row
-                                justifyContent="space-between"
-                                alignItems="center"
-                            >
-                                <Typography level="body1" semiBold>
+                        <GameSettingsCard>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className={gameSettingsLabelClassName}>
                                     Uređaji za obavijesti
-                                </Typography>
-                                <Button
-                                    size="sm"
+                                </span>
+                                <GameCandyButton
                                     disabled={sendTestMutation.isPending}
                                     onClick={() => sendTestMutation.mutate()}
                                     startDecorator={
-                                        <Megaphone className="size-4" />
+                                        <Megaphone
+                                            aria-hidden
+                                            className="size-4"
+                                        />
                                     }
+                                    tone="cream"
                                 >
                                     Pošalji probnu obavijest
-                                </Button>
-                            </Row>
+                                </GameCandyButton>
+                            </div>
                             {sendTestMutation.isError && (
-                                <Typography level="body3" secondary>
+                                <span className={gameSettingsHintClassName}>
                                     Probna obavijest nije poslana.
-                                </Typography>
+                                </span>
                             )}
                             {sendTestMutation.isSuccess && (
-                                <Typography level="body3" secondary>
+                                <span className={gameSettingsHintClassName}>
                                     Probna obavijest je poslana. Ciljano:{' '}
                                     {testNotificationResult?.targeted ?? 0} ·
                                     Prihvaćeno:{' '}
                                     {testNotificationResult?.accepted ?? 0} ·
                                     Neuspjelo:{' '}
                                     {testNotificationResult?.failed ?? 0}
-                                </Typography>
+                                </span>
                             )}
-                            <Stack spacing={2} className="pt-2">
+                            <div className={gameSettingsRuleClassName} />
+                            <div className="flex flex-col gap-3">
                                 {devicesQuery.isPending ? (
-                                    <Typography level="body2" secondary>
+                                    <span className={gameSettingsHintClassName}>
                                         Uređaji se učitavaju.
-                                    </Typography>
+                                    </span>
                                 ) : devicesQuery.isError ? (
-                                    <Typography level="body2" secondary>
+                                    <span className={gameSettingsHintClassName}>
                                         Uređaji za obavijesti nisu učitani.
-                                    </Typography>
+                                    </span>
                                 ) : devicesQuery.data?.length ? (
                                     devicesQuery.data.map((device) => {
                                         const label = deviceDisplayName(device);
@@ -1269,28 +1138,17 @@ export function NotificationsTab({
                                                 : 'Isključeno';
 
                                         return (
-                                            <div
+                                            <GameSettingsRow
                                                 key={device.id}
-                                                className="flex items-center gap-3 rounded border border-border/60 p-2"
+                                                description={statusLabel}
+                                                icon={
+                                                    <GameMedallion>
+                                                        {deviceIcon(device)}
+                                                    </GameMedallion>
+                                                }
+                                                label={label}
                                             >
-                                                <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                                                    {deviceIcon(device)}
-                                                </div>
-                                                <Stack
-                                                    spacing={0.5}
-                                                    className="min-w-0 flex-1"
-                                                >
-                                                    <Typography semiBold>
-                                                        {label}
-                                                    </Typography>
-                                                    <Typography
-                                                        level="body3"
-                                                        secondary
-                                                    >
-                                                        {statusLabel}
-                                                    </Typography>
-                                                </Stack>
-                                                <Switch
+                                                <GameToggle
                                                     aria-label={`${
                                                         needsRecovery
                                                             ? 'Ponovno poveži'
@@ -1325,16 +1183,16 @@ export function NotificationsTab({
                                                         );
                                                     }}
                                                 />
-                                            </div>
+                                            </GameSettingsRow>
                                         );
                                     })
                                 ) : (
-                                    <Typography level="body2" secondary>
+                                    <span className={gameSettingsHintClassName}>
                                         Nema uređaja prijavljenih za obavijesti.
-                                    </Typography>
+                                    </span>
                                 )}
-                            </Stack>
-                        </Card>
+                            </div>
+                        </GameSettingsCard>
                     </Stack>
                 </TabsContent>
             </Tabs>

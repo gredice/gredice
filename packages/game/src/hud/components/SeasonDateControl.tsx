@@ -1,11 +1,11 @@
 'use client';
 
-import { Button } from '@gredice/ui/Button';
 import { Slider } from '@gredice/ui/Slider';
 import { useGameFlags } from '../../GameFlagsContext';
 import { useLiveTime } from '../../hooks/useLiveTime';
 import { useSeasonState } from '../../hooks/useSeasonState';
 import { getSeasonDebugMilestones } from '../../scene/seasonDebugMilestones';
+import { gameChipTabClassName } from '../../shared-ui/game-pieces/GamePieces';
 import { useGameState } from '../../useGameState';
 import { getGameDayOfYear, getGameYearLengthDays } from '../../utils/timeOfDay';
 
@@ -30,8 +30,11 @@ export function SeasonDateControl() {
                 onValueChange={([day]) => setSceneDayOfYear(day)}
                 label={
                     <span className="flex flex-wrap justify-between gap-x-2 text-xs">
-                        <span>Time of year</span>
-                        <output className="font-mono" aria-live="off">
+                        <span className="font-extrabold">Time of year</span>
+                        <output
+                            className="font-mono font-semibold text-muted-foreground"
+                            aria-live="off"
+                        >
                             {currentTime.toLocaleDateString('hr-HR')} ·{' '}
                             {seasonState.phase} {seasonState.season}
                         </output>
@@ -40,16 +43,14 @@ export function SeasonDateControl() {
             />
             <div className="flex flex-wrap gap-1">
                 {getSeasonDebugMilestones(year).map(({ key, label, date }) => (
-                    <Button
+                    <button
                         key={key}
                         type="button"
-                        size="sm"
-                        variant="plain"
-                        className="h-7 px-2 text-xs"
+                        className={gameChipTabClassName}
                         onClick={() => setSceneDate(date)}
                     >
                         {label}
-                    </Button>
+                    </button>
                 ))}
             </div>
         </div>

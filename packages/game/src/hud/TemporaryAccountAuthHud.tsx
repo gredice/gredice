@@ -1,12 +1,17 @@
 'use client';
 
 import { Button } from '@gredice/ui/Button';
+import { GameProfileIcon } from '@gredice/ui/GameIcons';
 import { SquareArrowRightEnter } from '@gredice/ui/icons';
 import { Row } from '@gredice/ui/Row';
 import { Typography } from '@gredice/ui/Typography';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useGameAnalytics } from '../analytics/GameAnalyticsContext';
+import {
+    GameMedallion,
+    gameCandyClassName,
+} from '../shared-ui/game-pieces/GamePieces';
 import {
     isTemporaryAccountLoginOpen,
     requestTemporaryAccountLogin,
@@ -84,21 +89,28 @@ export function TemporaryAccountAuthHud() {
             data-game-hud-temporary-auth="true"
         >
             <HudCard
-                className="pointer-events-auto static max-w-full border-primary/30 bg-background/95 p-1.5 shadow-xl backdrop-blur-md sm:py-2 sm:pl-4"
+                className="pointer-events-auto static max-w-full p-1.5 sm:pl-2"
                 open
                 position="floating"
             >
                 <Row spacing={3} className="min-w-0">
+                    <span className="hidden shrink-0 sm:block">
+                        <GameMedallion size="sm">
+                            <GameProfileIcon />
+                        </GameMedallion>
+                    </span>
                     <Typography
-                        className="hidden min-w-0 sm:block"
+                        className="hidden min-w-0 font-extrabold sm:block"
                         level="body2"
-                        semiBold
                     >
                         Već imaš Gredice račun?
                     </Typography>
                     <Button
-                        className="whitespace-nowrap shadow-sm"
-                        color="success"
+                        className={gameCandyClassName(
+                            'min-h-9 whitespace-nowrap px-3',
+                        )}
+                        data-tone="grass"
+                        variant="plain"
                         onClick={handleLoginRequest}
                         size="sm"
                         startDecorator={

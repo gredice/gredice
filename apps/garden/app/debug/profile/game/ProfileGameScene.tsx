@@ -5,7 +5,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { normalizePublicGardenStacks } from '../../../../../../packages/game/src/viewers/PublicGardenViewer';
 import { createAutumnLaunchFixture } from './profileAutumnLaunch';
 import { restoreGameProfileDate } from './profileDate';
-import { resolveGameProfileControllerEnabled } from './profileFlags';
+import {
+    getGameProfileSandboxStorageKey,
+    resolveGameProfileControllerEnabled,
+} from './profileFlags';
 import {
     gameProfileGardenSwitchEventName,
     readGameProfileGardenSwitchProfile,
@@ -24,6 +27,7 @@ type ProfileGameSceneProps = Omit<GameSceneProps, 'freezeTime'> & {
     cacheClearanceWitnessMode?: string;
     autumnLaunchSize?: 'small' | 'medium' | 'dense';
     matrixProfileSize?: 8 | 64;
+    sandboxEnabled?: boolean;
 };
 
 export function ProfileGameScene({
@@ -32,6 +36,7 @@ export function ProfileGameScene({
     autumnLaunchSize,
     matrixProfileSize,
     freezeTime,
+    sandboxEnabled = false,
     mockGardenProfile: initialMockGardenProfile,
     weather: initialWeather,
     ...gameSceneProps
@@ -56,6 +61,12 @@ export function ProfileGameScene({
     const [mockGardenProfile, setMockGardenProfile] = useState(
         initialMockGardenProfile,
     );
+    const profileSandboxKey = sandboxEnabled
+        ? getGameProfileSandboxStorageKey(
+              mockGardenProfile,
+              gameSceneProps.winterMode,
+          )
+        : undefined;
     const [weather, setWeather] = useState(initialWeather);
     const [weatherReceipt, setWeatherReceipt] = useState({
         request: 'initial',
@@ -74,6 +85,12 @@ export function ProfileGameScene({
                     : undefined;
             if (profile) {
                 setMockGardenProfile(profile);
+                if (sandboxEnabled) {
+                    // Reloading (including via Reset) should reopen this garden.
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('profile', profile);
+                    window.history.replaceState(null, '', url);
+                }
             }
         };
 
@@ -86,7 +103,7 @@ export function ProfileGameScene({
                 gameProfileGardenSwitchEventName,
                 handleGardenSwitch,
             );
-    }, [gardenSwitchEnabled]);
+    }, [gardenSwitchEnabled, sandboxEnabled]);
 
     useEffect(() => {
         const handleWeatherTransition = (event: Event) => {
@@ -120,6 +137,7 @@ export function ProfileGameScene({
 
     const scene = (
         <GameScene
+            key={profileSandboxKey}
             {...gameSceneProps}
             enableGameProfileController={resolveGameProfileControllerEnabled(
                 matrixProfileSize
@@ -132,10 +150,12 @@ export function ProfileGameScene({
                     ? `gredice.debug.matrix.${matrixProfileSize}`
                     : autumnLaunchSize
                       ? `gredice.debug.autumn-launch.v1.${autumnLaunchSize}`
-                      : undefined
+                      : profileSandboxKey
             }
             localSandboxInitialStacks={launchStacks}
+            localHudPreview={Boolean(profileSandboxKey)}
             freezeTime={date}
+            mockGarden={profileSandboxKey ? false : gameSceneProps.mockGarden}
             mockGardenProfile={mockGardenProfile}
             weather={weather}
         />

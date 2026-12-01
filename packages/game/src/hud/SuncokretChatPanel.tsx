@@ -1,18 +1,9 @@
 'use client';
 import { useChat } from '@ai-sdk/react';
 import { getBrowserGrediceAppOrigin } from '@gredice/client';
-import { Button } from '@gredice/ui/Button';
 import { ChatMarker, ChatMessageScroller } from '@gredice/ui/Chat';
-import { IconButton } from '@gredice/ui/IconButton';
-import {
-    Add,
-    ArrowLeft,
-    Close,
-    History,
-    LoaderSpinner,
-    Send,
-    Sun,
-} from '@gredice/ui/icons';
+import { GameHistoryIcon } from '@gredice/ui/GameIcons';
+import { Add, ArrowLeft, Close, LoaderSpinner, Send } from '@gredice/ui/icons';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { sunflowerMascotArtwork } from '@gredice/ui/SunflowerVisuals';
@@ -34,9 +25,17 @@ import {
 } from 'react';
 import { useGameFlags } from '../GameFlagsContext';
 import {
+    GameCandyButton,
+    GameMedallion,
+    GameMedallionButton,
+    gameCardClassName,
+    gameToneClassName,
+} from '../shared-ui/game-pieces/GamePieces';
+import {
     photoAnalysisAttachment,
     restoreAnalysisAttachments,
 } from './raisedBed/photoAnalysisChat';
+import styles from './SuncokretChat.module.css';
 import { SuncokretChatMessage } from './SuncokretChatMessage';
 import type { SuncokretChatTarget } from './SuncokretChatProvider';
 import {
@@ -574,58 +573,58 @@ export function SuncokretChatPanel({
         Boolean(preparation) ||
         messages.some((message) => photoAnalysisAttachment(message.metadata));
     const hasUserMessages = messages.some((message) => message.role === 'user');
+    // The first prompt is the suggested one, in sunflower; the rest are cream.
     const suggestionButtons = contextSuggestions.map((suggestion, index) => (
-        <Button
+        <GameCandyButton
             key={suggestion.prompt}
             fullWidth
             size="sm"
-            variant="outlined"
-            className={cx(
-                'rounded-full',
-                index === 0 &&
-                    'border-amber-200 bg-amber-50/60 hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/40 dark:hover:bg-amber-950',
-            )}
+            tone={index === 0 ? 'sunflower' : 'cream'}
+            className="whitespace-normal py-1.5 text-center leading-snug"
             disabled={loading || blocked || !restored || Boolean(preparation)}
             onClick={() => sendPrompt(suggestion.prompt)}
         >
             {suggestion.label}
-        </Button>
+        </GameCandyButton>
     ));
 
     const panel = (
         <div
             aria-label="Razgovor sa Suncokretom"
-            className="flex h-[min(680px,calc(100dvh-var(--game-safe-area-top,0px)-var(--game-safe-area-bottom,0px)-1rem))] w-full max-w-[440px] flex-col overflow-hidden rounded-2xl border border-amber-200/80 border-b-4 border-b-amber-400 bg-background/98 shadow-2xl shadow-foreground/15 backdrop-blur-sm dark:border-amber-900/80 dark:border-b-amber-700 md:h-[min(720px,calc(100dvh-var(--game-safe-area-top,0px)-var(--game-safe-area-bottom,0px)-5rem))]"
+            className={cx(
+                gameCardClassName,
+                'flex h-[min(680px,calc(100dvh-var(--game-safe-area-top,0px)-var(--game-safe-area-bottom,0px)-1rem))] w-full max-w-[440px] flex-col overflow-hidden md:h-[min(720px,calc(100dvh-var(--game-safe-area-top,0px)-var(--game-safe-area-bottom,0px)-5rem))]',
+            )}
             data-suncokret-chat
             role="dialog"
         >
             <Row
                 justifyContent="space-between"
-                className="border-b border-amber-200/70 bg-amber-50/80 px-3.5 py-3 dark:border-amber-900/70 dark:bg-amber-950/30"
+                className="gap-2 px-3 pt-3 pb-2.5"
             >
-                <Row spacing={2} className="min-w-0">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-full border border-amber-200 bg-white shadow-sm dark:border-amber-900 dark:bg-amber-950">
+                <Row spacing={2.5} className="min-w-0">
+                    <GameMedallion tone="sunflower" size="md">
                         <Image
                             src={sunflowerMascotArtwork}
                             alt=""
-                            width={32}
-                            height={32}
-                            className="size-8"
+                            width={44}
+                            height={44}
+                            className={styles.mascotArt}
                         />
-                    </span>
+                    </GameMedallion>
                     <Stack spacing={0} className="min-w-0">
-                        <Typography level="body2" semiBold noWrap>
+                        <span className="flex items-center gap-1.5 text-base font-extrabold leading-tight">
                             {chatView === 'chat' && (
                                 <span
                                     aria-hidden="true"
-                                    className="mr-1.5 inline-block size-1.5 rounded-full bg-emerald-500 align-middle"
+                                    className="inline-block size-2 shrink-0 rounded-full bg-emerald-500 shadow-[0_0_0_2px_rgb(16_185_129/0.25)]"
                                 />
                             )}
                             Suncokret
-                        </Typography>
+                        </span>
                         <Typography
                             level="body3"
-                            className="text-muted-foreground"
+                            className="font-semibold text-muted-foreground"
                             noWrap
                         >
                             {chatView === 'conversations'
@@ -635,38 +634,37 @@ export function SuncokretChatPanel({
                         </Typography>
                     </Stack>
                 </Row>
-                <Row spacing={1}>
+                <Row spacing={1.5} className="shrink-0">
                     {chatView === 'conversations' ? (
-                        <IconButton
-                            title="Natrag na razgovor"
-                            variant="plain"
+                        <GameMedallionButton
+                            label="Natrag na razgovor"
+                            size="sm"
                             disabled={conversationsLoading}
                             onClick={() => setChatView('chat')}
-                        >
-                            <ArrowLeft className="size-4" />
-                        </IconButton>
+                            icon={
+                                <ArrowLeft className={styles.medallionGlyph} />
+                            }
+                        />
                     ) : (
-                        <IconButton
-                            title="Prijašnji razgovori"
-                            variant="plain"
+                        <GameMedallionButton
+                            label="Prijašnji razgovori"
+                            size="sm"
                             disabled={
                                 loading || Boolean(preparation) || !restored
                             }
                             onClick={() => {
                                 void showConversationList();
                             }}
-                        >
-                            <History className="size-4" />
-                        </IconButton>
+                            icon={<GameHistoryIcon />}
+                        />
                     )}
-                    <IconButton
-                        title="Novi razgovor"
-                        variant="plain"
+                    <GameMedallionButton
+                        label="Novi razgovor"
+                        size="sm"
                         disabled={loading || Boolean(preparation) || !restored}
                         onClick={startFreshConversation}
-                    >
-                        <Add className="size-4" />
-                    </IconButton>
+                        icon={<Add className={styles.medallionGlyph} />}
+                    />
                     {chatView === 'chat' && debug && models.length > 1 && (
                         <select
                             aria-label="AI model"
@@ -675,7 +673,10 @@ export function SuncokretChatPanel({
                             onChange={(event) =>
                                 setModelId(event.target.value || null)
                             }
-                            className="h-8 max-w-32 rounded-full border bg-background px-2.5 text-xs"
+                            className={cx(
+                                styles.select,
+                                'h-9 max-w-32 px-2.5 text-xs',
+                            )}
                         >
                             {models.map((model) => (
                                 <option key={model.id} value={model.id}>
@@ -685,13 +686,12 @@ export function SuncokretChatPanel({
                         </select>
                     )}
                     {onClose && (
-                        <IconButton
-                            title="Zatvori"
-                            variant="plain"
+                        <GameMedallionButton
+                            label="Zatvori"
+                            size="sm"
                             onClick={onClose}
-                        >
-                            <Close className="size-4" />
-                        </IconButton>
+                            icon={<Close className={styles.medallionGlyph} />}
+                        />
                     )}
                 </Row>
             </Row>
@@ -712,7 +712,7 @@ export function SuncokretChatPanel({
                         ariaBusy={loading}
                         ariaLabel="Poruke sa Suncokretom"
                         autoScroll={!isPhotoConversation || hasUserMessages}
-                        className="flex-1"
+                        className={cx('flex-1', styles.messages)}
                         defaultScrollPosition={
                             isPhotoConversation
                                 ? hasUserMessages
@@ -726,16 +726,25 @@ export function SuncokretChatPanel({
                                 spacing={4}
                                 className="w-full px-3 text-center"
                             >
-                                <span className="grid size-14 place-items-center rounded-full border border-amber-200 bg-amber-50 shadow-sm dark:border-amber-900 dark:bg-amber-950">
-                                    <Sun className="size-7 text-amber-500" />
-                                </span>
+                                <GameMedallion tone="sunflower" size="xl">
+                                    <Image
+                                        src={sunflowerMascotArtwork}
+                                        alt=""
+                                        width={64}
+                                        height={64}
+                                        className={styles.mascotArt}
+                                    />
+                                </GameMedallion>
                                 <Stack spacing={1} alignItems="center">
-                                    <Typography level="h6" semiBold>
+                                    <Typography
+                                        level="h6"
+                                        className="font-extrabold"
+                                    >
                                         Kako ti mogu pomoći?
                                     </Typography>
                                     <Typography
                                         level="body3"
-                                        className="max-w-72 text-muted-foreground"
+                                        className="max-w-72 font-semibold text-muted-foreground"
                                     >
                                         Pitaj me o stanju vrta, sadnji ili
                                         radnjama koje slijede.
@@ -812,7 +821,7 @@ export function SuncokretChatPanel({
                                               >
                                                   <Typography
                                                       level="body3"
-                                                      className="text-muted-foreground"
+                                                      className="font-semibold text-muted-foreground"
                                                   >
                                                       Nastavi razgovor jednim od
                                                       prijedloga ili pitaj svoje
@@ -830,7 +839,10 @@ export function SuncokretChatPanel({
                                           id: 'suncokret-loading',
                                           content: (
                                               <ChatMarker
-                                                  className="px-10"
+                                                  className={cx(
+                                                      styles.statusPill,
+                                                      'ml-10',
+                                                  )}
                                                   icon={
                                                       <LoaderSpinner className="animate-spin" />
                                                   }
@@ -847,20 +859,17 @@ export function SuncokretChatPanel({
                         ]}
                     />
 
-                    <Stack
-                        spacing={2}
-                        className="border-t bg-background/95 p-3"
-                    >
+                    <Stack spacing={2} className="p-3">
                         {!restored &&
                             (restoreError ? (
                                 <div
                                     role="alert"
-                                    className="text-sm text-destructive"
+                                    className="flex flex-wrap items-center gap-2 text-sm font-semibold text-destructive"
                                 >
                                     Razgovor se trenutno ne može učitati.
-                                    <Button
+                                    <GameCandyButton
                                         size="sm"
-                                        variant="plain"
+                                        tone="cream"
                                         onClick={() =>
                                             setRestoreAttempt(
                                                 (attempt) => attempt + 1,
@@ -868,15 +877,25 @@ export function SuncokretChatPanel({
                                         }
                                     >
                                         Pokušaj ponovno
-                                    </Button>
+                                    </GameCandyButton>
                                 </div>
                             ) : (
-                                <Typography level="body3" role="status">
+                                <Typography
+                                    level="body3"
+                                    role="status"
+                                    className="font-semibold"
+                                >
                                     Učitavanje razgovora...
                                 </Typography>
                             ))}
                         {blocked && (
-                            <div className="rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
+                            <div
+                                className={cx(
+                                    gameToneClassName,
+                                    'rounded-2xl border-2 border-(--tone) border-b-4 border-b-(--tone-rim) bg-[#fff4c2] px-3 py-2 text-xs font-bold text-(--tone-surface-ink) dark:bg-(--tone-surface)',
+                                )}
+                                data-tone="sunflower"
+                            >
                                 {weeklyUsageExhausted
                                     ? 'Tjedni limit je iskorišten.'
                                     : 'Limit za zadnja 24 sata je iskorišten.'}{' '}
@@ -885,14 +904,17 @@ export function SuncokretChatPanel({
                             </div>
                         )}
                         {error && (
-                            <div className="rounded-xl border border-red-300 bg-red-50 p-2.5 text-xs text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-100">
+                            <div
+                                className={cx(
+                                    gameToneClassName,
+                                    'rounded-2xl border-2 border-[#f5a59d] border-b-4 border-b-[#d93224] bg-(--tone-surface) px-3 py-2 text-xs font-bold text-(--tone-surface-ink) dark:border-[#f23b2c]/60 dark:border-b-[#d93224]',
+                                )}
+                                data-tone="ripe"
+                            >
                                 {error.message}
                             </div>
                         )}
-                        <form
-                            onSubmit={onSubmit}
-                            className="overflow-hidden rounded-2xl border bg-card shadow-sm transition-shadow focus-within:ring-2 focus-within:ring-ring"
-                        >
+                        <form onSubmit={onSubmit} className={styles.composer}>
                             <textarea
                                 aria-label="Pitaj Suncokret"
                                 value={input}
@@ -914,49 +936,46 @@ export function SuncokretChatPanel({
                                         sendPrompt(input);
                                     }
                                 }}
-                                className="min-h-14 max-h-28 w-full resize-none border-0 bg-transparent px-4 py-3 text-sm outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed"
+                                className="min-h-10 max-h-28 min-w-0 flex-1 resize-none border-0 bg-transparent px-2.5 py-2.5 text-sm font-medium leading-5 outline-hidden placeholder:font-semibold placeholder:text-muted-foreground disabled:cursor-not-allowed"
                                 placeholder="Pitaj Suncokret..."
+                                rows={1}
                             />
-                            <Row
-                                justifyContent="space-between"
-                                className="border-t border-border/60 px-2 py-2"
-                            >
-                                <span
-                                    aria-live="polite"
-                                    className="px-1 text-xs text-muted-foreground"
+                            <Row spacing={1.5} className="shrink-0">
+                                {visibleUsage && (
+                                    <SuncokretUsageButton
+                                        day={visibleUsage.day}
+                                        week={visibleUsage.week}
+                                    />
+                                )}
+                                <GameCandyButton
+                                    aria-label={
+                                        loading
+                                            ? 'Suncokret odgovara'
+                                            : 'Pošalji'
+                                    }
+                                    title={
+                                        loading
+                                            ? 'Suncokret odgovara'
+                                            : 'Pošalji'
+                                    }
+                                    type="submit"
+                                    tone="grass"
+                                    size="sm"
+                                    disabled={
+                                        loading ||
+                                        blocked ||
+                                        !restored ||
+                                        Boolean(preparation) ||
+                                        input.trim().length === 0
+                                    }
+                                    className="size-10 shrink-0 px-0"
                                 >
-                                    Enter šalje poruku
-                                </span>
-                                <Row spacing={1}>
-                                    {visibleUsage && (
-                                        <SuncokretUsageButton
-                                            day={visibleUsage.day}
-                                            week={visibleUsage.week}
-                                        />
+                                    {loading ? (
+                                        <LoaderSpinner className="size-4 animate-spin" />
+                                    ) : (
+                                        <Send className="size-[1.125rem]" />
                                     )}
-                                    <IconButton
-                                        title={
-                                            loading
-                                                ? 'Suncokret odgovara'
-                                                : 'Pošalji'
-                                        }
-                                        type="submit"
-                                        disabled={
-                                            loading ||
-                                            blocked ||
-                                            !restored ||
-                                            Boolean(preparation) ||
-                                            input.trim().length === 0
-                                        }
-                                        className="size-9 shrink-0 rounded-full bg-emerald-700 text-white shadow-sm hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
-                                    >
-                                        {loading ? (
-                                            <LoaderSpinner className="size-4 animate-spin" />
-                                        ) : (
-                                            <Send className="size-4" />
-                                        )}
-                                    </IconButton>
-                                </Row>
+                                </GameCandyButton>
                             </Row>
                         </form>
                         {debug && statusInfo && (

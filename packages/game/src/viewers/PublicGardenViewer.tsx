@@ -55,6 +55,7 @@ import { GameSceneDetailContext } from '../GameSceneDetailContext';
 import { useBlockData } from '../hooks/useBlockData';
 import { currentGardenKeys } from '../hooks/useCurrentGarden';
 import { useDeferredSceneDetails } from '../hooks/useDeferredSceneDetails';
+import { GameThemeScene } from '../hooks/useGameThemeScene';
 import { useGardensKeys } from '../hooks/useGardens';
 import { useAllSorts } from '../hooks/usePlantSorts';
 import { GardenAvatarHud } from '../hud/GardenAvatarHud';
@@ -627,6 +628,7 @@ function PublicGardenScene({
                                 quality={qualityProfile}
                                 weather={undefined}
                             />
+                            {capture ? null : <GameThemeScene owner="viewer" />}
                             <Suspense fallback={null}>
                                 <PublicGardenVisualOccludersContext.Provider
                                     value={visualOccluders}

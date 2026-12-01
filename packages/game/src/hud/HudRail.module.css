@@ -1,0 +1,55 @@
+/*
+ * Shared by the round buttons of the top-left HUD rail and the panels they
+ * open. The buttons themselves are `GameMedallionButton`s from
+ * `shared-ui/game-pieces`; this file only covers what those pieces do not.
+ */
+
+/*
+ * The panels the rail opens are game modals. From the tablet breakpoint up
+ * they read as the cream game card with the chunky rim; the phone drawer
+ * keeps its own shape.
+ */
+@media (min-width: 768px) {
+    .panel {
+        border: 3px solid hsl(var(--tertiary));
+        border-bottom-width: 6px;
+        border-radius: 1.375rem;
+        box-shadow: 0 10px 24px rgb(42 27 15 / 0.16);
+    }
+}
+
+/*
+ * A medallion that is a link rather than a button (the Outlet). It lifts on
+ * hover and sinks into its rim on press, like `GameMedallionButton`.
+ */
+.medallionLink {
+    position: relative;
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: 9999px;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.medallionLink:focus-visible {
+    outline: 3px solid hsl(var(--primary));
+    outline-offset: 3px;
+}
+
+.medallionLink:hover > [data-game-medallion] {
+    transform: translateY(-2px) scale(1.06);
+}
+
+.medallionLink:active > [data-game-medallion] {
+    transform: translateY(2px) scale(0.97);
+    box-shadow:
+        0 1px 0 var(--tone-rim),
+        inset 0 -2px 4px rgb(0 0 0 / 0.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .medallionLink:hover > [data-game-medallion],
+    .medallionLink:active > [data-game-medallion] {
+        transform: none;
+    }
+}

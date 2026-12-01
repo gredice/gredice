@@ -108,10 +108,10 @@ test('shows the inscription without a visible card header, counter, or disclaime
     await expect(dialog.locator('#wooden-sign-help')).toHaveCount(0);
     await expect(editor).not.toHaveAttribute('aria-describedby');
 
+    // Saving is the go-ahead action: a grass candy button.
     const saveButton = dialog.getByRole('button', { name: 'Spremi natpis' });
-    await expect(saveButton).toHaveClass(/bg-primary/u);
-    await expect(saveButton).toHaveClass(/text-primary-foreground/u);
-    await expect(saveButton).toHaveCSS('background-color', 'rgb(42, 28, 15)');
+    await expect(saveButton).toHaveAttribute('data-tone', 'grass');
+    await expect(saveButton).toHaveCSS('border-bottom-width', '4px');
 });
 
 test('automatically wraps continuous typing onto the second row in order', async ({

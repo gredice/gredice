@@ -30,11 +30,11 @@ export function GardenPackOfferContents({
                         className="flex items-center gap-3 min-w-0"
                     >
                         <div className="min-w-0 flex-1">
-                            <p className="break-words">
+                            <p className="font-bold break-words">
                                 {line.quantity} × {line.label}
                             </p>
                             {variant && (
-                                <p className="text-sm text-muted-foreground break-words">
+                                <p className="text-sm font-semibold text-muted-foreground break-words">
                                     Izgled: {variant}
                                 </p>
                             )}

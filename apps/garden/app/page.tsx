@@ -37,7 +37,7 @@ async function GardenHome() {
     const flags = await getGardenGameFlags();
 
     return (
-        <div className="grid grid-cols-1 h-[100dvh] relative overflow-hidden">
+        <div className="grid grid-cols-1 h-[100dvh] relative overflow-hidden bg-game-sky">
             <SignedIn>
                 <GameSceneWithAnalytics
                     flags={flags}

@@ -5,6 +5,11 @@ import { type GameFeatureFlags, GameFlagsContext } from './GameFlagsContext';
 import type { GameSceneProps } from './GameScene';
 import { GardenSelectionGate } from './GardenSelectionGate';
 import {
+    isLocalHudPreviewEnabled,
+    keepLocalPreviewPreferencesInMemory,
+    LocalHudPreviewContext,
+} from './localPreview';
+import {
     createGameState,
     GameStateContext,
     type GameStateStore,
@@ -22,6 +27,7 @@ export type GameRuntimeProviderProps = PropsWithChildren<
         | 'flags'
         | 'freezeTime'
         | 'initialQualitySetting'
+        | 'localHudPreview'
         | 'localSandboxInitialStacks'
         | 'localSandboxStorageKey'
         | 'mockGarden'
@@ -43,6 +49,7 @@ export function GameRuntimeProvider({
     flags,
     freezeTime,
     initialQualitySetting,
+    localHudPreview,
     localSandboxInitialStacks,
     localSandboxStorageKey,
     mockGarden,
@@ -51,6 +58,10 @@ export function GameRuntimeProvider({
     visualPlacementEffectsEnabled,
     winterMode,
 }: GameRuntimeProviderProps) {
+    const isLocalHudPreview = isLocalHudPreviewEnabled(
+        localHudPreview,
+        localSandboxStorageKey,
+    );
     const storeRef = useRef<GameStateStore>(null);
     if (!storeRef.current) {
         storeRef.current = createGameState({
@@ -69,6 +80,9 @@ export function GameRuntimeProvider({
             visualPlacementEffectsEnabled,
             winterMode: winterMode ?? 'summer',
         });
+        if (isLocalHudPreview) {
+            keepLocalPreviewPreferencesInMemory(storeRef.current);
+        }
     }
     useDisposeGameStateStore(storeRef.current);
 
@@ -96,15 +110,17 @@ export function GameRuntimeProvider({
 
     return (
         <GameStateContext.Provider value={storeRef.current}>
-            <GameFlagsContext.Provider
-                value={(flags ?? {}) satisfies GameFeatureFlags}
-            >
-                <GardenSelectionGate
-                    disabled={Boolean(mockGarden || localSandboxStorageKey)}
+            <LocalHudPreviewContext.Provider value={isLocalHudPreview}>
+                <GameFlagsContext.Provider
+                    value={(flags ?? {}) satisfies GameFeatureFlags}
                 >
-                    {children}
-                </GardenSelectionGate>
-            </GameFlagsContext.Provider>
+                    <GardenSelectionGate
+                        disabled={Boolean(mockGarden || localSandboxStorageKey)}
+                    >
+                        {children}
+                    </GardenSelectionGate>
+                </GameFlagsContext.Provider>
+            </LocalHudPreviewContext.Provider>
         </GameStateContext.Provider>
     );
 }

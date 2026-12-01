@@ -14,6 +14,7 @@ import { useLiveTime } from '../../hooks/useLiveTime';
 import { useOperationDefinitions } from '../../hooks/useOperations';
 import { useSorts } from '../../hooks/usePlantSorts';
 import { useRaisedBedAiHistory } from '../../hooks/useRaisedBedAiHistory';
+import { useIsLocalHudPreview } from '../../localPreview';
 import {
     buildSowingOperationItems,
     cartPlantSortEntityType,
@@ -88,11 +89,10 @@ export function RaisedBedOperationHistoryList({
     const referenceDate = useLiveTime();
     const { data: currentGarden } = useCurrentGarden();
     const { data: operationsData } = useOperationDefinitions();
-    const shouldLoadAiHistory = Boolean(currentGarden?.id && raisedBedId);
+    const isLocalHudPreview = useIsLocalHudPreview();
     const { data: aiHistoryEntries } = useRaisedBedAiHistory(
-        currentGarden?.id ?? 0,
+        isLocalHudPreview ? 0 : (currentGarden?.id ?? 0),
         raisedBedId ?? 0,
-        { enabled: shouldLoadAiHistory },
     );
     const fieldPositionById = useMemo(
         () => buildFieldPositionById(currentGarden),
@@ -255,6 +255,7 @@ export function RaisedBedOperationHistoryList({
                     />
                 ) : undefined;
                 const aiAction =
+                    !isLocalHudPreview &&
                     !disableActions &&
                     currentGarden &&
                     actionRaisedBedId &&

@@ -11,6 +11,7 @@ import {
     useState,
 } from 'react';
 import { Vector3 } from 'three';
+import { BlockOptionsScene } from './blockOptions/BlockOptionsScene';
 import { BlockInteractionLayer } from './controls/BlockInteractionLayer';
 import { BlockInteractionRegistryProvider } from './controls/BlockInteractionRegistry';
 import { GameCameraRig } from './controls/GameCameraRig';
@@ -78,6 +79,7 @@ import {
     useMarkDetailedRaisedBedInspectionReportsSeen,
 } from './hooks/useDetailedRaisedBedInspectionReports';
 import { useFocusPlacedBlock } from './hooks/useFocusPlacedBlock';
+import { GameThemeScene } from './hooks/useGameThemeScene';
 import { useSceneCurrentGarden } from './hooks/useSceneCurrentGarden';
 import { useSyncGardenBackgroundPalette } from './hooks/useSyncGardenBackgroundPalette';
 import { useWeatherNow } from './hooks/useWeatherNow';
@@ -108,6 +110,7 @@ import { useGardenSceneManifests } from './scene/resources/useGardenSceneManifes
 import { Scene } from './scene/Scene';
 import { SceneBlockDataProvider } from './scene/SceneBlockDataProvider';
 import { StaticOpaqueSceneCacheOcclusionFixture } from './scene/StaticOpaqueSceneCacheOcclusionFixture';
+import type { WeatherDebugOptions } from './scene/weather/weatherDebug';
 import type { Block } from './types/Block';
 import type { Stack } from './types/Stack';
 import {
@@ -124,6 +127,8 @@ export type GameSceneProps = HTMLAttributes<HTMLDivElement> & {
     appBaseUrl?: string;
     spriteBaseUrl?: string;
     zoom?: 'far' | 'normal';
+    /** Debug: initial camera zoom in pixels per world unit (overrides `zoom`). */
+    cameraZoom?: number;
     cameraPosition?: [x: number, y: number, z: number];
 
     // Demo purposes only
@@ -136,11 +141,14 @@ export type GameSceneProps = HTMLAttributes<HTMLDivElement> & {
     suppressOpeningHud?: boolean;
     debugHud?: boolean;
     noWeather?: boolean;
+    /** Debug weather switches (style, hidden layers, reduced motion). */
+    weatherDebug?: WeatherDebugOptions;
     noSound?: boolean;
     mockGarden?: boolean;
     mockGardenProfile?: MockGardenProfile;
     localSandboxStorageKey?: string;
     localSandboxInitialStacks?: Stack[];
+    localHudPreview?: boolean;
     winterMode?: WinterMode;
     weather?: Partial<GameState['weather']>;
     deferDetails?: boolean;
@@ -294,8 +302,10 @@ function useAdaptiveHighInteractionActivity(enabled: boolean) {
 export function GameScene({
     cameraPosition = defaultGameCameraPosition,
     zoom = 'normal',
+    cameraZoom,
     noControls,
     noWeather,
+    weatherDebug,
     noBackground,
     noSound,
     hideHud,
@@ -482,6 +492,7 @@ export function GameScene({
         [gardenHomeCamera],
     );
     const sceneCameraZoom =
+        cameraZoom ??
         gardenHomeCamera?.zoom ??
         (zoom === 'far' ? farGameCameraZoom : defaultGameCameraZoom);
     const gardenBackgroundPalette = garden?.backgroundPalette;
@@ -633,18 +644,18 @@ export function GameScene({
                             <CosmeticLeafRaking noSound={noSound} />
                             <PackLayoutPreviewScene />
                             {!hideHud ? <HudPlacementDragPreview /> : null}
+                            {!hideHud ? <BlockOptionsScene /> : null}
                             <Environment
-                                cloudShadowUpdateMs={
-                                    adaptiveHighEnabled
-                                        ? adaptiveHighProfile.cloudShadowUpdateMs
-                                        : undefined
-                                }
                                 noBackground={noBackground}
                                 noWeather={weatherDisabled}
                                 noSound={noSound}
                                 quality={qualityProfile}
                                 weather={weather}
+                                weatherDebug={weatherDebug}
                             />
+                            {garden ? (
+                                <GameThemeScene owner="foreground" />
+                            ) : null}
                             {enableStaticOpaqueSceneCacheOcclusionFixture &&
                             staticOpaqueCacheEnabled ? (
                                 <StaticOpaqueSceneCacheOcclusionFixture />

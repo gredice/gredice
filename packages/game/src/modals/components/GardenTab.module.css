@@ -1,0 +1,44 @@
+/*
+ * The danger zone of the garden page: the header of `@gredice/ui/Accordion`
+ * as a red settings tray, with the destructive cards opening under it. The
+ * accordion carries `data-tone="ripe"`, so the tone values come from
+ * `.toned` in `shared-ui/game-pieces/GamePieces.module.css`.
+ */
+.dangerZone > div:first-child > button {
+    min-height: 2.75rem;
+    padding: 0.75rem 1rem;
+    border: 2px solid color-mix(in srgb, var(--tone) 55%, transparent);
+    border-bottom-width: 4px;
+    border-radius: 1.25rem;
+    background-color: var(--tone-surface);
+    color: var(--tone-surface-ink);
+    cursor: pointer;
+    transition:
+        transform 120ms ease-out,
+        border-bottom-width 120ms ease-out;
+}
+
+.dangerZone > div:first-child > button:active {
+    border-bottom-width: 2px;
+    transform: translateY(2px);
+}
+
+.dangerZone > div:first-child > button:focus-visible {
+    outline: 3px solid hsl(var(--primary));
+    outline-offset: 2px;
+}
+
+/* The cards under the header line up with it. */
+.dangerZone > div:not(:first-child) > div > div {
+    padding: 0.75rem 0 0.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dangerZone > div:first-child > button {
+        transition: none;
+    }
+
+    .dangerZone > div:first-child > button:active {
+        transform: none;
+    }
+}

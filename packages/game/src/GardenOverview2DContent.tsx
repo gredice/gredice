@@ -9,6 +9,7 @@ import { GardenOverview2DMap } from './GardenOverview2DMap';
 import { useBlockData } from './hooks/useBlockData';
 import { useClearSandboxEnvironmentOverrides } from './hooks/useClearSandboxEnvironmentOverrides';
 import { useCurrentGarden } from './hooks/useCurrentGarden';
+import { GameThemeScene } from './hooks/useGameThemeScene';
 import { useSyncGameTime } from './hooks/useSyncGameTime';
 import { useSyncGardenBackgroundPalette } from './hooks/useSyncGardenBackgroundPalette';
 import { GardenLoadingIndicator } from './indicators/GardenLoadingIndicator';
@@ -148,6 +149,7 @@ export function GardenOverview2DContent({
                 garden={garden}
                 solarEclipseObscuration={solarEclipseObscuration}
             />
+            <GameThemeScene owner="foreground" />
             {hud}
             {isLocalSandbox ? null : (
                 <span className="sr-only">

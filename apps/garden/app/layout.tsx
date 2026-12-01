@@ -9,6 +9,7 @@ import './globals.css';
 import { Montserrat } from 'next/font/google';
 import { type ReactNode, Suspense } from 'react';
 import { ClientAppProvider } from '../components/providers/ClientAppProvider';
+import { getGardenThemeBootstrapScript } from '../lib/theme/gardenThemeBootstrap';
 
 const montserrat = Montserrat({
     subsets: ['latin'],
@@ -65,6 +66,14 @@ export default function RootLayout({
 
     return (
         <html lang="hr" translate="no" suppressHydrationWarning={true}>
+            <head>
+                <script
+                    // biome-ignore lint/security/noDangerouslySetInnerHtml: The inline script contains only source code and constants from this repo.
+                    dangerouslySetInnerHTML={{
+                        __html: getGardenThemeBootstrapScript(),
+                    }}
+                />
+            </head>
             <body
                 className={`${montserrat.variable} antialiased bg-muted`}
                 data-gredice-ui-portal-root=""

@@ -1,5 +1,7 @@
 import {
     BufferGeometry,
+    Color,
+    type ColorRepresentation,
     Float32BufferAttribute,
     ShapeUtils,
     Vector2,
@@ -12,6 +14,19 @@ export const mulchBlockNames: MulchBlockName[] = [
     'MulchCoconut',
     'MulchWood',
 ];
+
+/**
+ * The bed under the mulch pieces, as albedo: the `bed` tone of each mulch
+ * role in `assets/scripts/mulch_layouts.py`. At midday players see deep
+ * straw about #d3a148, rust coir #934a31 and bark brown #a4643a. The pieces
+ * carry their own colours in the models; a unit test checks these against
+ * the bed each model was built with.
+ */
+export const mulchBedColors = {
+    MulchCoconut: '#582915',
+    MulchHey: '#7f5e21',
+    MulchWood: '#633a1b',
+} satisfies Record<MulchBlockName, string>;
 
 const mulchBlockNameLookup: Record<MulchBlockName, true> = {
     MulchCoconut: true,
@@ -51,6 +66,42 @@ type MulchPatchCorner = {
     kind: 'inner' | 'none' | 'outer';
     radius: number;
 };
+
+/**
+ * One piece lying on a mulch bed: a bark chip, a straw or a coir fibre.
+ * Pieces come from the mulch models, laid out in
+ * `assets/scripts/mulch_layouts.py`.
+ */
+export type MulchPiece = {
+    /** Linear r, g, b per vertex. */
+    colors: number[];
+    indices: number[];
+    /**
+     * x, y, z per vertex. x and z are in tile units around the tile centre;
+     * y is a world height above the ground.
+     */
+    positions: number[];
+};
+
+/** The bed's top above the ground. Pieces start just under it. */
+export const mulchPatchTopY = 0.026;
+/** Half-size of the bed on a side with no mulch neighbour, and with one. */
+const isolatedMulchPatchHalfSize = 0.39;
+const connectedMulchPatchHalfSize = 0.5;
+/** Radius of the bed's inner corner, where two joined sides meet a gap. */
+const mulchPatchInnerCornerRadius =
+    connectedMulchPatchHalfSize - isolatedMulchPatchHalfSize;
+/** The mulch models are a third of a tile wide, with world heights. */
+const mulchModelTileScale = 3;
+/** Bed vertices of a mulch model carry a UV beyond this; pieces stay under. */
+const mulchModelBedUv = 1.5;
+/**
+ * How far a piece may reach past the bed, as `CORE_LIMIT` and `SEAM_LIMIT`
+ * in `mulch_layouts.py`: over the edge of an open side, and over the tile
+ * edge onto a mulch neighbour. A piece that reaches further is left out.
+ */
+const mulchPieceOpenOverhang = 0.06;
+const mulchPieceSeamReach = 0.035;
 
 export const mulchPatchConnectionMasks = Array.from(
     { length: 256 },
@@ -110,6 +161,76 @@ export function getMulchPatchConnectionsFromMask(
         sw: (mask & 128) !== 0,
         w: (mask & 8) !== 0,
     };
+}
+
+/**
+ * The connections a patch has after it is turned by quarter turns about the
+ * vertical axis, as an instance or a group rotation turns it: north (+x)
+ * moves to east (-z), east to south, south to west and west to north.
+ */
+export function turnMulchPatchConnections(
+    connections: MulchPatchConnections,
+    quarterTurns: number,
+): MulchPatchConnections {
+    let turned = connections;
+    for (let turn = positiveQuarterTurns(quarterTurns); turn > 0; turn -= 1) {
+        turned = {
+            e: turned.n,
+            n: turned.w,
+            ne: turned.nw,
+            nw: turned.sw,
+            s: turned.e,
+            se: turned.ne,
+            sw: turned.se,
+            w: turned.s,
+        };
+    }
+
+    return turned;
+}
+
+export function turnMulchPatchConnectionMask(
+    mask: number,
+    quarterTurns: number,
+) {
+    return getMulchPatchConnectionMask(
+        turnMulchPatchConnections(
+            getMulchPatchConnectionsFromMask(mask),
+            quarterTurns,
+        ),
+    );
+}
+
+function positiveQuarterTurns(quarterTurns: number) {
+    return ((Math.round(quarterTurns) % 4) + 4) % 4;
+}
+
+/**
+ * Quarter turns for the pieces of the mulch tile at a grid position, so
+ * neighbouring tiles do not repeat. Rotating the block turns its pieces a
+ * quarter turn more.
+ *
+ * - Chips and coir curls are compact, so their tiles step a quarter turn
+ *   between neighbours and show all four turns.
+ * - Straws are long and point somewhere. With quarter turns, three of the
+ *   four tiles around a corner show the same corner of the layout, each a
+ *   quarter turn on, and the straws there line up into a star. So straw
+ *   tiles turn half round like a chessboard, and each corner of the layout
+ *   meets the other three.
+ */
+export function getMulchPatchPieceTurns(
+    blockName: MulchBlockName,
+    x: number,
+    z: number,
+    rotation = 0,
+) {
+    const column = Math.round(x);
+    const row = Math.round(z);
+
+    return positiveQuarterTurns(
+        (blockName === 'MulchHey' ? 2 * (column + row) : column + 3 * row) +
+            rotation,
+    );
 }
 
 export function resolveMulchPatchConnectionMask(
@@ -177,8 +298,8 @@ export function resolveMulchPatchConnectionMask(
 }
 
 function getMulchPatchPerimeter(connections: MulchPatchConnections) {
-    const isolatedHalfSize = 0.39;
-    const connectedHalfSize = 0.5;
+    const isolatedHalfSize = isolatedMulchPatchHalfSize;
+    const connectedHalfSize = connectedMulchPatchHalfSize;
     const minX = connections.s ? -connectedHalfSize : -isolatedHalfSize;
     const maxX = connections.n ? connectedHalfSize : isolatedHalfSize;
     const minZ = connections.e ? -connectedHalfSize : -isolatedHalfSize;
@@ -188,7 +309,7 @@ function getMulchPatchPerimeter(connections: MulchPatchConnections) {
         (maxX - minX) / 3,
         (maxZ - minZ) / 3,
     );
-    const innerCornerRadius = connectedHalfSize - isolatedHalfSize;
+    const innerCornerRadius = mulchPatchInnerCornerRadius;
 
     function getCorner({
         diagonal,
@@ -353,6 +474,7 @@ function getMulchPatchPerimeter(connections: MulchPatchConnections) {
             minX,
             minZ,
         },
+        outerCornerRadius,
         perimeter,
     };
 }
@@ -389,19 +511,194 @@ function shouldRenderMulchPatchSide(input: {
     return true;
 }
 
+const mulchPiecesByModel = new WeakMap<BufferGeometry, MulchPiece[]>();
+
+/**
+ * Reads the pieces of a mulch model. Every piece vertex carries its piece's
+ * centre as UV, which keeps the pieces apart; the model's own bed, marked by
+ * a UV outside the tile, is skipped because the game draws the bed itself.
+ * A model without that data, such as the flat mulch models before
+ * 2026-11-30, has no pieces.
+ */
+export function readMulchPieces(model: BufferGeometry): MulchPiece[] {
+    const cached = mulchPiecesByModel.get(model);
+    if (cached) {
+        return cached;
+    }
+
+    const pieces: MulchPiece[] = [];
+    const index = model.getIndex();
+    const position = model.getAttribute('position');
+    const uv = model.getAttribute('uv');
+    const color = model.getAttribute('color');
+    if (index && position && uv && color) {
+        const pieceByKey = new Map<
+            string,
+            { piece: MulchPiece; vertices: Map<number, number> }
+        >();
+        for (let offset = 0; offset + 2 < index.count; offset += 3) {
+            const first = index.getX(offset);
+            if (uv.getX(first) > mulchModelBedUv) {
+                continue;
+            }
+
+            const key = `${uv.getX(first).toFixed(4)}:${uv.getY(first).toFixed(4)}`;
+            let entry = pieceByKey.get(key);
+            if (!entry) {
+                entry = {
+                    piece: { colors: [], indices: [], positions: [] },
+                    vertices: new Map(),
+                };
+                pieceByKey.set(key, entry);
+                pieces.push(entry.piece);
+            }
+
+            const { piece, vertices } = entry;
+            for (let corner = 0; corner < 3; corner += 1) {
+                const source = index.getX(offset + corner);
+                let vertex = vertices.get(source);
+                if (vertex === undefined) {
+                    vertex = piece.positions.length / 3;
+                    vertices.set(source, vertex);
+                    piece.positions.push(
+                        position.getX(source) * mulchModelTileScale,
+                        position.getY(source),
+                        position.getZ(source) * mulchModelTileScale,
+                    );
+                    piece.colors.push(
+                        color.getX(source),
+                        color.getY(source),
+                        color.getZ(source),
+                    );
+                }
+                piece.indices.push(vertex);
+            }
+        }
+    }
+
+    mulchPiecesByModel.set(model, pieces);
+    return pieces;
+}
+
+type MulchPieceLimits = {
+    maxX: number;
+    maxZ: number;
+    minX: number;
+    minZ: number;
+    /** How far a piece may hang over an open side or a rounded corner. */
+    overhang: number;
+};
+
+/**
+ * Whether a piece, given as its x, y, z positions, lies on the bed: inside
+ * the limit of each side, on the rounded corners of the open sides with
+ * the overhang, and off the gap an inner corner leaves.
+ */
+function mulchPieceFitsPatch(
+    positions: readonly number[],
+    connections: MulchPatchConnections,
+    outerCornerRadius: number,
+    { maxX, maxZ, minX, minZ, overhang }: MulchPieceLimits,
+) {
+    const corners = [
+        [1, -1, connections.n, connections.e, connections.ne],
+        [1, 1, connections.n, connections.w, connections.nw],
+        [-1, -1, connections.s, connections.e, connections.se],
+        [-1, 1, connections.s, connections.w, connections.sw],
+    ] as const;
+    const roundedFrom = isolatedMulchPatchHalfSize - outerCornerRadius;
+
+    for (let offset = 0; offset < positions.length; offset += 3) {
+        const x = positions[offset] ?? 0;
+        const z = positions[offset + 2] ?? 0;
+        if (x > maxX || x < minX || z > maxZ || z < minZ) {
+            return false;
+        }
+
+        for (const [
+            signX,
+            signZ,
+            xConnection,
+            zConnection,
+            diagonal,
+        ] of corners) {
+            if (!xConnection && !zConnection) {
+                const cornerX = x * signX - roundedFrom;
+                const cornerZ = z * signZ - roundedFrom;
+                if (
+                    cornerX > 0 &&
+                    cornerZ > 0 &&
+                    Math.hypot(cornerX, cornerZ) > outerCornerRadius + overhang
+                ) {
+                    return false;
+                }
+            } else if (
+                xConnection &&
+                zConnection &&
+                !diagonal &&
+                Math.hypot(
+                    x - signX * connectedMulchPatchHalfSize,
+                    z - signZ * connectedMulchPatchHalfSize,
+                ) <
+                    mulchPatchInnerCornerRadius - overhang
+            ) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+export type MulchPatchPieceLayout = {
+    /** The colour of the bed under the pieces, as albedo. */
+    bedColor: ColorRepresentation;
+    /**
+     * How far a piece may hang over an open side, in patch units. A ground
+     * tile lets its pieces hang over the bed edge, which is the default. A
+     * negative value keeps them on the bed, that far inside its edge.
+     */
+    overhang?: number;
+    pieces: readonly MulchPiece[];
+    /**
+     * Copies of the layout along x and z, squeezed into the patch. A patch
+     * stretched over a long raised bed repeats the layout instead of
+     * stretching its pieces.
+     */
+    repeat?: readonly [number, number];
+    /**
+     * Size of the pieces against the patch. A small patch, such as one field
+     * of a raised bed, shows fewer, larger pieces from the layout's middle.
+     */
+    scale?: number;
+    /** Quarter turns of the pieces on the bed, which stays as it is. */
+    turns?: number;
+    /**
+     * The patch lies between walls, such as the frame of a raised bed. No
+     * piece may reach over its joined sides, where there is no mulch
+     * neighbour to lie on, only the wall, and pieces keep this far inside
+     * them along x and z, in patch units.
+     */
+    wallInset?: readonly [number, number];
+};
+
 export function createMulchPatchGeometry({
     connections,
+    layout,
 }: {
     connections: MulchPatchConnections;
+    /** Without a layout the patch is the plain bed, with no colour of its own. */
+    layout?: MulchPatchPieceLayout;
 }) {
-    const topY = 0.026;
+    const topY = mulchPatchTopY;
     const bottomY = 0;
     const positions: number[] = [];
     const edgeShades: number[] = [];
     const boundsAttributes: number[] = [];
     const exposedEdgeAttributes: number[] = [];
     const innerCornerAttributes: number[] = [];
-    const { bounds, perimeter } = getMulchPatchPerimeter(connections);
+    const { bounds, outerCornerRadius, perimeter } =
+        getMulchPatchPerimeter(connections);
     const exposedEdges = [
         connections.n ? 0 : 1,
         connections.e ? 0 : 1,
@@ -509,6 +806,118 @@ export function createMulchPatchGeometry({
     }
 
     const geometry = new BufferGeometry();
+    if (layout) {
+        const bedVertexCount = positions.length / 3;
+        const bedColor = new Color(layout.bedColor);
+        const colors: number[] = [];
+        const indices: number[] = [];
+        for (let vertex = 0; vertex < bedVertexCount; vertex += 1) {
+            colors.push(bedColor.r, bedColor.g, bedColor.b);
+            indices.push(vertex);
+        }
+
+        const pieceScale = layout.scale ?? 1;
+        const [repeatX, repeatZ] = layout.repeat ?? [1, 1];
+        const overhang = layout.overhang ?? mulchPieceOpenOverhang * pieceScale;
+        const open = isolatedMulchPatchHalfSize + overhang;
+        const seam =
+            connectedMulchPatchHalfSize + mulchPieceSeamReach * pieceScale;
+        // A copy is `repeat` times as wide in its own units as in the
+        // patch's, and so is the wall's inset.
+        const wallX = layout.wallInset
+            ? connectedMulchPatchHalfSize - layout.wallInset[0] * repeatX
+            : seam;
+        const wallZ = layout.wallInset
+            ? connectedMulchPatchHalfSize - layout.wallInset[1] * repeatZ
+            : seam;
+        /** The limit of one side of a copy: `inner` joins the next copy. */
+        const sideLimit = (inner: boolean, joined: boolean, wall: number) =>
+            inner ? seam : joined ? wall : open;
+        for (let copyX = 0; copyX < repeatX; copyX += 1) {
+            for (let copyZ = 0; copyZ < repeatZ; copyZ += 1) {
+                // A copy joins the copies beside it, and is open only where
+                // the whole patch is.
+                const lastX = copyX === repeatX - 1;
+                const lastZ = copyZ === repeatZ - 1;
+                const copyConnections = {
+                    e: copyZ > 0 || connections.e,
+                    n: !lastX || connections.n,
+                    ne: !lastX || copyZ > 0 || connections.ne,
+                    nw: !lastX || !lastZ || connections.nw,
+                    s: copyX > 0 || connections.s,
+                    se: copyX > 0 || copyZ > 0 || connections.se,
+                    sw: copyX > 0 || !lastZ || connections.sw,
+                    w: !lastZ || connections.w,
+                };
+                const limits = {
+                    maxX: sideLimit(!lastX, connections.n, wallX),
+                    maxZ: sideLimit(!lastZ, connections.w, wallZ),
+                    minX: -sideLimit(copyX > 0, connections.s, wallX),
+                    minZ: -sideLimit(copyZ > 0, connections.e, wallZ),
+                    overhang,
+                };
+                // Each copy is turned once more, so no two repeat alike.
+                const turns = positiveQuarterTurns(
+                    (layout.turns ?? 0) + copyX + copyZ * 2,
+                );
+
+                for (const piece of layout.pieces) {
+                    const placed: number[] = [];
+                    for (
+                        let offset = 0;
+                        offset < piece.positions.length;
+                        offset += 3
+                    ) {
+                        let x = (piece.positions[offset] ?? 0) * pieceScale;
+                        let z = (piece.positions[offset + 2] ?? 0) * pieceScale;
+                        for (let turn = 0; turn < turns; turn += 1) {
+                            [x, z] = [z, -x];
+                        }
+                        placed.push(x, piece.positions[offset + 1] ?? 0, z);
+                    }
+                    if (
+                        !mulchPieceFitsPatch(
+                            placed,
+                            copyConnections,
+                            outerCornerRadius,
+                            limits,
+                        )
+                    ) {
+                        continue;
+                    }
+
+                    const firstVertex = positions.length / 3;
+                    for (let offset = 0; offset < placed.length; offset += 3) {
+                        positions.push(
+                            ((placed[offset] ?? 0) +
+                                copyX -
+                                (repeatX - 1) / 2) /
+                                repeatX,
+                            placed[offset + 1] ?? 0,
+                            ((placed[offset + 2] ?? 0) +
+                                copyZ -
+                                (repeatZ - 1) / 2) /
+                                repeatZ,
+                        );
+                        // Pieces take no edge shade from the bed's shader.
+                        edgeShades.push(0);
+                        boundsAttributes.push(0, 0, 0, 0);
+                        exposedEdgeAttributes.push(0, 0, 0, 0);
+                        innerCornerAttributes.push(0, 0, 0, 0);
+                    }
+                    colors.push(...piece.colors);
+                    for (const index of piece.indices) {
+                        indices.push(firstVertex + index);
+                    }
+                }
+            }
+        }
+
+        // Bed vertices stay unshared, so the bed keeps its flat faces while
+        // the shared vertices of each piece shade it smooth.
+        geometry.setIndex(indices);
+        geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+    }
     geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
     geometry.setAttribute(
         'mulchEdge',
@@ -531,4 +940,50 @@ export function createMulchPatchGeometry({
     geometry.computeBoundingSphere();
 
     return geometry;
+}
+
+/** How the pieces lie on a patch; each maps to `MulchPatchPieceLayout`. */
+export type MulchPatchPieceOptions = {
+    /** How far a piece may hang over an open side. */
+    pieceOverhang?: number;
+    /** Copies of the piece layout along x and z. */
+    pieceRepeat?: readonly [number, number];
+    /** Size of the pieces against the patch. */
+    pieceScale?: number;
+    /** Quarter turns of the pieces on the bed. */
+    pieceTurns?: number;
+    /** The patch lies between walls, with this inset along x and z. */
+    pieceWallInset?: readonly [number, number];
+};
+
+/**
+ * One mulch patch of a block: the bed for `mask` in the block's bed colour,
+ * with the pieces of its model lying on it.
+ */
+export function createMulchBlockPatchGeometry({
+    blockName,
+    mask,
+    model,
+    pieceOverhang,
+    pieceRepeat,
+    pieceScale,
+    pieceTurns,
+    pieceWallInset,
+}: {
+    blockName: MulchBlockName;
+    mask: number;
+    model: BufferGeometry;
+} & MulchPatchPieceOptions) {
+    return createMulchPatchGeometry({
+        connections: getMulchPatchConnectionsFromMask(mask),
+        layout: {
+            bedColor: mulchBedColors[blockName],
+            overhang: pieceOverhang,
+            pieces: readMulchPieces(model),
+            repeat: pieceRepeat,
+            scale: pieceScale,
+            turns: pieceTurns,
+            wallInset: pieceWallInset,
+        },
+    });
 }

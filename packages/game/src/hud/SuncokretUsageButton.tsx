@@ -6,6 +6,8 @@ import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
+import { gameCardClassName } from '../shared-ui/game-pieces/GamePieces';
+import styles from './SuncokretChat.module.css';
 import {
     formatSuncokretUsagePercent,
     type SuncokretUsagePeriod,
@@ -45,7 +47,7 @@ export function SuncokretUsageButton({
             align="end"
             side="top"
             sideOffset={8}
-            className="z-[70] w-72 p-3"
+            className={cx(gameCardClassName, 'z-[70] w-72 p-3.5')}
             data-suncokret-usage-popper
             trigger={
                 <IconButton
@@ -54,10 +56,11 @@ export function SuncokretUsageButton({
                     type="button"
                     variant="plain"
                     className={cx(
-                        'group size-9 shrink-0 rounded-full border border-border/70 bg-background/85 text-muted-foreground shadow-sm transition-colors hover:border-emerald-200 hover:bg-emerald-50/80 dark:bg-background/70 dark:hover:border-emerald-900 dark:hover:bg-emerald-950/60',
-                        exhaustedUsage &&
-                            'border-red-200 bg-red-50/80 text-red-700 hover:border-red-300 hover:bg-red-50 dark:border-red-950 dark:bg-red-950/40 dark:text-red-400 dark:hover:border-red-900 dark:hover:bg-red-950/60',
+                        'group size-10 shrink-0 text-muted-foreground transition-transform hover:-translate-y-px active:translate-y-px motion-reduce:transform-none',
+                        styles.usageTrigger,
+                        exhaustedUsage && 'text-red-700',
                     )}
+                    data-exhausted={exhaustedUsage ? 'true' : undefined}
                     data-suncokret-usage-trigger
                 >
                     <svg
@@ -127,10 +130,13 @@ export function SuncokretUsageButton({
         >
             <Stack spacing={3} data-suncokret-usage>
                 <Stack spacing={0}>
-                    <Typography level="body2" semiBold>
+                    <Typography level="body2" className="font-extrabold">
                         Preostala AI upotreba
                     </Typography>
-                    <Typography level="body3" className="text-muted-foreground">
+                    <Typography
+                        level="body3"
+                        className="font-semibold text-muted-foreground"
+                    >
                         Krugovi se prazne kako koristiš Suncokreta.
                     </Typography>
                 </Stack>
@@ -149,11 +155,11 @@ export function SuncokretUsageButton({
                                 justifyContent="space-between"
                                 className="gap-2 text-xs"
                             >
-                                <span className="flex items-center gap-1.5 font-medium">
+                                <span className="flex items-center gap-1.5 font-bold">
                                     <span
                                         aria-hidden="true"
                                         className={cx(
-                                            'size-1.5 rounded-full',
+                                            'size-2 rounded-full',
                                             periodExhausted
                                                 ? 'bg-red-500'
                                                 : tone === 'day'
@@ -165,9 +171,9 @@ export function SuncokretUsageButton({
                                 </span>
                                 <span
                                     className={cx(
-                                        'text-muted-foreground',
+                                        'font-semibold text-muted-foreground',
                                         periodExhausted &&
-                                            'font-medium text-red-700 dark:text-red-400',
+                                            'font-bold text-red-700 dark:text-red-400',
                                     )}
                                 >
                                     {periodExhausted
@@ -180,28 +186,27 @@ export function SuncokretUsageButton({
                                 aria-valuemax={100}
                                 aria-valuemin={0}
                                 aria-valuenow={Math.round(remainingPercent)}
-                                className={cx(
-                                    'h-1.5 overflow-hidden rounded-full bg-muted',
-                                    periodExhausted &&
-                                        'bg-red-200 dark:bg-red-950',
-                                )}
+                                className={styles.usageBar}
+                                data-exhausted={
+                                    periodExhausted ? 'true' : undefined
+                                }
                                 role="progressbar"
                             >
                                 <div
                                     className={cx(
-                                        'h-full rounded-full transition-[width] duration-300',
+                                        styles.usageFill,
                                         periodExhausted
                                             ? 'bg-red-500'
                                             : tone === 'day'
-                                              ? 'bg-emerald-600 dark:bg-emerald-500'
-                                              : 'bg-amber-400 dark:bg-amber-500',
+                                              ? 'bg-emerald-500'
+                                              : 'bg-amber-400',
                                     )}
                                     style={{
                                         width: `${remainingPercent}%`,
                                     }}
                                 />
                             </div>
-                            <span className="text-[10px] text-muted-foreground">
+                            <span className="text-[10px] font-semibold text-muted-foreground">
                                 {detail}
                             </span>
                         </Stack>

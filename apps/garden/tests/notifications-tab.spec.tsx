@@ -674,23 +674,23 @@ test('notification settings does not add a nested scroll region', async ({
     await page.getByRole('tab', { name: 'Postavke' }).click();
 
     await expect(page.getByText('Vrste obavijesti')).toBeVisible();
+    // The previous panel stays mounted while its exit transition runs.
+    const visibleTabpanel = page.locator('[role="tabpanel"]:not([hidden])');
+    await expect(visibleTabpanel).toHaveCount(1);
 
-    const nestedScrollRegions = await page
-        .locator('[role="tabpanel"]:not([hidden])')
-        .evaluate((tabpanel) =>
-            Array.from(tabpanel.querySelectorAll('*'))
-                .filter((element) => {
-                    const style = window.getComputedStyle(element);
-                    return (
-                        style.overflowY === 'auto' ||
-                        style.overflowY === 'scroll'
-                    );
-                })
-                .map((element) => ({
-                    className: element.getAttribute('class'),
-                    tagName: element.tagName.toLowerCase(),
-                })),
-        );
+    const nestedScrollRegions = await visibleTabpanel.evaluate((tabpanel) =>
+        Array.from(tabpanel.querySelectorAll('*'))
+            .filter((element) => {
+                const style = window.getComputedStyle(element);
+                return (
+                    style.overflowY === 'auto' || style.overflowY === 'scroll'
+                );
+            })
+            .map((element) => ({
+                className: element.getAttribute('class'),
+                tagName: element.tagName.toLowerCase(),
+            })),
+    );
 
     expect(nestedScrollRegions).toEqual([]);
 });

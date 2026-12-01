@@ -16,6 +16,7 @@ import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { type ReactNode, useCallback, useState } from 'react';
+import { usePreviewWriteNotice } from '../../hooks/usePreviewWriteNotice';
 import { useRaisedBedFieldUpdateStatus } from '../../hooks/useRaisedBedFieldUpdateStatus';
 import { formatLocalDate } from './RaisedBedPlantPicker';
 
@@ -49,6 +50,8 @@ export function RaisedBedFieldStatusChange({
     statusChanges?: readonly PlantStatusChangeLike[] | null;
     trigger: ReactNode;
 }) {
+    const { blockPreviewWrite, clearPreviewWriteNotice, notice } =
+        usePreviewWriteNotice();
     const updateStatusMutation = useRaisedBedFieldUpdateStatus();
     const [selectedDate, setSelectedDate] = useState(
         formatLocalDate(new Date()),
@@ -92,6 +95,8 @@ export function RaisedBedFieldStatusChange({
             return;
         }
 
+        if (blockPreviewWrite()) return;
+
         const timestamp = statusChangeDate.toISOString();
         try {
             await updateStatusMutation.mutateAsync({
@@ -118,7 +123,10 @@ export function RaisedBedFieldStatusChange({
     return (
         <Popper
             open={open}
-            onOpenChange={setOpen}
+            onOpenChange={(nextOpen) => {
+                if (!nextOpen) clearPreviewWriteNotice();
+                setOpen(nextOpen);
+            }}
             trigger={trigger}
             side="bottom"
             sideOffset={12}
@@ -166,6 +174,11 @@ export function RaisedBedFieldStatusChange({
                         />
                     )}
                 </Row>
+                {notice && (
+                    <Typography role="status" level="body2">
+                        {notice}
+                    </Typography>
+                )}
                 {updateStatusMutation.isError && (
                     <Typography role="alert" level="body2">
                         Stanje nije spremljeno. Osvježi vrt i pokušaj ponovno.

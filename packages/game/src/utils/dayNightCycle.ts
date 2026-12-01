@@ -1,5 +1,6 @@
-const DAY_NIGHT_CYCLE_DISABLED_STORAGE_KEY = 'game-day-night-cycle-disabled';
-let cachedDayNightCycleDisabled: boolean | undefined;
+export const DAY_NIGHT_CYCLE_DISABLED_STORAGE_KEY =
+    'game-day-night-cycle-disabled';
+let unsavedDayNightCycleDisabled: boolean | undefined;
 
 export const DAY_NIGHT_CYCLE_DISABLED_CHANGE_EVENT =
     'game-day-night-cycle-disabled-change';
@@ -8,20 +9,20 @@ export const DAY_NIGHT_CYCLE_DISABLED_CHANGE_EVENT =
 export const ALWAYS_DAY_TIME = 0.5;
 
 export function isDayNightCycleDisabled() {
-    if (cachedDayNightCycleDisabled !== undefined) {
-        return cachedDayNightCycleDisabled;
+    if (unsavedDayNightCycleDisabled !== undefined) {
+        return unsavedDayNightCycleDisabled;
     }
 
     try {
-        cachedDayNightCycleDisabled =
+        return (
             typeof window !== 'undefined' &&
             window.localStorage.getItem(
                 DAY_NIGHT_CYCLE_DISABLED_STORAGE_KEY,
-            ) === 'true';
+            ) === 'true'
+        );
     } catch {
-        cachedDayNightCycleDisabled = false;
+        return false;
     }
-    return cachedDayNightCycleDisabled;
 }
 
 export function setDayNightCycleDisabled(disabled: boolean) {
@@ -29,14 +30,14 @@ export function setDayNightCycleDisabled(disabled: boolean) {
         return;
     }
 
-    cachedDayNightCycleDisabled = disabled;
     try {
         window.localStorage.setItem(
             DAY_NIGHT_CYCLE_DISABLED_STORAGE_KEY,
             String(disabled),
         );
+        unsavedDayNightCycleDisabled = undefined;
     } catch {
-        // Ignore storage failures and keep the in-memory state updated.
+        unsavedDayNightCycleDisabled = disabled;
     }
     window.dispatchEvent(new Event(DAY_NIGHT_CYCLE_DISABLED_CHANGE_EVENT));
 }

@@ -1,15 +1,19 @@
 'use client';
 
 import { Button } from '@gredice/ui/Button';
-import { Card, CardContent } from '@gredice/ui/Card';
-import { Chip } from '@gredice/ui/Chip';
-import { GameSunflowerIcon } from '@gredice/ui/GameIcons';
+import {
+    GameMoonIcon,
+    GameSunflowerIcon,
+    GameSunIcon,
+} from '@gredice/ui/GameIcons';
+import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import {
     SunflowerText,
     sunflowerMascotArtwork,
 } from '@gredice/ui/SunflowerVisuals';
 import { Typography } from '@gredice/ui/Typography';
+import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import { useClaimDailyReward } from '../hooks/useClaimDailyReward';
@@ -20,6 +24,12 @@ import {
     useAnimateFlyToSunflowersHud,
 } from '../indicators/AnimateFlyTo';
 import { GameModal } from '../shared-ui/game-modal';
+import {
+    GameMedallion,
+    gameCandyClassName,
+    gameChipClassName,
+    gameTagClassName,
+} from '../shared-ui/game-pieces/GamePieces';
 import { useGameState } from '../useGameState';
 
 const messageTypes = {
@@ -166,32 +176,53 @@ export function WelcomeMessage({ onClosed }: { onClosed?: () => void }) {
             className="max-w-screen-md"
             dismissible={false}
         >
-            <div className="grid md:grid-cols-2 [grid-template-areas:'sunflower'_'content'] md:[grid-template-areas:'content_sunflower'] md:p-4 gap-4">
-                <Stack spacing={6} className="[grid-area:content]">
+            <div className="grid md:grid-cols-2 [grid-template-areas:'sunflower'_'content'] md:[grid-template-areas:'content_sunflower'] md:p-2 gap-4 md:gap-6">
+                <Stack spacing={5} className="[grid-area:content]">
                     <Stack spacing={3}>
-                        <Typography level="h2" gutterBottom>
-                            {title}
-                        </Typography>
+                        <Row spacing={3} className="mb-1">
+                            <GameMedallion
+                                size="lg"
+                                tone={isDay ? 'sunflower' : 'water'}
+                            >
+                                {isDay ? <GameSunIcon /> : <GameMoonIcon />}
+                            </GameMedallion>
+                            <Typography
+                                level="h2"
+                                className="min-w-0 text-3xl font-extrabold md:text-4xl"
+                            >
+                                {title}
+                            </Typography>
+                        </Row>
                         {messages.text.map((text) => (
                             <Typography key={text} level="body1">
                                 {text}
                             </Typography>
                         ))}
                         {dailyReward && (
-                            <Card>
-                                <CardContent noHeader>
-                                    <Typography
-                                        level="body1"
-                                        className="text-md font-semibold"
-                                        component="span"
+                            <Row
+                                spacing={3}
+                                className="rounded-[1.125rem] border-2 border-tertiary/70 bg-tertiary/20 p-3"
+                            >
+                                <GameMedallion size="lg" tone="sunflower">
+                                    <GameSunflowerIcon />
+                                </GameMedallion>
+                                <Stack spacing={1} className="min-w-0">
+                                    <span
+                                        className={cx(
+                                            gameTagClassName,
+                                            'self-start',
+                                        )}
                                     >
                                         {`Dan ${
                                             dailyReward.current.day >= 7
                                                 ? '7+'
                                                 : dailyReward.current.day
                                         }`}
-                                    </Typography>
-                                    <Typography level="body1" gutterBottom>
+                                    </span>
+                                    <Typography
+                                        level="body1"
+                                        className="font-semibold"
+                                    >
                                         <SunflowerText>{`Danas dobivaš 🌻${
                                             dailyReward.current.amount
                                         } za dnevnu aktivnost.`}</SunflowerText>
@@ -200,22 +231,27 @@ export function WelcomeMessage({ onClosed }: { onClosed?: () => void }) {
                                         ✨ Posjeti svoj vrt svaki dan i skupljaj
                                         suncokrete!
                                     </Typography>
-                                </CardContent>
-                            </Card>
+                                </Stack>
+                            </Row>
                         )}
                     </Stack>
                     <Button
-                        variant="solid"
-                        className="grid grid-cols-[1fr_auto_1fr] py-0"
+                        variant="plain"
+                        data-tone="grass"
+                        className={gameCandyClassName(
+                            'grid min-h-12 grid-cols-[1fr_auto_1fr] px-3 py-0 text-base',
+                        )}
                         onClick={handleStart}
                         disabled={claimDailyReward.isPending || isClosing}
                     >
                         <span></span>
                         <span>Kreni u avanturu</span>
                         {dailyReward ? (
-                            <Chip
-                                color="success"
-                                className="w-fit justify-self-end"
+                            <span
+                                className={cx(
+                                    gameChipClassName,
+                                    'w-fit justify-self-end px-2 py-0.5 text-sm',
+                                )}
                             >
                                 <AnimateFlyToItem
                                     {...animateSunflowerReward.props}
@@ -225,13 +261,13 @@ export function WelcomeMessage({ onClosed }: { onClosed?: () => void }) {
                                         <GameSunflowerIcon className="inline-block size-[1.2em] align-[-0.2em]" />
                                     </span>
                                 </AnimateFlyToItem>
-                            </Chip>
+                            </span>
                         ) : (
                             <span></span>
                         )}
                     </Button>
                 </Stack>
-                <div className="w-full h-full rounded-3xl bg-card flex flex-row items-end justify-center [grid-area:sunflower]">
+                <div className="flex h-full w-full flex-row items-end justify-center rounded-[1.375rem] border-2 border-tertiary/60 bg-tertiary/20 bg-[radial-gradient(circle_at_50%_88%,rgb(255_211_28_/_0.5)_0,rgb(255_241_184_/_0.4)_36%,transparent_70%)] pt-4 dark:bg-[radial-gradient(circle_at_50%_88%,rgb(255_211_28_/_0.3)_0,rgb(255_179_0_/_0.1)_36%,transparent_70%)] [grid-area:sunflower]">
                     <div className="size-40 relative">
                         <Image
                             src={sunflowerMascotArtwork}

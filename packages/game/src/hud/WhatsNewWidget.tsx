@@ -3,6 +3,7 @@
 import { Accordion } from '@gredice/ui/Accordion';
 import { Button } from '@gredice/ui/Button';
 import { CmsMediaImage, cmsImageObjectPosition } from '@gredice/ui/cms';
+import { GameIdeaIcon } from '@gredice/ui/GameIcons';
 import { Close, ExternalLink } from '@gredice/ui/icons';
 import { Markdown } from '@gredice/ui/Markdown';
 import { Row } from '@gredice/ui/Row';
@@ -28,6 +29,13 @@ import {
 } from '../hooks/useWhatsNewEntries';
 import { KnownPages } from '../knownPages';
 import { GameModal } from '../shared-ui/game-modal';
+import {
+    GameMedallion,
+    GameMedallionButton,
+    gameCandyClassName,
+    gameCardClassName,
+    gameTagClassName,
+} from '../shared-ui/game-pieces/GamePieces';
 
 function formatEntryDate(value: Date | null) {
     if (!value) {
@@ -135,7 +143,7 @@ function renderChangelogSection(
             <Stack key={key} spacing={3}>
                 {heading}
                 {assetUrl ? (
-                    <div className="overflow-hidden rounded-md border bg-muted/20">
+                    <div className="overflow-hidden rounded-[0.875rem] border-2 border-tertiary/60 bg-tertiary/20">
                         <CmsMediaImage
                             alt={assetAlt}
                             className="h-auto w-full object-cover"
@@ -212,7 +220,7 @@ function ChangelogCoverImage({
     return (
         <div
             className={cx(
-                'shrink-0 overflow-hidden rounded-md border bg-muted/30',
+                'shrink-0 overflow-hidden rounded-[0.875rem] border-2 border-tertiary/60 bg-tertiary/20',
                 className,
             )}
         >
@@ -336,14 +344,14 @@ export function WhatsNewWidget({
         <>
             {hasUnreadEntries ? (
                 <div className="pointer-events-none absolute bottom-[calc(var(--game-safe-area-bottom,0px)+4.75rem)] left-[calc(var(--game-safe-area-left,0px)+0.5rem)] z-20 md:bottom-[calc(var(--game-safe-area-bottom,0px)+4rem)]">
-                    <div className="pointer-events-auto relative w-[min(21rem,calc(100vw-var(--game-safe-area-left,0px)-var(--game-safe-area-right,0px)-1rem))] overflow-hidden rounded-lg border bg-background/95 text-foreground shadow-lg backdrop-blur">
+                    <div
+                        className={cx(
+                            gameCardClassName,
+                            'pointer-events-auto relative w-[min(21rem,calc(100vw-var(--game-safe-area-left,0px)-var(--game-safe-area-right,0px)-1rem))] overflow-hidden',
+                        )}
+                    >
                         <button
-                            className={cx(
-                                'grid w-full gap-3 px-3 py-2 pr-10 text-left transition-colors hover:bg-card focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-                                latestEntry.metaImageUrl
-                                    ? 'grid-cols-[3.5rem_minmax(0,1fr)]'
-                                    : 'grid-cols-1',
-                            )}
+                            className="grid w-full grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-3 px-2.5 py-2 pr-11 text-left transition-colors hover:bg-tertiary/15 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                             onClick={() => {
                                 setExpandedEntryId(latestEntry.id);
                                 setModalOpen(true);
@@ -355,30 +363,47 @@ export function WhatsNewWidget({
                             }}
                             type="button"
                         >
-                            <ChangelogCoverImage
-                                className="h-14 w-14"
-                                pointOfInterestX={latestEntry.metaImagePoiX}
-                                pointOfInterestY={latestEntry.metaImagePoiY}
-                                src={latestEntry.metaImageUrl}
-                            />
-                            <Stack className="min-w-0" spacing={1}>
-                                <Typography level="body3" secondary>
+                            {latestEntry.metaImageUrl ? (
+                                <ChangelogCoverImage
+                                    className="h-14 w-14"
+                                    pointOfInterestX={latestEntry.metaImagePoiX}
+                                    pointOfInterestY={latestEntry.metaImagePoiY}
+                                    src={latestEntry.metaImageUrl}
+                                />
+                            ) : (
+                                <GameMedallion
+                                    className="justify-self-center"
+                                    size="lg"
+                                    tone="sunflower"
+                                >
+                                    <GameIdeaIcon />
+                                </GameMedallion>
+                            )}
+                            <Stack className="min-w-0 items-start" spacing={1}>
+                                <span className={gameTagClassName}>
                                     Što je novo
-                                </Typography>
-                                <Typography className="line-clamp-2" semiBold>
+                                </span>
+                                <Typography
+                                    className="line-clamp-2 font-extrabold"
+                                    level="body2"
+                                >
                                     {latestEntry.title}
                                 </Typography>
                             </Stack>
                         </button>
-                        <button
-                            aria-label="Sakrij novost"
-                            className="absolute right-2 top-2 rounded-sm p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                            onClick={markNewestEntrySeen}
-                            title="Sakrij novost"
-                            type="button"
-                        >
-                            <Close aria-hidden className="size-4" />
-                        </button>
+                        <span className="absolute right-2 top-2 flex">
+                            <GameMedallionButton
+                                icon={
+                                    <Close
+                                        aria-hidden
+                                        className="size-3.5 stroke-[3]"
+                                    />
+                                }
+                                label="Sakrij novost"
+                                onClick={markNewestEntrySeen}
+                                size="xs"
+                            />
+                        </span>
                     </div>
                 </div>
             ) : null}
@@ -390,13 +415,28 @@ export function WhatsNewWidget({
             >
                 <div className="flex max-h-[calc(100dvh-2rem)] min-h-0 flex-col">
                     <Row
-                        className="shrink-0 border-b px-4 py-3 pr-12"
+                        className="shrink-0 border-b-2 border-tertiary/50 px-4 py-3 pr-14"
                         alignItems="center"
                         justifyContent="space-between"
                         spacing={3}
                     >
-                        <Typography semiBold>Što je novo</Typography>
+                        <Row spacing={3} className="min-w-0">
+                            <GameMedallion size="md" tone="sunflower">
+                                <GameIdeaIcon />
+                            </GameMedallion>
+                            <Typography
+                                className="truncate font-extrabold"
+                                level="h5"
+                                component="p"
+                            >
+                                Što je novo
+                            </Typography>
+                        </Row>
                         <Button
+                            className={gameCandyClassName(
+                                'min-h-9 shrink-0 px-3',
+                            )}
+                            data-tone="cream"
                             href={audienceWhatsNewHref}
                             size="sm"
                             startDecorator={<ExternalLink className="size-4" />}
@@ -420,9 +460,9 @@ export function WhatsNewWidget({
                                 return (
                                     <Accordion
                                         className={cx(
-                                            'overflow-hidden rounded-md border bg-card shadow-xs transition-colors [&_button]:transition-colors [&_button]:hover:bg-muted/20',
+                                            'overflow-hidden rounded-[1.125rem] border-2 border-tertiary/60 border-b-4 bg-tertiary/10 transition-colors [&_button]:transition-colors [&_button]:hover:bg-tertiary/15',
                                             isOpen &&
-                                                'border-border bg-background',
+                                                'border-tertiary bg-background',
                                         )}
                                         key={entry.id}
                                         onOpenChanged={(_, nextOpen) => {
@@ -469,7 +509,10 @@ export function WhatsNewWidget({
                                                         {entry.tags.map(
                                                             (tag) => (
                                                                 <span
-                                                                    className="rounded-sm border bg-secondary px-2 py-1 text-xs font-semibold uppercase tracking-normal text-secondary-foreground"
+                                                                    className={cx(
+                                                                        gameTagClassName,
+                                                                        'uppercase',
+                                                                    )}
                                                                     key={tag}
                                                                 >
                                                                     {tag}
@@ -493,10 +536,7 @@ export function WhatsNewWidget({
                                                         </Typography>
                                                     ) : null}
                                                     <div className="grid gap-1">
-                                                        <Typography
-                                                            className="line-clamp-2 min-w-0"
-                                                            semiBold
-                                                        >
+                                                        <Typography className="line-clamp-2 min-w-0 font-extrabold">
                                                             {entry.title}
                                                         </Typography>
                                                         {entry.excerpt ? (

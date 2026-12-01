@@ -8,6 +8,7 @@ import { Switch } from '@gredice/ui/Switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@gredice/ui/Tooltip';
 import { Typography } from '@gredice/ui/Typography';
 import { type FormEvent, type ReactNode, useId, useState } from 'react';
+import { previewWriteNotice } from '../../hooks/usePreviewWriteNotice';
 import {
     type DiaryRescheduleTarget,
     formatDiaryRescheduleDateInput,
@@ -18,6 +19,7 @@ import {
     type SelectedPlantingDiaryTarget,
     useSelectedPlantingOwnerAction,
 } from '../../hooks/useSelectedPlantingOwnerAction';
+import { useIsLocalHudPreview } from '../../localPreview';
 import { GameModal } from '../../shared-ui/game-modal';
 
 export function RaisedBedDiaryRescheduleAction({
@@ -35,6 +37,7 @@ export function RaisedBedDiaryRescheduleAction({
 }) {
     const greenhouseSwitchId = useId();
     const [open, setOpen] = useState(false);
+    const isLocalHudPreview = useIsLocalHudPreview();
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const mutation = useRescheduleDiaryEntry(gardenId);
     const selectedMutation = useSelectedPlantingOwnerAction(
@@ -105,6 +108,11 @@ export function RaisedBedDiaryRescheduleAction({
 
         if (!scheduledDate) {
             setErrorMessage('Odaberi novi datum.');
+            return;
+        }
+
+        if (isLocalHudPreview) {
+            setErrorMessage(previewWriteNotice);
             return;
         }
 

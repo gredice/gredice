@@ -1,7 +1,7 @@
 import type { BlockData } from '@gredice/client';
-import { Button } from '@gredice/ui/Button';
 import type { useBlockData } from '../hooks/useBlockData';
 import type { useGardenPackInventory } from '../hooks/useGardenPackInventory';
+import { GameCandyButton } from '../shared-ui/game-pieces/GamePieces';
 import { GardenPackInventoryPurchase } from './GardenPackInventoryPurchase';
 import type { GardenPackInventoryPlacement } from './ownedGardenPackInventory';
 
@@ -39,15 +39,15 @@ export function GardenPackInventory({
                         Predmete trenutačno nije moguće učitati. Pokušaj
                         ponovno.
                     </p>
-                    <Button
-                        size="sm"
+                    <GameCandyButton
+                        tone="cream"
                         disabled={catalogue.isFetching}
                         onClick={() => {
                             void catalogue.refetch();
                         }}
                     >
                         Osvježi predmete
-                    </Button>
+                    </GameCandyButton>
                 </div>
             )}
             {inventory.isPending && (
@@ -58,21 +58,21 @@ export function GardenPackInventory({
                     <p>
                         Pakete trenutačno nije moguće učitati. Pokušaj ponovno.
                     </p>
-                    <Button
-                        size="sm"
+                    <GameCandyButton
+                        tone="cream"
                         disabled={inventory.isFetching}
                         onClick={() => {
                             void inventory.refetch();
                         }}
                     >
                         Pokušaj ponovno
-                    </Button>
+                    </GameCandyButton>
                 </div>
             )}
             {!inventory.isPending &&
                 !inventory.isError &&
                 inventory.purchases.length === 0 && (
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-sm font-semibold text-muted-foreground">
                         Još nema preuzetih paketa.
                     </p>
                 )}
@@ -88,20 +88,19 @@ export function GardenPackInventory({
                 />
             ))}
             {inventory.purchases.length > 0 && (
-                <Button
-                    size="sm"
-                    variant="plain"
+                <GameCandyButton
+                    tone="cream"
                     disabled={inventory.isFetching}
                     onClick={() => {
                         void inventory.refetch();
                     }}
                 >
                     Osvježi pakete
-                </Button>
+                </GameCandyButton>
             )}
             {inventory.hasNextPage && (
-                <Button
-                    size="sm"
+                <GameCandyButton
+                    tone="cream"
                     disabled={inventory.isFetching}
                     onClick={() => {
                         void inventory.fetchNextPage();
@@ -110,7 +109,7 @@ export function GardenPackInventory({
                     {inventory.isFetchingNextPage
                         ? 'Učitavanje…'
                         : 'Učitaj još paketa'}
-                </Button>
+                </GameCandyButton>
             )}
         </div>
     );

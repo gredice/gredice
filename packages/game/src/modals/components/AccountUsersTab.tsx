@@ -1,19 +1,15 @@
 import { GameProfileIcon } from '@gredice/ui/GameIcons';
 import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
+import { GameSectionHeader } from '../../shared-ui/game-pieces/GameSectionHeader';
 import { AccountUsersCard } from './AccountUsersCard';
 import { ReceivedInvitationsCard } from './ReceivedInvitationsCard';
 
 export function AccountUsersTab() {
     return (
-        <Stack spacing={8}>
-            <Typography
-                level="h4"
-                className="hidden md:flex items-center gap-2"
-            >
-                <GameProfileIcon aria-hidden className="size-8 shrink-0" />
+        <Stack spacing={6}>
+            <GameSectionHeader icon={<GameProfileIcon aria-hidden />}>
                 Korisnici
-            </Typography>
+            </GameSectionHeader>
             <Stack spacing={2}>
                 <AccountUsersCard />
                 <ReceivedInvitationsCard />

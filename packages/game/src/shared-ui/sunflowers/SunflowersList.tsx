@@ -4,6 +4,7 @@ import { BlockImage } from '@gredice/ui/BlockImage';
 import {
     GameBasketIcon,
     GameBirthdayIcon,
+    GameBlocksIcon,
     GameCalendarIcon,
     GameCommunityIcon,
     GameGiftIcon,
@@ -15,14 +16,21 @@ import {
 } from '@gredice/ui/GameIcons';
 import { List } from '@gredice/ui/List';
 import { ListItem } from '@gredice/ui/ListItem';
-import { Row } from '@gredice/ui/Row';
-import { Stack } from '@gredice/ui/Stack';
 import { SunflowerPackageVisual } from '@gredice/ui/SunflowerVisuals';
-import { Typography } from '@gredice/ui/Typography';
+import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
+import type { ReactNode } from 'react';
 import { useCurrentAccount } from '../../hooks/useCurrentAccount';
 import { formatSunflowers } from '../../utils/sunflowerPricing';
+import { gameChipClassName } from '../game-pieces/GamePieces';
 import { NoSunflowersPlaceholder } from './NoSunflowersPlaceholder';
+import {
+    gardenBlockReasonLabels,
+    getGardenBlockReasonKind,
+    getSunflowerHistoryReasonGroup,
+} from './sunflowerReasonKind';
+
+const recycleBadgeSrc = 'https://vrt.gredice.com/assets/textures/recycle.png';
 
 function sunflowerRefundToLabel(reason: string) {
     switch (reason.split(':')[1]) {
@@ -93,9 +101,7 @@ function sunflowerReasonToDescription(reason: string) {
                         height={40}
                     />
                     <Image
-                        src={
-                            'https://vrt.gredice.com/assets/textures/recycle.png'
-                        }
+                        src={recycleBadgeSrc}
                         alt="Recikliranje"
                         width={20}
                         height={20}
@@ -104,6 +110,35 @@ function sunflowerReasonToDescription(reason: string) {
                 </div>
             ),
             label: 'Recikliranje bloka',
+        };
+    }
+    // `gardenBlock:<gardenId>:<kind>:<id>`: the second segment is a garden
+    // id, not a block name, so these use the generic block icon.
+    const gardenBlockKind = getGardenBlockReasonKind(reason);
+    if (gardenBlockKind === 'recycle') {
+        return {
+            icon: (
+                <div className="relative size-10 shrink-0">
+                    <GameBlocksIcon
+                        className="absolute inset-0 size-10"
+                        aria-hidden
+                    />
+                    <Image
+                        src={recycleBadgeSrc}
+                        alt=""
+                        width={20}
+                        height={20}
+                        className="absolute top-0 right-0 size-5 opacity-50"
+                    />
+                </div>
+            ),
+            label: gardenBlockReasonLabels.recycle,
+        };
+    }
+    if (gardenBlockKind) {
+        return {
+            icon: <GameBlocksIcon className="size-10 shrink-0" aria-hidden />,
+            label: gardenBlockReasonLabels[gardenBlockKind],
         };
     }
     if (reason === 'gift') {
@@ -195,6 +230,72 @@ function sunflowerReasonToDescription(reason: string) {
     };
 }
 
+/**
+ * A sunflower chip with a signed history amount: green for sunflowers
+ * earned, red for sunflowers spent or reserved. The number sits in its own
+ * element so it reads on its own next to the artwork.
+ */
+function SunflowerHistoryAmount({ amount }: { amount: number }) {
+    return (
+        <span
+            className={cx(
+                gameChipClassName,
+                'inline-flex shrink-0 items-center gap-1 whitespace-nowrap py-0.5 pr-1 pl-2 text-sm',
+            )}
+        >
+            <span className={amount > 0 ? 'text-green-800' : 'text-red-700'}>
+                {amount > 0
+                    ? `+${formatSunflowers(amount)}`
+                    : formatSunflowers(amount)}
+            </span>
+            <GameSunflowerIcon aria-hidden className="size-5 shrink-0" />
+        </span>
+    );
+}
+
+function SunflowerHistoryRow({
+    amount,
+    count,
+    date,
+    icon,
+    label,
+}: {
+    amount: number;
+    count?: number;
+    date: string;
+    icon: ReactNode;
+    label: string;
+}) {
+    return (
+        <ListItem
+            className="rounded-2xl py-1.5 hover:bg-transparent"
+            label={
+                <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-3">
+                        {icon}
+                        <div className="flex min-w-0 flex-col">
+                            <div className="flex min-w-0 items-center gap-2">
+                                <span className="min-w-0 text-sm font-bold">
+                                    {label}
+                                </span>
+                                {count && count > 1 ? (
+                                    <span className="shrink-0 text-xs font-extrabold text-muted-foreground">
+                                        {`x${count}`}
+                                    </span>
+                                ) : null}
+                            </div>
+                            <span className="text-xs font-semibold text-muted-foreground">
+                                {date}
+                            </span>
+                        </div>
+                    </div>
+                    <SunflowerHistoryAmount amount={amount} />
+                </div>
+            }
+        />
+    );
+}
+
 export function SunflowersList({
     limit,
     pendingSunflowers = 0,
@@ -208,7 +309,7 @@ export function SunflowersList({
 
     if (!history.length && !hasPendingSunflowers) {
         return (
-            <div className="px-2 py-4">
+            <div className="px-3 py-4">
                 <NoSunflowersPlaceholder />
             </div>
         );
@@ -217,12 +318,7 @@ export function SunflowersList({
     // Group similar items on a daily basis
     const historyGrouped = history.reduce((acc, event) => {
         const eventDate = new Date(event.createdAt).toLocaleDateString('hr-HR');
-        const eventReasonParts =
-            typeof event.reason === 'string' ? event.reason.split(':') : [];
-        const eventReasonGroup =
-            eventReasonParts[0] === 'refund'
-                ? eventReasonParts.slice(0, 2).join(':')
-                : (eventReasonParts[0] ?? 'unknown');
+        const eventReasonGroup = getSunflowerHistoryReasonGroup(event.reason);
         const key = `${eventDate}-${eventReasonGroup}-${event.amount}`;
 
         if (!acc.has(key)) {
@@ -252,30 +348,18 @@ export function SunflowersList({
             : (limit ?? historyGroupedArray.length);
 
     return (
-        <List>
+        <List className="gap-0.5 px-1.5">
             {hasPendingSunflowers && (
-                <ListItem
-                    label={
-                        <Row spacing={2} justifyContent="space-between">
-                            <Row spacing={4}>
-                                <GameBasketIcon
-                                    className="size-10 shrink-0"
-                                    aria-hidden
-                                />
-                                <Stack>
-                                    <Typography level="body2">
-                                        U košari
-                                    </Typography>
-                                    <Typography level="body3">
-                                        Privremeno rezervirano
-                                    </Typography>
-                                </Stack>
-                            </Row>
-                            <Typography className="shrink-0 whitespace-nowrap text-red-700 tabular-nums dark:text-red-400">
-                                {formatSunflowers(-pendingSunflowers)}
-                            </Typography>
-                        </Row>
+                <SunflowerHistoryRow
+                    amount={-pendingSunflowers}
+                    date="Privremeno rezervirano"
+                    icon={
+                        <GameBasketIcon
+                            className="size-10 shrink-0"
+                            aria-hidden
+                        />
                     }
+                    label="U košari"
                 />
             )}
             {historyGroupedArray.slice(0, actualLimit).map((event) => {
@@ -283,47 +367,20 @@ export function SunflowersList({
                     typeof event.reason === 'string' ? event.reason : '',
                 );
                 return (
-                    <ListItem
+                    <SunflowerHistoryRow
                         key={event.id}
-                        label={
-                            <Row spacing={2} justifyContent="space-between">
-                                <Row spacing={4}>
-                                    {description.icon}
-                                    <Stack>
-                                        <Row spacing={2}>
-                                            <Typography level="body2">
-                                                {description.label}
-                                            </Typography>
-                                            <Typography secondary>
-                                                {event.count > 1
-                                                    ? `x${event.count}`
-                                                    : ''}
-                                            </Typography>
-                                        </Row>
-                                        <Typography level="body3">
-                                            {new Date(
-                                                event.createdAt,
-                                            ).toLocaleDateString('hr-HR', {
-                                                day: 'numeric',
-                                                month: 'long',
-                                                year: 'numeric',
-                                            })}
-                                        </Typography>
-                                    </Stack>
-                                </Row>
-                                <Typography
-                                    className={
-                                        event.totalAmount > 0
-                                            ? 'shrink-0 whitespace-nowrap text-green-700 tabular-nums dark:text-green-400'
-                                            : 'shrink-0 whitespace-nowrap text-red-700 tabular-nums dark:text-red-400'
-                                    }
-                                >
-                                    {event.totalAmount > 0
-                                        ? `+${formatSunflowers(event.totalAmount)}`
-                                        : formatSunflowers(event.totalAmount)}
-                                </Typography>
-                            </Row>
-                        }
+                        amount={event.totalAmount}
+                        count={event.count}
+                        date={new Date(event.createdAt).toLocaleDateString(
+                            'hr-HR',
+                            {
+                                day: 'numeric',
+                                month: 'long',
+                                year: 'numeric',
+                            },
+                        )}
+                        icon={description.icon}
+                        label={description.label}
                     />
                 );
             })}

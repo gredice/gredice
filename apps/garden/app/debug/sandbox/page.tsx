@@ -27,7 +27,7 @@ export default async function DebugSandboxPage({
     } satisfies NonNullable<ComponentProps<typeof GameScene>['flags']>;
 
     return (
-        <main className="relative h-screen w-screen overflow-hidden bg-[#e7e2cc]">
+        <main className="relative h-screen w-screen overflow-hidden bg-game-sky">
             <DebugGameScene
                 className="h-full w-full"
                 dayNightCycleDisabled={false}

@@ -1,12 +1,11 @@
 import type { BlockData, OperationData, PlantSortData } from '@gredice/client';
 import { BlockImage } from '@gredice/ui/BlockImage';
-import { Button } from '@gredice/ui/Button';
 import { GameBackpackIcon as BackpackIcon } from '@gredice/ui/GameIcons';
-import { IconButton } from '@gredice/ui/IconButton';
 import { Add } from '@gredice/ui/icons';
 import { OperationImage } from '@gredice/ui/OperationImage';
 import { PlantOrSortImage } from '@gredice/ui/plants';
 import { Row } from '@gredice/ui/Row';
+import { Spinner } from '@gredice/ui/Spinner';
 import { Stack } from '@gredice/ui/Stack';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@gredice/ui/Tabs';
 import { Typography } from '@gredice/ui/Typography';
@@ -25,15 +24,23 @@ import { useGardenPackInventory } from '../hooks/useGardenPackInventory';
 import { useInventory } from '../hooks/useInventory';
 import { useOperations } from '../hooks/useOperations';
 import { useSorts } from '../hooks/usePlantSorts';
-import { GameModal } from '../shared-ui/game-modal';
+import { GameModal, type GameModalHelp } from '../shared-ui/game-modal';
+import {
+    GameCandyButton,
+    GameMedallionButton,
+    gameChipTabClassName,
+    gameSocketClassName,
+    gameTagClassName,
+} from '../shared-ui/game-pieces/GamePieces';
 import { useGameState } from '../useGameState';
 import {
     normalizeBackpackTab,
     useBackpackOpenParam,
     useBackpackTabParam,
 } from '../useUrlState';
-import { HudCard } from './components/HudCard';
 import { GardenPackInventory } from './GardenPackInventory';
+import railStyles from './HudRail.module.css';
+import styles from './InventoryHud.module.css';
 import type { GardenPackInventoryPlacement } from './ownedGardenPackInventory';
 
 const BACKPACK_GRID_SIZE = 24;
@@ -146,7 +153,7 @@ function InventoryItemCell({
     if (!item) {
         // Empty slot
         return (
-            <div className="aspect-square rounded-lg border-2 border-dashed bg-card/20" />
+            <div className="aspect-square rounded-[1.125rem] border-2 border-dashed border-tertiary/50 bg-tertiary/10" />
         );
     }
 
@@ -172,10 +179,13 @@ function InventoryItemCell({
                     ? `${item.packUnit.purchaseId}:${item.packUnit.lineId}:${item.packUnit.unitOrdinal}`
                     : undefined
             }
-            className="relative aspect-square overflow-visible rounded-lg border bg-card p-0.5 transition-all hover:bg-primary/10"
+            className={cx(
+                gameSocketClassName,
+                'relative aspect-square overflow-visible p-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+            )}
         >
             {sortData ? (
-                <div className="relative size-full overflow-hidden rounded-md">
+                <div className="relative size-full overflow-hidden rounded-[0.875rem]">
                     <PlantOrSortImage
                         fill
                         sizes="(max-width: 767px) calc((100vw - 5.5rem) / 6), 68px"
@@ -184,11 +194,11 @@ function InventoryItemCell({
                     />
                 </div>
             ) : operationData ? (
-                <div className="flex items-center justify-center h-full w-full rounded-md bg-card">
+                <div className="flex size-full items-center justify-center rounded-[0.875rem]">
                     <OperationImage operation={operationData} size={48} />
                 </div>
             ) : blockData ? (
-                <div className="flex items-center justify-center h-full w-full rounded-md bg-card">
+                <div className="flex size-full items-center justify-center rounded-[0.875rem]">
                     <BlockImage
                         blockName={blockData.information.name}
                         alt={blockData.information.label}
@@ -198,7 +208,7 @@ function InventoryItemCell({
                     />
                 </div>
             ) : blockImageName ? (
-                <div className="flex items-center justify-center h-full w-full rounded-md bg-muted/40">
+                <div className="flex size-full items-center justify-center rounded-[0.875rem]">
                     <BlockImage
                         blockName={blockImageName}
                         alt={item.name ?? blockImageName}
@@ -208,7 +218,7 @@ function InventoryItemCell({
                     />
                 </div>
             ) : (
-                <div className="flex items-center justify-center h-full w-full rounded-md bg-muted px-1">
+                <div className="flex size-full items-center justify-center rounded-[0.875rem] px-1">
                     <Typography
                         level="body3"
                         className="line-clamp-2 max-w-full break-all text-center text-xs leading-tight"
@@ -218,7 +228,12 @@ function InventoryItemCell({
                 </div>
             )}
 
-            <div className="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full border border-tertiary-foreground/30 bg-tertiary px-1 text-[10px] font-semibold leading-none text-tertiary-foreground shadow-xs">
+            <div
+                className={cx(
+                    gameTagClassName,
+                    'absolute right-0.5 top-0.5 tabular-nums',
+                )}
+            >
                 {item.amount > 99 ? '99+' : item.amount}
             </div>
         </button>
@@ -359,11 +374,11 @@ function InventoryItemModal({
                         <PlantOrSortImage
                             width={80}
                             height={80}
-                            className="rounded-lg border shrink-0"
+                            className="rounded-2xl border-2 border-tertiary/60 shrink-0"
                             plantSort={sortData}
                         />
                     ) : operationData ? (
-                        <div className="size-20 rounded-lg border shrink-0 flex items-center justify-center bg-card">
+                        <div className="size-20 rounded-2xl border-2 border-tertiary/60 shrink-0 flex items-center justify-center bg-background">
                             <OperationImage
                                 operation={operationData}
                                 size={64}
@@ -375,10 +390,10 @@ function InventoryItemModal({
                             alt={blockData.information.label}
                             width={80}
                             height={80}
-                            className="size-20 rounded-lg border shrink-0 bg-card object-contain"
+                            className="size-20 rounded-2xl border-2 border-tertiary/60 shrink-0 bg-background object-contain"
                         />
                     ) : blockImageName ? (
-                        <div className="size-20 rounded-lg border shrink-0 flex items-center justify-center bg-muted/40">
+                        <div className="size-20 rounded-2xl border-2 border-tertiary/60 shrink-0 flex items-center justify-center bg-tertiary/10">
                             <BlockImage
                                 blockName={blockImageName}
                                 alt={displayName}
@@ -388,7 +403,7 @@ function InventoryItemModal({
                             />
                         </div>
                     ) : (
-                        <div className="size-20 rounded-lg border shrink-0 flex items-center justify-center bg-muted">
+                        <div className="size-20 rounded-2xl border-2 border-tertiary/60 shrink-0 flex items-center justify-center bg-tertiary/10">
                             <Typography level="body2" center>
                                 {displayName}
                             </Typography>
@@ -396,7 +411,12 @@ function InventoryItemModal({
                     )}
                     <Stack spacing={2} className="min-w-0">
                         <Row spacing={2} alignItems="center">
-                            <Typography level="body1">{displayName}</Typography>
+                            <Typography
+                                level="body1"
+                                className="font-extrabold"
+                            >
+                                {displayName}
+                            </Typography>
                         </Row>
                         {description && (
                             <Typography level="body2">{description}</Typography>
@@ -407,9 +427,11 @@ function InventoryItemModal({
                 {showHowTo && (
                     <Stack
                         spacing={3}
-                        className="bg-card rounded-lg p-3 border"
+                        className="rounded-2xl border-2 border-tertiary/50 bg-tertiary/10 p-3"
                     >
-                        <Typography level="body2">Kako koristiti:</Typography>
+                        <Typography level="body2" className="font-extrabold">
+                            Kako koristiti:
+                        </Typography>
                         <Stack spacing={2}>
                             {item.entityTypeName === 'plantSort' ? (
                                 <>
@@ -444,12 +466,18 @@ function InventoryItemModal({
                 )}
                 {isGardenBoxBlock && (
                     <Stack spacing={1}>
-                        <Button
-                            type="button"
-                            variant="soft"
-                            color="primary"
-                            startDecorator={<Add className="size-4" />}
-                            loading={placeGardenBoxBlock.isPending}
+                        <GameCandyButton
+                            tone="grass"
+                            startDecorator={
+                                placeGardenBoxBlock.isPending ? (
+                                    <Spinner
+                                        loadingLabel="Učitavanje"
+                                        className="shrink-0"
+                                    />
+                                ) : (
+                                    <Add className="size-4" />
+                                )
+                            }
                             disabled={
                                 !gardenBox ||
                                 wrongPackGarden ||
@@ -458,7 +486,7 @@ function InventoryItemModal({
                             onClick={handlePlaceGardenBoxBlock}
                         >
                             Dodaj u vrt
-                        </Button>
+                        </GameCandyButton>
                         {wrongPackGarden && (
                             <Typography level="body3">
                                 Prije postavljanja odaberi vrt u kojem je ova
@@ -466,7 +494,10 @@ function InventoryItemModal({
                             </Typography>
                         )}
                         {placeGardenBoxBlockError && (
-                            <Typography level="body3" className="text-red-600">
+                            <Typography
+                                level="body3"
+                                className="text-red-600 dark:text-red-400"
+                            >
                                 {placeGardenBoxBlockError}
                             </Typography>
                         )}
@@ -495,17 +526,20 @@ function GardenBoxInventoryGroup({
     const capacity = getGardenBoxInventoryCapacity(gardenBox.items);
 
     return (
-        <Stack spacing={3} className="rounded-lg border bg-card/50 p-3">
+        <Stack
+            spacing={3}
+            className="rounded-2xl border-2 border-tertiary/50 bg-tertiary/10 p-3"
+        >
             <Row spacing={3} alignItems="center">
                 <BlockImage
                     blockName="GardenBox"
                     alt="Vrtna kutija"
                     width={40}
                     height={40}
-                    className="size-10 rounded-md border bg-card"
+                    className="size-10 rounded-xl border-2 border-tertiary/60 bg-background"
                 />
                 <Stack spacing={0} className="min-w-0 flex-1">
-                    <Typography level="body2" semiBold>
+                    <Typography level="body2" className="font-extrabold">
                         Vrtna kutija {index + 1}
                     </Typography>
                     <Typography level="body3" secondary>
@@ -536,6 +570,19 @@ function GardenBoxInventoryGroup({
         </Stack>
     );
 }
+
+const inventoryHelp: GameModalHelp = {
+    label: 'O ruksaku',
+    content: (
+        <>
+            <p>
+                Predmeti u ruksaku koje možeš iskoristiti pri sadnji ili
+                izvođenju radnji u vrtu.
+            </p>
+            <p>Klikni na predmet za više informacija.</p>
+        </>
+    ),
+};
 
 export function InventoryHud({
     hideTrigger = false,
@@ -685,13 +732,15 @@ export function InventoryHud({
     };
 
     const tabCountClassName =
-        'ml-1 rounded-full bg-muted px-1.5 text-[10px] font-semibold leading-4 text-muted-foreground';
+        'ml-1 rounded-full bg-background/70 px-1.5 text-[10px] font-extrabold leading-4 tabular-nums';
 
     const modal = (
         <GameModal
             open={isOpen}
             onOpenChange={handleOpenChange}
             title="Inventar"
+            className={railStyles.panel}
+            help={inventoryHelp}
             headerIcon={
                 <Image
                     alt=""
@@ -706,35 +755,39 @@ export function InventoryHud({
             }
             trigger={
                 hideTrigger ? undefined : (
-                    <IconButton
-                        variant="plain"
-                        className="relative size-10 overflow-visible rounded-full"
-                        title="Inventar"
-                    >
-                        <Image
-                            alt=""
-                            aria-hidden="true"
-                            className="pointer-events-none absolute left-1/2 top-0 h-auto w-12 max-w-none -translate-x-1/2 -translate-y-2.5 object-contain drop-shadow-[0_2px_3px_rgb(15_23_42_/_0.35)]"
-                            data-inventory-trigger-icon="true"
-                            height={48}
-                            loading="eager"
-                            src={inventoryBackpackIconSrc}
-                            unoptimized
-                            width={48}
-                        />
-                        {backpackItemsTotal > 0 && (
-                            <div
-                                className={cx(
-                                    'pointer-events-none absolute -right-4 -top-4 z-20 flex size-6 items-center justify-center rounded-full border border-tertiary-foreground/30 bg-tertiary px-1.5 text-sm font-semibold leading-none text-tertiary-foreground shadow-md',
-                                    backpackItemsTotal > 99 && 'text-[10px]',
-                                )}
-                            >
-                                {backpackItemsTotal > 99
+                    <GameMedallionButton
+                        active={isOpen}
+                        aria-label={
+                            backpackItemsTotal > 0
+                                ? `Inventar, broj predmeta: ${backpackItemsTotal}`
+                                : 'Inventar'
+                        }
+                        badge={
+                            backpackItemsTotal > 0
+                                ? backpackItemsTotal > 99
                                     ? '99+'
-                                    : backpackItemsTotal}
-                            </div>
-                        )}
-                    </IconButton>
+                                    : backpackItemsTotal
+                                : undefined
+                        }
+                        data-inventory-hud-shell="true"
+                        icon={
+                            <Image
+                                alt=""
+                                aria-hidden="true"
+                                data-inventory-trigger-icon="true"
+                                draggable={false}
+                                height={48}
+                                loading="eager"
+                                src={inventoryBackpackIconSrc}
+                                unoptimized
+                                width={48}
+                            />
+                        }
+                        label="Inventar"
+                        medallionClassName="md:size-14"
+                        size="md"
+                        tone="grass"
+                    />
                 )
             }
         >
@@ -744,8 +797,11 @@ export function InventoryHud({
                     onValueChange={handleTabChange}
                     className="flex flex-col"
                 >
-                    <TabsList className="w-full bg-muted-foreground/10">
-                        <TabsTrigger value="backpack">
+                    <TabsList className={cx(styles.tabs, 'w-full')}>
+                        <TabsTrigger
+                            className={gameChipTabClassName}
+                            value="backpack"
+                        >
                             <Row spacing={2} alignItems="center">
                                 <BackpackIcon className="size-4 shrink-0" />
                                 <Typography>Ruksak</Typography>
@@ -754,7 +810,10 @@ export function InventoryHud({
                                 </span>
                             </Row>
                         </TabsTrigger>
-                        <TabsTrigger value="gardenBoxes">
+                        <TabsTrigger
+                            className={gameChipTabClassName}
+                            value="gardenBoxes"
+                        >
                             <Row spacing={2} alignItems="center">
                                 <BlockImage
                                     blockName="GardenBox"
@@ -770,7 +829,10 @@ export function InventoryHud({
                             </Row>
                         </TabsTrigger>
                         {packs.visible && (
-                            <TabsTrigger value="gardenPacks">
+                            <TabsTrigger
+                                className={gameChipTabClassName}
+                                value="gardenPacks"
+                            >
                                 <Row spacing={1} alignItems="center">
                                     <BackpackIcon className="size-4 shrink-0" />
                                     <Typography>Paketi</Typography>
@@ -795,36 +857,16 @@ export function InventoryHud({
                         </TabsContent>
                     )}
                     <TabsContent value="backpack" className="mt-4">
-                        <Stack spacing={4}>
-                            <Stack>
-                                <Typography level="body2" semiBold>
-                                    Predmeti u ruksaku koje možeš iskoristiti
-                                    pri sadnji ili izvođenju radnji u vrtu.
-                                </Typography>
-                                <Typography level="body3" secondary>
-                                    Klikni na predmet za više informacija.
-                                </Typography>
-                            </Stack>
-                            <InventoryItemsGrid
-                                items={items}
-                                keyPrefix="backpack"
-                                operationLookup={operationLookup}
-                                sortData={sortData}
-                                blockData={blockData}
-                                onItemClick={(item) =>
-                                    handleItemClick(item, 'backpack')
-                                }
-                            />
-                            {items.length === 0 && (
-                                <Typography
-                                    level="body3"
-                                    secondary
-                                    className="text-center"
-                                >
-                                    Predmeti se dodaju kroz kupnju ili nagrade.
-                                </Typography>
-                            )}
-                        </Stack>
+                        <InventoryItemsGrid
+                            items={items}
+                            keyPrefix="backpack"
+                            operationLookup={operationLookup}
+                            sortData={sortData}
+                            blockData={blockData}
+                            onItemClick={(item) =>
+                                handleItemClick(item, 'backpack')
+                            }
+                        />
                     </TabsContent>
                     <TabsContent value="gardenBoxes" className="mt-4">
                         <Stack spacing={3}>
@@ -862,7 +904,7 @@ export function InventoryHud({
         </GameModal>
     );
 
-    const content = (
+    return (
         <>
             {modal}
             {selectedItem && (
@@ -878,20 +920,5 @@ export function InventoryHud({
                 />
             )}
         </>
-    );
-
-    if (hideTrigger) {
-        return content;
-    }
-
-    return (
-        <HudCard
-            open
-            position="floating"
-            className="static size-12 p-0.5"
-            data-inventory-hud-shell="true"
-        >
-            {content}
-        </HudCard>
     );
 }

@@ -1,4 +1,5 @@
 import { Button } from '@gredice/ui/Button';
+import { cx } from '@gredice/ui/utils';
 import { useEffect, useRef } from 'react';
 import { useBlockData } from '../hooks/useBlockData';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
@@ -13,7 +14,14 @@ import {
     getPackLayoutQuantities,
     resolveOwnedPackLayout,
 } from '../packLayouts/packLayoutProjection';
+import {
+    gameCandyClassName,
+    gameCardClassName,
+} from '../shared-ui/game-pieces/GamePieces';
 import { useGameState, useGameStateStore } from '../useGameState';
+
+/** A small cream candy for the move and turn controls. */
+const controlClassName = gameCandyClassName('min-h-0 px-2');
 
 export function PackLayoutPreviewHud() {
     const selection = useGameState((state) => state.packLayoutPreview);
@@ -118,7 +126,10 @@ export function PackLayoutPreviewHud() {
             tabIndex={-1}
             aria-label="Pregled rasporeda iz paketa"
             data-pack-layout-surface="true"
-            className="pointer-events-auto absolute bottom-16 left-1/2 z-30 w-80 max-w-[calc(100vw-1rem)] -translate-x-1/2 space-y-2 rounded-xl border bg-background/95 p-3 shadow-lg text-sm max-h-[45vh] overflow-auto"
+            className={cx(
+                gameCardClassName,
+                'pointer-events-auto absolute bottom-16 left-1/2 z-30 w-80 max-w-[calc(100vw-1rem)] -translate-x-1/2 space-y-2 p-3 text-sm max-h-[45vh] overflow-auto',
+            )}
             onKeyDown={(event) => {
                 if (event.key === 'Escape' && !locked) {
                     event.preventDefault();
@@ -146,7 +157,7 @@ export function PackLayoutPreviewHud() {
                 }
             }}
         >
-            <p className="font-semibold">
+            <p className="text-base font-extrabold">
                 {layout?.name.hr ?? 'Raspored iz kupljenog paketa'}
             </p>
             <p>
@@ -155,7 +166,7 @@ export function PackLayoutPreviewHud() {
             </p>
             {layout && (
                 <details>
-                    <summary className="cursor-pointer">
+                    <summary className="cursor-pointer font-bold">
                         {getPackLayoutQuantities(layout).reduce(
                             (total, item) => total + item.quantity,
                             0,
@@ -196,7 +207,10 @@ export function PackLayoutPreviewHud() {
                         aria-label="Pomicanje i zakret rasporeda"
                     >
                         <Button
+                            className={controlClassName}
+                            data-tone="cream"
                             size="sm"
+                            variant="plain"
                             disabled={locked}
                             onClick={() => move(-1, 0)}
                             aria-label="Pomakni lijevo"
@@ -204,7 +218,10 @@ export function PackLayoutPreviewHud() {
                             ←
                         </Button>
                         <Button
+                            className={controlClassName}
+                            data-tone="cream"
                             size="sm"
+                            variant="plain"
                             disabled={locked}
                             onClick={() => move(0, -1)}
                             aria-label="Pomakni naprijed"
@@ -212,7 +229,10 @@ export function PackLayoutPreviewHud() {
                             ↑
                         </Button>
                         <Button
+                            className={controlClassName}
+                            data-tone="cream"
                             size="sm"
+                            variant="plain"
                             disabled={locked}
                             onClick={() => {
                                 setReady(false);
@@ -222,7 +242,10 @@ export function PackLayoutPreviewHud() {
                             Zakreni 90°
                         </Button>
                         <Button
+                            className={controlClassName}
+                            data-tone="cream"
                             size="sm"
+                            variant="plain"
                             disabled={locked}
                             onClick={() => move(1, 0)}
                             aria-label="Pomakni desno"
@@ -230,14 +253,24 @@ export function PackLayoutPreviewHud() {
                             →
                         </Button>
                         <Button
+                            className={controlClassName}
+                            data-tone="cream"
                             size="sm"
+                            variant="plain"
                             disabled={locked}
                             onClick={() => move(0, 1)}
                             aria-label="Pomakni natrag"
                         >
                             ↓
                         </Button>
-                        <Button size="sm" disabled={locked} onClick={cancel}>
+                        <Button
+                            className={controlClassName}
+                            data-tone="cream"
+                            size="sm"
+                            variant="plain"
+                            disabled={locked}
+                            onClick={cancel}
+                        >
                             Odustani
                         </Button>
                     </fieldset>
@@ -265,7 +298,10 @@ export function PackLayoutPreviewHud() {
                         predmeta · dodatno naplaćeno 0.
                     </p>
                     <Button
+                        className={gameCandyClassName('min-h-0 px-3')}
+                        data-tone="cream"
                         size="sm"
+                        variant="plain"
                         onClick={() => {
                             flow.dismiss();
                             update(null);
@@ -275,12 +311,19 @@ export function PackLayoutPreviewHud() {
                     </Button>
                 </>
             ) : !selection && !flow.session?.command ? (
-                <Button className="w-full" onClick={() => flow.dismiss()}>
+                <Button
+                    className={gameCandyClassName('w-full')}
+                    data-tone="cream"
+                    variant="plain"
+                    onClick={() => flow.dismiss()}
+                >
                     Zatvori
                 </Button>
             ) : (
                 <Button
-                    className="w-full"
+                    className={gameCandyClassName('w-full')}
+                    data-tone="grass"
+                    variant="plain"
                     disabled={
                         flow.session?.pending ||
                         (!flow.session?.command &&

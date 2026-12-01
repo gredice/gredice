@@ -6,6 +6,7 @@ import { Tabs, TabsContent } from '@gredice/ui/Tabs';
 import { Typography } from '@gredice/ui/Typography';
 import { useState } from 'react';
 import type { useCurrentGarden } from '../../hooks/useCurrentGarden';
+import { usePreviewWriteNotice } from '../../hooks/usePreviewWriteNotice';
 import { useUpdateRaisedBed } from '../../hooks/useUpdateRaisedBed';
 import { SuncokretChatTrigger } from '../SuncokretChatTrigger';
 import { suncokretContextConversationLabel } from '../suncokretChatContext';
@@ -27,6 +28,7 @@ export function RaisedBedInfo({
     >['raisedBeds'][0];
 }) {
     const updateRaisedBed = useUpdateRaisedBed(gardenId, raisedBed.id);
+    const { blockPreviewWrite, notice } = usePreviewWriteNotice();
     const [activeTab, setActiveTab] = useState<RaisedBedTab>('diary');
     const chatUiContext = {
         surface: 'raised-bed-details' as const,
@@ -34,6 +36,7 @@ export function RaisedBedInfo({
     };
 
     function handleNameChange(newName: string) {
+        if (blockPreviewWrite()) return;
         updateRaisedBed.mutate({ name: newName });
     }
 
@@ -54,6 +57,11 @@ export function RaisedBedInfo({
                             onChange={handleNameChange}
                             className="w-full"
                         />
+                        {notice && (
+                            <Typography role="status" level="body2">
+                                {notice}
+                            </Typography>
+                        )}
                     </Stack>
                     <SuncokretChatTrigger
                         title="Pitaj Suncokreta o ovoj kartici gredice"

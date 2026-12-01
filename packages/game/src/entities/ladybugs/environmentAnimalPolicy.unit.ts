@@ -15,4 +15,15 @@ describe('environment animal placement policy', () => {
         assert.equal(isEnvironmentAnimalEntityName('Tulips'), false);
         assert.equal(isUserPlaceableEntityName('Tulips'), true);
     });
+
+    it('offers only the canonical name for corner stone stairs', () => {
+        assert.equal(
+            isUserPlaceableEntityName('Block_Stone_Stairs_Half'),
+            false,
+        );
+        assert.equal(
+            isUserPlaceableEntityName('Block_Stone_Stairs_Corner'),
+            true,
+        );
+    });
 });

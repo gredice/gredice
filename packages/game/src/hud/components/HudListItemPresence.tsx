@@ -54,7 +54,7 @@ export function HudListItemPresence({
                 'grid origin-top transition-[grid-template-rows,opacity,transform,margin] duration-300 ease-out motion-reduce:transition-none',
                 isEntered
                     ? 'mt-0 grid-rows-[1fr] translate-x-0 opacity-100'
-                    : '-mt-2 grid-rows-[0fr] -translate-x-4 opacity-0',
+                    : '-mt-3 grid-rows-[0fr] -translate-x-4 opacity-0',
                 className,
             )}
         >

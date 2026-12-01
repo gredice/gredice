@@ -1,6 +1,6 @@
 import { GameGardenIcon } from '@gredice/ui/GameIcons';
 import { IconButton } from '@gredice/ui/IconButton';
-import { Add, Bookmark, Check, Delete, MapPinHouse } from '@gredice/ui/icons';
+import { Add, Bookmark, Check, Delete } from '@gredice/ui/icons';
 import {
     DropdownMenuItem,
     DropdownMenuLabel,
@@ -260,11 +260,14 @@ export function GardenAccountMenuItems({
                 </DropdownMenuLabel>
                 {onGardenOverviewOpen && (
                     <DropdownMenuItem
-                        className="gap-3"
+                        className="gap-3 rounded-xl font-semibold"
                         onClick={onGardenOverviewOpen}
                     >
-                        <MapPinHouse className="size-4" />
-                        <span>Pregled tvojih vrtovima</span>
+                        <GameGardenIcon
+                            aria-hidden
+                            className="size-6 shrink-0"
+                        />
+                        <span>Pregled tvojih vrtova</span>
                     </DropdownMenuItem>
                 )}
             </>
@@ -292,7 +295,7 @@ export function GardenAccountMenuItems({
                                 key={`${accountGroup.accountId}:${garden.id}`}
                             >
                                 <DropdownMenuItem
-                                    className="min-w-0 flex-1 gap-3"
+                                    className="min-w-0 flex-1 gap-3 rounded-xl font-semibold"
                                     onClick={() =>
                                         handleGardenSelect(accountGroup, garden)
                                     }
@@ -385,7 +388,7 @@ export function GardenAccountMenuItems({
                             className="flex items-center gap-1"
                         >
                             <DropdownMenuItem
-                                className="min-w-0 flex-1 gap-3"
+                                className="min-w-0 flex-1 gap-3 rounded-xl font-semibold"
                                 onClick={() =>
                                     handleGardenSelect(accountGroup, garden)
                                 }
@@ -451,7 +454,7 @@ export function GardenAccountMenuItems({
                 (sandboxGardenGroups.length > 0 ? (
                     <DropdownMenuSub>
                         <DropdownMenuSubTrigger
-                            className="w-full gap-3"
+                            className="w-full gap-3 rounded-xl font-semibold"
                             textValue="Vrtovi za igru"
                         >
                             <GameGardenIcon
@@ -471,7 +474,7 @@ export function GardenAccountMenuItems({
                     </DropdownMenuSub>
                 ) : (
                     <div className="flex items-center gap-1">
-                        <DropdownMenuLabel className="flex min-w-0 flex-1 items-center gap-3 px-2 py-1.5 text-sm font-normal">
+                        <DropdownMenuLabel className="flex min-w-0 flex-1 items-center gap-3 px-2 py-1.5 text-sm font-semibold">
                             <GameGardenIcon
                                 aria-hidden
                                 className="size-6 shrink-0"

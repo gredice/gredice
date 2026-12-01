@@ -9,7 +9,7 @@ import {
 } from '@gredice/ui/GameIcons';
 import { IconButton } from '@gredice/ui/IconButton';
 import { Input } from '@gredice/ui/Input';
-import { Check, Copy, Edit, ExternalLink, Info } from '@gredice/ui/icons';
+import { Check, Copy, Edit, Info } from '@gredice/ui/icons';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { UserAvatar } from '@gredice/ui/UserAvatar';
@@ -19,8 +19,8 @@ import Confetti from 'react-confetti-boom';
 import { currentAccountKeys } from '../../hooks/useCurrentAccount';
 import { useReferrals } from '../../hooks/useReferrals';
 import { tutorialChecklistKeys } from '../../hooks/useTutorialChecklist';
-import { KnownPages } from '../../knownPages';
 import { GameModal } from '../../shared-ui/game-modal';
+import { GameSectionHeader } from '../../shared-ui/game-pieces/GameSectionHeader';
 
 async function errorMessageFromResponse(response: Response, fallback: string) {
     const payload: unknown = await response.json().catch(() => null);
@@ -177,19 +177,15 @@ export function ReferralsTab() {
     }
 
     return (
-        <Stack spacing={8} className="relative">
+        <Stack spacing={6} className="relative">
             {showRewardConfetti ? (
                 <div className="pointer-events-none fixed inset-0 z-50">
                     <Confetti mode="fall" particleCount={80} />
                 </div>
             ) : null}
-            <Typography
-                level="h4"
-                className="hidden md:flex items-center gap-2"
-            >
-                <GameGiftIcon aria-hidden className="size-8 shrink-0" />
+            <GameSectionHeader icon={<GameGiftIcon aria-hidden />}>
                 Preporuke
-            </Typography>
+            </GameSectionHeader>
             <Stack spacing={2}>
                 <Alert
                     color="info"
@@ -203,23 +199,7 @@ export function ReferralsTab() {
                         </strong>{' '}
                         kada pozvani račun posadi svoje prvo povrće u gredici.
                         Kod se može iskoristiti jednom po računu, a isti kod
-                        može iskoristiti više različitih računa.{' '}
-                        <Button
-                            className="inline-flex text-blue-950 dark:text-blue-100"
-                            endDecorator={
-                                <ExternalLink
-                                    aria-hidden
-                                    className="size-3.5"
-                                />
-                            }
-                            href={KnownPages.GrediceReferrals}
-                            rel="noreferrer"
-                            size="sm"
-                            target="_blank"
-                            variant="link"
-                        >
-                            Saznaj više
-                        </Button>
+                        može iskoristiti više različitih računa.
                     </Typography>
                 </Alert>
                 <Card>

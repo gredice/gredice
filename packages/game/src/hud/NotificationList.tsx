@@ -20,6 +20,7 @@ import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useNotifications } from '../hooks/useNotifications';
 import { useSetNotificationRead } from '../hooks/useSetNotificationRead';
+import { gameToneClassName } from '../shared-ui/game-pieces/GamePieces';
 import { NoNotificationsPlaceholder } from '../shared-ui/NoNotificationsPlaceholder';
 import { navigateNotificationLink } from './notificationNavigation';
 
@@ -154,7 +155,10 @@ function NotificationListItem({
                             )
                         )}
                         <Stack>
-                            <Typography level="body2" bold className="mr-3">
+                            <Typography
+                                level="body2"
+                                className="mr-3 font-extrabold"
+                            >
                                 {header}
                             </Typography>
                             <div className="font-normal -my-1">
@@ -162,7 +166,7 @@ function NotificationListItem({
                             </div>
                             <Typography
                                 level="body3"
-                                className="text-gray-500 mr-3s"
+                                className="mr-3 font-semibold text-muted-foreground"
                                 title={timestamp.toLocaleString('hr-HR')}
                             >
                                 {`${timestamp.toLocaleDateString('hr-HR', { day: 'numeric', month: 'long', year: 'numeric' })}`}
@@ -176,9 +180,13 @@ function NotificationListItem({
                 aria-label={readToggleLabel}
                 title={readToggleLabel}
                 className={cx(
+                    gameToneClassName,
                     "absolute top-2.5 right-2 size-4 rounded-full outline-2 outline-offset-2 hover:outline focus-visible:outline group before:absolute before:-inset-3 before:rounded-full before:content-['']",
-                    isRead ? 'border' : 'bg-green-600',
+                    isRead
+                        ? 'border-2 border-tertiary'
+                        : 'bg-(--tone-rim) shadow-[0_2px_0_rgb(6_43_68/0.35)]',
                 )}
+                data-tone="water"
                 onClick={handleSetNotificationRead}
             >
                 {!isRead && (

@@ -1,6 +1,10 @@
 import { GameHeartIcon, GameLightningIcon } from '@gredice/ui/GameIcons';
 import { cx } from '@gredice/ui/utils';
 import type { RaisedBedFieldRelationshipIndicator as RaisedBedFieldRelationshipIndicatorData } from './plantRelationshipSignals';
+import {
+    raisedBedFieldRelationArtClassName,
+    raisedBedFieldRelationBadgeClassName,
+} from './RaisedBedFieldItemButton';
 
 const directionClassNames: Record<
     RaisedBedFieldRelationshipIndicatorData['direction'],
@@ -133,7 +137,7 @@ export function RaisedBedFieldRelationshipIndicator({
                 viewBox="0 0 100 100"
             >
                 <path
-                    className="fill-white drop-shadow-sm"
+                    className="fill-[#fefaf6] drop-shadow-sm"
                     d={relationshipConnectorPath(indicator.direction)}
                 />
             </svg>
@@ -141,25 +145,26 @@ export function RaisedBedFieldRelationshipIndicator({
                 <div
                     aria-label={title}
                     className={cx(
-                        'pointer-events-none absolute z-10 flex size-6 items-center justify-center rounded-full shadow-md ring-1',
+                        'pointer-events-none absolute z-10',
+                        raisedBedFieldRelationBadgeClassName,
                         directionClassNames[indicator.direction],
-                        indicator.status === 'companion'
-                            ? 'bg-lime-50 ring-green-900/30'
-                            : 'bg-red-50 ring-red-800/40',
                     )}
                     data-relationship-status={indicator.status}
+                    data-tone={
+                        indicator.status === 'companion' ? 'grass' : 'ripe'
+                    }
                     role="img"
                     title={title}
                 >
                     {indicator.status === 'companion' ? (
                         <GameHeartIcon
                             aria-hidden
-                            className="size-5 shrink-0"
+                            className={raisedBedFieldRelationArtClassName}
                         />
                     ) : (
                         <GameLightningIcon
                             aria-hidden
-                            className="size-5 shrink-0"
+                            className={raisedBedFieldRelationArtClassName}
                         />
                     )}
                 </div>

@@ -2,11 +2,13 @@
 
 import { BlockImage } from '@gredice/ui/BlockImage';
 import { Button } from '@gredice/ui/Button';
+import { GameSunflowerIcon } from '@gredice/ui/GameIcons';
 import { Navigate } from '@gredice/ui/icons';
 import { PlantOrSortImage } from '@gredice/ui/plants';
 import { Stack } from '@gredice/ui/Stack';
 import { sunflowerMascotArtwork } from '@gredice/ui/SunflowerVisuals';
 import { Typography } from '@gredice/ui/Typography';
+import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
 import Confetti from 'react-confetti-boom';
 import type {
@@ -16,6 +18,10 @@ import type {
 import { useBlockData } from '../../hooks/useBlockData';
 import { usePlantSort } from '../../hooks/usePlantSorts';
 import { SantaCapIcon } from '../../icons/SantaCap';
+import {
+    gameCandyClassName,
+    gameChipClassName,
+} from '../../shared-ui/game-pieces/GamePieces';
 import { AdventOutletCouponDetails } from './AdventOutletCouponDetails';
 import { formatAdventOpening } from './adventOpeningTime';
 
@@ -116,13 +122,24 @@ export function AdventAwardScreen({
                     level="h4"
                     className={
                         reward.kind === 'sunflowers'
-                            ? 'text-5xl font-bold text-yellow-500'
-                            : 'font-bold'
+                            ? cx(
+                                  gameChipClassName,
+                                  'inline-flex items-center gap-2 self-center py-1 pr-6 pl-2 text-4xl',
+                              )
+                            : 'font-extrabold'
                     }
                 >
-                    {reward.kind === 'sunflowers'
-                        ? reward.amount
-                        : reward.title}
+                    {reward.kind === 'sunflowers' ? (
+                        <>
+                            <GameSunflowerIcon
+                                aria-hidden
+                                className="size-11"
+                            />
+                            {reward.amount}
+                        </>
+                    ) : (
+                        reward.title
+                    )}
                 </Typography>
                 {reward.kind === 'outlet-seedling-coupon' ? (
                     <AdventOutletCouponDetails
@@ -162,9 +179,10 @@ export function AdventAwardScreen({
             </Stack>
 
             <Button
-                variant="solid"
+                variant="plain"
                 size="lg"
-                className="bg-[#8B0000] hover:bg-[#6B0000] text-white"
+                className={gameCandyClassName('min-h-12 px-6')}
+                data-tone="grass"
                 onClick={onContinue}
                 endDecorator={<Navigate className="size-5 shrink-0" />}
             >

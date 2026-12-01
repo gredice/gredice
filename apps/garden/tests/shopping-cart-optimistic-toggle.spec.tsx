@@ -585,17 +585,23 @@ test.describe('shopping cart item presence', () => {
             'aria-label',
             'Košara, broj stavki: 1',
         );
-        await expect(cartHudShell).toHaveCSS('width', '48px');
-        await expect(cartHudShell).toHaveCSS('height', '48px');
-        await expect(cartHudShell).toHaveClass(/rounded-full/u);
+        // The trigger is a large carrot medallion with no label under it.
+        await expect(cartHudShell).toHaveCSS('width', '56px');
+        await expect(cartHudShell).toHaveCSS('height', '56px');
+        await expect(cartHudShell).toHaveCSS('border-radius', '9999px');
+        await expect(
+            cartHudShell.locator('[data-game-medallion][data-tone="carrot"]'),
+        ).toBeVisible();
         await expect(cartIcon).toHaveAttribute(
             'src',
             '/assets/hud/shopping-basket.webp',
         );
-        await expect(cartIcon).toHaveClass(/w-12/u);
         await expect(cartCountBadge).toHaveText('1');
-        await expect(cartCountBadge).toHaveClass(/bg-green-500/u);
-        await expect(cartCountBadge).toHaveClass(/text-green-950/u);
+        // The item count sits in the red game badge.
+        await expect(cartTrigger.locator('[data-game-badge]')).toHaveCSS(
+            'background-color',
+            'rgb(217, 50, 36)',
+        );
         await expect(cartTrigger.getByText('2.50 €')).toHaveCount(0);
         await cartTrigger.click();
         const cartDialog = page.getByRole('dialog', { name: 'Košara' });

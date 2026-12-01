@@ -45,6 +45,9 @@ import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useLiveTime } from '../hooks/useLiveTime';
 import { useWeatherNow } from '../hooks/useWeatherNow';
 import { animateSunflowerPointToHud } from '../indicators/SunflowerTransfer/useSunflowerTransferAnimation';
+import { useIsLocalHudPreview } from '../localPreview';
+import { resetLocalSandboxGarden } from '../localSandboxGarden';
+import { previewStorageKey } from '../previewStorageKey';
 import {
     type GameProfileMetadata,
     readGameProfileMetadata,
@@ -279,12 +282,20 @@ interface PanelPosition {
 }
 
 export function DebugHud() {
+    const isLocalHudPreview = useIsLocalHudPreview();
+    const profileStorageKey = useGameState((state) =>
+        isLocalHudPreview ? state.localSandboxStorageKey : null,
+    );
     const setWeather = useGameState((s) => s.setWeather);
     const currentTime = useLiveTime();
     const setFreezeTime = useGameState((s) => s.setFreezeTime);
     const timeOfDay = useGameState((s) => s.timeOfDay);
     const sunriseTime = useGameState((s) => s.sunriseTime);
     const sunsetTime = useGameState((s) => s.sunsetTime);
+    const panelStorageKey = previewStorageKey(
+        PANEL_STORAGE_KEY,
+        isLocalHudPreview,
+    );
     const setDayNightCycleDisabled = useGameState(
         (s) => s.setDayNightCycleDisabled,
     );
@@ -431,7 +442,7 @@ export function DebugHud() {
         const readStoredPosition = (): PanelPosition | null => {
             try {
                 const storedValue =
-                    window.localStorage.getItem(PANEL_STORAGE_KEY);
+                    window.localStorage.getItem(panelStorageKey);
                 if (!storedValue) {
                     return null;
                 }
@@ -540,7 +551,7 @@ export function DebugHud() {
             resizeObserver?.disconnect();
             window.removeEventListener('resize', handleWindowResize);
         };
-    }, [setClampedPanelPosition]);
+    }, [panelStorageKey, setClampedPanelPosition]);
 
     const handlePanelPointerMove = useCallback(
         (event: PointerEvent) => {
@@ -729,13 +740,13 @@ export function DebugHud() {
 
         try {
             window.localStorage.setItem(
-                PANEL_STORAGE_KEY,
+                panelStorageKey,
                 JSON.stringify(panelPosition),
             );
         } catch {
             // Ignore storage write failures.
         }
-    }, [panelPosition, isDraggingPanel]);
+    }, [panelPosition, isDraggingPanel, panelStorageKey]);
 
     const panelContainerStyle: CSSProperties = panelPosition
         ? { top: `${panelPosition.y}px`, left: `${panelPosition.x}px` }
@@ -762,7 +773,29 @@ export function DebugHud() {
             className="pointer-events-none fixed z-50"
             style={panelContainerStyle}
         >
-            <div ref={panelWrapperRef} className="pointer-events-auto">
+            <div
+                ref={panelWrapperRef}
+                className={cx(
+                    'pointer-events-auto',
+                    profileStorageKey &&
+                        'flex flex-col items-end gap-2 sm:flex-row',
+                )}
+            >
+                {profileStorageKey && (
+                    <Button
+                        className="shrink-0 rounded-full whitespace-nowrap shadow-lg"
+                        color="neutral"
+                        onClick={() => {
+                            resetLocalSandboxGarden(profileStorageKey);
+                            window.location.reload();
+                        }}
+                        size="sm"
+                        startDecorator={<Reset className="size-4" />}
+                        variant="soft"
+                    >
+                        Reset garden
+                    </Button>
+                )}
                 <DebugPanel
                     title="Debug"
                     dragging={isDraggingPanel}
@@ -874,13 +907,18 @@ export function DebugHud() {
                                 />
                                 <InfoRow
                                     icon={Cloud}
-                                    label="Cloud shadows"
-                                    value={`${profileSnapshot?.cloudProjectedShadowCount ?? 0} projected · ${profileSnapshot?.cloudRealShadowCasterCount ?? 0} real · ${profileSnapshot?.cloudAttenuationMaskResolution ?? 0}px/${profileSnapshot?.cloudAttenuationUpdateMs ?? 0}ms · ${profileSnapshot?.cloudAttenuationUpdateCount ?? 0} updates · ${profileSnapshot?.cloudAttenuationMaterialCount ?? 0} materials`}
+                                    label="Clouds"
+                                    value={`${profileSnapshot?.cloudVisualCount ?? 0} band · deck ${profileSnapshot?.cloudDeckAmount ?? 0} · ${profileSnapshot?.cloudProjectedShadowCount ?? 0} shadows · ${profileSnapshot?.cloudAttenuationMaterialCount ?? 0} materials`}
                                 />
                                 <InfoRow
                                     icon={Droplets}
                                     label="Particles"
-                                    value={`rain ${profileSnapshot?.rainParticleCount ?? 0} · snow ${profileSnapshot?.snowParticleCount ?? 0}`}
+                                    value={`rain ${profileSnapshot?.rainParticleCount ?? 0} (${profileSnapshot?.rainSplashCount ?? 0} rings, ${profileSnapshot?.rainPuddleCount ?? 0} puddles) · snow ${profileSnapshot?.snowParticleCount ?? 0} (${profileSnapshot?.snowIconFlakeCount ?? 0} icons, ${profileSnapshot?.snowSparkleCount ?? 0} sparkles)`}
+                                />
+                                <InfoRow
+                                    icon={Wind}
+                                    label="Mist and wind"
+                                    value={`mist rolls ${profileSnapshot?.mistRimRollCount ?? 0} rim · ${profileSnapshot?.mistSkyRollCount ?? 0} sky · swooshes ${profileSnapshot?.windSwooshCount ?? 0} · leaves ${profileSnapshot?.windLeafCount ?? 0} · strikes ${profileSnapshot?.lightningStrikeCount ?? 0}`}
                                 />
                                 <InfoRow
                                     icon={Layers}

@@ -1,9 +1,5 @@
 import type { OperationData } from '@gredice/client';
-import {
-    EventCalendar,
-    type EventCalendarEntry,
-} from '@gredice/ui/EventCalendar';
-import { OperationImage } from '@gredice/ui/OperationImage';
+import type { EventCalendarEntry } from '@gredice/ui/EventCalendar';
 import { useEffect, useMemo } from 'react';
 import {
     type GardenOperationItem,
@@ -13,6 +9,11 @@ import {
     type ShoppingCartItemData,
     useShoppingCart,
 } from '../../../hooks/useShoppingCart';
+import {
+    GameEventCalendar,
+    type GameEventCalendarLegend,
+} from '../../../shared-ui/game-calendar/GameEventCalendar';
+import { OperationArtwork } from './OperationArtwork';
 
 type OperationScheduleEntrySource =
     | 'cart'
@@ -28,6 +29,13 @@ const sourceLabels = {
     preview: 'Novi termin',
     scheduled: 'Zakazano',
 } satisfies Record<OperationScheduleEntrySource, string>;
+
+/** The new slot is the picked day itself, so the legend leaves it out. */
+const calendarLegend = {
+    completed: sourceLabels.completed,
+    scheduled: sourceLabels.scheduled,
+    cart: sourceLabels.cart,
+} satisfies GameEventCalendarLegend;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -158,10 +166,6 @@ function cartItemDate(item: ShoppingCartItemData, referenceDate: Date) {
     );
 }
 
-function operationVisual(operation: OperationData) {
-    return <OperationImage operation={operation} size={20} />;
-}
-
 function toCalendarEntry({
     date,
     id,
@@ -181,7 +185,7 @@ function toCalendarEntry({
         label: operation.information.label,
         meta: entryMeta({ source, targetLabel }),
         tone: source,
-        visual: operationVisual(operation),
+        visual: <OperationArtwork operation={operation} size={20} />,
     };
 }
 
@@ -308,13 +312,14 @@ export function OperationScheduleCalendar({
     ]);
 
     return (
-        <EventCalendar
+        <GameEventCalendar
             className={className}
             emptyLabel={null}
             entries={entries}
             error={history.isError}
             errorLabel="Kalendar radnji nije dostupan."
             isLoading={history.isLoading || history.isFetchingNextPage}
+            legend={calendarLegend}
             maxSelectableDate={maxSelectableDate}
             minSelectableDate={minSelectableDate}
             onDateSelect={onDateSelect}

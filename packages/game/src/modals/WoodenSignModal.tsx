@@ -14,6 +14,7 @@ import { useGameAnalytics } from '../analytics/GameAnalyticsContext';
 import { useBlockMessage } from '../hooks/useBlockMessage';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { GameModal } from '../shared-ui/game-modal';
+import { gameCandyClassName } from '../shared-ui/game-pieces/GamePieces';
 import { useWoodenSignParam } from '../useUrlState';
 import { WoodenSignPreview } from './WoodenSignPreview';
 
@@ -79,13 +80,21 @@ function WoodenSignEditor({
                 <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                     <Button
                         type="button"
-                        variant="outlined"
+                        variant="plain"
+                        className={gameCandyClassName('min-h-11 px-4')}
+                        data-tone="cream"
                         onClick={onClose}
                         disabled={updateMessage.isPending}
                     >
                         Odustani
                     </Button>
-                    <Button type="submit" loading={updateMessage.isPending}>
+                    <Button
+                        type="submit"
+                        variant="plain"
+                        className={gameCandyClassName('min-h-11 px-5')}
+                        data-tone="grass"
+                        loading={updateMessage.isPending}
+                    >
                         Spremi natpis
                     </Button>
                 </div>
@@ -131,7 +140,7 @@ export function WoodenSignModal() {
                     onClose={handleClose}
                 />
             ) : (
-                <div className="h-64 animate-pulse rounded-lg bg-muted" />
+                <div className="h-64 animate-pulse rounded-[1.125rem] bg-tertiary/30 motion-reduce:animate-none" />
             )}
         </GameModal>
     );

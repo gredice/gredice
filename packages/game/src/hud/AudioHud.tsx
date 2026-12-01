@@ -1,7 +1,8 @@
-import { IconButton } from '@gredice/ui/IconButton';
-import { Mute, Volume2 } from '@gredice/ui/icons';
+import { GameSpeakerIcon } from '@gredice/ui/GameIcons';
 import { useCallback } from 'react';
 import { useGameAudio } from '../hooks/useGameAudio';
+import styles from './AudioHud.module.css';
+import { HudControlButton } from './components/HudControlButton';
 
 export function AudioHud() {
     const { isMuted, isSuspended, setMuted, resumeIfNeeded } = useGameAudio();
@@ -21,8 +22,18 @@ export function AudioHud() {
     const shouldShowMuted = isMuted || isSuspended;
 
     return (
-        <IconButton
-            title={
+        <HudControlButton
+            className={shouldShowMuted ? styles.muted : undefined}
+            data-muted={shouldShowMuted ? 'true' : undefined}
+            icon={
+                <>
+                    <GameSpeakerIcon />
+                    {shouldShowMuted ? (
+                        <span aria-hidden className={styles.slash} />
+                    ) : null}
+                </>
+            }
+            label={
                 isSuspended
                     ? 'Kliknite da omogućite zvuk'
                     : isMuted
@@ -30,10 +41,6 @@ export function AudioHud() {
                       : 'Ugasi zvuk'
             }
             onClick={handleAudioToggle}
-            variant="plain"
-            className="pointer-events-auto hover:bg-muted"
-        >
-            {shouldShowMuted ? <Mute /> : <Volume2 />}
-        </IconButton>
+        />
     );
 }

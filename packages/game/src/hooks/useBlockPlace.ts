@@ -6,7 +6,12 @@ import {
     requiresExplicitAppearanceVariantSelection,
     selectEntityAppearanceVariant,
 } from '@gredice/js/entityAppearanceVariants';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+    type QueryClient,
+    type QueryKey,
+    useMutation,
+    useQueryClient,
+} from '@tanstack/react-query';
 import {
     createLocalSandboxBlockId,
     persistLocalSandboxGarden,
@@ -73,7 +78,19 @@ function createOptimisticBlockId(blockName: string) {
     return `${optimisticBlockIdPrefix}:${blockName}:${globalThis.crypto.randomUUID()}`;
 }
 
-function updateCurrentAccountSunflowers(
+export async function cancelBlockPlacementQueries(
+    queryClient: QueryClient,
+    gardenQueryKey: QueryKey,
+    localSandboxStorageKey: string | null,
+) {
+    await queryClient.cancelQueries({ queryKey: gardenQueryKey });
+    if (!localSandboxStorageKey) {
+        await queryClient.cancelQueries({ queryKey: currentAccountKeys });
+    }
+}
+
+/** Adds `amountDelta` to the cached balance (never below 0). */
+export function updateCurrentAccountSunflowers(
     currentAccount: CurrentAccountData | null | undefined,
     amountDelta: number,
 ) {
@@ -190,12 +207,11 @@ export function useBlockPlace() {
             return await withGardenOptimisticMutationLock(
                 JSON.stringify(gardenQueryKey),
                 async () => {
-                    await queryClient.cancelQueries({
-                        queryKey: gardenQueryKey,
-                    });
-                    await queryClient.cancelQueries({
-                        queryKey: currentAccountKeys,
-                    });
+                    await cancelBlockPlacementQueries(
+                        queryClient,
+                        gardenQueryKey,
+                        localSandboxStorageKey,
+                    );
                     const currentGarden =
                         queryClient.getQueryData<CurrentGardenData>(
                             gardenQueryKey,
@@ -269,6 +285,7 @@ export function useBlockPlace() {
                             localSandboxStorageKey,
                             nextGarden,
                         );
+                        return { optimisticBlockId, sunflowerAmount: 0 };
                     }
 
                     const placedBlockData = blockData?.find(

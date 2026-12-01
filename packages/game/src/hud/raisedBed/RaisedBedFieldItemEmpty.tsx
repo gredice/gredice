@@ -1,13 +1,20 @@
-import { GameSeedPacketIcon as PlantingSeedIcon } from '@gredice/ui/GameIcons';
-import { MoreHorizontal, ShoppingCart } from '@gredice/ui/icons';
+import { GameBasketIcon } from '@gredice/ui/GameIcons';
+import { MoreHorizontal } from '@gredice/ui/icons';
 import { PlantOrSortImage } from '@gredice/ui/plants';
-import { cx } from '@gredice/ui/utils';
 import { useCurrentGarden } from '../../hooks/useCurrentGarden';
 import type { ShoppingCartItemData } from '../../hooks/useShoppingCart';
 import type { RaisedBedFieldPlantHistoryEntry } from '../../utils/raisedBedFields';
 import { readAdvancedSowingCartItemSelectionSummary } from './advancedSowingSubmission';
 import { RaisedBedFieldIconStack } from './RaisedBedFieldIconStack';
-import { RaisedBedFieldItemButton } from './RaisedBedFieldItemButton';
+import {
+    RaisedBedFieldEmptyContent,
+    RaisedBedFieldItemButton,
+    raisedBedFieldArtClassName,
+    raisedBedFieldBadgeArtClassName,
+    raisedBedFieldBadgeClassName,
+    raisedBedFieldBadgeGlyphClassName,
+    raisedBedFieldCreamBadgeClassName,
+} from './RaisedBedFieldItemButton';
 import { RaisedBedFieldItemPlanted } from './RaisedBedFieldItemPlanted';
 import { RaisedBedFieldOperationsModal } from './RaisedBedFieldOperationsModal';
 import { RaisedBedFieldPlantHistoryModal } from './RaisedBedFieldPlantHistoryModal';
@@ -127,18 +134,18 @@ export function RaisedBedFieldItemEmpty({
                 trigger={
                     <RaisedBedFieldItemButton
                         aria-label={`Posij biljku na polju ${positionIndex + 1}`}
+                        appearance={
+                            !isLoading && cartPlantItem ? 'planted' : 'empty'
+                        }
                         isLoading={isLoading}
                         positionIndex={positionIndex}
-                        className={cx(
-                            isDragging &&
-                                'opacity-50 ring-2 ring-lime-500 scale-105',
-                        )}
+                        data-dragging={isDragging ? 'true' : undefined}
                         data-position-index={positionIndex}
                         data-raised-bed-id={raisedBedId}
                         data-raised-bed-plant-picker-trigger="true"
                     >
                         {(isLoading || !cartPlantItem) && (
-                            <PlantingSeedIcon className="size-8 text-green-800 dark:text-lime-200" />
+                            <RaisedBedFieldEmptyContent />
                         )}
                         {!isLoading && cartPlantItem && (
                             <>
@@ -148,8 +155,9 @@ export function RaisedBedFieldItemEmpty({
                                         cartPlantItem.shopData.name ??
                                         'Nepoznato'
                                     }
-                                    width={50}
-                                    height={50}
+                                    className={raisedBedFieldArtClassName}
+                                    width={52}
+                                    height={52}
                                 />
                                 {cartPlantOptions.scheduledDate && (
                                     <ScheduledSowingDateBadge
@@ -177,7 +185,7 @@ export function RaisedBedFieldItemEmpty({
                         trigger={
                             <button
                                 type="button"
-                                className="inline-flex size-8 items-center justify-center rounded-full border-2 border-white bg-white p-0 hover:bg-gray-100 shadow-lg ring-1 ring-black/10 transition-transform hover:scale-105 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-lime-700"
+                                className={raisedBedFieldCreamBadgeClassName}
                                 title={`Povijest biljaka (${plantHistory.length})`}
                                 aria-label={`Prikaži povijest biljaka za polje ${positionIndex + 1}`}
                                 onPointerDown={(event) =>
@@ -186,7 +194,11 @@ export function RaisedBedFieldItemEmpty({
                                 onClick={(event) => event.stopPropagation()}
                                 onKeyDown={(event) => event.stopPropagation()}
                             >
-                                <MoreHorizontal className="size-5" />
+                                <MoreHorizontal
+                                    className={
+                                        raisedBedFieldBadgeGlyphClassName
+                                    }
+                                />
                             </button>
                         }
                     />
@@ -209,7 +221,8 @@ export function RaisedBedFieldItemEmpty({
                         trigger={
                             <button
                                 type="button"
-                                className="inline-flex size-8 items-center justify-center rounded-full bg-white hover:bg-gray-100 p-1 shadow-lg ring-1 ring-black/10 transition-transform hover:scale-105 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-lime-700"
+                                className={raisedBedFieldBadgeClassName}
+                                data-tone="carrot"
                                 title="U košarici"
                                 aria-label="Otvori sadnju u košarici"
                                 onPointerDown={(event) =>
@@ -217,7 +230,10 @@ export function RaisedBedFieldItemEmpty({
                                 }
                                 onKeyDown={(event) => event.stopPropagation()}
                             >
-                                <ShoppingCart className="size-[18px] text-foreground dark:text-[hsl(28_47.4%_11.2%)]" />
+                                <GameBasketIcon
+                                    aria-hidden
+                                    className={raisedBedFieldBadgeArtClassName}
+                                />
                             </button>
                         }
                         {...plantPickerProps}

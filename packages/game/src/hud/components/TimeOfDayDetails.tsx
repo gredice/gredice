@@ -1,8 +1,5 @@
 'use client';
 
-import { Row } from '@gredice/ui/Row';
-import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import { useCallback } from 'react';
 import { useGameFlags } from '../../GameFlagsContext';
@@ -40,8 +37,13 @@ export function TimeOfDayDetails({
     );
 
     return (
-        <Stack
-            className={cx('min-w-0 py-3', compact ? 'px-0' : 'px-4', className)}
+        <div
+            className={cx(
+                'flex min-w-0 flex-col gap-0.5',
+                // Compact, it is a band across the whole panel, edge to edge.
+                compact ? 'overflow-hidden bg-tertiary/20 pb-2' : 'px-4 py-3',
+                className,
+            )}
             data-time-of-day-details="true"
         >
             <TimeOfDayVisualization
@@ -51,43 +53,43 @@ export function TimeOfDayDetails({
                 onChange={updateTimeOfDay}
                 timeOfDay={timeOfDay}
             />
-            <Row
-                className={cx('gap-3', compact && 'px-4')}
-                justifyContent="space-between"
+            <div
+                className={cx(
+                    'flex items-center justify-between gap-3',
+                    compact && 'px-4',
+                )}
             >
-                <Typography level="body3" className="whitespace-nowrap">
+                <span className="whitespace-nowrap text-xs font-semibold text-muted-foreground tabular-nums">
                     {(isDaytime ? sunrise : sunset)?.toLocaleTimeString(
                         'hr-HR',
                         { hour: '2-digit', minute: '2-digit' },
                     )}
-                </Typography>
-                <Typography
-                    center
-                    className="min-w-0 whitespace-nowrap font-[Arial,sans-serif]"
-                >
+                </span>
+                <span className="min-w-0 whitespace-nowrap text-center text-base font-extrabold tabular-nums">
                     {currentTime?.toLocaleTimeString('hr-HR', {
                         hour: '2-digit',
                         minute: '2-digit',
                     })}
-                </Typography>
-                <Typography level="body3" className="whitespace-nowrap">
+                </span>
+                <span className="whitespace-nowrap text-xs font-semibold text-muted-foreground tabular-nums">
                     {(isDaytime ? sunset : sunrise)?.toLocaleTimeString(
                         'hr-HR',
                         { hour: '2-digit', minute: '2-digit' },
                     )}
-                </Typography>
-            </Row>
-            <Typography
-                level={compact ? 'body3' : 'body2'}
-                center
-                className={compact ? 'px-4' : undefined}
+                </span>
+            </div>
+            <span
+                className={cx(
+                    'text-center font-semibold text-muted-foreground',
+                    compact ? 'px-4 text-xs' : 'text-sm',
+                )}
             >
                 {currentTime.toLocaleDateString('hr-HR', {
                     day: 'numeric',
                     month: 'long',
                     year: 'numeric',
                 })}
-            </Typography>
-        </Stack>
+            </span>
+        </div>
     );
 }

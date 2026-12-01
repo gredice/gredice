@@ -2,10 +2,12 @@
 
 import { BlockImage } from '@gredice/ui/BlockImage';
 import { Button } from '@gredice/ui/Button';
+import { Check } from '@gredice/ui/icons';
 import { PlantOrSortImage } from '@gredice/ui/plants';
 import { Stack } from '@gredice/ui/Stack';
 import { sunflowerMascotArtwork } from '@gredice/ui/SunflowerVisuals';
 import { Typography } from '@gredice/ui/Typography';
+import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
 import type {
     AdventReceipt,
@@ -13,6 +15,11 @@ import type {
 } from '../../hooks/adventCampaignRequests';
 import { useBlockData } from '../../hooks/useBlockData';
 import { usePlantSort } from '../../hooks/usePlantSorts';
+import {
+    GameMedallion,
+    gameCandyClassName,
+    gameSocketClassName,
+} from '../../shared-ui/game-pieces/GamePieces';
 import { AdventOutletCouponDetails } from './AdventOutletCouponDetails';
 
 type AdventAlreadyOpenedScreenProps = {
@@ -73,12 +80,12 @@ export function AdventAlreadyOpenedScreen({
 }: AdventAlreadyOpenedScreenProps) {
     return (
         <Stack spacing={8} className="items-center text-center p-8">
-            <div className="text-6xl" aria-hidden>
-                ✅
-            </div>
+            <GameMedallion size="xl" tone="grass">
+                <Check className="size-8 stroke-[3]" />
+            </GameMedallion>
 
             <Stack spacing={4}>
-                <Typography level="h4" className="font-bold">
+                <Typography level="h4" className="font-extrabold">
                     Dan {receipt.day}
                 </Typography>
                 <Typography level="body2">
@@ -91,7 +98,7 @@ export function AdventAlreadyOpenedScreen({
                     reward.kind === 'outlet-seedling-coupon' ? (
                         <li
                             key={reward.kind}
-                            className="bg-muted rounded-lg p-3"
+                            className={cx(gameSocketClassName, 'p-3')}
                         >
                             <Typography level="body2" semiBold>
                                 {reward.title}
@@ -108,7 +115,10 @@ export function AdventAlreadyOpenedScreen({
                                     ? 'sunflowers'
                                     : `${reward.entityTypeName}-${reward.entityId}`
                             }
-                            className="bg-muted rounded-lg p-3 flex items-center justify-center gap-2"
+                            className={cx(
+                                gameSocketClassName,
+                                'flex items-center justify-center gap-2 p-3',
+                            )}
                         >
                             <SmallAwardImage reward={reward} />
                             <span>
@@ -122,9 +132,10 @@ export function AdventAlreadyOpenedScreen({
             </ul>
 
             <Button
-                variant="solid"
+                variant="plain"
                 size="lg"
-                className="bg-[#8B0000] hover:bg-[#6B0000] text-white"
+                className={gameCandyClassName('min-h-12 px-6')}
+                data-tone="grass"
                 onClick={onClose}
             >
                 Natrag na kalendar

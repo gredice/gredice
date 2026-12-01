@@ -184,10 +184,16 @@ class GameAudioManager {
     private config: GameAudioConfig;
     private stateSnapshot: GameAudioState;
 
+    private persistConfig = true;
+
     constructor(config: GameAudioConfig) {
         this.config = config;
         this.stateSnapshot = this.createStateSnapshot();
         this.attachBrowserListeners();
+    }
+
+    disableConfigPersistence() {
+        this.persistConfig = false;
     }
 
     ambient = createChannelController(this, 'ambient');
@@ -646,7 +652,7 @@ class GameAudioManager {
             ...config,
             version: 2,
         };
-        setAudioConfig(this.config);
+        if (this.persistConfig) setAudioConfig(this.config);
         this.applyGains();
         this.emit();
     }

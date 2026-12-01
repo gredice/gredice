@@ -1,5 +1,6 @@
 import { clientAuthenticated } from '@gredice/client';
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
+import { useIsLocalHudPreview } from '../localPreview';
 import { isDeterministicEmptyMockGardenProfile } from '../mockGardenProfilePolicy';
 import { useOptionalGameState } from '../useGameState';
 import { useCurrentUser } from './useCurrentUser';
@@ -7,6 +8,7 @@ import { useCurrentUser } from './useCurrentUser';
 export const useShoppingCartQueryKey = ['shopping-cart'];
 
 export function useShoppingCart(enabled = true) {
+    const isLocalHudPreview = useIsLocalHudPreview();
     const isMock = useOptionalGameState((state) => state.isMock, false);
     const mockGardenProfile = useOptionalGameState(
         (state) => state.mockGardenProfile,
@@ -17,27 +19,38 @@ export function useShoppingCart(enabled = true) {
     const { data: currentUser } = useCurrentUser(
         enabled && !isDeterministicEmptyMock,
     );
+    const cartQueryScope = isLocalHudPreview
+        ? 'local-hud-preview'
+        : isDeterministicEmptyMock
+          ? mockGardenProfile
+          : undefined;
     return useQuery({
-        queryKey: isDeterministicEmptyMock
-            ? [...useShoppingCartQueryKey, mockGardenProfile]
+        queryKey: cartQueryScope
+            ? [...useShoppingCartQueryKey, cartQueryScope]
             : useShoppingCartQueryKey,
-        queryFn: async () => {
-            if (isDeterministicEmptyMock) {
-                return null;
-            }
-            const response =
-                await clientAuthenticated().api['shopping-cart'].$get();
-            if (response.status === 401) {
-                return null;
-            }
-            if (response.status !== 200) {
-                throw new Error('Failed to fetch shopping cart');
-            }
-            return await response.json();
-        },
+        initialData: isLocalHudPreview ? null : undefined,
+        queryFn: isLocalHudPreview
+            ? skipToken
+            : async () => {
+                  if (isDeterministicEmptyMock) {
+                      return null;
+                  }
+                  const response =
+                      await clientAuthenticated().api['shopping-cart'].$get();
+                  if (response.status === 401) {
+                      return null;
+                  }
+                  if (response.status !== 200) {
+                      throw new Error('Failed to fetch shopping cart');
+                  }
+                  return await response.json();
+              },
         retry: false,
         staleTime: 1000 * 60 * 5, // 5 minutes
-        enabled: enabled && (isDeterministicEmptyMock || !!currentUser),
+        enabled:
+            enabled &&
+            !isLocalHudPreview &&
+            (isDeterministicEmptyMock || !!currentUser),
     });
 }
 

@@ -20,6 +20,7 @@ export function RaisedBedDiaryAiAction({
     ...analysis
 }: RaisedBedDiaryAiActionProps) {
     const chat = useSuncokretChat();
+    if (!chat) return null;
     const latestCompleteHistoryEntry = analysis.historyEntries?.find((entry) =>
         analysis.imageUrls.every((url) => entry.imageUrls?.includes(url)),
     );
@@ -31,7 +32,7 @@ export function RaisedBedDiaryAiAction({
                 className="w-fit self-end px-3 dark:from-green-700 dark:to-green-800 dark:text-white dark:hover:from-green-600 dark:hover:to-green-700 dark:hover:text-white"
                 onClick={(event) => {
                     event.stopPropagation();
-                    chat?.openChat(
+                    chat.openChat(
                         {
                             conversationLabel: 'AI analizu fotografija',
                             gardenId,

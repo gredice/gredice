@@ -60,8 +60,9 @@ const SuncokretChatContext = createContext<SuncokretChatController | null>(
 
 export function SuncokretChatProvider({
     children,
+    enabled = true,
     gardenId,
-}: PropsWithChildren<{ gardenId: number | null }>) {
+}: PropsWithChildren<{ enabled?: boolean; gardenId: number | null }>) {
     const [previousGardenId, setPreviousGardenId] = useState(gardenId);
     const [open, setOpen] = useState(false);
     const [openRequest, setOpenRequest] = useState(0);
@@ -123,7 +124,7 @@ export function SuncokretChatProvider({
     );
 
     return (
-        <SuncokretChatContext.Provider value={value}>
+        <SuncokretChatContext.Provider value={enabled ? value : null}>
             {children}
         </SuncokretChatContext.Provider>
     );

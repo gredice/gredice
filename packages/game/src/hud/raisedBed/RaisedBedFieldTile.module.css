@@ -1,0 +1,352 @@
+/*
+ * The field tiles of the raised bed close-up, on top of the shared game
+ * pieces (`shared-ui/game-pieces`). A planted field is a grass candy tile
+ * (sunflower once it is ready to harvest) with its growth bar along the
+ * bottom edge; an empty field is a dashed cream outline on the soil. The
+ * tiles stand on the soil in either theme, so their colours do not follow
+ * it. Presses sink into the rim; under reduced motion nothing moves.
+ */
+
+/* A planted field: pass `data-tone` (grass or sunflower) with the tone class. */
+.tile {
+    position: relative;
+    display: grid;
+    width: 100%;
+    height: 100%;
+    place-items: center;
+    padding: 0;
+    border: 2px solid var(--tone);
+    border-bottom: 5px solid var(--tone-rim);
+    border-radius: 1rem;
+    background: radial-gradient(
+        circle at 50% 32%,
+        #ffffff 0,
+        var(--tone-tint) 70%
+    );
+    color: var(--tone-ink);
+    box-shadow: 0 4px 10px rgb(20 10 4 / 0.28);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+        transform 160ms ease-out,
+        filter 160ms ease-out,
+        background-color 160ms ease-out,
+        border-color 160ms ease-out;
+}
+
+/* Ready to harvest: the sunflower tile with a soft glow ring. */
+.tile[data-field-appearance="ready"] {
+    box-shadow:
+        0 0 0 4px color-mix(in srgb, var(--tone) 35%, transparent),
+        0 4px 10px rgb(20 10 4 / 0.28);
+}
+
+/* An empty field: a dashed cream outline on the soil. */
+.tile[data-field-appearance="empty"] {
+    border: 2px dashed #e1cbb8;
+    background: rgb(254 250 246 / 0.14);
+    color: #fefaf6;
+    box-shadow: none;
+}
+
+.tile:hover:not(:disabled) {
+    filter: brightness(1.04);
+    transform: translateY(-1px);
+}
+
+.tile[data-field-appearance="empty"]:hover:not(:disabled) {
+    border-color: #fefaf6;
+    background: rgb(254 250 246 / 0.24);
+}
+
+.tile:active:not(:disabled) {
+    transform: translateY(2px);
+}
+
+.tile:not([data-field-appearance="empty"]):active:not(:disabled) {
+    border-bottom-width: 3px;
+}
+
+.tile:focus-visible {
+    outline: 3px solid #fefaf6;
+    outline-offset: 2px;
+}
+
+.tile:disabled {
+    cursor: default;
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+/* Carried to another field. */
+.tile[data-dragging="true"] {
+    opacity: 0.6;
+    scale: 1.05;
+    box-shadow:
+        0 0 0 3px #b6ef6e,
+        0 8px 16px rgb(20 10 4 / 0.35);
+}
+
+/* The field number in the top left corner. */
+.positionLabel {
+    position: absolute;
+    top: 2px;
+    left: 5px;
+    z-index: 1;
+    color: color-mix(in srgb, var(--tone-ink) 55%, transparent);
+    font-size: 0.625rem;
+    font-weight: 800;
+    line-height: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+}
+
+.tile[data-field-appearance="empty"] .positionLabel {
+    color: rgb(254 250 246 / 0.72);
+}
+
+/* The plant standing on the tile. */
+.art {
+    width: 68%;
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: contain;
+    filter: drop-shadow(0 3px 2px rgb(42 27 15 / 0.25));
+    pointer-events: none;
+    user-select: none;
+}
+
+/* Two plants sharing one field, side by side. */
+.splitArt {
+    display: grid;
+    width: 82%;
+    height: 68%;
+    pointer-events: none;
+}
+
+.splitArt > * {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: center;
+}
+
+.splitArt > * + * {
+    border-left: 2px dashed color-mix(in srgb, var(--tone-rim) 35%, transparent);
+}
+
+.splitArt img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 3px 2px rgb(42 27 15 / 0.25));
+}
+
+/*
+ * The growth bar along the bottom edge of a growing field: a cream track
+ * with a grass rim, filled with grass candy.
+ */
+.growth {
+    position: absolute;
+    right: 9px;
+    bottom: -7px;
+    left: 9px;
+    z-index: 2;
+    height: 12px;
+    overflow: hidden;
+    border: 2px solid #4c9a1d;
+    border-radius: 9999px;
+    background-color: #fefaf6;
+    box-shadow: 0 2px 0 rgb(20 10 4 / 0.25);
+    pointer-events: none;
+}
+
+.growthFill {
+    display: block;
+    height: 100%;
+    border-radius: 9999px;
+    background: linear-gradient(180deg, #b6ef6e 0%, #5bb52a 100%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5);
+}
+
+/* A plant that died or waits to be removed. */
+.growth[data-growth-state="stopped"] {
+    border-color: #9d1f15;
+}
+
+.growth[data-growth-state="stopped"] .growthFill {
+    background: linear-gradient(180deg, #ff9d92 0%, #d93224 100%);
+}
+
+/* The "Spremno" pill centred on the bottom edge of a ready field. */
+.readyPill {
+    position: absolute;
+    bottom: -9px;
+    left: 50%;
+    z-index: 2;
+    translate: -50% 0;
+    padding: 0 7px;
+    border: 2px solid #c98500;
+    border-radius: 9999px;
+    background-color: #ffd31c;
+    color: #4a3300;
+    font-size: 0.625rem;
+    font-weight: 800;
+    line-height: 14px;
+    white-space: nowrap;
+    box-shadow: 0 2px 0 rgb(20 10 4 / 0.25);
+    pointer-events: none;
+}
+
+/* The seed packet medallion and "Posadi" label, centred both ways. */
+.emptyContent {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    pointer-events: none;
+}
+
+.emptyMedallion {
+    display: grid;
+    width: 2rem;
+    height: 2rem;
+    place-items: center;
+    border: 2px solid #e1cbb8;
+    border-radius: 9999px;
+    background: radial-gradient(
+        circle at 32% 26%,
+        #ffffff 0 14%,
+        #fefaf6 50%,
+        color-mix(in srgb, #e1cbb8 38%, #fefaf6) 100%
+    );
+    box-shadow:
+        0 3px 0 #c9ad94,
+        inset 0 -4px 6px rgb(0 0 0 / 0.08);
+    transition: transform 160ms ease-out;
+}
+
+.emptyArt {
+    width: 80%;
+    height: 80%;
+    filter: drop-shadow(0 2px 2px rgb(15 23 42 / 0.3));
+}
+
+.emptyLabel {
+    color: #fefaf6;
+    font-size: 0.6875rem;
+    font-weight: 800;
+    line-height: 0.75rem;
+    text-shadow: 0 1px 2px rgb(20 10 4 / 0.6);
+}
+
+.tile:hover:not(:disabled) .emptyMedallion {
+    transform: translateY(-1px) scale(1.06);
+}
+
+/*
+ * A small round badge in a field's corner stack: the basket of a planting
+ * in the shopping cart, a status, an earlier plant. Pass `data-tone` with
+ * the tone class, or use the cream variant, which keeps its colours on the
+ * soil in either theme.
+ */
+.stackBadge {
+    display: inline-grid;
+    width: 1.75rem;
+    height: 1.75rem;
+    place-items: center;
+    padding: 0;
+    overflow: hidden;
+    border: 2px solid var(--tone);
+    border-radius: 9999px;
+    background: radial-gradient(
+        circle at 32% 26%,
+        #ffffff 0 14%,
+        var(--tone-tint) 50%,
+        color-mix(in srgb, var(--tone) 38%, var(--tone-tint)) 100%
+    );
+    color: var(--tone-ink);
+    box-shadow:
+        0 2px 0 var(--tone-rim),
+        0 3px 6px rgb(20 10 4 / 0.3);
+    cursor: pointer;
+    pointer-events: auto;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.stackBadgeCream {
+    --tone: #e1cbb8;
+    --tone-tint: #fefaf6;
+    --tone-rim: #c9ad94;
+    --tone-ink: #2a1b0f;
+}
+
+.stackBadge:focus-visible {
+    outline: 3px solid #fefaf6;
+    outline-offset: 1px;
+}
+
+/* Generated artwork in a badge. */
+.badgeArt {
+    width: 80%;
+    height: 80%;
+    filter: drop-shadow(0 1px 1px rgb(15 23 42 / 0.3));
+    pointer-events: none;
+}
+
+/* A line icon in a badge. */
+.badgeGlyph {
+    width: 1rem;
+    height: 1rem;
+    pointer-events: none;
+}
+
+/* An earlier plant's picture in a badge. */
+.badgeAvatar {
+    width: 100%;
+    height: 100%;
+    border-radius: 9999px;
+    object-fit: cover;
+    pointer-events: none;
+}
+
+/* A good or bad neighbour mark on the edge between two fields. */
+.relationBadge {
+    display: grid;
+    width: 1.5rem;
+    height: 1.5rem;
+    place-items: center;
+    border: 2px solid var(--tone);
+    border-radius: 9999px;
+    background: radial-gradient(
+        circle at 32% 26%,
+        #ffffff 0 14%,
+        var(--tone-tint) 60%
+    );
+    box-shadow:
+        0 2px 0 var(--tone-rim),
+        0 3px 6px rgb(20 10 4 / 0.3);
+}
+
+.relationArt {
+    width: 1rem;
+    height: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tile,
+    .emptyMedallion {
+        transition: none;
+    }
+
+    .tile:hover:not(:disabled),
+    .tile:active:not(:disabled),
+    .tile:hover:not(:disabled) .emptyMedallion {
+        transform: none;
+    }
+
+    .tile[data-dragging="true"] {
+        scale: none;
+    }
+}

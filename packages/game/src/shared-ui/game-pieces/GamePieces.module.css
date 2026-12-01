@@ -1,0 +1,483 @@
+/*
+ * The in-game UI pieces every HUD element is built from: cream game cards
+ * with a chunky rim, candy medallions that hold the generated artwork,
+ * chunky candy buttons, sunflower chips, red count badges and the raised
+ * sockets of the item tray. Colours come from the GAME_ART.md role table.
+ * Presses sink into the rim; under reduced motion nothing moves.
+ */
+
+/*
+ * Every tone also sets a tinted surface for panels and selected rows
+ * (`--tone-surface`, with `--tone-surface-ink` for text on it), and the
+ * shine and gloss of its highlights. Night (the `.dark` theme) redefines
+ * them at the end of this list.
+ */
+.toned {
+    --tone-shine: #ffffff;
+    --tone-gloss: rgb(255 255 255 / 0.45);
+    --tone-surface: var(--tone-tint);
+}
+
+.toned[data-tone="sunflower"] {
+    --tone: #ffb300;
+    --tone-tint: #fff1b8;
+    --tone-rim: #c98500;
+    --tone-face: #ffd31c;
+    --tone-ink: #4a3300;
+    --tone-surface-ink: #4a3300;
+}
+
+.toned[data-tone="water"] {
+    --tone: #35b4ff;
+    --tone-tint: #dcf2ff;
+    --tone-rim: #1b86c9;
+    --tone-face: #35b4ff;
+    --tone-ink: #062b44;
+    --tone-surface-ink: #062b44;
+}
+
+.toned[data-tone="grass"] {
+    --tone: #7bd03a;
+    --tone-tint: #e5f7d2;
+    --tone-rim: #4c9a1d;
+    --tone-face: #7bd03a;
+    --tone-ink: #163b06;
+    --tone-surface-ink: #163b06;
+}
+
+.toned[data-tone="ripe"] {
+    --tone: #f23b2c;
+    --tone-tint: #ffe2dd;
+    --tone-rim: #9d1f15;
+    /* Darker than the role colour so white text keeps 4.5:1. */
+    --tone-face: #d93224;
+    --tone-ink: #ffffff;
+    --tone-surface-ink: #7a1a12;
+}
+
+.toned[data-tone="carrot"] {
+    --tone: #ff8a1c;
+    --tone-tint: #ffe8d1;
+    --tone-rim: #c8620a;
+    --tone-face: #ff8a1c;
+    --tone-ink: #3f1d00;
+    --tone-surface-ink: #3f1d00;
+}
+
+.toned[data-tone="cream"] {
+    --tone: hsl(var(--tertiary));
+    --tone-tint: hsl(var(--background));
+    --tone-rim: color-mix(in srgb, hsl(var(--tertiary)) 82%, #5a3a1f);
+    --tone-face: hsl(var(--background));
+    --tone-ink: hsl(var(--foreground));
+    --tone-surface-ink: hsl(var(--foreground));
+}
+
+/*
+ * Night: tinted surfaces darken into the card with light text on them, and
+ * the cream pieces turn to lit slate with a soft highlight instead of a
+ * white glint, so nothing glows on the dark cards. Colour faces (candy
+ * buttons, medallion tokens) keep their daytime colours.
+ */
+:global(.dark) .toned {
+    --tone-surface: color-mix(in srgb, var(--tone) 20%, hsl(var(--background)));
+    --tone-surface-ink: color-mix(in srgb, var(--tone) 32%, #ffffff);
+}
+
+:global(.dark) .toned[data-tone="cream"] {
+    --tone: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 24%,
+        hsl(var(--background))
+    );
+    --tone-tint: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 12%,
+        hsl(var(--background))
+    );
+    --tone-rim: hsl(var(--tertiary));
+    --tone-face: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 14%,
+        hsl(var(--background))
+    );
+    --tone-shine: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 32%,
+        hsl(var(--background))
+    );
+    --tone-gloss: rgb(255 255 255 / 0.1);
+    --tone-surface: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 8%,
+        hsl(var(--background))
+    );
+    --tone-surface-ink: hsl(var(--foreground));
+}
+
+/* A cream game card with a chunky rim, thicker along the bottom. */
+.card {
+    border: 3px solid hsl(var(--tertiary));
+    border-bottom-width: 6px;
+    border-radius: 1.375rem;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    box-shadow: 0 10px 24px rgb(42 27 15 / 0.16);
+}
+
+/* A thin rule between the parts of a card. */
+.cardRule {
+    flex-shrink: 0;
+    border-radius: 2px;
+    background-color: color-mix(in srgb, hsl(var(--tertiary)) 45%, transparent);
+}
+
+/* A round candy token with the artwork standing on it. */
+.medallion {
+    position: relative;
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    border: 2px solid var(--tone);
+    border-radius: 9999px;
+    background: radial-gradient(
+        circle at 32% 26%,
+        var(--tone-shine) 0 14%,
+        var(--tone-tint) 50%,
+        color-mix(in srgb, var(--tone) 38%, var(--tone-tint)) 100%
+    );
+    color: var(--tone-ink);
+    box-shadow:
+        0 3px 0 var(--tone-rim),
+        inset 0 -4px 6px rgb(0 0 0 / 0.08);
+    transition:
+        transform 160ms ease-out,
+        box-shadow 160ms ease-out,
+        filter 160ms ease-out;
+}
+
+/*
+ * The default artwork size sits in Tailwind's components layer, so a size
+ * utility on the artwork wins. Everything else in this file is unlayered
+ * and beats utilities: restyle a piece with a module class, not utilities.
+ */
+@layer components {
+    :where(.medallion) > :where(img, svg) {
+        width: 80%;
+        height: 80%;
+    }
+}
+
+.medallion > img,
+.medallion > svg {
+    pointer-events: none;
+    object-fit: contain;
+    filter: drop-shadow(0 2px 2px rgb(15 23 42 / 0.3));
+    user-select: none;
+}
+
+/* A medallion that is a button: it lifts on hover and sinks on press. */
+.medallionButton {
+    position: relative;
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: 9999px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.medallionButton:focus-visible {
+    outline: 3px solid hsl(var(--primary));
+    outline-offset: 3px;
+}
+
+.medallionButton:disabled,
+.medallionButton[aria-disabled="true"] {
+    cursor: default;
+}
+
+.medallionButton:disabled .medallion,
+.medallionButton[aria-disabled="true"] .medallion {
+    filter: grayscale(0.9);
+    opacity: 0.7;
+}
+
+/* Open or selected: a soft ring in the tone. */
+.medallionButton[data-active="true"] .medallion {
+    box-shadow:
+        0 3px 0 var(--tone-rim),
+        0 0 0 4px color-mix(in srgb, var(--tone) 35%, transparent),
+        inset 0 -4px 6px rgb(0 0 0 / 0.08);
+}
+
+.medallionButton:hover:not(:disabled, [aria-disabled="true"]) .medallion {
+    transform: translateY(-2px) scale(1.06);
+}
+
+.medallionButton:active:not(:disabled, [aria-disabled="true"]) .medallion {
+    transform: translateY(2px) scale(0.97);
+    box-shadow:
+        0 1px 0 var(--tone-rim),
+        inset 0 -2px 4px rgb(0 0 0 / 0.08);
+}
+
+/* A red count badge pinned to the top right of its parent. */
+.badge {
+    position: absolute;
+    top: -0.375rem;
+    right: -0.5rem;
+    z-index: 1;
+    display: grid;
+    min-width: 1.375rem;
+    height: 1.375rem;
+    place-items: center;
+    padding: 0 0.3125rem;
+    border: 2px solid #ffffff;
+    border-radius: 9999px;
+    background-color: #d93224;
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    box-shadow: 0 2px 0 #9d1f15;
+    pointer-events: none;
+}
+
+/* Night: the badge is cut out of the dark card instead of ringed in white. */
+:global(.dark) .badge {
+    border-color: hsl(var(--background));
+}
+
+/* A badge with no number: a plain dot. */
+.badge[data-dot="true"] {
+    min-width: 0.875rem;
+    width: 0.875rem;
+    height: 0.875rem;
+    padding: 0;
+    top: -0.125rem;
+    right: -0.125rem;
+}
+
+/* A chunky candy button that presses into its rim. */
+.candy {
+    border: 2px solid var(--tone-rim);
+    border-bottom-width: 4px;
+    border-radius: 0.875rem;
+    background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--tone-face) 70%, var(--tone-shine)) 0%,
+        var(--tone-face) 55%
+    );
+    color: var(--tone-ink);
+    font-weight: 800;
+    box-shadow: inset 0 2px 0 var(--tone-gloss);
+    transition:
+        transform 120ms ease-out,
+        border-bottom-width 120ms ease-out,
+        filter 120ms ease-out;
+}
+
+.candy:hover:not(:disabled, [aria-disabled="true"]) {
+    filter: brightness(1.05);
+    transform: translateY(-1px);
+}
+
+.candy:active:not(:disabled, [aria-disabled="true"]) {
+    border-bottom-width: 2px;
+    transform: translateY(2px);
+}
+
+.candy:disabled,
+.candy[aria-disabled="true"] {
+    filter: grayscale(0.7);
+    opacity: 0.6;
+}
+
+.candy:focus-visible {
+    outline: 3px solid hsl(var(--primary));
+    outline-offset: 2px;
+}
+
+/* A sunflower chip: counts and prices in sunflowers. */
+.chip {
+    border: 2px solid #ffb300;
+    border-radius: 9999px;
+    background: #fff4c2;
+    color: #4a3300;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 2px 0 #c98500;
+}
+
+/*
+ * A filter chip, like the sub-categories of the item tray. Selected
+ * (`aria-pressed`, `aria-selected`, `aria-current` or Radix `data-state`)
+ * it turns into a grass candy.
+ */
+.chipTab {
+    display: inline-flex;
+    min-height: 2rem;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0 0.75rem;
+    border: 2px solid color-mix(in srgb, hsl(var(--tertiary)) 55%, transparent);
+    border-radius: 9999px;
+    background-color: color-mix(
+        in srgb,
+        hsl(var(--tertiary)) 22%,
+        hsl(var(--background))
+    );
+    color: hsl(var(--foreground));
+    font-size: 0.75rem;
+    font-weight: 800;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+        transform 120ms ease-out,
+        filter 120ms ease-out;
+}
+
+.chipTab:hover {
+    filter: brightness(1.03);
+}
+
+.chipTab:focus-visible {
+    outline: 3px solid hsl(var(--primary));
+    outline-offset: 2px;
+}
+
+/*
+ * Night: filter chips are slate pills; the selected rule below still
+ * turns them into a grass candy.
+ */
+:global(.dark) .chipTab {
+    border-color: color-mix(in srgb, hsl(var(--foreground)) 16%, transparent);
+    background-color: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 9%,
+        hsl(var(--background))
+    );
+}
+
+.chipTab:is(
+    [aria-pressed="true"],
+    [aria-selected="true"],
+    [aria-current="true"],
+    [data-state="active"],
+    [data-state="on"]
+) {
+    border-color: #4c9a1d;
+    border-bottom-width: 3px;
+    background: linear-gradient(180deg, #a4dd77 0%, #7bd03a 55%);
+    color: #163b06;
+    box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.45);
+}
+
+/* A raised socket an item stands in, like the slots of the item tray. */
+.socket {
+    position: relative;
+    display: grid;
+    place-items: center;
+    border: 2px solid color-mix(in srgb, hsl(var(--tertiary)) 45%, transparent);
+    border-radius: 1.125rem;
+    background: radial-gradient(
+        circle at 50% 30%,
+        #ffffff 0,
+        color-mix(in srgb, hsl(var(--tertiary)) 22%, hsl(var(--background))) 72%
+    );
+    box-shadow: inset 0 -3px 0
+        color-mix(in srgb, hsl(var(--tertiary)) 40%, transparent);
+    transition:
+        transform 160ms ease-out,
+        box-shadow 160ms ease-out;
+}
+
+.socket > img,
+.socket > svg {
+    pointer-events: none;
+    object-fit: contain;
+    filter: drop-shadow(0 3px 2px rgb(42 27 15 / 0.22));
+    user-select: none;
+}
+
+.socket[data-active="true"] {
+    border-color: #7bd03a;
+    background: radial-gradient(circle at 50% 30%, #ffffff 0, #e5f7d2 72%);
+    box-shadow:
+        0 3px 0 #4c9a1d,
+        0 0 0 4px rgb(123 208 58 / 0.25);
+}
+
+/*
+ * Night: a socket is a lit slate tile standing on the card, not a white
+ * glow; the open one is a deep grass tile with its grass rim.
+ */
+:global(.dark) .socket {
+    border-color: color-mix(in srgb, hsl(var(--foreground)) 14%, transparent);
+    background: radial-gradient(
+        circle at 50% 30%,
+        color-mix(in srgb, hsl(var(--foreground)) 17%, hsl(var(--background))) 0,
+        color-mix(in srgb, hsl(var(--foreground)) 6%, hsl(var(--background)))
+            72%
+    );
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.07),
+        inset 0 -3px 0 rgb(0 0 0 / 0.3);
+}
+
+:global(.dark) .socket > img,
+:global(.dark) .socket > svg {
+    filter: drop-shadow(0 3px 2px rgb(0 0 0 / 0.4));
+}
+
+:global(.dark) .socket[data-active="true"] {
+    border-color: #7bd03a;
+    background: radial-gradient(
+        circle at 50% 30%,
+        color-mix(in srgb, #7bd03a 36%, hsl(var(--background))) 0,
+        color-mix(in srgb, #7bd03a 16%, hsl(var(--background))) 72%
+    );
+    box-shadow:
+        0 3px 0 #4c9a1d,
+        0 0 0 4px rgb(123 208 58 / 0.22);
+}
+
+:global(.dark) .cardRule {
+    background-color: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 14%,
+        transparent
+    );
+}
+
+/* A small cream tag, like a label under a socket. */
+.tag {
+    border: 2px solid hsl(var(--tertiary));
+    border-radius: 9999px;
+    padding: 0.0625rem 0.5rem;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-size: 0.6875rem;
+    font-weight: 800;
+    line-height: 1rem;
+    white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .medallion,
+    .candy,
+    .chipTab,
+    .socket {
+        transition: none;
+    }
+
+    .medallionButton:hover .medallion,
+    .medallionButton:active .medallion,
+    .candy:hover,
+    .candy:active {
+        transform: none;
+    }
+}

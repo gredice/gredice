@@ -1,4 +1,10 @@
-export { GameModal, type GameModalProps } from './GameModal';
+export {
+    GameModal,
+    type GameModalHelp,
+    type GameModalHelpLink,
+    type GameModalHelpTip,
+    type GameModalProps,
+} from './GameModal';
 export {
     GameModalHeader,
     type GameModalHeaderProps,

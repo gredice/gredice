@@ -1,3 +1,6 @@
+import { cx } from '@gredice/ui/utils';
+import { gameToneClassName } from '../../shared-ui/game-pieces/GamePieces';
+import styles from './ControlsTooltip.module.css';
 import type { PanKey } from './types';
 
 export type ArrowKeyProps = { keyName: PanKey; activeKey: PanKey };
@@ -9,16 +12,15 @@ const pointsByKey: Record<PanKey, string> = {
     ArrowRight: '7,4 2,1 2,7',
 };
 
+/** An arrow keycap; the active one turns grass and sinks into its rim. */
 export function ArrowKey({ keyName, activeKey }: ArrowKeyProps) {
     const isActive = keyName === activeKey;
 
     return (
         <div
-            className={`flex size-4 items-center justify-center rounded border transition-colors duration-100 ${
-                isActive
-                    ? 'border-muted-foreground/50 bg-muted-foreground/15 text-muted-foreground'
-                    : 'border-muted-foreground/20 text-muted-foreground/45'
-            }`}
+            className={cx(gameToneClassName, styles.key, 'size-[18px]')}
+            data-pressed={isActive ? 'true' : undefined}
+            data-tone={isActive ? 'grass' : 'cream'}
         >
             <svg
                 viewBox="0 0 8 8"

@@ -3,20 +3,29 @@ import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import type { ReactNode } from 'react';
+import { GameMedallion, type GameTone } from '../game-pieces/GamePieces';
 
 export type GameModalHeaderProps = {
     title: ReactNode;
     description?: ReactNode;
     icon?: ReactNode;
+    /** Tone of the medallion the icon stands on. */
+    iconTone?: GameTone;
     action?: ReactNode;
     className?: string;
 };
 
+/**
+ * The header of a game modal: the icon on a large candy medallion, then
+ * the title in extra bold. It leaves room on the right for the close
+ * medallion.
+ */
 export function GameModalHeader({
     action,
     className,
     description,
     icon,
+    iconTone = 'cream',
     title,
 }: GameModalHeaderProps) {
     return (
@@ -26,19 +35,16 @@ export function GameModalHeader({
             alignItems="center"
         >
             {icon ? (
-                <div
-                    aria-hidden="true"
-                    className="flex size-12 shrink-0 items-center justify-center rounded-full bg-tertiary/40 text-foreground"
-                >
+                <GameMedallion size="lg" tone={iconTone}>
                     {icon}
-                </div>
+                </GameMedallion>
             ) : null}
             <Stack spacing={0.5} className="min-w-0 flex-1">
                 <Typography
                     level="h3"
                     component="h2"
                     noWrap
-                    className="text-2xl"
+                    className="text-2xl font-extrabold"
                 >
                     {title}
                 </Typography>

@@ -1,11 +1,16 @@
-import { Button } from '@gredice/ui/Button';
-import { IconButton } from '@gredice/ui/IconButton';
-import { Leaf } from '@gredice/ui/icons';
+import { GameLeafIcon } from '@gredice/ui/GameIcons';
 import { Popper } from '@gredice/ui/Popper';
+import { cx } from '@gredice/ui/utils';
 import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import { getLeafRakingTargets } from '../cosmeticLeafRaking/leafRaking';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
+import {
+    GameCandyButton,
+    GameMedallion,
+    gameCardClassName,
+} from '../shared-ui/game-pieces/GamePieces';
 import { useGameState } from '../useGameState';
+import { HudControlButton } from './components/HudControlButton';
 
 export function LeafRakingHud() {
     const { data: garden } = useCurrentGarden();
@@ -43,26 +48,34 @@ export function LeafRakingHud() {
     if (!currentTarget) return null;
     return (
         <Popper
+            className="w-auto border-0 bg-transparent p-0 shadow-none"
             side="top"
             sideOffset={12}
             trigger={
-                <IconButton
-                    variant="plain"
-                    aria-label="Ukrasno jesensko lišće"
-                    title="Ukrasno jesensko lišće"
-                    className="pointer-events-auto size-10"
-                >
-                    <Leaf className="size-5" />
-                </IconButton>
+                <HudControlButton
+                    icon={<GameLeafIcon />}
+                    label="Ukrasno jesensko lišće"
+                />
             }
         >
             <section
                 aria-label="Ukrasno jesensko lišće"
-                className="pointer-events-auto w-56 max-w-[calc(100vw-1rem)] space-y-2 rounded-lg border bg-background/95 p-3 text-sm"
+                className={cx(
+                    'pointer-events-auto w-60 max-w-[calc(100vw-1rem)] space-y-3 p-3 text-sm',
+                    gameCardClassName,
+                )}
             >
-                <label htmlFor={labelId} className="block font-medium">
-                    Ukrasno jesensko lišće
-                </label>
+                <div className="flex items-center gap-2">
+                    <GameMedallion size="sm" tone="carrot">
+                        <GameLeafIcon />
+                    </GameMedallion>
+                    <label
+                        htmlFor={labelId}
+                        className="block text-[15px] font-extrabold leading-5"
+                    >
+                        Ukrasno jesensko lišće
+                    </label>
+                </div>
                 <select
                     id={labelId}
                     value={currentTarget.id}
@@ -70,7 +83,7 @@ export function LeafRakingHud() {
                         setTargetId(event.target.value);
                         setError(false);
                     }}
-                    className="w-full rounded border bg-background p-2"
+                    className="w-full rounded-xl border-2 border-tertiary bg-background px-2 py-2 font-bold disabled:opacity-60"
                     disabled={Boolean(snapshot.action)}
                 >
                     {targets.map((target, index) => (
@@ -82,16 +95,18 @@ export function LeafRakingHud() {
                         </option>
                     ))}
                 </select>
-                <label className="flex items-center gap-2">
+                <label className="flex items-center gap-2 font-bold">
                     <input
                         type="checkbox"
                         checked={sound}
                         onChange={(event) => setSound(event.target.checked)}
+                        className="size-4 accent-[#4c9a1d]"
                     />
                     Šuškanje
                 </label>
-                <Button
-                    className="w-full"
+                <GameCandyButton
+                    fullWidth
+                    tone="grass"
                     disabled={
                         !snapshot.available ||
                         dragging ||
@@ -102,8 +117,11 @@ export function LeafRakingHud() {
                     }
                 >
                     Razgrni lišće
-                </Button>
-                <p role="status" className="min-h-10 text-muted-foreground">
+                </GameCandyButton>
+                <p
+                    role="status"
+                    className="min-h-10 text-xs font-semibold text-muted-foreground"
+                >
                     {error
                         ? 'Predmet se još učitava. Pokušaj ponovno.'
                         : snapshot.action

@@ -1,0 +1,99 @@
+/*
+ * The closed weather card of the top-right HUD, shared by the sandbox
+ * environment HUD: one cream game card holding a single button, a weather
+ * medallion with the condition and temperature, that opens the weather
+ * panel. On phones it shrinks to a pill-shaped temperature chip; from `md`
+ * it is the full card.
+ */
+
+/*
+ * The card shape. The doubled class outranks the game card's own radius
+ * whatever order the CSS modules load in.
+ */
+.card.card {
+    border-radius: 9999px;
+}
+
+@media (min-width: 48rem) {
+    .card.card {
+        border-radius: 1.375rem;
+    }
+}
+
+/*
+ * One tappable part of the card; it opens its panel. Display comes from
+ * utilities so a part can hide on phones.
+ */
+.segment {
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 9999px;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+        background-color 120ms ease-out,
+        transform 120ms ease-out;
+}
+
+.segment:hover,
+.segment[data-popup-open] {
+    background-color: color-mix(in srgb, hsl(var(--tertiary)) 28%, transparent);
+}
+
+.segment:active {
+    transform: translateY(1px);
+}
+
+.segment:focus-visible {
+    outline: 3px solid hsl(var(--primary));
+    outline-offset: 2px;
+}
+
+@media (min-width: 48rem) {
+    .segment {
+        gap: 0.75rem;
+        border-radius: 1rem;
+    }
+}
+
+/* The weather medallion: smaller on phones. */
+.medallion {
+    width: 2.25rem;
+    height: 2.25rem;
+}
+
+@media (min-width: 48rem) {
+    .medallion {
+        width: 2.875rem;
+        height: 2.875rem;
+    }
+}
+
+/* Weather warnings: a small amber token on the medallion. */
+.alertBadge {
+    position: absolute;
+    top: -0.25rem;
+    right: -0.375rem;
+    display: grid;
+    width: 1.25rem;
+    height: 1.25rem;
+    place-items: center;
+    border: 2px solid #ffffff;
+    border-radius: 9999px;
+    background-color: #ffb300;
+    color: #4a3300;
+    box-shadow: 0 2px 0 #c98500;
+    pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .segment {
+        transition: none;
+    }
+
+    .segment:active {
+        transform: none;
+    }
+}

@@ -11,6 +11,8 @@
         ".": "./src/index.ts",
         "./seasonal-debug": "./src/scene/seasonDebugDates.ts",
         "./analytics": "./src/analytics/GameAnalyticsContext.tsx",
+        "./game-modal": "./src/shared-ui/game-modal/index.ts",
+        "./game-pieces": "./src/shared-ui/game-pieces/GamePieces.tsx",
         "./garden-2d": "./src/GardenOverview2DDynamic.tsx",
         "./garden-scene-transition": "./src/GardenSceneTransition.tsx",
         "./outlet-garden": "./src/viewers/OutletGardenViewer.tsx",
@@ -18,6 +20,7 @@
         "./outlet-garden-commerce": "./src/viewers/OutletGardenCommerce.tsx",
         "./outlet-garden-list": "./src/viewers/OutletGardenBrowserViewer.tsx",
         "./theme": "./src/hooks/useThemeManager.ts",
+        "./theme-clock": "./src/utils/gardenClockTheme.ts",
         "./autumn-arrangements": "./src/arrangements/autumnArrangements.ts",
         "./kestenijada": "./src/kestenijada/KestenijadaViewer.tsx",
         "./pumpkin-trail": "./src/pumpkinTrail/PumpkinTrailViewer.tsx"

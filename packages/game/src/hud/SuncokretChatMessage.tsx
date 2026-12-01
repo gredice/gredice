@@ -13,6 +13,7 @@ import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import type { ReactNode } from 'react';
 import { photoAnalysisAttachment } from './raisedBed/photoAnalysisChat';
+import styles from './SuncokretChat.module.css';
 import { SuncokretMessageText } from './SuncokretMessageText';
 import { SuncokretToolPart } from './SuncokretToolPart';
 import {
@@ -113,6 +114,7 @@ export function SuncokretChatMessage({
     return (
         <ChatMessageLayout
             align={isUser ? 'end' : 'start'}
+            className={isUser ? undefined : styles.assistantMessage}
             avatar={
                 isUser ? undefined : (
                     <Image
@@ -120,7 +122,7 @@ export function SuncokretChatMessage({
                         alt=""
                         width={32}
                         height={32}
-                        className="size-full bg-amber-50 p-1 dark:bg-amber-950"
+                        className="size-full p-0.5"
                     />
                 )
             }
@@ -128,8 +130,13 @@ export function SuncokretChatMessage({
         >
             <ChatBubble
                 align={isUser ? 'end' : 'start'}
-                className={cx('flex flex-col gap-2', !isUser && 'w-full')}
-                variant={isUser ? 'sunflower' : 'ghost'}
+                className={cx(
+                    'flex flex-col gap-2',
+                    isUser
+                        ? styles.userBubble
+                        : cx('w-full max-w-full', styles.assistantBubble),
+                )}
+                variant={isUser ? 'sunflower' : 'outline'}
             >
                 {analysis && (
                     <ImageGallery
@@ -201,12 +208,8 @@ export function SuncokretChatMessage({
                 })}
                 {showToolActivity && (
                     <ChatMarker
-                        className={cx(
-                            'w-fit rounded-full bg-muted/60 px-2.5 py-1',
-                            hasToolError
-                                ? 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100'
-                                : 'text-muted-foreground',
-                        )}
+                        className={styles.statusPill}
+                        data-tone={hasToolError ? 'sunflower' : undefined}
                         icon={
                             hasToolError ? (
                                 <Warning />

@@ -1,15 +1,20 @@
-import { Card, CardContent } from '@gredice/ui/Card';
-import { Checkbox } from '@gredice/ui/Checkbox';
-import { SelectItems } from '@gredice/ui/SelectItems';
-import { Slider } from '@gredice/ui/Slider';
-import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
+import { useId } from 'react';
 import {
     type GameCloudShadowMode,
     type GameQualityCustomProfile,
     type GameQualitySetting,
     isGameQualitySetting,
 } from '../../scene/gameQuality';
+import { GameSelect } from '../../shared-ui/game-pieces/GameSelect';
+import { GameSettingsCard } from '../../shared-ui/game-pieces/GameSettingsCard';
+import { GameSettingsRow } from '../../shared-ui/game-pieces/GameSettingsRow';
+import { GameSliderField } from '../../shared-ui/game-pieces/GameSliderField';
+import { GameToggle } from '../../shared-ui/game-pieces/GameToggle';
+import {
+    gameSettingsHintClassName,
+    gameSettingsLabelClassName,
+    gameSettingsRuleClassName,
+} from '../../shared-ui/game-pieces/gameSettingsClassNames';
 import { useGameState } from '../../useGameState';
 
 type ShadowMapSizeOption = '1024' | '2048' | '4096';
@@ -72,6 +77,7 @@ function parseShadowMapSizeOption(value: ShadowMapSizeOption) {
 }
 
 export function QualitySettingsCard() {
+    const shadowsLabelId = useId();
     const gameQualitySetting = useGameState(
         (state) => state.gameQualitySetting,
     );
@@ -101,248 +107,152 @@ export function QualitySettingsCard() {
     };
 
     return (
-        <Card>
-            <CardContent noHeader>
-                <Stack spacing={4}>
-                    <SelectItems
-                        label="Kvaliteta prikaza"
-                        value={gameQualitySetting}
-                        onValueChange={handleQualityChange}
-                        items={qualityOptions}
-                    />
-                    <Typography level="body3" secondary>
-                        {qualityDescriptions[gameQualitySetting]}
-                    </Typography>
-                    {gameQualitySetting === 'custom' && (
-                        <Stack className="border-t pt-4" spacing={4}>
-                            <Typography level="body2" component="div" semiBold>
-                                Napredne postavke
-                            </Typography>
-                            <Stack spacing={4}>
-                                <div className="space-y-2">
-                                    <div className="flex items-center justify-between gap-3">
-                                        <Typography
-                                            level="body3"
-                                            component="span"
-                                        >
-                                            Oštrina prikaza
-                                        </Typography>
-                                        <Typography
-                                            className="shrink-0 tabular-nums"
-                                            level="body3"
-                                            component="span"
-                                            mono
-                                            secondary
-                                        >
-                                            {formatDpr(
-                                                customQualityProfile.dpr,
-                                            )}
-                                        </Typography>
-                                    </div>
-                                    <Slider
-                                        aria-label="Oštrina prikaza"
-                                        value={[customQualityProfile.dpr]}
-                                        min={1}
-                                        max={3}
-                                        step={0.25}
-                                        onValueChange={(value) =>
-                                            updateCustomProfile({
-                                                dpr:
-                                                    value[0] ??
-                                                    customQualityProfile.dpr,
-                                            })
-                                        }
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <div className="flex items-center justify-between gap-3">
-                                        <Typography
-                                            level="body3"
-                                            component="span"
-                                        >
-                                            Dekoracije tla
-                                        </Typography>
-                                        <Typography
-                                            className="shrink-0 tabular-nums"
-                                            level="body3"
-                                            component="span"
-                                            mono
-                                            secondary
-                                        >
-                                            {formatPercent(
-                                                customQualityProfile.groundDecorationDensity,
-                                            )}
-                                        </Typography>
-                                    </div>
-                                    <Slider
-                                        aria-label="Dekoracije tla"
-                                        value={[
-                                            customQualityProfile.groundDecorationDensity,
-                                        ]}
-                                        min={0}
-                                        max={1}
-                                        step={0.05}
-                                        onValueChange={(value) =>
-                                            updateCustomProfile({
-                                                groundDecorationDensity:
-                                                    value[0] ??
-                                                    customQualityProfile.groundDecorationDensity,
-                                            })
-                                        }
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <div className="flex items-center justify-between gap-3">
-                                        <Typography
-                                            level="body3"
-                                            component="span"
-                                        >
-                                            Kišne čestice
-                                        </Typography>
-                                        <Typography
-                                            className="shrink-0 tabular-nums"
-                                            level="body3"
-                                            component="span"
-                                            mono
-                                            secondary
-                                        >
-                                            {formatPercent(
-                                                customQualityProfile.rainParticleMultiplier,
-                                            )}
-                                        </Typography>
-                                    </div>
-                                    <Slider
-                                        aria-label="Kišne čestice"
-                                        value={[
-                                            customQualityProfile.rainParticleMultiplier,
-                                        ]}
-                                        min={0}
-                                        max={1}
-                                        step={0.05}
-                                        onValueChange={(value) =>
-                                            updateCustomProfile({
-                                                rainParticleMultiplier:
-                                                    value[0] ??
-                                                    customQualityProfile.rainParticleMultiplier,
-                                            })
-                                        }
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <div className="flex items-center justify-between gap-3">
-                                        <Typography
-                                            level="body3"
-                                            component="span"
-                                        >
-                                            Snježne čestice
-                                        </Typography>
-                                        <Typography
-                                            className="shrink-0 tabular-nums"
-                                            level="body3"
-                                            component="span"
-                                            mono
-                                            secondary
-                                        >
-                                            {formatPercent(
-                                                customQualityProfile.snowParticleMultiplier,
-                                            )}
-                                        </Typography>
-                                    </div>
-                                    <Slider
-                                        aria-label="Snježne čestice"
-                                        value={[
-                                            customQualityProfile.snowParticleMultiplier,
-                                        ]}
-                                        min={0}
-                                        max={1}
-                                        step={0.05}
-                                        onValueChange={(value) =>
-                                            updateCustomProfile({
-                                                snowParticleMultiplier:
-                                                    value[0] ??
-                                                    customQualityProfile.snowParticleMultiplier,
-                                            })
-                                        }
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <div className="flex items-center justify-between gap-3">
-                                        <Typography
-                                            level="body3"
-                                            component="span"
-                                        >
-                                            Snježni prekrivač
-                                        </Typography>
-                                        <Typography
-                                            className="shrink-0 tabular-nums"
-                                            level="body3"
-                                            component="span"
-                                            mono
-                                            secondary
-                                        >
-                                            {formatPercent(
-                                                customQualityProfile.snowOverlayMinCoverage,
-                                            )}
-                                        </Typography>
-                                    </div>
-                                    <Slider
-                                        aria-label="Snježni prekrivač"
-                                        value={[
-                                            customQualityProfile.snowOverlayMinCoverage,
-                                        ]}
-                                        min={0}
-                                        max={1}
-                                        step={0.01}
-                                        onValueChange={(value) =>
-                                            updateCustomProfile({
-                                                snowOverlayMinCoverage:
-                                                    value[0] ??
-                                                    customQualityProfile.snowOverlayMinCoverage,
-                                            })
-                                        }
-                                    />
-                                </div>
-                            </Stack>
-                            <Stack spacing={3}>
-                                <Checkbox
-                                    label="Sjene"
-                                    checked={customQualityProfile.shadows}
-                                    onCheckedChange={(checked: boolean) =>
-                                        updateCustomProfile({
-                                            shadows: checked,
-                                        })
-                                    }
-                                />
-                                <SelectItems
-                                    label="Rezolucija sjena"
-                                    value={shadowMapSizeOption(
-                                        customQualityProfile.shadowMapSize,
-                                    )}
-                                    disabled={!customQualityProfile.shadows}
-                                    onValueChange={(value) =>
-                                        updateCustomProfile({
-                                            shadowMapSize:
-                                                parseShadowMapSizeOption(value),
-                                        })
-                                    }
-                                    items={shadowMapSizeOptions}
-                                />
-                                <SelectItems
-                                    label="Sjene oblaka"
-                                    value={customQualityProfile.cloudShadowMode}
-                                    disabled={!customQualityProfile.shadows}
-                                    onValueChange={(value) =>
-                                        updateCustomProfile({
-                                            cloudShadowMode: value,
-                                        })
-                                    }
-                                    items={cloudShadowModeOptions}
-                                />
-                            </Stack>
-                        </Stack>
-                    )}
-                </Stack>
-            </CardContent>
-        </Card>
+        <GameSettingsCard>
+            <GameSelect
+                label="Kvaliteta prikaza"
+                value={gameQualitySetting}
+                onValueChange={handleQualityChange}
+                items={qualityOptions}
+            />
+            <span className={gameSettingsHintClassName}>
+                {qualityDescriptions[gameQualitySetting]}
+            </span>
+            {gameQualitySetting === 'custom' && (
+                <>
+                    <div className={gameSettingsRuleClassName} />
+                    <div className={gameSettingsLabelClassName}>
+                        Napredne postavke
+                    </div>
+                    <div className="flex flex-col gap-2">
+                        <GameSliderField
+                            label="Oštrina prikaza"
+                            valueLabel={formatDpr(customQualityProfile.dpr)}
+                            value={[customQualityProfile.dpr]}
+                            min={1}
+                            max={3}
+                            step={0.25}
+                            onValueChange={(value) =>
+                                updateCustomProfile({
+                                    dpr: value[0] ?? customQualityProfile.dpr,
+                                })
+                            }
+                        />
+                        <GameSliderField
+                            label="Dekoracije tla"
+                            valueLabel={formatPercent(
+                                customQualityProfile.groundDecorationDensity,
+                            )}
+                            value={[
+                                customQualityProfile.groundDecorationDensity,
+                            ]}
+                            min={0}
+                            max={1}
+                            step={0.05}
+                            onValueChange={(value) =>
+                                updateCustomProfile({
+                                    groundDecorationDensity:
+                                        value[0] ??
+                                        customQualityProfile.groundDecorationDensity,
+                                })
+                            }
+                        />
+                        <GameSliderField
+                            label="Kišne čestice"
+                            valueLabel={formatPercent(
+                                customQualityProfile.rainParticleMultiplier,
+                            )}
+                            value={[
+                                customQualityProfile.rainParticleMultiplier,
+                            ]}
+                            min={0}
+                            max={1}
+                            step={0.05}
+                            onValueChange={(value) =>
+                                updateCustomProfile({
+                                    rainParticleMultiplier:
+                                        value[0] ??
+                                        customQualityProfile.rainParticleMultiplier,
+                                })
+                            }
+                        />
+                        <GameSliderField
+                            label="Snježne čestice"
+                            valueLabel={formatPercent(
+                                customQualityProfile.snowParticleMultiplier,
+                            )}
+                            value={[
+                                customQualityProfile.snowParticleMultiplier,
+                            ]}
+                            min={0}
+                            max={1}
+                            step={0.05}
+                            onValueChange={(value) =>
+                                updateCustomProfile({
+                                    snowParticleMultiplier:
+                                        value[0] ??
+                                        customQualityProfile.snowParticleMultiplier,
+                                })
+                            }
+                        />
+                        <GameSliderField
+                            label="Snježni prekrivač"
+                            valueLabel={formatPercent(
+                                customQualityProfile.snowOverlayMinCoverage,
+                            )}
+                            value={[
+                                customQualityProfile.snowOverlayMinCoverage,
+                            ]}
+                            min={0}
+                            max={1}
+                            step={0.01}
+                            onValueChange={(value) =>
+                                updateCustomProfile({
+                                    snowOverlayMinCoverage:
+                                        value[0] ??
+                                        customQualityProfile.snowOverlayMinCoverage,
+                                })
+                            }
+                        />
+                    </div>
+                    <div className={gameSettingsRuleClassName} />
+                    <GameSettingsRow label="Sjene" labelId={shadowsLabelId}>
+                        <GameToggle
+                            aria-labelledby={shadowsLabelId}
+                            checked={customQualityProfile.shadows}
+                            onCheckedChange={(shadows) =>
+                                updateCustomProfile({ shadows })
+                            }
+                        />
+                    </GameSettingsRow>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        <GameSelect
+                            label="Rezolucija sjena"
+                            value={shadowMapSizeOption(
+                                customQualityProfile.shadowMapSize,
+                            )}
+                            disabled={!customQualityProfile.shadows}
+                            onValueChange={(value) =>
+                                updateCustomProfile({
+                                    shadowMapSize:
+                                        parseShadowMapSizeOption(value),
+                                })
+                            }
+                            items={shadowMapSizeOptions}
+                        />
+                        <GameSelect
+                            label="Sjene oblaka"
+                            value={customQualityProfile.cloudShadowMode}
+                            disabled={!customQualityProfile.shadows}
+                            onValueChange={(value) =>
+                                updateCustomProfile({
+                                    cloudShadowMode: value,
+                                })
+                            }
+                            items={cloudShadowModeOptions}
+                        />
+                    </div>
+                </>
+            )}
+        </GameSettingsCard>
     );
 }

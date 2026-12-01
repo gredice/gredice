@@ -29,9 +29,7 @@ import { woodlandArrangementNames } from '@gredice/js/woodlandArrangements';
 import { woodlandMushrooms } from '@gredice/js/woodlandMushrooms';
 import { BlockImage, getBlockImageUrl } from '@gredice/ui/BlockImage';
 import { Button } from '@gredice/ui/Button';
-import { Divider } from '@gredice/ui/Divider';
-import { IconButton } from '@gredice/ui/IconButton';
-import { Delete, Info, Left, Navigate, Up } from '@gredice/ui/icons';
+import { Close, Down, Info, Left, Navigate, Up } from '@gredice/ui/icons';
 import { Link } from '@gredice/ui/Link';
 import { Popper } from '@gredice/ui/Popper';
 import { Row } from '@gredice/ui/Row';
@@ -44,12 +42,20 @@ import {
     type DragEvent as ReactDragEvent,
     type MouseEvent as ReactMouseEvent,
     type PointerEvent as ReactPointerEvent,
+    type RefObject,
     useCallback,
     useEffect,
     useMemo,
     useRef,
     useState,
+    useSyncExternalStore,
 } from 'react';
+import {
+    BlockOptionsMedallion,
+    blockOptionsDropBadgeClassName,
+    blockOptionsDropZoneClassName,
+} from '../blockOptions/BlockOptionsArt';
+import { getBlockOptionsArtTone } from '../blockOptions/blockOptionsArtwork';
 import { isUserPlaceableEntityName } from '../entities/ladybugs/environmentAnimalPolicy';
 import { arrowSignNames } from '../entities/signageConfig';
 import { useBlockData } from '../hooks/useBlockData';
@@ -62,15 +68,24 @@ import {
     itemsHudDropTargetAttribute,
 } from '../itemsHudDropTarget';
 import { KnownPages } from '../knownPages';
-import { useGameState } from '../useGameState';
+import {
+    GameMedallion,
+    GameMedallionButton,
+    gameCardClassName,
+    gameChipClassName,
+    gameChipTabClassName,
+    gameSocketClassName,
+} from '../shared-ui/game-pieces/GamePieces';
+import { useGameState, useGameStateStore } from '../useGameState';
 import { AutumnArrangementPreview } from './AutumnArrangementPreview';
 import { getAutumnItemCollections } from './autumnItemCollections';
-import { HudCard } from './components/HudCard';
+import { createHudDragSession } from './hudDragSession';
 import {
     type HudImagePreload,
     preloadHudImages,
     scheduleHudImagePreload,
 } from './hudImagePreload';
+import styles from './ItemsHud.module.css';
 import {
     getHudEntityPlacementAvailability,
     type HudEntityPlacementAvailability,
@@ -86,13 +101,17 @@ type HudItemPicker = {
     autumnCollectionId?: string;
     type: 'picker';
     label: string;
+    /** A shorter name under the tray socket, when `label` is too long for it. */
+    shortLabel?: string;
     imageSrc: string;
     items: HudItem[];
 };
 
 type HudItem = HudItemEntity | HudItemPicker | { type: 'separator' };
 
-const pickerThumbnailSize = 40;
+// Rendered images use the same intrinsic sizes as their preloads, so the
+// preloaded `srcset` candidates are the ones the browser picks.
+const pickerThumbnailSize = 56;
 const entityThumbnailSize = 64;
 
 function getHudImagePreloads(hudItems: HudItem[]) {
@@ -347,6 +366,7 @@ const items: HudItem[] = [
     {
         type: 'picker',
         label: 'Gredica 1 × 2',
+        shortLabel: 'Gredica',
         imageSrc: getBlockImageUrl('Raised_Bed'),
         items: [
             {
@@ -516,6 +536,7 @@ const sandboxPickerImageSrcByLabel = new Map([
 ]);
 const mouseHudDragStartDistance = 6;
 const touchHudDragStartDistance = 12;
+const hudDragClickSuppressionDuration = 300;
 
 function hudDragStartDistance(pointerType: string) {
     return pointerType === 'touch'
@@ -538,7 +559,11 @@ function useHudEntityPlacementState(
     const block = blockData?.find((block) => block.information.name === name);
     // Scene-only fallbacks keep authored public/outlet scenes renderable before
     // their catalog row is deployed, but they must never become a shop item.
-    if (!block || isInternalSceneBlockData(block)) {
+    if (
+        !block ||
+        isInternalSceneBlockData(block) ||
+        !isUserPlaceableEntityName(name)
+    ) {
         return null;
     }
 
@@ -554,13 +579,28 @@ function useHudEntityPlacementState(
     };
 }
 
+type HudDragOptions = {
+    onHudDragEnd?: (sessionId: symbol) => void;
+    onHudDragStart?: (sessionId: symbol) => void;
+    pickerCloseSignal?: AbortSignal;
+};
+
 type HudDragSession = {
     activated: boolean;
     element: HTMLElement;
+    listeners: AbortController;
+    onHudDragEnd: HudDragOptions['onHudDragEnd'];
+    placement: ReturnType<typeof createHudDragSession>;
     pointerId: number;
     pointerType: string;
     startClientX: number;
     startClientY: number;
+};
+
+type HudDragClickSuppression = {
+    button: number;
+    expiresAt: number;
+    pointerId: number;
 };
 
 function releasePointerCapture(element: HTMLElement, pointerId: number) {
@@ -578,40 +618,52 @@ function useHudEntityDragPlacement({
     enabled,
     onHudDragEnd,
     onHudDragStart,
+    pickerCloseSignal,
     variant,
-}: {
+}: HudDragOptions & {
     blockName: string;
     enabled: boolean;
-    onHudDragEnd?: () => void;
-    onHudDragStart?: () => void;
     variant?: number;
 }) {
     const sessionRef = useRef<HudDragSession | null>(null);
-    const listenerCleanupRef = useRef<(() => void) | null>(null);
-    const suppressNextClick = useRef(false);
-    const beginHudPlacementDrag = useGameState(
-        (state) => state.beginHudPlacementDrag,
-    );
-    const updateHudPlacementDragPointer = useGameState(
-        (state) => state.updateHudPlacementDragPointer,
-    );
-    const requestHudPlacementDrop = useGameState(
-        (state) => state.requestHudPlacementDrop,
-    );
-    const clearHudPlacementDrag = useGameState(
-        (state) => state.clearHudPlacementDrag,
-    );
+    const suppressedClickRef = useRef<HudDragClickSuppression | null>(null);
+    const store = useGameStateStore();
 
     const cleanupSession = useCallback(() => {
         const session = sessionRef.current;
+        sessionRef.current = null;
         if (session) {
+            session.listeners.abort();
             releasePointerCapture(session.element, session.pointerId);
         }
-
-        listenerCleanupRef.current?.();
-        listenerCleanupRef.current = null;
-        sessionRef.current = null;
+        return session;
     }, []);
+
+    const cancelSession = useCallback(() => {
+        const session = cleanupSession();
+        if (!session?.activated) {
+            return;
+        }
+
+        session.placement.cancel();
+        session.onHudDragEnd?.(session.placement.id);
+    }, [cleanupSession]);
+
+    const attachSocket = useCallback(
+        (element: HTMLButtonElement | null) => {
+            if (!element) {
+                return;
+            }
+
+            return () => {
+                if (sessionRef.current?.element === element) {
+                    cancelSession();
+                }
+                suppressedClickRef.current = null;
+            };
+        },
+        [cancelSession],
+    );
 
     const handlePointerMove = useCallback(
         (event: PointerEvent) => {
@@ -636,27 +688,20 @@ function useHudEntityDragPlacement({
                 }
 
                 session.activated = true;
-                suppressNextClick.current = true;
-                onHudDragStart?.();
-                beginHudPlacementDrag({
+                session.placement.begin({
                     blockName,
                     pointerType: session.pointerType,
                     variant,
                     ...pointer,
                 });
-            } else {
-                updateHudPlacementDragPointer(pointer);
+                onHudDragStart?.(session.placement.id);
+            } else if (!session.placement.update(pointer)) {
+                return;
             }
 
             event.preventDefault();
         },
-        [
-            beginHudPlacementDrag,
-            blockName,
-            onHudDragStart,
-            updateHudPlacementDragPointer,
-            variant,
-        ],
+        [blockName, onHudDragStart, variant],
     );
 
     const handlePointerUp = useCallback(
@@ -666,70 +711,42 @@ function useHudEntityDragPlacement({
                 return;
             }
 
-            if (session.activated) {
-                event.preventDefault();
-                requestHudPlacementDrop({
-                    clientX: event.clientX,
-                    clientY: event.clientY,
-                    pointerId: event.pointerId,
-                });
-                onHudDragEnd?.();
+            cleanupSession();
+            if (!session.activated) {
+                return;
             }
 
-            cleanupSession();
+            const didRequestDrop = session.placement.drop({
+                clientX: event.clientX,
+                clientY: event.clientY,
+                pointerId: event.pointerId,
+            });
+            if (didRequestDrop) {
+                suppressedClickRef.current = {
+                    button: event.button,
+                    expiresAt:
+                        performance.now() + hudDragClickSuppressionDuration,
+                    pointerId: event.pointerId,
+                };
+                event.preventDefault();
+            }
+            session.onHudDragEnd?.(session.placement.id);
         },
-        [cleanupSession, onHudDragEnd, requestHudPlacementDrop],
+        [cleanupSession],
     );
 
     const handlePointerCancel = useCallback(
         (event: PointerEvent) => {
-            const session = sessionRef.current;
-            if (!session || event.pointerId !== session.pointerId) {
-                return;
+            if (sessionRef.current?.pointerId === event.pointerId) {
+                cancelSession();
             }
-
-            if (session.activated) {
-                clearHudPlacementDrag();
-                onHudDragEnd?.();
-            }
-
-            cleanupSession();
         },
-        [cleanupSession, clearHudPlacementDrag, onHudDragEnd],
+        [cancelSession],
     );
 
-    const addSessionListeners = useCallback(() => {
-        listenerCleanupRef.current?.();
-
-        const handleWindowPointerMove = (event: PointerEvent) =>
-            handlePointerMove(event);
-        const handleWindowPointerUp = (event: PointerEvent) =>
-            handlePointerUp(event);
-        const handleWindowPointerCancel = (event: PointerEvent) =>
-            handlePointerCancel(event);
-
-        window.addEventListener('pointermove', handleWindowPointerMove, {
-            passive: false,
-        });
-        window.addEventListener('pointerup', handleWindowPointerUp);
-        window.addEventListener('pointercancel', handleWindowPointerCancel);
-
-        listenerCleanupRef.current = () => {
-            window.removeEventListener('pointermove', handleWindowPointerMove);
-            window.removeEventListener('pointerup', handleWindowPointerUp);
-            window.removeEventListener(
-                'pointercancel',
-                handleWindowPointerCancel,
-            );
-        };
-    }, [handlePointerCancel, handlePointerMove, handlePointerUp]);
-
-    useEffect(() => cleanupSession, [cleanupSession]);
-
     const handlePointerDown = useCallback(
-        (event: ReactPointerEvent<HTMLElement>) => {
+        (event: ReactPointerEvent<HTMLButtonElement>) => {
             if (
-                !enabled ||
                 event.button !== 0 ||
                 event.isPrimary === false ||
                 sessionRef.current
@@ -737,34 +754,109 @@ function useHudEntityDragPlacement({
                 return;
             }
 
+            const suppressedClick = suppressedClickRef.current;
+            if (
+                suppressedClick?.pointerId === event.pointerId &&
+                suppressedClick.button === event.button
+            ) {
+                suppressedClickRef.current = null;
+            }
+            if (!enabled || pickerCloseSignal?.aborted) {
+                return;
+            }
+
+            const element = event.currentTarget;
             try {
-                event.currentTarget.setPointerCapture(event.pointerId);
+                element.setPointerCapture(event.pointerId);
             } catch {
                 // Pointer capture is best-effort for browser-driven drags.
             }
 
-            sessionRef.current = {
+            const listeners = new AbortController();
+            const { signal } = listeners;
+            const session = {
                 activated: false,
-                element: event.currentTarget,
+                element,
+                listeners,
+                onHudDragEnd,
+                placement: createHudDragSession(store),
                 pointerId: event.pointerId,
                 pointerType: event.pointerType,
                 startClientX: event.clientX,
                 startClientY: event.clientY,
             };
-            addSessionListeners();
+            sessionRef.current = session;
+            if (session.pointerType === 'touch') {
+                // A native fling can swallow the first tap after the drop.
+                // Cancel native scrolling once this gesture becomes a drag.
+                element.addEventListener(
+                    'touchmove',
+                    (touchEvent) => {
+                        if (session.activated && touchEvent.cancelable) {
+                            touchEvent.preventDefault();
+                        }
+                    },
+                    { passive: false, signal },
+                );
+            }
+            window.addEventListener('pointermove', handlePointerMove, {
+                passive: false,
+                signal,
+            });
+            window.addEventListener('pointerup', handlePointerUp, { signal });
+            window.addEventListener('pointercancel', handlePointerCancel, {
+                signal,
+            });
+            element.addEventListener(
+                'lostpointercapture',
+                handlePointerCancel,
+                {
+                    signal,
+                },
+            );
+            pickerCloseSignal?.addEventListener('abort', cancelSession, {
+                signal,
+            });
         },
-        [addSessionListeners, enabled],
+        [
+            cancelSession,
+            enabled,
+            handlePointerCancel,
+            handlePointerMove,
+            handlePointerUp,
+            onHudDragEnd,
+            pickerCloseSignal,
+            store,
+        ],
     );
 
-    const handleClick = useCallback((event: ReactMouseEvent<HTMLElement>) => {
-        if (!suppressNextClick.current) {
-            return;
-        }
+    const handleClickCapture = useCallback(
+        (event: ReactMouseEvent<HTMLElement>) => {
+            const suppressedClick = suppressedClickRef.current;
+            if (!suppressedClick) {
+                return;
+            }
+            if (performance.now() >= suppressedClick.expiresAt) {
+                suppressedClickRef.current = null;
+                return;
+            }
+            if (
+                event.detail === 0 ||
+                event.button !== suppressedClick.button ||
+                !('pointerId' in event.nativeEvent) ||
+                event.nativeEvent.pointerId !== suppressedClick.pointerId
+            ) {
+                return;
+            }
 
-        suppressNextClick.current = false;
-        event.preventDefault();
-        event.stopPropagation();
-    }, []);
+            // Pointer capture can deliver a click to the socket after a drop.
+            // Intercept it before the popover trigger handles the click.
+            suppressedClickRef.current = null;
+            event.preventDefault();
+            event.stopPropagation();
+        },
+        [],
+    );
 
     const handleNativeDragStart = useCallback(
         (event: ReactDragEvent<HTMLElement>) => {
@@ -777,9 +869,10 @@ function useHudEntityDragPlacement({
         className: enabled
             ? 'cursor-grab touch-none select-none active:cursor-grabbing'
             : '',
-        onClick: handleClick,
+        onClickCapture: handleClickCapture,
         onDragStart: handleNativeDragStart,
         onPointerDown: handlePointerDown,
+        ref: attachSocket,
     };
 }
 
@@ -887,6 +980,34 @@ function addItemsToNestedPicker({
             items: extraItems,
         },
     ];
+}
+
+function getTerrainItemsWithSandboxExtras(
+    hudItems: HudItem[],
+    extraItems: HudItemEntity[],
+) {
+    const looseItems = new Set(extraItems);
+    const groupedItems = hudItems.map((picker) => {
+        if (picker.type !== 'picker') {
+            return picker;
+        }
+
+        const variants = [...looseItems].filter((extra) =>
+            picker.items.some(
+                (item) =>
+                    item.type === 'entity' &&
+                    extra.name.startsWith(`${item.name}_`),
+            ),
+        );
+        for (const variant of variants) {
+            looseItems.delete(variant);
+        }
+        return variants.length > 0
+            ? { ...picker, items: [...picker.items, ...variants] }
+            : picker;
+    });
+
+    return [...groupedItems, ...looseItems];
 }
 
 function getDecorationItemsWithSandboxExtras({
@@ -1065,7 +1186,10 @@ function getHudItems({
         if (item.label === 'Blokovi') {
             return {
                 ...item,
-                items: [...item.items, ...sandboxExtraItemsByPicker.Blokovi],
+                items: getTerrainItemsWithSandboxExtras(
+                    item.items,
+                    sandboxExtraItemsByPicker.Blokovi,
+                ),
             };
         }
 
@@ -1085,40 +1209,48 @@ function getHudItems({
     });
 }
 
-function PlaceEntityButton({
-    name,
-    onPlaced,
-    onSelectionRequired,
-    simple,
-    variant,
-}: {
+function getHudEntityPriceText(
+    availability: HudEntityPlacementAvailability,
+    isSandbox: boolean,
+) {
+    if (isSandbox) {
+        return '🌻 0';
+    }
+
+    if (availability.hasSunflowerPrice && availability.isAvailableNow) {
+        return `🌻 ${availability.sunflowerPrice}`;
+    }
+
+    return availability.availabilityMessage ? 'Noću' : 'Nedostupno';
+}
+
+type HudEntityPlacementActionOptions = {
     name: string;
     onPlaced?: () => void;
+    /** Called as soon as the purchase is sent, before the server answers. */
+    onPlacementRequested?: () => void;
     onSelectionRequired?: () => void;
-    simple?: boolean;
     variant?: number;
-}) {
+};
+
+/**
+ * Buys and places one item at once, near the camera target: the tap path
+ * of the tray, shared by the price chip and the details card.
+ */
+function useHudEntityPlacementAction({
+    name,
+    onPlaced,
+    onPlacementRequested,
+    onSelectionRequired,
+    variant,
+}: HudEntityPlacementActionOptions) {
     const placeBlock = useBlockPlace();
     const entityPlacement = useHudEntityPlacementState(name);
-    const isSandbox = useIsSandboxGarden();
     const requiresVariantSelection =
         name === horseAppearanceVariants.entityName;
 
-    if (!entityPlacement) return null;
-
-    const {
-        availabilityMessage,
-        hasEnoughSunflowers,
-        hasSunflowerPrice,
-        insufficientSunflowersMessage,
-        isAvailableNow,
-        isPlaceable,
-        sunflowerPrice,
-        canPlace,
-    } = entityPlacement.availability;
-
     function placeEntity() {
-        if (!canPlace) {
+        if (!entityPlacement?.availability.canPlace) {
             return;
         }
 
@@ -1134,69 +1266,128 @@ function PlaceEntityButton({
             },
             { onSuccess: onPlaced },
         );
+        onPlacementRequested?.();
     }
 
-    if (!isPlaceable && simple) return null;
+    return { entityPlacement, placeEntity, requiresVariantSelection };
+}
+
+function PlaceEntityButton({
+    name,
+    onPlaced,
+    onPlacementRequested,
+    variant,
+}: Omit<HudEntityPlacementActionOptions, 'onSelectionRequired'>) {
+    const isSandbox = useIsSandboxGarden();
+    const { entityPlacement, placeEntity, requiresVariantSelection } =
+        useHudEntityPlacementAction({
+            name,
+            onPlaced,
+            onPlacementRequested,
+            variant,
+        });
+
+    if (!entityPlacement) return null;
+
+    const { availability } = entityPlacement;
+    const {
+        availabilityMessage,
+        hasEnoughSunflowers,
+        insufficientSunflowersMessage,
+        isAvailableNow,
+        isPlaceable,
+        sunflowerPrice,
+    } = availability;
 
     return (
         <Stack spacing={1}>
             <Button
-                className={cx(
-                    !simple && 'justify-between',
-                    simple && 'py-0 h-8',
-                )}
+                className="justify-between"
                 onClick={placeEntity}
-                size={simple ? 'sm' : 'md'}
+                size="md"
                 variant="soft"
                 disabled={
                     !isPlaceable ||
                     !isAvailableNow ||
                     !hasEnoughSunflowers ||
-                    (requiresVariantSelection &&
-                        !simple &&
-                        variant === undefined)
+                    (requiresVariantSelection && variant === undefined)
                 }
                 endDecorator={
                     <Row
                         className={cx(
-                            !simple &&
-                                'rounded-full p-1 gap border border-primary/15 bg-primary/15 text-primary w-fit pr-2',
+                            'rounded-full p-1 gap border border-primary/15 bg-primary/15 text-primary w-fit pr-2',
                             !isSandbox && !sunflowerPrice && 'pl-2',
                         )}
                     >
                         <SunflowerText>
-                            {isSandbox
-                                ? '🌻 0'
-                                : hasSunflowerPrice && isAvailableNow
-                                  ? `🌻 ${sunflowerPrice}`
-                                  : availabilityMessage
-                                    ? 'Noću'
-                                    : 'Nedostupno'}
+                            {getHudEntityPriceText(availability, isSandbox)}
                         </SunflowerText>
                     </Row>
                 }
             >
-                {!simple && <span className="self-center">Postavi</span>}
-                {simple && requiresVariantSelection && variant === undefined ? (
-                    <span className="sr-only">Odaberi dlaku</span>
-                ) : null}
+                <span className="self-center">Postavi</span>
             </Button>
-            {requiresVariantSelection && !simple && variant === undefined ? (
+            {requiresVariantSelection && variant === undefined ? (
                 <Typography level="body3" className="text-muted-foreground">
                     Odaberi boju dlake prije postavljanja.
                 </Typography>
             ) : null}
-            {availabilityMessage && !simple && (
+            {availabilityMessage && (
                 <Typography level="body3" className="text-muted-foreground">
                     {availabilityMessage}
                 </Typography>
             )}
-            {insufficientSunflowersMessage && !simple && (
+            {insufficientSunflowersMessage && (
                 <Typography level="body3" className="text-muted-foreground">
                     {insufficientSunflowersMessage}
                 </Typography>
             )}
         </Stack>
+    );
+}
+
+/**
+ * The sunflower price on a socket's corner. Tapping it buys and places the
+ * item straight away, like "Postavi" in the details card.
+ */
+function PlaceEntityPriceChip({
+    name,
+    onPlaced,
+    onPlacementRequested,
+    onSelectionRequired,
+    variant,
+}: HudEntityPlacementActionOptions) {
+    const isSandbox = useIsSandboxGarden();
+    const { entityPlacement, placeEntity, requiresVariantSelection } =
+        useHudEntityPlacementAction({
+            name,
+            onPlaced,
+            onPlacementRequested,
+            onSelectionRequired,
+            variant,
+        });
+
+    if (!entityPlacement?.availability.isPlaceable) return null;
+
+    const { availability } = entityPlacement;
+
+    return (
+        <button
+            type="button"
+            className={cx(gameChipClassName, styles.priceChip, 'inline-flex')}
+            disabled={
+                !availability.isAvailableNow ||
+                !availability.hasEnoughSunflowers
+            }
+            onClick={placeEntity}
+        >
+            <SunflowerText>
+                {getHudEntityPriceText(availability, isSandbox)}
+            </SunflowerText>
+            {requiresVariantSelection && variant === undefined ? (
+                <span className="sr-only">Odaberi dlaku</span>
+            ) : null}
+        </button>
     );
 }
 
@@ -1249,16 +1440,25 @@ function HorseCoatPicker({
     );
 }
 
-type EntityItemProps = HudItemEntity & {
-    onHudDragEnd?: () => void;
-    onHudDragStart?: () => void;
-};
+type EntityItemProps = HudItemEntity &
+    HudDragOptions & {
+        /** Called as soon as the item is bought and placed with a tap. */
+        onPlacementRequested?: () => void;
+    };
+
+/**
+ * An item as a socket with its price chip. It shows no name: the picture
+ * says what it is, the socket's accessible name and tooltip carry the name
+ * and its details card opens on a tap.
+ */
 
 export function EntityItem({
     footprintLabel,
     name,
     onHudDragEnd,
     onHudDragStart,
+    onPlacementRequested,
+    pickerCloseSignal,
 }: EntityItemProps) {
     const [open, setOpen] = useState(false);
     const [horseVariant, setHorseVariant] =
@@ -1272,6 +1472,7 @@ export function EntityItem({
             (!isHorse || horseVariant !== null),
         onHudDragEnd,
         onHudDragStart,
+        pickerCloseSignal,
         variant: horseVariant ?? undefined,
     });
 
@@ -1281,132 +1482,151 @@ export function EntityItem({
     const displayLabel = footprintLabel
         ? `${block.information.label} ${footprintLabel}`
         : block.information.label;
+    const handlePlaced = () => {
+        if (isHorse) {
+            setHorseVariant(null);
+            setOpen(false);
+        }
+    };
 
     return (
-        <Stack spacing={2}>
-            <Popper
-                open={open}
-                sideOffset={12}
-                onOpenChange={(open) => setOpen(open)}
-                data-items-hud-surface="true"
-                className={cx(
-                    'border-tertiary border-b-4 p-2',
-                    isHorse
-                        ? 'w-[calc(100vw-1rem)] max-w-md'
-                        : 'w-fit max-w-xs md:w-80',
-                )}
-                trigger={
-                    <IconButton
-                        aria-label={displayLabel}
-                        size="lg"
-                        className={cx('size-16', dragPlacement.className)}
-                        variant="plain"
-                        data-items-hud-entity={name}
-                        onClick={dragPlacement.onClick}
-                        onDragStart={dragPlacement.onDragStart}
-                        onPointerDown={dragPlacement.onPointerDown}
-                    >
-                        <BlockImage
-                            blockName={name}
-                            alt={displayLabel}
-                            draggable={false}
-                            width={64}
-                            height={64}
-                        />
-                    </IconButton>
-                }
-            >
-                <Stack>
-                    <Row spacing={isHorse ? 2 : 4} alignItems="start">
-                        <BlockImage
-                            blockName={name}
-                            alt={displayLabel}
-                            width={96}
-                            height={96}
+        <div className="flex flex-col items-center">
+            <div className="relative">
+                <Popper
+                    open={open}
+                    sideOffset={12}
+                    onOpenChange={(open) => setOpen(open)}
+                    data-items-hud-surface="true"
+                    className={cx(
+                        gameCardClassName,
+                        'p-3',
+                        isHorse
+                            ? 'w-[calc(100vw-1rem)] max-w-md'
+                            : 'w-fit max-w-xs md:w-80',
+                    )}
+                    trigger={
+                        <button
+                            type="button"
+                            aria-label={displayLabel}
+                            title={displayLabel}
                             className={cx(
-                                'z-10 shrink-0 rounded-lg border',
-                                isHorse ? 'size-16 sm:size-24' : 'size-24',
+                                gameSocketClassName,
+                                styles.itemSocket,
+                                'size-[76px] md:size-[68px]',
+                                dragPlacement.className || 'cursor-pointer',
                             )}
-                        />
-                        <Stack spacing={2} className="w-full min-w-0">
-                            <Typography semiBold>{displayLabel}</Typography>
-                            <Typography level="body2">
-                                {block.information.shortDescription}
-                            </Typography>
-                            {isHorse ? (
-                                <HorseCoatPicker
-                                    selectedVariant={horseVariant}
-                                    onChange={setHorseVariant}
-                                />
-                            ) : null}
-                            <PlaceEntityButton
-                                name={name}
-                                variant={horseVariant ?? undefined}
-                                onPlaced={() => {
-                                    if (isHorse) {
-                                        setHorseVariant(null);
-                                        setOpen(false);
-                                    }
-                                }}
+                            data-items-hud-entity={name}
+                            ref={dragPlacement.ref}
+                            onClickCapture={dragPlacement.onClickCapture}
+                            onDragStart={dragPlacement.onDragStart}
+                            onPointerDown={dragPlacement.onPointerDown}
+                        >
+                            <BlockImage
+                                blockName={name}
+                                alt={displayLabel}
+                                className="size-[58px] md:size-[54px]"
+                                draggable={false}
+                                width={entityThumbnailSize}
+                                height={entityThumbnailSize}
                             />
-                            <Link
-                                href={KnownPages.GrediceBlock(
-                                    block.information.label,
-                                )}
-                                target="_blank"
-                                className="self-center"
-                            >
-                                <Button
-                                    variant="link"
-                                    className="text-primary"
-                                    startDecorator={<Info className="size-4" />}
-                                >
-                                    Više informacija
-                                </Button>
-                            </Link>
-                        </Stack>
-                    </Row>
-                </Stack>
-            </Popper>
-            <PlaceEntityButton
-                name={name}
-                simple
-                variant={horseVariant ?? undefined}
-                onPlaced={() => {
-                    if (isHorse) {
-                        setHorseVariant(null);
-                        setOpen(false);
+                        </button>
                     }
-                }}
-                onSelectionRequired={() => setOpen(true)}
-            />
-        </Stack>
+                >
+                    <Stack>
+                        <Row spacing={isHorse ? 2 : 4} alignItems="start">
+                            <BlockImage
+                                blockName={name}
+                                alt={displayLabel}
+                                width={96}
+                                height={96}
+                                className={cx(
+                                    'z-10 shrink-0 rounded-lg border',
+                                    isHorse ? 'size-16 sm:size-24' : 'size-24',
+                                )}
+                            />
+                            <Stack spacing={2} className="w-full min-w-0">
+                                <Typography semiBold>{displayLabel}</Typography>
+                                <Typography level="body2">
+                                    {block.information.shortDescription}
+                                </Typography>
+                                {isHorse ? (
+                                    <HorseCoatPicker
+                                        selectedVariant={horseVariant}
+                                        onChange={setHorseVariant}
+                                    />
+                                ) : null}
+                                <PlaceEntityButton
+                                    name={name}
+                                    variant={horseVariant ?? undefined}
+                                    onPlaced={handlePlaced}
+                                    onPlacementRequested={onPlacementRequested}
+                                />
+                                <Link
+                                    href={KnownPages.GrediceBlock(
+                                        block.information.label,
+                                    )}
+                                    target="_blank"
+                                    className="self-center"
+                                >
+                                    <Button
+                                        variant="link"
+                                        className="text-primary"
+                                        startDecorator={
+                                            <Info className="size-4" />
+                                        }
+                                    >
+                                        Više informacija
+                                    </Button>
+                                </Link>
+                            </Stack>
+                        </Row>
+                    </Stack>
+                </Popper>
+                <PlaceEntityPriceChip
+                    name={name}
+                    variant={horseVariant ?? undefined}
+                    onPlaced={handlePlaced}
+                    onPlacementRequested={onPlacementRequested}
+                    onSelectionRequired={() => setOpen(true)}
+                />
+            </div>
+        </div>
     );
 }
 
-function SubPickerButton({
+function useHudPickerImagePreload(picker: HudItemPicker) {
+    const imagePreloads = useMemo(
+        () => getHudImagePreloads(picker.items),
+        [picker.items],
+    );
+
+    return useCallback(() => preloadHudImages(imagePreloads), [imagePreloads]);
+}
+
+/**
+ * A group of items as a socket in the grid; it opens the group. Unlike an
+ * item it keeps its name under the socket: a group, like an autumn
+ * collection, cannot be told from one picture and has no details card.
+ */
+function SubPickerSocket({
     picker,
     onOpen,
 }: {
     picker: HudItemPicker;
     onOpen: () => void;
 }) {
-    const imagePreloads = useMemo(
-        () => getHudImagePreloads(picker.items),
-        [picker.items],
-    );
-    const preloadPickerImages = useCallback(
-        () => preloadHudImages(imagePreloads),
-        [imagePreloads],
-    );
+    const preloadPickerImages = useHudPickerImagePreload(picker);
 
     return (
-        <Stack spacing={2} alignItems="center">
-            <IconButton
+        <div className="flex flex-col items-center gap-1">
+            <button
+                type="button"
                 aria-label={picker.label}
-                size="lg"
-                className="size-16"
-                variant="plain"
+                className={cx(
+                    gameSocketClassName,
+                    styles.itemSocket,
+                    'size-[76px] cursor-pointer md:size-[68px]',
+                )}
                 onClick={onOpen}
                 onFocus={preloadPickerImages}
                 onPointerEnter={preloadPickerImages}
@@ -1415,34 +1635,288 @@ function SubPickerButton({
                 <Image
                     src={picker.imageSrc}
                     alt={picker.label}
-                    className="absolute size-10 -mb-4"
+                    className="size-[52px] md:size-12"
                     draggable={false}
-                    width={40}
-                    height={40}
+                    width={pickerThumbnailSize}
+                    height={pickerThumbnailSize}
                 />
-                <Navigate className="absolute top-0.5 right-0.5 text-muted-foreground size-4" />
-            </IconButton>
+                <span
+                    aria-hidden="true"
+                    className={cx(styles.groupBadge, 'grid')}
+                >
+                    <Navigate className="size-3" strokeWidth={3.4} />
+                </span>
+            </button>
             <span
                 aria-hidden="true"
                 data-items-picker-group-label
-                className="flex h-8 max-w-20 items-center justify-center px-1 text-center text-xs font-medium leading-tight text-muted-foreground"
+                className={cx(
+                    styles.itemName,
+                    'line-clamp-2 w-[76px] text-xs leading-[14px] md:w-[72px] md:text-[11px] md:leading-[13px]',
+                )}
             >
                 {picker.label}
             </span>
-        </Stack>
+        </div>
     );
 }
 
-function PickerItem({ label, items, imageSrc }: HudItemPicker) {
+/** A group of items as a filter chip above the grid; pressed while open. */
+function SubPickerChip({
+    picker,
+    pressed,
+    onToggle,
+}: {
+    picker: HudItemPicker;
+    pressed: boolean;
+    onToggle: () => void;
+}) {
+    const preloadPickerImages = useHudPickerImagePreload(picker);
+
+    return (
+        <button
+            type="button"
+            aria-pressed={pressed}
+            className={gameChipTabClassName}
+            data-items-picker-group-label
+            onClick={onToggle}
+            onFocus={preloadPickerImages}
+            onPointerEnter={preloadPickerImages}
+            onTouchStart={preloadPickerImages}
+        >
+            {picker.label}
+        </button>
+    );
+}
+
+const flyoutTailInset = 26;
+
+/**
+ * The flyout's tail. It follows the socket even when the flyout is pushed
+ * aside at a screen edge: the positioner writes the socket's offset into
+ * `--transform-origin` every time it moves the flyout.
+ */
+function ItemsFlyoutTail() {
+    const tailRef = useRef<HTMLSpanElement>(null);
+
+    useEffect(() => {
+        const tail = tailRef.current;
+        const popup = tail?.parentElement;
+        const positioner = popup?.parentElement;
+        if (!tail || !popup || !positioner) {
+            return;
+        }
+
+        const followSocket = () => {
+            const [crossOrigin = ''] = positioner.style
+                .getPropertyValue('--transform-origin')
+                .trim()
+                .split(/\s+/u);
+            const offset = Number.parseFloat(crossOrigin);
+            if (!crossOrigin.endsWith('px') || !Number.isFinite(offset)) {
+                tail.style.removeProperty('left');
+                return;
+            }
+
+            const maxLeft = Math.max(
+                flyoutTailInset,
+                popup.clientWidth - flyoutTailInset,
+            );
+            const left = Math.min(
+                Math.max(offset - popup.clientLeft, flyoutTailInset),
+                maxLeft,
+            );
+            tail.style.left = `${left.toString()}px`;
+        };
+
+        followSocket();
+        const observer = new MutationObserver(followSocket);
+        observer.observe(positioner, { attributeFilter: ['style'] });
+        return () => observer.disconnect();
+    }, []);
+
+    return (
+        <span aria-hidden="true" className={styles.flyoutTail} ref={tailRef} />
+    );
+}
+
+const sheetSwipeDismissDistance = 72;
+
+/**
+ * The bottom sheet's grab handle. Dragging it down moves the sheet with
+ * the finger; letting go far enough down closes it. "Zatvori", Escape and
+ * a tap outside close it too.
+ */
+function ItemsSheetHandle({ onDismiss }: { onDismiss: () => void }) {
+    const swipeRef = useRef<{
+        distance: number;
+        pointerId: number;
+        startClientY: number;
+    } | null>(null);
+
+    const moveSheet = (handle: HTMLElement, distance: number) => {
+        const sheet = handle.parentElement;
+        if (!sheet) {
+            return;
+        }
+
+        if (distance > 0) {
+            sheet.style.translate = `0 ${distance.toString()}px`;
+        } else {
+            sheet.style.removeProperty('translate');
+        }
+    };
+
+    const endSwipe = (
+        event: ReactPointerEvent<HTMLDivElement>,
+        allowDismiss: boolean,
+    ) => {
+        const swipe = swipeRef.current;
+        if (!swipe || swipe.pointerId !== event.pointerId) {
+            return;
+        }
+
+        swipeRef.current = null;
+        releasePointerCapture(event.currentTarget, event.pointerId);
+        if (allowDismiss && swipe.distance >= sheetSwipeDismissDistance) {
+            onDismiss();
+            return;
+        }
+
+        moveSheet(event.currentTarget, 0);
+    };
+
+    return (
+        // Decorative for assistive tech: "Zatvori" and Escape close the sheet.
+        <div
+            aria-hidden="true"
+            className={cx(styles.sheetHandle, 'shrink-0 pb-2.5 pt-2.5')}
+            onPointerDown={(event) => {
+                if (event.button !== 0 || swipeRef.current) {
+                    return;
+                }
+
+                try {
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                } catch {
+                    // Pointer capture is best-effort.
+                }
+
+                swipeRef.current = {
+                    distance: 0,
+                    pointerId: event.pointerId,
+                    startClientY: event.clientY,
+                };
+            }}
+            onPointerMove={(event) => {
+                const swipe = swipeRef.current;
+                if (!swipe || swipe.pointerId !== event.pointerId) {
+                    return;
+                }
+
+                swipe.distance = Math.max(
+                    0,
+                    event.clientY - swipe.startClientY,
+                );
+                moveSheet(event.currentTarget, swipe.distance);
+            }}
+            onPointerUp={(event) => endSwipe(event, true)}
+            onPointerCancel={(event) => endSwipe(event, false)}
+        />
+    );
+}
+
+/**
+ * Where an open category shows its items: a flyout card above its socket on
+ * wider screens, a bottom sheet above the dock on phones.
+ */
+type ItemsHudLayout = 'flyout' | 'sheet';
+
+const itemsFlyoutQuery = '(min-width: 768px)';
+
+function subscribeToItemsHudLayout(onChange: () => void) {
+    const mediaQuery = window.matchMedia(itemsFlyoutQuery);
+    mediaQuery.addEventListener('change', onChange);
+    return () => mediaQuery.removeEventListener('change', onChange);
+}
+
+function itemsHudLayoutSnapshot(): ItemsHudLayout {
+    return window.matchMedia(itemsFlyoutQuery).matches ? 'flyout' : 'sheet';
+}
+
+function serverItemsHudLayoutSnapshot(): ItemsHudLayout {
+    return 'flyout';
+}
+
+function useItemsHudLayout() {
+    return useSyncExternalStore(
+        subscribeToItemsHudLayout,
+        itemsHudLayoutSnapshot,
+        serverItemsHudLayoutSnapshot,
+    );
+}
+
+type ItemsHudAnchor = {
+    getBoundingClientRect(): DOMRect;
+};
+
+type PickerItemProps = HudItemPicker & {
+    layout: ItemsHudLayout;
+    /** The dock, which the bottom sheet sits on. */
+    sheetAnchorRef: RefObject<ItemsHudAnchor>;
+};
+
+const flyoutMaxColumns = 6;
+// The medallion sizes its artwork to 80 %; a line icon reads better smaller.
+const medallionIconStyle = { width: '55%', height: '55%' };
+
+function PickerItem({
+    label,
+    shortLabel,
+    items,
+    imageSrc,
+    layout,
+    sheetAnchorRef,
+}: PickerItemProps) {
     const [open, setOpen] = useState(false);
     const [activeSubPicker, setActiveSubPicker] =
         useState<HudItemPicker | null>(null);
     const [hiddenForHudDrag, setHiddenForHudDrag] = useState(false);
+    const [pickerCloseController, setPickerCloseController] = useState(
+        () => new AbortController(),
+    );
+    const hudDragSessionIdRef = useRef<symbol | null>(null);
     const resetSubPickerAfterCloseRef = useRef(false);
     const hudDragRestoreTimeoutRef = useRef<number | null>(null);
     const subPickerResetTimeoutRef = useRef<number | null>(null);
+    const scrollRef = useRef<HTMLDivElement>(null);
     const currentLabel = activeSubPicker?.label ?? label;
+    const currentImageSrc = activeSubPicker?.imageSrc ?? imageSrc;
     const currentItems = activeSubPicker?.items ?? items;
+    const isSheet = layout === 'sheet';
+    const subPickers = useMemo(
+        () =>
+            items.filter(
+                (item): item is HudItemPicker => item.type === 'picker',
+            ),
+        [items],
+    );
+    // Groups become chips when they share the category with loose items, or
+    // once one of them is open; a category of only groups shows them as
+    // sockets until one is picked.
+    const showChips =
+        subPickers.length > 0 &&
+        (activeSubPicker !== null ||
+            items.some((item) => item.type === 'entity'));
+    const gridItems = currentItems.filter(
+        (item) =>
+            item.type === 'entity' ||
+            (item.type === 'picker' && !(showChips && !activeSubPicker)),
+    );
+    const flyoutColumns = Math.min(
+        flyoutMaxColumns,
+        Math.max(1, gridItems.length),
+    );
     const currentImagePreloads = useMemo(
         () => getHudImagePreloads(items),
         [items],
@@ -1490,30 +1964,42 @@ function PickerItem({ label, items, imageSrc }: HudItemPicker) {
 
     const restorePickerAfterHudDrag = useCallback(() => {
         hudDragRestoreTimeoutRef.current = null;
-        clearSubPickerResetTimeout();
-        resetSubPickerAfterCloseRef.current = false;
         setHiddenForHudDrag(false);
-        setOpen(true);
-    }, [clearSubPickerResetTimeout]);
+    }, []);
 
-    const handleHudDragStart = useCallback(() => {
-        clearHudDragRestoreTimeout();
-        clearSubPickerResetTimeout();
-        resetSubPickerAfterCloseRef.current = false;
-        setHiddenForHudDrag(true);
-    }, [clearHudDragRestoreTimeout, clearSubPickerResetTimeout]);
+    const handleHudDragStart = useCallback(
+        (sessionId: symbol) => {
+            hudDragSessionIdRef.current = sessionId;
+            clearHudDragRestoreTimeout();
+            clearSubPickerResetTimeout();
+            resetSubPickerAfterCloseRef.current = false;
+            setHiddenForHudDrag(true);
+        },
+        [clearHudDragRestoreTimeout, clearSubPickerResetTimeout],
+    );
 
-    const handleHudDragEnd = useCallback(() => {
-        clearHudDragRestoreTimeout();
-        hudDragRestoreTimeoutRef.current = window.setTimeout(
-            restorePickerAfterHudDrag,
-            0,
-        );
-    }, [clearHudDragRestoreTimeout, restorePickerAfterHudDrag]);
+    const handleHudDragEnd = useCallback(
+        (sessionId: symbol) => {
+            if (hudDragSessionIdRef.current !== sessionId) {
+                return;
+            }
+
+            hudDragSessionIdRef.current = null;
+            clearHudDragRestoreTimeout();
+            hudDragRestoreTimeoutRef.current = window.setTimeout(
+                restorePickerAfterHudDrag,
+                0,
+            );
+        },
+        [clearHudDragRestoreTimeout, restorePickerAfterHudDrag],
+    );
 
     const handleOpenChange = useCallback(
         (nextOpen: boolean) => {
             if (nextOpen) {
+                if (pickerCloseController.signal.aborted) {
+                    setPickerCloseController(new AbortController());
+                }
                 clearSubPickerResetTimeout();
                 if (resetSubPickerAfterCloseRef.current) {
                     resetClosedSubPicker();
@@ -1522,16 +2008,37 @@ function PickerItem({ label, items, imageSrc }: HudItemPicker) {
                 return;
             }
 
+            hudDragSessionIdRef.current = null;
+            // The sockets stay mounted throughout the exit animation.
+            pickerCloseController.abort();
+            clearHudDragRestoreTimeout();
             setOpen(false);
             setHiddenForHudDrag(false);
             scheduleClosedSubPickerReset();
         },
         [
+            clearHudDragRestoreTimeout,
             clearSubPickerResetTimeout,
+            pickerCloseController,
             resetClosedSubPicker,
             scheduleClosedSubPickerReset,
         ],
     );
+
+    const closePicker = useCallback(
+        () => handleOpenChange(false),
+        [handleOpenChange],
+    );
+
+    // A newly picked group starts at the top of its list.
+    const showSubPicker = (picker: HudItemPicker | null) => {
+        scrollRef.current?.scrollTo({ top: 0 });
+        setActiveSubPicker(picker);
+    };
+
+    // On a phone the sheet steps aside once an item is bought with a tap,
+    // so the player sees it land in the garden.
+    const handlePlacementRequested = isSheet ? closePicker : undefined;
 
     useEffect(
         () => () => {
@@ -1552,67 +2059,190 @@ function PickerItem({ label, items, imageSrc }: HudItemPicker) {
     return (
         <Popper
             open={open}
+            side="top"
+            align="center"
+            sideOffset={isSheet ? 8 : 30}
+            collisionPadding={8}
+            virtualRef={isSheet ? sheetAnchorRef : undefined}
             className={cx(
-                'w-fit overflow-hidden border-tertiary border-b-4 flex flex-col max-h-(--available-height)',
+                gameCardClassName,
+                'relative flex flex-col',
+                isSheet
+                    ? 'h-[min(35rem,65dvh,var(--available-height))] w-(--anchor-width) max-w-none px-4 pb-3'
+                    : cx(
+                          'max-h-[min(34rem,var(--available-height))] w-fit max-w-[calc(100vw-1rem)] origin-(--transform-origin) p-3',
+                          showChips && 'min-w-[min(31.5rem,calc(100vw-1rem))]',
+                      ),
                 hiddenForHudDrag && 'hidden',
             )}
-            sideOffset={12}
             onOpenChange={handleOpenChange}
             data-active-items-picker={currentLabel}
             data-items-hud-surface="true"
             data-items-picker-content="true"
             data-items-picker-drag-hidden={hiddenForHudDrag ? 'true' : 'false'}
+            data-items-picker-layout={layout}
             trigger={
-                <IconButton
+                <button
+                    type="button"
                     aria-label={label}
-                    size="lg"
-                    className="size-16"
-                    variant="plain"
+                    className={cx(
+                        styles.slot,
+                        'flex w-[60px] shrink-0 flex-col items-center md:w-[84px]',
+                    )}
+                    data-open={open ? 'true' : 'false'}
                     onFocus={preloadCurrentImages}
                     onPointerEnter={preloadCurrentImages}
                     onTouchStart={preloadCurrentImages}
                 >
-                    <Image
-                        src={imageSrc}
-                        alt={label}
-                        className="absolute size-10 -mb-4"
-                        draggable={false}
-                        width={40}
-                        height={40}
-                    />
-                    <Up className="absolute top-0.5 text-muted-foreground" />
-                </IconButton>
+                    <span
+                        className={cx(
+                            styles.slotBody,
+                            'flex flex-col items-center gap-[3px] md:gap-1',
+                        )}
+                    >
+                        <span
+                            className={cx(
+                                gameSocketClassName,
+                                styles.slotSocket,
+                                'h-[52px] w-14 md:h-[62px] md:w-[66px]',
+                            )}
+                            data-active={open ? 'true' : undefined}
+                        >
+                            <span
+                                aria-hidden="true"
+                                className={cx(styles.slotTab, 'hidden md:grid')}
+                            >
+                                {open ? (
+                                    <Down
+                                        className="size-3"
+                                        strokeWidth={3.4}
+                                    />
+                                ) : (
+                                    <Up className="size-3" strokeWidth={3.4} />
+                                )}
+                            </span>
+                            <Image
+                                src={imageSrc}
+                                alt={label}
+                                className="size-10 md:size-[50px]"
+                                draggable={false}
+                                width={pickerThumbnailSize}
+                                height={pickerThumbnailSize}
+                            />
+                        </span>
+                        <span
+                            className={cx(
+                                styles.slotLabel,
+                                'whitespace-nowrap text-[11px] leading-[14px] md:text-xs md:leading-4',
+                            )}
+                        >
+                            {shortLabel ?? label}
+                        </span>
+                    </span>
+                </button>
             }
         >
-            <Row
-                spacing={1}
-                alignItems="center"
-                className="bg-muted p-2 border-b shrink-0"
+            {isSheet ? <ItemsSheetHandle onDismiss={closePicker} /> : null}
+            <div
+                className={cx(
+                    'flex shrink-0 items-center gap-2.5',
+                    isSheet ? 'mb-3' : 'mb-2.5',
+                )}
             >
                 {activeSubPicker && (
-                    <IconButton
-                        aria-label="Natrag"
+                    <GameMedallionButton
+                        icon={
+                            <Left style={medallionIconStyle} strokeWidth={3} />
+                        }
+                        label="Natrag"
                         size="sm"
-                        variant="plain"
-                        onClick={() => setActiveSubPicker(null)}
-                    >
-                        <Left className="size-4" />
-                    </IconButton>
+                        onClick={() => showSubPicker(null)}
+                    />
                 )}
-                <Typography semiBold level="body2">
+                <GameMedallion tone="grass" size="sm">
+                    <Image
+                        src={currentImageSrc}
+                        alt=""
+                        draggable={false}
+                        width={pickerThumbnailSize}
+                        height={pickerThumbnailSize}
+                    />
+                </GameMedallion>
+                <span
+                    className={cx(
+                        'min-w-0 flex-1 truncate font-extrabold',
+                        isSheet
+                            ? 'text-[17px] leading-6'
+                            : 'text-[15px] leading-5',
+                    )}
+                >
                     {currentLabel}
-                </Typography>
-            </Row>
+                </span>
+                {isSheet ? (
+                    <GameMedallionButton
+                        icon={
+                            <Close style={medallionIconStyle} strokeWidth={3} />
+                        }
+                        label="Zatvori"
+                        size="md"
+                        onClick={closePicker}
+                    />
+                ) : null}
+            </div>
+            {showChips ? (
+                <div
+                    className={cx(
+                        'flex shrink-0 gap-1.5',
+                        isSheet
+                            ? cx(
+                                  styles.sheetChips,
+                                  'mb-3.5 overflow-x-auto overscroll-x-contain pb-1',
+                              )
+                            : // Wraps inside the width the grid sets, never widening the flyout.
+                              'mb-3 w-0 min-w-full flex-wrap',
+                    )}
+                >
+                    {subPickers.map((picker) => (
+                        <SubPickerChip
+                            key={`chip:${picker.label}`}
+                            picker={picker}
+                            pressed={activeSubPicker?.label === picker.label}
+                            onToggle={() =>
+                                showSubPicker(
+                                    activeSubPicker?.label === picker.label
+                                        ? null
+                                        : picker,
+                                )
+                            }
+                        />
+                    ))}
+                </div>
+            ) : null}
             <div
+                ref={scrollRef}
                 data-items-picker-scroll
-                className="grid gap-1 p-2 grid-cols-4 md:grid-cols-6 overflow-y-auto overscroll-contain"
+                className={cx(
+                    'grid min-h-0 flex-1 content-start justify-items-center overflow-y-auto overflow-x-hidden overscroll-contain',
+                    isSheet
+                        ? // Rows leave room for the price chips hanging off the sockets.
+                          'grid-cols-4 gap-y-2.5 px-1 pb-2 pt-1.5'
+                        : // A classic scrollbar must not eat into the fixed columns.
+                          'gap-x-2 gap-y-2.5 px-1.5 pb-1.5 pt-1.5 [scrollbar-gutter:stable]',
+                )}
+                style={
+                    isSheet
+                        ? undefined
+                        : {
+                              gridTemplateColumns: `repeat(${flyoutColumns.toString()}, 4.5rem)`,
+                          }
+                }
             >
                 {activeSubPicker?.autumnCollectionId && (
                     <AutumnArrangementPreview
                         collectionId={activeSubPicker.autumnCollectionId}
                     />
                 )}
-                {currentItems.map((item) => {
+                {gridItems.map((item) => {
                     if (item.type === 'entity') {
                         return (
                             <EntityItem
@@ -1620,21 +2250,26 @@ function PickerItem({ label, items, imageSrc }: HudItemPicker) {
                                 {...item}
                                 onHudDragEnd={handleHudDragEnd}
                                 onHudDragStart={handleHudDragStart}
+                                onPlacementRequested={handlePlacementRequested}
+                                pickerCloseSignal={pickerCloseController.signal}
                             />
                         );
-                    } else if (item.type === 'picker') {
+                    }
+
+                    if (item.type === 'picker') {
                         return (
-                            <SubPickerButton
+                            <SubPickerSocket
                                 key={`picker:${item.label}`}
                                 picker={item}
-                                onOpen={() => setActiveSubPicker(item)}
+                                onOpen={() => showSubPicker(item)}
                             />
                         );
-                    } else {
-                        return null;
                     }
+
+                    return null;
                 })}
             </div>
+            {isSheet ? null : <ItemsFlyoutTail />}
         </Popper>
     );
 }
@@ -1642,6 +2277,12 @@ function PickerItem({ label, items, imageSrc }: HudItemPicker) {
 export function ItemsHud() {
     const { data: blockData } = useBlockData();
     const isSandbox = useIsSandboxGarden();
+    const layout = useItemsHudLayout();
+    const trayRef = useRef<HTMLDivElement>(null);
+    const sheetAnchorRef = useRef<ItemsHudAnchor>({
+        getBoundingClientRect: () =>
+            trayRef.current?.getBoundingClientRect() ?? new DOMRect(),
+    });
     const pickupBlock = useGameState((state) => state.pickupBlock);
     const dropTargetActive = useGameState(
         (state) => state.itemsHudDropTargetActive,
@@ -1656,6 +2297,9 @@ export function ItemsHud() {
     );
     const dropTargetVisible = Boolean(pickupBlock);
     const dropTargetLabel = isSandbox ? 'Obriši' : 'Recikliranje';
+    // Sandbox gardens delete with no refund: the red bin, not the crate.
+    const dropTargetArt = isSandbox ? 'delete' : 'recycle';
+    const dropTargetTone = getBlockOptionsArtTone(dropTargetArt);
 
     useEffect(
         () => scheduleHudImagePreload(initialImagePreloads),
@@ -1663,7 +2307,8 @@ export function ItemsHud() {
     );
 
     return (
-        <HudCard
+        <div
+            ref={trayRef}
             data-items-hud
             data-items-hud-surface="true"
             {...(dropTargetVisible
@@ -1672,60 +2317,74 @@ export function ItemsHud() {
                       [itemsHudDropTargetActiveAttribute]: dropTargetActive
                           ? 'true'
                           : 'false',
+                      'data-tone': dropTargetTone,
                   }
                 : {})}
-            open
-            position="bottom"
             className={cx(
-                'pointer-events-auto static relative mx-auto mb-1 w-fit max-w-[calc(100vw-1rem)] overflow-x-auto rounded-xl border-0 bg-background/95 shadow-xl shadow-foreground/10 backdrop-blur-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4 motion-safe:duration-300 motion-safe:ease-out md:px-1',
+                gameCardClassName,
+                // A dock along the bottom edge on phones, a centred tray above.
+                'pointer-events-auto relative mx-3 mb-3 min-w-0 flex-1 px-2.5 pb-2 pt-0.5 md:mx-auto md:mb-4 md:w-fit md:max-w-[calc(100vw-1rem)] md:flex-none md:px-3 xl:mb-5',
+                'motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4 motion-safe:duration-300 motion-safe:ease-out',
                 dropTargetVisible &&
-                    'border-2 border-dashed border-red-300 bg-red-50/95 shadow-red-950/15',
-                dropTargetActive &&
-                    'scale-[1.02] border-red-500 bg-red-100/95 shadow-red-950/25 ring-4 ring-red-500/20',
+                    blockOptionsDropZoneClassName(dropTargetActive),
             )}
-            animateHeight
         >
             {dropTargetVisible && (
                 <div
                     aria-hidden="true"
-                    className={cx(
-                        'pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-xl bg-red-600/10 px-3 text-red-700 transition duration-150 ease-out',
-                        dropTargetActive && 'bg-red-600/85 text-white',
-                    )}
+                    className="pointer-events-none absolute inset-0 z-10 grid place-items-center px-3"
                 >
-                    <div className="flex items-center gap-2 rounded-full bg-background/90 px-3 py-1.5 text-sm font-semibold text-red-700 shadow-sm">
-                        <Delete className="size-4" strokeWidth={2.4} />
+                    <div
+                        className={blockOptionsDropBadgeClassName}
+                        data-active={dropTargetActive ? 'true' : 'false'}
+                        data-tone={dropTargetTone}
+                    >
+                        <BlockOptionsMedallion
+                            art={dropTargetArt}
+                            pop
+                            size="sm"
+                        />
                         <span>{dropTargetLabel}</span>
                     </div>
                 </div>
             )}
-            <Row
-                spacing={1}
+            <div
                 className={cx(
-                    'min-w-max md:px-1',
+                    // The whole slot is the target on a phone; narrow phones scroll the row.
+                    'flex items-end justify-between gap-1 overflow-x-auto overflow-y-hidden px-0.5 pt-2.5 md:justify-center md:gap-1.5 md:overflow-visible md:px-0 md:pt-3',
                     dropTargetVisible && 'opacity-35',
                 )}
-                justifyContent="center"
             >
                 {hudItems.map((item, index) => {
                     if (item.type === 'separator') {
                         return (
-                            <Divider
-                                orientation="vertical"
-                                className="h-8 mx-2"
+                            <span
+                                aria-hidden="true"
+                                className="mx-0.5 mb-3.5 h-11 shrink-0 self-center border-l-2 border-dashed border-tertiary md:mx-1 md:mb-3 md:h-14"
                                 // biome-ignore lint/suspicious/noArrayIndexKey: Allowed
                                 key={index}
                             />
                         );
-                    } else if (item.type === 'entity') {
-                        return <EntityItem key={item.name} {...item} />;
-                    } else if (item.type === 'picker') {
-                        return <PickerItem key={item.label} {...item} />;
-                    } else {
-                        return null;
                     }
+
+                    if (item.type === 'entity') {
+                        return <EntityItem key={item.name} {...item} />;
+                    }
+
+                    if (item.type === 'picker') {
+                        return (
+                            <PickerItem
+                                key={item.label}
+                                {...item}
+                                layout={layout}
+                                sheetAnchorRef={sheetAnchorRef}
+                            />
+                        );
+                    }
+
+                    return null;
                 })}
-            </Row>
-        </HudCard>
+            </div>
+        </div>
     );
 }

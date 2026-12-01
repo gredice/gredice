@@ -1,4 +1,7 @@
+import { previewStorageKey } from '../previewStorageKey';
+
 const HAPTIC_STORAGE_KEY = 'hapticDisabled';
+let usePreviewPreference = false;
 
 export function canVibrate() {
     return (
@@ -8,32 +11,59 @@ export function canVibrate() {
     );
 }
 
-export function isHapticDisabled(): boolean {
+export function isHapticDisabled(isLocalHudPreview = false): boolean {
     if (typeof window === 'undefined') return false;
-    return localStorage.getItem(HAPTIC_STORAGE_KEY) === 'true';
+    return (
+        window.localStorage.getItem(
+            previewStorageKey(HAPTIC_STORAGE_KEY, isLocalHudPreview),
+        ) === 'true'
+    );
 }
 
-export function setHapticDisabled(disabled: boolean): void {
+export function setHapticDisabled(
+    disabled: boolean,
+    isLocalHudPreview = false,
+): void {
     if (typeof window === 'undefined') return;
-    localStorage.setItem(HAPTIC_STORAGE_KEY, String(disabled));
+    window.localStorage.setItem(
+        previewStorageKey(HAPTIC_STORAGE_KEY, isLocalHudPreview),
+        String(disabled),
+    );
 }
 
-function vibrate(pattern: number | number[]) {
-    if (!canVibrate() || isHapticDisabled()) {
+function vibrate(pattern: number | number[], isLocalHudPreview: boolean) {
+    if (!canVibrate() || isHapticDisabled(isLocalHudPreview)) {
         return;
     }
 
     navigator.vibrate(pattern);
 }
 
-export function triggerPickHaptic() {
-    vibrate(20);
+export function triggerPickHaptic(isLocalHudPreview: boolean) {
+    vibrate(20, isLocalHudPreview);
 }
 
-export function triggerPlaceHaptic() {
-    vibrate([12, 20, 28]);
+export function triggerPlaceHaptic(isLocalHudPreview: boolean) {
+    vibrate([12, 20, 28], isLocalHudPreview);
 }
 
-export function triggerSelectionHaptic() {
-    vibrate(16);
+export function triggerSelectionHaptic(
+    isLocalHudPreview = usePreviewPreference,
+) {
+    vibrate(16, isLocalHudPreview);
+}
+
+// The store's synchronous actions invoke selection feedback without a scene argument.
+export function withPreviewHaptics<Args extends unknown[], Result>(
+    action: (...args: Args) => Result,
+) {
+    return (...args: Args) => {
+        const previousScope = usePreviewPreference;
+        usePreviewPreference = true;
+        try {
+            return action(...args);
+        } finally {
+            usePreviewPreference = previousScope;
+        }
+    };
 }

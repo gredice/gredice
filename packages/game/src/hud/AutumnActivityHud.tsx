@@ -1,14 +1,20 @@
 import { Button } from '@gredice/ui/Button';
 import { GameLeafIcon } from '@gredice/ui/GameIcons';
-import { IconButton } from '@gredice/ui/IconButton';
 import { Check } from '@gredice/ui/icons';
+import { cx } from '@gredice/ui/utils';
 import { useState } from 'react';
 import { useAutumnActivity } from '../hooks/useAutumnActivity';
 import { useAutumnActivityAction } from '../hooks/useAutumnActivityAction';
 import { GameModal } from '../shared-ui/game-modal';
+import {
+    GameCandyButton,
+    GameMedallionButton,
+    gameSocketClassName,
+} from '../shared-ui/game-pieces/GamePieces';
 import { useBackpackOpenParam, useBackpackTabParam } from '../useUrlState';
 import { AutumnActivityMotifIcon } from './AutumnActivityMotifIcon';
 import { AutumnActivityReward } from './AutumnActivityReward';
+import railStyles from './HudRail.module.css';
 
 export function AutumnActivityHud() {
     const [open, setOpen] = useState(false);
@@ -32,16 +38,17 @@ export function AutumnActivityHud() {
                 if (next) void activity.refetch();
             }}
             title="Jesenski album"
+            className={railStyles.panel}
             hudLayer
             trigger={
-                <IconButton
-                    title="Jesenski album"
-                    aria-label="Jesenski album"
-                    variant="plain"
-                    className="size-10"
-                >
-                    <GameLeafIcon className="size-8" />
-                </IconButton>
+                <GameMedallionButton
+                    active={open}
+                    icon={<GameLeafIcon />}
+                    label="Jesenski album"
+                    medallionClassName="md:size-14"
+                    size="md"
+                    tone="sunflower"
+                />
             }
         >
             <div
@@ -49,25 +56,35 @@ export function AutumnActivityHud() {
                 aria-busy={activity.isFetching || action.isPending}
             >
                 {activity.isPending && (
-                    <p role="status">Učitavanje jesenskog albuma…</p>
+                    <p
+                        role="status"
+                        className="font-semibold text-muted-foreground"
+                    >
+                        Učitavanje jesenskog albuma…
+                    </p>
                 )}
                 {activity.isError && (
                     <div role="alert" className="space-y-2">
                         <p>Jesenski album trenutačno nije moguće učitati.</p>
-                        <Button onClick={() => void activity.refetch()}>
+                        <GameCandyButton
+                            tone="cream"
+                            onClick={() => void activity.refetch()}
+                        >
                             Pokušaj ponovno
-                        </Button>
+                        </GameCandyButton>
                     </div>
                 )}
                 {campaign && (
                     <>
-                        <h2 className="font-semibold">{campaign.name}</h2>
+                        <h2 className="text-lg font-extrabold">
+                            {campaign.name}
+                        </h2>
                         <ul className="list-disc space-y-1 pl-5 text-sm">
                             {campaign.rules.map((rule) => (
                                 <li key={rule}>{rule}</li>
                             ))}
                         </ul>
-                        <p className="text-sm text-muted-foreground">
+                        <p className="text-sm font-semibold text-muted-foreground">
                             Dobiveni ukrasi ostaju tvoji i nakon završetka
                             aktivnosti. Povrat i recikliranje ovih darova ne
                             donose suncokrete.
@@ -102,12 +119,13 @@ export function AutumnActivityHud() {
                                       : 'Prikupljanje trenutačno nije dostupno. Pokušaj ponovno kasnije.'}
                             </p>
                         )}
-                        <Button
+                        <GameCandyButton
                             disabled={
                                 !activity.data?.actionAvailable ||
                                 pending ||
                                 Boolean(progress?.welcomePurchaseId)
                             }
+                            tone="sunflower"
                             onClick={() =>
                                 void action.submit({ kind: 'claim-welcome' })
                             }
@@ -115,11 +133,11 @@ export function AutumnActivityHud() {
                             {progress?.welcomePurchaseId
                                 ? 'Ukras dobrodošlice preuzet'
                                 : 'Preuzmi ukras dobrodošlice'}
-                        </Button>
+                        </GameCandyButton>
                         <p
                             role="status"
                             aria-live="polite"
-                            className="font-medium"
+                            className="font-extrabold"
                         >
                             {progress?.completed
                                 ? 'Svih šest motiva je spremljeno. Uspomena je u tvojim paketima.'
@@ -146,11 +164,17 @@ export function AutumnActivityHud() {
                                                 motifId: motif.id,
                                             })
                                         }
-                                        className="min-h-28 h-auto flex-col gap-2 rounded-lg border bg-muted/30 p-3 whitespace-normal"
+                                        className={cx(
+                                            gameSocketClassName,
+                                            'h-auto min-h-28 gap-1.5 p-3 whitespace-normal',
+                                        )}
+                                        data-active={
+                                            collected ? 'true' : undefined
+                                        }
                                     >
                                         <span
                                             aria-hidden
-                                            className="flex items-center gap-2 text-amber-700"
+                                            className="flex items-center gap-2 text-amber-700 dark:text-amber-300"
                                         >
                                             <span>{index + 1}</span>
                                             {collected ? (
@@ -161,8 +185,10 @@ export function AutumnActivityHud() {
                                                 />
                                             )}
                                         </span>
-                                        <span>{motif.name}</span>
-                                        <span className="text-xs text-muted-foreground">
+                                        <span className="font-bold">
+                                            {motif.name}
+                                        </span>
+                                        <span className="text-xs font-semibold text-muted-foreground">
                                             {collected
                                                 ? 'Spremljeno'
                                                 : 'Prikupi motiv'}
@@ -172,17 +198,17 @@ export function AutumnActivityHud() {
                             })}
                         </div>
                         {!activity.data?.actionAvailable && (
-                            <Button
-                                variant="plain"
+                            <GameCandyButton
+                                tone="cream"
                                 onClick={() => void activity.refetch()}
                             >
                                 Osvježi album
-                            </Button>
+                            </GameCandyButton>
                         )}
                         {(progress?.welcomePurchaseId ||
                             progress?.completionPurchaseId) && (
-                            <Button
-                                variant="plain"
+                            <GameCandyButton
+                                tone="cream"
                                 onClick={() => {
                                     setOpen(false);
                                     void setInventoryTab('gardenPacks');
@@ -190,7 +216,7 @@ export function AutumnActivityHud() {
                                 }}
                             >
                                 Otvori moje pakete
-                            </Button>
+                            </GameCandyButton>
                         )}
                     </>
                 )}
@@ -198,12 +224,13 @@ export function AutumnActivityHud() {
                     <div role="alert" className="space-y-2">
                         <p>{action.recovery.error}</p>
                         {action.recovery.uncertain && (
-                            <Button
+                            <GameCandyButton
+                                tone="cream"
                                 disabled={action.isPending}
                                 onClick={() => void action.submit()}
                             >
                                 Provjeri isti zahtjev
-                            </Button>
+                            </GameCandyButton>
                         )}
                     </div>
                 )}

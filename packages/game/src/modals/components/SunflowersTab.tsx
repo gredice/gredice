@@ -5,22 +5,23 @@ import { sunflowerMascotArtwork } from '@gredice/ui/SunflowerVisuals';
 import { Typography } from '@gredice/ui/Typography';
 import Image from 'next/image';
 import { useCurrentAccount } from '../../hooks/useCurrentAccount';
+import { GameSectionHeader } from '../../shared-ui/game-pieces/GameSectionHeader';
 import { DailyRewardOverview } from '../../shared-ui/sunflowers/DailyRewardOverview';
 import { SunflowerPackagesPanel } from '../../shared-ui/sunflowers/SunflowerPackagesPanel';
 import { SunflowersList } from '../../shared-ui/sunflowers/SunflowersList';
 
-export function SunflowersTab() {
+export function SunflowersTab({
+    readOnly = false,
+}: {
+    readOnly?: boolean;
+} = {}) {
     const { data: currentAccount } = useCurrentAccount();
 
     return (
-        <Stack spacing={8}>
-            <Typography
-                level="h4"
-                className="hidden md:flex items-center gap-2"
-            >
-                <GameSunflowerIcon aria-hidden className="size-8 shrink-0" />
+        <Stack spacing={6}>
+            <GameSectionHeader icon={<GameSunflowerIcon aria-hidden />}>
                 Suncokreti
-            </Typography>
+            </GameSectionHeader>
             <Stack
                 spacing={3}
                 className="max-h-[calc(100dvh-12rem)] overflow-y-auto pr-1"
@@ -40,19 +41,24 @@ export function SunflowersTab() {
                             <Typography level="body2">
                                 Trenutno imaš{' '}
                                 <strong>
-                                    {currentAccount?.sunflowers.amount}
+                                    {currentAccount?.sunflowers.amount ??
+                                        (readOnly ? 0 : undefined)}
                                 </strong>{' '}
                                 suncokreta za korištenje u svom vrtu.
                             </Typography>
                         </CardContent>
                     </Card>
                 </div>
-                <Card>
-                    <CardContent noHeader>
-                        <DailyRewardOverview />
-                    </CardContent>
-                </Card>
-                <SunflowerPackagesPanel />
+                {!readOnly && (
+                    <>
+                        <Card>
+                            <CardContent noHeader>
+                                <DailyRewardOverview />
+                            </CardContent>
+                        </Card>
+                        <SunflowerPackagesPanel />
+                    </>
+                )}
                 <div className="rounded-lg text-card-foreground bg-card border shadow-xs p-4">
                     <SunflowersList />
                 </div>

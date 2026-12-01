@@ -21,19 +21,20 @@
     padding: 0 var(--layout-carousel-side-gutter) 2rem;
 }
 
+/* The cream cards waiting behind the suggestion. */
 .layoutStackBack {
     position: absolute;
     pointer-events: none;
-    border: 1px solid rgb(134 94 60 / 0.2);
-    border-radius: 0.5rem;
-    background: rgb(255 255 255 / 0.72);
-    box-shadow: 0 10px 24px rgb(82 54 31 / 0.1);
+    border: 3px solid hsl(var(--tertiary));
+    border-bottom-width: 6px;
+    border-radius: 1.375rem;
+    background: color-mix(in srgb, hsl(var(--background)) 82%, transparent);
+    box-shadow: 0 10px 24px rgb(42 27 15 / 0.1);
     transform-origin: center top;
 }
 
 :global(.dark) .layoutStackBack {
-    border-color: rgb(34 197 94 / 0.16);
-    background: rgb(15 23 20 / 0.78);
+    background: color-mix(in srgb, hsl(var(--background)) 78%, transparent);
     box-shadow: 0 14px 28px rgb(0 0 0 / 0.34);
 }
 
@@ -82,14 +83,25 @@
     flex-shrink: 0;
 }
 
+/*
+ * The carousel arrows are cream medallions: a tertiary rim, a glossy face
+ * and a darker rim along the bottom. They lift on hover and sink on press.
+ */
 .layoutCardNavigationButton.layoutCardNavigationButton {
     width: 2.5rem;
     height: 2.5rem;
+    border: 2px solid hsl(var(--tertiary));
     border-radius: 9999px;
-    border-color: rgb(82 54 31 / 0.2);
-    background: rgb(255 255 255 / 0.96);
-    color: rgb(69 52 37);
-    box-shadow: 0 6px 14px rgb(82 54 31 / 0.1);
+    background-color: hsl(var(--background));
+    background-image: radial-gradient(
+        circle at 32% 26%,
+        rgb(255 255 255 / 0.9) 0 14%,
+        transparent 62%
+    );
+    color: hsl(var(--foreground));
+    box-shadow:
+        0 3px 0 color-mix(in srgb, hsl(var(--tertiary)) 82%, #5a3a1f),
+        inset 0 -4px 6px rgb(0 0 0 / 0.08);
     transition:
         background-color 160ms ease,
         border-color 160ms ease,
@@ -99,27 +111,26 @@
 }
 
 .layoutCardNavigationButton.layoutCardNavigationButton:hover {
-    border-color: rgb(82 54 31 / 0.34);
-    background: rgb(250 247 241 / 0.98);
-    color: rgb(42 31 22);
-    box-shadow: 0 10px 20px rgb(82 54 31 / 0.14);
-    transform: scale(1.04);
+    border-color: color-mix(in srgb, hsl(var(--tertiary)) 82%, #5a3a1f);
+    background-color: color-mix(
+        in srgb,
+        hsl(var(--tertiary)) 24%,
+        hsl(var(--background))
+    );
+    transform: translateY(-2px) scale(1.04);
 }
 
 .layoutCardNavigationButton.layoutCardNavigationButton:focus,
 .layoutCardNavigationButton.layoutCardNavigationButton:focus-visible {
-    outline: 2px solid rgb(82 54 31 / 0.64);
+    outline: 2px solid hsl(var(--primary));
     outline-offset: 3px;
-    box-shadow:
-        0 0 0 4px rgb(82 54 31 / 0.1),
-        0 10px 20px rgb(82 54 31 / 0.14);
 }
 
 .layoutCardNavigationButton.layoutCardNavigationButton:active {
-    border-color: rgb(82 54 31 / 0.42);
-    background: rgb(239 233 224 / 0.98);
-    box-shadow: 0 4px 10px rgb(82 54 31 / 0.12);
-    transform: scale(0.96);
+    box-shadow:
+        0 1px 0 color-mix(in srgb, hsl(var(--tertiary)) 82%, #5a3a1f),
+        inset 0 -2px 4px rgb(0 0 0 / 0.08);
+    transform: translateY(2px) scale(0.97);
 }
 
 @keyframes wizard-step-forward {
@@ -174,11 +185,19 @@
     z-index: 3;
     width: 3.25rem;
     height: 3.25rem;
+    border: 2px solid hsl(var(--tertiary));
     border-radius: 9999px;
-    border-color: rgb(82 54 31 / 0.2);
-    background: rgb(255 255 255 / 0.96);
-    color: rgb(69 52 37);
-    box-shadow: 0 8px 18px rgb(82 54 31 / 0.12);
+    background-color: hsl(var(--background));
+    background-image: radial-gradient(
+        circle at 32% 26%,
+        rgb(255 255 255 / 0.9) 0 14%,
+        transparent 62%
+    );
+    color: hsl(var(--foreground));
+    box-shadow:
+        0 4px 0 color-mix(in srgb, hsl(var(--tertiary)) 82%, #5a3a1f),
+        0 10px 20px rgb(42 27 15 / 0.12),
+        inset 0 -4px 6px rgb(0 0 0 / 0.08);
     transform: translate(var(--layout-carousel-button-x), -50%);
     transition:
         background-color 160ms ease,
@@ -189,27 +208,57 @@
 }
 
 .layoutCarouselButton.layoutCarouselButton:hover {
-    border-color: rgb(82 54 31 / 0.34);
-    background: rgb(250 247 241 / 0.98);
-    color: rgb(42 31 22);
-    box-shadow: 0 12px 24px rgb(82 54 31 / 0.16);
-    transform: translate(var(--layout-carousel-button-x), -50%) scale(1.04);
+    border-color: color-mix(in srgb, hsl(var(--tertiary)) 82%, #5a3a1f);
+    background-color: color-mix(
+        in srgb,
+        hsl(var(--tertiary)) 24%,
+        hsl(var(--background))
+    );
+    transform: translate(var(--layout-carousel-button-x), calc(-50% - 2px))
+        scale(1.05);
 }
 
 .layoutCarouselButton.layoutCarouselButton:focus,
 .layoutCarouselButton.layoutCarouselButton:focus-visible {
-    outline: 2px solid rgb(82 54 31 / 0.64);
+    outline: 2px solid hsl(var(--primary));
     outline-offset: 4px;
-    box-shadow:
-        0 0 0 4px rgb(82 54 31 / 0.1),
-        0 12px 24px rgb(82 54 31 / 0.16);
 }
 
 .layoutCarouselButton.layoutCarouselButton:active {
-    border-color: rgb(82 54 31 / 0.42);
-    background: rgb(239 233 224 / 0.98);
-    box-shadow: 0 5px 12px rgb(82 54 31 / 0.12);
-    transform: translate(var(--layout-carousel-button-x), -50%) scale(0.96);
+    box-shadow:
+        0 1px 0 color-mix(in srgb, hsl(var(--tertiary)) 82%, #5a3a1f),
+        0 4px 10px rgb(42 27 15 / 0.12),
+        inset 0 -2px 4px rgb(0 0 0 / 0.08);
+    transform: translate(var(--layout-carousel-button-x), calc(-50% + 2px))
+        scale(0.97);
+}
+
+/*
+ * Night: the arrow medallions turn to lit slate like the cream game
+ * medallions, with a soft highlight instead of a white glint.
+ */
+:global(.dark) .layoutCardNavigationButton.layoutCardNavigationButton,
+:global(.dark) .layoutCarouselButton.layoutCarouselButton {
+    background-color: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 14%,
+        hsl(var(--background))
+    );
+    background-image: radial-gradient(
+        circle at 32% 26%,
+        rgb(255 255 255 / 0.12) 0 14%,
+        transparent 62%
+    );
+}
+
+:global(.dark) .layoutCardNavigationButton.layoutCardNavigationButton:hover,
+:global(.dark) .layoutCarouselButton.layoutCarouselButton:hover {
+    border-color: hsl(var(--tertiary));
+    background-color: color-mix(
+        in srgb,
+        hsl(var(--foreground)) 22%,
+        hsl(var(--background))
+    );
 }
 
 .layoutCarouselButtonPrevious {
@@ -224,10 +273,175 @@
     right: var(--layout-carousel-side-gutter);
 }
 
+/* The grass pill over the first step. */
+.firstBedTag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 1rem;
+    border: 2px solid #4c9a1d;
+    border-bottom-width: 4px;
+    border-radius: 9999px;
+    background: linear-gradient(180deg, #a4dd77 0%, #7bd03a 55%);
+    color: #163b06;
+    font-weight: 800;
+    box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.45);
+}
+
+/* A choice on the goal and care steps: a cream tile with a chunky rim. */
+.option {
+    border: 2px solid color-mix(in srgb, hsl(var(--tertiary)) 75%, transparent);
+    border-bottom-width: 4px;
+    border-radius: 1.125rem;
+    background-color: hsl(var(--background));
+    transition:
+        background-color 120ms ease-out,
+        border-color 120ms ease-out,
+        transform 120ms ease-out;
+}
+
+.option:hover {
+    background-color: color-mix(
+        in srgb,
+        hsl(var(--tertiary)) 16%,
+        hsl(var(--background))
+    );
+    transform: translateY(-1px);
+}
+
+.option:active {
+    transform: translateY(1px);
+}
+
+.option:focus-visible {
+    outline: 3px solid hsl(var(--primary));
+    outline-offset: 2px;
+}
+
+/* The picked choice: a grass rim on a grass tint. */
+.optionSelected,
+.optionSelected:hover {
+    border-color: #4c9a1d;
+    background-color: color-mix(in srgb, #e5f7d2 85%, hsl(var(--background)));
+    box-shadow: 0 0 0 3px rgb(123 208 58 / 0.25);
+}
+
+:global(.dark) .optionSelected,
+:global(.dark) .optionSelected:hover {
+    background-color: color-mix(in srgb, #163b06 55%, hsl(var(--background)));
+}
+
+/* Crop counts on a suggestion: small grass tags. */
+.cropTag {
+    border: 2px solid #7bd03a;
+    border-radius: 9999px;
+    padding: 0.0625rem 0.5rem;
+    background-color: #e5f7d2;
+    color: #163b06;
+    font-size: 0.6875rem;
+    font-weight: 800;
+    line-height: 1rem;
+    white-space: nowrap;
+}
+
+:global(.dark) .cropTag {
+    background-color: color-mix(in srgb, #7bd03a 20%, hsl(var(--background)));
+    color: color-mix(in srgb, #7bd03a 32%, #ffffff);
+}
+
+/* A step of the task list. The current one is grass, the rest cream. */
+.task {
+    border: 2px solid color-mix(in srgb, hsl(var(--tertiary)) 70%, transparent);
+    border-radius: 1.125rem;
+    background-color: hsl(var(--background));
+}
+
+.taskCurrent {
+    border-color: #4c9a1d;
+    border-bottom-width: 4px;
+    background-color: color-mix(in srgb, #e5f7d2 85%, hsl(var(--background)));
+    box-shadow: 0 0 0 3px rgb(123 208 58 / 0.22);
+}
+
+:global(.dark) .taskCurrent {
+    background-color: color-mix(in srgb, #163b06 55%, hsl(var(--background)));
+}
+
+/* The round number or tick at the start of a task. */
+.taskBadge {
+    display: grid;
+    width: 2rem;
+    height: 2rem;
+    place-items: center;
+    border: 2px solid color-mix(in srgb, hsl(var(--tertiary)) 85%, #5a3a1f);
+    border-radius: 9999px;
+    background-color: color-mix(
+        in srgb,
+        hsl(var(--tertiary)) 30%,
+        hsl(var(--background))
+    );
+    color: hsl(var(--foreground));
+    font-size: 0.875rem;
+    font-weight: 800;
+}
+
+.taskBadge[data-task-state="complete"] {
+    border-color: #4c9a1d;
+    background: linear-gradient(180deg, #a4dd77 0%, #7bd03a 55%);
+    color: #163b06;
+}
+
+.taskBadge[data-task-state="current"] {
+    border-color: #4c9a1d;
+    background-color: #ffffff;
+    color: #163b06;
+    box-shadow: 0 2px 0 #4c9a1d;
+}
+
+/* Night: the current step's number sits on a deep grass token, not white. */
+:global(.dark) .taskBadge[data-task-state="current"] {
+    border-color: #7bd03a;
+    background-color: color-mix(in srgb, #7bd03a 24%, hsl(var(--background)));
+    color: color-mix(in srgb, #7bd03a 32%, #ffffff);
+}
+
+/* The step progress under the actions: chunky grass segments. */
+.progressSegment {
+    height: 0.5rem;
+    flex: 1;
+    border-radius: 9999px;
+    background-color: color-mix(in srgb, hsl(var(--tertiary)) 45%, transparent);
+    transition: background-color 160ms ease-out;
+}
+
+.progressSegment[data-done="true"] {
+    background-color: #7bd03a;
+    box-shadow: inset 0 -2px 0 #4c9a1d;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .wizardStepPanel,
     .layoutSuggestionCard[data-card-motion] {
         animation: none;
+    }
+
+    .option,
+    .progressSegment,
+    .layoutCardNavigationButton.layoutCardNavigationButton,
+    .layoutCarouselButton {
+        transition: none;
+    }
+
+    .option:hover,
+    .option:active,
+    .layoutCardNavigationButton.layoutCardNavigationButton:hover,
+    .layoutCardNavigationButton.layoutCardNavigationButton:active {
+        transform: none;
+    }
+
+    .layoutCarouselButton.layoutCarouselButton:hover,
+    .layoutCarouselButton.layoutCarouselButton:active {
+        transform: translate(var(--layout-carousel-button-x), -50%);
     }
 }
 
