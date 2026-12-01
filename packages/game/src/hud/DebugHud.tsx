@@ -52,6 +52,7 @@ import {
     type GameProfileMetadata,
     readGameProfileMetadata,
 } from '../scene/gameProfileMetadata';
+import { modelLodDebugColors } from '../scene/modelLod/modelLodDebug';
 import { useGameState } from '../useGameState';
 import { clampTimeOfDay, createDateForGameTimeOfDay } from '../utils/timeOfDay';
 import { AdventDateControl } from './components/AdventDateControl';
@@ -321,6 +322,10 @@ export function DebugHud() {
     );
     const setEntityRenderModeDebugVisible = useGameState(
         (s) => s.setEntityRenderModeDebugVisible,
+    );
+    const modelLodDebugVisible = useGameState((s) => s.modelLodDebugVisible);
+    const setModelLodDebugVisible = useGameState(
+        (s) => s.setModelLodDebugVisible,
     );
     const wireframeDebugVisible = useGameState((s) => s.wireframeDebugVisible);
     const setWireframeDebugVisible = useGameState(
@@ -1139,6 +1144,51 @@ export function DebugHud() {
                                     onCheckedChange={setWireframeDebugVisible}
                                     size="sm"
                                 />
+                            </div>
+                            <div className="space-y-1.5 rounded-md border border-border/50 bg-card/60 px-2 py-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="inline-flex items-center gap-1.5 text-xs">
+                                        <Layers className="size-3.5 text-muted-foreground" />
+                                        Model LOD
+                                    </span>
+                                    <Switch
+                                        aria-label="Model LOD"
+                                        checked={modelLodDebugVisible}
+                                        onCheckedChange={
+                                            setModelLodDebugVisible
+                                        }
+                                        size="sm"
+                                    />
+                                </div>
+                                {modelLodDebugVisible && (
+                                    <ul
+                                        aria-label="Model LOD colours"
+                                        className="flex flex-wrap gap-x-3 gap-y-1 text-[11px]"
+                                    >
+                                        {[
+                                            'LOD 0 · Full',
+                                            'LOD 1 · Medium',
+                                            'LOD 2 · Far',
+                                        ].map((label, level) => (
+                                            <li
+                                                key={label}
+                                                className="inline-flex items-center gap-1"
+                                            >
+                                                <span
+                                                    aria-hidden
+                                                    className="size-2 rounded-full"
+                                                    style={{
+                                                        backgroundColor:
+                                                            modelLodDebugColors[
+                                                                level
+                                                            ],
+                                                    }}
+                                                />
+                                                {label}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
                             </div>
                             <Row spacing={1} className="flex-wrap">
                                 <Button

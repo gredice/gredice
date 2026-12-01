@@ -9,6 +9,7 @@ import {
     Vector3,
 } from 'three';
 import { getMaterialShaderHooksWithoutCloudShadowAttenuation } from './cloudShadowAttenuation';
+import { getModelLodMaterialSource } from './modelLod/modelLodMaterialOwnership';
 
 /**
  * Idle breathing for living things (GAME_ART.md, "Motion"): a slow stretch of
@@ -518,7 +519,10 @@ function bindSubtreeMaterial(
     bindings: IdleBreathingSubtreeBindings,
     bound: WeakSet<Material>,
 ) {
-    if (bound.has(material)) return material;
+    // LOD fade draws inherit their source's hooks and need their material
+    // identity to restore it. Inspector wireframes are shared by all entities.
+    if (bound.has(material) || getModelLodMaterialSource(material))
+        return material;
     // Custom shader materials (weather overlays) keep their own uniforms and
     // vertex code; copying them would detach shared uniforms. A material that
     // already breathes about its instance must not breathe twice.
@@ -646,18 +650,25 @@ export function releaseIdleBreathingSubtree(
     for (const [original, binding] of bindings)
         if (binding.material !== original)
             originals.set(binding.material, original);
+    // If the entity unmounts mid-fade, release the underlying breathing copy
+    // before the LOD tracker can put the disposed copy back onto the mesh.
+    const originalFor = (material: Material) =>
+        originals.get(getModelLodMaterialSource(material) ?? material);
     root?.traverse((object) => {
         if (!(object instanceof Mesh)) return;
         const material: unknown = object.material;
         if (Array.isArray(material)) {
-            if (material.some((entry) => originals.has(entry)))
+            if (material.some(originalFor))
                 object.material = material.map(
-                    (entry) => originals.get(entry) ?? entry,
+                    (entry) =>
+                        originalFor(entry) ??
+                        getModelLodMaterialSource(entry) ??
+                        entry,
                 );
             return;
         }
         if (!(material instanceof Material)) return;
-        const original = originals.get(material);
+        const original = originalFor(material);
         if (original) object.material = original;
     });
     for (const binding of bindings.values()) binding.release();

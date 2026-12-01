@@ -653,6 +653,8 @@ export type GameState = {
     setGardenAvatarCollisionDebugVisible: (visible: boolean) => void;
     entityRenderModeDebugVisible: boolean;
     setEntityRenderModeDebugVisible: (visible: boolean) => void;
+    modelLodDebugVisible: boolean;
+    setModelLodDebugVisible: (visible: boolean) => void;
     wireframeDebugVisible: boolean;
     setWireframeDebugVisible: (visible: boolean) => void;
     animalPathfindingDebugVisible: boolean;
@@ -1425,6 +1427,9 @@ export function createGameState({
         entityRenderModeDebugVisible: false,
         setEntityRenderModeDebugVisible: (entityRenderModeDebugVisible) =>
             set({ entityRenderModeDebugVisible }),
+        modelLodDebugVisible: false,
+        setModelLodDebugVisible: (modelLodDebugVisible) =>
+            set({ modelLodDebugVisible }),
         wireframeDebugVisible: false,
         setWireframeDebugVisible: (wireframeDebugVisible) =>
             set({ wireframeDebugVisible }),

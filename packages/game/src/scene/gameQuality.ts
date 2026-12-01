@@ -13,6 +13,8 @@ export type GameQualityProfile = {
     cloudShadowMode: GameCloudShadowMode;
     dpr: number;
     groundDecorationDensity: number;
+    /** Multiplier on a model's projected size when choosing its mesh detail. */
+    modelDetailScale: number;
     rainParticleMultiplier: number;
     shadowMapSize: number;
     shadows: boolean;
@@ -30,11 +32,14 @@ export type GameQualityAutoProfileMetrics = {
     narrowViewport: boolean;
 };
 
+export const modelDetailScaleRange = { min: 0.5, max: 1.5 };
+
 export const gameQualityProfiles = {
     low: {
         cloudShadowMode: 'hard',
         dpr: 1,
         groundDecorationDensity: 0,
+        modelDetailScale: 0.6,
         rainParticleMultiplier: 0.35,
         shadowMapSize: 0,
         shadows: false,
@@ -46,6 +51,7 @@ export const gameQualityProfiles = {
         cloudShadowMode: 'hard',
         dpr: 1.5,
         groundDecorationDensity: 0.5,
+        modelDetailScale: 1,
         rainParticleMultiplier: 0.7,
         shadowMapSize: 2048,
         shadows: true,
@@ -57,6 +63,7 @@ export const gameQualityProfiles = {
         cloudShadowMode: 'soft',
         dpr: 2,
         groundDecorationDensity: 1,
+        modelDetailScale: 1.4,
         rainParticleMultiplier: 1,
         shadowMapSize: 4096,
         shadows: true,
@@ -73,6 +80,7 @@ const autoConstrainedGameQualityProfile = {
     cloudShadowMode: 'hard',
     dpr: 1,
     groundDecorationDensity: 0.25,
+    modelDetailScale: 0.8,
     rainParticleMultiplier: 0.5,
     shadowMapSize: 1024,
     shadows: true,
@@ -177,6 +185,9 @@ function isGameQualityCustomProfile(
         isGameCloudShadowMode(value.cloudShadowMode) &&
         isDpr(value.dpr) &&
         isMultiplier(value.groundDecorationDensity) &&
+        isFiniteNumber(value.modelDetailScale) &&
+        value.modelDetailScale >= modelDetailScaleRange.min &&
+        value.modelDetailScale <= modelDetailScaleRange.max &&
         isMultiplier(value.rainParticleMultiplier) &&
         isShadowMapSize(value.shadowMapSize) &&
         typeof value.shadows === 'boolean' &&
@@ -192,6 +203,7 @@ export function toGameQualityCustomProfile(
         cloudShadowMode: profile.cloudShadowMode,
         dpr: profile.dpr,
         groundDecorationDensity: profile.groundDecorationDensity,
+        modelDetailScale: profile.modelDetailScale,
         rainParticleMultiplier: profile.rainParticleMultiplier,
         shadowMapSize:
             profile.shadowMapSize === 0 ? 2048 : profile.shadowMapSize,
@@ -199,6 +211,22 @@ export function toGameQualityCustomProfile(
         snowOverlayMinCoverage: profile.snowOverlayMinCoverage,
         snowParticleMultiplier: profile.snowParticleMultiplier,
     };
+}
+
+export function readStoredGameQualityCustomProfile(value: unknown) {
+    // Keep a player's other settings when loading profiles saved before LOD.
+    const profile =
+        isRecord(value) && value.modelDetailScale === undefined
+            ? {
+                  ...value,
+                  modelDetailScale:
+                      defaultGameQualityCustomProfile.modelDetailScale,
+              }
+            : value;
+
+    return isGameQualityCustomProfile(profile)
+        ? profile
+        : defaultGameQualityCustomProfile;
 }
 
 export function getGameQualityCustomProfile(): GameQualityCustomProfile {
@@ -213,12 +241,11 @@ export function getGameQualityCustomProfile(): GameQualityCustomProfile {
                       GAME_QUALITY_CUSTOM_PROFILE_STORAGE_KEY,
                   ) ?? undefined)
                 : undefined;
-        const parsedValue =
+        const parsedValue: unknown =
             storedValue !== undefined ? JSON.parse(storedValue) : undefined;
 
-        cachedGameQualityCustomProfile = isGameQualityCustomProfile(parsedValue)
-            ? parsedValue
-            : defaultGameQualityCustomProfile;
+        cachedGameQualityCustomProfile =
+            readStoredGameQualityCustomProfile(parsedValue);
     } catch {
         cachedGameQualityCustomProfile = defaultGameQualityCustomProfile;
     }

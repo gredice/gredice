@@ -84,6 +84,7 @@ describe('weather tier caps', () => {
             'cloudShadowMode',
             'dpr',
             'groundDecorationDensity',
+            'modelDetailScale',
             'rainParticleMultiplier',
             'shadowMapSize',
             'shadows',
