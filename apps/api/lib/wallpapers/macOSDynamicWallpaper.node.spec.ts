@@ -5,7 +5,6 @@ import {
     hasMacOSDynamicWallpaperFrames,
     hasMacOSDynamicWallpaperMetadata,
     macOSDynamicWallpaperPhases,
-    macOSDynamicWallpaperSizes,
     macOSDynamicWallpaperXmp,
     readPngDimensions,
 } from './macOSDynamicWallpaper';
@@ -36,10 +35,6 @@ describe('macOS dynamic wallpaper metadata', () => {
     });
 
     it('reads PNG dimensions from the IHDR chunk', () => {
-        assert.deepEqual(macOSDynamicWallpaperSizes.fullHd, {
-            height: 1080,
-            width: 1920,
-        });
         assert.deepEqual(readPngDimensions(pngHeader(3440, 1440)), {
             height: 1440,
             width: 3440,
@@ -69,26 +64,45 @@ describe('macOS dynamic wallpaper metadata', () => {
         );
     });
 
-    it('requires four images and XMP attached to the first, primary image', () => {
-        const primary = 'image: 3840x2160 (id=1), primary\n';
+    it('requires four native-sized images and XMP on the first, primary image', () => {
+        const dimensions = { height: 2880, width: 5120 };
+        const primary = 'image: 5120x2880 (id=1), primary\n';
         const xmp = 'metadata:\n  XMP: 600 bytes\n';
-        const secondary = 'image: 3840x2160 (id=3)\n';
+        const secondary = 'image: 5120x2880 (id=3)\n';
+        const undersized = 'image: 4096x2304 (id=5)\n';
 
         assert.equal(
-            hasMacOSDynamicWallpaperFrames(primary + xmp + secondary.repeat(3)),
+            hasMacOSDynamicWallpaperFrames(
+                primary + xmp + secondary.repeat(3),
+                dimensions,
+            ),
             true,
         );
         assert.equal(
-            hasMacOSDynamicWallpaperFrames(primary + xmp + secondary.repeat(2)),
+            hasMacOSDynamicWallpaperFrames(
+                primary + xmp + secondary.repeat(2),
+                dimensions,
+            ),
             false,
         );
         assert.equal(
-            hasMacOSDynamicWallpaperFrames(primary + secondary.repeat(3) + xmp),
+            hasMacOSDynamicWallpaperFrames(
+                primary + secondary.repeat(3) + xmp,
+                dimensions,
+            ),
             false,
         );
         assert.equal(
             hasMacOSDynamicWallpaperFrames(
                 secondary + xmp + primary + secondary.repeat(2),
+                dimensions,
+            ),
+            false,
+        );
+        assert.equal(
+            hasMacOSDynamicWallpaperFrames(
+                primary + xmp + secondary.repeat(2) + undersized,
+                dimensions,
             ),
             false,
         );

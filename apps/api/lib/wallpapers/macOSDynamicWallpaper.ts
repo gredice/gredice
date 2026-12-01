@@ -10,14 +10,6 @@ export const macOSDynamicWallpaperPhases = [
 export type MacOSDynamicWallpaperPhase =
     (typeof macOSDynamicWallpaperPhases)[number];
 
-export const macOSDynamicWallpaperSizes = {
-    fullHd: { height: 1080, width: 1920 },
-    uhd: { height: 2160, width: 3840 },
-    ultrawide: { height: 1440, width: 3440 },
-} as const;
-
-export type MacOSDynamicWallpaperSize = keyof typeof macOSDynamicWallpaperSizes;
-
 const pngSignature = new Uint8Array([
     0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
 ]);
@@ -143,11 +135,17 @@ export function hasMacOSDynamicWallpaperMetadata(bytes: Uint8Array) {
     ).includes(macOSDynamicWallpaperXmp());
 }
 
-export function hasMacOSDynamicWallpaperFrames(info: string) {
-    const [, primary, ...otherFrames] = info.split(/^image: /m);
+export function hasMacOSDynamicWallpaperFrames(
+    info: string,
+    { height, width }: { height: number; width: number },
+) {
+    const [, ...frames] = info.split(/^image: /m);
+    const [primary] = frames;
+    const sizePrefix = `${width.toString()}x${height.toString()} (`;
     return (
         primary !== undefined &&
-        otherFrames.length + 1 === macOSDynamicWallpaperPhases.length &&
+        frames.length === macOSDynamicWallpaperPhases.length &&
+        frames.every((frame) => frame.startsWith(sizePrefix)) &&
         /^.+, primary\r?$/m.test(primary) &&
         /^[ \t]*XMP: [1-9]\d* bytes\b/m.test(primary)
     );
