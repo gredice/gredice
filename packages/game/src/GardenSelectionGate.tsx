@@ -37,21 +37,8 @@ export function GardenSelectionGate({
     const { mutate: switchGardenAccount } = useSwitchGardenAccount();
 
     useEffect(() => {
-        const gardensByAccount = accountGroups?.map(
-            (group) =>
-                [
-                    group.accountId,
-                    new Set(group.gardens.map((garden) => garden.id)),
-                ] satisfies [string, Set<number>],
-        );
-        pendingStore
-            .getState()
-            .prunePurchases(
-                gardensByAccount && !disabled
-                    ? new Map(gardensByAccount)
-                    : undefined,
-            );
-    }, [accountGroups, disabled, pendingStore]);
+        pendingStore.getState().prunePurchases();
+    }, [pendingStore]);
 
     if (
         preferredAccountIdRef.current === undefined &&

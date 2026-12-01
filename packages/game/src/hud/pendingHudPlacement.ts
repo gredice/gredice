@@ -154,9 +154,14 @@ type PendingHudPlacementState = {
         scope: PendingHudPurchaseScope,
         purchase: PendingHudPurchase | undefined,
     ) => void;
-    prunePurchases: (
-        gardensByAccount?: ReadonlyMap<string, ReadonlySet<number>>,
-    ) => void;
+    /**
+     * Drops recovery entries older than 24 hours. An entry whose request is
+     * still in flight is kept, with its stored copy. Entries are never
+     * dropped because a garden is missing from a loaded garden list: a
+     * cached or partial list can't prove the purchase didn't commit, and
+     * the operation id is the only way to replay it without paying twice.
+     */
+    prunePurchases: () => void;
     /**
      * Mounted garden previews that can show, move and turn a waiting item
      * (the 3D scene). Without one, as in the 2D overview, a tap on an item
@@ -224,11 +229,14 @@ export function createPendingHudPlacementStore() {
         },
         savePurchase: (scope, purchase) => {
             const current = get().purchases[scope.key];
+            // Each new attempt restarts the recovery window, so a replay
+            // still in flight after 24 hours survives a reload.
             const next = purchase && {
                 ...purchase,
                 createdAt:
+                    purchase.status !== 'sending' &&
                     current?.command.operationId ===
-                    purchase.command.operationId
+                        purchase.command.operationId
                         ? current.createdAt
                         : Date.now(),
             };
@@ -258,37 +266,21 @@ export function createPendingHudPlacementStore() {
                 }
             }
         },
-        prunePurchases: (gardensByAccount) => {
+        prunePurchases: () => {
             const now = Date.now();
-            const isRemovedGarden = (key: string) => {
-                if (!gardensByAccount || key.startsWith('sandbox:')) {
-                    return false;
-                }
-                let identity: unknown;
-                try {
-                    identity = JSON.parse(key);
-                } catch {
-                    return true;
-                }
-                return (
-                    Array.isArray(identity) &&
-                    typeof identity[0] === 'string' &&
-                    typeof identity[1] === 'number' &&
-                    gardensByAccount.get(identity[0])?.has(identity[1]) ===
-                        false
-                );
-            };
             const current = get().purchases;
             const kept = Object.entries(current).filter(
-                ([key, purchase]) =>
+                ([, purchase]) =>
                     purchase &&
-                    !isRemovedGarden(key) &&
                     (purchase.status === 'sending' ||
                         !isExpired(purchase.createdAt, now)),
             );
             if (kept.length !== Object.keys(current).length) {
                 set({ purchases: Object.fromEntries(kept) });
             }
+            const keptStorageKeys = new Set(
+                kept.map(([key]) => purchaseStoragePrefix + key),
+            );
             try {
                 for (
                     let index = sessionStorage.length - 1;
@@ -296,15 +288,13 @@ export function createPendingHudPlacementStore() {
                     index--
                 ) {
                     const key = sessionStorage.key(index);
-                    if (!key?.startsWith(purchaseStoragePrefix)) {
+                    if (
+                        !key?.startsWith(purchaseStoragePrefix) ||
+                        keptStorageKeys.has(key)
+                    ) {
                         continue;
                     }
-                    if (
-                        isRemovedGarden(
-                            key.slice(purchaseStoragePrefix.length),
-                        ) ||
-                        !readStoredPurchase(key, now)
-                    ) {
+                    if (!readStoredPurchase(key, now)) {
                         sessionStorage.removeItem(key);
                     }
                 }

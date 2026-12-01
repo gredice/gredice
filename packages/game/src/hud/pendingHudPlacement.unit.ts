@@ -199,7 +199,7 @@ test('clearing a purchase removes the key from memory and session storage', (t) 
     assert.equal(store.getState().restorePurchase(scope), undefined);
 });
 
-test('same-tab recovery expires after 24 hours even if the request was retried', (t) => {
+test('same-tab recovery expires 24 hours after the latest attempt', (t) => {
     const scope = getPendingHudPurchaseScope(10, 'expiry-account', null);
     assert.ok(scope);
     const key = `gredice.hud-purchase.v1:${scope.key}`;
@@ -214,6 +214,9 @@ test('same-tab recovery expires after 24 hours even if the request was retried',
     now += 23 * hour;
     store.getState().savePurchase(scope, { command, status: 'sending' });
     store.getState().savePurchase(scope, { command, status: 'unconfirmed' });
+
+    now += 23 * hour;
+    store.getState().prunePurchases();
     assert.deepEqual(
         createPendingHudPlacementStore().getState().restorePurchase(scope)
             ?.command,
@@ -226,45 +229,55 @@ test('same-tab recovery expires after 24 hours even if the request was retried',
     assert.equal(sessionStorage.getItem(key), null);
 });
 
-test('a loaded garden list prunes deleted gardens from memory and session storage for that account', (t) => {
-    const removed = getPendingHudPurchaseScope(1, 'account', null);
-    const storedOnly = getPendingHudPurchaseScope(2, 'account', null);
-    const retained = getPendingHudPurchaseScope(3, 'account', null);
-    const otherAccount = getPendingHudPurchaseScope(1, 'other-account', null);
-    const sandbox = getPendingHudPurchaseScope(1, undefined, 'account');
-    assert.ok(removed && storedOnly && retained && otherAccount && sandbox);
+test('pruning keeps a purchase in flight and its stored copy past 24 hours', (t) => {
+    const scope = getPendingHudPurchaseScope(11, 'in-flight-account', null);
+    assert.ok(scope);
+    const key = `gredice.hud-purchase.v1:${scope.key}`;
+    t.after(() => sessionStorage.removeItem(key));
+    let now = 1_800_000_000_000;
+    t.mock.method(Date, 'now', () => now);
     const store = createPendingHudPlacementStore();
-    const { savePurchase } = store.getState();
-    const purchase: Parameters<typeof savePurchase>[1] = {
-        command,
-        status: 'sending',
-    };
+
+    store.getState().savePurchase(scope, { command, status: 'sending' });
+    now += 25 * 60 * 60 * 1000;
+    store.getState().prunePurchases();
+
+    assert.equal(store.getState().purchases[scope.key]?.status, 'sending');
+    assert.ok(sessionStorage.getItem(key));
+});
+
+test('pruning never drops an unexpired purchase, whatever gardens are loaded', (t) => {
+    const scopes = [
+        getPendingHudPurchaseScope(1, 'account', null),
+        getPendingHudPurchaseScope(2, 'account', null),
+        getPendingHudPurchaseScope(1, undefined, 'account'),
+    ];
+    const store = createPendingHudPlacementStore();
     t.after(() => {
-        for (const scope of [
-            removed,
-            storedOnly,
-            retained,
-            otherAccount,
-            sandbox,
-        ]) {
-            store.getState().savePurchase(scope, undefined);
+        for (const scope of scopes) {
+            if (scope) {
+                store.getState().savePurchase(scope, undefined);
+            }
         }
     });
-
-    for (const scope of [removed, retained, otherAccount, sandbox]) {
-        store.getState().savePurchase(scope, purchase);
+    for (const scope of scopes) {
+        assert.ok(scope);
+        store
+            .getState()
+            .savePurchase(scope, { command, status: 'unconfirmed' });
     }
-    createPendingHudPlacementStore()
-        .getState()
-        .savePurchase(storedOnly, purchase);
 
-    store.getState().prunePurchases(new Map([['account', new Set([3])]]));
+    store.getState().prunePurchases();
 
-    assert.equal(Object.hasOwn(store.getState().purchases, removed.key), false);
     const reloaded = createPendingHudPlacementStore().getState();
-    assert.equal(reloaded.restorePurchase(removed), undefined);
-    assert.equal(reloaded.restorePurchase(storedOnly), undefined);
-    assert.deepEqual(reloaded.restorePurchase(retained)?.command, command);
-    assert.deepEqual(reloaded.restorePurchase(otherAccount)?.command, command);
-    assert.deepEqual(store.getState().purchases[sandbox.key]?.command, command);
+    for (const scope of scopes) {
+        assert.ok(scope);
+        assert.deepEqual(
+            store.getState().purchases[scope.key]?.command,
+            command,
+        );
+        if (scope.persistent) {
+            assert.deepEqual(reloaded.restorePurchase(scope)?.command, command);
+        }
+    }
 });

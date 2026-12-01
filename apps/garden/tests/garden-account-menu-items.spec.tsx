@@ -511,8 +511,11 @@ test.describe('Garden account menu items', () => {
         mount,
         page,
     }) => {
-        const removedPurchaseKey = 'gredice.hud-purchase.v1:["test-account",1]';
-        const retainedPurchaseKey =
+        // A garden missing from a loaded list may only be cached or partial,
+        // so its unresolved purchase keeps its replay key.
+        const unlistedGardenPurchaseKey =
+            'gredice.hud-purchase.v1:["test-account",1]';
+        const listedGardenPurchaseKey =
             'gredice.hud-purchase.v1:["other-account",3]';
         const storedPurchase = JSON.stringify({
             command: {
@@ -530,7 +533,7 @@ test.describe('Garden account menu items', () => {
                 }
             },
             {
-                keys: [removedPurchaseKey, retainedPurchaseKey],
+                keys: [unlistedGardenPurchaseKey, listedGardenPurchaseKey],
                 purchase: storedPurchase,
             },
         );
@@ -582,10 +585,10 @@ test.describe('Garden account menu items', () => {
             .poll(() =>
                 page.evaluate(
                     (keys) => keys.map((key) => sessionStorage.getItem(key)),
-                    [removedPurchaseKey, retainedPurchaseKey],
+                    [unlistedGardenPurchaseKey, listedGardenPurchaseKey],
                 ),
             )
-            .toEqual([null, storedPurchase]);
+            .toEqual([storedPurchase, storedPurchase]);
 
         completeAccountSwitch();
 

@@ -9,6 +9,7 @@ import {
     Mesh,
     MeshBasicMaterial,
     Object3D,
+    PlaneGeometry,
     Ray,
     Vector3,
 } from 'three';
@@ -317,6 +318,54 @@ describe('visible block surfaces for tap placement', () => {
         root.add(block);
         root.updateMatrixWorld(true);
         const ray = new Ray(new Vector3(3, 0, 0), new Vector3(-1, 0, 0));
+
+        assert.deepEqual(resolveVisibleBlockSurfaceCell(root, ray), {
+            x: 0,
+            z: 0,
+        });
+    });
+
+    it('keeps an oblique top-face hit near a cell edge in the struck cell', () => {
+        const root = new Object3D();
+        const stacked = new InstancedMesh(
+            new BoxGeometry(1, 0.5, 1),
+            new MeshBasicMaterial(),
+            1,
+        );
+        stacked.setMatrixAt(0, new Matrix4().makeTranslation(0, 0.75, 0));
+        root.add(stacked);
+        root.updateMatrixWorld(true);
+        const direction = new Vector3(1, -1, 0).normalize();
+        const hit = new Vector3(0.49995, 1, 0);
+        const ray = new Ray(
+            hit.clone().addScaledVector(direction, -2),
+            direction,
+        );
+
+        assert.deepEqual(resolveVisibleBlockSurfaceCell(root, ray), {
+            x: 0,
+            z: 0,
+        });
+    });
+
+    it('keeps an oblique ramp hit near a cell edge in the struck cell', () => {
+        const root = new Object3D();
+        const slope = Math.atan(0.5);
+        const ramp = new Mesh(
+            new PlaneGeometry(1 / Math.cos(slope), 1)
+                .rotateX(-Math.PI / 2)
+                .rotateZ(slope),
+            new MeshBasicMaterial(),
+        );
+        ramp.position.y = 0.25;
+        root.add(ramp);
+        root.updateMatrixWorld(true);
+        const direction = new Vector3(1, -1, 0).normalize();
+        const hit = new Vector3(0.49995, 0.25 + 0.49995 * 0.5, 0);
+        const ray = new Ray(
+            hit.clone().addScaledVector(direction, -2),
+            direction,
+        );
 
         assert.deepEqual(resolveVisibleBlockSurfaceCell(root, ray), {
             x: 0,
