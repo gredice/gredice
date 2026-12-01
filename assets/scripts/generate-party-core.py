@@ -140,6 +140,16 @@ def apply_texture(material, shader, color, texture_name, texture_average):
     image = bpy.data.images.load(
         str(TEXTURES_DIR / texture_name), check_existing=True
     )
+    # A file saved from another checkout keeps that checkout's path, so the
+    # load above adds a copy named "bark.webp.001". Hand the old image's
+    # users to the fresh one and keep the name, so re-runs export the same
+    # glTF image name.
+    if image.name != texture_name:
+        stale = bpy.data.images.get(texture_name)
+        if stale is not None:
+            stale.user_remap(image)
+            bpy.data.images.remove(stale)
+        image.name = texture_name
     image.pack()
     texture = tree.nodes.new("ShaderNodeTexImage")
     texture.image = image
@@ -629,16 +639,7 @@ def restyle_tree():
     del to_world
     replace_mesh(obj, bm)
 
-    # Autumn stages: the same dome, smaller as the leaves drop.
-    # (x, y, z, radius x/y, radius z, subdivisions, flat underside)
-    autumn_stages = {
-        "Tree_AutumnThinning": [(0.0, 0.0, 1.32, 0.46, 0.4, 3, 1.0)],
-        # One small soft clump nestled among the limbs on one side, so most
-        # limbs show bare past it: a remnant crown, not a stack of balls and
-        # not a cap on a stalk. Subdivision 3, like the thinning dome.
-        "Tree_AutumnSparse": [(-0.12, 0.1, 1.33, 0.2, 0.16, 3, None)],
-    }
-    for object_name, blobs in autumn_stages.items():
+    for object_name, blobs in TREE_AUTUMN_STAGES.items():
         stage = bpy.data.objects[object_name]
         set_material_slots(stage, ["Material.Leaves"])
         bm = bmesh.new()
@@ -658,7 +659,7 @@ def restyle_tree():
 
     # Bare branches, drawn with the thinning and sparse stages from late
     # autumn to spring: chunky limbs that grow out of the trunk top and end
-    # in rounded tips, two of them inside the sparse leaf clumps.
+    # in rounded tips inside the sparse remnant dome.
     branches = bpy.data.objects["Tree_AutumnBranches"]
     set_material_slots(branches, ["Material.Planks"])
     bm = bmesh.new()
@@ -677,25 +678,60 @@ def restyle_tree():
 
 
 # Bare tree limbs in metres above the ground: (start, bend, end) and the
-# radius at the start and the tip. Starts are buried in the trunk top.
+# radius at the start and the tip. Starts are buried in the trunk top. Every
+# tip ends inside the sparse remnant dome (TREE_AUTUMN_STAGES), so no limb
+# sticks out above or around it.
 TREE_LIMBS = [
     (((0.0, 0.0, 0.74), (0.02, 0.0, 1.1), (0.07, 0.0, 1.42)), (0.075, 0.045)),
-    (((0.0, 0.0, 0.76), (-0.12, 0.06, 1.0), (-0.27, 0.18, 1.2)), (0.065, 0.04)),
-    (((0.0, 0.0, 0.78), (0.16, -0.08, 0.98), (0.33, -0.17, 1.24)), (0.062, 0.038)),
+    (((0.0, 0.0, 0.76), (-0.12, 0.06, 1.013), (-0.257, 0.1638, 1.2715)), (0.065, 0.04)),
+    (((0.0, 0.0, 0.78), (0.1535, -0.0767, 0.993), (0.304, -0.1505, 1.2855)), (0.062, 0.038)),
     (((0.0, 0.0, 0.8), (-0.06, -0.16, 1.02), (-0.13, -0.32, 1.3)), (0.06, 0.036)),
-    (((0.0, 0.0, 0.82), (0.12, 0.14, 1.08), (0.24, 0.27, 1.36)), (0.056, 0.035)),
+    (((0.0, 0.0, 0.82), (0.1135, 0.1335, 1.0865), (0.2205, 0.244, 1.373)), (0.056, 0.035)),
     # Two forks that split off the bare limbs.
-    (((0.17, -0.09, 1.04), (0.2, -0.07, 1.25), (0.21, -0.03, 1.44)), (0.04, 0.032)),
+    (((0.1635, -0.0835, 1.04), (0.2, -0.0668, 1.25), (0.21, -0.03, 1.44)), (0.04, 0.032)),
     (((-0.07, -0.18, 1.08), (-0.15, -0.17, 1.28), (-0.21, -0.12, 1.45)), (0.04, 0.032)),
 ]
 
-# Bare bush twigs in metres above the ground, as for TREE_LIMBS.
+# Bare bush twigs in metres above the ground, as for TREE_LIMBS. The two -y
+# twigs carry the sparse leaf cushion (BUSH_AUTUMN_STAGES); the two +y twigs
+# stay bare as a V. Every tip stays inside the thinning mound.
 BUSH_TWIGS = [
-    (((0.0, 0.0, -0.01), (0.02, 0.0, 0.18), (0.05, 0.02, 0.36)), (0.036, 0.024)),
-    (((0.01, 0.0, -0.01), (0.1, -0.06, 0.14), (0.2, -0.12, 0.28)), (0.034, 0.022)),
-    (((-0.01, 0.0, -0.01), (-0.1, 0.05, 0.13), (-0.19, 0.12, 0.29)), (0.034, 0.022)),
-    (((0.0, 0.01, -0.01), (-0.04, -0.1, 0.14), (-0.08, -0.2, 0.3)), (0.034, 0.022)),
+    (((0.0, 0.0, -0.01), (0.04, 0.06, 0.17), (0.1, 0.14, 0.295)), (0.036, 0.024)),
+    (((0.01, 0.0, -0.01), (0.06, -0.08, 0.14), (0.11, -0.165, 0.285)), (0.034, 0.022)),
+    (((-0.01, 0.0, -0.01), (-0.05, 0.06, 0.14), (-0.12, 0.14, 0.285)), (0.034, 0.022)),
+    (((0.0, 0.01, -0.01), (-0.06, -0.08, 0.14), (-0.11, -0.165, 0.29)), (0.034, 0.022)),
 ]
+
+# Tree autumn stages in metres above the ground: the same dome, smaller as
+# the leaves drop. (x, y, z, radius x/y, radius z, subdivisions, flat
+# underside height or None)
+TREE_AUTUMN_STAGES = {
+    "Tree_AutumnThinning": [(0.0, 0.0, 1.32, 0.46, 0.4, 3, 1.0)],
+    # The crown shrunk in place: one soft dome at the top of the limbs that
+    # every limb tip ends inside, with the fork bare below it. A clump off
+    # to one side or between the limbs read as a ball caught in the fork.
+    # Subdivision 3, like the thinning dome.
+    "Tree_AutumnSparse": [(0.01, -0.01, 1.39, 0.38, 0.29, 3, None)],
+}
+
+# Bush autumn stages in metres above the ground, as (mounds, lobes). Each
+# mound is (x, y, z, radius or (radius x, radius y), radius z,
+# subdivisions, material slot); `lobes` makes each mound one softly lobed
+# form instead of a lumpy ball.
+BUSH_AUTUMN_STAGES = {
+    # The same mound as summer, smaller as the leaves drop.
+    "Bush_AutumnThinning": (
+        [(0.0, 0.0, 0.17, 0.3, 0.24, 2, 0), (0.14, -0.1, 0.1, 0.16, 0.13, 2, 0)],
+        None,
+    ),
+    # The last leaves are one small oval cushion held up on the two -y
+    # twigs, beside the bare +y twigs in every rotation. A mound on the
+    # ground read as a puddle with sticks, a round ball as an apple.
+    "Bush_AutumnSparse": (
+        [(0.0, -0.19, 0.28, (0.19, 0.14), 0.13, 2, 0)],
+        "canopy",
+    ),
+}
 
 
 # --------------------------------------------------------------------- bush
@@ -793,20 +829,13 @@ def restyle_bush():
     bmesh.ops.scale(bm, vec=(2.0, 2.0, 2.0), verts=bm.verts)
     replace_mesh(bush, bm)
     bush.modifiers.clear()
-    # Autumn stages: the same mound, smaller as the leaves drop.
-    build_bush_mesh(
-        bpy.data.objects["Bush_AutumnThinning"],
-        [(0.0, 0.0, 0.17, 0.3, 0.24, 2, 0), (0.14, -0.1, 0.1, 0.16, 0.13, 2, 0)],
-        ["Material.ColorPaletteMain"],
-    )
-    # The last leaves are one low, wide, irregular mound that the bare twigs
-    # rise out of. A round ball here read as an apple or tomato.
-    build_bush_mesh(
-        bpy.data.objects["Bush_AutumnSparse"],
-        [(0.03, -0.02, 0.02, (0.3, 0.2), 0.085, 2, 0)],
-        ["Material.ColorPaletteMain"],
-        lobes=CANOPY_LOBES,
-    )
+    for object_name, (blobs, lobes) in BUSH_AUTUMN_STAGES.items():
+        build_bush_mesh(
+            bpy.data.objects[object_name],
+            blobs,
+            ["Material.ColorPaletteMain"],
+            lobes=CANOPY_LOBES if lobes == "canopy" else None,
+        )
     # Bare twigs for late autumn to spring. Bushes are numerous, so each
     # twig is a six-sided tube: together they stay under the triangle
     # budget in scene/autumnCanopy.unit.ts.

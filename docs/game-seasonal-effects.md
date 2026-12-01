@@ -110,10 +110,20 @@ See the [shrub review and release record](autumn-shrub-2026.md).
 ## Canopy retention
 
 `Tree.blend` retains its original summer mesh and adds named thinning/sparse
-canopies and an exposed branch mesh. `assets/create-tree-autumn-variants.py`
-reproduces these source meshes; export with the normal asset pipeline (a focused
-export may use `assets/export-game-assets.py -- --asset Tree`), followed by
+canopies and an exposed branch mesh. Since the party-toy restyle,
+`assets/scripts/generate-party-core.py` builds them (`TREE_AUTUMN_STAGES`,
+`TREE_LIMBS`, and for the bush `BUSH_AUTUMN_STAGES`, `BUSH_TWIGS`);
+`assets/create-tree-autumn-variants.py` and `create-bush-autumn-variants.py`
+only reproduce the retired low-poly shapes. Export with the normal asset
+pipeline (a focused export may use
+`assets/export-game-assets.py -- --asset Tree`), followed by
 `pnpm generate:models-types`. The manifest version invalidates the GLB URL cache.
+
+The sparse tree is one remnant dome on top of the limbs that every limb tip
+ends inside, with the fork bare below it. The sparse bush is one leaf cushion
+held up on its two -y twigs, beside the two bare +y twigs. Until 2026-12-01
+the tree clump sat between the limbs and the bush leaves lay on the ground;
+`scene/autumnCanopy.unit.ts` checks both placements against the exported GLBs.
 
 Each tree selects one canopy with a bounded ID-seeded retention offset. Sprigs
 belonging to the original full canopy disappear with that canopy; the same selected

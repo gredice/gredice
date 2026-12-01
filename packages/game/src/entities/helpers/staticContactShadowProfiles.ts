@@ -118,9 +118,10 @@ const staticContactShadowProfiles: Readonly<
     BirdFeeder: [round(0.22, 0.22, { strength: 0.8 })],
     BirdHouse: [round(0.24, 0.24, { strength: 0.85 })],
     Bucket: [round(0.24)],
-    // The bare winter bush (`Bush_AutumnSparse` and its branches) is about
-    // 0.4 across, so a tight contact stays all year and the pool under the
-    // full mound fades with the canopy like a crown pool.
+    // The winter bush (`Bush_AutumnSparse`, a leaf cushion held up on two
+    // twigs, and the bare twigs) is about 0.45 across, so a tight contact
+    // stays all year and the pool under the full mound fades with the
+    // canopy like a crown pool.
     Bush: [
         round(0.2, 0.2, { spread: 0.14 }),
         round(0.36, 0.36, { foliage: 'canopy', spread: 0.22 }),

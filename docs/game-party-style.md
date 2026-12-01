@@ -729,7 +729,7 @@ Weather (see [GAME_ART.md "Weather"](../GAME_ART.md#weather)):
   have the colour of the snowy ground behind them, so close up the tips look
   flatly cut (narrowed to `treeBranchUpRange` [0.35, 0.65]; [0.45, 0.75]
   keeps only the caps). In spring each
-  tree shows a small fresh-green sparse ball in the fork from about 23 to 27
+  tree shows a fresh-green sparse dome on its branch tips from about 23 to 27
   March until the thinning stage around 5 April. The single-entity
   `Tree.tsx` path renders with no crown in the component tests but was not
   checked by eye.
