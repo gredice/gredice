@@ -1,5 +1,6 @@
 import type { BlockData } from '@gredice/client';
 import {
+    createGardenBlockExpansionPlacementValidator,
     type GardenBlockExpansionIneligibleReason,
     type GardenBlockExpansionPlan,
     getGardenBlockExpansionClientMaxSide,
@@ -8,7 +9,6 @@ import {
     planGardenBlockExpansion,
 } from '@gredice/js/gardenBlockExpansion';
 import {
-    createGardenBlockPlacementValidator,
     type GardenBlockPlacementValidator,
     normalizeGardenBlockRotation,
 } from '@gredice/js/gardenBlocks';
@@ -58,7 +58,7 @@ export function createBlockExpansionValidator({
     blockName: string;
     garden: ExpansionGarden;
 }): GardenBlockPlacementValidator {
-    return createGardenBlockPlacementValidator({
+    return createGardenBlockExpansionPlacementValidator({
         blockName,
         stacks: createPlacementStacks(garden.stacks),
         blockNameById: createBlockNameById(garden.stacks),

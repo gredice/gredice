@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import {
-    createGardenBlockPlacementValidator,
-    type GardenBlockDataLike,
-    type GardenBlockGridPosition,
-    type GardenBlockPlacementValidator,
-    type GardenBlockStack,
+import type {
+    GardenBlockDataLike,
+    GardenBlockGridPosition,
+    GardenBlockPlacementValidator,
+    GardenBlockStack,
 } from '../gardenBlocks';
 import {
     clampGardenBlockExpansionCorner,
+    createGardenBlockExpansionPlacementValidator,
     type GardenBlockBatchPlacementInput,
     gardenAnimalBlockNames,
     gardenBlockExpansionClientMaxSide,
@@ -82,7 +82,7 @@ function createValidator(
     blockName: string,
     cells: [x: number, y: number, blocks: GardenBlock[]][],
 ) {
-    return createGardenBlockPlacementValidator({
+    return createGardenBlockExpansionPlacementValidator({
         blockName,
         ...createGarden(cells),
         blockDataByName,
@@ -132,9 +132,9 @@ function spyValidator(validator: GardenBlockPlacementValidator) {
         inner: GardenBlockPlacementValidator,
     ): GardenBlockPlacementValidator => ({
         blockName: inner.blockName,
-        validate: (position, rotation, options) => {
+        validate: (position, rotation) => {
             calls.validate.push({ position, rotation });
-            return inner.validate(position, rotation, options);
+            return inner.validate(position, rotation);
         },
         getCellTopHeight: (position) => inner.getCellTopHeight(position),
         isCellEmpty: (position) => inner.isCellEmpty(position),
@@ -497,6 +497,7 @@ describe('planGardenBlockExpansion', () => {
             [3, 0, [grass('g3'), { id: 'existing-soil', name: blockName }]],
             [4, 0, [{ id: 'crate', name: 'Crate' }]],
             [5, 0, [water('w5')]],
+            [6, 0, [grass('g6')]],
         ]);
 
         const plan = planGardenBlockExpansion({
@@ -504,7 +505,7 @@ describe('planGardenBlockExpansion', () => {
             rotation: 0,
             source: { x: 0, y: 0 },
             sourceBlockId: 'source',
-            corner: { x: 5, y: 0 },
+            corner: { x: 6, y: 0 },
             validator,
         });
 
@@ -517,12 +518,14 @@ describe('planGardenBlockExpansion', () => {
                 'occupied',
                 'invalid',
                 'invalid',
+                'place',
             ],
         );
         assert.deepStrictEqual(plan.placements, [
             { position: { x: 1, y: 0 }, expectedExistingBlocks: ['g1'] },
+            { position: { x: 6, y: 0 }, expectedExistingBlocks: ['g6'] },
         ]);
-        assert.deepStrictEqual(copyTopHeights(validator, plan), [2]);
+        assert.deepStrictEqual(copyTopHeights(validator, plan), [2, 2]);
         assert.deepStrictEqual(
             validateGardenBlockBatchPlacements({
                 blockName,
