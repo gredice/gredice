@@ -470,6 +470,22 @@ describe('purchaseGardenBlockBatch', () => {
         assert.equal(state.receipts.size, 1);
     });
 
+    it('appends terrain copies to the supporting stacks', async () => {
+        const harness = makeHarness();
+        const result = await harness.service(
+            harness.command({ blockName: 'Block_Grass', expectedUnitPrice: 5 }),
+        );
+
+        assert.ok(result.ok);
+        assert.equal(result.chargedSunflowers, 10);
+        assert.deepEqual(harness.appendCalls, [
+            [
+                { x: 1, y: 0, blocks: ['ground-2', 'placed-1'] },
+                { x: 0, y: 0, blocks: ['ground-1', 'placed-2'] },
+            ],
+        ]);
+    });
+
     it('normalizes rotation 5 to 1 and null to 0 before writing, hashing and replying', async () => {
         for (const [requested, expected] of [
             [5, 1],

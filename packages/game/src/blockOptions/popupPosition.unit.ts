@@ -94,8 +94,9 @@ describe('resolveBlockOptionsPopupPlacement', () => {
             right.left,
             viewport.width - blockOptionsPopupMargin - size.width,
         );
-        // The tail stops short of the rounded corner.
-        assert.equal(right.tailOffset, size.width - 16);
+        // The tail stops short of the rounded corner, so it opens out of
+        // the straight rim.
+        assert.equal(right.tailOffset, size.width - 30);
         assertInside(right);
     });
 

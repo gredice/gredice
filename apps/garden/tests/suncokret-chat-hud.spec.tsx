@@ -234,6 +234,68 @@ test('production chat hides developer controls and shows visual usage', async ({
     ).toBeVisible();
 });
 
+for (const { layout, viewport } of [
+    { layout: 'stacked above', viewport: MOBILE_VIEWPORT },
+    { layout: 'beside', viewport: { width: 1440, height: 900 } },
+]) {
+    test(`the greeting tail joins the rim and points at the sunflower ${layout} it`, async ({
+        mount,
+        page,
+    }) => {
+        await page.setViewportSize(viewport);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await mockSuncokretRoutes(page);
+        await mount(<SuncokretChatHudStory />);
+
+        const bubble = page.locator(
+            '[data-suncokret-greeting] > button[aria-haspopup="dialog"]',
+        );
+        const tail = bubble.locator('> span[aria-hidden="true"]');
+        const medallion = page.locator(
+            '[data-suncokret-hud-trigger] [data-game-medallion]',
+        );
+        await expect(bubble).toBeVisible();
+        await expect(tail).toHaveCount(1);
+
+        const [bubbleBox, tailBox, medallionBox] = await Promise.all([
+            bubble.boundingBox(),
+            tail.boundingBox(),
+            medallion.boundingBox(),
+        ]);
+        if (!bubbleBox || !tailBox || !medallionBox) {
+            throw new Error('Expected the greeting, its tail and medallion');
+        }
+        // A square turned exactly 45deg, so both of its rimmed edges leave
+        // the bubble's rim at the same angle.
+        const turn = await tail.evaluate((node) => {
+            const { a, b } = new DOMMatrix(getComputedStyle(node).transform);
+            return (Math.atan2(b, a) * 180) / Math.PI;
+        });
+        expect(Math.abs((((turn % 90) + 90) % 90) - 45)).toBeLessThan(0.5);
+
+        const tailX = tailBox.x + tailBox.width / 2;
+        const tailY = tailBox.y + tailBox.height / 2;
+        const medallionX = medallionBox.x + medallionBox.width / 2;
+        const medallionY = medallionBox.y + medallionBox.height / 2;
+
+        // The tail's centre sits in the rim it leaves, so its plain half
+        // stays over the bubble, and it lines up with the sunflower.
+        if (viewport.width < 1280) {
+            const bottom = bubbleBox.y + bubbleBox.height;
+            expect(tailY).toBeGreaterThanOrEqual(bottom - 6);
+            expect(tailY).toBeLessThanOrEqual(bottom);
+            expect(Math.abs(tailX - medallionX)).toBeLessThanOrEqual(1);
+            expect(tailBox.y + tailBox.height).toBeLessThan(medallionBox.y);
+        } else {
+            const right = bubbleBox.x + bubbleBox.width;
+            expect(tailX).toBeGreaterThanOrEqual(right - 3);
+            expect(tailX).toBeLessThanOrEqual(right);
+            expect(Math.abs(tailY - medallionY)).toBeLessThanOrEqual(1);
+            expect(tailBox.x + tailBox.width).toBeLessThan(medallionBox.x);
+        }
+    });
+}
+
 test('the closed chat greets from a bubble that opens the chat once per session', async ({
     mount,
     page,

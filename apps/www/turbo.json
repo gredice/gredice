@@ -13,6 +13,7 @@
                 "FACEBOOK_CAPI_API_VERSION",
                 "FACEBOOK_CAPI_PIXEL_ID",
                 "FACEBOOK_CAPI_TOKEN",
+                "FLAGS_SECRET",
                 "GREDICE_ADVENT_2026_RULES_PUBLISHED",
                 "GREDICE_API_HOST",
                 "GREDICE_GOOGLE_MAPS_API_KEY",

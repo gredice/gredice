@@ -30,6 +30,11 @@ import {
     mapGardenAchievementCommands,
 } from '../helpers/gardenAchievementEvaluation';
 import { isCanonicalSelectedPlantingSowedEvent } from '../helpers/selectedPlantingSowedEvent';
+import {
+    AccountDeletionInProgressError,
+    AccountNotFoundError,
+    withAccountDeletionFenceTransaction,
+} from './accountDeletionFenceRepo';
 import { getEntitiesFormatted } from './entitiesRepo';
 import type { RaisedBedFieldPlantEventsPayload } from './events/types';
 
@@ -369,21 +374,37 @@ async function createPlannedAchievements(
 ) {
     let created = 0;
     for (const plan of plans) {
-        const result = await createAccountAchievement(
-            plan.accountId,
-            plan.definition.key,
-            {
-                earnedAt: plan.earnedAt,
-                progressValue: plan.progressValue,
-                threshold: plan.definition.threshold ?? null,
-                skipReward: plan.skipReward,
-            },
-        );
-        if (result.created) {
-            created += 1;
-            ensureAccountSet(existingByAccount, plan.accountId).add(
-                plan.definition.key,
+        try {
+            // Eligibility was read earlier. Coordinate with deletion before
+            // committing the achievement and its reward together.
+            const result = await withAccountDeletionFenceTransaction(
+                plan.accountId,
+                (db) =>
+                    createAccountAchievement(
+                        plan.accountId,
+                        plan.definition.key,
+                        {
+                            earnedAt: plan.earnedAt,
+                            progressValue: plan.progressValue,
+                            threshold: plan.definition.threshold ?? null,
+                            skipReward: plan.skipReward,
+                        },
+                        db,
+                    ),
             );
+            if (result.created) {
+                created += 1;
+                ensureAccountSet(existingByAccount, plan.accountId).add(
+                    plan.definition.key,
+                );
+            }
+        } catch (error) {
+            if (
+                !(error instanceof AccountNotFoundError) &&
+                !(error instanceof AccountDeletionInProgressError)
+            ) {
+                throw error;
+            }
         }
     }
 

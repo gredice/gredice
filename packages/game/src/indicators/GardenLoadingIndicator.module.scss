@@ -1,124 +1,348 @@
 @use "sass:color";
-$color: #a4b453;
-$colorRight: color.adjust($color, $lightness: -10%);
-$colorLeft: color.adjust($color, $lightness: -5%);
-$shadow: rgba(123, 159, 110, 0.154);
+@use "sass:list";
+@use "sass:math";
 
-.boxes {
-    --size: 42px;
-    --duration: 800ms;
-    height: calc(var(--size) * 2);
-    width: calc(var(--size) * 3);
+/*
+ * Four grass blocks of the garden, drawn in CSS so the loader needs no
+ * image and no canvas. The colours are what a sunlit block shows on screen
+ * (GAME_ART.md, grass and terrain soil body), with the side the key light
+ * misses in the scene's cool shade.
+ */
+$grass: #7bd03a;
+$grass-rim: #8cdb4c;
+$grass-lip: #6fc230;
+$grass-lip-under: #5fa628;
+$grass-shade-rim: #579a4f;
+$grass-shade: #47814f;
+$grass-shade-under: #3f7449;
+$soil: #c36f3d;
+$soil-base: #b0603a;
+$soil-shade: #94505f;
+$soil-shade-base: #864558;
+$floor-shadow: #2f3a9e;
+
+$size: 44px;
+$corner: 6px;
+$tuck: 2px;
+/*
+ * Wall heights, measured along the floor's diagonal. The floor is seen at
+ * 45° and squashed to half its height, so every 1px here is 0.7px on screen.
+ */
+$lip-depth: 8px;
+$body-depth: 24px;
+$float: 62px;
+$duration: 900ms;
+$glide: cubic-bezier(0.645, 0.045, 0.355, 1);
+
+/* A lip: a light rim where it rounds over, darker where it tucks in. */
+@function lip-colors($rim, $face, $under) {
+    $colors: ();
+    $steps: math.div($lip-depth, 1px);
+    @for $step from 1 through $steps {
+        $color: $face;
+        @if $step <= 2 {
+            $color: $rim;
+        } @else if $step > $steps - 2 {
+            $color: $under;
+        }
+        $colors: list.append($colors, $color);
+    }
+    @return $colors;
+}
+
+/* The soil wall, a little darker toward its base. */
+@function soil-colors($top, $base) {
+    $colors: ();
+    $steps: math.div($body-depth - $lip-depth, 1px);
+    @for $step from 1 through $steps {
+        $depth: math.percentage(math.div($step - 1, $steps - 1));
+        $colors: list.append($colors, color.mix($base, $top, $depth));
+    }
+    @return $colors;
+}
+
+/*
+ * The walls hanging under a block's top: copies of the top pushed toward
+ * the viewer along the floor's diagonal land straight below it on screen.
+ * The first copy is drawn on top, so each one shows as a 1px band of the
+ * wall, the lip first and the soil under it.
+ */
+@function walls($lip, $soil) {
+    $bands: ();
+    $colors: list.join($lip, $soil);
+    @for $step from 1 through list.length($colors) {
+        $offset: $step * 1px;
+        $band: $offset $offset list.nth($colors, $step);
+        $bands: list.append($bands, $band, comma);
+    }
+    @return $bands;
+}
+
+.blocks {
     position: relative;
-    transform-style: preserve-3d;
-    transform-origin: 50% 50%;
-    margin-top: calc(var(--size) * 1.5 * -1);
-    transform: rotateX(60deg) rotateZ(45deg) rotateY(0deg) translateZ(0px);
-    & > div {
-        width: var(--size);
-        height: var(--size);
-        top: 0;
-        left: 0;
-        position: absolute;
-        transform-style: preserve-3d;
-        &:nth-child(1) {
-            transform: translate(100%, 0);
-            animation: box1 var(--duration) linear infinite;
-        }
-        &:nth-child(2) {
-            transform: translate(0, 100%);
-            animation: box2 var(--duration) linear infinite;
-        }
-        &:nth-child(3) {
-            transform: translate(100%, 100%);
-            animation: box3 var(--duration) linear infinite;
-        }
-        &:nth-child(4) {
-            transform: translate(200%, 0);
-            animation: box4 var(--duration) linear infinite;
-        }
-        & > div {
-            --background: #{$color};
-            --top: auto;
-            --right: auto;
-            --bottom: auto;
-            --left: auto;
-            --translateZ: calc(var(--size) / 2);
-            --rotateY: 0deg;
-            --rotateX: 0deg;
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            background: var(--background);
-            top: var(--top);
-            right: var(--right);
-            bottom: var(--bottom);
-            left: var(--left);
-            transform: rotateY(var(--rotateY)) rotateX(var(--rotateX))
-                translateZ(var(--translateZ));
-            &:nth-child(1) {
-                --top: 0;
-                --left: 0;
-            }
-            &:nth-child(2) {
-                --background: #{$colorRight};
-                --right: 0;
-                --rotateY: 90deg;
-            }
-            &:nth-child(3) {
-                --background: #{$colorLeft};
-                --rotateX: -90deg;
-            }
-            &:nth-child(4) {
-                --background: #{$shadow};
-                --top: 0;
-                --left: 0;
-                --translateZ: calc(var(--size) * 3 * -1);
-            }
-        }
+    width: $size * 3;
+    height: $size * 2;
+    margin-top: $size * -1.5;
+    transform: scaleY(0.5) rotate(45deg);
+}
+
+.shadows {
+    position: absolute;
+    inset: 0;
+    translate: $float $float;
+    opacity: 0.18;
+    filter: blur(2px);
+}
+
+.shadow,
+.block {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: $size;
+    height: $size;
+    /* Longhands: the build minifies a nameless shorthand to `none`. */
+    animation-duration: $duration;
+    animation-iteration-count: infinite;
+}
+
+.shadow {
+    background: $floor-shadow;
+}
+
+.cap,
+.cap::before,
+.cap::after {
+    position: absolute;
+    inset: 0;
+}
+
+/*
+ * A block reaches a little under the neighbours drawn after it, so two
+ * blocks side by side leave no seam between their tops or their walls.
+ */
+.cap {
+    inset: 0 (-$tuck) (-$tuck) 0;
+    background: $grass-rim;
+    box-shadow: walls(
+        lip-colors($grass-rim, $grass-lip, $grass-lip-under),
+        soil-colors($soil, $soil-base)
+    );
+    animation-duration: $duration;
+    animation-iteration-count: infinite;
+}
+
+.cap::before,
+.cap::after {
+    content: "";
+    border-radius: inherit;
+}
+
+/* The walls the light misses: everything right of the block's near corner. */
+.cap::before {
+    clip-path: polygon(0 0, 200% 0, 200% 200%);
+    box-shadow: walls(
+        lip-colors($grass-shade-rim, $grass-shade, $grass-shade-under),
+        soil-colors($soil-shade, $soil-shade-base)
+    );
+}
+
+.cap::after {
+    background: $grass;
+}
+
+/*
+ * The blocks never swap depth while they shuffle, so the order they are
+ * listed in is also their drawing order, from the back of the floor to the
+ * front.
+ *
+ * Blocks that touch read as one piece of ground, like the garden floor:
+ * a corner is round only while it is an outer corner of the whole shape.
+ * Each block lists its corners clockwise from the far one (far, right,
+ * near, left on screen) and squares them off as a neighbour slides in.
+ */
+.back {
+    translate: 0 100%;
+    animation-name: shuffle-back;
+
+    .cap {
+        border-radius: $corner 0 0 $corner;
+        animation-name: corners-back;
     }
 }
 
-@keyframes box1 {
+.middle {
+    translate: 100% 0;
+    animation-name: shuffle-middle;
+
+    .cap {
+        border-radius: $corner 0 0 0;
+        animation-name: corners-middle;
+    }
+}
+
+.near {
+    translate: 100% 100%;
+    animation-name: shuffle-near;
+
+    .cap {
+        border-radius: 0 0 $corner 0;
+        animation-name: corners-near;
+    }
+}
+
+.front {
+    translate: 200% 0;
+    animation-name: shuffle-front;
+
+    .cap {
+        border-radius: 0 $corner $corner 0;
+        animation-name: corners-front;
+    }
+}
+
+/*
+ * First half: the back block slides up the left column and the front block
+ * down the right one. Second half: the far row slides right and the near
+ * row left, so the shape is back where it started, one block along.
+ */
+@keyframes shuffle-back {
+    0% {
+        translate: 0 100%;
+        animation-timing-function: $glide;
+    }
+    50% {
+        translate: 0 0;
+        animation-timing-function: $glide;
+    }
+    100% {
+        translate: 100% 0;
+    }
+}
+
+@keyframes shuffle-middle {
     0%,
     50% {
-        transform: translate(100%, 0);
+        translate: 100% 0;
+        animation-timing-function: $glide;
     }
     100% {
-        transform: translate(200%, 0);
+        translate: 200% 0;
     }
 }
 
-@keyframes box2 {
-    0% {
-        transform: translate(0, 100%);
-    }
-    50% {
-        transform: translate(0, 0);
-    }
-    100% {
-        transform: translate(100%, 0);
-    }
-}
-
-@keyframes box3 {
+@keyframes shuffle-near {
     0%,
     50% {
-        transform: translate(100%, 100%);
+        translate: 100% 100%;
+        animation-timing-function: $glide;
     }
     100% {
-        transform: translate(0, 100%);
+        translate: 0 100%;
     }
 }
 
-@keyframes box4 {
+@keyframes shuffle-front {
     0% {
-        transform: translate(200%, 0);
+        translate: 200% 0;
+        animation-timing-function: $glide;
     }
     50% {
-        transform: translate(200%, 100%);
+        translate: 200% 100%;
+        animation-timing-function: $glide;
     }
     100% {
-        transform: translate(100%, 100%);
+        translate: 100% 100%;
+    }
+}
+
+/*
+ * A corner opens or closes over the stretch where the edge beside it is
+ * shorter than the corner is round: the first and last 15% of a slide in
+ * the first half, and the moment the two rows line up in the second.
+ */
+$corner-opens: cubic-bezier(0.55, 0.055, 0.675, 0.19);
+$corner-closes: cubic-bezier(0.215, 0.61, 0.355, 1);
+
+@keyframes corners-back {
+    0%,
+    73.5% {
+        border-radius: $corner 0 0 $corner;
+    }
+    74.7%,
+    100% {
+        border-radius: $corner 0 0 0;
+    }
+}
+
+@keyframes corners-middle {
+    0% {
+        border-radius: $corner 0 0 0;
+        animation-timing-function: $corner-opens;
+    }
+    15%,
+    34% {
+        border-radius: $corner $corner 0 0;
+        animation-timing-function: $corner-closes;
+    }
+    50%,
+    74.7% {
+        border-radius: 0 $corner 0 0;
+    }
+    76%,
+    100% {
+        border-radius: 0 $corner $corner 0;
+    }
+}
+
+@keyframes corners-near {
+    0% {
+        border-radius: 0 0 $corner 0;
+        animation-timing-function: $corner-opens;
+    }
+    15%,
+    34% {
+        border-radius: 0 0 $corner $corner;
+        animation-timing-function: $corner-closes;
+    }
+    50%,
+    74.7% {
+        border-radius: 0 0 0 $corner;
+    }
+    76%,
+    100% {
+        border-radius: $corner 0 0 $corner;
+    }
+}
+
+@keyframes corners-front {
+    0%,
+    73.5% {
+        border-radius: 0 $corner $corner 0;
+    }
+    74.7%,
+    100% {
+        border-radius: 0 0 $corner 0;
+    }
+}
+
+@keyframes pulse {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0.55;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .shadow,
+    .block,
+    .block .cap {
+        animation: none;
+    }
+
+    .blocks {
+        animation: pulse 1200ms ease-in-out infinite alternate;
     }
 }

@@ -3,6 +3,16 @@ import { GameSceneLauncher } from './GameSceneLauncher';
 
 const debugGroups = [
     {
+        title: 'Configuration',
+        pages: [
+            {
+                href: '/debug/flags',
+                title: 'Feature flags',
+                description: 'Override flag values in this browser.',
+            },
+        ],
+    },
+    {
         title: 'Entities',
         pages: [
             {
