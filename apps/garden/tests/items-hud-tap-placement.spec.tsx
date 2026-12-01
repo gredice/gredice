@@ -593,11 +593,10 @@ test.describe('narrow screen with a mouse', () => {
             .getByRole('button', { name: 'Blokovi', exact: true })
             .click();
         await page.getByRole('button', { name: 'Kamen', exact: true }).click();
-        const stone = page.locator(
-            '[data-items-picker-layout="sheet"] [data-items-hud-entity="Block_Stone"]',
-        );
-        await stone.focus();
-        await page.keyboard.press('Enter');
+        const sheet = page.locator('[data-items-picker-layout="sheet"]');
+        await expect(sheet).not.toHaveAttribute('data-starting-style', '');
+        const stone = sheet.locator('[data-items-hud-entity="Block_Stone"]');
+        await stone.press('Enter');
 
         await expect(stone).toHaveAttribute('aria-expanded', 'true');
         await expect(page.getByTestId('pending-placement-state')).toHaveText(
