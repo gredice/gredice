@@ -5,6 +5,7 @@ import {
     createPendingHudPlacementStore,
     getPendingHudPlacementSavedRotation,
     getPendingHudPlacementStore,
+    getPendingHudPurchaseScope,
 } from './pendingHudPlacement';
 
 const gameOptions = { appBaseUrl: '', freezeTime: null, isMock: true };
@@ -172,4 +173,98 @@ test('each game store owns its own pending placement', () => {
         getPendingHudPlacementStore(first).getState().placement?.blockName,
         'Tree',
     );
+});
+
+const command = {
+    blockName: 'Tree',
+    expectedExistingBlocks: [],
+    operationId: 'purchase-1',
+    position: { x: 1, y: 2 },
+    rotation: -1,
+};
+
+test('clearing a purchase removes the key from memory and session storage', (t) => {
+    const scope = getPendingHudPurchaseScope(10, 'clear-account', null);
+    assert.ok(scope);
+    const key = `gredice.hud-purchase.v1:${scope.key}`;
+    t.after(() => sessionStorage.removeItem(key));
+    const store = createPendingHudPlacementStore();
+
+    store.getState().savePurchase(scope, { command, status: 'sending' });
+    assert.ok(sessionStorage.getItem(key));
+    store.getState().savePurchase(scope, undefined);
+
+    assert.equal(Object.hasOwn(store.getState().purchases, scope.key), false);
+    assert.equal(sessionStorage.getItem(key), null);
+    assert.equal(store.getState().restorePurchase(scope), undefined);
+});
+
+test('same-tab recovery expires after 24 hours even if the request was retried', (t) => {
+    const scope = getPendingHudPurchaseScope(10, 'expiry-account', null);
+    assert.ok(scope);
+    const key = `gredice.hud-purchase.v1:${scope.key}`;
+    t.after(() => sessionStorage.removeItem(key));
+    let now = 1_800_000_000_000;
+    t.mock.method(Date, 'now', () => now);
+    const hour = 60 * 60 * 1000;
+    sessionStorage.setItem(key, JSON.stringify(command));
+
+    const store = createPendingHudPlacementStore();
+    assert.deepEqual(store.getState().restorePurchase(scope)?.command, command);
+    now += 23 * hour;
+    store.getState().savePurchase(scope, { command, status: 'sending' });
+    store.getState().savePurchase(scope, { command, status: 'unconfirmed' });
+    assert.deepEqual(
+        createPendingHudPlacementStore().getState().restorePurchase(scope)
+            ?.command,
+        command,
+    );
+
+    now += hour;
+    store.getState().prunePurchases();
+    assert.equal(Object.hasOwn(store.getState().purchases, scope.key), false);
+    assert.equal(sessionStorage.getItem(key), null);
+});
+
+test('a loaded garden list prunes deleted gardens from memory and session storage for that account', (t) => {
+    const removed = getPendingHudPurchaseScope(1, 'account', null);
+    const storedOnly = getPendingHudPurchaseScope(2, 'account', null);
+    const retained = getPendingHudPurchaseScope(3, 'account', null);
+    const otherAccount = getPendingHudPurchaseScope(1, 'other-account', null);
+    const sandbox = getPendingHudPurchaseScope(1, undefined, 'account');
+    assert.ok(removed && storedOnly && retained && otherAccount && sandbox);
+    const store = createPendingHudPlacementStore();
+    const { savePurchase } = store.getState();
+    const purchase: Parameters<typeof savePurchase>[1] = {
+        command,
+        status: 'sending',
+    };
+    t.after(() => {
+        for (const scope of [
+            removed,
+            storedOnly,
+            retained,
+            otherAccount,
+            sandbox,
+        ]) {
+            store.getState().savePurchase(scope, undefined);
+        }
+    });
+
+    for (const scope of [removed, retained, otherAccount, sandbox]) {
+        store.getState().savePurchase(scope, purchase);
+    }
+    createPendingHudPlacementStore()
+        .getState()
+        .savePurchase(storedOnly, purchase);
+
+    store.getState().prunePurchases(new Map([['account', new Set([3])]]));
+
+    assert.equal(Object.hasOwn(store.getState().purchases, removed.key), false);
+    const reloaded = createPendingHudPlacementStore().getState();
+    assert.equal(reloaded.restorePurchase(removed), undefined);
+    assert.equal(reloaded.restorePurchase(storedOnly), undefined);
+    assert.deepEqual(reloaded.restorePurchase(retained)?.command, command);
+    assert.deepEqual(reloaded.restorePurchase(otherAccount)?.command, command);
+    assert.deepEqual(store.getState().purchases[sandbox.key]?.command, command);
 });

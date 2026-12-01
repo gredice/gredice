@@ -184,6 +184,15 @@ export type PurchaseGardenBlockCommand = Readonly<{
     variant?: number;
 }>;
 
+type ValidatedPurchaseCommand = PurchaseGardenBlockCommand &
+    (
+        | { rotation?: undefined }
+        | {
+              rotation: number;
+              position: NonNullable<PurchaseGardenBlockCommand['position']>;
+          }
+    );
+
 type PurchaseGardenBlockFailureCode =
     | 'APPEARANCE_VARIANT_INVALID'
     | 'APPEARANCE_VARIANT_REQUIRED'
@@ -198,7 +207,8 @@ type PurchaseGardenBlockFailureCode =
     | 'INSUFFICIENT_SUNFLOWERS'
     | 'OPERATION_CONFLICT'
     | 'OPERATION_FAILED'
-    | 'OPERATION_RECEIPT_INVALID';
+    | 'OPERATION_RECEIPT_INVALID'
+    | 'ROTATED_BLOCK_PLACEMENT_REJECTED';
 
 type PurchaseGardenBlockStatus = 400 | 404 | 409 | 500 | 503;
 
@@ -245,7 +255,9 @@ function assertBoundedIdentifier(value: string, name: string, limit: number) {
     }
 }
 
-function assertCommand(command: PurchaseGardenBlockCommand) {
+function assertCommand(
+    command: PurchaseGardenBlockCommand,
+): asserts command is ValidatedPurchaseCommand {
     if (!command.accountId.trim()) {
         fail('GARDEN_NOT_FOUND', 404, 'Garden not found');
     }
@@ -283,6 +295,13 @@ function assertCommand(command: PurchaseGardenBlockCommand) {
             'BLOCK_PLACEMENT_INVALID',
             400,
             'Garden block rotation is invalid',
+        );
+    }
+    if (command.rotation !== undefined && !command.position) {
+        fail(
+            'BLOCK_PLACEMENT_INVALID',
+            400,
+            'Garden block position is required with rotation',
         );
     }
     if (
@@ -401,13 +420,12 @@ function operationPayload(command: PurchaseGardenBlockCommand) {
 }
 
 function resolvePurchasePlacement(
-    command: PurchaseGardenBlockCommand,
+    command: ValidatedPurchaseCommand,
     snapshot: GardenBlockPurchaseSnapshot,
     blockData: readonly BlockData[],
     resolvePlacement: PurchaseGardenBlockDependencies<unknown>['resolveGardenBlockPlacement'],
 ) {
-    const { blockName, rotation } = command;
-    let position = command.position;
+    const { blockName, position, rotation } = command;
     if (
         rotation !== undefined &&
         rotation !== 0 &&
@@ -420,7 +438,7 @@ function resolvePurchasePlacement(
         );
     }
 
-    if (rotation === undefined || !position) {
+    if (rotation === undefined) {
         const placement = resolvePlacement({
             blockName,
             stacks: snapshot.stacks.map((stack) => ({
@@ -439,16 +457,9 @@ function resolvePurchasePlacement(
             requestedPosition: position,
         });
         if (!placement.valid) {
-            fail(
-                'BLOCK_PLACEMENT_INVALID',
-                rotation === undefined ? 400 : 409,
-                placement.error,
-            );
+            fail('BLOCK_PLACEMENT_INVALID', 400, placement.error);
         }
-        if (rotation === undefined) {
-            return placement.placement;
-        }
-        position = { x: placement.placement.x, y: placement.placement.y };
+        return placement.placement;
     }
 
     const validation = validateNewRotatedBlockPlacement({
@@ -462,7 +473,7 @@ function resolvePurchasePlacement(
         fail(
             validation.status === 503
                 ? 'BLOCK_DIRECTORY_UNAVAILABLE'
-                : 'BLOCK_PLACEMENT_INVALID',
+                : 'ROTATED_BLOCK_PLACEMENT_REJECTED',
             validation.status,
             validation.error,
         );

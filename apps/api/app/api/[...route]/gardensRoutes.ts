@@ -2641,7 +2641,7 @@ const app = new Hono<{ Variables: AuthVariables }>()
         '/:gardenId/blocks',
         describeRoute({
             description:
-                'Purchase and atomically place a block in a garden for the current user, with an optional rotation in quarter turns. A conflicting rotated footprint returns 409 before any charge. Exact retries with the same client-supplied operation ID replay the saved result; legacy requests without one receive a new server-generated ID per request.',
+                'Purchase and atomically place a block in a garden for the current user. Supply a position when specifying a rotation in quarter turns. A conflicting rotated footprint returns 409 before any charge. Exact retries with the same client-supplied operation ID replay the saved result; legacy requests without one receive a new server-generated ID per request.',
             security: authSecurity,
             tags: ['Gardens'],
         }),

@@ -786,7 +786,7 @@ export function validateNewRotatedBlockPlacement({
     rotation: number;
     snapshot: GardenRotationSnapshot;
 }) {
-    const blockIds = new Set(snapshot.blocks.map((block) => block.id));
+    const blockIds = new Set(snapshot.stacks.flatMap((stack) => stack.blocks));
     let candidateId = 'purchase-candidate';
     for (let suffix = 1; blockIds.has(candidateId); suffix++) {
         candidateId = `purchase-candidate-${suffix.toString()}`;
@@ -810,10 +810,12 @@ export function validateNewRotatedBlockPlacement({
             placement: { stack, stackIndex: existingBlocks.length },
             snapshot: {
                 blocks: [
-                    ...snapshot.blocks.map((entry) => ({
-                        ...entry,
-                        rotation: entry.rotation ?? null,
-                    })),
+                    ...snapshot.blocks
+                        .filter((entry) => blockIds.has(entry.id))
+                        .map((entry) => ({
+                            ...entry,
+                            rotation: entry.rotation ?? null,
+                        })),
                     block,
                 ],
                 stacks: existing

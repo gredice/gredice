@@ -13,6 +13,11 @@ import {
     Vector3,
 } from 'three';
 import {
+    createRaisedBedPlantShadowProxyGeometry,
+    createRaisedBedPlantShadowProxyMaterial,
+    GENERATED_PLANT_SHADOW_LAYER,
+} from '../entities/raisedBed/plantShadowProxy';
+import {
     type BlockInteractionLayerTarget,
     blockInteractionPassthroughUserDataKey,
     getBlockInteractionHitboxCenter,
@@ -306,6 +311,58 @@ describe('hasCloserNonLayerIntersection', () => {
 });
 
 describe('visible block surfaces for tap placement', () => {
+    it('keeps a +X side-face hit inside the struck block cell', () => {
+        const root = new Object3D();
+        const block = new Mesh(new BoxGeometry(), new MeshBasicMaterial());
+        root.add(block);
+        root.updateMatrixWorld(true);
+        const ray = new Ray(new Vector3(3, 0, 0), new Vector3(-1, 0, 0));
+
+        assert.deepEqual(resolveVisibleBlockSurfaceCell(root, ray), {
+            x: 0,
+            z: 0,
+        });
+    });
+
+    it('picks the visible block behind a fully transparent mesh', () => {
+        const root = new Object3D();
+        const box = new BoxGeometry();
+        const hidden = new Mesh(
+            box,
+            new MeshBasicMaterial({ opacity: 0, transparent: true }),
+        );
+        const visible = new Mesh(box, new MeshBasicMaterial());
+        hidden.position.x = 2;
+        root.add(hidden, visible);
+        root.updateMatrixWorld(true);
+        const ray = new Ray(new Vector3(4, 0, 0), new Vector3(-1, 0, 0));
+
+        assert.deepEqual(resolveVisibleBlockSurfaceCell(root, ray), {
+            x: 0,
+            z: 0,
+        });
+    });
+
+    it('picks through the raised-bed plant shadow proxy', () => {
+        const root = new Object3D();
+        const shadowProxy = new InstancedMesh(
+            createRaisedBedPlantShadowProxyGeometry(),
+            createRaisedBedPlantShadowProxyMaterial(),
+            1,
+        );
+        shadowProxy.layers.set(GENERATED_PLANT_SHADOW_LAYER);
+        shadowProxy.setMatrixAt(0, new Matrix4().makeTranslation(2, 0, 0));
+        const block = new Mesh(new BoxGeometry(), new MeshBasicMaterial());
+        root.add(shadowProxy, block);
+        root.updateMatrixWorld(true);
+        const ray = new Ray(new Vector3(4, 0.25, 0), new Vector3(-1, 0, 0));
+
+        assert.deepEqual(resolveVisibleBlockSurfaceCell(root, ray), {
+            x: 0,
+            z: 0,
+        });
+    });
+
     it('picks the hit cell of an offset multi-cell model', () => {
         const root = new Object3D();
         const stand = new InstancedMesh(

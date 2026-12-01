@@ -58,6 +58,7 @@ describe('garden block purchase route schemas', () => {
             assert.equal(
                 gardenBlockPurchaseBodySchema.parse({
                     blockName: 'LemonadeStand',
+                    position: { x: 0, y: 0 },
                     rotation,
                 }).rotation,
                 rotation,
@@ -73,10 +74,20 @@ describe('garden block purchase route schemas', () => {
             assert.equal(
                 gardenBlockPurchaseBodySchema.safeParse({
                     blockName: 'LemonadeStand',
+                    position: { x: 0, y: 0 },
                     rotation,
                 }).success,
                 false,
             );
         }
+    });
+
+    it('requires a position even when the supplied rotation is zero', () => {
+        const result = gardenBlockPurchaseBodySchema.safeParse({
+            blockName: 'LemonadeStand',
+            rotation: 0,
+        });
+        assert.equal(result.success, false);
+        assert.deepEqual(result.error?.issues[0]?.path, ['position']);
     });
 });

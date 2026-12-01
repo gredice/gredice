@@ -67,4 +67,12 @@ export const gardenBlockPurchaseBodySchema = z
             .strict()
             .optional(),
     })
-    .strict();
+    .strict()
+    .refine(
+        ({ position, rotation }) =>
+            rotation === undefined || position !== undefined,
+        {
+            message: 'Garden block position is required with rotation',
+            path: ['position'],
+        },
+    );

@@ -13,6 +13,7 @@ import {
 } from './hooks/useGardenAccountGroups';
 import { useGardensKeys } from './hooks/useGardens';
 import { useSwitchGardenAccount } from './hooks/useSwitchGardenAccount';
+import { usePendingHudPlacementStore } from './hud/pendingHudPlacement';
 import { useCurrentGardenIdParam } from './useUrlState';
 
 export function GardenSelectionGate({
@@ -22,6 +23,7 @@ export function GardenSelectionGate({
     disabled?: boolean;
 }>) {
     const queryClient = useQueryClient();
+    const pendingStore = usePendingHudPlacementStore();
     const [selectedGardenId] = useCurrentGardenIdParam();
     const [selectionResolved, setSelectionResolved] = useState(disabled);
     const preferredAccountIdRef = useRef<string | null | undefined>(undefined);
@@ -33,6 +35,23 @@ export function GardenSelectionGate({
         isLoading: accountGroupsLoading,
     } = useGardenAccountGroups(disabled);
     const { mutate: switchGardenAccount } = useSwitchGardenAccount();
+
+    useEffect(() => {
+        const gardensByAccount = accountGroups?.map(
+            (group) =>
+                [
+                    group.accountId,
+                    new Set(group.gardens.map((garden) => garden.id)),
+                ] satisfies [string, Set<number>],
+        );
+        pendingStore
+            .getState()
+            .prunePurchases(
+                gardensByAccount && !disabled
+                    ? new Map(gardensByAccount)
+                    : undefined,
+            );
+    }, [accountGroups, disabled, pendingStore]);
 
     if (
         preferredAccountIdRef.current === undefined &&

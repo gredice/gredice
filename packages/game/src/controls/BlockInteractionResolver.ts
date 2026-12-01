@@ -48,6 +48,7 @@ const hitboxMax = new Vector3();
 const hitboxIntersection = new Vector3();
 const hitboxBounds = new Box3();
 const closerIntersectionEpsilon = 0.0001;
+const surfaceCellInset = 0.0001;
 
 export const blockInteractionPassthroughUserDataKey =
     'blockInteractionPassthrough';
@@ -193,6 +194,7 @@ export function resolveVisibleBlockSurfaceCell(root: Object3D, ray: Ray) {
     root.traverseVisible((object) => {
         if (
             !(object instanceof Mesh) ||
+            !raycaster.layers.test(object.layers) ||
             isBlockInteractionPassthrough(object)
         ) {
             return;
@@ -204,6 +206,8 @@ export function resolveVisibleBlockSurfaceCell(root: Object3D, ray: Ray) {
                 : object.material;
             if (
                 material?.visible &&
+                material.opacity > 0 &&
+                material.colorWrite &&
                 (!nearest || hit.distance < nearest.distance)
             ) {
                 nearest = hit;
@@ -212,12 +216,15 @@ export function resolveVisibleBlockSurfaceCell(root: Object3D, ray: Ray) {
         hits.length = 0;
     });
 
-    return nearest
-        ? {
-              x: Math.round(nearest.point.x) + 0,
-              z: Math.round(nearest.point.z) + 0,
-          }
-        : null;
+    if (!nearest) {
+        return null;
+    }
+    // At a shared cell boundary the ray enters the struck surface.
+    const point = nearest.point.addScaledVector(
+        ray.direction,
+        surfaceCellInset,
+    );
+    return { x: Math.round(point.x) + 0, z: Math.round(point.z) + 0 };
 }
 
 export function hasCloserNonLayerIntersection({

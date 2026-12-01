@@ -75,6 +75,7 @@ const definitivePurchaseRejectionCodes = new Set([
     'BLOCK_NOT_PURCHASABLE_NOW',
     'BLOCK_PLACEMENT_INVALID',
     'INSUFFICIENT_SUNFLOWERS',
+    'ROTATED_BLOCK_PLACEMENT_REJECTED',
 ]);
 
 export class BlockPlacementUnconfirmedError extends Error {
@@ -119,11 +120,13 @@ async function getBlockPlacementError(response: Response, replay: boolean) {
         'success' in body &&
         body.success === false;
     const definitiveRejection =
-        (response.status === 400 || response.status === 409) &&
-        ((typeof code === 'string' &&
-            definitivePurchaseRejectionCodes.has(code)) ||
-            rejectedStack ||
-            rejectedInput);
+        (response.status === 404 &&
+            code === 'ROTATED_BLOCK_PLACEMENT_REJECTED') ||
+        ((response.status === 400 || response.status === 409) &&
+            ((typeof code === 'string' &&
+                definitivePurchaseRejectionCodes.has(code)) ||
+                rejectedStack ||
+                rejectedInput));
 
     return definitiveRejection
         ? new BlockPlacementRejectedError(message)

@@ -305,11 +305,59 @@ test('rotated footprint conflict returns 409 and leaves the ledger, blocks and r
 
     assert.ok(!result.ok);
     assert.equal(result.status, 409);
-    assert.equal(result.code, 'BLOCK_PLACEMENT_INVALID');
+    assert.equal(result.code, 'ROTATED_BLOCK_PLACEMENT_REJECTED');
     assert.equal(await getSunflowers(accountId), before);
     assert.deepEqual(await getGardenBlocks(gardenId), blocksBefore);
     assert.ok(
         !(await getGardenMutationOperationReceipt({ gardenId, operationId })),
+    );
+});
+
+test('only stacked blocks need catalogue entries for a rotated purchase', {
+    skip: !storageIntegrationEnabled,
+}, async () => {
+    const { accountId, gardenId } = await fixture();
+    const service = integrationService({ failAfterDebit: false });
+    const retiredBlock = await createGardenBlock(gardenId, 'RetiredBlock');
+    const position = { x: 5, y: 5 };
+    const command = {
+        accountId,
+        gardenId,
+        blockName: 'LemonadeStand',
+        operationId: randomUUID(),
+        position,
+        rotation: 1,
+    };
+
+    const before = await getSunflowers(accountId);
+    const first = await service(command);
+    assert.ok(first.ok);
+
+    const retiredPosition = { x: 10, y: 10 };
+    await createGardenStack(gardenId, retiredPosition);
+    await updateGardenStack(gardenId, {
+        ...retiredPosition,
+        blocks: [retiredBlock],
+    });
+
+    assert.deepEqual(await service(command), { ...first, replayed: true });
+
+    const operationId = randomUUID();
+    const blocksBefore = await getGardenBlocks(gardenId);
+    const rejected = await service({
+        ...command,
+        operationId,
+        position: { x: 20, y: 20 },
+    });
+
+    assert.ok(!rejected.ok);
+    assert.equal(rejected.status, 404);
+    assert.equal(rejected.code, 'ROTATED_BLOCK_PLACEMENT_REJECTED');
+    assert.deepEqual(await getGardenBlocks(gardenId), blocksBefore);
+    assert.equal(await getSunflowers(accountId), before - 10);
+    assert.equal(
+        await getGardenMutationOperationReceipt({ gardenId, operationId }),
+        null,
     );
 });
 

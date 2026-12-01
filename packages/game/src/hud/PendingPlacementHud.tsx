@@ -160,6 +160,7 @@ export function PendingPlacementHud() {
     ) {
         const replay = previewId === undefined;
         const pending = pendingStore.getState();
+        pending.prunePurchases();
         const current = pending.restorePurchase(purchaseScope);
         if (
             replay
@@ -179,6 +180,12 @@ export function PendingPlacementHud() {
             await placeBlock(variables);
         } catch (error) {
             const latest = pendingStore.getState();
+            if (
+                latest.purchases[purchaseScope.key]?.command.operationId !==
+                command.operationId
+            ) {
+                return;
+            }
             const stillSelected =
                 previewId !== undefined && latest.placement?.id === previewId;
             if (error instanceof BlockPlacementRejectedError) {
@@ -206,12 +213,16 @@ export function PendingPlacementHud() {
             return;
         }
 
-        pendingStore.getState().savePurchase(purchaseScope, undefined);
+        const latest = pendingStore.getState();
         if (
-            previewId !== undefined &&
-            pendingStore.getState().placement?.id === previewId
+            latest.purchases[purchaseScope.key]?.command.operationId !==
+            command.operationId
         ) {
-            pendingStore.getState().take();
+            return;
+        }
+        latest.savePurchase(purchaseScope, undefined);
+        if (previewId !== undefined && latest.placement?.id === previewId) {
+            latest.take();
         }
     }
 

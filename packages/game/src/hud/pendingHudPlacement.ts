@@ -52,6 +52,8 @@ type PendingHudPurchase = {
     status: 'sending' | 'unconfirmed' | 'sign-in';
 };
 
+type StoredPendingHudPurchase = PendingHudPurchase & { createdAt: number };
+
 type PendingHudPurchaseScope = {
     key: string;
     persistent: boolean;
@@ -65,8 +67,9 @@ export function getPendingHudPurchaseScope(
     if (gardenId === undefined || (!sandboxKey && !accountId)) {
         return null;
     }
+    const key = JSON.stringify([sandboxKey ?? accountId, gardenId]);
     return {
-        key: JSON.stringify([sandboxKey ?? accountId, gardenId]),
+        key: sandboxKey ? `sandbox:${key}` : key,
         persistent: !sandboxKey,
     };
 }
@@ -98,19 +101,61 @@ function isPendingHudPurchaseCommand(
     );
 }
 
-function purchaseStorageKey(scope: PendingHudPurchaseScope) {
-    return `gredice.hud-purchase.v1:${scope.key}`;
+const purchaseStoragePrefix = 'gredice.hud-purchase.v1:';
+const purchaseRecoveryLifetimeMs = 24 * 60 * 60 * 1000;
+
+function isExpired(createdAt: number, now: number) {
+    return now - createdAt >= purchaseRecoveryLifetimeMs;
+}
+
+function readStoredPurchase(key: string, now: number) {
+    const stored = sessionStorage.getItem(key);
+    if (!stored) {
+        return;
+    }
+
+    let value: unknown;
+    try {
+        value = JSON.parse(stored);
+    } catch {
+        return;
+    }
+    if (isPendingHudPurchaseCommand(value)) {
+        // Give existing same-tab commands a recovery window when first seen.
+        const purchase = { command: value, createdAt: now };
+        try {
+            sessionStorage.setItem(key, JSON.stringify(purchase));
+        } catch {
+            // A readable command can still be recovered if this write fails.
+        }
+        return purchase;
+    }
+    if (
+        value &&
+        typeof value === 'object' &&
+        'createdAt' in value &&
+        typeof value.createdAt === 'number' &&
+        Number.isFinite(value.createdAt) &&
+        'command' in value &&
+        isPendingHudPurchaseCommand(value.command) &&
+        !isExpired(value.createdAt, now)
+    ) {
+        return { command: value.command, createdAt: value.createdAt };
+    }
 }
 
 type PendingHudPlacementState = {
     placement: PendingHudPlacement | null;
-    purchases: Partial<Record<string, PendingHudPurchase>>;
+    purchases: Partial<Record<string, StoredPendingHudPurchase>>;
     restorePurchase: (
         scope: PendingHudPurchaseScope,
     ) => PendingHudPurchase | undefined;
     savePurchase: (
         scope: PendingHudPurchaseScope,
         purchase: PendingHudPurchase | undefined,
+    ) => void;
+    prunePurchases: (
+        gardensByAccount?: ReadonlyMap<string, ReadonlySet<number>>,
     ) => void;
     /**
      * Mounted garden previews that can show, move and turn a waiting item
@@ -144,41 +189,66 @@ export function createPendingHudPlacementStore() {
         purchases: {},
         restorePurchase: (scope) => {
             const current = get().purchases[scope.key];
-            if (current || !scope.persistent) {
+            const now = Date.now();
+            if (
+                current &&
+                (current.status === 'sending' ||
+                    !isExpired(current.createdAt, now))
+            ) {
                 return current;
             }
+            if (current) {
+                get().savePurchase(scope, undefined);
+            }
+            if (!scope.persistent) {
+                return;
+            }
             try {
-                const stored = sessionStorage.getItem(
-                    purchaseStorageKey(scope),
-                );
-                if (stored) {
-                    const command: unknown = JSON.parse(stored);
-                    if (isPendingHudPurchaseCommand(command)) {
-                        const purchase: PendingHudPurchase = {
-                            command,
-                            status: 'unconfirmed',
-                        };
-                        set(({ purchases }) => ({
-                            purchases: { ...purchases, [scope.key]: purchase },
-                        }));
-                        return purchase;
-                    }
+                const key = purchaseStoragePrefix + scope.key;
+                const stored = readStoredPurchase(key, now);
+                if (!stored) {
+                    sessionStorage.removeItem(key);
+                    return;
                 }
+                const purchase: StoredPendingHudPurchase = {
+                    ...stored,
+                    status: 'unconfirmed',
+                };
+                set(({ purchases }) => ({
+                    purchases: { ...purchases, [scope.key]: purchase },
+                }));
+                return purchase;
             } catch {
                 // Storage may be unavailable. The in-memory operation is still recoverable.
             }
         },
         savePurchase: (scope, purchase) => {
-            set(({ purchases }) => ({
-                purchases: { ...purchases, [scope.key]: purchase },
-            }));
+            const current = get().purchases[scope.key];
+            const next = purchase && {
+                ...purchase,
+                createdAt:
+                    current?.command.operationId ===
+                    purchase.command.operationId
+                        ? current.createdAt
+                        : Date.now(),
+            };
+            const purchases = { ...get().purchases };
+            if (next) {
+                purchases[scope.key] = next;
+            } else {
+                delete purchases[scope.key];
+            }
+            set({ purchases });
             if (scope.persistent) {
                 try {
-                    const key = purchaseStorageKey(scope);
-                    if (purchase) {
+                    const key = purchaseStoragePrefix + scope.key;
+                    if (next) {
                         sessionStorage.setItem(
                             key,
-                            JSON.stringify(purchase.command),
+                            JSON.stringify({
+                                command: next.command,
+                                createdAt: next.createdAt,
+                            }),
                         );
                     } else {
                         sessionStorage.removeItem(key);
@@ -186,6 +256,60 @@ export function createPendingHudPlacementStore() {
                 } catch {
                     // In-memory recovery still survives HUD unmounts.
                 }
+            }
+        },
+        prunePurchases: (gardensByAccount) => {
+            const now = Date.now();
+            const isRemovedGarden = (key: string) => {
+                if (!gardensByAccount || key.startsWith('sandbox:')) {
+                    return false;
+                }
+                let identity: unknown;
+                try {
+                    identity = JSON.parse(key);
+                } catch {
+                    return true;
+                }
+                return (
+                    Array.isArray(identity) &&
+                    typeof identity[0] === 'string' &&
+                    typeof identity[1] === 'number' &&
+                    gardensByAccount.get(identity[0])?.has(identity[1]) ===
+                        false
+                );
+            };
+            const current = get().purchases;
+            const kept = Object.entries(current).filter(
+                ([key, purchase]) =>
+                    purchase &&
+                    !isRemovedGarden(key) &&
+                    (purchase.status === 'sending' ||
+                        !isExpired(purchase.createdAt, now)),
+            );
+            if (kept.length !== Object.keys(current).length) {
+                set({ purchases: Object.fromEntries(kept) });
+            }
+            try {
+                for (
+                    let index = sessionStorage.length - 1;
+                    index >= 0;
+                    index--
+                ) {
+                    const key = sessionStorage.key(index);
+                    if (!key?.startsWith(purchaseStoragePrefix)) {
+                        continue;
+                    }
+                    if (
+                        isRemovedGarden(
+                            key.slice(purchaseStoragePrefix.length),
+                        ) ||
+                        !readStoredPurchase(key, now)
+                    ) {
+                        sessionStorage.removeItem(key);
+                    }
+                }
+            } catch {
+                // Session storage is optional and may be denied.
             }
         },
         previewSurfaces: 0,

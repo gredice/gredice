@@ -59,8 +59,8 @@ async function routeGardenBlockWrites(
                     ? { id: 'placed-block-1', variant: null }
                     : {
                           error: 'Placement rejected',
-                          ...(status === 409
-                              ? { code: 'BLOCK_PLACEMENT_INVALID' }
+                          ...(status === 404 || status === 409
+                              ? { code: 'ROTATED_BLOCK_PLACEMENT_REJECTED' }
                               : {}),
                       },
         });
@@ -279,12 +279,12 @@ test.describe('phone tap-then-confirm placement', () => {
         });
     }
 
-    test('a rejected purchase restores the preview and reports that nothing was charged', async ({
+    test('a missing catalogue entry restores the preview and reports that nothing was charged', async ({
         mount,
         page,
     }) => {
         const requests = await routeGardenBlockWrites(page, (_, count) =>
-            count === 1 ? 409 : 200,
+            count === 1 ? 404 : 200,
         );
         await mount(<ItemsHudTapPlacementStory />);
         await tapStoneInSheet(page);
@@ -300,6 +300,9 @@ test.describe('phone tap-then-confirm placement', () => {
             'Block_Stone@12,-8:r1',
         );
         await expect(confirmButton(page)).toBeEnabled();
+        await expect(
+            page.getByRole('button', { name: 'Pokušaj ponovno' }),
+        ).toHaveCount(0);
         expect(requests).toHaveLength(1);
         expectStonePurchase(requests[0], 1);
 
