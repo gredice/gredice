@@ -25,7 +25,7 @@
         "@posthog/react": "1.11.3",
         "@vercel/blob": "2.9.0",
         "@vercel/functions": "3.11.4",
-        "flags": "4.4.0",
+        "flags": "4.5.1",
         "next": "16.4.6",
         "pg": "8.23.1",
         "posthog-js": "1.455.4",
