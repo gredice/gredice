@@ -119,6 +119,8 @@ administrator session.
 Manually dispatching the `CI` workflow runs every configured app/package suite,
 including Next.js lint/tests and storage, Game/JS and email tests. It does not
 depend on changed-file filters; ordinary PR and push filtering is preserved.
+PR dependency updates select affected workspaces from the pnpm lockfile, with
+full CI for shared configuration or changes the selector cannot scope.
 
 ```bash
 gh workflow run ci.yml --ref main

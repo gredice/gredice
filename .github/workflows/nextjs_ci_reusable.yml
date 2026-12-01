@@ -38,6 +38,11 @@ on:
         type: string
         description: "Package script to run after build and before sharded tests"
         default: ""
+      extraUnitScript:
+        required: false
+        type: string
+        description: "Additional script to run in the unit shard"
+        default: ""
       testShardRunScript:
         required: false
         type: string
@@ -147,10 +152,12 @@ jobs:
           COREPACK_HOME="$RUNNER_TEMP/gredice-corepack" pnpm exec corepack pnpm --version
 
       - name: 🔎 Verify installed Playwright versions
+        if: ${{ !matrix.shard.unitScript }}
         run: node scripts/check-playwright-versions.mjs '${{ inputs.path }}'
 
       - name: 🔎 Check Playwright dependency
         id: playwright
+        if: ${{ !matrix.shard.unitScript }}
         run: |
           node <<'NODE'
           const fs = require('node:fs');
@@ -194,7 +201,7 @@ jobs:
       - name: ⚒️ Test app
         run: |
           database_args=(--database)
-          if [ "${{ inputs.name }}" = "garden" ] || [ "$CI_BUILD_ONLY" = "true" ]; then database_args=(); fi
+          if [ "$CI_APP_NAME" = "garden" ] || [ "$CI_BUILD_ONLY" = "true" ]; then database_args=(); fi
           bash scripts/ci-isolated-tests.sh "${database_args[@]}" bash scripts/ci-test-app.sh
         env:
           TEST_ARGS: ${{ matrix.shard.args || (matrix.shard.total != 1 && format('--shard={0}/{1}', matrix.shard.index, matrix.shard.total)) || '' }}
@@ -203,3 +210,6 @@ jobs:
           CI_PREPARE_SCRIPT: ${{ inputs.testShardPrepareScript }}
           CI_RUN_SCRIPT: ${{ inputs.testShardRunScript }}
           CI_BUILD_ONLY: ${{ inputs.buildOnly }}
+          CI_COMPONENT_ONLY: ${{ matrix.shard.componentOnly || false }}
+          CI_UNIT_SCRIPT: ${{ matrix.shard.unitScript }}
+          CI_EXTRA_UNIT_SCRIPT: ${{ inputs.extraUnitScript }}

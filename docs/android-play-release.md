@@ -96,10 +96,12 @@ pnpm --filter @gredice/delivery-android contract:validate
 pnpm --filter @gredice/delivery-android store:validate
 ```
 
-Pull-request CI builds an unsigned release AAB and a debug APK, retained for
-seven days in `garden-android-unsigned-<commit>` or
-`delivery-android-unsigned-<commit>`. These prove that the project builds; they
-are not Play upload candidates.
+Pull-request CI runs Android lint, unit tests, and contract checks for relevant
+native changes. The manually dispatched `CI` workflow builds an unsigned release
+AAB and a debug APK and compiles Delivery's instrumented tests. Unsigned artifacts
+are retained for seven days as `garden-android-unsigned-<commit>` or
+`delivery-android-unsigned-<commit>`. Use the Android release workflow for signed
+Play upload candidates.
 
 Delivery's CI currently allows its genuine Store screenshots to remain pending.
 The protected release workflow requires at least two real screenshots for its

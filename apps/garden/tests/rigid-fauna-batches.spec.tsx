@@ -1,12 +1,6 @@
 import sharp from 'sharp';
 import { RigidFaunaBatchFixture } from '../../../packages/game/tests/RigidFaunaBatchFixture';
-import {
-    getAppByName,
-    getPlaywrightBaseUrl,
-} from '../../../scripts/app-registry';
 import { expect, test } from './webglComponentTest';
-
-const appBaseUrl = getPlaywrightBaseUrl(getAppByName('garden'));
 
 const qualities: NonNullable<
     Parameters<typeof RigidFaunaBatchFixture>[0]['quality']
@@ -38,21 +32,12 @@ for (const quality of qualities) {
         page,
     }, testInfo) => {
         test.setTimeout(60_000);
-        await page.route(`${appBaseUrl}/assets/**`, async (route) => {
-            const response = await route.fetch();
-            await route.fulfill({
-                response,
-                headers: {
-                    ...response.headers(),
-                    'access-control-allow-origin': '*',
-                },
-            });
-        });
         const errors: string[] = [];
         page.on('pageerror', (error) => errors.push(error.message));
+        // Playwright's Vite server serves the checked-in Garden models.
         const component = await mount(
             <RigidFaunaBatchFixture
-                appBaseUrl={appBaseUrl}
+                appBaseUrl=""
                 batch={false}
                 quality={quality}
             />,
@@ -64,7 +49,7 @@ for (const quality of qualities) {
         ]) {
             await component.update(
                 <RigidFaunaBatchFixture
-                    appBaseUrl={appBaseUrl}
+                    appBaseUrl=""
                     batch={false}
                     quality={quality}
                     pose={pose}
@@ -82,7 +67,7 @@ for (const quality of qualities) {
             );
             await component.update(
                 <RigidFaunaBatchFixture
-                    appBaseUrl={appBaseUrl}
+                    appBaseUrl=""
                     batch
                     quality={quality}
                     pose={pose}
