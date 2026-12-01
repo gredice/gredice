@@ -34,6 +34,15 @@ import { GameModal } from '../../shared-ui/game-modal';
 import { gameCardClassName } from '../../shared-ui/game-pieces/GamePieces';
 import { useNeighboringRaisedBeds } from './useNeighboringRaisedBeds';
 
+/**
+ * A sensor reading on the chart's hover card: at most one decimal, in
+ * Croatian. Probes report in steps such as 1/16 °C, and four decimals
+ * pushed the card out of the chart on a 320 px phone.
+ */
+const sensorReadingFormat = new Intl.NumberFormat('hr-HR', {
+    maximumFractionDigits: 1,
+});
+
 interface TooltipPayload {
     value?: number | string;
 }
@@ -76,6 +85,11 @@ function CustomTooltip({
                       minute: '2-digit',
                   })
                 : undefined;
+        const value = payload[0]?.value;
+        const reading =
+            typeof value === 'number'
+                ? sensorReadingFormat.format(value)
+                : (value ?? '');
         return (
             <div
                 className={cx(
@@ -89,7 +103,7 @@ function CustomTooltip({
                 )}
                 <p
                     className={cx('font-extrabold tabular-nums', textColor)}
-                >{`${header}: ${payload[0]?.value ?? ''}${unit}`}</p>
+                >{`${header}: ${reading}${unit}`}</p>
             </div>
         );
     }

@@ -13,14 +13,18 @@ const sensors = [
         reading: 'Vlažnost tla: 42%',
     },
     {
+        // Soil probes report in steps of 1/16 °C, and a frost reading is the
+        // widest a soil temperature gets. The card rounds it to one decimal
+        // in Croatian: a minus sign (U+2212) and a decimal comma.
         type: 'soil_temperature',
         name: 'Temperatura tla',
-        value: '18',
-        reading: 'Temperatura tla: 18°C',
+        value: '-12.4375',
+        reading: 'Temperatura tla: \u221212,4°C',
     },
 ] as const;
 
 const viewports = [
+    { name: 'small phone', size: { width: 320, height: 640 } },
     { name: 'phone', size: { width: 360, height: 740 } },
     { name: 'desktop', size: { width: 1280, height: 800 } },
 ] as const;
