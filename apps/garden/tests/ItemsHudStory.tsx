@@ -1288,6 +1288,13 @@ function PendingPlacementRaceControls() {
 }
 
 /**
+ * Where the story cameras look. One array for every render: the providers
+ * remake the game store when the target changes, so a fresh array would
+ * swap the store on each story update.
+ */
+const storyCameraTarget: [x: number, y: number, z: number] = [12.4, 0, -7.6];
+
+/**
  * The tray with tap-then-confirm placement: the camera looks at (12.4,
  * −7.6), so a tapped item starts on (12, −8) when that cell is free.
  */
@@ -1307,7 +1314,7 @@ export function ItemsHudTapPlacementStory({
     return (
         <ItemsHudTestProviders
             accountSunflowers={accountSunflowers}
-            cameraTarget={[12.4, 0, -7.6]}
+            cameraTarget={storyCameraTarget}
             occupiedCells={occupiedCells}
             switchable={raceControls}
         >
@@ -1465,7 +1472,7 @@ export function LowSunflowerBalanceItemsHudDragStateStory() {
 
 export function ItemsHudCameraTargetStory() {
     return (
-        <ItemsHudTestProviders cameraTarget={[12.4, 0, -7.6]}>
+        <ItemsHudTestProviders cameraTarget={storyCameraTarget}>
             <div className="relative h-screen w-screen overflow-hidden">
                 <div
                     data-testid="bottom-hud"
