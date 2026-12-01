@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { BlockData } from '@gredice/directory-types';
+import { advent2026GiftBoxVariant } from '@gredice/js/adventGiftBoxes';
 import { woodenSignBlockName } from '@gredice/js/woodenSign';
 import {
     createGardenBlockMutationService,
@@ -40,6 +41,7 @@ function directoryBlock(
 
 type HarnessOptions = Readonly<{
     blockName?: string;
+    blockVariant?: number;
     failRefund?: boolean;
     failCacheBust?: boolean;
     gardenAccountId?: string;
@@ -111,7 +113,8 @@ function makeHarness(options: HarnessOptions = {}) {
                 name: blockName,
                 paidSunflowers: options.paidSunflowers ?? null,
                 rotation: 0,
-                variant: blockName === 'Rabbit' ? 1 : null,
+                variant:
+                    options.blockVariant ?? (blockName === 'Rabbit' ? 1 : null),
             },
         ],
         cacheBusts: 0,
@@ -701,6 +704,28 @@ describe('updateGardenBlockForAccount', () => {
             !rotationResult.ok && rotationResult.code,
             'ROTATION_LOCKED',
         );
+    });
+
+    it('reserves the 2026 gift marker against edits in either direction', async () => {
+        const blockName = 'GiftBox_RedWhite';
+        const sealed = makeHarness({
+            blockName,
+            blockVariant: advent2026GiftBoxVariant,
+        });
+        const legacy = makeHarness({ blockName });
+
+        for (const [harness, variant] of [
+            [sealed, null],
+            [legacy, advent2026GiftBoxVariant],
+        ] as const) {
+            const result = await harness.service.updateGardenBlockForAccount({
+                accountId: harness.accountId,
+                gardenId: harness.gardenId,
+                blockId: harness.blockId,
+                variant,
+            });
+            assert.equal(!result.ok && result.code, 'VARIANT_LOCKED');
+        }
     });
 
     it('normalizes wooden-sign messages without loading or validating placement', async () => {

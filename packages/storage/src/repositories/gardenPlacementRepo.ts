@@ -130,6 +130,30 @@ export async function getGardenPlacementLocation(
     );
 }
 
+function selectGardenMutationAuthority(gardenId: number, db: DatabaseClient) {
+    assertGardenId(gardenId);
+    return db
+        .select({
+            accountId: gardens.accountId,
+            id: gardens.id,
+            isDeleted: gardens.isDeleted,
+            isSandbox: gardens.isSandbox,
+        })
+        .from(gardens)
+        .where(eq(gardens.id, gardenId))
+        .limit(1);
+}
+
+export async function getGardenMutationAuthority(
+    gardenId: number,
+): Promise<GardenMutationAuthority | null> {
+    const [authority] = await selectGardenMutationAuthority(
+        gardenId,
+        storage(),
+    );
+    return authority ?? null;
+}
+
 /**
  * Lock the owning garden row before consulting a garden-scoped mutation
  * receipt. Soft-deleted rows remain valid authorization authorities so exact
@@ -139,22 +163,10 @@ export async function getGardenMutationAuthorityForUpdate(
     gardenId: number,
     db: GardenPlacementTransaction,
 ): Promise<GardenMutationAuthority | null> {
-    assertGardenId(gardenId);
-    return (
-        (
-            await db
-                .select({
-                    accountId: gardens.accountId,
-                    id: gardens.id,
-                    isDeleted: gardens.isDeleted,
-                    isSandbox: gardens.isSandbox,
-                })
-                .from(gardens)
-                .where(eq(gardens.id, gardenId))
-                .for('update')
-                .limit(1)
-        )[0] ?? null
+    const [authority] = await selectGardenMutationAuthority(gardenId, db).for(
+        'update',
     );
+    return authority ?? null;
 }
 
 /**

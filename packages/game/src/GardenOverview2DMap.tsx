@@ -1,6 +1,7 @@
 'use client';
 
 import type { BlockData } from '@gredice/client';
+import { isAdventGiftBoxBlockName } from '@gredice/js/adventGiftBoxes';
 import { cx } from '@gredice/ui/utils';
 import {
     type CSSProperties,
@@ -27,6 +28,7 @@ import {
 import { getSolarEclipseVisualScales } from './scene/solarEclipse';
 import { useGameState } from './useGameState';
 import { useSetRaisedBedCloseupParam } from './useRaisedBedCloseup';
+import { useGiftBoxParam } from './useUrlState';
 import { getRaisedBedBlockIds } from './utils/raisedBedBlocks';
 
 const gridPositionSelector = '[data-garden-grid-position="true"]';
@@ -59,10 +61,12 @@ function isGroundBlock(blockName: string) {
 
 export function GardenOverview2DMap({
     blockData,
+    enableGiftBoxSelection = false,
     garden,
     solarEclipseObscuration = 0,
 }: {
     blockData: BlockData[];
+    enableGiftBoxSelection?: boolean;
     garden: CurrentGarden;
     solarEclipseObscuration?: number;
 }) {
@@ -74,6 +78,13 @@ export function GardenOverview2DMap({
     const activeView = useGameState((state) => state.view);
     const hudPlacementDrag = useGameState((state) => state.hudPlacementDrag);
     const { mutate: openRaisedBed } = useSetRaisedBedCloseupParam();
+    const [, setGiftBoxParam] = useGiftBoxParam();
+    const canOpenGifts = useGameState(
+        (state) =>
+            enableGiftBoxSelection &&
+            state.authenticatedGardenQueriesEnabled &&
+            !state.isMock,
+    );
     const {
         closeImageViewer: closeRaisedBedNotificationImageViewer,
         dismissNotification: dismissRaisedBedNotification,
@@ -418,6 +429,27 @@ export function GardenOverview2DMap({
                             </button>
                         ),
                     )}
+                    {canOpenGifts && !activeHudPlacementDrag
+                        ? layout.items
+                              .filter((item) =>
+                                  isAdventGiftBoxBlockName(item.block.name),
+                              )
+                              .map((item) => (
+                                  <button
+                                      key={item.block.id}
+                                      type="button"
+                                      aria-label="Pregledaj poklon kutiju"
+                                      className="relative z-30 rounded-xl outline-none ring-yellow-500 transition hover:ring-2 focus-visible:ring-4"
+                                      style={gridAreaStyle(
+                                          item,
+                                          previewTrackPadding,
+                                      )}
+                                      onClick={() =>
+                                          void setGiftBoxParam(item.block.id)
+                                      }
+                                  />
+                              ))
+                        : null}
                     {!activeHudPlacementDrag
                         ? raisedBedNotifications.map((notification) => {
                               const target = raisedBedTargetById.get(

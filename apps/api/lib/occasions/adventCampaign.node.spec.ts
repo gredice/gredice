@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { isAdventGiftBoxEntityId } from '@gredice/js/adventGiftBoxes';
 import { createOccasionsRoutes } from '../../app/api/[...route]/occasionsRoutes';
 import sampleManifest from './advent2026.sample.json';
 import {
@@ -94,6 +95,40 @@ test('activates only on an explicit true flag and two or more gift variants for 
             null,
         );
     }
+});
+
+test('2026 reward manifest awards wrapped boxes and reserves larger sunflower rewards for selected days', () => {
+    const sample = parseAdventCampaignConfig(JSON.stringify(sampleManifest));
+    assert.ok(sample);
+    assert.deepEqual(
+        sample.rewardsByDay.flatMap((rewards, index) =>
+            rewards.every(
+                (reward) =>
+                    reward.kind === 'inventory' &&
+                    reward.entityTypeName === 'block' &&
+                    isAdventGiftBoxEntityId(reward.entityId),
+            )
+                ? [index + 1]
+                : [],
+        ),
+        [4, 9, 15, 21],
+    );
+    assert.deepEqual(
+        sample.rewardsByDay.flatMap((rewards, index) =>
+            rewards.some(
+                (reward) =>
+                    reward.kind === 'sunflowers' && reward.amount === 200,
+            )
+                ? [index + 1]
+                : [],
+        ),
+        [6, 12, 18],
+    );
+    assert.ok(
+        sample.rewardsByDay[23]?.some(
+            (reward) => reward.kind === 'sunflowers' && reward.amount === 1000,
+        ),
+    );
 });
 
 test('configured Outlet coupon days grant the same separate coupon alongside one random gift', () => {

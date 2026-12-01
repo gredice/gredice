@@ -1,4 +1,5 @@
 import { and, eq, gte, inArray, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import { events } from '../schema';
 import { storage } from '../storage';
 import { withAccountDeletionFenceTransaction } from './accountDeletionFenceRepo';
@@ -18,7 +19,20 @@ export type GardenBoxInventoryTransaction = TransactionClient;
 type DatabaseClient = TransactionClient | StorageClient;
 
 const checkoutInventorySourcePrefix = 'shoppingCartItem:';
+const advent2026GrantSource = /^advent:calendar-2026:(?:[1-9]|1\d|2[0-4])$/;
+const advent2026PlacementSourcePrefix = 'advent:calendar-2026:place:';
 const inventoryLockTails = new Map<string, Promise<void>>();
+
+const adventInventoryBlockPlacementSchema = z.object({
+    gardenId: z.number().int().positive(),
+    blockId: z.string().min(1),
+    entityId: z.string().min(1),
+    position: z.object({ x: z.number().int(), y: z.number().int() }),
+});
+
+type AdventInventoryBlockPlacement = z.infer<
+    typeof adventInventoryBlockPlacementSchema
+>;
 
 export const GARDEN_BOX_BLOCK_STACK_LIMIT = 6;
 export const GARDEN_BOX_BLOCK_STACK_SIZE = 10;
@@ -264,12 +278,13 @@ export async function withGardenBoxInventoryTransaction<T>(
         : run();
 }
 
-async function getInventoryForAggregateIds(
+async function getInventoryProjection(
     aggregateIds: string[],
     db: DatabaseClient = storage(),
+    includeAdventPlacement = false,
 ) {
     if (aggregateIds.length === 0) {
-        return [];
+        return { items: [], adventPlaceableEntityIds: new Set<string>() };
     }
 
     const inventoryEvents = await getAllEvents(
@@ -279,6 +294,12 @@ async function getInventoryForAggregateIds(
     );
 
     const totals = new Map<string, InventoryItem>();
+    const adventStockEvents: {
+        id: number;
+        entityId: string;
+        delta: number;
+        source: string;
+    }[] = [];
 
     for (const event of inventoryEvents) {
         const data = event.data as InventoryItemEventPayload | null;
@@ -297,14 +318,120 @@ async function getInventoryForAggregateIds(
                 ? -data.amount
                 : data.amount;
 
+        const amount = existing.amount + delta;
         totals.set(key, {
             ...existing,
-            amount: existing.amount + delta,
+            amount,
             updatedAt: event.createdAt,
+        });
+
+        if (includeAdventPlacement && data.entityTypeName === 'block') {
+            adventStockEvents.push({
+                id: event.id,
+                entityId: data.entityId,
+                delta,
+                source: typeof data.source === 'string' ? data.source : '',
+            });
+        }
+    }
+
+    const adventStock = new Map<string, { total: number; eligible: number }>();
+    // A transaction can begin before the grant and wait for its account lock.
+    // PostgreSQL's default event timestamp is the begin time, so project causal
+    // order from insert IDs instead of timestamps.
+    for (const { entityId, delta, source } of adventStockEvents.sort(
+        (a, b) => a.id - b.id,
+    )) {
+        const previous = adventStock.get(entityId) ?? { total: 0, eligible: 0 };
+        const total = previous.total + delta;
+        let eligible = previous.eligible;
+        if (delta > 0 && advent2026GrantSource.test(source)) {
+            eligible += delta;
+        } else if (
+            delta < 0 &&
+            source.startsWith(advent2026PlacementSourcePrefix)
+        ) {
+            eligible += delta;
+        }
+        // A later ordinary grant cannot restore depleted Advent eligibility.
+        adventStock.set(entityId, {
+            total,
+            eligible: Math.max(0, Math.min(total, eligible)),
         });
     }
 
-    return Array.from(totals.values()).filter((item) => item.amount > 0);
+    return {
+        items: Array.from(totals.values()).filter((item) => item.amount > 0),
+        adventPlaceableEntityIds: new Set(
+            Array.from(adventStock)
+                .filter(([, { eligible }]) => eligible > 0)
+                .map(([entityId]) => entityId),
+        ),
+    };
+}
+
+async function getInventoryForAggregateIds(
+    aggregateIds: string[],
+    db: DatabaseClient,
+) {
+    return (await getInventoryProjection(aggregateIds, db)).items;
+}
+
+export function getInventoryWithAdventPlacement(
+    accountId: string,
+    db: DatabaseClient = storage(),
+) {
+    return getInventoryProjection(
+        [getInventoryAggregateId(accountId)],
+        db,
+        true,
+    );
+}
+
+export async function getAdventInventoryBlockPlacement(
+    accountId: string,
+    operationId: string,
+    db: TransactionClient,
+) {
+    const event = await db.query.events.findFirst({
+        columns: { data: true },
+        where: and(
+            eq(events.type, knownEventTypes.inventory.consume),
+            eq(events.aggregateId, getInventoryAggregateId(accountId)),
+            eq(
+                sql<string>`${events.data}->>'source'`,
+                `${advent2026PlacementSourcePrefix}${operationId}`,
+            ),
+        ),
+    });
+    if (!event) return null;
+
+    return z
+        .object({ adventPlacement: adventInventoryBlockPlacementSchema })
+        .parse(event.data).adventPlacement;
+}
+
+/** Record the placement and consume its checked Advent unit in the same transaction. */
+export async function recordAdventInventoryBlockPlacement(
+    accountId: string,
+    operationId: string,
+    placement: AdventInventoryBlockPlacement,
+    db: TransactionClient,
+) {
+    const payload = {
+        entityTypeName: 'block',
+        entityId: placement.entityId,
+        amount: 1,
+        source: `${advent2026PlacementSourcePrefix}${operationId}`,
+        adventPlacement: placement,
+    };
+    await createEvent(
+        knownEvents.inventory.consumedV1(
+            getInventoryAggregateId(accountId),
+            payload,
+        ),
+        db,
+    );
 }
 
 function checkoutCartItemIdFromSource(source: string) {

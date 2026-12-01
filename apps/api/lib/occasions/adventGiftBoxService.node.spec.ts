@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { advent2026GiftBoxVariant } from '@gredice/js/adventGiftBoxes';
 import {
     createAdventGiftBoxService,
     type GiftBoxReward,
@@ -22,12 +23,16 @@ const reward: GiftBoxReward = {
 function makeHarness({
     adventOver = true,
     blockName = 'GiftBox_RedWhite',
+    blockVariant = null,
     dependencyPreparationTimeoutMs,
     existingReceipt,
     gardenActive = true,
     gardenAccountId = command.accountId,
     gardenIsDeleted = false,
     gardenIsSandbox = false,
+    now = new Date(
+        adventOver ? '2026-01-01T00:00:00Z' : '2025-12-24T22:59:59Z',
+    ),
     operationConflict = false,
     remainingBlockIds = ['ground'],
     rewardFailure = false,
@@ -35,12 +40,14 @@ function makeHarness({
 }: Readonly<{
     adventOver?: boolean;
     blockName?: string;
+    blockVariant?: number | null;
     dependencyPreparationTimeoutMs?: number;
     existingReceipt?: Readonly<{ reward: GiftBoxReward }>;
     gardenActive?: boolean;
     gardenAccountId?: string;
     gardenIsDeleted?: boolean;
     gardenIsSandbox?: boolean;
+    now?: Date;
     operationConflict?: boolean;
     remainingBlockIds?: readonly string[];
     rewardFailure?: boolean;
@@ -98,10 +105,15 @@ function makeHarness({
                     isSandbox: gardenIsSandbox,
                 },
                 blocks: [
-                    { id: command.blockId, name: blockName },
+                    {
+                        id: command.blockId,
+                        name: blockName,
+                        variant: blockVariant,
+                    },
                     ...remainingBlockIds.map((id) => ({
                         id,
                         name: 'Block_Grass',
+                        variant: null,
                     })),
                 ],
                 stacks: [
@@ -113,7 +125,7 @@ function makeHarness({
                 ],
             };
         },
-        isAdventSeasonOver: () => adventOver,
+        now: () => now,
         loadGiftBoxRewardCatalog: async () => {
             assert.equal(transactionActive, false);
             calls.push('reward-directory');
@@ -346,10 +358,16 @@ describe('openAdventGiftBoxAtomically', () => {
                         id: command.gardenId,
                         isSandbox: false,
                     },
-                    blocks: [{ id: command.blockId, name: 'GiftBox_RedWhite' }],
+                    blocks: [
+                        {
+                            id: command.blockId,
+                            name: 'GiftBox_RedWhite',
+                            variant: null,
+                        },
+                    ],
                     stacks,
                 }),
-                isAdventSeasonOver: () => true,
+                now: () => new Date('2026-01-01T00:00:00Z'),
                 loadGiftBoxRewardCatalog: async () => ({
                     operations: [],
                     plants: [
@@ -387,6 +405,50 @@ describe('openAdventGiftBoxAtomically', () => {
             });
             assert.deepEqual(calls, []);
         }
+    });
+
+    test('keeps 2026 gifts locked until Croatian Christmas and historical gifts available', async () => {
+        const outsideCroatia = { ...command, timeZone: 'Pacific/Honolulu' };
+        const justBefore = new Date('2026-12-24T22:59:59.999Z');
+        const locked = makeHarness({
+            blockVariant: advent2026GiftBoxVariant,
+            now: justBefore,
+        });
+        assert.deepEqual(await locked.service(outsideCroatia), {
+            ok: false,
+            code: 'GIFT_UNAVAILABLE',
+            error: 'Advent još traje. Poklon kutije su dostupne 25.12.',
+            status: 400,
+        });
+        assert.equal(locked.receipt(), undefined);
+        assert.equal(locked.calls.includes('inventory-add'), false);
+        assert.equal(locked.calls.includes('block-delete'), false);
+
+        const historical = makeHarness({ now: justBefore });
+        assert.deepEqual(await historical.service(outsideCroatia), {
+            ok: true,
+            replayed: false,
+            reward,
+        });
+
+        const available = makeHarness({
+            blockVariant: advent2026GiftBoxVariant,
+            now: new Date('2026-12-24T23:00:00Z'),
+        });
+        assert.deepEqual(await available.service(outsideCroatia), {
+            ok: true,
+            replayed: false,
+            reward,
+        });
+        assert.deepEqual(await available.service(outsideCroatia), {
+            ok: true,
+            replayed: true,
+            reward,
+        });
+        assert.equal(
+            available.calls.filter((call) => call === 'inventory-add').length,
+            1,
+        );
     });
 
     test('checks Advent only for a new receipt and rejects invalid input before locks', async () => {

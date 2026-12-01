@@ -6,13 +6,18 @@ import {
     getGardenBoxBlocksForAccount,
     getGardenBoxInventory,
     getGardenBoxStoredPackUnits,
-    getInventory,
+    getInventoryWithAdventPlacement,
     type InventoryItem,
+    neonPoolErrorDetails,
 } from '@gredice/storage';
 import { Hono } from 'hono';
 import { describeRoute, validator as zValidator } from 'hono-openapi';
 import { z } from 'zod';
 import { authSecurity } from '../../../lib/docs/security';
+import {
+    isAdventInventoryPlaceableBlock,
+    placeAdventInventoryBlockForAccount,
+} from '../../../lib/garden/adventInventoryBlockPlacementService';
 import {
     gardenBoxBlockPlacementBodySchema,
     resolveGardenBoxBlockPlacementOperationId,
@@ -32,6 +37,21 @@ const gardenBoxInventoryBlockPlacementParamsSchema =
     gardenBoxInventoryParamsSchema.extend({
         entityId: z.string().trim().min(1).max(100),
     });
+
+const adventInventoryBlockPlacementParamsSchema = z.object({
+    gardenId: z.coerce.number().int().positive().max(2_147_483_647),
+    entityId: z.string().regex(/^[1-9]\d{0,9}$/),
+});
+
+const adventInventoryBlockPlacementBodySchema = z
+    .object({
+        operationId: z
+            .string()
+            .min(1)
+            .max(96)
+            .refine((value) => value.trim() === value),
+    })
+    .strict();
 
 type EnrichedInventoryItem = InventoryItem & {
     name?: string;
@@ -115,7 +135,8 @@ const app = new Hono<{ Variables: AuthVariables }>()
         authValidator(['user', 'admin']),
         async (context) => {
             const { accountId } = context.get('authContext');
-            const inventory = await getInventory(accountId);
+            const { items: inventory, adventPlaceableEntityIds } =
+                await getInventoryWithAdventPlacement(accountId);
             const gardenBoxes = await getGardenBoxBlocksForAccount(accountId);
             const gardenBoxInventories = await Promise.all(
                 gardenBoxes.map((gardenBox) =>
@@ -141,7 +162,15 @@ const app = new Hono<{ Variables: AuthVariables }>()
             ]);
 
             return context.json({
-                items,
+                items: (items ?? []).map((item) => ({
+                    ...item,
+                    adventPlaceable:
+                        item.entityTypeName === 'block' &&
+                        adventPlaceableEntityIds.has(item.entityId) &&
+                        isAdventInventoryPlaceableBlock(item.name)
+                            ? true
+                            : undefined,
+                })),
                 gardenBoxes: gardenBoxes.map((gardenBox, index) => ({
                     ...gardenBox,
                     items: [
@@ -238,6 +267,56 @@ const app = new Hono<{ Variables: AuthVariables }>()
                 },
                 405,
             );
+        },
+    )
+    .post(
+        '/advent/:gardenId/items/block/:entityId/place',
+        describeRoute({
+            description:
+                'Place and consume one eligible Advent reward from the current account’s backpack in an owned garden. Retrying the same operation ID returns the original placement.',
+            security: authSecurity,
+            tags: ['Inventory'],
+        }),
+        authValidator(['user', 'admin']),
+        zValidator('param', adventInventoryBlockPlacementParamsSchema),
+        zValidator('json', adventInventoryBlockPlacementBodySchema),
+        async (context) => {
+            const { accountId } = context.get('authContext');
+            const { gardenId, entityId } = context.req.valid('param');
+            const { operationId } = context.req.valid('json');
+            try {
+                const result = await placeAdventInventoryBlockForAccount({
+                    accountId,
+                    gardenId,
+                    entityId,
+                    operationId,
+                });
+                if (!result.ok) {
+                    return context.json(
+                        { error: result.error, code: result.code },
+                        result.status,
+                    );
+                }
+
+                return context.json({
+                    id: result.id,
+                    position: result.position,
+                    item: result.item,
+                });
+            } catch (error) {
+                console.error('advent.inventory.place.failed', {
+                    gardenId,
+                    entityId,
+                    error: neonPoolErrorDetails(error),
+                });
+                return context.json(
+                    {
+                        error: 'Adventski predmet nije moguće postaviti.',
+                        code: 'ADVENT_PLACEMENT_FAILED',
+                    },
+                    500,
+                );
+            }
         },
     )
     .post(

@@ -20,6 +20,7 @@ type InventoryHudStoryOptions = {
     backpackItemAmount?: number;
     gardenBoxItemAmount?: number;
     includePlantSort?: boolean;
+    includeAdventBlocks?: boolean;
 };
 
 const mixedInventoryStoryOptions = {
@@ -27,11 +28,29 @@ const mixedInventoryStoryOptions = {
     gardenBoxItemAmount: 29,
 };
 
+const adventBlocks = [
+    { id: 386, name: 'PineAdvent', label: 'Adventski bor', eligible: true },
+    {
+        id: 389,
+        name: 'GiftBox_RedWhite',
+        label: 'Crvena poklon kutija',
+        eligible: true,
+    },
+    {
+        id: 390,
+        name: 'GiftBox_GreenGold',
+        label: 'Zelena poklon kutija',
+        eligible: false,
+    },
+    { id: 1, name: 'Bucket', label: 'Kanta', eligible: true },
+];
+
 function createInventoryHudQueryClient({
     storedPackUnits = false,
     backpackItemAmount = 0,
     gardenBoxItemAmount = 2,
     includePlantSort = false,
+    includeAdventBlocks = false,
 }: InventoryHudStoryOptions = {}) {
     const queryClient = new ReactQuery.QueryClient({
         defaultOptions: {
@@ -86,7 +105,7 @@ function createInventoryHudQueryClient({
             },
         ],
     });
-    if (storedPackUnits) {
+    if (storedPackUnits || includeAdventBlocks) {
         const garden = {
             id: 1,
             name: 'Test garden',
@@ -107,6 +126,8 @@ function createInventoryHudQueryClient({
             },
         ]);
         queryClient.setQueryData(currentGardenKeys('summer', 1), garden);
+    }
+    if (storedPackUnits) {
         queryClient.setQueryData(['inventory'], {
             items: [],
             gardenBoxes: [
@@ -141,7 +162,26 @@ function createInventoryHudQueryClient({
         });
     }
     queryClient.setQueryData(['operations'], []);
-    queryClient.setQueryData(['blocks'], []);
+    queryClient.setQueryData(
+        ['blocks'],
+        includeAdventBlocks
+            ? adventBlocks.map(({ id, name, label }) => ({
+                  id,
+                  information: { name, label },
+              }))
+            : [],
+    );
+    if (includeAdventBlocks) {
+        queryClient.setQueryData(['inventory'], {
+            items: adventBlocks.map(({ id, eligible }) => ({
+                amount: 1,
+                entityId: String(id),
+                entityTypeName: 'block',
+                adventPlaceable: eligible,
+            })),
+            gardenBoxes: [],
+        });
+    }
     queryClient.setQueryData(
         ['sorts'],
         includePlantSort
@@ -222,6 +262,19 @@ export function InventoryHudBackpackOpenStory() {
     return (
         <InventoryHudTestProviders
             inventoryOptions={{ includePlantSort: true }}
+            searchParams="ruksak=true"
+        >
+            <div className="relative h-screen w-screen p-8">
+                <InventoryHud />
+            </div>
+        </InventoryHudTestProviders>
+    );
+}
+
+export function InventoryHudAdventBackpackStory() {
+    return (
+        <InventoryHudTestProviders
+            inventoryOptions={{ includeAdventBlocks: true }}
             searchParams="ruksak=true"
         >
             <div className="relative h-screen w-screen p-8">

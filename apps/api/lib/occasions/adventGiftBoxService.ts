@@ -1,15 +1,9 @@
 import { createHash } from 'node:crypto';
+import { isAdventGiftBoxBlockName } from '@gredice/js/adventGiftBoxes';
 import { settleGardenEconomicMutationDependency } from '../garden/gardenEconomicMutationDependency';
+import { getAdventGiftBoxOpening } from './adventGiftBoxOpening';
 
 const maximumStorageInteger = 2_147_483_647;
-const adventGiftBoxBlockNames = new Set([
-    'GiftBox_RedWhite',
-    'GiftBox_GreenGold',
-    'GiftBox_BlueWhite',
-    'GiftBox_PurpleSilver',
-    'GiftBox_GoldRed',
-    'GiftBox_WhiteGreen',
-]);
 
 export type GiftBoxReward = Readonly<{
     kind: 'plant' | 'operation';
@@ -38,6 +32,7 @@ type GardenGiftBoxSnapshot = Readonly<{
     blocks: readonly Readonly<{
         id: string;
         name: string;
+        variant: number | null;
     }>[];
     stacks: readonly Readonly<{
         blocks: readonly string[];
@@ -80,8 +75,8 @@ export type AdventGiftBoxDependencies<Transaction> = Readonly<{
         isDeleted: boolean;
         isSandbox: boolean;
     }> | null>;
-    isAdventSeasonOver: (timeZone: string) => boolean;
     loadGiftBoxRewardCatalog: () => Promise<GiftBoxRewardCatalog>;
+    now?: () => Date;
     pickGiftBoxReward: (
         catalog: GiftBoxRewardCatalog,
     ) => GiftBoxReward | Promise<GiftBoxReward>;
@@ -323,17 +318,6 @@ export function createAdventGiftBoxService<Transaction>(
                                                         'Vrt nije pronađen.',
                                                     );
                                                 }
-                                                if (
-                                                    !dependencies.isAdventSeasonOver(
-                                                        command.timeZone,
-                                                    )
-                                                ) {
-                                                    fail(
-                                                        'GIFT_UNAVAILABLE',
-                                                        400,
-                                                        'Advent još traje. Poklon kutije su dostupne 25.12.',
-                                                    );
-                                                }
 
                                                 const block =
                                                     snapshot.blocks.find(
@@ -349,7 +333,7 @@ export function createAdventGiftBoxService<Transaction>(
                                                     );
                                                 }
                                                 if (
-                                                    !adventGiftBoxBlockNames.has(
+                                                    !isAdventGiftBoxBlockName(
                                                         block.name,
                                                     )
                                                 ) {
@@ -357,6 +341,22 @@ export function createAdventGiftBoxService<Transaction>(
                                                         'INVALID_GIFT_BOX',
                                                         400,
                                                         'Odabrani blok nije poklon kutija.',
+                                                    );
+                                                }
+
+                                                const { unlocksAt } =
+                                                    getAdventGiftBoxOpening(
+                                                        block.variant,
+                                                        command.timeZone,
+                                                    );
+                                                const now =
+                                                    dependencies.now?.() ??
+                                                    new Date();
+                                                if (!(now >= unlocksAt)) {
+                                                    fail(
+                                                        'GIFT_UNAVAILABLE',
+                                                        400,
+                                                        'Advent još traje. Poklon kutije su dostupne 25.12.',
                                                     );
                                                 }
 

@@ -146,6 +146,7 @@ export function GardenOverview2DContent({
         >
             <GardenOverview2DMap
                 blockData={blockData}
+                enableGiftBoxSelection={!hideHud && !garden.isSandbox}
                 garden={garden}
                 solarEclipseObscuration={solarEclipseObscuration}
             />

@@ -2,6 +2,7 @@ import { clientAuthenticated } from '@gredice/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useGameState } from '../useGameState';
 import { currentGardenKeys } from './useCurrentGarden';
+import { giftBoxStatusKey } from './useGiftBoxStatus';
 import { inventoryQueryKey } from './useInventory';
 
 export function useOpenGiftBox() {
@@ -26,8 +27,10 @@ export function useOpenGiftBox() {
                 },
             });
 
-            const payload = await response.json().catch(() => null);
-            if (!response.ok) {
+            if (response.status !== 200) {
+                const payload: unknown = await response
+                    .json()
+                    .catch(() => null);
                 const errorMessage =
                     payload &&
                     typeof payload === 'object' &&
@@ -38,11 +41,16 @@ export function useOpenGiftBox() {
                 throw new Error(errorMessage);
             }
 
-            return payload;
+            return response.json();
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: gardenQueryKey });
-            queryClient.invalidateQueries({ queryKey: inventoryQueryKey });
+            void queryClient.invalidateQueries({ queryKey: gardenQueryKey });
+            void queryClient.invalidateQueries({ queryKey: inventoryQueryKey });
+        },
+        onError: (_error, { gardenId, blockId }) => {
+            void queryClient.invalidateQueries({
+                queryKey: giftBoxStatusKey(gardenId, blockId),
+            });
         },
     });
 }

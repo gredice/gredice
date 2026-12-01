@@ -4,8 +4,12 @@ import {
     AccountDeletionInProgressError,
     AdventCampaignInventoryUnavailableError,
     type AdventCampaignReward,
+    addGardenBoxInventoryItem,
+    addInventoryItem,
     createAccount,
     createEvent,
+    createGardenBlock,
+    createGardenStack,
     entities,
     entityTypes,
     getAdventCalendarOpenEvents,
@@ -18,9 +22,11 @@ import {
     knownEventTypes,
     markAccountDeletionStarted,
     openAdventCampaignDay,
+    updateGardenStack,
     withAccountDeletionFenceTransaction,
 } from '@gredice/storage';
 import { eq } from 'drizzle-orm';
+import { createTestGarden, ensureFarmId } from './helpers/testHelpers';
 import { createTestDb } from './testDb';
 
 const campaignId = 'calendar-2026';
@@ -139,6 +145,67 @@ test('grants to wallet and account inventory once, returning the same receipt to
         openedDays: [1],
         physicalGiftEarned: false,
     });
+});
+
+test('Day 1 grants one tree to a new account and recognizes all three places an account can own it', async (context) => {
+    createTestDb();
+    const { entityId } = await createInventoryReward(context, 'published');
+    const farmId = await ensureFarmId();
+
+    for (const owned of ['missing', 'backpack', 'placed', 'garden-box']) {
+        const accountId = await createAccount();
+        const tree = { entityTypeName: 'block', entityId, amount: 1 };
+        if (owned === 'backpack') await addInventoryItem(accountId, tree);
+        if (owned === 'placed' || owned === 'garden-box') {
+            const gardenId = await createTestGarden({ accountId, farmId });
+            const blockId = await createGardenBlock(
+                gardenId,
+                owned === 'placed' ? 'PineAdvent' : 'GardenBox',
+            );
+            const position = { x: 4, y: 4 };
+            await createGardenStack(gardenId, position);
+            await updateGardenStack(gardenId, {
+                ...position,
+                blocks: [blockId],
+            });
+            if (owned === 'garden-box')
+                await addGardenBoxInventoryItem(
+                    accountId,
+                    gardenId,
+                    blockId,
+                    tree,
+                );
+        }
+
+        const open = (day: number) =>
+            openAdventCampaignDay({
+                accountId,
+                campaignId,
+                day,
+                firstDayTreeEntityId: entityId,
+                clock,
+                resolveRewards: () => [sunflowerReward],
+            });
+        const [first, retry] = await Promise.all([open(1), open(1)]);
+        assert.deepEqual(first.receipt, retry.receipt);
+        assert.equal(Number(first.replayed) + Number(retry.replayed), 1);
+        assert.deepEqual(
+            first.receipt.rewards,
+            owned === 'missing'
+                ? [
+                      sunflowerReward,
+                      { ...tree, kind: 'inventory', title: 'Adventski bor' },
+                  ]
+                : [sunflowerReward],
+        );
+        assert.equal(
+            (await getInventory(accountId)).find(
+                (item) => item.entityId === entityId,
+            )?.amount ?? 0,
+            owned === 'missing' || owned === 'backpack' ? 1 : 0,
+        );
+        assert.deepEqual((await open(2)).receipt.rewards, [sunflowerReward]);
+    }
 });
 
 test('reads attendance only for the current account and campaign, with legacy 2025 history intact', async () => {
