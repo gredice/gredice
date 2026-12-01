@@ -1,5 +1,9 @@
 import { createHash } from 'node:crypto';
 import type { BlockData } from '@gredice/directory-types';
+import {
+    advent2026GiftBoxVariant,
+    isAdventGiftBoxBlockName,
+} from '@gredice/js/adventGiftBoxes';
 import { isAppearanceVariantEntityName } from '@gredice/js/entityAppearanceVariants';
 import { woodenSignBlockName } from '@gredice/js/woodenSign';
 import {
@@ -48,6 +52,7 @@ type GardenBoxBlockStorageSnapshot = Readonly<{
         /** Stored paid price (`garden_blocks.paid_sunflowers`); null = legacy. */
         paidSunflowers?: number | null;
         rotation?: number | null;
+        variant?: number | null;
     }>[];
     stacks: readonly Readonly<{
         blocks: string[];
@@ -329,9 +334,20 @@ function assertBlockCanBeStored(
         id: string;
         message?: string | null;
         name: string;
+        variant?: number | null;
     },
     gardenBoxBlockId: string,
 ) {
+    if (
+        block.variant === advent2026GiftBoxVariant &&
+        isAdventGiftBoxBlockName(block.name)
+    ) {
+        fail(
+            'UNSUPPORTED_GARDEN_BOX_BLOCK',
+            400,
+            'Adventsku poklon kutiju možeš otvoriti u vrtu.',
+        );
+    }
     if (block.name === woodenSignBlockName && block.message) {
         fail(
             'UNSUPPORTED_GARDEN_BOX_BLOCK',

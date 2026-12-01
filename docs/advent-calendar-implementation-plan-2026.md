@@ -47,8 +47,17 @@ vrijednosti. Indeks 0 pripada 1. prosinca. Svako valjano otvaranje slučajno
 odabire i sprema jednu varijantu. Ponovljeni zahtjev vraća istu dodjelu.
 `outletCouponDays` navodi dane kada svako valjano otvaranje uz digitalni
 poklon donosi i kupon. [Primjer konfiguracije](../apps/api/lib/occasions/advent2026.sample.json)
-predlaže 40 ili 41 suncokret svaki dan i kupone 1., 6., 13. i 20. prosinca.
+predlaže 40 ili 41 suncokret na redovne dane, 199 ili 200 suncokreta 6.,
+12. i 18. prosinca te 999 ili 1.000 suncokreta 24. prosinca. Poklon kutije
+su 4., 9., 15. i 21. prosinca, a kuponi 1., 6., 13. i 20. prosinca.
+Najviše 2.256 suncokreta može se dobiti izravno iz svih 24 polja.
 Potvrdi popis i budžet prije uporabe u produkciji.
+
+Prvo polje dodaje adventski bor u ruksak ako ga račun još nema u ruksaku,
+vrtu ili vrtnoj kutiji. Dobivene blokove možeš postaviti iz ruksaka.
+Poklon kutije iz 2026. mogu se otvoriti od 25. prosinca u 00:00 u Hrvatskoj
+za nasumičnu sortu biljke ili vrtnu radnju. Postojeće kutije zadržavaju svoj
+rok otvaranja.
 
 Vratašca su dostupna od lokalne ponoći do sljedeće ponoći u `Europe/Zagreb`,
 od 1. do 24. prosinca. Propuštena vratašca istječu. Nagrade pripadaju

@@ -1,4 +1,5 @@
-import { and, asc, eq, or, sql } from 'drizzle-orm';
+import { adventTreeBlockName } from '@gredice/js/adventGiftBoxes';
+import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
 import {
     type AdventCampaignReceipt,
     type AdventCampaignReward,
@@ -6,7 +7,13 @@ import {
     adventCampaignIdSchema,
     adventCampaignReceiptSchema,
 } from '../adventCampaignContract';
-import { entities, events } from '../schema';
+import {
+    entities,
+    events,
+    gardenBlocks,
+    gardenStacks,
+    gardens,
+} from '../schema';
 import { storage } from '../storage';
 import {
     type AccountDeletionFenceTransaction,
@@ -17,7 +24,11 @@ import {
     withSunflowerAccountTransaction,
 } from './accountsRepo';
 import { createEvent, knownEvents, knownEventTypes } from './events';
-import { addInventoryItem } from './inventoryRepo';
+import {
+    addInventoryItem,
+    getGardenBoxInventory,
+    getInventory,
+} from './inventoryRepo';
 
 export {
     type AdventCampaignReceipt,
@@ -83,11 +94,59 @@ export class AdventCampaignInventoryUnavailableError extends Error {
     }
 }
 
+async function accountHasAdventTree(
+    accountId: string,
+    entityId: string,
+    db: AccountDeletionFenceTransaction,
+) {
+    const isTree = (item: { entityTypeName: string; entityId: string }) =>
+        item.entityTypeName === 'block' && item.entityId === entityId;
+    if ((await getInventory(accountId, db)).some(isTree)) return true;
+
+    const placed = await db
+        .selectDistinct({
+            id: gardenBlocks.id,
+            gardenId: gardenBlocks.gardenId,
+            name: gardenBlocks.name,
+        })
+        .from(gardens)
+        .innerJoin(gardenBlocks, eq(gardens.id, gardenBlocks.gardenId))
+        .innerJoin(
+            gardenStacks,
+            and(
+                eq(gardens.id, gardenStacks.gardenId),
+                eq(gardenStacks.isDeleted, false),
+                sql`${gardenBlocks.id} = any(${gardenStacks.blocks})`,
+            ),
+        )
+        .where(
+            and(
+                eq(gardens.accountId, accountId),
+                eq(gardens.isDeleted, false),
+                eq(gardens.isSandbox, false),
+                eq(gardenBlocks.isDeleted, false),
+                inArray(gardenBlocks.name, [adventTreeBlockName, 'GardenBox']),
+            ),
+        );
+    if (placed.some(({ name }) => name === adventTreeBlockName)) return true;
+
+    for (const { id, gardenId } of placed) {
+        if (
+            (await getGardenBoxInventory(accountId, gardenId, id, db)).some(
+                isTree,
+            )
+        )
+            return true;
+    }
+    return false;
+}
+
 export async function openAdventCampaignDay({
     accountId,
     campaignId,
     day,
     physicalGiftRequiredDays,
+    firstDayTreeEntityId,
     resolveRewards,
     clock = () => new Date(),
 }: {
@@ -95,6 +154,7 @@ export async function openAdventCampaignDay({
     campaignId: string;
     day: number;
     physicalGiftRequiredDays?: { year: number; totalDays: number };
+    firstDayTreeEntityId?: string;
     resolveRewards: (context: {
         now: Date;
         openedDays: readonly number[];
@@ -137,10 +197,32 @@ export async function openAdventCampaignDay({
 
                 const now = clock();
                 const openedAt = now.toISOString();
-                const rewards = await resolveRewards({
-                    now,
-                    openedDays,
-                });
+                const rewards = [
+                    ...(await resolveRewards({ now, openedDays })),
+                ];
+                if (
+                    day === 1 &&
+                    firstDayTreeEntityId &&
+                    !rewards.some(
+                        (reward) =>
+                            reward.kind === 'inventory' &&
+                            reward.entityTypeName === 'block' &&
+                            reward.entityId === firstDayTreeEntityId,
+                    ) &&
+                    !(await accountHasAdventTree(
+                        accountId,
+                        firstDayTreeEntityId,
+                        tx,
+                    ))
+                ) {
+                    rewards.push({
+                        kind: 'inventory',
+                        entityTypeName: 'block',
+                        entityId: firstDayTreeEntityId,
+                        amount: 1,
+                        title: 'Adventski bor',
+                    });
+                }
                 const receipt = adventCampaignReceiptSchema.parse({
                     campaignId,
                     day,

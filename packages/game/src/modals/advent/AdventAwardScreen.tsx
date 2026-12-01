@@ -1,5 +1,9 @@
 'use client';
 
+import {
+    advent2026GiftBoxUnlockAt,
+    isAdventGiftBoxEntityId,
+} from '@gredice/js/adventGiftBoxes';
 import { BlockImage } from '@gredice/ui/BlockImage';
 import { Button } from '@gredice/ui/Button';
 import { GameSunflowerIcon } from '@gredice/ui/GameIcons';
@@ -165,6 +169,19 @@ export function AdventAwardScreen({
                               : 'Nagrada je dodana u ruksak.'}
                     </Typography>
                 )}
+                {reward.kind === 'inventory' &&
+                    reward.entityTypeName === 'block' &&
+                    isAdventGiftBoxEntityId(reward.entityId) && (
+                        <Typography level="body2">
+                            Postavi kutiju iz ruksaka u vrt. Možeš je otvoriti
+                            od{' '}
+                            {formatAdventOpening(
+                                advent2026GiftBoxUnlockAt,
+                                timeZone,
+                            )}
+                            .
+                        </Typography>
+                    )}
                 {reward.kind === 'inventory' && reward.amount > 1 && (
                     <Typography level="body2">
                         Količina: {reward.amount}

@@ -180,11 +180,13 @@ import {
     authValidator,
 } from '../../../lib/hono/authValidator';
 import { queryBooleanSchema } from '../../../lib/http/queryBoolean';
-import { openAdventGiftBox } from '../../../lib/occasions/adventGiftBox';
+import {
+    getAdventGiftBoxStatus,
+    openAdventGiftBox,
+} from '../../../lib/occasions/adventGiftBox';
+import { defaultLegacyGiftBoxTimeZone } from '../../../lib/occasions/adventGiftBoxOpening';
 import { getPostHogClient } from '../../../lib/posthog-server';
 import { gardenBlockBatchPurchaseRoutes } from './gardenBlockBatchPurchaseRoutes';
-
-const DEFAULT_TIMEZONE = 'Europe/Paris';
 
 const gardenLikeBodySchema = z
     .object({
@@ -2596,6 +2598,45 @@ const app = new Hono<{ Variables: AuthVariables }>()
             }
         },
     )
+    .get(
+        '/:gardenId/blocks/:blockId/open-gift-box',
+        describeRoute({
+            description:
+                'Get the server-authoritative opening time and status of a gift box in your garden.',
+            security: authSecurity,
+            tags: ['Gardens'],
+        }),
+        zValidator(
+            'param',
+            gardenBlockPurchaseParamSchema.extend({
+                blockId: z
+                    .string()
+                    .min(1)
+                    .max(128)
+                    .refine((value) => value.trim() === value),
+            }),
+        ),
+        authValidator(['user', 'admin']),
+        async (context) => {
+            context.header('Cache-Control', 'private, no-store');
+            const { gardenId, blockId } = context.req.valid('param');
+            const { accountId } = context.get('authContext');
+            const account = await getAccount(accountId);
+            const status = await getAdventGiftBoxStatus({
+                accountId,
+                gardenId,
+                blockId,
+                timeZone: account?.timeZone ?? defaultLegacyGiftBoxTimeZone,
+            });
+            if (!status) {
+                return context.json(
+                    { error: 'Poklon kutija nije pronađena.' },
+                    404,
+                );
+            }
+            return context.json(status, 200);
+        },
+    )
     .post(
         '/:gardenId/blocks/:blockId/open-gift-box',
         describeRoute({
@@ -2618,7 +2659,7 @@ const app = new Hono<{ Variables: AuthVariables }>()
 
             const { accountId } = context.get('authContext');
             const account = await getAccount(accountId);
-            const timeZone = account?.timeZone ?? DEFAULT_TIMEZONE;
+            const timeZone = account?.timeZone ?? defaultLegacyGiftBoxTimeZone;
 
             const result = await openAdventGiftBox({
                 accountId,

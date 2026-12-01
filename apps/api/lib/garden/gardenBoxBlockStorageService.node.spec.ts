@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { BlockData } from '@gredice/directory-types';
+import { advent2026GiftBoxVariant } from '@gredice/js/adventGiftBoxes';
 import { woodenSignBlockName } from '@gredice/js/woodenSign';
 import {
     GardenBoxInventoryLimitError,
@@ -51,6 +52,7 @@ type HarnessOptions = Readonly<{
     authorityAccountId?: string;
     blockMessage?: string | null;
     blockName?: string;
+    blockVariant?: number | null;
     dependencyPreparationTimeoutMs?: number;
     directoryPending?: () => boolean;
     directoryUnavailable?: () => boolean;
@@ -82,6 +84,7 @@ function makeHarness(options: HarnessOptions = {}) {
                         ? 30
                         : options.sourcePaidSunflowers,
                 rotation: 0,
+                variant: options.blockVariant,
             },
             {
                 id: 'support-2',
@@ -569,6 +572,18 @@ describe('storeGardenBlockInGardenBox', () => {
         });
         assert.deepEqual(harness.state, before);
         assert.equal(harness.calls.at(-1), 'rollback');
+    });
+
+    test('a sealed 2026 gift cannot be stored and re-created as a legacy gift', async () => {
+        const sealed = makeHarness({
+            blockName: 'GiftBox_RedWhite',
+            blockVariant: advent2026GiftBoxVariant,
+        });
+        const result = await sealed.service(command);
+        assert.equal(!result.ok && result.code, 'UNSUPPORTED_GARDEN_BOX_BLOCK');
+
+        const legacy = makeHarness({ blockName: 'GiftBox_RedWhite' });
+        assert.equal((await legacy.service(command)).ok, true);
     });
 
     test('preserves the Croatian wooden-sign and appearance restrictions', async () => {

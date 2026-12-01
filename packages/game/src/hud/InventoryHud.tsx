@@ -1,4 +1,8 @@
 import type { BlockData, OperationData, PlantSortData } from '@gredice/client';
+import {
+    adventTreeBlockName,
+    isAdventGiftBoxBlockName,
+} from '@gredice/js/adventGiftBoxes';
 import { BlockImage } from '@gredice/ui/BlockImage';
 import { GameBackpackIcon as BackpackIcon } from '@gredice/ui/GameIcons';
 import { Add } from '@gredice/ui/icons';
@@ -17,6 +21,7 @@ import {
     GARDEN_BOX_BLOCK_STACK_LIMIT,
     getGardenBoxInventoryCapacity,
 } from '../gardenBoxInventoryLimits';
+import { useAdventInventoryPlaceBlock } from '../hooks/useAdventInventoryPlaceBlock';
 import { useBlockData } from '../hooks/useBlockData';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useGardenBoxPlaceBlock } from '../hooks/useGardenBoxPlaceBlock';
@@ -50,6 +55,7 @@ type InventoryItemData = {
     entityTypeName: string;
     entityId: string;
     amount: number;
+    adventPlaceable?: boolean;
     packUnit?: { purchaseId: string; lineId: string; unitOrdinal: number };
     name?: string;
     image?: string;
@@ -326,6 +332,27 @@ function InventoryItemModal({
     const blockImageName = resolveBlockImageName(item);
     const isGardenBoxBlock =
         source === 'gardenBox' && item.entityTypeName === 'block';
+    const blockName = blockData?.information.name;
+    const isAdventBackpackBlock =
+        source === 'backpack' &&
+        item.entityTypeName === 'block' &&
+        item.adventPlaceable === true &&
+        Boolean(
+            blockName &&
+                (blockName === adventTreeBlockName ||
+                    isAdventGiftBoxBlockName(blockName)),
+        );
+    const placeAdventBlock = useAdventInventoryPlaceBlock(
+        isAdventBackpackBlock && currentGarden && !currentGarden.isSandbox
+            ? currentGarden.id
+            : undefined,
+    );
+    const placement = isAdventBackpackBlock
+        ? placeAdventBlock
+        : placeGardenBoxBlock;
+    const canPlace = isAdventBackpackBlock
+        ? placeAdventBlock.canPlace
+        : Boolean(gardenBox && !wrongPackGarden);
     const displayName = inventoryItemDisplayName({
         item,
         sortData,
@@ -339,12 +366,11 @@ function InventoryItemModal({
         operationData?.information?.shortDescription ??
         blockData?.information.fullDescription;
     const showHowTo = item.entityTypeName !== 'block';
-    const placeGardenBoxBlockError =
-        placeGardenBoxBlock.error instanceof Error
-            ? placeGardenBoxBlock.error.message
-            : null;
-
-    async function handlePlaceGardenBoxBlock() {
+    async function handlePlaceBlock() {
+        if (isAdventBackpackBlock) {
+            placeAdventBlock.place(item.entityId, onClose);
+            return;
+        }
         if (!gardenBox || wrongPackGarden) {
             return;
         }
@@ -464,12 +490,12 @@ function InventoryItemModal({
                         </Stack>
                     </Stack>
                 )}
-                {isGardenBoxBlock && (
+                {(isGardenBoxBlock || isAdventBackpackBlock) && (
                     <Stack spacing={1}>
                         <GameCandyButton
                             tone="grass"
                             startDecorator={
-                                placeGardenBoxBlock.isPending ? (
+                                placement.isPending ? (
                                     <Spinner
                                         loadingLabel="Učitavanje"
                                         className="shrink-0"
@@ -478,12 +504,8 @@ function InventoryItemModal({
                                     <Add className="size-4" />
                                 )
                             }
-                            disabled={
-                                !gardenBox ||
-                                wrongPackGarden ||
-                                placeGardenBoxBlock.isPending
-                            }
-                            onClick={handlePlaceGardenBoxBlock}
+                            disabled={!canPlace || placement.isPending}
+                            onClick={handlePlaceBlock}
                         >
                             Dodaj u vrt
                         </GameCandyButton>
@@ -493,12 +515,18 @@ function InventoryItemModal({
                                 kutija.
                             </Typography>
                         )}
-                        {placeGardenBoxBlockError && (
+                        {isAdventBackpackBlock && !canPlace && (
+                            <Typography level="body3">
+                                Za postavljanje odaberi svoj vrt.
+                            </Typography>
+                        )}
+                        {placement.error instanceof Error && (
                             <Typography
                                 level="body3"
                                 className="text-red-600 dark:text-red-400"
+                                role="alert"
                             >
-                                {placeGardenBoxBlockError}
+                                {placement.error.message}
                             </Typography>
                         )}
                     </Stack>

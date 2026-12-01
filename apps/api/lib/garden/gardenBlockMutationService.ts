@@ -1,5 +1,9 @@
 import type { BlockData } from '@gredice/directory-types';
 import {
+    advent2026GiftBoxVariant,
+    isAdventGiftBoxBlockName,
+} from '@gredice/js/adventGiftBoxes';
+import {
     isAppearanceVariantRotationLocked,
     isEntityAppearanceVariantUpdateAllowed,
 } from '@gredice/js/entityAppearanceVariants';
@@ -666,6 +670,19 @@ export function createGardenBlockMutationService<Transaction>(
                             'MESSAGE_NOT_ALLOWED',
                             400,
                             'Only wooden signs can have a message',
+                        );
+                    }
+                    if (
+                        command.variant !== undefined &&
+                        command.variant !== block.variant &&
+                        isAdventGiftBoxBlockName(block.name) &&
+                        (command.variant === advent2026GiftBoxVariant ||
+                            block.variant === advent2026GiftBoxVariant)
+                    ) {
+                        fail(
+                            'VARIANT_LOCKED',
+                            400,
+                            'Godinu adventske poklon kutije nije moguće promijeniti.',
                         );
                     }
                     if (

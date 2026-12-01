@@ -1,12 +1,98 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import {
     GardenBoxStoreHookStory,
+    InventoryHudAdventBackpackStory,
     InventoryHudBackpackOpenStory,
     InventoryHudClosedStory,
     InventoryHudGardenBoxesOpenStory,
     InventoryHudStoredPacksStory,
     InventoryHudTriggerlessStory,
 } from './InventoryHudStory';
+
+test('only eligible Advent blocks can be placed from the backpack', async ({
+    mount,
+    page,
+}) => {
+    await mount(<InventoryHudAdventBackpackStory />);
+    for (const name of ['Zelena poklon kutija', 'Kanta', 'Adventski bor']) {
+        await page.getByRole('button', { name: new RegExp(name, 'u') }).click();
+        const detail = page.getByRole('dialog', { name, exact: true });
+        const place = detail.getByRole('button', { name: 'Dodaj u vrt' });
+        if (name === 'Adventski bor') await expect(place).toBeEnabled();
+        else await expect(place).toHaveCount(0);
+        await detail.getByRole('button', { name: 'Zatvori' }).click();
+    }
+});
+
+test('Advent gift block placement refreshes inventory and replays its operation after a missing response', async ({
+    mount,
+    page,
+}) => {
+    const operationIds: string[] = [];
+    let gardenRefreshes = 0;
+    await page.route('**/api/gardens/1', (route) => {
+        gardenRefreshes++;
+        return route.fulfill({
+            json: { id: 1, name: 'Test garden', isSandbox: false, stacks: {} },
+        });
+    });
+    await page.route('**/api/inventory', (route) =>
+        route.fulfill({
+            json: {
+                items:
+                    operationIds.length < 2
+                        ? [
+                              {
+                                  entityId: '389',
+                                  entityTypeName: 'block',
+                                  amount: 1,
+                                  adventPlaceable: true,
+                              },
+                          ]
+                        : [],
+                gardenBoxes: [],
+            },
+        }),
+    );
+    await page.route(
+        '**/api/inventory/advent/1/items/block/389/place',
+        (route) => {
+            operationIds.push(route.request().postDataJSON().operationId);
+            if (operationIds.length === 1) return route.abort('failed');
+            return route.fulfill({
+                json: {
+                    id: 'advent-gift-block',
+                    position: { x: 1, y: 1 },
+                    item: {
+                        entityTypeName: 'block',
+                        entityId: '389',
+                        amount: 1,
+                    },
+                },
+            });
+        },
+    );
+    await mount(<InventoryHudAdventBackpackStory />);
+    const gift = page.getByRole('button', { name: /Crvena poklon kutija/u });
+    const detail = page.getByRole('dialog', { name: 'Crvena poklon kutija' });
+    const place = detail.getByRole('button', { name: 'Dodaj u vrt' });
+
+    await gift.click();
+    await place.click();
+    await expect(detail.getByRole('alert')).toHaveText(
+        'Predmet nije moguće postaviti. Pokušaj ponovno.',
+    );
+    await detail.getByRole('button', { name: 'Zatvori' }).click();
+    await gift.click();
+    await place.click();
+
+    await expect(detail).toBeHidden();
+    await expect(gift).toHaveCount(0);
+    expect(gardenRefreshes).toBeGreaterThanOrEqual(2);
+    expect(operationIds).toHaveLength(2);
+    expect(operationIds[0]).toMatch(/^[a-f0-9-]{36}$/u);
+    expect(operationIds[1]).toBe(operationIds[0]);
+});
 
 test('inventory requests responsive plant thumbnails at their rendered size', async ({
     mount,

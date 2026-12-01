@@ -1,10 +1,14 @@
 import type { OperationData, PlantSortData } from '@gredice/directory-types';
+import { isAdventGiftBoxBlockName } from '@gredice/js/adventGiftBoxes';
 import {
     addInventoryItem,
     deleteGardenStack,
     type GardenPlacementTransaction,
     getEntitiesFormatted,
+    getGardenBlock,
+    getGardenMutationAuthority,
     getGardenMutationAuthorityForUpdate,
+    getGardenMutationOperationReceipt,
     getGardenPlacementSnapshotForUpdate,
     softDeleteGardenBlockOnce,
     updateGardenStack,
@@ -13,12 +17,14 @@ import {
     withGardenPlacementTransaction,
     withInventoryAccountTransaction,
 } from '@gredice/storage';
-import { isAdventSeasonOver } from './advent2025';
+import { getAdventGiftBoxOpening } from './adventGiftBoxOpening';
 import {
     type AdventGiftBoxDependencies,
     createAdventGiftBoxService,
     type GiftBoxReward,
     type GiftBoxRewardCatalog,
+    getAdventGiftBoxOperationId,
+    type OpenAdventGiftBoxCommand,
 } from './adventGiftBoxService';
 
 function pickRandomItem<T>(items: readonly T[]): T {
@@ -95,7 +101,6 @@ export const openAdventGiftBox = createAdventGiftBoxService({
     deleteGardenStack,
     getGardenPlacementSnapshotForUpdate,
     getGardenMutationAuthorityForUpdate,
-    isAdventSeasonOver,
     loadGiftBoxRewardCatalog,
     pickGiftBoxReward,
     softDeleteGardenBlockOnce,
@@ -106,3 +111,46 @@ export const openAdventGiftBox = createAdventGiftBoxService({
     withGardenPlacementTransaction,
     withInventoryAccountTransaction,
 } satisfies AdventGiftBoxDependencies<GardenPlacementTransaction>);
+
+export async function getAdventGiftBoxStatus({
+    accountId,
+    gardenId,
+    blockId,
+    timeZone,
+}: OpenAdventGiftBoxCommand) {
+    const authority = await getGardenMutationAuthority(gardenId);
+    if (
+        !authority ||
+        authority.accountId !== accountId ||
+        authority.isSandbox
+    ) {
+        return null;
+    }
+
+    const block = authority.isDeleted
+        ? null
+        : await getGardenBlock(gardenId, blockId);
+    if (!block) {
+        // A committed opening removes the block. The POST can still replay it.
+        const receipt = await getGardenMutationOperationReceipt({
+            gardenId,
+            operationId: getAdventGiftBoxOperationId(blockId),
+        });
+        return receipt?.kind === 'gift-open'
+            ? { status: 'opened' as const }
+            : null;
+    }
+    if (!isAdventGiftBoxBlockName(block.name)) {
+        return null;
+    }
+
+    const opening = getAdventGiftBoxOpening(block.variant, timeZone);
+    const now = new Date();
+    const status = now < opening.unlocksAt ? 'locked' : 'available';
+    return {
+        status,
+        unlocksAt: opening.unlocksAt.toISOString(),
+        timeZone: opening.timeZone,
+        serverTime: now.toISOString(),
+    };
+}

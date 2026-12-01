@@ -1,3 +1,4 @@
+import { adventTreeEntityId } from '@gredice/js/adventGiftBoxes';
 import {
     AccountDeletionInProgressError,
     AccountNotFoundError,
@@ -257,6 +258,7 @@ export function createOccasionsRoutes(
                             year: ADVENT_2026_CAMPAIGN_YEAR,
                             totalDays: ADVENT_CAMPAIGN_DAYS,
                         },
+                        firstDayTreeEntityId: adventTreeEntityId,
                         clock: dependencies.now,
                         resolveRewards: ({ now }) =>
                             resolveAdventCampaignRewards(campaign, day, now),

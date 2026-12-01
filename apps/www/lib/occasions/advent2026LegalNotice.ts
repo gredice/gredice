@@ -20,6 +20,8 @@ Na istom računu možeš otvoriti jedno polje dnevno. Svako polje možeš otvori
 
 Svako valjano otvaranje donosi digitalni poklon. Aplikacija pri otvaranju odmah slučajno odabire jednu od varijanti poklona za taj dan i prikazuje je. Varijante za isti dan imaju približno jednaku vrijednost. Poklon se evidentira na računu i ostaje isti pri ponovnom prikazu otvorenog polja.
 
+Ako valjano otvoriš polje 1. prosinca, a na računu još nemaš adventski bor, dobit ćeš ga u ruksak. Bor i poklon kutije iz ruksaka možeš postaviti u svoj vrt. Ovogodišnje poklon kutije možeš otvoriti u vrtu od 25. prosinca 2026. u 00:00 prema hrvatskom vremenu. Otvaranjem kutije dobivaš nasumično odabranu sortu biljke ili vrtnu radnju.
+
 Na dane s kuponom svaki račun koji valjano otvori polje dobiva i kupon za 25 % popusta na Outlet cijenu jedne [presadnice iz Gredice staklenika](/outlet). Kupon se automatski primjenjuje kada na istom računu dodaš novu dostupnu Outlet presadnicu u košaricu. Ako je presadnica već u košarici po redovnoj Outlet cijeni, ukloni je i ponovno dodaj da primijeniš kupon. Sniženu cijenu vidiš u košarici prije plaćanja. Narudžba samo Outlet presadnica nema minimalan iznos. Ako je iznos manji od 0,50 €, možeš ga platiti suncokretima jer kartično plaćanje ima donju granicu.
 
 Kupon vrijedi do kraja 1. lipnja 2027. prema hrvatskom vremenu. Ako kartično plaćanje započneš do isteka kupona, možeš ga dovršiti do isteka roka prikazanog tijekom plaćanja. Jedan kupon možeš iskoristiti za jednu presadnicu, a po presadnici vrijedi jedan adventski kupon. Ako kupnju ne dovršiš, kupon ponovno možeš primijeniti nakon oslobađanja rezervacije dok još vrijedi.
@@ -48,7 +50,7 @@ Voditelj obrade je Gredice d.o.o., Ulica Julija Knifera 3, 10000 Zagreb, OIB 861
 
 ### Podaci koje koristimo
 
-Za provedbu kalendara koristimo identifikator računa, zapise o otvaranjima i dodijeljenim poklonima te podatak o tome je li fizički poklon uručen. Pri svakom valjanom otvaranju sustav odabire digitalni poklon, a pravo na fizički poklon utvrđuje prema tome jesu li otvorena sva 24 polja. Možeš nam se javiti ako želiš da provjerimo zapis ili dodjelu.
+Za provedbu kalendara koristimo identifikator računa, zapise o otvaranjima polja i poklon kutija, zapise o dodijeljenim poklonima te podatak o tome je li fizički poklon uručen. Pri svakom valjanom otvaranju sustav odabire digitalni poklon, a pravo na fizički poklon utvrđuje prema tome jesu li otvorena sva 24 polja. Možeš nam se javiti ako želiš da provjerimo zapis ili dodjelu.
 
 Kad ostvariš pravo na fizički poklon, koristimo kontaktne podatke računa da ti pošaljemo anketu s uputama. U anketi tražimo način preuzimanja te kontaktne podatke potrebne za dogovor. Za dostavu trebamo ime i prezime primatelja, adresu dostave u Hrvatskoj te broj telefona ako je potreban za uručenje. Za osobno preuzimanje dovoljni su podaci potrebni za najavu i preuzimanje. Bez potrebnih podataka ne možemo dogovoriti uručenje. Te podatke i zapise potrebne za darivanje obrađujemo radi provedbe uvjeta darivanja prema članku 6. stavku 1. točki (b) Opće uredbe o zaštiti podataka.
 
