@@ -155,6 +155,7 @@ test('direct public route and real Link transition fence private reads while pre
     page.on('pageerror', (error) => console.error(error.message));
     await page.route('**/api/gredice/**', (route) => {
         const url = route.request().url();
+        const { pathname } = new URL(url);
         if (url.includes('/directories/entities/block'))
             return route.fulfill({ json: offers });
         if (url.includes('/directories/')) return route.fulfill({ json: [] });
@@ -198,6 +199,14 @@ test('direct public route and real Link transition fence private reads while pre
             return route.fulfill({ json: [] });
         if (url.endsWith('/api/accounts/current'))
             return route.fulfill({ status: 404, json: {} });
+        // Guest bootstrap awaits active queries, including the operation list.
+        if (
+            temporaryAccountCreated &&
+            /\/api\/gardens\/\d+\/operations$/u.test(pathname)
+        )
+            return route.fulfill({
+                json: { items: [], nextCursor: null, total: 0 },
+            });
         return route.fulfill({
             status: 403,
             json: { error: 'test account unavailable' },
