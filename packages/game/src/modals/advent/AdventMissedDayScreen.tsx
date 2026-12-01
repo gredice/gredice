@@ -15,19 +15,14 @@ export function AdventMissedDayScreen({
 }: AdventMissedDayScreenProps) {
     return (
         <Stack spacing={8} className="items-center text-center p-8">
-            {/* Sad emoji */}
-            <div className="text-6xl">😢</div>
-
             {/* Message */}
             <Stack spacing={4}>
                 <Typography level="h4" className="font-bold">
                     Dan {day}
                 </Typography>
                 <Typography level="body2">
-                    Nažalost, nagrade za ovaj dan su istekle.
-                </Typography>
-                <Typography level="body2">
-                    Ne brini, ima još vremena za pokupiti ostale nagrade! 🎁
+                    Ovo polje je isteklo. Poklon je bio dostupan na dan kojem
+                    polje pripada.
                 </Typography>
             </Stack>
 
@@ -38,7 +33,7 @@ export function AdventMissedDayScreen({
                 className="bg-[#8B0000] hover:bg-[#6B0000] text-white"
                 onClick={onClose}
             >
-                U redu
+                Natrag na kalendar
             </Button>
         </Stack>
     );

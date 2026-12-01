@@ -1,5 +1,6 @@
 'use client';
 
+import { advent2026SurveyKey } from '@gredice/storage/adventPhysicalGiftSurveyContract';
 import { Button } from '@gredice/ui/Button';
 import { Checkbox } from '@gredice/ui/Checkbox';
 import { Input } from '@gredice/ui/Input';
@@ -102,9 +103,10 @@ export function SurveySendPanel({
     survey: SurveyOption;
     targetUsers: TargetUser[];
 }) {
+    const isAdventGiftSurvey = survey.key === advent2026SurveyKey;
     const [targetType, setTargetType] = useState<
-        'accounts' | 'users' | 'explicit'
-    >('explicit');
+        'accounts' | 'users' | 'explicit' | 'advent-2026'
+    >(isAdventGiftSurvey ? 'advent-2026' : 'explicit');
     const [accountIds, setAccountIds] = useState('');
     const [userIds, setUserIds] = useState('');
     const [explicitRecipients, setExplicitRecipients] = useState('');
@@ -162,8 +164,9 @@ export function SurveySendPanel({
             <Stack spacing={1}>
                 <Typography level="h6">Slanje ankete</Typography>
                 <Typography level="body2" className="text-muted-foreground">
-                    Odaberi korisnike ili račune, provjeri publiku, zatim stvori
-                    dodjele i pošalji kanale.
+                    {isAdventGiftSurvey
+                        ? 'Anketa se šalje računima koji su otvorili svih 24 polja i čekaju fizički poklon.'
+                        : 'Odaberi korisnike ili račune, provjeri publiku, zatim stvori dodjele i pošalji kanale.'}
                 </Typography>
             </Stack>
 
@@ -174,29 +177,31 @@ export function SurveySendPanel({
                     value={name}
                     onChange={(event) => setName(event.target.value)}
                 />
-                <label className="space-y-1">
-                    <span className="block text-sm font-medium text-foreground">
-                        Ciljanje
-                    </span>
-                    <select
-                        className="h-10 w-full rounded-md border bg-field px-3 text-sm outline-hidden focus:border-ring focus:ring-2 focus:ring-ring/30"
-                        value={targetType}
-                        onChange={(event) =>
-                            setTargetType(
-                                event.target.value === 'accounts' ||
-                                    event.target.value === 'users'
-                                    ? event.target.value
-                                    : 'explicit',
-                            )
-                        }
-                    >
-                        <option value="explicit">
-                            Račun + korisnik po retku
-                        </option>
-                        <option value="accounts">Računi</option>
-                        <option value="users">Korisnici</option>
-                    </select>
-                </label>
+                {!isAdventGiftSurvey ? (
+                    <label className="space-y-1">
+                        <span className="block text-sm font-medium text-foreground">
+                            Ciljanje
+                        </span>
+                        <select
+                            className="h-10 w-full rounded-md border bg-field px-3 text-sm outline-hidden focus:border-ring focus:ring-2 focus:ring-ring/30"
+                            value={targetType}
+                            onChange={(event) =>
+                                setTargetType(
+                                    event.target.value === 'accounts' ||
+                                        event.target.value === 'users'
+                                        ? event.target.value
+                                        : 'explicit',
+                                )
+                            }
+                        >
+                            <option value="explicit">
+                                Račun + korisnik po retku
+                            </option>
+                            <option value="accounts">Računi</option>
+                            <option value="users">Korisnici</option>
+                        </select>
+                    </label>
+                ) : null}
             </div>
 
             {targetType === 'accounts' || targetType === 'users' ? (
@@ -239,7 +244,7 @@ export function SurveySendPanel({
                 </label>
             ) : null}
 
-            {sampleRecipients ? (
+            {!isAdventGiftSurvey && sampleRecipients ? (
                 <details className="rounded-md border bg-muted/30 p-3 text-sm">
                     <summary className="cursor-pointer font-medium">
                         Primjeri postojećih korisnika
@@ -250,18 +255,28 @@ export function SurveySendPanel({
                 </details>
             ) : null}
 
-            <div className="flex flex-wrap gap-4">
-                <Checkbox
-                    checked={inApp}
-                    label="In-app obavijest"
-                    onCheckedChange={(checked) => setInApp(checked === true)}
-                />
-                <Checkbox
-                    checked={email}
-                    label="Email"
-                    onCheckedChange={(checked) => setEmail(checked === true)}
-                />
-            </div>
+            {isAdventGiftSurvey ? (
+                <Typography level="body2" className="text-muted-foreground">
+                    Primatelji će dobiti obavijest unutar aplikacije Gredice.
+                </Typography>
+            ) : (
+                <div className="flex flex-wrap gap-4">
+                    <Checkbox
+                        checked={inApp}
+                        label="In-app obavijest"
+                        onCheckedChange={(checked) =>
+                            setInApp(checked === true)
+                        }
+                    />
+                    <Checkbox
+                        checked={email}
+                        label="Email"
+                        onCheckedChange={(checked) =>
+                            setEmail(checked === true)
+                        }
+                    />
+                </div>
+            )}
 
             <div className="flex flex-wrap gap-2">
                 <Button

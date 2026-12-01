@@ -129,13 +129,6 @@ const artwork = [
         description: 'Seasonal Advent HUD and calendar artwork.',
     },
     {
-        name: 'Advent gift box',
-        src: '/game-icons/advent-gift-box-secret-766x714.png',
-        source: 'https://cdn.gredice.com/assets/advent-gift-box-secret-766x714.png',
-        usage: 'packages/game/src/modals/advent/AdventDescriptionScreen.tsx',
-        description: 'Seasonal mystery reward artwork.',
-    },
-    {
         name: 'Recycle',
         src: recycleSrc,
         source: 'apps/garden/public/assets/textures/recycle.png',

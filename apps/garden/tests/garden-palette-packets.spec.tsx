@@ -2369,9 +2369,12 @@ test('resident Dirt returns reuse actual native programs with current cloud unif
     expect(closed.native.deletedPrograms).toBeGreaterThan(
         beforeClose.native.deletedPrograms,
     );
-    expect(closed.native.deletedBuffers).toBe(
-        beforeClose.native.deletedBuffers + 2,
-    );
+    // Closing the renderer releases its cached geometry buffers as well as
+    // the packet's instance buffers.
+    expect(
+        closed.native.deletedBuffers - beforeClose.native.deletedBuffers,
+    ).toBe(beforeClose.native.liveBuffers);
+    expect(closed.native.liveBuffers).toBe(0);
     await page.evaluate(() =>
         window.gardenPacketLifetimeWitness?.stopObserving(),
     );

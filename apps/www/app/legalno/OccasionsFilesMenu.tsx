@@ -1,6 +1,5 @@
 'use client';
 
-import type { OccasionData } from '@gredice/client';
 import { slugify } from '@gredice/js/slug';
 import { Chip } from '@gredice/ui/Chip';
 import { List } from '@gredice/ui/List';
@@ -9,7 +8,12 @@ import type { Route } from 'next';
 import { usePathname } from 'next/navigation';
 
 type OccasionsFilesMenuProps = {
-    occasions: OccasionData[];
+    occasions: {
+        id: number | string;
+        name: string;
+        startDate: string;
+        endDate?: string;
+    }[];
 };
 
 export function OccasionsFilesMenu({ occasions }: OccasionsFilesMenuProps) {
@@ -18,22 +22,17 @@ export function OccasionsFilesMenu({ occasions }: OccasionsFilesMenuProps) {
 
     return (
         <List variant="outlined" className="bg-card">
-            {occasions.map((occasion) => {
-                const endDate = occasion.information.endDate
-                    ? new Date(occasion.information.endDate)
-                    : null;
-                const startDate = new Date(occasion.information.startDate);
-                const isExpired = endDate ? now > endDate : false;
-                const hasStarted = now >= startDate;
-                const href =
-                    `/legalno/natjecaji/${slugify(occasion.information.name)}` as Route;
+            {occasions.map(({ id, name, startDate, endDate }) => {
+                const isExpired = endDate ? now > new Date(endDate) : false;
+                const hasStarted = now >= new Date(startDate);
+                const href = `/legalno/natjecaji/${slugify(name)}` as Route;
 
                 return (
                     <ListItem
-                        key={occasion.id}
+                        key={id}
                         selected={(pathname as Route) === href}
                         href={href}
-                        label={occasion.information.name}
+                        label={name}
                         variant="outlined"
                         endDecorator={
                             <Chip
