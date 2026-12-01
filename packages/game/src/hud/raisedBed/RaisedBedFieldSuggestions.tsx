@@ -162,7 +162,7 @@ const quickSeedOptions: Record<
 };
 
 // A 44 px round touch target on phones, a labelled button from tablets up.
-const quickSowingButtonClassName = 'size-11 rounded-full md:size-auto';
+const quickSowingButtonClassName = 'size-11 md:size-auto';
 
 function getSeasonForDate(date: Date | null): QuickSeedType {
     if (!date || Number.isNaN(date.getTime())) {
@@ -320,6 +320,7 @@ export function RaisedBedFieldSuggestions({
                     <ButtonGreen
                         variant="plain"
                         className={quickSowingButtonClassName}
+                        shape="round-on-phones"
                         startDecorator={
                             <span className="text-xl">
                                 {seasonalOption.emoji}
@@ -344,6 +345,7 @@ export function RaisedBedFieldSuggestions({
                         key={type}
                         variant="plain"
                         className={quickSowingButtonClassName}
+                        shape="round-on-phones"
                         startDecorator={
                             <span className="text-xl">{option.emoji}</span>
                         }

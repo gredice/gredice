@@ -81,6 +81,10 @@ values into a new module.
 - Corners are round: cards 22 px, fields 20 px, sockets 18 px and candy
   buttons 14 px. Medallions, chips, tags and badges are fully round. Game
   pieces never have square corners.
+- An icon candy button in a pill-shaped card is fully round too, so its
+  corners follow the card's. Set its `shape` to `round`, or to
+  `round-on-phones` when it shows its label from tablets up. Its corners
+  come from the module, so a `rounded-*` utility does not change them.
 - Rims are at least 2 px. No hairline borders on game pieces.
 - Shadows are soft and warm (about `0 10px 24px rgb(42 27 15 / 0.16)` under a
   card), never cool grey or hard black.
@@ -261,8 +265,10 @@ These layouts were agreed in the 2026-11-29 review.
     the title.
   - A balance of a million or more reads "1,2 M". The card it opens shows
     the exact amount, and screen readers always hear it.
-  - The action bar is one row on the bottom edge: Zalij, the soil readings
-    and Suncokret. It wraps rather than run off the screen.
+  - The action bar is a pill along the bottom edge with one row of round
+    buttons: the Zalij drop (its name stays for screen readers), the soil
+    readings and Suncokret. It wraps rather than run off the screen.
+  - Quick sowing is a pill of round buttons.
   - The round layer buttons stand left of the fields and quick sowing right
     of them, so nothing lies over a field.
   - A phone on its side is too short for the whole bed at a size that can

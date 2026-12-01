@@ -621,7 +621,7 @@ function SensorInfoModal({
 const STALE_THRESHOLD_MS = 48 * 60 * 60 * 1000; // 48 hours
 
 /** A reading in the action bar: a 44 px touch target on phones. */
-const sensorChipClassName = 'rounded-full max-md:min-h-11';
+const sensorChipClassName = 'max-md:min-h-11';
 
 function isSensorDataStale(updatedAt: string | null | undefined): boolean {
     if (!updatedAt) return true;
@@ -742,6 +742,7 @@ export function RaisedBedSensorInfo({
                         <ButtonGreen
                             size="sm"
                             className={cx(sensorChipClassName, 'px-2')}
+                            shape="round-on-phones"
                             fullWidth
                         >
                             <Row spacing={1}>
@@ -796,6 +797,7 @@ export function RaisedBedSensorInfo({
                         <ButtonGreen
                             size="sm"
                             className={cx(sensorChipClassName, 'px-2')}
+                            shape="round-on-phones"
                             fullWidth
                         >
                             <Row spacing={1}>
@@ -903,6 +905,7 @@ export function RaisedBedSensorInfo({
                                 <ButtonGreen
                                     size="sm"
                                     className={sensorChipClassName}
+                                    shape="round-on-phones"
                                 >
                                     <Row spacing={1}>
                                         <GameWaterIcon
@@ -959,6 +962,7 @@ export function RaisedBedSensorInfo({
                                 <ButtonGreen
                                     size="sm"
                                     className={sensorChipClassName}
+                                    shape="round-on-phones"
                                 >
                                     <Row spacing={1}>
                                         <GameThermometerIcon

@@ -23,7 +23,8 @@ export function RaisedBedWatering({
             onOpenChange={setOpen}
             trigger={
                 <GameCandyButton
-                    className="pl-2.5"
+                    className="max-md:size-11 max-md:px-0 md:pl-2.5"
+                    shape="round-on-phones"
                     startDecorator={
                         <GameWaterIcon
                             aria-hidden
@@ -32,9 +33,8 @@ export function RaisedBedWatering({
                     }
                     tone="water"
                 >
-                    {/* Phones get the short name, so the bar stays one row. */}
-                    <span className="md:hidden">Zalij</span>
-                    <span className="max-md:hidden">Zalijevanje</span>
+                    {/* Phones show only the drop, so the bar stays one row. */}
+                    <span className="max-md:sr-only">Zalijevanje</span>
                 </GameCandyButton>
             }
         >

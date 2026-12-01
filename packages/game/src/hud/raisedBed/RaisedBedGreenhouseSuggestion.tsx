@@ -38,7 +38,10 @@ export function RaisedBedGreenhouseSuggestion({
             modal={false}
             onOpenChange={setOpen}
             trigger={
-                <ButtonGreen className="rounded-full size-11 md:size-auto p-0 md:pr-4 gap-0 md:w-full">
+                <ButtonGreen
+                    className="size-11 md:size-auto p-0 md:pr-4 gap-0 md:w-full"
+                    shape="round-on-phones"
+                >
                     <OperationImage
                         size={32}
                         operation={basicGreenhouseOperation}

@@ -354,16 +354,18 @@ export function RaisedBedFieldHud({
                     </div>
                     {/*
                      * The bed's actions in a cream bar along the bottom. On
-                     * phones it hugs the bottom edge and wraps instead of
-                     * running off the screen.
+                     * phones it hugs the bottom edge as a pill of round
+                     * buttons, and wraps instead of running off the screen;
+                     * its corners stay concentric with the buttons when it
+                     * does.
                      */}
                     <div
                         className={cx(
                             closeupCardClassName,
-                            'absolute z-40 flex items-center gap-2 rounded-[1.375rem] p-2',
+                            'absolute z-40 flex items-center gap-2 p-2',
                             compact
-                                ? 'right-[calc(var(--game-safe-area-right,0px)+0.5rem)] bottom-[calc(var(--game-safe-area-bottom,0px)+0.5rem)] left-[calc(var(--game-safe-area-left,0px)+0.5rem)] mx-auto w-fit flex-wrap justify-center'
-                                : 'bottom-[calc(var(--game-safe-area-bottom,0px)+1rem)] left-1/2 max-w-[calc(100%-2rem)] -translate-x-1/2',
+                                ? 'right-[calc(var(--game-safe-area-right,0px)+0.5rem)] bottom-[calc(var(--game-safe-area-bottom,0px)+0.5rem)] left-[calc(var(--game-safe-area-left,0px)+0.5rem)] mx-auto w-fit flex-wrap justify-center rounded-[2.125rem]'
+                                : 'bottom-[calc(var(--game-safe-area-bottom,0px)+1rem)] left-1/2 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-[1.375rem]',
                         )}
                         data-raised-bed-action-bar
                         ref={setActionBarElement}
