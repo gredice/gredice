@@ -31,6 +31,7 @@ export * from './helpers/raisedBedPlantOccupancy';
 export * from './helpers/selectedRaisedBedPlantingLifecycle';
 export * from './helpers/timeSlotAutomation';
 export * from './helpers/timezoneUtils';
+export { neonPoolErrorDetails } from './neonPoolError';
 export * from './repositories/accountDeletionFenceRepo';
 export * from './repositories/accountDeletionRepo';
 export * from './repositories/accountInvitationsRepo';

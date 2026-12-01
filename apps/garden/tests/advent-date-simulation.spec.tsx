@@ -123,13 +123,19 @@ test('keeps reminder preferences and collected gifts isolated in the redesigned 
     await expect(today).toBeFocused();
 
     await calendar.getByRole('button', { name: 'Podsjetnici' }).click();
-    await calendar.getByRole('checkbox').check();
+    await calendar
+        .getByRole('switch', { name: 'Podsjeti me na današnje vratašce' })
+        .click();
     await calendar.getByLabel('Vrijeme', { exact: true }).fill('13:30');
     await calendar.getByRole('button', { name: 'Spremi podsjetnik' }).click();
     await expect(calendar.getByText('Podsjetnik je spremljen.')).toBeVisible();
     await calendar.getByRole('button', { name: 'Natrag na kalendar' }).click();
     await calendar.getByRole('button', { name: 'Podsjetnici' }).click();
-    await expect(calendar.getByRole('checkbox')).toBeChecked();
+    await expect(
+        calendar.getByRole('switch', {
+            name: 'Podsjeti me na današnje vratašce',
+        }),
+    ).toHaveAttribute('aria-checked', 'true');
     await expect(calendar.getByLabel('Vrijeme', { exact: true })).toHaveValue(
         '13:30',
     );
@@ -170,7 +176,7 @@ test('legacy calendar keeps opt-out reachable and resets reminder settings when 
     const calendar = page.getByRole('dialog', {
         name: 'Adventski kalendar · simulacija',
     });
-    const enabled = calendar.getByRole('checkbox', {
+    const enabled = calendar.getByRole('switch', {
         name: 'Podsjeti me na današnje vratašce',
     });
     const openReminderSettings = async () => {
@@ -179,19 +185,19 @@ test('legacy calendar keeps opt-out reachable and resets reminder settings when 
     const save = calendar.getByRole('button', { name: 'Spremi podsjetnik' });
     await preview.click();
     await openReminderSettings();
-    await expect(enabled).not.toBeChecked();
-    await enabled.check();
+    await expect(enabled).toHaveAttribute('aria-checked', 'false');
+    await enabled.click();
     await save.click();
     await calendar.getByRole('button', { name: 'Natrag na kalendar' }).click();
     await expect(
         calendar.getByRole('button', { name: 'Podsjetnici' }),
     ).toBeFocused();
     await openReminderSettings();
-    await expect(enabled).toBeChecked();
-    await enabled.uncheck();
+    await expect(enabled).toHaveAttribute('aria-checked', 'true');
+    await enabled.click();
     await save.click();
     await expect(calendar.getByText('Podsjetnik je isključen.')).toBeVisible();
-    await enabled.check();
+    await enabled.click();
     await save.click();
     await expect(calendar.getByText('Podsjetnik je spremljen.')).toBeVisible();
 
@@ -201,7 +207,7 @@ test('legacy calendar keeps opt-out reachable and resets reminder settings when 
     await page.getByRole('button', { name: 'Freeze time' }).click();
     await preview.click();
     await openReminderSettings();
-    await expect(enabled).not.toBeChecked();
+    await expect(enabled).toHaveAttribute('aria-checked', 'false');
     expect(reminderRequests).toEqual([]);
 });
 
@@ -252,13 +258,13 @@ test('a live legacy calendar can opt out with browser push unavailable', async (
         .click();
     const calendar = page.getByRole('dialog', { name: 'Adventski kalendar' });
     await calendar.getByRole('button', { name: 'Podsjetnici' }).click();
-    const enabled = calendar.getByRole('checkbox', {
+    const enabled = calendar.getByRole('switch', {
         name: 'Podsjeti me na današnje vratašce',
     });
-    await expect(enabled).toBeChecked();
+    await expect(enabled).toHaveAttribute('aria-checked', 'true');
     const save = calendar.getByRole('button', { name: 'Spremi podsjetnik' });
     await expect(save).toBeDisabled();
-    await enabled.uncheck();
+    await enabled.click();
     await save.click();
     await expect(calendar.getByText('Podsjetnik je isključen.')).toBeVisible();
     expect(writes).toEqual([
@@ -405,4 +411,56 @@ test('previews loading, failure, and retry locally without making Advent request
         dialog.getByText('Ogledna nagrada za provjeru kalendara.'),
     ).toBeVisible();
     expect(requests).toEqual([]);
+});
+
+test('reminder edits leave a pending simulated door retryable', async ({
+    mount,
+    page,
+}) => {
+    const frozenAt = new Date('2026-12-12T12:00:00.000Z');
+    await page.clock.install({ time: new Date(frozenAt.getTime() - 60_000) });
+    await mount(<AdventDateSimulationFixture showControls />);
+    await page
+        .getByRole('combobox', { name: 'Ogledno stanje kalendara' })
+        .click();
+    await page
+        .getByRole('option', { name: 'Greška pri otvaranju polja' })
+        .click();
+    await page
+        .getByRole('button', { name: 'Adventski kalendar · simulacija' })
+        .click();
+    const calendar = page.getByRole('dialog', {
+        name: 'Adventski kalendar · simulacija',
+    });
+    const today = calendar.getByRole('button', {
+        name: 'Dan 12 – danas, dostupno za otvaranje',
+    });
+
+    await page.clock.pauseAt(frozenAt);
+    await today.dispatchEvent('click');
+    await expect(calendar.getByText('Provjeravam nagradu…')).toBeVisible();
+    await calendar
+        .getByRole('button', { name: 'Podsjetnici' })
+        .dispatchEvent('click');
+    await calendar
+        .getByRole('switch', { name: 'Podsjeti me na današnje vratašce' })
+        .dispatchEvent('click');
+    await calendar
+        .getByRole('button', { name: 'Spremi podsjetnik' })
+        .dispatchEvent('click');
+    await expect(calendar.getByText('Podsjetnik je spremljen.')).toBeVisible();
+    await page.clock.runFor(750);
+    await calendar
+        .getByRole('button', { name: 'Natrag na kalendar' })
+        .dispatchEvent('click');
+    await expect(calendar.getByText('Provjeravam nagradu…')).toHaveCount(0);
+    await expect(calendar.getByRole('alert')).toContainText(
+        'privremeno nedostupna',
+    );
+    await calendar
+        .getByRole('button', { name: /ponovno/i })
+        .dispatchEvent('click');
+    await expect(
+        calendar.getByText('Ogledna nagrada za provjeru kalendara.'),
+    ).toBeVisible();
 });

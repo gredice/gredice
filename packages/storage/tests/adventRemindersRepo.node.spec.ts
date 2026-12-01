@@ -211,8 +211,9 @@ test('browser push requires a device, queues only the selected channel and drops
         await saveAdventReminderSettings(target, settings, optedInAt),
         { ok: false, code: 'ADVENT_REMINDER_PUSH_UNAVAILABLE' },
     );
+    const subscriptionId = randomUUID();
     await target.db.insert(webPushSubscriptions).values({
-        id: randomUUID(),
+        id: subscriptionId,
         accountId: target.accountId,
         userId: target.userId,
         endpoint: `https://push.example.test/${target.userId}`,
@@ -253,6 +254,36 @@ test('browser push requires a device, queues only the selected channel and drops
         }),
         true,
     );
+    const sameSettingsSavedLater = await saveAdventReminderSettings(
+        target,
+        { ...settings, timeZone: 'US/Eastern' },
+        new Date('2026-12-01T13:02:00Z'),
+    );
+    assert.deepEqual(sameSettingsSavedLater, { ok: true, settings });
+    assert.equal(
+        await isAdventReminderPushStillDue({
+            ...target,
+            window,
+            queuedAt: localDueAt,
+        }),
+        true,
+    );
+    await target.db
+        .update(webPushSubscriptions)
+        .set({ enabled: false })
+        .where(eq(webPushSubscriptions.id, subscriptionId));
+    assert.deepEqual(
+        await saveAdventReminderSettings(
+            target,
+            settings,
+            new Date('2026-12-01T13:03:00Z'),
+        ),
+        { ok: false, code: 'ADVENT_REMINDER_PUSH_UNAVAILABLE' },
+    );
+    await target.db
+        .update(webPushSubscriptions)
+        .set({ enabled: true })
+        .where(eq(webPushSubscriptions.id, subscriptionId));
     await openDoor({ ...target, day: 1 });
     assert.equal(
         await isAdventReminderPushStillDue({

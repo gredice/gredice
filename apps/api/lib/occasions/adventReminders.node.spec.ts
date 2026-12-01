@@ -210,6 +210,54 @@ test('the worker reads or sends nothing if no active campaign window exists', as
     assert.deepEqual(result, { queued: 0, failed: 0, push: null });
 });
 
+test('a failed reminder enqueue logs its safe nested database code and continues', async (t) => {
+    const logError = t.mock.method(console, 'error', () => {});
+    const dispatchWindow = {
+        campaignId,
+        day: 1,
+        opensAt: new Date('2026-11-30T23:00:00Z'),
+        closesAt: new Date('2026-12-01T23:00:00Z'),
+    };
+    const error = new Error('Failed query with private params', {
+        cause: Object.assign(new Error('postgres://credential@secret'), {
+            code: '42501',
+        }),
+    });
+    const result = await runAdventReminderDispatch({
+        clock: () => now,
+        getWindow: () => dispatchWindow,
+        getDue: async () => [accountId, randomUUID()],
+        enqueue: async (target) => {
+            if (target.accountId === accountId) throw error;
+            return true;
+        },
+        send: async () => ({
+            accepted: 0,
+            candidates: 0,
+            configured: true,
+            failed: 0,
+            invalidated: 0,
+            retried: 0,
+            skipped: 0,
+        }),
+    });
+    assert.equal(result.queued, 1);
+    assert.equal(result.failed, 1);
+    assert.deepEqual(
+        logError.mock.calls.map(({ arguments: args }) => args),
+        [
+            [
+                'Advent reminder could not be queued',
+                {
+                    campaignId,
+                    day: 1,
+                    error: { code: '42501', kind: 'error', name: 'Error' },
+                },
+            ],
+        ],
+    );
+});
+
 test('campaign date windows stop reminders at season close', (t) => {
     const previousEnabled = process.env.GREDICE_ADVENT_2026_ENABLED;
     const previousConfig = process.env.GREDICE_ADVENT_2026_CONFIG;

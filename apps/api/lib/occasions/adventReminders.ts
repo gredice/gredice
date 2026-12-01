@@ -2,6 +2,7 @@ import {
     adventReminderCategory,
     enqueueAdventReminder,
     getDueAdventReminderAccounts,
+    neonPoolErrorDetails,
 } from '@gredice/storage';
 import { sendQueuedWebPushAttempts } from '../notifications/webPushSender';
 import { getAdventReminderWindow } from './adventReminderPolicy';
@@ -38,7 +39,17 @@ export async function runAdventReminderDispatch(deps = dependencies) {
         } catch (error) {
             failed += 1;
             console.error('Advent reminder could not be queued', {
-                errorName: error instanceof Error ? error.name : 'Unknown',
+                campaignId: window.campaignId,
+                day: window.day,
+                // SQL driver errors can contain SQL parameters or connection credentials.
+                error: {
+                    ...neonPoolErrorDetails(error),
+                    name:
+                        error instanceof Error &&
+                        /^[A-Za-z][A-Za-z0-9_]{0,63}$/u.test(error.name)
+                            ? error.name
+                            : 'Unknown',
+                },
             });
         }
     }

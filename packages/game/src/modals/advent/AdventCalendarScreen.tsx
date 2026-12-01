@@ -3,7 +3,7 @@
 import { Button } from '@gredice/ui/Button';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useId, useLayoutEffect, useRef } from 'react';
 import { useGameFlags } from '../../GameFlagsContext';
 import type {
     AdventCalendar,
@@ -65,12 +65,58 @@ export function AdventCalendarScreen({
 }: AdventCalendarScreenProps) {
     const { enableAdventCalendarRedesignFlag } = useGameFlags();
     const focusRef = useRef<HTMLButtonElement>(null);
-
-    useEffect(() => {
-        if (focusDay && !isOpening) focusRef.current?.focus();
-    }, [focusDay, isOpening]);
-
+    const recoveryId = useId();
+    const focusRequest = useRef<{
+        day: number;
+        fallback: HTMLButtonElement | null;
+    } | null>(null);
     const { campaign, days, finalReward } = calendar;
+    const targetStatus = days.find((day) => day.day === focusDay)?.status;
+    const recoveryControl = retryOpen
+        ? enableAdventCalendarRedesignFlag
+            ? retryDay
+            : 'retry'
+        : refresh
+          ? 'refresh'
+          : null;
+    const targetReady =
+        targetStatus !== undefined &&
+        (!refresh ||
+            targetStatus !== 'available' ||
+            (enableAdventCalendarRedesignFlag && recoveryControl === focusDay));
+
+    useLayoutEffect(() => {
+        if (focusRequest.current?.day !== focusDay) focusRequest.current = null;
+        if (!focusDay || isOpening) return;
+
+        const request = focusRequest.current;
+        if (request && !request.fallback) return;
+
+        const fallback = request?.fallback;
+        const activeElement = document.activeElement;
+        // Move focus before the dialog's focus trap reacts to a removed refresh button.
+        if (
+            fallback &&
+            activeElement !== fallback &&
+            (fallback.isConnected || activeElement !== document.body)
+        ) {
+            focusRequest.current = { day: focusDay, fallback: null };
+            return;
+        }
+
+        const target = focusRef.current;
+        if (targetReady && target && !target.disabled) {
+            target.focus();
+            focusRequest.current = { day: focusDay, fallback: null };
+        } else if (recoveryControl && !fallback?.isConnected) {
+            const recovery = document.getElementById(recoveryId);
+            if (recovery instanceof HTMLButtonElement && !recovery.disabled) {
+                recovery.focus();
+                focusRequest.current = { day: focusDay, fallback: recovery };
+            }
+        }
+    }, [focusDay, isOpening, recoveryControl, recoveryId, targetReady]);
+
     const rewardStatusMessage = (
         simulated ? simulatedFinalRewardMessages : finalRewardMessages
     )[finalReward.status];
@@ -86,6 +132,7 @@ export function AdventCalendarScreen({
                 isOpening={isOpening}
                 onDayClick={onDayClick}
                 openError={openError}
+                recoveryId={recoveryId}
                 refresh={refresh}
                 retryDay={retryDay}
                 retryOpen={retryOpen}
@@ -211,6 +258,7 @@ export function AdventCalendarScreen({
                     variant="outlined"
                     onClick={retryOpen}
                     disabled={isOpening}
+                    id={recoveryId}
                 >
                     Provjeri ponovno
                 </Button>
@@ -221,7 +269,11 @@ export function AdventCalendarScreen({
                     <p role="alert" className="text-sm">
                         Dostupnost nije moguće osvježiti.
                     </p>
-                    <Button variant="outlined" onClick={refresh}>
+                    <Button
+                        id={recoveryId}
+                        variant="outlined"
+                        onClick={refresh}
+                    >
                         Osvježi kalendar
                     </Button>
                 </Stack>

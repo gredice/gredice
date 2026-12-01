@@ -18,6 +18,7 @@ export function WinterAdventCalendar({
     isOpening,
     onDayClick,
     openError,
+    recoveryId,
     refresh,
     retryDay,
     retryOpen,
@@ -25,6 +26,7 @@ export function WinterAdventCalendar({
     simulated,
 }: AdventCalendarScreenProps & {
     focusRef: Ref<HTMLButtonElement>;
+    recoveryId: string;
     rewardStatusMessage: string;
 }) {
     const detailsId = useId();
@@ -84,6 +86,7 @@ export function WinterAdventCalendar({
                         return (
                             <WinterAdventDay
                                 key={day.day}
+                                id={retry ? recoveryId : undefined}
                                 buttonRef={
                                     focusDay === day.day ? focusRef : undefined
                                 }
@@ -121,7 +124,11 @@ export function WinterAdventCalendar({
                                 Dostupnost nije moguće osvježiti.
                             </p>
                             <div>
-                                <Button variant="outlined" onClick={refresh}>
+                                <Button
+                                    id={recoveryId}
+                                    variant="outlined"
+                                    onClick={refresh}
+                                >
                                     Osvježi kalendar
                                 </Button>
                             </div>

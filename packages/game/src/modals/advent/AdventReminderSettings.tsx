@@ -13,6 +13,8 @@ import { usePushPermissionOnboarding } from '../../hooks/usePushPermissionOnboar
 import { useAdventDateSimulation } from '../../hud/AdventDateSimulationProvider';
 import { GameInput } from '../../shared-ui/game-pieces/GameInput';
 import { GameSettingsCard } from '../../shared-ui/game-pieces/GameSettingsCard';
+import { GameSettingsRow } from '../../shared-ui/game-pieces/GameSettingsRow';
+import { GameToggle } from '../../shared-ui/game-pieces/GameToggle';
 
 type AdventReminderSettingsProps =
     | { mode: 'live'; scope: AdventScope }
@@ -53,6 +55,11 @@ function errorMessage(error: unknown) {
     return 'Spremanje podsjetnika nije uspjelo. Pokušaj ponovno.';
 }
 
+type ReminderDraft = Pick<
+    AdventReminderPreferences,
+    'enabled' | 'channel' | 'timeZone'
+> & { time: string };
+
 function ReminderForm({
     settings,
     canEnable,
@@ -71,10 +78,14 @@ function ReminderForm({
     busy: boolean;
 }) {
     const fieldId = useId();
-    const [draft, setDraft] = useState(settings);
-    const [time, setTime] = useState(() =>
-        formatReminderTime(settings.minuteOfDay),
-    );
+    const [edits, setEdits] = useState<Partial<ReminderDraft>>({});
+    const baseline = {
+        enabled: settings.enabled,
+        channel: settings.channel,
+        timeZone: settings.timeZone,
+        time: formatReminderTime(settings.minuteOfDay),
+    };
+    const draft = { ...baseline, ...edits };
     const [status, setStatus] = useState<{
         error: boolean;
         message: string;
@@ -83,20 +94,51 @@ function ReminderForm({
     const disabled = busy || isEnablingPush;
     const missingPush =
         draft.enabled && draft.channel === 'push' && !pushAvailable;
-    const [hours, minutes] = time.split(':').map(Number);
+    const [hours, minutes] = draft.time.split(':').map(Number);
     const minuteOfDay = (hours ?? NaN) * 60 + (minutes ?? NaN);
+    const validTime =
+        Number.isInteger(minuteOfDay) && minuteOfDay >= 0 && minuteOfDay < 1440;
+    const hasChanges =
+        draft.enabled !== baseline.enabled ||
+        (draft.enabled &&
+            (draft.channel !== baseline.channel ||
+                draft.timeZone !== baseline.timeZone ||
+                draft.time !== baseline.time));
+    const canSave =
+        !disabled &&
+        hasChanges &&
+        (!draft.enabled || (canEnable && !missingPush && validTime));
+
+    function updateDraft<Key extends keyof ReminderDraft>(
+        key: Key,
+        value: ReminderDraft[Key],
+    ) {
+        setEdits((previous) => {
+            const next = { ...previous, [key]: value };
+            if (value === baseline[key]) delete next[key];
+            return next;
+        });
+    }
 
     return (
         <form
             className="space-y-3"
             onSubmit={async (event) => {
                 event.preventDefault();
-                if (disabled || missingPush || !Number.isInteger(minuteOfDay))
-                    return;
+                if (!canSave) return;
                 setStatus(null);
                 try {
-                    const saved = await save({ ...draft, minuteOfDay });
-                    setDraft(saved);
+                    const saved = await save(
+                        draft.enabled
+                            ? {
+                                  enabled: true,
+                                  channel: draft.channel,
+                                  timeZone: draft.timeZone,
+                                  minuteOfDay,
+                              }
+                            : { ...settings, enabled: false },
+                    );
+                    setEdits({});
                     setStatus({
                         error: false,
                         message: saved.enabled
@@ -108,24 +150,22 @@ function ReminderForm({
                 }
             }}
         >
-            <label
-                className="flex items-center gap-2 font-semibold"
-                htmlFor={`${fieldId}-enabled`}
+            <GameSettingsRow
+                label="Podsjeti me na današnje vratašce"
+                labelId={`${fieldId}-enabled`}
+                description="Na zajedničkom računu stiže jedan podsjetnik dnevno."
+                descriptionId={`${fieldId}-hint`}
             >
-                <input
-                    id={`${fieldId}-enabled`}
-                    type="checkbox"
+                <GameToggle
+                    aria-labelledby={`${fieldId}-enabled`}
+                    aria-describedby={`${fieldId}-hint`}
                     checked={draft.enabled}
                     disabled={disabled || (!canEnable && !draft.enabled)}
-                    onChange={(event) =>
-                        setDraft({ ...draft, enabled: event.target.checked })
+                    onCheckedChange={(enabled) =>
+                        updateDraft('enabled', enabled)
                     }
                 />
-                Podsjeti me na današnje vratašce
-            </label>
-            <p className="text-sm">
-                Na zajedničkom računu stiže jedan podsjetnik dnevno.
-            </p>
+            </GameSettingsRow>
             {draft.enabled && canEnable && (
                 <fieldset
                     className="grid gap-3 sm:grid-cols-2"
@@ -135,8 +175,10 @@ function ReminderForm({
                         label="Vrijeme"
                         type="time"
                         required
-                        value={time}
-                        onChange={(event) => setTime(event.target.value)}
+                        value={draft.time}
+                        onChange={(event) =>
+                            updateDraft('time', event.target.value)
+                        }
                     />
                     <GameInput
                         label="Vremenska zona"
@@ -145,7 +187,7 @@ function ReminderForm({
                         maxLength={100}
                         value={draft.timeZone}
                         onChange={(event) =>
-                            setDraft({ ...draft, timeZone: event.target.value })
+                            updateDraft('timeZone', event.target.value)
                         }
                     />
                     <datalist id={`${fieldId}-zones`}>
@@ -163,13 +205,12 @@ function ReminderForm({
                             className="min-h-11 rounded-xl border bg-background px-3 text-foreground"
                             value={draft.channel}
                             onChange={(event) =>
-                                setDraft({
-                                    ...draft,
-                                    channel:
-                                        event.target.value === 'push'
-                                            ? 'push'
-                                            : 'in_app',
-                                })
+                                updateDraft(
+                                    'channel',
+                                    event.target.value === 'push'
+                                        ? 'push'
+                                        : 'in_app',
+                                )
                             }
                         >
                             <option value="in_app">
@@ -209,12 +250,7 @@ function ReminderForm({
                 </Button>
             )}
             {!canEnable && <p className="text-sm">Darivanje je završilo.</p>}
-            <Button
-                type="submit"
-                disabled={
-                    disabled || missingPush || (draft.enabled && !canEnable)
-                }
-            >
+            <Button type="submit" disabled={!canSave}>
                 Spremi podsjetnik
             </Button>
             {status && (
@@ -257,7 +293,13 @@ function LiveReminderSettings({ scope }: { scope: AdventScope }) {
             if (!response.ok) throw await AdventRequestError.from(response);
             return (await response.json()).settings;
         },
-        onSuccess: () => queryClient.invalidateQueries({ queryKey }),
+        onSuccess: (settings) => {
+            queryClient.setQueryData<typeof query.data>(
+                queryKey,
+                (current) => current && { ...current, settings },
+            );
+            void queryClient.invalidateQueries({ queryKey });
+        },
         retry: false,
     });
     if (query.isError) {

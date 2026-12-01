@@ -21,6 +21,7 @@ export function WinterAdventDay({
     disabled,
     onClick,
     buttonRef,
+    id,
 }: {
     day: number;
     status: AdventCalendarDay['status'];
@@ -29,6 +30,7 @@ export function WinterAdventDay({
     disabled: boolean;
     onClick: () => void;
     buttonRef?: Ref<HTMLButtonElement>;
+    id?: string;
 }) {
     const variant =
         day === 24 ? 2 : dayVariants[(day - 1) % dayVariants.length];
@@ -55,6 +57,7 @@ export function WinterAdventDay({
                 (isToday && status === 'available') || undefined
             }
             disabled={disabled}
+            id={id}
             onClick={onClick}
             ref={buttonRef}
             type="button"

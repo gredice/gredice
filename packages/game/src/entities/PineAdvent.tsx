@@ -363,7 +363,7 @@ export function PineAdvent({
         getAdventDecorationProgress(
             calendar ? getAdventGiftHistory(calendar) : [],
             allowLive ? historical : undefined,
-            variant,
+            allowLive ? variant : undefined,
         );
 
     // Ball decorations count

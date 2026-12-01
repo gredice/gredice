@@ -39,10 +39,13 @@ type AdventDateSimulation =
       }
     | { active: false; calendar: null };
 
+type SimulationOperation = { kind: 'reload' } | { kind: 'open'; day: number };
+
 type SimulationSession = {
+    id: symbol;
     receipts: AdventReceipt[];
     scenario: AdventSimulationScenario;
-    openingDay: number | null;
+    operation: SimulationOperation | null;
     reminderPreferences: AdventReminderPreferences;
 };
 
@@ -66,9 +69,10 @@ export function AdventDateSimulationProvider({ children }: PropsWithChildren) {
     // Keep progress while scrubbing the clock. Leaving simulation starts a new session.
     if (date && !session)
         setSession({
+            id: Symbol(),
             receipts: [],
             scenario: 'calendar',
-            openingDay: null,
+            operation: null,
             reminderPreferences: defaultAdventReminderPreferences,
         });
     if (!date && session) setSession(null);
@@ -76,7 +80,9 @@ export function AdventDateSimulationProvider({ children }: PropsWithChildren) {
     let simulation: AdventDateSimulation = inactiveSimulation;
     if (date && session) {
         const calendar = getAdventSimulationCalendar(date, session.receipts);
-        const { scenario, openingDay } = session;
+        const { scenario } = session;
+        const openingDay =
+            session.operation?.kind === 'open' ? session.operation.day : null;
         const calendarState =
             scenario === 'loading'
                 ? 'loading'
@@ -92,35 +98,40 @@ export function AdventDateSimulationProvider({ children }: PropsWithChildren) {
             openingDay,
             reminderPreferences: session.reminderPreferences,
             saveReminderPreferences(preferences) {
-                setSession(
-                    (current) =>
-                        current && {
-                            ...current,
-                            reminderPreferences: preferences,
-                        },
+                setSession((current) =>
+                    current?.id === session.id
+                        ? { ...current, reminderPreferences: preferences }
+                        : current,
                 );
             },
             setScenario(nextScenario) {
-                setSession(
-                    (current) =>
-                        current && {
-                            ...current,
-                            scenario: nextScenario,
-                            openingDay: null,
-                        },
+                setSession((current) =>
+                    current?.id === session.id
+                        ? {
+                              ...current,
+                              scenario: nextScenario,
+                              operation: null,
+                          }
+                        : current,
                 );
             },
             retryCalendar() {
                 if (calendarState !== 'error') return;
-                const loading: SimulationSession = {
-                    ...session,
-                    scenario: 'loading',
-                };
-                setSession(loading);
+                const operation: SimulationOperation = { kind: 'reload' };
+                setSession((current) =>
+                    current?.id === session.id &&
+                    current.scenario === 'load-error'
+                        ? { ...current, scenario: 'loading', operation }
+                        : current,
+                );
                 void previewDelay().then(() => {
                     setSession((current) =>
-                        current === loading
-                            ? { ...current, scenario: 'calendar' }
+                        current?.operation === operation
+                            ? {
+                                  ...current,
+                                  scenario: 'calendar',
+                                  operation: null,
+                              }
                             : current,
                     );
                 });
@@ -142,15 +153,24 @@ export function AdventDateSimulationProvider({ children }: PropsWithChildren) {
                     return receipt;
 
                 if (scenario === 'open-error') {
-                    const pending = { ...session, openingDay: day };
-                    setSession(pending);
+                    const operation: SimulationOperation = {
+                        kind: 'open',
+                        day,
+                    };
+                    setSession((current) =>
+                        current?.id === session.id &&
+                        current.scenario === 'open-error' &&
+                        current.operation === null
+                            ? { ...current, operation }
+                            : current,
+                    );
                     await previewDelay();
                     setSession((current) =>
-                        current === pending
+                        current?.operation === operation
                             ? {
                                   ...current,
                                   scenario: 'calendar',
-                                  openingDay: null,
+                                  operation: null,
                               }
                             : current,
                     );
@@ -161,7 +181,12 @@ export function AdventDateSimulationProvider({ children }: PropsWithChildren) {
                 }
 
                 setSession((current) => {
-                    if (current !== session) return current;
+                    if (
+                        current?.id !== session.id ||
+                        current.scenario !== 'calendar' ||
+                        current.receipts.some((opened) => opened.day === day)
+                    )
+                        return current;
                     return {
                         ...current,
                         receipts: [...current.receipts, receipt],

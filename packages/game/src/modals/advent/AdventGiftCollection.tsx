@@ -57,7 +57,7 @@ export function AdventGiftCollection({
                     <Typography level="body2">
                         {hasTree === false
                             ? 'U ovom vrtu još nema adventskog drvca.'
-                            : 'Otvorena polja dodaju ukrase i lampice drvcu. Zvijezda stiže s 24. poljem.'}
+                            : 'Ukrasi i lampice prate tvoj najbolji adventski napredak. Zvijezda stiže s 24. poljem.'}
                     </Typography>
                     {hasTree === false && (
                         <Typography level="body2">

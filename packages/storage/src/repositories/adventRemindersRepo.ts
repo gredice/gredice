@@ -151,6 +151,29 @@ export async function saveAdventReminderSettings(
             } as const;
         }
 
+        if (settings.enabled) {
+            const unchanged =
+                await db.query.notificationUserChannelPreferences.findFirst({
+                    columns: { id: true },
+                    where: and(
+                        scopePreference(accountId, campaignId),
+                        eq(preferences.enabled, true),
+                        eq(preferences.userId, userId),
+                        eq(preferences.channel, settings.channel),
+                        eq(
+                            preferences.deliveryWindowStartMinute,
+                            settings.minuteOfDay,
+                        ),
+                        eq(preferences.timezone, timeZone),
+                    ),
+                });
+            if (unchanged)
+                return {
+                    ok: true,
+                    settings: { ...settings, timeZone },
+                } as const;
+        }
+
         await db
             .update(preferences)
             .set({ enabled: false, updatedAt: sql`${preferences.updatedAt}` })

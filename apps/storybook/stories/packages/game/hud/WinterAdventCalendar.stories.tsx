@@ -7,7 +7,7 @@ import {
 import { AdventCalendarScreen } from '@packages/game/modals/advent/AdventCalendarScreen';
 import { createGameState, GameStateContext } from '@packages/game/useGameState';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 function WinterAdventCalendarExample({
     night,
@@ -16,8 +16,9 @@ function WinterAdventCalendarExample({
     night: boolean;
     narrow: boolean;
 }) {
-    const [date] = useState(
+    const date = useMemo(
         () => new Date(`2026-12-12T${night ? '22' : '12'}:00:00+01:00`),
+        [night],
     );
     const [store] = useState(() =>
         createGameState({
@@ -37,6 +38,10 @@ function WinterAdventCalendarExample({
     );
     const [futureDay, setFutureDay] = useState<number | null>(null);
     const calendar = getAdventSimulationCalendar(date, receipts);
+
+    useEffect(() => {
+        store.getState().setFreezeTime(date);
+    }, [date, store]);
 
     return (
         <GameStateContext.Provider value={store}>
