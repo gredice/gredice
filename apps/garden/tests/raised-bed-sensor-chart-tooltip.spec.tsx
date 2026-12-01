@@ -95,6 +95,10 @@ for (const viewport of viewports) {
                     mount,
                     page,
                 }) => {
+                    // Recharts slides the tooltip in from the chart's corner;
+                    // with reduced motion it stands where it settles, so the
+                    // clipping check below measures the card the player sees.
+                    await page.emulateMedia({ reducedMotion: 'reduce' });
                     await stubSensorHistory(page);
                     if (theme === 'dark') {
                         await page.evaluate(() =>
@@ -113,9 +117,9 @@ for (const viewport of viewports) {
                         exact: true,
                     });
                     // Near the newest readings, where the tooltip has to stay
-                    // inside the chart's right edge. The sheet can still be
-                    // sliding in on a phone, so measure and move again until
-                    // the chart answers.
+                    // inside the chart's right edge. The first hover can come
+                    // before the chart answers, so measure and move again
+                    // until it does.
                     await expect(async () => {
                         await chart.scrollIntoViewIfNeeded();
                         const chartBox = await chart.boundingBox();
