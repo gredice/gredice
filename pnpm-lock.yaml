@@ -474,8 +474,8 @@ importers:
         specifier: 3.11.3
         version: 3.11.3(@aws-sdk/credential-provider-web-identity@3.972.92)(ws@8.21.3)
       '@vvo/tzdb':
-        specifier: 6.204.0
-        version: 6.204.0
+        specifier: 6.207.0
+        version: 6.207.0
       '@xyflow/react':
         specifier: 13.0.3
         version: 13.0.3(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
@@ -1460,8 +1460,8 @@ importers:
         specifier: 4.0.187
         version: 4.0.187(react@19.3.1)(zod@4.6.7)
       '@vvo/tzdb':
-        specifier: 6.204.0
-        version: 6.204.0
+        specifier: 6.207.0
+        version: 6.207.0
       ai:
         specifier: 7.0.182
         version: 7.0.182(zod@4.6.7)
@@ -6088,8 +6088,8 @@ packages:
     peerDependencies:
       vue: ^3.5.0
 
-  '@vvo/tzdb@6.204.0':
-    resolution: {integrity: sha512-GC7i3D4rCs6l5jnf6NofoRRumZwVHS1cBNhgbenDLLyJNqJOrTo/8zrWovIrJl5BujiFurqn0Ayj10wysmOKrQ==}
+  '@vvo/tzdb@6.207.0':
+    resolution: {integrity: sha512-HPwl5q8rkCmkHSpYiYt/V3KDmyIfz7ZvYHEaSuX0L9g48cWFDwFR/P3BWgGL11NyGToHvykrC2fCXj7mb4gl1w==}
 
   '@webcontainer/env@1.1.1':
     resolution: {integrity: sha512-6aN99yL695Hi9SuIk1oC88l9o0gmxL1nGWWQ/kNy81HigJ0FoaoTXpytCj6ItzgyCEwA9kF1wixsTuv5cjsgng==}
@@ -15040,7 +15040,7 @@ snapshots:
     dependencies:
       vue: 3.5.46(typescript@7.0.2)
 
-  '@vvo/tzdb@6.204.0': {}
+  '@vvo/tzdb@6.207.0': {}
 
   '@webcontainer/env@1.1.1': {}
 
