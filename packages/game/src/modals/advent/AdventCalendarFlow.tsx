@@ -33,7 +33,7 @@ type AdventCalendarFlowProps = {
     openDay: (input: {
         day: number;
         verifyFirst?: boolean;
-    }) => Promise<{ receipt: AdventReceipt }>;
+    }) => Promise<{ receipt: AdventReceipt } | null>;
     isOpening?: boolean;
     refreshFailed?: boolean;
     refresh?: () => void;
@@ -96,7 +96,9 @@ export function AdventCalendarFlow({
         setOpenError(null);
 
         try {
-            const { receipt } = await openDay({ day, verifyFirst });
+            const result = await openDay({ day, verifyFirst });
+            if (!result) return;
+            const { receipt } = result;
             setScreen(
                 receipt.rewards.length > 0
                     ? { kind: 'award', receipt, index: 0 }

@@ -4,6 +4,8 @@ import {
     createContext,
     type PropsWithChildren,
     useContext,
+    useLayoutEffect,
+    useRef,
     useState,
 } from 'react';
 import { useGameFlags } from '../GameFlagsContext';
@@ -39,7 +41,13 @@ type AdventDateSimulation =
       }
     | { active: false; calendar: null };
 
-type SimulationOperation = { kind: 'reload' } | { kind: 'open'; day: number };
+type SimulationOpen = {
+    kind: 'open';
+    day: number;
+    date: number;
+    abort: AbortController;
+};
+type SimulationOperation = { kind: 'reload' } | SimulationOpen;
 
 type SimulationSession = {
     id: symbol;
@@ -56,7 +64,23 @@ const inactiveSimulation: AdventDateSimulation = {
 const AdventDateSimulationContext =
     createContext<AdventDateSimulation>(inactiveSimulation);
 
-const previewDelay = () => new Promise((resolve) => setTimeout(resolve, 750));
+function previewDelay(signal?: AbortSignal) {
+    return new Promise<boolean>((resolve) => {
+        if (signal?.aborted) {
+            resolve(false);
+            return;
+        }
+        const timeout = setTimeout(() => {
+            signal?.removeEventListener('abort', cancel);
+            resolve(true);
+        }, 750);
+        function cancel() {
+            clearTimeout(timeout);
+            resolve(false);
+        }
+        signal?.addEventListener('abort', cancel, { once: true });
+    });
+}
 
 export function AdventDateSimulationProvider({ children }: PropsWithChildren) {
     const flags = useGameFlags();
@@ -65,6 +89,16 @@ export function AdventDateSimulationProvider({ children }: PropsWithChildren) {
         getAdventSimulationDate(flags, state.freezeTime),
     );
     const [session, setSession] = useState<SimulationSession | null>(null);
+    const opening =
+        session?.operation?.kind === 'open' ? session.operation : null;
+    const activeOpening = useRef<SimulationOpen | null>(null);
+    useLayoutEffect(() => {
+        activeOpening.current = opening;
+        return () => {
+            activeOpening.current = null;
+            opening?.abort.abort();
+        };
+    }, [opening]);
 
     // Keep progress while scrubbing the clock. Leaving simulation starts a new session.
     if (date && !session)
@@ -76,13 +110,14 @@ export function AdventDateSimulationProvider({ children }: PropsWithChildren) {
             reminderPreferences: defaultAdventReminderPreferences,
         });
     if (!date && session) setSession(null);
+    if (date && session && opening && opening.date !== date.getTime())
+        setSession({ ...session, operation: null });
 
     let simulation: AdventDateSimulation = inactiveSimulation;
     if (date && session) {
         const calendar = getAdventSimulationCalendar(date, session.receipts);
         const { scenario } = session;
-        const openingDay =
-            session.operation?.kind === 'open' ? session.operation.day : null;
+        const openingDay = opening?.day ?? null;
         const calendarState =
             scenario === 'loading'
                 ? 'loading'
@@ -153,9 +188,11 @@ export function AdventDateSimulationProvider({ children }: PropsWithChildren) {
                     return receipt;
 
                 if (scenario === 'open-error') {
-                    const operation: SimulationOperation = {
+                    const operation: SimulationOpen = {
                         kind: 'open',
                         day,
+                        date: date.getTime(),
+                        abort: new AbortController(),
                     };
                     setSession((current) =>
                         current?.id === session.id &&
@@ -164,7 +201,17 @@ export function AdventDateSimulationProvider({ children }: PropsWithChildren) {
                             ? { ...current, operation }
                             : current,
                     );
-                    await previewDelay();
+                    const completed = await previewDelay(
+                        operation.abort.signal,
+                    );
+                    if (
+                        !completed ||
+                        activeOpening.current !== operation ||
+                        gameState.getState().freezeTime?.getTime() !==
+                            operation.date
+                    )
+                        return null;
+
                     setSession((current) =>
                         current?.operation === operation
                             ? {

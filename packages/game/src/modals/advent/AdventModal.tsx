@@ -7,7 +7,6 @@ import { Spinner } from '@gredice/ui/Spinner';
 import { Stack } from '@gredice/ui/Stack';
 import { cx } from '@gredice/ui/utils';
 import { useGameFlags } from '../../GameFlagsContext';
-import { AdventRequestError } from '../../hooks/adventCampaignRequests';
 import { useAdventCalendar } from '../../hooks/useAdventCalendar';
 import { useAdventDateSimulation } from '../../hud/AdventDateSimulationProvider';
 import { GameModal } from '../../shared-ui/game-modal';
@@ -80,12 +79,7 @@ export function AdventModal() {
                         onClose={onClose}
                         openDay={async ({ day }) => {
                             const receipt = await simulation.openDay(day);
-                            if (!receipt)
-                                throw new AdventRequestError(
-                                    409,
-                                    'ADVENT_DAY_UNAVAILABLE',
-                                );
-                            return { receipt };
+                            return receipt ? { receipt } : null;
                         }}
                     />
                 ) : !simulation.active && scope && calendar.data ? (

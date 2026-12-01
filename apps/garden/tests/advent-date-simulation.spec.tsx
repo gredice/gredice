@@ -464,3 +464,52 @@ test('reminder edits leave a pending simulated door retryable', async ({
         calendar.getByText('Ogledna nagrada za provjeru kalendara.'),
     ).toBeVisible();
 });
+
+test('changing the ready scenario cancels an abandoned simulated open', async ({
+    mount,
+    page,
+}) => {
+    const frozenAt = new Date('2026-12-12T12:00:00.000Z');
+    await page.clock.install({ time: new Date(frozenAt.getTime() - 60_000) });
+    await mount(<AdventDateSimulationFixture showControls />);
+    const scenario = page.getByRole('combobox', {
+        name: 'Ogledno stanje kalendara',
+        includeHidden: true,
+    });
+    await scenario.click();
+    await page
+        .getByRole('option', { name: 'Greška pri otvaranju polja' })
+        .click();
+    await page
+        .getByRole('button', { name: 'Adventski kalendar · simulacija' })
+        .click();
+    const calendar = page.getByRole('dialog', {
+        name: 'Adventski kalendar · simulacija',
+    });
+    const today = calendar.getByRole('button', {
+        name: 'Dan 12 – danas, dostupno za otvaranje',
+    });
+
+    await page.clock.pauseAt(frozenAt);
+    await today.dispatchEvent('click');
+    await expect(calendar.getByText('Provjeravam nagradu…')).toBeVisible();
+    await scenario.dispatchEvent('click');
+    const ready = page.getByRole('option', {
+        name: 'Kalendar',
+        exact: true,
+        includeHidden: true,
+    });
+    // Change the Debug HUD scenario while the modal keeps focus.
+    await ready.dispatchEvent('pointerdown', { pointerType: 'mouse' });
+    await ready.dispatchEvent('click');
+    await expect(today).toBeEnabled();
+    await page.clock.runFor(750);
+    await expect(calendar.getByRole('alert')).toHaveCount(0);
+    await expect(
+        calendar.getByRole('button', { name: /ponovno/i }),
+    ).toHaveCount(0);
+    await today.dispatchEvent('click');
+    await expect(
+        calendar.getByText('Ogledna nagrada za provjeru kalendara.'),
+    ).toBeVisible();
+});

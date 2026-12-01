@@ -355,10 +355,7 @@ export function PineAdvent({
     const { data: latest } = useAdventCalendar(
         Boolean(enableAdventCalendarRedesignFlag && allowLive),
     );
-    const calendar =
-        enableAdventCalendarRedesignFlag && simulation.active
-            ? simulation.calendar
-            : latest;
+    const calendar = simulation.active ? simulation.calendar : latest;
     const { openDays: openCalendarDays, showStar } =
         getAdventDecorationProgress(
             calendar ? getAdventGiftHistory(calendar) : [],
