@@ -969,6 +969,10 @@ the shared ground textures and ground-type mask, and hover pop on instanced
 blocks. In phase 7 the block, top-down and plant images are regenerated; the
 HUD is not started.
 
+Status on 2026-11-29: the HUD has started. Block options were restyled first,
+and the rest of the in-game UI follows [GAME_UI.md](../GAME_UI.md). The review
+decisions and lessons are in [game-ui-party-style.md](game-ui-party-style.md).
+
 ## Risks and constraints
 
 - **Time of day and weather.** The current rig is tuned across day, night,
