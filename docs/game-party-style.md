@@ -512,7 +512,7 @@ The improvements below are follow-ups under #5933:
   5, 6, 7): #5921;
 - frog blink, slug and bat pivots, cow graze pitch (3, 4, 9): #5922;
 - hedgehog redesign (8): #5923;
-- ladybug cover (10): #5924.
+- ladybug cover (10): #5924, settled (see 10).
 
 1. **Triangle budget.** The farm animals and pets sit at 3,402 to 3,444 of
    the 3,450 cap. The finer hoof, ear and patch rims were paid for by
@@ -558,12 +558,17 @@ The improvements below are follow-ups under #5933:
 9. **Cow graze pitch.** A grazing cow pitches its head 64° down
    (`cowPose.ts`), so the camera mostly sees the crown. A smaller pitch
    would show more face; that is a code change.
-10. **Ladybug cover.** `apps/www/public/assets/environment-animals/Ladybug.webp`,
+10. ~~**Ladybug cover.** `apps/www/public/assets/environment-animals/Ladybug.webp`,
     the ladybug's picture in the environment animal directory, is an old
     Blender render of the original low-poly ladybug, and no script in the
     repository makes it. A render of the new model at that size (768
     pixels) also shows the eight-sided antenna and leg tips, which the game
-    never shows that close. Replace it, and with what?
+    never shows that close. Replace it, and with what?~~ Decided 2026-12-01
+    (#5924): the picture is now the new ladybug at rest, underwings hidden,
+    in the game's midday light. `assets/scripts/render-ladybug-cover.py`
+    renders it from `Ladybug.blend` and gives every part a Subdivision
+    Surface for that render only, so the antenna and leg tips are round.
+    Run twice with the same Blender, it writes the same bytes.
 
 Known limitations:
 
@@ -1016,7 +1021,7 @@ improvements below to follow-ups under #5933.
 - 6, oversized props: #5920.
 - 7 and 8, night grade, night water and day shadow hue: #5918.
 - 9, spring blossom: #5916.
-- 10, advent pine snow: #5917.
+- 10, advent pine snow: done in #5917.
 - Performance: verges and rim lips #5925, low-tier mulch #5926.
 
 1. How far to go: the full party style, or stop at "Renderer only" plus bevels
@@ -1057,9 +1062,12 @@ improvements below to follow-ups under #5933.
 9. Spring: spring canopies only lean 35% toward the spring green role, and
    there is no blossom pink anywhere in the game. Add blossom, which needs new
    geometry, or accept spring as fresh green only?
-10. Advent pine: it is snowed over in every season and weather, so it reads
+10. ~~Advent pine: it is snowed over in every season and weather, so it reads
     as a lilac-white cone on a summer lawn. Keep the permanent snow, or show it
-    only in winter weather?
+    only in winter weather?~~ Decided 2026-12-01 (#5917): it keeps its snow
+    cover in winter (the game's season, from 21 December, or a winter or
+    holiday garden). In spring, summer and autumn it follows the lying snow
+    like every other snow overlay, so it has no snow without snow weather.
 11. ~~Animal colours and budget: sheep wool shows almost pure white and the
     goat's cream is at saturation 0.08, against the neutral range of 0.10 to
     0.25. The horse is a dark chestnut at or under the 0.7 value floor and
