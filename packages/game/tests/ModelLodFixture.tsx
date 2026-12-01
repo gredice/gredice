@@ -8,7 +8,7 @@ import {
     useMemo,
     useRef,
 } from 'react';
-import { InstancedMesh, OrthographicCamera, Vector3 } from 'three';
+import { InstancedMesh, Mesh, OrthographicCamera, Vector3 } from 'three';
 import { EntityFactory } from '../src/entities/EntityFactory';
 import { EntityInstancesBlock } from '../src/entities/EntityInstancesBlock';
 import { StaticRenderPacketBatchProvider } from '../src/scene/compiler/StaticRenderPacketBatch';
@@ -23,6 +23,7 @@ import {
 } from '../src/scene/idleBreathing';
 import { ModelLodGroup } from '../src/scene/modelLod/ModelLodGroup';
 import { createModelLodFadeMaterial } from '../src/scene/modelLod/modelLodFade';
+import { getRenderedModelLodLevel } from '../src/scene/modelLodGeometries';
 import { Scene } from '../src/scene/Scene';
 import { SceneBlockDataBoundary } from '../src/scene/SceneBlockDataBoundary';
 import {
@@ -54,9 +55,11 @@ const depthStacks = [stack, { ...stacks[1], position: new Vector3(3, 0, 7) }];
 function InstancedCarts({
     perspective,
     includeRoaster,
+    snowEnabled,
 }: {
     perspective: boolean;
     includeRoaster: boolean;
+    snowEnabled: boolean;
 }) {
     const { nodes } = useGameGLTF('ChestnutRoastingCart');
     const cart = nodes.ChestnutRoastingCart_Cart;
@@ -69,7 +72,8 @@ function InstancedCarts({
                     geometry={cart.geometry}
                     material={cart.material}
                     batchStaticMaterial
-                    renderSnow={false}
+                    renderSnow={snowEnabled}
+                    snow={snowEnabled ? {} : undefined}
                 />
                 {includeRoaster && (
                     <EntityInstancesBlock
@@ -158,6 +162,8 @@ function ModelLodProbe({
             if (!output.current) return;
             const triangles = gl.info.render.triangles;
             let packetInstances = 0;
+            const cartLodLevels = new Set<number>();
+            let snowInstances = 0;
             let fadingInstances = 0;
             let fadingMeshes = 0;
             scene.traverseVisible((object) => {
@@ -166,13 +172,28 @@ function ModelLodProbe({
                     object.name.endsWith(':lod-fade')
                 )
                     fadingMeshes++;
+                if (
+                    object instanceof Mesh &&
+                    object.name === 'ChestnutRoastingCart_Cart'
+                )
+                    cartLodLevels.add(
+                        getRenderedModelLodLevel(object.geometry),
+                    );
+                if (object.name === 'SnowOverlay') snowInstances++;
                 if (!(object instanceof InstancedMesh)) return;
                 if (
                     object.name.startsWith('StaticRenderPacket:') &&
                     (object.name.endsWith(':singleton') ||
                         object.name.endsWith(':native-instances'))
-                )
+                ) {
                     packetInstances += object.count;
+                    if (object.count > 0)
+                        cartLodLevels.add(
+                            getRenderedModelLodLevel(object.geometry),
+                        );
+                }
+                if (object.name.startsWith('SnowOverlay:'))
+                    snowInstances += object.count;
                 if (object.name.endsWith(':lod-fade'))
                     fadingInstances += object.count;
             });
@@ -190,6 +211,8 @@ function ModelLodProbe({
                 peak,
                 minimum,
                 packetInstances,
+                cartLodLevels: [...cartLodLevels].join(','),
+                snowInstances,
                 peakFadingInstances,
             });
         });
@@ -205,6 +228,7 @@ export function ModelLodFixture({
     perspective = false,
     debugVisible,
     shrubWood = false,
+    snowCoverage,
 }: {
     tier: GameQualityTier;
     zoom: number;
@@ -213,6 +237,7 @@ export function ModelLodFixture({
     perspective?: boolean;
     debugVisible?: boolean;
     shrubWood?: boolean;
+    snowCoverage?: number;
 }) {
     const client = useMemo(() => new QueryClient(), []);
     const store = useMemo(
@@ -227,6 +252,9 @@ export function ModelLodFixture({
         [],
     );
     useDisposeGameStateStore(store);
+    useLayoutEffect(() => {
+        if (snowCoverage !== undefined) store.setState({ snowCoverage });
+    }, [snowCoverage, store]);
     useLayoutEffect(() => {
         if (debugVisible !== undefined)
             store.getState().setModelLodDebugVisible(debugVisible);
@@ -259,6 +287,7 @@ export function ModelLodFixture({
                                 <InstancedCarts
                                     perspective={perspective}
                                     includeRoaster={includeRoaster}
+                                    snowEnabled={snowCoverage !== undefined}
                                 />
                             ) : (
                                 <ModelLodGroup name="Garden models">
@@ -271,7 +300,9 @@ export function ModelLodFixture({
                                             stack={stack}
                                             rotation={0}
                                             noControl
-                                            weatherDisabled
+                                            weatherDisabled={
+                                                snowCoverage === undefined
+                                            }
                                         />
                                     )}
                                 </ModelLodGroup>

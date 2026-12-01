@@ -95,7 +95,10 @@ export function useInstancedModelLod(
     material: Material | Material[] | undefined,
     transform: MeshInstanceLocalTransform,
     scale: MeshInstanceScale,
-    enabled: boolean,
+    {
+        enabled,
+        keepAuthoredGeometry,
+    }: { enabled: boolean; keepAuthoredGeometry: boolean },
 ) {
     const debugMaterials = useModelLodDebugMaterials();
     const subscribe = useModelLodFrames();
@@ -143,7 +146,7 @@ export function useInstancedModelLod(
     const maxScale = Array.isArray(scale)
         ? Math.max(...scale.map(Math.abs))
         : Math.abs(scale ?? 1);
-    const radius = (sourceRadius ?? 0) * maxScale;
+    const radius = keepAuthoredGeometry ? 0 : (sourceRadius ?? 0) * maxScale;
 
     useLayoutEffect(() => {
         detail.current = detailScale;
@@ -331,6 +334,6 @@ export function useInstancedModelLod(
             radius && presentation?.original === original
                 ? presentation.draws
                 : original,
-        debugMaterials: radius ? debugMaterials : undefined,
+        debugMaterials: sourceRadius ? debugMaterials : undefined,
     };
 }

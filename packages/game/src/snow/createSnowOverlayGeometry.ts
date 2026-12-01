@@ -14,6 +14,11 @@ type EdgeInfo = {
 };
 
 const cache = new WeakMap<BufferGeometry, BufferGeometry>();
+const sources = new WeakMap<BufferGeometry, BufferGeometry>();
+
+export function getSnowOverlaySource(geometry: BufferGeometry) {
+    return sources.get(geometry);
+}
 const upVector = new Vector3(0, 1, 0);
 const scratchA = new Vector3();
 const scratchB = new Vector3();
@@ -166,6 +171,7 @@ export function createSnowOverlayGeometry(
     result.computeBoundingSphere();
 
     cache.set(source, result);
+    sources.set(result, source);
     // All consumers share this overlay. Keep it cached for a source that is
     // uploaded again after dispose (for example during React effect replay).
     source.addEventListener('dispose', () => result.dispose());

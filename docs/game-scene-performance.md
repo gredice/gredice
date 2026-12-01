@@ -159,8 +159,10 @@ indices and original vertex attributes until the source is disposed.
 
 Opaque model surfaces crossfade with complementary pixel masks over 180 ms.
 Reduced motion switches directly. Stable prop instances return to the existing
-render packets after the transition. Terrain, weather overlays and generated
-plant fields use their existing specialized render paths.
+render packets after the transition. A surface with a visible snow overlay
+keeps its authored geometry so snow follows its faces and openings. Distance-based
+detail resumes when the overlay disappears. Terrain, weather overlays and
+generated plant fields use their existing specialized render paths.
 
 To inspect a block, open `/debug/entities/DesertStoneSmall` in the garden
 dev server. Expand **Debug**, turn on **Model LOD** under **Scene**, and zoom.

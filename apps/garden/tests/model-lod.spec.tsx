@@ -104,6 +104,33 @@ for (const instanced of [false, true]) {
     });
 }
 
+for (const instanced of [false, true]) {
+    test(`a ${instanced ? 'batched' : 'placed'} model restores authored geometry under snow and resumes far LOD after it melts at a fixed camera`, async ({
+        mount,
+    }) => {
+        const renderCart = (snowCoverage: number) => (
+            <ModelLodFixture
+                instanced={instanced}
+                tier="low"
+                zoom={24}
+                snowCoverage={snowCoverage}
+            />
+        );
+        const fixture = await mount(renderCart(0));
+        await expect(fixture).toHaveAttribute('data-cart-lod-levels', '2');
+        await expect(fixture).toHaveAttribute('data-snow-instances', '0');
+
+        await fixture.update(renderCart(0.5));
+        await expect(fixture).toHaveAttribute('data-snow-instances', '2');
+        await expect(fixture).toHaveAttribute('data-cart-lod-levels', '0');
+        await expect(fixture).toHaveAttribute('data-fading-meshes', '0');
+
+        await fixture.update(renderCart(0));
+        await expect(fixture).toHaveAttribute('data-snow-instances', '0');
+        await expect(fixture).toHaveAttribute('data-cart-lod-levels', '2');
+    });
+}
+
 test('whole instanced chunks with different geometry still share a material draw at the far level', async ({
     mount,
 }) => {

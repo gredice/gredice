@@ -883,16 +883,28 @@ function EntityInstancesGeometryRenderer(
     const stableMaterial =
         integratedStableWeather?.material ?? material ?? concreteMaterialNode;
     const stableGeometry = integratedStableWeather?.geometry ?? geometry;
+    const snowOverlayVisible = useSnowOverlayVisible({
+        coverageMultiplier: snow?.coverageMultiplier,
+        minCoverage: snowOverlayMinCoverage,
+        overrideSnow: snow?.overrideSnow,
+    });
+    const activeSnowOverlay = Boolean(snow) && renderSnow && snowOverlayVisible;
     const { draws: lod, debugMaterials } = useInstancedModelLod(
         stableGeometry,
         stableChunks,
         stableMaterial,
         localTransform,
         stableScale,
-        stableChunks.length > 0 &&
-            !renderStableChunksAsMergedGeometry &&
-            !weatherIntegrated &&
-            staticOpaqueCacheGroup !== 'base-terrain',
+        {
+            enabled:
+                stableChunks.length > 0 &&
+                !renderStableChunksAsMergedGeometry &&
+                !weatherIntegrated &&
+                staticOpaqueCacheGroup !== 'base-terrain',
+            // The snow shell follows the authored triangles. Simplifying just its
+            // base lets the shell show through solid faces and across openings.
+            keepAuthoredGeometry: activeSnowOverlay,
+        },
     );
     const integratesStableSnow =
         integratedStableWeather?.integratesSnow === true;
@@ -1118,12 +1130,6 @@ function EntityInstancesGeometryRenderer(
         packetFallbackReason,
     );
     const weatherRegistryId = useId();
-    const snowOverlayVisible = useSnowOverlayVisible({
-        coverageMultiplier: snow?.coverageMultiplier,
-        minCoverage: snowOverlayMinCoverage,
-        overrideSnow: snow?.overrideSnow,
-    });
-    const activeSnowOverlay = Boolean(snow) && renderSnow && snowOverlayVisible;
     const snowOverlayTriangleCount = useMemo(() => {
         if (!activeSnowOverlay) {
             return 0;

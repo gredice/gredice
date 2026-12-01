@@ -12,6 +12,7 @@ import {
     SphereGeometry,
     Vector3,
 } from 'three';
+import { createSnowOverlayGeometry } from '../../snow/createSnowOverlayGeometry';
 import { CameraFrame } from '../../spatial/cameraFrame';
 import { createAutumnFoliageGeometry } from '../autumnFoliageGeometry';
 import { getAutumnPropWindGeometry } from '../autumnPropWind';
@@ -159,4 +160,46 @@ test('a moving actor keeps its live mesh and material when a fade reverses or th
     assert.equal(mesh.children.length, 0);
     tracker.dispose();
     source.dispose();
+});
+
+test('a sibling snow shell holds only its matching foliage clone at full detail', async () => {
+    const source = new SphereGeometry(0.5, 48, 24);
+    const material = new MeshBasicMaterial();
+    registerModelLodSource(new Mesh(source, material));
+    const foliage = createAutumnFoliageGeometry(
+        source,
+        source,
+        new Color('white'),
+        0.6,
+        'maple',
+    );
+    const crown = new Mesh(foliage, material);
+    const dryCopy = new Mesh(foliage, material);
+    dryCopy.position.x = 1;
+    const world = new Group().add(crown, dryCopy);
+    const tracker = trackModelLodGroup(world, () => {});
+    const camera = new PerspectiveCamera(60, 1, 0.1, 200);
+    camera.position.z = 20;
+    const frame = new CameraFrame().update(camera, viewport);
+    tracker.update(frame, 0.01, 1);
+    const [, , far] = await getModelLodGeometries(foliage);
+    assert.notEqual(far, foliage);
+    assert.equal(tracker.update(frame, 0.01, 1), true);
+
+    // Snow starts mid-fade. Both copies use the same source but only the
+    // first shares the shell's local transform.
+    const shell = new Mesh(createSnowOverlayGeometry(source), material);
+    world.add(shell);
+    tracker.update(frame, 0.2, 1);
+    assert.equal(crown.children.length, 0);
+    assert.equal(crown.geometry, foliage);
+    assert.equal(dryCopy.geometry, far);
+    world.remove(shell);
+    assert.equal(tracker.update(frame, 0.01, 1), true);
+    tracker.update(frame, 0.2, 1);
+    assert.equal(crown.geometry, far);
+    tracker.dispose();
+    source.dispose();
+    foliage.dispose();
+    material.dispose();
 });

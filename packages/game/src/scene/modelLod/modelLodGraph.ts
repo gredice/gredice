@@ -7,6 +7,7 @@ import {
     Sphere,
 } from 'three';
 import { readReducedMotion } from '../../hooks/usePrefersReducedMotion';
+import { getSnowOverlaySource } from '../../snow/createSnowOverlayGeometry';
 import type { CameraFrame } from '../../spatial/cameraFrame';
 import {
     canGenerateModelLod,
@@ -150,6 +151,7 @@ export function trackModelLodGroup(root: Object3D, requestFrame: () => void) {
     // R3F may attach a real GLTF geometry to an existing placeholder mesh, or
     // replace a tiny/unsupported part. Check identity before doing any LOD math.
     const dormant = new Map<Mesh, Mesh['geometry']>();
+    const snowShells = new WeakMap<Object3D, Set<Mesh>>();
     const bounds = new Sphere();
     let dirty = true;
     let lastFrame: CameraFrame | undefined;
@@ -163,6 +165,14 @@ export function trackModelLodGroup(root: Object3D, requestFrame: () => void) {
         if (mesh instanceof InstancedMesh || mesh instanceof SkinnedMesh)
             return;
         const source = mesh.geometry;
+        if (mesh.parent) {
+            const siblings = snowShells.get(mesh.parent);
+            if (getSnowOverlaySource(source)) {
+                if (siblings) siblings.add(mesh);
+                else snowShells.set(mesh.parent, new Set([mesh]));
+                dirty = true;
+            } else if (siblings?.delete(mesh)) dirty = true;
+        }
         const radius = getModelLodRadius(source);
         if (!radius || !canGenerateModelLod(source)) {
             dormant.set(mesh, source);
@@ -193,10 +203,11 @@ export function trackModelLodGroup(root: Object3D, requestFrame: () => void) {
         parts.delete(mesh);
     }
 
-    function detach(object: Object3D) {
+    function detach(object: Object3D, parent = object.parent) {
         object.removeEventListener('childadded', onAdd);
         object.removeEventListener('childremoved', onRemove);
         if (object instanceof Mesh) {
+            if (parent && snowShells.get(parent)?.delete(object)) dirty = true;
             dormant.delete(object);
             const part = parts.get(object);
             if (part) release(object, part);
@@ -207,8 +218,45 @@ export function trackModelLodGroup(root: Object3D, requestFrame: () => void) {
     function onAdd({ child }: { child: Object3D }) {
         attach(child);
     }
-    function onRemove({ child }: { child: Object3D }) {
-        detach(child);
+    function onRemove({
+        child,
+        target,
+    }: {
+        child: Object3D;
+        target: Object3D;
+    }) {
+        detach(child, target);
+    }
+
+    function hasSnowShell(mesh: Mesh, source: Mesh['geometry']) {
+        // Most shells are children of the mesh they cover. Tree and bush
+        // canopies mount their shell beside a vertex-coloured geometry clone.
+        // BufferGeometry.clone() retains the source's userData by reference.
+        const children = snowShells.get(mesh);
+        if (children) {
+            for (const shell of children) {
+                if (
+                    shell.visible &&
+                    getSnowOverlaySource(shell.geometry)?.userData ===
+                        source.userData
+                )
+                    return true;
+            }
+        }
+        const siblings = mesh.parent && snowShells.get(mesh.parent);
+        if (!siblings) return false;
+        for (const shell of siblings) {
+            if (
+                shell.visible &&
+                getSnowOverlaySource(shell.geometry)?.userData ===
+                    source.userData &&
+                shell.position.equals(mesh.position) &&
+                shell.quaternion.equals(mesh.quaternion) &&
+                shell.scale.equals(mesh.scale)
+            )
+                return true;
+        }
+        return false;
     }
 
     function measure(
@@ -285,7 +333,12 @@ export function trackModelLodGroup(root: Object3D, requestFrame: () => void) {
                 part.fade.finish();
                 part.fade = undefined;
             }
-            if (!part.fade && !supportsFade(mesh.material)) {
+            if (
+                hasSnowShell(mesh, part.source) ||
+                (!part.fade && !supportsFade(mesh.material))
+            ) {
+                part.fade?.finish();
+                part.fade = undefined;
                 mesh.geometry = part.source;
                 part.level = 0;
                 part.target = 0;
