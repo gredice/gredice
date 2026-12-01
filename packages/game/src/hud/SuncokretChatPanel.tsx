@@ -538,13 +538,24 @@ export function SuncokretChatPanel({
     };
 
     const limit = statusInfo?.limit;
-    const streamingMessage =
-        status === 'streaming' &&
-        messages[messages.length - 1]?.role === 'assistant'
-            ? messages[messages.length - 1]
-            : undefined;
+    const lastMessage = messages.at(-1);
+    const pendingAssistantMessage =
+        loading && lastMessage?.role === 'assistant' ? lastMessage : undefined;
+    const thinkingIndicator = (
+        <ChatMarker
+            className={styles.statusPill}
+            icon={
+                <LoaderSpinner className="animate-spin motion-reduce:animate-none" />
+            }
+            role="status"
+        >
+            <span className="chat-shimmer">Suncokret razmišlja...</span>
+        </ChatMarker>
+    );
     const visibleUsage = resolveSuncokretVisibleUsage({
-        streamingText: messageTextContent(streamingMessage),
+        streamingText: messageTextContent(
+            status === 'streaming' ? pendingAssistantMessage : undefined,
+        ),
         usage: statusInfo?.usage,
     });
     const dailyUsageExhausted = Boolean(
@@ -790,14 +801,16 @@ export function SuncokretChatPanel({
                                             }
                                             debug={debug}
                                             isStreaming={
-                                                loading &&
-                                                message.role === 'assistant' &&
-                                                message.id ===
-                                                    messages[
-                                                        messages.length - 1
-                                                    ]?.id
+                                                message ===
+                                                pendingAssistantMessage
                                             }
                                             message={message}
+                                            thinkingIndicator={
+                                                message ===
+                                                pendingAssistantMessage
+                                                    ? thinkingIndicator
+                                                    : undefined
+                                            }
                                             actions={
                                                 message.id ===
                                                     `${seed?.id}-0` &&
@@ -833,25 +846,14 @@ export function SuncokretChatPanel({
                                       },
                                   ]
                                 : []),
-                            ...(loading
+                            ...(loading && !pendingAssistantMessage
                                 ? [
                                       {
                                           id: 'suncokret-loading',
                                           content: (
-                                              <ChatMarker
-                                                  className={cx(
-                                                      styles.statusPill,
-                                                      'ml-10',
-                                                  )}
-                                                  icon={
-                                                      <LoaderSpinner className="animate-spin" />
-                                                  }
-                                                  role="status"
-                                              >
-                                                  <span className="chat-shimmer">
-                                                      Suncokret razmišlja...
-                                                  </span>
-                                              </ChatMarker>
+                                              <div className="ml-10">
+                                                  {thinkingIndicator}
+                                              </div>
                                           ),
                                       },
                                   ]

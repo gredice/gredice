@@ -21,8 +21,11 @@ const statusResponse = {
     },
 };
 
-function uiMessageStream(chunks: Record<string, unknown>[]) {
-    return `${chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join('')}data: [DONE]\n\n`;
+function uiMessageStream(chunks: Record<string, unknown>[], done = true) {
+    const data = chunks
+        .map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`)
+        .join('');
+    return done ? `${data}data: [DONE]\n\n` : data;
 }
 
 function requestRecord(value: unknown): Record<string, unknown> | null {
@@ -608,6 +611,82 @@ test('context selected after chat initialization is sent with the request', asyn
         raisedBedId: 11,
         uiContext: { surface: 'raised-bed' },
     });
+});
+
+test('shows one thinking indicator while the reply is pending', async ({
+    mount,
+    page,
+}) => {
+    await mockSuncokretRoutes(page);
+    await mount(<SuncokretChatHudStory />);
+
+    const stream = await page.evaluateHandle(() => {
+        const { readable, writable } = new TransformStream<Uint8Array>();
+        const fetch = window.fetch;
+        window.fetch = (input, init) =>
+            typeof input === 'string' &&
+            input.endsWith('/api/ai/suncokret/chat')
+                ? Promise.resolve(
+                      new Response(readable, {
+                          headers: { 'content-type': 'text/event-stream' },
+                      }),
+                  )
+                : fetch(input, init);
+        return writable.getWriter();
+    });
+    const write = (data: string) =>
+        stream.evaluate(
+            (writer, data) => writer.write(new TextEncoder().encode(data)),
+            data,
+        );
+
+    await page.getByRole('button', { name: 'Suncokret AI' }).click();
+    const chat = page.getByRole('dialog', { name: 'Razgovor sa Suncokretom' });
+    await chat.getByRole('textbox').fill('Koje biljke čekaju berbu?');
+    await chat.getByRole('button', { name: 'Pošalji' }).click();
+
+    const status = chat.getByRole('status');
+    await expect(status).toHaveText('Suncokret razmišlja...');
+
+    await write(
+        uiMessageStream(
+            [
+                { type: 'start', messageId: 'assistant-harvest' },
+                {
+                    type: 'tool-input-available',
+                    toolCallId: 'harvest-fields',
+                    toolName: 'getRaisedBedFields',
+                    input: { raisedBedId: 11 },
+                },
+                {
+                    type: 'tool-output-available',
+                    toolCallId: 'harvest-fields',
+                    output: { fields: [] },
+                },
+            ],
+            false,
+        ),
+    );
+    await expect(status).toHaveText('Suncokret slaže odgovor...');
+
+    await write(
+        uiMessageStream([
+            { type: 'text-start', id: 'harvest-answer' },
+            {
+                type: 'text-delta',
+                id: 'harvest-answer',
+                delta: 'Nema biljaka spremnih za berbu.',
+            },
+            { type: 'text-end', id: 'harvest-answer' },
+            { type: 'finish', finishReason: 'stop' },
+        ]),
+    );
+    await stream.evaluate((writer) => writer.close());
+
+    await expect(
+        chat.getByText('Nema biljaka spremnih za berbu.'),
+    ).toBeVisible();
+    await expect(status).toHaveCount(0);
 });
 
 test('approving a tool automatically continues the conversation', async ({

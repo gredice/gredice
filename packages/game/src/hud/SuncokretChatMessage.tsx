@@ -51,6 +51,7 @@ export function SuncokretChatMessage({
     isStreaming,
     message,
     actions,
+    thinkingIndicator,
 }: {
     addToolApprovalResponse: ReturnType<
         typeof useChat
@@ -59,6 +60,7 @@ export function SuncokretChatMessage({
     isStreaming: boolean;
     message: UIMessage;
     actions?: ReactNode;
+    thinkingIndicator?: ReactNode;
 }) {
     const isUser = message.role === 'user';
     const analysis = !isUser
@@ -206,7 +208,7 @@ export function SuncokretChatMessage({
                         </pre>
                     ) : null;
                 })}
-                {showToolActivity && (
+                {showToolActivity ? (
                     <ChatMarker
                         className={styles.statusPill}
                         data-tone={hasToolError ? 'sunflower' : undefined}
@@ -217,7 +219,7 @@ export function SuncokretChatMessage({
                                 <Close />
                             ) : hasRunningTool ||
                               (isStreaming && !hasApprovalRespondedTool) ? (
-                                <LoaderSpinner className="animate-spin" />
+                                <LoaderSpinner className="animate-spin motion-reduce:animate-none" />
                             ) : (
                                 <AI />
                             )
@@ -229,6 +231,8 @@ export function SuncokretChatMessage({
                             parts: passiveToolParts,
                         })}
                     </ChatMarker>
+                ) : (
+                    !hasText && toolParts.length === 0 && thinkingIndicator
                 )}
                 {debug && Boolean(message.metadata) && (
                     <details>
