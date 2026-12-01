@@ -265,15 +265,20 @@ These layouts were agreed in the 2026-11-29 review.
 - Restyle with the pieces and leave behaviour, data flow and test hooks alone
   in the same change. Change behaviour in its own change.
 - Some HUD sources are byte-pinned by the autumn release preflight:
-  `packages/game/src/hud/ItemsHud.tsx`,
-  `packages/game/src/hud/autumnItemCollections.ts` and
-  `packages/game/src/blockOptions/blockEditingState.ts`, listed in
-  `docs/autumn-release-2026/pilot-selection.json`. After editing one, update
-  its `sha256` there and add its previous and new hash, with a note, to
-  `docs/autumn-starter-pack-review-2026/party-toy-restyle-recapture.json`. If
-  the change can show in the arrangement captures, recapture instead, as
-  [docs/autumn-release-preflight.md](./docs/autumn-release-preflight.md)
-  describes.
+  - `packages/game/src/hud/ItemsHud.tsx` and
+    `packages/game/src/hud/autumnItemCollections.ts` are listed in
+    `docs/autumn-release-2026/pilot-selection.json`. After editing one,
+    update its `sha256` there and add its previous and new hash, with a
+    note, to
+    `docs/autumn-starter-pack-review-2026/party-toy-restyle-recapture.json`.
+  - `packages/game/src/blockOptions/blockEditingState.ts` is also pinned in
+    every proof of the reviewed evidence,
+    `apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json`. Changing
+    it means refreshing those pins in a new recapture record, so keep UI
+    changes out of it where possible.
+  - If the change can show in the arrangement captures, recapture instead,
+    as [docs/autumn-release-preflight.md](./docs/autumn-release-preflight.md)
+    describes.
 - New reusable pieces and new states get Storybook stories. Storybook serves
   the garden's HUD artwork.
 
