@@ -1530,6 +1530,35 @@ test('a stone socket click opens details after drag click suppression expires', 
 test.describe('phone item socket', () => {
     test.use({ hasTouch: true, viewport: MOBILE_VIEWPORT });
 
+    test('a plain touch tap opens stone details once', async ({
+        mount,
+        page,
+    }) => {
+        await mount(<ItemsHudDragStateStory />);
+
+        await page.getByRole('button', { name: 'Blokovi', exact: true }).tap();
+        await page.getByRole('button', { name: 'Kamen', exact: true }).tap();
+        const stone = page.locator('[data-items-hud-entity="Block_Stone"]');
+        await expect(stone).toHaveAttribute('aria-expanded', 'false');
+        await stone.evaluate((element) => {
+            const clicks: boolean[] = [];
+            element.addEventListener('click', (event) => {
+                clicks.push(event.isTrusted);
+                element.setAttribute(
+                    'data-test-clicks',
+                    JSON.stringify(clicks),
+                );
+            });
+        });
+
+        await stone.tap();
+        await expect(stone).toHaveAttribute('aria-expanded', 'true');
+        await expect(stone).toHaveAttribute('data-test-clicks', '[true]');
+        await expect(page.getByTestId('hud-placement-drag-state')).toHaveText(
+            'idle',
+        );
+    });
+
     test('dragging a stone requests a drop and the next tap opens its details', async ({
         mount,
         page,

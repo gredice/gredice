@@ -774,7 +774,7 @@ function useHudEntityDragPlacement({
 
             const listeners = new AbortController();
             const { signal } = listeners;
-            sessionRef.current = {
+            const session = {
                 activated: false,
                 element,
                 listeners,
@@ -785,6 +785,20 @@ function useHudEntityDragPlacement({
                 startClientX: event.clientX,
                 startClientY: event.clientY,
             };
+            sessionRef.current = session;
+            if (session.pointerType === 'touch') {
+                // A native fling can swallow the first tap after the drop.
+                // Cancel native scrolling once this gesture becomes a drag.
+                element.addEventListener(
+                    'touchmove',
+                    (touchEvent) => {
+                        if (session.activated && touchEvent.cancelable) {
+                            touchEvent.preventDefault();
+                        }
+                    },
+                    { passive: false, signal },
+                );
+            }
             window.addEventListener('pointermove', handlePointerMove, {
                 passive: false,
                 signal,
