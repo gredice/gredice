@@ -128,6 +128,8 @@ test('a phone gives the top row to the bed title and shortens a large balance', 
     mount,
     page,
 }) => {
+    // Measure the resting gap. The balance slides in from the right.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await mountCloseup({ mount, page }, { height: 640, width: 360 });
 
     // The profile card makes room for the title bar; it keeps its place.

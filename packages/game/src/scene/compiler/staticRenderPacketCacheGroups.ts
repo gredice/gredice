@@ -12,8 +12,11 @@ export function groupStaticRenderPacketsForCache(
         const replayable =
             isStaticOpaqueSceneCacheMaterialEligible(packet.material) &&
             isStaticOpaqueSceneCacheReplayMaterialEligible(packet.material);
+        const surface = packet.contributions[0]?.blockSurface
+            ? ':surfaces'
+            : '';
         const key = packet.cacheGroup
-            ? `${packet.cacheGroup}:${replayable ? 'replay' : 'live'}`
+            ? `${packet.cacheGroup}:${replayable ? 'replay' : 'live'}${surface}`
             : 'live';
         const group = next.get(key);
         if (group) group.push(packet);

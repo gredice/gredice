@@ -38,7 +38,7 @@ export function meshGeometryComponentCount(geometry: BufferGeometry) {
     );
 }
 
-function allocateLike(array: TypedArray, length: number): TypedArray {
+export function allocateLike(array: TypedArray, length: number): TypedArray {
     if (array instanceof Float32Array) return new Float32Array(length);
     if (array instanceof Float64Array) return new Float64Array(length);
     if (array instanceof Uint32Array) return new Uint32Array(length);

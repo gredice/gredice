@@ -5,11 +5,17 @@ import {
     Uint32BufferAttribute,
     type Vector4,
 } from 'three';
+import type { BlockFaceCoverage } from './blockFaceCoverage';
 import {
     type ChunkedMeshInstance,
     chunkMeshInstances,
     type MeshInstanceChunk,
 } from './chunkedMeshGeometry';
+import {
+    hiddenBlockFaces,
+    meshBlockSurfaces,
+    prepareBlockGeometry,
+} from './greedyBlockGeometry';
 import type { WaterBlockDepthSamples } from './waterBlockDepth';
 import {
     createWaterRimTopQuads,
@@ -74,7 +80,7 @@ function bankFlags(foam: Vector4, rim: Vector4 | undefined) {
  * interpolated across the tile so neighbouring tiles still meet without a
  * seam.
  */
-export function createWaterTopChunkGeometry(
+export function prepareWaterTopChunkGeometry(
     instances: WaterTopChunkInstance[],
 ) {
     const positions: number[] = [];
@@ -182,5 +188,13 @@ export function createWaterTopChunkGeometry(
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
 
-    return geometry;
+    return prepareBlockGeometry(geometry, { waterTop: true });
+}
+
+export function createWaterTopChunkGeometry(
+    instances: WaterTopChunkInstance[],
+    neighbors?: readonly BlockFaceCoverage[],
+) {
+    const plan = prepareWaterTopChunkGeometry(instances);
+    return meshBlockSurfaces(plan, hiddenBlockFaces(plan, neighbors ?? []));
 }
