@@ -22,7 +22,7 @@
     .hudTrigger {
         flex-direction: row;
         justify-content: flex-end;
-        gap: 0.75rem;
+        gap: 1rem;
     }
 }
 
@@ -53,7 +53,8 @@
     .greeting {
         width: 14.5rem;
         max-width: none;
-        margin-bottom: 2.5rem;
+        /* Half the 64 px medallion less the tail's 20 px height. */
+        margin-bottom: 0.75rem;
         transform-origin: 100% 85%;
     }
 }
@@ -108,27 +109,42 @@
     text-wrap: balance;
 }
 
-/* The tail continues the card rim and points down at the medallion. */
+/*
+ * The tail continues the card rim and points down at the medallion's
+ * centre, 32 px in from the right. A square turned exactly 45deg, so its
+ * two side corners sit inside the 6 px bottom rim and its plain top half
+ * stays over the card's face: the centre is 3.2 px above the card's edge,
+ * where each edge's end, 2.8 px tall, meets the rim's inner edge.
+ */
 .greetingTail {
     position: absolute;
-    right: 1.125rem;
-    bottom: -0.8125rem;
+    right: 1.1875rem;
+    bottom: -0.8rem;
     width: 1.25rem;
     height: 1.25rem;
-    border-right: 3px solid hsl(var(--tertiary));
+    border-right: 4px solid hsl(var(--tertiary));
     border-bottom: 4px solid hsl(var(--tertiary));
     border-bottom-right-radius: 5px;
     background-color: hsl(var(--background));
+    /* No face under the rim, so no light fringe where the corners sit on it. */
+    background-clip: padding-box;
     pointer-events: none;
-    transform: rotate(38deg);
+    transform: rotate(45deg);
 }
 
-/* Beside the medallion the tail points right, near the bottom corner. */
+/*
+ * Beside the medallion the tail points right, low on the 3 px side rim,
+ * with 3 px edges like the rim. Its centre is 1 px in from the card's
+ * edge and 20 px above its bottom; the greeting's bottom margin puts that
+ * on the medallion's centre.
+ */
 @media (min-width: 80rem) {
     .greetingTail {
-        right: -0.6875rem;
-        bottom: 0.3125rem;
-        transform: rotate(-30deg);
+        right: -0.75rem;
+        bottom: 0.25rem;
+        border-right-width: 3px;
+        border-bottom-width: 3px;
+        transform: rotate(-45deg);
     }
 }
 

@@ -165,17 +165,20 @@ export function RaisedBedNotificationBubbleContent({
             >
                 <Close className="size-3.5" strokeWidth={3} />
             </button>
+            {/* The tail opens out of the rim: only its two sides are drawn,
+                and the drawing is cut at the rim's inner edge, so the face
+                flows into the tail and the rim turns into its sides. */}
             <svg
                 aria-hidden="true"
-                className="pointer-events-none absolute left-1/2 top-full h-2.5 w-5 -translate-x-1/2 overflow-visible"
+                className="pointer-events-none absolute left-1/2 top-full h-3 w-[26px] -translate-x-1/2 overflow-hidden"
                 data-raised-bed-notification-arrow
-                viewBox="0 0 20 10"
+                viewBox="-13 0 26 12"
             >
                 <path
                     className="fill-background stroke-tertiary"
-                    d="M1 0.5h18L10 9.5Z"
+                    d="M-14 -4L0 10L14 -4"
                     strokeLinejoin="round"
-                    strokeWidth={3}
+                    strokeWidth={3.5}
                 />
             </svg>
         </div>

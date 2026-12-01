@@ -163,13 +163,15 @@ export function BlockMoveCarryBubble() {
                     className={cx(
                         'flex items-center gap-2 rounded-2xl border-2 border-b-4 border-tertiary bg-background py-1 pr-3 pl-1 text-left text-sm font-bold leading-snug text-foreground shadow-[0_6px_16px_rgb(15_23_42/0.18)] animate-in fade-in-0 duration-200',
                         blockOptionsBubblePopClassName,
-                        'origin-[calc(50%+var(--block-move-carry-tail,0px))_100%]',
                     )}
                 >
                     <BlockOptionsMedallion art="move" size="sm" />
                     {getBlockMoveCarryMessage(carry.pointerType)}
                 </div>
-                <span className="absolute top-full left-[calc(50%+var(--block-move-carry-tail,0px))] size-3 -translate-x-1/2 -translate-y-[60%] rotate-45 border-r-2 border-b-[3px] border-tertiary bg-background" />
+                {/* Its side corners sit in the card's 4 px bottom rim, 1.8 px
+                    above the card's edge, where each 3 px edge's end meets
+                    the rim's inner edge, so the rim turns into the tail. */}
+                <span className="absolute top-full left-[calc(50%+var(--block-move-carry-tail,0px))] size-3 -translate-x-1/2 -translate-y-[65%] rotate-45 border-r-[3px] border-b-[3px] border-tertiary bg-background bg-clip-padding" />
             </div>
         </Html>
     );

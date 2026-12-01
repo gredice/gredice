@@ -1736,7 +1736,12 @@ function ItemsFlyoutTail() {
     }, []);
 
     return (
-        <span aria-hidden="true" className={styles.flyoutTail} ref={tailRef} />
+        <span
+            aria-hidden="true"
+            className={styles.flyoutTail}
+            data-items-flyout-tail
+            ref={tailRef}
+        />
     );
 }
 

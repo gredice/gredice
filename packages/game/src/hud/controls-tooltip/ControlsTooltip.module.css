@@ -42,15 +42,23 @@
  * Drawn like `.flyoutTail` of the item tray in `ItemsHud.module.css`, and
  * clamped so it stays on the card's bottom rim, still reaching the centre
  * of a button that sits right at the card's left edge.
+ *
+ * Its side corners sit inside the card's 6 px bottom rim, so the plain top
+ * half stays over the card's face and the rim turns into the tail's
+ * edges: the centre is 3 px above the card's edge, where each edge's
+ * end, 2.8 px tall, meets the rim's inner edge. The tip reaches 11 px
+ * below the card.
  */
 .tail {
     position: absolute;
-    bottom: -15px;
+    bottom: -7px;
     width: 20px;
     height: 20px;
-    border-right: 3px solid hsl(var(--tertiary));
-    border-bottom: 5px solid hsl(var(--tertiary));
+    border-right: 4px solid hsl(var(--tertiary));
+    border-bottom: 4px solid hsl(var(--tertiary));
     background-color: hsl(var(--background));
+    /* No face under the rim, so no light fringe where the corners sit on it. */
+    background-clip: padding-box;
     transform: rotate(45deg);
     pointer-events: none;
 }
