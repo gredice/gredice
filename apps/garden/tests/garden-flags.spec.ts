@@ -8,6 +8,8 @@ const gardenFlagKeys = [
     'addressDistanceVerification',
     'enableDebugCloseup',
     'enableDebugHud',
+    'enableAdventCalendarRedesign',
+    'enableAdventCalendarDateSimulation',
     'enableSuncokretDebug',
     'enableGardenAvatar',
 ];
@@ -45,7 +47,11 @@ test('flag discovery merges all code-defined and managed Vercel metadata', () =>
     );
 
     expect(discoveredFlagKeys).toEqual(gardenFlagKeys);
-    for (const managedFlagName of ['enableGardenAvatarFlag']) {
+    for (const managedFlagName of [
+        'enableAdventCalendarRedesignFlag',
+        'enableAdventCalendarDateSimulationFlag',
+        'enableGardenAvatarFlag',
+    ]) {
         const managedFlagDeclaration = flagsSource.match(
             new RegExp(
                 `export const ${managedFlagName} = flag<boolean>\\(\\{[\\s\\S]*?\\n\\}\\);`,

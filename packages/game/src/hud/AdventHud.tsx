@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useAdventCalendar } from '../hooks/useAdventCalendar';
 import { SantaCapIcon } from '../icons/SantaCap';
 import { GameMedallionButton } from '../shared-ui/game-pieces/GamePieces';
+import { useAdventDateSimulation } from './AdventDateSimulationProvider';
 import { HudMessageBubble } from './components/HudMessageBubble';
 
 function useAdventMessageDismissed(key: string | null) {
@@ -35,26 +36,48 @@ function useAdventMessageDismissed(key: string | null) {
 export function AdventHud() {
     const [, setAdventParam] = useSearchParam('advent');
 
-    const { data: calendar, scope, isError } = useAdventCalendar();
+    const simulation = useAdventDateSimulation();
+    const { data, scope, isError } = useAdventCalendar(!simulation.active);
+    const calendar = simulation.active ? simulation.calendar : data;
+    const label = simulation.active
+        ? 'Adventski kalendar · simulacija'
+        : 'Adventski kalendar';
     const today = calendar?.campaign.today;
     const hasDayToOpen = calendar?.days.some(
         (day) => day.day === today && day.status === 'available',
     );
-    const { showMessage, dismiss } = useAdventMessageDismissed(
-        hasDayToOpen && scope
+    const liveMessage = useAdventMessageDismissed(
+        !simulation.active && hasDayToOpen && scope
             ? `gredice:advent-dismissed:${scope.accountId}:${scope.campaignId}:${today}`
             : null,
     );
+    const [simulatedDismissals, setSimulatedDismissals] = useState<
+        number[] | null
+    >(null);
+
+    if (!simulation.active && simulatedDismissals !== null)
+        setSimulatedDismissals(null);
+
+    const showMessage = simulation.active
+        ? hasDayToOpen && today != null && !simulatedDismissals?.includes(today)
+        : liveMessage.showMessage;
 
     if (
         !calendar ||
-        isError ||
-        (calendar.campaign.status === 'closed' && calendar.openedCount === 0)
+        (!simulation.active &&
+            (isError ||
+                (calendar.campaign.status === 'closed' &&
+                    calendar.openedCount === 0)))
     )
         return null;
 
     const handleMessageClick = () => {
-        dismiss();
+        if (simulation.active) {
+            if (today != null)
+                setSimulatedDismissals((days) => [...(days ?? []), today]);
+        } else {
+            liveMessage.dismiss();
+        }
         setAdventParam('open');
     };
 
@@ -78,7 +101,7 @@ export function AdventHud() {
                 <GameMedallionButton
                     badge={hasDayToOpen ? true : undefined}
                     icon={<SantaCapIcon draggable={false} />}
-                    label="Adventski kalendar"
+                    label={label}
                     medallionClassName="md:size-14"
                     onClick={() => setAdventParam('open')}
                     size="md"

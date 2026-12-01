@@ -3,6 +3,8 @@
 import { createContext, useContext } from 'react';
 
 export interface GameFeatureFlags {
+    enableAdventCalendarDateSimulationFlag?: boolean;
+    enableAdventCalendarRedesignFlag?: boolean;
     enableGardenAvatarFlag?: boolean;
     enableDebugHudFlag?: boolean;
     enableRaisedBedWateringFlag?: boolean;

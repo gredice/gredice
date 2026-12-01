@@ -13,9 +13,10 @@ import { useCurrentUser } from './useCurrentUser';
 export const adventDiscoveryKey = ['occasions', 'advent', 'active'];
 const failedRefreshInterval = 60_000;
 
-export function useAdventCalendar() {
+export function useAdventCalendar(live = true) {
     const enabled = useGameState(
         (state) =>
+            live &&
             state.authenticatedGardenQueriesEnabled &&
             !state.isMock &&
             state.localSandboxStorageKey === null,

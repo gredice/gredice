@@ -4,6 +4,7 @@ import { type PropsWithChildren, useEffect, useRef } from 'react';
 import { type GameFeatureFlags, GameFlagsContext } from './GameFlagsContext';
 import type { GameSceneProps } from './GameScene';
 import { GardenSelectionGate } from './GardenSelectionGate';
+import { AdventDateSimulationProvider } from './hud/AdventDateSimulationProvider';
 import {
     isLocalHudPreviewEnabled,
     keepLocalPreviewPreferencesInMemory,
@@ -114,11 +115,15 @@ export function GameRuntimeProvider({
                 <GameFlagsContext.Provider
                     value={(flags ?? {}) satisfies GameFeatureFlags}
                 >
-                    <GardenSelectionGate
-                        disabled={Boolean(mockGarden || localSandboxStorageKey)}
-                    >
-                        {children}
-                    </GardenSelectionGate>
+                    <AdventDateSimulationProvider>
+                        <GardenSelectionGate
+                            disabled={Boolean(
+                                mockGarden || localSandboxStorageKey,
+                            )}
+                        >
+                            {children}
+                        </GardenSelectionGate>
+                    </AdventDateSimulationProvider>
                 </GameFlagsContext.Provider>
             </LocalHudPreviewContext.Provider>
         </GameStateContext.Provider>

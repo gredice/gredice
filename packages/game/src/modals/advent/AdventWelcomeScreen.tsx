@@ -15,12 +15,14 @@ type AdventWelcomeScreenProps = {
     onContinue: () => void;
     rulesUrl: string;
     privacyUrl: string;
+    simulated?: boolean;
 };
 
 export function AdventWelcomeScreen({
     onContinue,
     rulesUrl,
     privacyUrl,
+    simulated = false,
 }: AdventWelcomeScreenProps) {
     return (
         <Stack spacing={4} className="items-center text-center p-4">
@@ -47,8 +49,9 @@ export function AdventWelcomeScreen({
 
             {/* Description */}
             <Typography level="body2" className="max-w-xs">
-                Otvori jedno polje svaki dan i odmah dobivaš dnevni poklon. Za
-                fizički poklon iznenađenja otvori svih 24 polja.
+                {simulated
+                    ? 'Otvori današnje polje za ogledni dnevni poklon. Za ogledni završni poklon otvori sva 24 polja.'
+                    : 'Otvori jedno polje svaki dan i odmah dobivaš dnevni poklon. Za fizički poklon iznenađenja otvori svih 24 polja.'}
             </Typography>
 
             <AdventLegalLinks rulesUrl={rulesUrl} privacyUrl={privacyUrl} />
