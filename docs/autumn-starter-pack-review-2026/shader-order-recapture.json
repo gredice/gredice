@@ -31,10 +31,11 @@
     "requirement": "The capture no longer needs an empty apps/garden/playwright/.cache. Committing source inputs before capturing is still required."
   },
   "visualReview": {
-    "status": "pending-owner-review",
-    "reviewer": null,
-    "approvedAt": null,
-    "note": "The images are byte-identical to the party-toy restyle capture (party-toy-restyle-recapture.json), whose owner review is still pending. This refresh records no review."
+    "status": "approved",
+    "reviewer": "Repository owner (author of #5874)",
+    "approvedAt": "2026-12-01",
+    "approval": "The owner reviewed the before, after and difference views (the review page linked from #5874) and approved these arrangement images and the 71 changed WebGL baselines on 2026-12-01.",
+    "note": "The images are byte-identical to the party-toy restyle capture (party-toy-restyle-recapture.json), approved by the owner on 2026-12-01."
   },
   "previousFiles": [
     {

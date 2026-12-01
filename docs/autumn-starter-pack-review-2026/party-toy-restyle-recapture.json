@@ -46,9 +46,10 @@
     }
   },
   "visualReview": {
-    "status": "pending-owner-review",
-    "reviewer": null,
-    "approvedAt": null,
+    "status": "approved",
+    "reviewer": "Repository owner (author of #5874)",
+    "approvedAt": "2026-12-01",
+    "approval": "The owner reviewed the before, after and difference views (the review page linked from #5874) and approved these arrangement images and the 71 changed WebGL baselines on 2026-12-01.",
     "agentCheck": "Agent check only, not an approval: all 72 scene images and 3 public previews were inspected beside the previous HEAD images in before/after contact sheets. Every included and scenery object is visible in every scene with the same placement, framing and camera, and no frame is black or blank (decoded mean luma 115.6-205.7, no near-black pixels). In all six capture records the object identities, roles, mesh counts, layout, included/scenery lists, dates and camera/viewport settings are unchanged. Projected bounds of included pieces moved by at most 8 px (EnamelGardenLamp; 5.5 px StoneMedium, 5 px FallenLog, under 4 px for the rest); the scenery Tree and Pine moved by up to 51.5 px because their re-exported crowns are a different size. The only new record field is autumn.springFreshness, which was absent before and is now 0.",
     "notesForReviewer": [
       "Sky, lighting and palette follow the party-toy style: blue day sky, lavender overcast clouds, pink dusk and a light lavender night with green grass, instead of the earlier cream, olive and dark navy looks.",
@@ -912,6 +913,12 @@
         "previousSha256": "5dfe2573176a496a57bd554d68057545d5426a3247de1125145b6ab85ec121b1",
         "currentSha256": "8e4e1786707a6b0f02dff8660ed45834e76bfc2cdc42295a4f5d7fdb49d19f78",
         "note": "Pin refresh only, after the capture: the item picker's drop zone uses the block options artwork, and the tray itself is restyled with the shared game pieces, with the same bottom inset as the HUD's corner controls. A drop from the tray into the scene no longer reopens the item details. The tray list no longer shows item names under the items, and legacy block aliases are no longer offered in it. The item picker is not drawn in the arrangement captures, so no image changed."
+      },
+      {
+        "path": "packages/game/src/hud/ItemsHud.tsx",
+        "previousSha256": "8e4e1786707a6b0f02dff8660ed45834e76bfc2cdc42295a4f5d7fdb49d19f78",
+        "currentSha256": "05bdb88da3f6bc2cb0db6897757113898bfeb57cc64b964f51fa2da003799568",
+        "note": "Pin refresh only (46e498752): a touch drag from a tray socket cancels native scrolling once the drag starts, so a fling can't swallow the next tap. The item picker is not drawn in the arrangement captures, so no image changed."
       },
       {
         "path": "packages/game/src/rain/RainWetOverlay.tsx",

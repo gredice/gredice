@@ -21,6 +21,8 @@ them. The rules themselves are in [GAME_ART.md](../GAME_ART.md).
   `assets/game-assets.json` now follow [GAME_ART.md](../GAME_ART.md). What is
   still open is in [Not done yet](#not-done-yet) and
   [Open decisions](#open-decisions).
+- Status on 2026-12-01: the owner accepted the art for launch with #5874.
+  The open decisions are settled, and their follow-ups are tracked in #5933.
 
 Decided on 2026-11-22 after the first review:
 
@@ -502,6 +504,15 @@ their test cases came from `getLocalSandboxBlockData()`. No release manifest
 covers an animal.
 
 ### Open decisions
+
+Decided on 2026-12-01: the owner accepted the animals as they are for launch.
+The improvements below are follow-ups under #5933:
+
+- triangle budget, size, critter glints, insects, back view and pairs (1, 2,
+  5, 6, 7): #5921;
+- frog blink, slug and bat pivots, cow graze pitch (3, 4, 9): #5922;
+- hedgehog redesign (8): #5923;
+- ladybug cover (10): #5924.
 
 1. **Triangle budget.** The farm animals and pets sit at 3,402 to 3,444 of
    the 3,450 cap. The finer hoof, ear and patch rims were paid for by
@@ -994,6 +1005,19 @@ decisions and lessons are in [game-ui-party-style.md](game-ui-party-style.md).
 - **Reference boundaries.** Principles only, as listed above.
 
 ## Open decisions
+
+Decided on 2026-12-01: the owner accepted the art as it is for launch,
+approved the autumn evidence and the changed WebGL baselines, and moved the
+improvements below to follow-ups under #5933.
+
+- 1: the full party style ships.
+- 3: new assets follow the shape rules in [GAME_ART.md](../GAME_ART.md).
+- 2 and 5, timber and shared wood: #5919.
+- 6, oversized props: #5920.
+- 7 and 8, night grade, night water and day shadow hue: #5918.
+- 9, spring blossom: #5916.
+- 10, advent pine snow: #5917.
+- Performance: verges and rim lips #5925, low-tier mulch #5926.
 
 1. How far to go: the full party style, or stop at "Renderer only" plus bevels
    on the core set? The branch implements the full style.

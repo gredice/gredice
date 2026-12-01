@@ -31,10 +31,11 @@
     "arrangements": "All three arrangements use other models for their terrain and scenery."
   },
   "visualReview": {
-    "status": "pending-owner-review",
-    "reviewer": null,
-    "approvedAt": null,
-    "note": "The byte-identical party-toy restyle images still await owner review."
+    "status": "approved",
+    "reviewer": "Repository owner (author of #5874)",
+    "approvedAt": "2026-12-01",
+    "approval": "The owner reviewed the before, after and difference views (the review page linked from #5874) and approved these arrangement images and the 71 changed WebGL baselines on 2026-12-01.",
+    "note": "The images are byte-identical to the party-toy restyle capture, approved by the owner on 2026-12-01."
   },
   "previousFiles": [
     {

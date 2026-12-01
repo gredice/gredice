@@ -13,9 +13,10 @@ building it are in
 Agreed on 2026-11-29 from the HUD mockups (see the record above). Block
 options were built first and are the reference implementation: the pop-up,
 the remove confirmation, the carry hint, the Expand bar and the item picker
-drop zone ([docs/game-block-options.md](./docs/game-block-options.md)). Since
-2026-11-29 the rest of the in-game UI has been moving to this style on the
-`design/party-game-style` branch.
+drop zone ([docs/game-block-options.md](./docs/game-block-options.md)). The
+rest of the in-game UI moved to this style on the `design/party-game-style`
+branch (#5874), and the owner settled its open choices on 2026-12-01.
+Follow-ups are tracked in #5933.
 
 ## The look
 
@@ -54,6 +55,15 @@ button from scratch. The pieces live in
 | Badge | A red count, or a dot, on a button | `GameBadge` |
 | Drop zone | Where a carried block can be dropped | `blockOptionsDropZoneClassName`, `blockOptionsDropBadgeClassName` |
 | Burst | A one-shot confetti ring when a game moment opens | `BlockOptionsBurst` |
+| Game modal | In-game dialogs, with a medallion header, close and "?" help | `GameModal` in `shared-ui/game-modal` |
+| Settings card and row | Settings pages and their rows | `GameSettingsCard`, `GameSettingsRow`, `GameSectionHeader` |
+| Switch | Any on/off setting | `GameToggle` |
+| Checkbox | Consent only | `GameCheckbox` |
+| Slider | Volumes and other ranges | `GameSlider`, `GameSliderField` |
+| Select and input | Choices and text fields, 44 px wells | `GameSelect`, `GameInput` |
+| Notice | Status, error and paused messages | `GameNotice` |
+| Empty state | A list with nothing in it | `GameEmptyState` in `shared-ui` |
+| Calendar | Picking a day for an operation or watering | `shared-ui/game-calendar` |
 
 When a piece needs its own CSS, colour it by tone: put `gameToneClassName`
 and a `data-tone` on the element and use the `--tone`, `--tone-tint`,
@@ -176,9 +186,9 @@ These layouts were agreed in the 2026-11-29 review.
   inventory follow it.
 - Round buttons have no text labels under them. Counts show as red badges and
   stay in the accessible name, for example "Zadaci, 3 od 5".
-- Top right: the sunflower balance on a sunflower chip, then a weather and
-  time card. The forecast opens as a card under it, with a "Pitaj Suncokreta
-  o prognozi" button.
+- Top right: the sunflower balance on a sunflower chip, then the weather
+  button. The forecast opens from it as a card under it, with a "Pitaj
+  Suncokreta o prognozi" button. There is no separate in-game clock.
 
 ### Bottom HUD
 
@@ -201,7 +211,10 @@ These layouts were agreed in the 2026-11-29 review.
 - Fields are raised tiles in four states:
   - In the basket: the plant with a small basket badge.
   - Growing: a green progress bar along the bottom of the tile, which
-    replaces the "Raste" pill. Screen readers hear the percentage.
+    replaces the "Raste" pill and the old progress ring. Screen readers hear
+    the percentage. It turns red when the plant has died or waits for removal.
+    The owner chose the
+    bar over a ring on 2026-12-01.
   - Ready: the sunflower tone with a glow and a Spremno label.
   - Empty: a dashed cream outline with the icon and "Posadi" centred both
     ways.
@@ -210,9 +223,28 @@ These layouts were agreed in the 2026-11-29 review.
 ### Phones
 
 - Primary controls sit along the bottom edge, where the thumb is.
-- The item tray on phones is not decided yet. The proposal (a dock, a bottom
-  sheet and tap-then-confirm placement) is under "Open decisions" in
-  [docs/game-ui-party-style.md](./docs/game-ui-party-style.md).
+- The item tray on phones is a dock along the bottom edge. A category opens
+  as a bottom sheet, and items are dragged out of it into the garden. The
+  sheet closes with X, Escape, a tap outside or a swipe on its handle.
+- Tap-then-confirm placement on phones was approved on 2026-12-01 and is
+  tracked in #5928: tap an item, move it, rotate it, then "Postavi".
+- A touch drag cancels native scrolling once it starts, so a fling cannot
+  swallow the next tap.
+
+### Settings and dialogs
+
+- Dialogs use `GameModal`: a medallion header and a cream medallion close
+  button. Guides sit behind a "?" medallion beside the close button (a
+  `help` link or an inline tip), not in the dialog body.
+- On/off settings are `GameToggle` switches named by their row label.
+  `GameCheckbox` is only for consent, such as "Razumijem posljedice
+  brisanja".
+- Buttons in settings cards size to their text at the card's end from 640 px
+  up, and fill the card on phones.
+- Sound sliders and unmuted mute medallions use the grass tone.
+- Operation prices, photo requests included, show in euros, as the
+  scheduling dialog does. In-game items show sunflower chips. Decided on
+  2026-12-01.
 
 ## Accessibility and interaction
 

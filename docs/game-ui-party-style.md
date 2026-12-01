@@ -57,6 +57,21 @@ in-game UI element, with minor adjustments still to come.
 
 ## Open decisions
 
+Status on 2026-12-01, after the owner's review of #5874:
+
+- **Phone item tray (1):** the dock and the bottom sheet are built, and
+  dragging out of the sheet places items. Tap-then-confirm placement is
+  approved and tracked in #5928. Whether desktop follows is still open.
+- **Camera rotate artwork (2):** done. The camera rotate medallions use
+  generated glossy arrow artwork.
+- **Growth progress (3):** decided. Keep the bar; the owner preferred it to a
+  ring in the new colours.
+- **Dark theme (6):** done. Every game piece has a night palette.
+- **Suncokret's opening message (4)** and **tasks progress (5)** are still
+  open.
+
+The original questions follow.
+
 1. **Phone item tray.** The proposal:
    - Closed: a compact dock along the bottom edge with all five categories in
      one row. There are no arrow tabs; the whole icon is the target.
