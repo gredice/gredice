@@ -261,7 +261,7 @@ importers:
         version: 3.1.1(@opentelemetry/api@1.10.0)
       '@posthog/next':
         specifier: 0.11.1
-        version: 0.11.1(@opentelemetry/api@1.10.0)(@types/react@19.3.3)(@vercel/functions@3.11.4(@aws-sdk/credential-provider-web-identity@3.972.92)(ws@8.21.3))(next@16.4.6(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 0.11.1(@opentelemetry/api@1.10.0)(@types/react@19.3.3)(@vercel/functions@3.11.4(@aws-sdk/credential-provider-web-identity@3.972.92)(ws@8.21.3))(next@16.5.0-rc.0(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@scalar/api-reference-react':
         specifier: 0.9.97
         version: 0.9.97(@oxc-project/types@0.156.0)(axios@1.20.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(change-case@5.4.4)(esbuild@0.28.2)(jwt-decode@4.0.0)(lightningcss@1.33.0)(oxc-parser@0.127.0)(qrcode@1.5.4)(react@19.3.1)(rolldown@1.2.19)(rollup@4.62.2)(supports-color@10.2.2)(tailwindcss@4.3.5)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.108.2)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
@@ -305,8 +305,8 @@ importers:
         specifier: 0.5.4
         version: 0.5.4(hono@4.13.22)
       next:
-        specifier: 16.4.6
-        version: 16.4.6(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2)
+        specifier: 16.5.0-rc.0
+        version: 16.5.0-rc.0(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2)
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -412,7 +412,7 @@ importers:
         version: 0.4.14
       '@vercel/analytics':
         specifier: 2.0.1
-        version: 2.0.1(next@16.4.6(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react@19.3.1)(vue@3.5.46(typescript@7.0.2))
+        version: 2.0.1(next@16.5.0-rc.0(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react@19.3.1)(vue@3.5.46(typescript@7.0.2))
       jsonwebtoken:
         specifier: 9.0.3
         version: 9.0.3
@@ -3653,8 +3653,71 @@ packages:
   '@next/env@16.4.6':
     resolution: {integrity: sha512-SunBjJ6t+oBtecS3dTjdVuMhUogP5wD/vrGL5EVuQYM1iS4O5ilL51HkiJ3sPjMzRHiCChvr4dbaSJbR7F3lxA==}
 
+  '@next/env@16.5.0-rc.0':
+    resolution: {integrity: sha512-b26JLMSMEYhOPL3pU5qHU9V+4ooHUeSeRmhxYVpQ3ttUnqK1m3bqWTzRIRrzSgMZDO8DWESZCv+MVMxotuN+AA==}
+
+  '@next/safe-image-optimization-darwin-arm64@0.0.2':
+    resolution: {integrity: sha512-9LXsPNrc6wG3P8/u2aOKVTd1Pk71j8oXmORp5v36xZlcLnilqdFtvgd5Hu3Fu7ftqteezqql3EBsLIrS5NRNXQ==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@next/safe-image-optimization-darwin-x64@0.0.2':
+    resolution: {integrity: sha512-l/FMhx9fCK6i8zU5f3sQu+F36CyzehcvFei+XWsp/fHa+0uZkUXZll9Xk/j4KQODcvbjDCzCZdJULZP8txar6Q==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@next/safe-image-optimization-linux-arm64-gnu@0.0.2':
+    resolution: {integrity: sha512-ikhfpxJ4qx6ZOWAv5xpSWten4Cmzh7EcXh1rNyRJ5s7/41TX7G2rUSqsgOBhRiFKVlaO2XNxNpoXa1JokHQ2aA==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@next/safe-image-optimization-linux-arm64-musl@0.0.2':
+    resolution: {integrity: sha512-QDkFYYVtdlf1AEg56f16xuaxwruyyvPicFMkjQKgn27rTu+Bios554VqnW1zsrMRUxextZiUL3m5Kc3n1RPZ2g==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@next/safe-image-optimization-linux-riscv64-gnu@0.0.2':
+    resolution: {integrity: sha512-LBMZ2oXDAU7PlqPyI4xdjHF0k5d67J7/StmH4Aj6PMVfDX6oEJ5RoX2dWfxRhpuZlHVIk2ns2hEEDQbBP/I4Fg==}
+    cpu: [riscv64]
+    os: [linux]
+    libc: [glibc]
+
+  '@next/safe-image-optimization-linux-x64-gnu@0.0.2':
+    resolution: {integrity: sha512-7t3jBZKZIxJd/4AHH+O61Huc8fGVlq4e4IgkJHR7zSkUltm1w+/i759WLNcEtDZ+nKslGDrVH2ZXGnrxC9nSMw==}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@next/safe-image-optimization-linux-x64-musl@0.0.2':
+    resolution: {integrity: sha512-RAONgGlj8cOu9phpyvbSDnYUZuHfMwDKrxbJ2ioAken2+FkIKrER9Drsf7jp3cWWhL+dXjfrPdfWjIFJXnvJ3g==}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@next/safe-image-optimization-win32-arm64-msvc@0.0.2':
+    resolution: {integrity: sha512-K61PpzH2CE6KA2SRPpSjEdC49s4YWKiHmKBqfyFaSJgC0KkBZsc3ewiEyBg475wNtLiqgWyp3TCWPrw3HZ7MeQ==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@next/safe-image-optimization-win32-x64-msvc@0.0.2':
+    resolution: {integrity: sha512-7JW5zPojaMCmBK3ZpmleQMiqvp3hcfprZ4cc5Jy2rAdsqAwapm23yBUO7Le6tuwqkPhMyN/QrYEV3VkOUGQu/Q==}
+    cpu: [x64]
+    os: [win32]
+
+  '@next/safe-image-optimization@0.0.2':
+    resolution: {integrity: sha512-8Lxme1e+YYjztMchFlJO7NOw5gybzIDiRmzjn1McLfNx4nxfmosZX5jV373QnVXCWPiQUPA+19CNbXTbsEeWeA==}
+    engines: {node: '>= 20.9.0'}
+
   '@next/swc-darwin-arm64@16.4.6':
     resolution: {integrity: sha512-kJ4VVZkley17xKaJx72QN2IBqjrj7zenCQZaUF0l9ShS/1Mt2kW4+Z5KGG6vgr3L/J562xTOizVyM1iA/u5nlg==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@next/swc-darwin-arm64@16.5.0-rc.0':
+    resolution: {integrity: sha512-nMOHqeCLca0hDamUiTLV4ntDqW3Jtf3MAJOZiCYZiiZH0aE7tb+QfKR6OlQaUo9cbXobnhJO5BrR7LY1jJ+AsA==}
     engines: {node: '>= 10'}
     cpu: [arm64]
     os: [darwin]
@@ -3665,8 +3728,21 @@ packages:
     cpu: [x64]
     os: [darwin]
 
+  '@next/swc-darwin-x64@16.5.0-rc.0':
+    resolution: {integrity: sha512-fD9P9tLiyWofpTlSp3sXUq0Yj3f5rmOTN88xlplID71USAPfS32aaSHRYhcabCkOOyCjhWt0A/TZnJZRH5FYnQ==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [darwin]
+
   '@next/swc-linux-arm64-gnu@16.4.6':
     resolution: {integrity: sha512-9nI6O8vvczH2D9ZNdMGqb/3NuT15T9ksOZnAmx9/gjF2cOi74+xxyf1Hk96uIMfm14c9y6wHeBq6SH8g6udvcA==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@next/swc-linux-arm64-gnu@16.5.0-rc.0':
+    resolution: {integrity: sha512-9X4ThK3sHWE7xpmU2eULtnnFE4FTRWw0wqYCoGp6SHsnt6zV8MNsSaS5WyFHQIMUPwk/lthNG7mx3tcwYQq05g==}
     engines: {node: '>= 10'}
     cpu: [arm64]
     os: [linux]
@@ -3679,8 +3755,22 @@ packages:
     os: [linux]
     libc: [musl]
 
+  '@next/swc-linux-arm64-musl@16.5.0-rc.0':
+    resolution: {integrity: sha512-A8oiU276fAleB43UUKv6+7cVkhJ4mbkhEFAvF9nWKyZeyfRIM8cLt6U4B0AHjdyKq2lhiJkCQe13w8vJd+dJ6A==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
   '@next/swc-linux-x64-gnu@16.4.6':
     resolution: {integrity: sha512-oOpbNa8XOW1qCGd9VvzC4fbkkRxEls7/WI6tz+YHC0xRA7KpV1U7DrAnCPjzVyOk/karzWEepCOcTIDmwK8FwQ==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@next/swc-linux-x64-gnu@16.5.0-rc.0':
+    resolution: {integrity: sha512-4hFJbvP4j6Fl5j0kQD5fgJIT+UKNv9BKvH+D/yqvchgbP4uPdIignD1Z9E6EJabPcdpsp+sDapTQWBU7q4Iusg==}
     engines: {node: '>= 10'}
     cpu: [x64]
     os: [linux]
@@ -3693,14 +3783,33 @@ packages:
     os: [linux]
     libc: [musl]
 
+  '@next/swc-linux-x64-musl@16.5.0-rc.0':
+    resolution: {integrity: sha512-AyooCx2nxaoP0TEeQNO/z37Xd5uazJhIE298O5qWl/cFKftIfvzzh9+N3NtelHg8h3N2EpyZJ+GPOZw++DSinw==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
   '@next/swc-win32-arm64-msvc@16.4.6':
     resolution: {integrity: sha512-U0p7/tEtqvHX2crhd841CDwKtp5CFkKXVjOhmfccR3Pvp64sj8KBwRqsvltqLOwVBbj0NtkxwXSDpEHYGbxeXQ==}
     engines: {node: '>= 10'}
     cpu: [arm64]
     os: [win32]
 
+  '@next/swc-win32-arm64-msvc@16.5.0-rc.0':
+    resolution: {integrity: sha512-kZ8XytNWXGAqQF1LvLfiSyNSCd7z8Kxt9Lb5NitPc3DC5VEjLB0BGHptm9FijLv+sKbi6SPk8S0uurjFv8V3dw==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [win32]
+
   '@next/swc-win32-x64-msvc@16.4.6':
     resolution: {integrity: sha512-3ZG15/5WIdlTQsIEvc9sPTTSL5XFrlLklIKmfF4fwsDnoAhu6NcBDXsk3mbGxNyo6aVLEGex+fHCv2MahY7a9g==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [win32]
+
+  '@next/swc-win32-x64-msvc@16.5.0-rc.0':
+    resolution: {integrity: sha512-Fy2aX/bmhI57jqBrg/30I38B8qQy887gyMx5fquSdL12Pm8w1JdbnqzCD8d2KZ3jRC1fEu5DF3D5A30vCTVHMg==}
     engines: {node: '>= 10'}
     cpu: [x64]
     os: [win32]
@@ -5281,6 +5390,9 @@ packages:
 
   '@swc/helpers@0.5.23':
     resolution: {integrity: sha512-5lSsMOTXURePglDfvuAQUqkGek9Hg2kksOYay2m0+XR++b2NWYL/4sWyuvVBIs8oKnJaxkdi9whaL/sqN13afw==}
+
+  '@swc/helpers@0.5.24':
+    resolution: {integrity: sha512-6tcXo4kA8HgGO7AVmawB57RYi/piBPYVHVcO6dXjX+SZw8GoHmi262sp4v2Ha2kNP9Cx84qei27yT+fjS1lxgg==}
 
   '@szmarczak/http-timer@4.0.6':
     resolution: {integrity: sha512-4BAffykYOgO+5nzBWYwE3W90sBgLJoUPRWWcL8wlyiM8IB8ipJz3UMJ9KXQd1RKQXpKp8Tutn80HZtWsu2u76w==}
@@ -8532,6 +8644,24 @@ packages:
 
   next@16.4.6:
     resolution: {integrity: sha512-QZJiYhaZLJMo2KpkQGQIwvmd79WVsAWeYIU554a8d7zArS3si/IRy3lBNV/rtYhE70oLwdLYhPAXLPx8HwcwtA==}
+    engines: {node: '>=20.9.0'}
+    hasBin: true
+    peerDependencies:
+      '@opentelemetry/api': ^1.1.0
+      babel-plugin-react-compiler: '*'
+      react: 19.3.1
+      react-dom: 19.3.1
+      sass: ^1.3.0
+    peerDependenciesMeta:
+      '@opentelemetry/api':
+        optional: true
+      babel-plugin-react-compiler:
+        optional: true
+      sass:
+        optional: true
+
+  next@16.5.0-rc.0:
+    resolution: {integrity: sha512-pUvxb32pRb1j3Muz/sRijvJ9kBscb9ngL7+vcUjHxXaZ5Lgx6J6xtycj9yf2F7zpyoWHO1mVIpd+akw9/gYypA==}
     engines: {node: '>=20.9.0'}
     hasBin: true
     peerDependencies:
@@ -12491,28 +12621,93 @@ snapshots:
 
   '@next/env@16.4.6': {}
 
+  '@next/env@16.5.0-rc.0': {}
+
+  '@next/safe-image-optimization-darwin-arm64@0.0.2':
+    optional: true
+
+  '@next/safe-image-optimization-darwin-x64@0.0.2':
+    optional: true
+
+  '@next/safe-image-optimization-linux-arm64-gnu@0.0.2':
+    optional: true
+
+  '@next/safe-image-optimization-linux-arm64-musl@0.0.2':
+    optional: true
+
+  '@next/safe-image-optimization-linux-riscv64-gnu@0.0.2':
+    optional: true
+
+  '@next/safe-image-optimization-linux-x64-gnu@0.0.2':
+    optional: true
+
+  '@next/safe-image-optimization-linux-x64-musl@0.0.2':
+    optional: true
+
+  '@next/safe-image-optimization-win32-arm64-msvc@0.0.2':
+    optional: true
+
+  '@next/safe-image-optimization-win32-x64-msvc@0.0.2':
+    optional: true
+
+  '@next/safe-image-optimization@0.0.2':
+    optionalDependencies:
+      '@next/safe-image-optimization-darwin-arm64': 0.0.2
+      '@next/safe-image-optimization-darwin-x64': 0.0.2
+      '@next/safe-image-optimization-linux-arm64-gnu': 0.0.2
+      '@next/safe-image-optimization-linux-arm64-musl': 0.0.2
+      '@next/safe-image-optimization-linux-riscv64-gnu': 0.0.2
+      '@next/safe-image-optimization-linux-x64-gnu': 0.0.2
+      '@next/safe-image-optimization-linux-x64-musl': 0.0.2
+      '@next/safe-image-optimization-win32-arm64-msvc': 0.0.2
+      '@next/safe-image-optimization-win32-x64-msvc': 0.0.2
+
   '@next/swc-darwin-arm64@16.4.6':
+    optional: true
+
+  '@next/swc-darwin-arm64@16.5.0-rc.0':
     optional: true
 
   '@next/swc-darwin-x64@16.4.6':
     optional: true
 
+  '@next/swc-darwin-x64@16.5.0-rc.0':
+    optional: true
+
   '@next/swc-linux-arm64-gnu@16.4.6':
+    optional: true
+
+  '@next/swc-linux-arm64-gnu@16.5.0-rc.0':
     optional: true
 
   '@next/swc-linux-arm64-musl@16.4.6':
     optional: true
 
+  '@next/swc-linux-arm64-musl@16.5.0-rc.0':
+    optional: true
+
   '@next/swc-linux-x64-gnu@16.4.6':
+    optional: true
+
+  '@next/swc-linux-x64-gnu@16.5.0-rc.0':
     optional: true
 
   '@next/swc-linux-x64-musl@16.4.6':
     optional: true
 
+  '@next/swc-linux-x64-musl@16.5.0-rc.0':
+    optional: true
+
   '@next/swc-win32-arm64-msvc@16.4.6':
     optional: true
 
+  '@next/swc-win32-arm64-msvc@16.5.0-rc.0':
+    optional: true
+
   '@next/swc-win32-x64-msvc@16.4.6':
+    optional: true
+
+  '@next/swc-win32-x64-msvc@16.5.0-rc.0':
     optional: true
 
   '@noble/hashes@1.4.0': {}
@@ -12884,6 +13079,24 @@ snapshots:
       '@posthog/core': 1.69.2
       '@posthog/react': 1.11.3(@types/react@19.3.3)(posthog-js@1.455.4(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
       next: 16.4.6(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2)
+      posthog-js: 1.455.4(@types/react@19.3.3)(react@19.3.1)
+      posthog-node: 5.63.1(@opentelemetry/api@1.10.0)
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      server-only: 0.0.1
+    optionalDependencies:
+      '@opentelemetry/api': 1.10.0
+      '@vercel/functions': 3.11.4(@aws-sdk/credential-provider-web-identity@3.972.92)(ws@8.21.3)
+    transitivePeerDependencies:
+      - '@types/react'
+      - preact-render-to-string
+      - rxjs
+
+  '@posthog/next@0.11.1(@opentelemetry/api@1.10.0)(@types/react@19.3.3)(@vercel/functions@3.11.4(@aws-sdk/credential-provider-web-identity@3.972.92)(ws@8.21.3))(next@16.5.0-rc.0(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@posthog/core': 1.69.2
+      '@posthog/react': 1.11.3(@types/react@19.3.3)(posthog-js@1.455.4(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
+      next: 16.5.0-rc.0(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2)
       posthog-js: 1.455.4(@types/react@19.3.3)(react@19.3.1)
       posthog-node: 5.63.1(@opentelemetry/api@1.10.0)
       react: 19.3.1
@@ -14303,6 +14516,8 @@ snapshots:
     dependencies:
       tslib: 2.8.1
 
+  '@swc/helpers@0.5.24': {}
+
   '@szmarczak/http-timer@4.0.6':
     dependencies:
       defer-to-connect: 2.0.1
@@ -14838,6 +15053,12 @@ snapshots:
   '@vercel/analytics@2.0.1(next@16.4.6(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react@19.3.1)(vue@3.5.46(typescript@7.0.2))':
     optionalDependencies:
       next: 16.4.6(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2)
+      react: 19.3.1
+      vue: 3.5.46(typescript@7.0.2)
+
+  '@vercel/analytics@2.0.1(next@16.5.0-rc.0(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react@19.3.1)(vue@3.5.46(typescript@7.0.2))':
+    optionalDependencies:
+      next: 16.5.0-rc.0(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2)
       react: 19.3.1
       vue: 3.5.46(typescript@7.0.2)
 
@@ -17968,6 +18189,34 @@ snapshots:
       '@next/swc-linux-x64-musl': 16.4.6
       '@next/swc-win32-arm64-msvc': 16.4.6
       '@next/swc-win32-x64-msvc': 16.4.6
+      '@opentelemetry/api': 1.10.0
+      sass: 1.108.2
+      sharp: 0.35.5(@types/node@26.6.11)
+    transitivePeerDependencies:
+      - '@babel/core'
+      - '@types/node'
+      - babel-plugin-macros
+
+  next@16.5.0-rc.0(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2):
+    dependencies:
+      '@next/env': 16.5.0-rc.0
+      '@next/safe-image-optimization': 0.0.2
+      '@swc/helpers': 0.5.24
+      baseline-browser-mapping: 2.11.39
+      caniuse-lite: 1.0.30001828
+      postcss: 8.5.33
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      styled-jsx: 5.1.6(@babel/core@7.29.7(supports-color@10.2.2))(react@19.3.1)
+    optionalDependencies:
+      '@next/swc-darwin-arm64': 16.5.0-rc.0
+      '@next/swc-darwin-x64': 16.5.0-rc.0
+      '@next/swc-linux-arm64-gnu': 16.5.0-rc.0
+      '@next/swc-linux-arm64-musl': 16.5.0-rc.0
+      '@next/swc-linux-x64-gnu': 16.5.0-rc.0
+      '@next/swc-linux-x64-musl': 16.5.0-rc.0
+      '@next/swc-win32-arm64-msvc': 16.5.0-rc.0
+      '@next/swc-win32-x64-msvc': 16.5.0-rc.0
       '@opentelemetry/api': 1.10.0
       sass: 1.108.2
       sharp: 0.35.5(@types/node@26.6.11)
