@@ -48,13 +48,13 @@ export function AdventModal() {
             className={cx(
                 'p-0 overflow-x-hidden',
                 redesign
-                    ? 'md:max-w-[1080px] md:![padding:0] [&>[data-modal-scroll-content]]:p-0 [&>[data-modal-scroll-content]]:pb-[env(safe-area-inset-bottom)]'
+                    ? 'md:max-w-[820px] md:![padding:0] [&>[data-modal-scroll-content]]:p-0 [&>[data-modal-scroll-content]]:pb-[env(safe-area-inset-bottom)]'
                     : 'md:max-w-sm',
             )}
         >
             <div className="relative bg-background">
                 {redesign && (
-                    <div className="absolute right-2 top-2 z-10">
+                    <div className="absolute right-2 top-2 z-10 md:top-3.5">
                         <GameMedallionButton
                             icon={
                                 <Close

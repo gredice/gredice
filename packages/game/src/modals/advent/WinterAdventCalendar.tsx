@@ -1,6 +1,15 @@
-import { Button } from '@gredice/ui/Button';
-import { type Ref, useId } from 'react';
+import { GameGiftIcon, GameSantaHatIcon } from '@gredice/ui/GameIcons';
+import { cx } from '@gredice/ui/utils';
+import type { Ref } from 'react';
+import { GameNotice } from '../../shared-ui/game-pieces/GameNotice';
+import {
+    GameCandyButton,
+    GameMedallion,
+    gameCardRuleClassName,
+    gameToneClassName,
+} from '../../shared-ui/game-pieces/GamePieces';
 import { useGameState } from '../../useGameState';
+import { AdventCalendarHelp } from './AdventCalendarHelp';
 import type { AdventCalendarScreenProps } from './AdventCalendarScreen';
 import { AdventLegalLinks } from './AdventLegalLinks';
 import { formatAdventOpening } from './adventOpeningTime';
@@ -9,6 +18,11 @@ import { WinterAdventDay } from './WinterAdventDay';
 import { WinterAdventScene } from './WinterAdventScene';
 import { getWinterAdventLighting } from './winterAdventLighting';
 
+/**
+ * The advent calendar in the party-toy style of GAME_UI.md: a game card
+ * with a winter scene, the progress towards the final gift and one door a
+ * day, each a game piece that holds a wrapped gift.
+ */
 export function WinterAdventCalendar({
     actions,
     calendar,
@@ -29,18 +43,14 @@ export function WinterAdventCalendar({
     recoveryId: string;
     rewardStatusMessage: string;
 }) {
-    const detailsId = useId();
     const timeOfDay = useGameState((state) => state.timeOfDay);
     const lighting = getWinterAdventLighting(timeOfDay);
-    const { campaign } = calendar;
+    const { campaign, finalReward, openedCount } = calendar;
     const days = [...calendar.days].sort((a, b) => a.day - b.day);
     const today = days.find((day) => day.day === campaign.today);
     const future = days.find(
         (day) => day.day === futureDay && day.status === 'future',
     );
-    const nextOpening = campaign.nextOpensAt
-        ? formatAdventOpening(campaign.nextOpensAt, campaign.timeZone)
-        : null;
     const message =
         campaign.status === 'upcoming'
             ? `Kalendar se otvara ${formatAdventOpening(campaign.startsAt, campaign.timeZone)}.`
@@ -53,6 +63,15 @@ export function WinterAdventCalendar({
                 : today
                   ? `Današnje iznenađenje skriva se iza ${today.day}. polja.`
                   : 'Pronađi spremljene poklone u otvorenim poljima.';
+    const nextOpening =
+        today?.status === 'opened' && campaign.nextOpensAt
+            ? formatAdventOpening(campaign.nextOpensAt, campaign.timeZone)
+            : null;
+    const status = isOpening
+        ? 'Provjeravam nagradu…'
+        : future
+          ? `Dan ${future.day} otvara se ${formatAdventOpening(future.opensAt, campaign.timeZone)}.`
+          : '';
 
     return (
         <section
@@ -60,97 +79,134 @@ export function WinterAdventCalendar({
             className={styles.calendar}
             data-advent-calendar-redesign=""
             data-advent-light={lighting.phase}
-            style={{ ...lighting.style, color: 'var(--winter-panel-ink)' }}
+            style={lighting.style}
         >
-            <div className={styles.bar}>
-                <span className={styles.brand}>
-                    {simulated
-                        ? 'Advent u Gredicama · simulacija'
-                        : 'Advent u Gredicama'}
-                </span>
-                <a className={styles.barLink} href={`#${detailsId}`}>
-                    O kalendaru
-                </a>
-            </div>
-            <WinterAdventScene lighting={lighting} message={message} />
-            <div className={styles.body}>
-                <fieldset aria-busy={isOpening} className={styles.board}>
-                    <legend className="sr-only">
-                        Dani adventskog kalendara
-                    </legend>
-                    {days.map((day) => {
-                        const retry =
-                            retryOpen && retryDay === day.day
-                                ? retryOpen
-                                : undefined;
-                        return (
-                            <WinterAdventDay
-                                key={day.day}
-                                id={retry ? recoveryId : undefined}
-                                buttonRef={
-                                    focusDay === day.day ? focusRef : undefined
-                                }
-                                day={day.day}
-                                disabled={
-                                    isOpening ||
-                                    Boolean(
-                                        refresh &&
-                                            !retry &&
-                                            day.status === 'available',
-                                    )
-                                }
-                                isToday={day.day === campaign.today}
-                                onClick={retry ?? (() => onDayClick(day))}
-                                retry={Boolean(retry)}
-                                status={day.status}
-                            />
-                        );
-                    })}
-                </fieldset>
-                <div className={styles.feedback}>
-                    <p role="status">
-                        {isOpening
-                            ? 'Provjeravam nagradu…'
-                            : future
-                              ? `Dan ${future.day} otvara se ${formatAdventOpening(future.opensAt, campaign.timeZone)}.`
-                              : today?.status === 'opened' && nextOpening
-                                ? `Sljedeće otvaranje: ${nextOpening}.`
-                                : ''}
-                    </p>
-                    {openError && <p role="alert">{openError}</p>}
-                    {refresh && !retryOpen && (
-                        <>
-                            <p role="alert">
-                                Dostupnost nije moguće osvježiti.
-                            </p>
-                            <div>
-                                <Button
-                                    id={recoveryId}
-                                    variant="outlined"
-                                    onClick={refresh}
-                                >
-                                    Osvježi kalendar
-                                </Button>
-                            </div>
-                        </>
-                    )}
-                </div>
-                <section
-                    id={detailsId}
-                    tabIndex={-1}
-                    className={styles.details}
+            <header className={styles.header}>
+                <GameMedallion
+                    className={styles.headerIcon}
+                    size="lg"
+                    tone="sunflower"
                 >
-                    <h3>O kalendaru</h3>
-                    <p>{rewardStatusMessage}</p>
+                    <GameSantaHatIcon />
+                </GameMedallion>
+                <h2 className={styles.title}>
+                    {simulated
+                        ? 'Adventski kalendar · simulacija'
+                        : 'Adventski kalendar'}
+                </h2>
+                <AdventCalendarHelp>
+                    <p className="text-muted-foreground">
+                        {rewardStatusMessage}
+                    </p>
                     <AdventLegalLinks
                         privacyUrl={campaign.privacyUrl}
                         rulesUrl={campaign.rulesUrl}
                     />
-                    {actions && (
-                        <div className={styles.detailsActions}>{actions}</div>
-                    )}
-                </section>
+                </AdventCalendarHelp>
+            </header>
+            <WinterAdventScene
+                lighting={lighting}
+                message={message}
+                nextOpening={nextOpening}
+            />
+            <div className={styles.progress}>
+                <span aria-hidden="true" className={styles.progressCount}>
+                    {openedCount} / {days.length}
+                </span>
+                <div
+                    aria-label="Otvorena polja"
+                    aria-valuemax={days.length}
+                    aria-valuemin={0}
+                    aria-valuenow={openedCount}
+                    aria-valuetext={`${openedCount} od ${days.length}`}
+                    className={cx(gameToneClassName, styles.progressBar)}
+                    data-tone="grass"
+                    role="progressbar"
+                >
+                    <span
+                        className={styles.progressFill}
+                        style={{
+                            width: `${(openedCount / Math.max(days.length, 1)) * 100}%`,
+                        }}
+                    />
+                </div>
+                <GameMedallion
+                    className={styles.progressGift}
+                    data-advent-final-reward={finalReward.status}
+                    size="sm"
+                    tone="sunflower"
+                >
+                    <GameGiftIcon />
+                </GameMedallion>
             </div>
+            <fieldset aria-busy={isOpening} className={styles.board}>
+                <legend className="sr-only">Dani adventskog kalendara</legend>
+                {days.map((day) => {
+                    const retry =
+                        retryOpen && retryDay === day.day
+                            ? retryOpen
+                            : undefined;
+                    return (
+                        <WinterAdventDay
+                            key={day.day}
+                            id={retry ? recoveryId : undefined}
+                            buttonRef={
+                                focusDay === day.day ? focusRef : undefined
+                            }
+                            day={day.day}
+                            disabled={
+                                isOpening ||
+                                Boolean(
+                                    refresh &&
+                                        !retry &&
+                                        day.status === 'available',
+                                )
+                            }
+                            isToday={day.day === campaign.today}
+                            onClick={retry ?? (() => onDayClick(day))}
+                            retry={Boolean(retry)}
+                            status={day.status}
+                        />
+                    );
+                })}
+            </fieldset>
+            <div className={styles.feedback}>
+                <div className={styles.status} role="status">
+                    {status && <GameNotice tone="water">{status}</GameNotice>}
+                </div>
+                {openError && (
+                    <GameNotice role="alert" tone="ripe">
+                        {openError}
+                    </GameNotice>
+                )}
+                {refresh && !retryOpen && (
+                    <GameNotice
+                        action={
+                            <GameCandyButton
+                                id={recoveryId}
+                                onClick={refresh}
+                                size="sm"
+                                tone="cream"
+                            >
+                                Osvježi kalendar
+                            </GameCandyButton>
+                        }
+                        tone="ripe"
+                    >
+                        <span role="alert">
+                            Dostupnost nije moguće osvježiti.
+                        </span>
+                    </GameNotice>
+                )}
+            </div>
+            {actions && (
+                <>
+                    <div
+                        className={cx(gameCardRuleClassName, styles.footerRule)}
+                    />
+                    <div className={styles.footer}>{actions}</div>
+                </>
+            )}
         </section>
     );
 }

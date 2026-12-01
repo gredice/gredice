@@ -10,7 +10,7 @@ import { GameSunflowerIcon } from '@gredice/ui/GameIcons';
 import { Navigate } from '@gredice/ui/icons';
 import { PlantOrSortImage } from '@gredice/ui/plants';
 import { Stack } from '@gredice/ui/Stack';
-import { sunflowerMascotArtwork } from '@gredice/ui/SunflowerVisuals';
+import { sunflowerSantaMascotArtwork } from '@gredice/ui/SunflowerVisuals';
 import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
@@ -22,7 +22,6 @@ import type {
 import { useBlockData } from '../../hooks/useBlockData';
 import { usePlantSort } from '../../hooks/usePlantSorts';
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
-import { SantaCapIcon } from '../../icons/SantaCap';
 import {
     gameCandyClassName,
     gameChipClassName,
@@ -115,16 +114,13 @@ export function AdventAwardScreen({
 
             <div className="relative z-10">
                 {reward.kind === 'sunflowers' ? (
-                    <div className="relative">
-                        <SantaCapIcon className="absolute -top-4 left-1/2 -translate-x-1/2 w-16 h-12 z-10 -rotate-12" />
-                        <Image
-                            src={sunflowerMascotArtwork}
-                            alt=""
-                            width={120}
-                            height={120}
-                            loading="eager"
-                        />
-                    </div>
+                    <Image
+                        src={sunflowerSantaMascotArtwork}
+                        alt=""
+                        width={136}
+                        height={136}
+                        loading="eager"
+                    />
                 ) : (
                     <AwardImage reward={reward} />
                 )}

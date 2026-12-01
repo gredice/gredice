@@ -87,15 +87,29 @@ for (const { width, date, light, columns } of examples) {
             'white-space',
             'nowrap',
         );
+        await expect(
+            calendar.getByRole('heading', { name: previewButton }),
+        ).toBeVisible();
+        await expect(
+            calendar.getByRole('progressbar', { name: 'Otvorena polja' }),
+        ).toHaveAttribute('aria-valuetext', /^\d+ od 24$/);
+        const help = await calendar
+            .getByRole('button', { name: 'O kalendaru' })
+            .boundingBox();
         const close = await dialog
             .getByRole('button', { name: 'Zatvori kalendar' })
             .boundingBox();
         const panel = await calendar.boundingBox();
         expect(close).not.toBeNull();
+        expect(help).not.toBeNull();
         expect(panel).not.toBeNull();
-        if (close && panel) {
+        if (close && help && panel) {
             expect(close.x).toBeGreaterThan(panel.x + panel.width / 2);
             expect(close.y - panel.y).toBeLessThan(20);
+            // The help medallion stands beside the close one, level with it.
+            expect(help.width).toBeGreaterThanOrEqual(44);
+            expect(help.x + help.width).toBeLessThanOrEqual(close.x);
+            expect(Math.abs(help.y - close.y)).toBeLessThanOrEqual(1);
         }
         await expect(
             calendar.locator('pattern[width="1280"][height="896"] circle'),
@@ -117,7 +131,7 @@ for (const { width, date, light, columns } of examples) {
     });
 }
 
-test('keyboard opens one card, restores focus, and shows its torn label without snow', async ({
+test('keyboard opens one door, restores focus, and shows it opened without its gift', async ({
     mount,
     page,
 }) => {
@@ -129,6 +143,8 @@ test('keyboard opens one card, restores focus, and shows its torn label without 
     const future = calendar.getByRole('button', {
         name: 'Dan 13, još nije dostupno',
     });
+    await expect(future.locator('[data-advent-snow]')).toHaveCount(1);
+    await expect(future.locator('[data-advent-gift]')).toHaveCount(1);
     await future.focus();
     await page.keyboard.press('Enter');
     await expect(calendar.getByRole('status')).toContainText(
@@ -138,7 +154,8 @@ test('keyboard opens one card, restores focus, and shows its torn label without 
     const today = calendar.getByRole('button', {
         name: 'Dan 12 – danas, dostupno za otvaranje',
     });
-    await expect(today.locator('[data-advent-snow]')).toHaveCount(1);
+    await expect(today.locator('[data-advent-gift]')).toHaveCount(1);
+    await expect(today.locator('[data-advent-snow]')).toHaveCount(0);
     await today.focus();
     await page.keyboard.press('Enter');
     await expect(
@@ -152,7 +169,8 @@ test('keyboard opens one card, restores focus, and shows its torn label without 
     });
     await expect(opened).toBeFocused();
     await expect(opened.locator('[data-advent-snow]')).toHaveCount(0);
-    await expect(opened.locator('[data-advent-torn-label]')).toHaveCount(1);
+    await expect(opened.locator('[data-advent-gift]')).toHaveCount(0);
+    await expect(opened.locator('[data-advent-opened-mark]')).toHaveCount(1);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(trigger).toBeFocused();
@@ -238,10 +256,12 @@ test('exposes calendar, rules, retry and reward to assistive technology while zo
     const today = board.getByRole('button', { name: todayName });
     await expect(today).toHaveAccessibleDescription('12. prosinca');
 
-    const about = calendar.getByRole('link', { name: 'O kalendaru' });
+    const about = calendar.getByRole('button', { name: 'O kalendaru' });
     await about.focus();
     await page.keyboard.press('Enter');
-    const rules = calendar.getByRole('navigation', {
+    const help = dialog.locator('[data-advent-help]');
+    await expect(help).toContainText('završni poklon');
+    const rules = help.getByRole('navigation', {
         name: 'Dokumenti adventskog darivanja',
     });
     const rulesTree = await rules.ariaSnapshot();
@@ -253,6 +273,9 @@ test('exposes calendar, rules, retry and reward to assistive technology while zo
     await expect(
         rules.getByRole('link', { name: 'Obavijest o privatnosti' }),
     ).toHaveAttribute('href', /#privatnost$/);
+    await page.keyboard.press('Escape');
+    await expect(help).toHaveCount(0);
+    await expect(about).toBeFocused();
 
     await today.focus();
     await page.keyboard.press('Enter');

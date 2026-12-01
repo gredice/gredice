@@ -1,18 +1,24 @@
+import { cx } from '@gredice/ui/utils';
+import Image from 'next/image';
 import type { Ref } from 'react';
+import { blockOptionsArtSrc } from '../../blockOptions/blockOptionsArtwork';
 import type { AdventCalendarDay } from '../../hooks/adventCampaignRequests';
+import { gameToneClassName } from '../../shared-ui/game-pieces/GamePieces';
 import { getAdventDayLabel } from './AdventDayCell';
 import styles from './WinterAdventCalendar.module.css';
-import { WinterAdventCurvedDoor } from './WinterAdventCurvedDoor';
-import { winterAdventSnowPaths } from './winterAdventSnow';
+import { getWinterAdventGift } from './winterAdventGifts';
 
-const dayVariants = [1, 2, 3, 4, 5, 6] as const;
-const symbols = {
-    available: '✦',
-    opened: '✓',
-    future: '○',
-    missed: '−',
-};
+/** A low lip of snow along the top of a door that is still closed. */
+const snowLip =
+    'M3 12C3 5 12 2.5 24 2.5H96C108 2.5 117 5 117 12c0 5-5 6.5-9 3.5-3 5-11 5-14.5 0-4 4.5-12 4.500-16 0-4.500 5-13.500 5-18 0-4.500 4.500-12.500 4.500-17 0-4 5-12 5-16 0C19 19.500 12 20 9 15.500 6 17.500 3 16 3 12Z';
 
+/**
+ * One door of the winter calendar, as a game piece whose shape shows its
+ * state: a raised cream tile holding a wrapped gift while it waits, the
+ * sunflower tone with a ring on the day it can be opened, a pressed-in
+ * socket with the check artwork once opened, and a flat dashed outline when
+ * it was missed. The gift never shows what is inside.
+ */
 export function WinterAdventDay({
     day,
     status,
@@ -32,80 +38,73 @@ export function WinterAdventDay({
     buttonRef?: Ref<HTMLButtonElement>;
     id?: string;
 }) {
-    const variant =
-        day === 24 ? 2 : dayVariants[(day - 1) % dayVariants.length];
-    const curved = variant === 3 || variant === 6;
-    const opened = status === 'opened';
-    const digits = String(day).padStart(2, '0');
-    const action = retry
-        ? 'Ponovi'
-        : isToday && status === 'available'
-          ? 'Danas'
-          : '';
+    const available = status === 'available';
+    const wrapped = status === 'available' || status === 'future';
+    const gift = getWinterAdventGift(day);
+    const action = retry ? 'Ponovi' : isToday && available ? 'Danas' : '';
 
     return (
         <button
             aria-current={isToday ? 'date' : undefined}
             aria-description={`${day}. prosinca`}
             aria-label={`${getAdventDayLabel(day, isToday, status)}${retry ? ', pokušaj ponovno' : ''}`}
-            className={styles.day}
+            className={cx(gameToneClassName, styles.day)}
             data-advent-day={day}
             data-advent-day-state={status}
-            data-variant={variant}
-            data-curved={curved || undefined}
-            data-available-today={
-                (isToday && status === 'available') || undefined
-            }
+            data-available-today={(isToday && available) || undefined}
+            data-tone={available ? 'sunflower' : 'cream'}
             disabled={disabled}
             id={id}
             onClick={onClick}
             ref={buttonRef}
             type="button"
         >
-            {day === 24 && (
-                <span aria-hidden="true" className={styles.giftBow} />
-            )}
-            {curved ? (
-                <WinterAdventCurvedDoor day={day} snowy={!opened} />
-            ) : (
-                <span aria-hidden="true" className={styles.doorDetail} />
-            )}
-            {!opened && (
-                <>
-                    <span aria-hidden="true" className={styles.doorWindow} />
-                    {variant !== 3 && variant !== 6 && (
-                        <svg
-                            aria-hidden="true"
-                            className={styles.snowCap}
-                            data-advent-snow=""
-                            focusable="false"
-                            preserveAspectRatio="none"
-                            viewBox="0 0 120 30"
-                        >
-                            <path d={winterAdventSnowPaths[variant]} />
-                        </svg>
-                    )}
-                </>
-            )}
-            <span aria-hidden="true" className={styles.stateIcon}>
-                {retry ? '↻' : symbols[status]}
-            </span>
-            {opened ? (
+            {wrapped && (
                 <span
                     aria-hidden="true"
-                    className={styles.tornNumber}
-                    data-advent-torn-label=""
-                >
-                    <span>{digits[0]}</span>
-                    <span>{digits[1]}</span>
-                </span>
-            ) : (
-                <span aria-hidden="true" className={styles.dayNumber}>
-                    {digits}
-                </span>
+                    className={styles.gift}
+                    data-advent-gift={gift.box}
+                    data-advent-gift-tint={gift.tint}
+                />
             )}
+            {status === 'future' && day !== 24 && (
+                <svg
+                    aria-hidden="true"
+                    className={styles.snowCap}
+                    data-advent-snow=""
+                    focusable="false"
+                    preserveAspectRatio="none"
+                    viewBox="0 0 120 22"
+                >
+                    <path d={snowLip} />
+                </svg>
+            )}
+            {status === 'opened' && (
+                <Image
+                    alt=""
+                    aria-hidden="true"
+                    className={styles.openedMark}
+                    data-advent-opened-mark=""
+                    draggable={false}
+                    height={44}
+                    src={blockOptionsArtSrc.confirm}
+                    unoptimized
+                    width={44}
+                />
+            )}
+            <span
+                aria-hidden="true"
+                className={cx(gameToneClassName, styles.dayNumber)}
+                data-tone={available || day === 24 ? 'sunflower' : 'cream'}
+            >
+                {String(day).padStart(2, '0')}
+            </span>
             {action && (
-                <span aria-hidden="true" className={styles.dayAction}>
+                <span
+                    aria-hidden="true"
+                    className={cx(gameToneClassName, styles.dayAction)}
+                    data-tone={retry ? 'ripe' : 'sunflower'}
+                >
                     {action}
                 </span>
             )}

@@ -1,0 +1,25 @@
+{
+    "mode": "Built-in image_gen",
+    "useCase": "stylized-concept",
+    "styleReferences": [
+        "packages/ui/src/GameIcons/assets/gift.webp",
+        "packages/ui/src/GameIcons/assets/snowflake.webp"
+    ],
+    "processing": "Trim only fully transparent outer margins, downsample to fit a 320px maximum edge, add 8px transparent padding on all sides, and encode WebP at quality 92 with alpha quality 100.",
+    "assets": [
+        {
+            "file": "santa-hat.webp",
+            "prompt": "Use case: stylized-concept. Create ONE isolated transparent 3D Gredice farming-game inventory icon. The first input shows the exact Santa hat design to render as a standalone prop. The second and third inputs, the gift and snowflake, are style references for their slightly elevated three-quarter camera, broad modeled polygon volumes, softly bevelled edges, matte materials, warm upper-left light, and darker right-facing planes. Render only the Santa hat from the first input in that three-quarter view: a clean saturated toy-red tapered crown with one compact angular fold falling over to the right, a thick continuous warm-white faceted trim roll, and a single chunky white faceted spherical pompom attached to the falling tip. Visible physical thickness on the brim, with clear red and white masses, clean contact shading, a few broad folds, and an uncluttered compact bold silhouette that reads at 24–64 pixels. Warm matte toy-like surfaces, with no fur strands or fabric microtexture. Keep the complete hat centered on a square canvas with at least 8 percent empty margin. Genuine transparent alpha, including any gap between pompom and brim. Clean antialiased contour with no stray pixels, halo, ground plane, detached shadow, scene, mascot, checkerboard, text, badge, outline, or watermark.",
+            "transparencyEditPrompt": "Use case: precise-object-edit. Keep this standalone chunky matte faceted Santa hat as-is, with its one saturated toy-red tapered crown with a short angular fold, thick visibly three-dimensional off-white rolled cuff, and one white faceted pompom at right. Keep the softly elevated three-quarter angle, compact silhouette, broad bevels and warm upper-left light. Clean the silhouette and transparency only. Remove faint detached specks and residual rectangular traces from the empty alpha around the object, including near the left edge, beneath the cuff and along the bottom of the canvas. The contour of the actual red and cream geometry should be clean and subtly antialiased without an outer colored or white fringe. Render the whole hat centered and comfortably contained within the central 80 percent of a SQUARE canvas. Pixels outside the single hat and in the gap between the pompom and brim should be perfectly clear, fully transparent alpha 0. No cast shadow, background, checkerboard, additional objects, border, watermark, or text. Deliver just this same three-quarter game icon with clean transparency.",
+            "references": [
+                "exec-c0c0d4d4-314a-424f-aea6-0b02374877f8.png — original Santa mascot candidate 2, hat design reference",
+                "packages/ui/src/GameIcons/assets/gift.webp — second input, materials and camera reference",
+                "packages/ui/src/GameIcons/assets/snowflake.webp — third input, facets and lighting reference",
+                "exec-eb37cd5d-0bae-45e9-a520-04a7c31b8eca.png — standalone icon before the transparency edit"
+            ],
+            "sourceFile": "exec-6701348a-5aac-4280-a14c-23b0dfa0e6bb.png",
+            "sourceSha256": "fd5d4c1345d3647d9cd9ac84de2a7020893011c483f41e10c2cb443c613098d7",
+            "outputSha256": "0dd865d4b2eec41eab418cefdba13be211a795dc99259b7148c0e71494cb59a0"
+        }
+    ]
+}

@@ -289,6 +289,36 @@ These layouts were agreed in the 2026-11-29 review.
   scheduling dialog does. In-game items show sunflower chips. Decided on
   2026-12-01.
 
+### Advent calendar
+
+Agreed with the owner on 2026-12-01, when the winter calendar moved to this
+style. It lives in `packages/game/src/modals/advent` (`WinterAdvent*`).
+
+- Each door is a game piece holding one of the game's own gift boxes. The
+  boxes come in a fixed shuffled order with a small hue shift
+  (`winterAdventGifts.ts`), so neighbouring doors never match. The gold box
+  is kept for day 24, which is larger and stands above its tile.
+- A door shows its state by shape:
+  - Waiting: a raised cream tile under a low lip of snow.
+  - Today: the sunflower tone with a soft ring, a "Danas" pill and a gift
+    that rocks. When opening failed, the pill turns ripe and reads "Ponovi".
+  - Opened: pressed in, a socket with the check artwork. An opened door
+    never shows what was inside; the gift is behind the door and in "Moji
+    adventski pokloni".
+  - Missed: a flat dashed outline with nothing in it.
+- A progress bar above the doors counts the opened ones towards the final
+  gift. Its gift medallion turns grey once the final gift cannot be earned.
+- How the giveaway works, with its rules and privacy links, sits behind the
+  "?" medallion ("O kalendaru"), not in the calendar.
+- Suncokret, in his Santa hat, says where the calendar stands from a speech
+  bubble in the winter scene. Only the scene follows the game clock; the
+  card and the doors follow the theme. After dark the lights of the advent
+  tree come on: its bulbs glow and breathe, with a warm halo behind the tree
+  and a pool of light on the snow.
+- The scene and door artwork is cut from the game's block renders. After
+  the tree or the gift boxes are re-rendered, run
+  `pnpm --filter garden generate:advent-calendar-art`.
+
 ## Accessibility and interaction
 
 - Touch targets are at least 44 × 44 px. A round button is at least the `md`

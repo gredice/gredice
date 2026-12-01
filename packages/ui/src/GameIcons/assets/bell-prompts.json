@@ -1,0 +1,24 @@
+{
+    "mode": "Built-in image_gen",
+    "useCase": "stylized-concept",
+    "styleReferences": [
+        "packages/ui/src/GameIcons/assets/gift.webp",
+        "packages/ui/src/GameIcons/assets/timer.webp"
+    ],
+    "processing": "Trim only fully transparent outer margins, downsample to fit a 320px maximum edge, add 8px transparent padding on all sides, and encode WebP at quality 92 with alpha quality 100.",
+    "assets": [
+        {
+            "file": "bell.webp",
+            "prompt": "Use case: stylized-concept. Create one isolated transparent 3D Gredice farming-game inventory icon of a plain golden hand bell for reminders and notifications. Use the same toy-like polished craft as the Gredice gift, timer, and mailbox icons: chunky low-poly modeled geometry, broad flat facets, softened bevels, warm directional light from upper left and darker right-facing planes, rich but matte tactile painted surfaces, and mild three-quarter perspective just off a clear front-facing view. Render a rounded dome widening into one boldly flared, bevelled lip, one small solid rounded knob on top, and a single round clapper just visible beneath the middle of the lip with a little darker interior between them. Warm bright golden yellow like matte brass, with honey-gold and amber planes, no chrome or hard specular glare. This clear compact silhouette must read at 24–64 px. Simple all-season object, no engravings, sound waves, ribbons, bow, holly, snow, decorative elements, notification badge, motion lines, text or watermark. Center the complete bell with ample clear margin on a square true transparent RGBA canvas. Clean antialiased single silhouette, fully transparent empty space without stray pixels, colored or white fringe, backdrop, checkerboard, floor plane, or cast shadow outside the bell.",
+            "transparencyEditPrompt": "Use case: precise-object-edit. Use input 1 as the handbell design and edit target. Inputs 2 and 3 are Gredice gift and timer game icons, used only for the existing game's material, bevels, lighting and viewing-angle reference. Refine the isolated bell into the same Gredice inventory art style: plain rounded bell dome, bold flared stepped lip, one small knob at the top and round clapper peeking out beneath, gently turned a few degrees into a three-quarter view with darker right-facing facets. Use smooth uniform matte toy brass in warm yellow and honey-amber with large softened polygon facets and diffuse upper-left lighting. Reduce the glossy gold sheen and eliminate brushed texture. Make the knob small and ensure the clapper protrudes only a little. Most important: provide a pixel-clean isolated object as a genuine transparent RGBA PNG on a square canvas, the whole bell contained within the central 80% with the outer 10% on each edge completely transparent alpha 0. Keep only the alpha of the actual bell and its clean antialiasing within the last contour pixel. Clear every detached low-opacity trace, every faint patch outside the actual bell, every halo and colored fringe, and every pixel off the completely isolated single object. No floor, backdrop, shadow outside the object, framing, checkerboard, ribbons, decorations, sound waves, badge, text or watermark. Readable at 24–64 px.",
+            "references": [
+                "exec-4e96e51e-bad7-4540-9eb7-c3b3e64892b6.png — first built-in bell render, edit target",
+                "packages/ui/src/GameIcons/assets/gift.webp — second input, materials and broad bevels reference",
+                "packages/ui/src/GameIcons/assets/timer.webp — third input, facets, lighting and viewing-angle reference"
+            ],
+            "sourceFile": "exec-64781bfa-7f02-4fbe-b3ca-2bc4750479ab.png",
+            "sourceSha256": "67578e941f068d8cdf74096f823174c66153fedea6cdc1c7f32129fc30b52bce",
+            "outputSha256": "bac419dfd608d27471e7e2dc5457fdd779b68cd4669e40a4942e692c8db73216"
+        }
+    ]
+}

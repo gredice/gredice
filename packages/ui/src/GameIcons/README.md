@@ -60,6 +60,14 @@ status values and localized labels owned by each workflow. Render icons with
 in menus and 32px in timeline badges. Plain-text notification messages may still
 use emoji because they cannot embed UI components.
 
+## Advent calendar
+
+`GameSantaHatIcon` is the calendar's own icon, on its HUD button and in its
+header; `santaHatArtwork` exposes the bitmap for image viewers. `GameBellIcon`
+is the reminders button. The bell is plain, with no seasonal trim, so other
+reminder and notification controls can reuse it. Prompts are recorded in
+`assets/santa-hat-prompts.json` and `assets/bell-prompts.json`.
+
 ## Account menu
 
 `GameGardenIcon`, `GameGardenPlanIcon`, `GameProfileIcon`, `GameSettingsIcon`,

@@ -1,63 +1,90 @@
-@import "@gredice/ui/patrick-hand.css";
+/*
+ * The winter advent calendar in the party-toy style (GAME_UI.md). The card,
+ * the doors and the text follow the light and dark theme through the game
+ * tones (`gameToneClassName` with a `data-tone`); only the scene follows the
+ * game clock through `--winter-daylight`, `--winter-sun` and
+ * `--winter-night`. Door sizes follow the width of the calendar, the header
+ * follows the viewport like the close medallion beside it.
+ */
 
 .calendar {
-    --winter-sky: color-mix(in srgb, #152f40, #e1eff0 var(--winter-daylight));
-    --winter-panel: color-mix(in srgb, #19343f, #e7f1ec var(--winter-daylight));
-    --winter-bar: color-mix(in srgb, #172f3c, #f6fbf6 var(--winter-daylight));
-    --winter-focus: var(--winter-panel-ink);
+    position: relative;
     container-type: inline-size;
     isolation: isolate;
-    background: var(--winter-panel);
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
 }
 
-.bar {
+/* Header: the calendar's medallion and name, left of the corner buttons. */
+.header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    min-height: 4.375rem;
-    padding: 0.875rem 4.25rem 0.875rem 1.5rem;
-    color: var(--winter-bar-ink);
-    background: var(--winter-bar);
-    border-bottom: 1px solid
-        color-mix(in srgb, #60788066, #bed0c7 var(--winter-daylight));
+    gap: 0.75rem;
+    min-height: 3.75rem;
+    padding: 0.5rem 6.75rem 0.5rem 0.75rem;
 }
 
-.brand {
-    display: inline-flex;
-    gap: 0.5rem;
-    align-items: center;
-    text-transform: uppercase;
-    font-size: 0.6875rem;
+.title {
+    min-width: 0;
+    margin: 0;
+    font-size: 1.125rem;
     font-weight: 800;
-    letter-spacing: 0.08em;
+    line-height: 1.15;
+    text-wrap: balance;
 }
 
-.brand::before {
-    flex: none;
-    width: 0.375rem;
-    height: 0.375rem;
-    border-radius: 50%;
-    background: currentColor;
-    content: "";
+/* The help medallion stands left of the close medallion of the modal. */
+.calendar .help {
+    position: absolute;
+    z-index: 5;
+    top: 0.5rem;
+    right: 3.5rem;
 }
 
-.barLink {
-    display: inline-flex;
-    align-items: center;
-    min-height: 2.75rem;
-    flex: none;
-    font-size: 0.75rem;
-    text-decoration: underline;
-    text-underline-offset: 0.15rem;
+.helpGlyph {
+    font-size: 1.1875rem;
+    font-weight: 900;
+    line-height: 1;
+    user-select: none;
 }
 
+@media (max-width: 767.98px) {
+    .calendar .headerIcon {
+        width: 2.75rem;
+        height: 2.75rem;
+    }
+}
+
+@media (min-width: 768px) {
+    .header {
+        min-height: 4.5rem;
+        padding-left: 1rem;
+    }
+
+    .title {
+        font-size: 1.375rem;
+    }
+
+    .calendar .help {
+        top: 0.875rem;
+    }
+}
+
+/* The winter scene: sky, snowy hills, the advent tree and Suncokret. */
 .scene {
     position: relative;
+    display: flow-root;
     isolation: isolate;
-    min-height: 14.75rem;
     overflow: hidden;
-    background: var(--winter-sky);
+    min-height: 11.125rem;
+    margin: 0 0.875rem;
+    border-radius: 1.125rem;
+    background: linear-gradient(
+        to bottom,
+        color-mix(in srgb, #47479c, #7dbdf7 var(--winter-daylight)) 0%,
+        color-mix(in srgb, #5c62b8, #a9d4fa var(--winter-daylight)) 45%,
+        color-mix(in srgb, #7279cf, #d6ebfc var(--winter-daylight)) 100%
+    );
 }
 
 .stars {
@@ -89,879 +116,759 @@
 .sceneArt {
     position: absolute;
     inset: 0;
+    z-index: 1;
     pointer-events: none;
 }
 
-.skyOrb {
+.sceneArt > * {
     position: absolute;
-    z-index: 1;
-    right: 38%;
-    top: 1.875rem;
-    width: 2.75rem;
-    height: 2.75rem;
 }
 
-.skyOrb svg {
-    position: absolute;
+/* A few still snowflakes; the real weather stays in the garden. */
+.snowfall {
     inset: 0;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
+    opacity: 0.9;
+    background:
+        radial-gradient(circle at 8% 18%, #fff 0 2.5px, transparent 3px),
+        radial-gradient(circle at 21% 62%, #fff 0 2px, transparent 2.5px),
+        radial-gradient(circle at 37% 12%, #fff 0 2px, transparent 2.5px),
+        radial-gradient(circle at 52% 34%, #fff 0 3px, transparent 3.5px),
+        radial-gradient(circle at 61% 9%, #fff 0 2px, transparent 2.5px),
+        radial-gradient(circle at 70% 44%, #fff 0 2.5px, transparent 3px),
+        radial-gradient(circle at 92% 14%, #fff 0 3px, transparent 3.5px),
+        radial-gradient(circle at 96% 52%, #fff 0 2px, transparent 2.5px),
+        radial-gradient(circle at 45% 70%, #fff 0 2px, transparent 2.5px),
+        radial-gradient(circle at 83% 30%, #fff 0 2px, transparent 2.5px);
 }
 
-.sun {
-    opacity: var(--winter-sun);
-    filter: drop-shadow(0 0 1.125rem #fff8b388);
-}
-
-.moon {
-    opacity: var(--winter-night);
-    filter: drop-shadow(0 0 0.9375rem #e4edc92a);
-}
-
-.sceneHill {
-    position: absolute;
-    left: 50%;
-    bottom: -5.3125rem;
-    width: 73%;
-    height: 10rem;
+.hill,
+.hillBack {
     border-radius: 50%;
-    border-top: 1px solid
-        color-mix(in srgb, #a0c1c544, #fff var(--winter-daylight));
-    background: color-mix(in srgb, #7094a161, #fcfffa var(--winter-daylight));
-    transform: rotate(-7deg);
 }
 
-.scenePine,
-.sceneGift,
-.sceneLantern {
+.hill {
+    right: -12%;
+    bottom: -5.375rem;
+    left: -12%;
+    height: 8.25rem;
+    background: color-mix(in srgb, #99a5dd, #f7f9ff var(--winter-daylight));
+    box-shadow: inset 0 6px 0
+        color-mix(in srgb, #b3bdec, #ffffff var(--winter-daylight));
+}
+
+.hillBack {
+    right: -30%;
+    bottom: -3.625rem;
+    left: 38%;
+    height: 8rem;
+    background: color-mix(in srgb, #8590cf, #dfe9fd var(--winter-daylight));
+    box-shadow: inset 0 5px 0
+        color-mix(in srgb, #99a5dd, #eef4ff var(--winter-daylight));
+}
+
+/*
+ * The advent tree and everything that belongs to it, sized from the tree so
+ * the glow follows it on phones.
+ */
+.treeGroup {
+    right: 15%;
+    bottom: 1.75rem;
+    height: 9.125rem;
+    aspect-ratio: 232 / 376;
+}
+
+.treeGroup > * {
     position: absolute;
-    z-index: 2;
-    background-position: center;
+}
+
+.tree,
+.treeLights,
+.sceneGift {
+    background-position: center bottom;
     background-repeat: no-repeat;
     background-size: contain;
 }
 
-.scenePine,
-.pineLights {
-    right: 12%;
-    top: 0.3125rem;
-    width: 13.4375rem;
-    height: 14.5625rem;
+.tree,
+.treeLights {
+    inset: 0;
 }
 
-.scenePine {
-    background-image: url("./winter-advent-art/pine.webp");
-    filter: drop-shadow(0 0.625rem 0.5625rem #0c323c33);
+/* The tree dims a little after dark, so its lights stand out on it. */
+.tree {
+    background-image: url("./winter-advent-art/advent-tree.webp");
+    filter: brightness(calc(0.84 + 0.16 * var(--winter-sun)))
+        drop-shadow(0 4px 3px rgb(40 60 120 / 0.22));
+}
+
+.treeShade {
+    right: -4%;
+    bottom: -4.5%;
+    left: -4%;
+    height: 12%;
+    border-radius: 50%;
+    background: rgb(72 92 170 / 0.2);
+}
+
+/*
+ * Night: the lights of the tree come on. A warm halo stands behind it, a
+ * pool of light lies on the snow under it and the bulbs glow and breathe.
+ * `advent-tree-lights.webp` holds only the bulbs of the tree render, each
+ * with a soft halo, and is added on top of the tree.
+ */
+.treeGlow {
+    inset: -24% -78% -10%;
+    border-radius: 50%;
+    opacity: var(--winter-night);
+    background: radial-gradient(
+        closest-side,
+        rgb(255 232 160 / 0.72),
+        rgb(255 204 112 / 0.4) 48%,
+        transparent 100%
+    );
+}
+
+.treeLight {
+    right: -75%;
+    bottom: -13%;
+    left: -75%;
+    height: 30%;
+    border-radius: 50%;
+    opacity: var(--winter-night);
+    background: radial-gradient(
+        closest-side,
+        rgb(255 220 140 / 0.7),
+        transparent 100%
+    );
+}
+
+.treeLights {
+    opacity: var(--winter-night);
+    background-image: url("./winter-advent-art/advent-tree-lights.webp");
+    filter: brightness(1.25);
+    mix-blend-mode: plus-lighter;
+    animation: winterTreeBreathe 3.6s ease-in-out infinite;
+}
+
+@keyframes winterTreeBreathe {
+    0%,
+    100% {
+        filter: brightness(1.05);
+    }
+    50% {
+        filter: brightness(1.6);
+    }
 }
 
 .sceneGift {
-    right: 6%;
-    bottom: -1px;
-    width: 5.125rem;
-    height: 5.125rem;
-    background-image: url("./winter-advent-art/gift.webp");
+    aspect-ratio: 220 / 240;
+    filter: brightness(calc(0.8 + 0.2 * var(--winter-sun)))
+        drop-shadow(0 4px 3px rgb(40 60 120 / 0.22));
 }
 
-.sceneLantern {
-    right: 34%;
-    bottom: 0.25rem;
-    width: 4.0625rem;
-    height: 4.0625rem;
-    background-image: url("./winter-advent-art/lantern.webp");
+.sceneGift[data-scene-gift="1"] {
+    right: calc(15% + 5.25rem);
+    bottom: 1rem;
+    width: 3.375rem;
 }
 
-.lanternGlow {
-    position: absolute;
-    right: 30%;
-    bottom: -0.625rem;
-    z-index: 1;
-    width: 8.4375rem;
-    height: 5.9375rem;
-    opacity: var(--winter-night);
-    background: radial-gradient(ellipse, #ffd57088, transparent 65%);
+.sceneGift[data-scene-gift="2"] {
+    right: calc(15% - 2.75rem);
+    bottom: 1.25rem;
+    width: 3rem;
 }
 
-.pineLights {
-    position: absolute;
-    z-index: 3;
-    opacity: var(--winter-night);
-    background:
-        radial-gradient(
-            circle at 50% 9%,
-            #ffe6a1 0 2px,
-            #ffc66466 3px,
-            transparent 10px
-        ),
-        radial-gradient(
-            circle at 44% 27%,
-            #fff3b8 0 2px,
-            #f8cf5a77 3px,
-            transparent 9px
-        ),
-        radial-gradient(
-            circle at 57% 39%,
-            #ffe794 0 2px,
-            #f6c95a88 3px,
-            transparent 9px
-        ),
-        radial-gradient(
-            circle at 38% 57%,
-            #fff6cf 0 2px,
-            #ffe09477 3px,
-            transparent 10px
-        ),
-        radial-gradient(
-            circle at 65% 65%,
-            #ffe794 0 2px,
-            #f6c95a88 3px,
-            transparent 9px
-        ),
-        radial-gradient(
-            circle at 47% 80%,
-            #fff4b8 0 2px,
-            #f8cf5a77 3px,
-            transparent 9px
-        );
+.sceneGift[data-scene-gift="3"] {
+    right: calc(15% + 8rem);
+    bottom: 0.625rem;
+    width: 2.5rem;
 }
 
-.sceneCopy {
+.mascot {
+    bottom: -1.125rem;
+    left: -0.25rem;
+    width: 10rem;
+    height: 10rem;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 3px rgb(40 60 120 / 0.22));
+    user-select: none;
+}
+
+/* Suncokret's speech bubble: a cream game card whose tail points at him. */
+.bubble {
     position: relative;
-    z-index: 4;
-    color: var(--winter-sky-ink);
-    padding: 1.6875rem 0 1.5rem 1.8125rem;
-    max-width: 62%;
+    z-index: 2;
+    display: grid;
+    gap: 0.1875rem;
+    width: fit-content;
+    max-width: min(17rem, calc(85% - 20rem));
+    margin: 1.75rem 0 2.5rem 8.5rem;
+    padding: 0.5625rem 0.8125rem 0.625rem;
+    border: 3px solid hsl(var(--tertiary));
+    border-bottom-width: 5px;
+    border-radius: 1rem;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    box-shadow: 0 8px 18px rgb(42 27 15 / 0.16);
 }
 
-.sceneTime,
-.sceneHeadline,
-.sceneMessage {
-    position: relative;
-    display: table;
-    width: auto;
-    border-radius: 0.1875rem;
-    background: var(--winter-sky);
-    box-shadow: 0 0 0 0.25rem var(--winter-sky);
+.bubbleTail {
+    position: absolute;
+    bottom: 0.875rem;
+    left: -0.5625rem;
+    width: 0.875rem;
+    height: 0.875rem;
+    border-right: 3px solid hsl(var(--tertiary));
+    border-bottom: 3px solid hsl(var(--tertiary));
+    border-bottom-right-radius: 3px;
+    background-color: hsl(var(--background));
+    transform: rotate(135deg);
 }
 
-.sceneTime {
-    text-transform: uppercase;
+.bubbleName {
+    color: hsl(var(--tertiary-foreground));
     font-size: 0.6875rem;
-    letter-spacing: 0.06em;
-    margin-bottom: 0.875rem;
+    font-weight: 800;
+    line-height: 1.2;
 }
 
-.sceneHeadline {
+.bubbleMessage,
+.bubbleNext {
     margin: 0;
-    font:
-        600 clamp(1.6875rem, 5cqi, 2.25rem) / 1.1 Georgia,
-        serif;
-    letter-spacing: -0.025em;
-    box-shadow: 0 0 0 0.375rem var(--winter-sky);
+    font-weight: 800;
 }
 
-.sceneMessage {
-    max-width: 16rem;
-    margin: 0.875rem 0 0;
+.bubbleMessage {
+    font-size: 0.9375rem;
+    line-height: 1.3;
+}
+
+.bubbleNext {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.3125rem;
+    margin-top: 0.1875rem;
+    font-size: 0.6875rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1rem;
+}
+
+.bubbleNext > svg {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+}
+
+/* Progress towards the final gift: opened doors out of all of them. */
+.progress {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.875rem 1.125rem 0;
+}
+
+.progressCount {
+    flex: none;
+    padding: 0.3125rem 0.625rem;
+    border: 2px solid hsl(var(--tertiary));
+    border-radius: 9999px;
+    background-color: hsl(var(--background));
     font-size: 0.8125rem;
-    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+    line-height: 1;
+    white-space: nowrap;
 }
 
-.body {
-    padding: 1.375rem 1.8125rem 1.75rem;
+.progressBar {
+    position: relative;
+    flex: 1 1 0%;
+    height: 1rem;
+    overflow: hidden;
+    border: 2px solid hsl(var(--tertiary));
+    border-radius: 9999px;
+    background-color: color-mix(
+        in srgb,
+        hsl(var(--tertiary)) 32%,
+        hsl(var(--background))
+    );
 }
 
+.progressFill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: 9999px;
+    background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--tone-face) 70%, var(--tone-shine)) 0%,
+        var(--tone-face) 55%
+    );
+    box-shadow:
+        inset 0 2px 0 var(--tone-gloss),
+        2px 0 0 var(--tone-rim);
+    transition: width 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* The final gift can no longer be earned once a door was missed. */
+.calendar .progressGift[data-advent-final-reward="not_eligible"] {
+    filter: grayscale(0.9);
+    opacity: 0.7;
+}
+
+/* The board of doors. */
 .board {
+    --day-height: 7rem;
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    column-gap: 1.0625rem;
-    row-gap: 1.5625rem;
     align-items: end;
+    gap: 1.375rem 0.75rem;
     min-inline-size: 0;
     margin: 0;
+    padding: 1.625rem 1.125rem 0.625rem;
     border: 0;
-    padding: 0.9375rem 0 0;
 }
 
+/* A door that still waits: a raised cream tile holding a wrapped gift. */
 .day {
-    --door-day: #aa5e57;
-    --door-night: #743f53;
-    --trim-day: #c8877a;
-    --trim-night: #a07381;
-    --door-fill: color-mix(
-        in srgb,
-        var(--door-night),
-        var(--door-day) var(--winter-daylight)
-    );
-    --door-border: color-mix(
-        in srgb,
-        var(--trim-night),
-        var(--trim-day) var(--winter-daylight)
-    );
-    --door-shadow: color-mix(in srgb, #102734, #789289 var(--winter-daylight));
-    --snow: color-mix(in srgb, #e0edf3, #fffdfa var(--winter-daylight));
-    --snow-shadow: color-mix(
-        in srgb,
-        #7196a98c,
-        #a0bfcb80 var(--winter-daylight)
-    );
-    --label-background: color-mix(
-        in srgb,
-        #183b49,
-        #fff2d3 var(--winter-daylight)
-    );
-    --label-ink: var(--winter-window-ink);
-    --label-top: 1.375rem;
-    --label-height: 2.8125rem;
+    --day-face: color-mix(in srgb, var(--tone) 24%, var(--tone-tint));
     position: relative;
     z-index: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
     width: 100%;
     min-width: 2.75rem;
-    height: 6.75rem;
-    isolation: isolate;
-    border-radius: 1rem 1rem 0.4375rem 0.4375rem;
-    border: 1px solid var(--door-border);
-    background: var(--door-fill);
-    box-shadow:
-        0 5px 0 var(--door-shadow),
-        inset 3px 0 0 #fff1,
-        inset -3px 0 0 #0001;
-    transition: transform 150ms ease;
+    height: var(--day-height);
+    padding: 0 0 0.4375rem;
+    border: 2px solid var(--tone);
+    border-bottom: 5px solid var(--tone-rim);
+    border-radius: 1.25rem;
+    background: radial-gradient(
+        circle at 50% 26%,
+        var(--tone-shine) 0,
+        var(--day-face) 76%
+    );
+    color: var(--tone-ink);
+    font: inherit;
     cursor: pointer;
+    transition:
+        transform 160ms ease-out,
+        height 120ms ease-out,
+        border-bottom-width 120ms ease-out;
+    animation: winterDayPop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
     -webkit-tap-highlight-color: transparent;
+}
+
+/* Doors pop in a row at a time. */
+.day:nth-of-type(n + 7) {
+    animation-delay: 45ms;
+}
+
+.day:nth-of-type(n + 13) {
+    animation-delay: 90ms;
+}
+
+.day:nth-of-type(n + 19) {
+    animation-delay: 135ms;
+}
+
+@keyframes winterDayPop {
+    from {
+        rotate: -6deg;
+        scale: 0.3;
+    }
 }
 
 .day:where(:not(:disabled)):hover {
     z-index: 2;
-    transform: translateY(-2px);
+    transform: translateY(-2px) scale(1.05);
+}
+
+/* Pressing sinks the door into its rim. */
+.day:where(:not(:disabled)):active {
+    height: calc(var(--day-height) - 2px);
+    border-bottom-width: 3px;
+    transform: none;
 }
 
 .day:disabled {
     cursor: default;
 }
 
-.day:focus-visible,
-.barLink:focus-visible {
-    position: relative;
+.day:focus-visible {
     z-index: 8;
-    outline: 3px solid var(--winter-focus);
+    outline: 3px solid hsl(var(--primary));
     outline-offset: 3px;
 }
 
-.doorDetail {
+/* The wrapped gift: one of the game's gift boxes, with a small hue shift. */
+.gift {
+    --gift-hue: 0deg;
     position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    background: repeating-linear-gradient(
-        90deg,
-        transparent 0 25%,
-        #461b251c 25% 26%
-    );
-}
-
-.doorWindow {
-    position: absolute;
-    z-index: 1;
-    top: var(--label-top);
-    left: 23%;
-    right: 23%;
-    height: var(--label-height);
-    border: 2px solid
-        color-mix(in srgb, #66838b, #e3c989 var(--winter-daylight));
-    border-radius: 0.5625rem 0.5625rem 0.1875rem 0.1875rem;
-    background: var(--label-background);
-    box-shadow: 0 2px 0 #122f3833;
+    top: 0.8125rem;
+    left: 50%;
+    width: 3.75rem;
+    aspect-ratio: 220 / 240;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: contain;
+    filter: hue-rotate(var(--gift-hue))
+        drop-shadow(0 3px 2px rgb(42 27 15 / 0.22));
+    translate: -50% 0;
     pointer-events: none;
 }
 
+.gift[data-advent-gift-tint="-1"] {
+    --gift-hue: -25deg;
+}
+
+.gift[data-advent-gift-tint="1"] {
+    --gift-hue: 25deg;
+}
+
+[data-advent-gift="red-white"] {
+    background-image: url("./winter-advent-art/gift-red-white.webp");
+}
+
+[data-advent-gift="green-gold"] {
+    background-image: url("./winter-advent-art/gift-green-gold.webp");
+}
+
+[data-advent-gift="blue-white"] {
+    background-image: url("./winter-advent-art/gift-blue-white.webp");
+}
+
+[data-advent-gift="purple-silver"] {
+    background-image: url("./winter-advent-art/gift-purple-silver.webp");
+}
+
+[data-advent-gift="white-green"] {
+    background-image: url("./winter-advent-art/gift-white-green.webp");
+}
+
+[data-advent-gift="gold-red"] {
+    background-image: url("./winter-advent-art/gift-gold-red.webp");
+}
+
+/* The low lip of snow on a door that cannot be opened yet. */
 .snowCap {
     position: absolute;
-    z-index: 5;
-    width: calc(100% + 7px);
-    height: 1.375rem;
-    left: -4px;
-    top: -0.6875rem;
-    fill: var(--snow);
-    stroke: color-mix(in srgb, #bbd4df, #f7fffe var(--winter-daylight));
-    stroke-width: 0.7;
-    stroke-linejoin: round;
-    filter: drop-shadow(0 3px 0 var(--snow-shadow));
-    pointer-events: none;
+    z-index: 3;
+    top: -0.625rem;
+    left: -5px;
+    width: calc(100% + 10px);
+    height: 1.5rem;
     overflow: visible;
-}
-
-.day[data-variant="2"] {
-    --door-day: #507c66;
-    --door-night: #2e5a52;
-    --trim-day: #83a383;
-    --trim-night: #6b8c7c;
-    border-radius: 0.75rem 0.75rem 0.375rem 0.375rem;
-}
-
-.day[data-variant="2"] .doorDetail {
-    background:
-        linear-gradient(
-            90deg,
-            transparent 12%,
-            #d9b56999 12% 18%,
-            transparent 18%
-        ),
-        linear-gradient(0deg, transparent 8%, #d9b56977 8% 14%, transparent 14%);
-}
-
-.day[data-variant="2"] .doorWindow {
-    border-radius: 0.1875rem;
-}
-
-.day[data-variant="3"] {
-    --door-day: #729caa;
-    --door-night: #365a72;
-    --trim-day: #a7c4cf;
-    --trim-night: #7194a4;
-}
-
-.day[data-variant="4"] {
-    --door-day: #bb9257;
-    --door-night: #806141;
-    --trim-day: #dcc38e;
-    --trim-night: #b79c70;
-    border-radius: 1rem 1.375rem 0.375rem 0.375rem;
-}
-
-.day[data-variant="4"] .doorDetail {
-    background: repeating-linear-gradient(
-        135deg,
-        transparent 0 10px,
-        #f8eac929 10px 13px
-    );
-}
-
-.day[data-variant="4"] .doorWindow {
-    border-radius: 0.25rem;
-}
-
-.day[data-variant="5"] {
-    --door-day: #98798d;
-    --door-night: #664e71;
-    --trim-day: #b59daa;
-    --trim-night: #9786a8;
-    border-radius: 1.1875rem 1.1875rem 0.375rem 0.375rem;
-}
-
-.day[data-variant="5"] .doorDetail {
-    background: linear-gradient(
-        90deg,
-        transparent 15%,
-        #e6c0aa88 15% 20%,
-        transparent 20% 81%,
-        #e6c0aa66 81% 85%,
-        transparent 85%
-    );
-}
-
-.day[data-variant="5"] .doorWindow {
-    border-radius: 1.0625rem 0.1875rem 0.1875rem 0.1875rem;
-}
-
-.day[data-variant="6"] {
-    --door-day: #678e85;
-    --door-night: #325c63;
-    --trim-day: #a8bfb1;
-    --trim-night: #769791;
-}
-
-.day[data-curved] {
-    border-color: transparent;
-    box-shadow: none;
-    background: transparent;
-}
-
-.day[data-curved] .doorWindow {
-    border-radius: 50% 50% 0.25rem 0.25rem;
-}
-
-.curvedDoor {
-    position: absolute;
-    left: -3.333333%;
-    top: -7.272727%;
-    width: 106.666667%;
-    height: 110.909091%;
-    overflow: visible;
+    fill: #ffffff;
+    filter: drop-shadow(0 3px 0 #b4c7f1);
     pointer-events: none;
 }
 
-.curvedShadow {
-    fill: var(--door-shadow);
-}
-.curvedSurface {
-    fill: var(--door-fill);
-    stroke: var(--door-border);
-    stroke-width: 1;
-}
-.curvedOutline {
-    display: none;
-    fill: none;
-    stroke: #f9e9b6;
-    stroke-width: 5;
-}
-.roofSnowShadow,
-.roofSnowRidge {
-    fill: none;
-    stroke-width: 8;
-    stroke-linecap: round;
-}
-.roofSnowShadow {
-    stroke: var(--snow-shadow);
-}
-.roofSnowRidge {
-    stroke: var(--snow);
-}
-.snowMounds {
-    fill: var(--snow);
-    filter: drop-shadow(0 1.8px 0 var(--snow-shadow));
+:global(.dark) .snowCap {
+    fill: #d6e2f2;
+    filter: drop-shadow(0 3px 0 #7f8fc9);
 }
 
-.day[data-advent-day-state="missed"] {
-    --door-fill: color-mix(in srgb, #38515a, #bbc9c3 var(--winter-daylight));
-    --door-border: color-mix(in srgb, #79929b, #8da79d var(--winter-daylight));
-    --label-background: color-mix(
-        in srgb,
-        #344e59,
-        #e3ebe5 var(--winter-daylight)
-    );
-    --label-ink: var(--winter-missed-ink);
-    border-style: dashed;
+/* The day on a tag at the foot of the door. */
+.dayNumber {
+    position: relative;
+    z-index: 2;
+    min-width: 2.625rem;
+    padding: 0 0.5625rem;
+    border: 2px solid var(--tone);
+    border-radius: 9999px;
+    background-color: var(--tone-surface);
+    color: var(--tone-surface-ink);
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+    line-height: 1.375rem;
+    text-align: center;
+    pointer-events: none;
 }
 
-.day[data-advent-day-state="missed"] .curvedSurface {
-    stroke-dasharray: 4 3;
+/* The day that can be opened: the sunflower tone, a soft ring, a bigger gift. */
+.day[data-advent-day-state="available"] {
+    --day-face: var(--tone-surface);
+    z-index: 1;
 }
 
-.day[data-advent-day-state="missed"] .doorWindow {
-    border: 1px dashed
-        color-mix(in srgb, #7c959d, #a3b6ad var(--winter-daylight));
-    box-shadow: none;
-}
-
-.day[data-advent-day-state="missed"] .doorDetail {
-    background: repeating-linear-gradient(
-        135deg,
-        transparent 0 6px,
-        #597b7744 6px 8px
-    );
-}
-
-.day[data-advent-day-state="opened"] {
-    --label-background: color-mix(
-        in srgb,
-        #edcb7e,
-        #fff2d1 var(--winter-daylight)
-    );
-    --label-ink: #173d32;
+:global(.dark) .day[data-advent-day-state="available"] {
+    background: var(--tone-surface);
 }
 
 .day[data-available-today] {
-    --door-fill: color-mix(in srgb, #ca9e4e, #e6c477 var(--winter-daylight));
-    --door-border: #f6df9b;
-    --label-background: #fff0b2;
-    --label-ink: #173d32;
-    z-index: 1;
-}
-
-.day[data-available-today]:not([data-curved]) {
     box-shadow:
-        0 0 0 3px #f9e9b6,
-        0 5px 0 #927140;
-}
-.day[data-available-today] .doorWindow {
-    border-color: #f3d786;
-}
-.day[data-available-today] .curvedOutline {
-    display: block;
+        0 0 0 4px color-mix(in srgb, var(--tone) 30%, transparent),
+        0 8px 16px color-mix(in srgb, var(--tone-rim) 22%, transparent);
 }
 
-.day[data-advent-day="24"] {
-    --door-day: #b56358;
-    --door-night: #844356;
-    --label-ink: #4c300c;
-    border-radius: 0.75rem 0.75rem 0.4375rem 0.4375rem;
+.day[data-advent-day-state="available"] .dayNumber {
+    border-color: var(--tone-rim);
+    background-color: var(--tone-face);
+    color: var(--tone-ink);
 }
 
-.day[data-advent-day="24"] .doorDetail {
-    background: linear-gradient(
-        90deg,
-        transparent 42%,
-        #e8bd7b99 42% 58%,
-        transparent 58%
-    );
+.day[data-available-today] .gift {
+    top: 0.5625rem;
+    width: 4.25rem;
+    animation: winterGiftRock 2.4s ease-in-out infinite;
 }
 
-.day[data-advent-day="24"] .doorDetail::after {
-    position: absolute;
-    top: 4px;
-    left: -2px;
-    right: -2px;
-    height: 0.625rem;
-    border: 1px solid #e0b29b;
-    border-radius: 0.1875rem;
-    background: color-mix(in srgb, #98586a, #c67c6d var(--winter-daylight));
-    box-shadow: 0 3px 0 #3b2e3333;
-    content: "";
+@keyframes winterGiftRock {
+    0%,
+    100% {
+        rotate: -5deg;
+    }
+    50% {
+        rotate: 5deg;
+    }
 }
 
-.day[data-advent-day="24"] .doorWindow {
-    left: 19%;
-    right: 19%;
-    top: calc(var(--label-top) - 0.1875rem);
-    height: calc(var(--label-height) + 0.375rem);
-    border: 0;
-    border-radius: 0;
-    background: #f2c344;
-    mask:
-        url("./winter-advent-art/ticket-mask.svg") center / 100% 100% no-repeat;
-    box-shadow: none;
-}
-
-.day[data-advent-day="24"] .doorWindow::after {
-    position: absolute;
-    inset: 0.4375rem;
-    border: 1px solid #976118;
-    border-radius: 2px;
-    content: "";
-}
-
-.giftBow {
-    position: absolute;
-    z-index: 6;
-    top: -1.4375rem;
-    left: 50%;
-    width: 2.25rem;
-    height: 1.375rem;
-    transform: translateX(-50%);
-    pointer-events: none;
-}
-
-.giftBow::before,
-.giftBow::after {
-    position: absolute;
-    top: 5px;
-    left: 0;
-    width: 1.3125rem;
-    height: 0.75rem;
-    border: 3px solid #dfb56c;
-    border-radius: 70% 70% 30% 70%;
-    background: #debc6344;
-    content: "";
-    transform: rotate(23deg);
-}
-
-.giftBow::after {
-    left: 0.9375rem;
-    border-radius: 70% 70% 70% 30%;
-    transform: rotate(-23deg);
-}
-
-.stateIcon {
-    position: absolute;
-    z-index: 4;
-    top: calc(var(--label-top) - 0.3125rem);
-    left: 50%;
-    display: grid;
-    width: 1rem;
-    height: 1rem;
-    place-items: center;
-    transform: translateX(-50%);
-    border-radius: 50%;
-    background: #f6f2df;
-    color: #31563f;
-    font-size: 0.6875rem;
-    font-weight: 800;
-}
-
-.day[data-advent-day-state="opened"] .stateIcon,
-.day[data-available-today] .stateIcon {
-    background: #274c3a;
-    color: #fff9df;
-}
-
-.day[data-advent-day-state="opened"] .stateIcon {
-    top: 0.75rem;
-}
-
-.dayNumber,
-.tornNumber {
-    position: absolute;
-    z-index: 3;
-    left: 50%;
-    transform: translateX(-50%);
-    color: var(--label-ink);
-    font:
-        400 1.875rem / 1 "Gredice Patrick Hand",
-        Georgia,
-        serif;
-    pointer-events: none;
-}
-
-.dayNumber {
-    top: calc(var(--label-top) + 0.45rem);
-}
-.tornNumber {
-    top: 1.4375rem;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.375rem;
-    width: 54%;
-    height: 2.8125rem;
-}
-
-.tornNumber > span {
-    display: grid;
-    place-items: center;
-    background: var(--label-background);
-    filter: drop-shadow(0 2px 0 #293e3a44);
-}
-
-.tornNumber > span:first-child {
-    transform: translate(-1px, -1px) rotate(-6deg);
-    clip-path: polygon(
-        0 0,
-        100% 0,
-        85% 10%,
-        100% 20%,
-        81% 32%,
-        100% 43%,
-        85% 53%,
-        100% 65%,
-        82% 77%,
-        100% 89%,
-        85% 100%,
-        0 100%
-    );
-    border-radius: 3px 0 0 3px;
-}
-
-.tornNumber > span:last-child {
-    transform: translate(1px, 2px) rotate(6deg);
-    clip-path: polygon(
-        15% 0,
-        100% 0,
-        100% 100%,
-        0 100%,
-        18% 89%,
-        0 77%,
-        16% 65%,
-        0 53%,
-        18% 43%,
-        0 32%,
-        17% 20%,
-        0 10%
-    );
-    border-radius: 0 3px 3px 0;
-}
-
+/* "Danas" on today's door, "Ponovi" in red when opening it failed. */
 .dayAction {
     position: absolute;
-    z-index: 5;
+    z-index: 4;
+    top: -0.75rem;
     left: 50%;
-    bottom: 0.5625rem;
-    inline-size: max-content;
-    white-space: nowrap;
-    transform: translateX(-50%);
-    border-radius: 3px;
-    padding: 0.125rem 0.375rem;
-    background: #314b34;
-    color: #fff6d4;
+    padding: 0.25rem 0.625rem;
+    border: 2px solid var(--tone-rim);
+    border-radius: 9999px;
+    background-color: var(--tone-face);
+    color: var(--tone-ink);
     font-size: 0.6875rem;
-    font-weight: 850;
+    font-weight: 800;
+    letter-spacing: 0.04em;
     line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+    translate: -50% 0;
+    pointer-events: none;
 }
 
+/* The last door holds the gold gift, which stands above the tile. */
+.day[data-advent-day="24"] .gift {
+    top: -1rem;
+    width: 5.125rem;
+}
+
+/* An opened door is pressed in: a socket with the check artwork. */
+.day[data-advent-day-state="opened"],
+.day[data-advent-day-state="missed"] {
+    height: calc(var(--day-height) - 3px);
+}
+
+.day[data-advent-day-state="opened"] {
+    border-color: color-mix(in srgb, var(--tone) 45%, transparent);
+    border-bottom-width: 2px;
+    background: radial-gradient(
+        circle at 50% 30%,
+        var(--tone-shine) 0,
+        color-mix(in srgb, var(--tone) 22%, var(--tone-tint)) 72%
+    );
+    box-shadow: inset 0 3px 0 color-mix(in srgb, var(--tone) 40%, transparent);
+}
+
+.calendar .openedMark {
+    position: absolute;
+    top: 0.9375rem;
+    left: 50%;
+    width: 2.75rem;
+    height: 2.75rem;
+    object-fit: contain;
+    filter: drop-shadow(0 2px 2px rgb(42 27 15 / 0.25));
+    translate: -50% 0;
+    pointer-events: none;
+    user-select: none;
+}
+
+/* A missed door is a flat dashed outline with nothing in it. */
+.day[data-advent-day-state="missed"] {
+    align-items: center;
+    padding-bottom: 0;
+    border: 2px dashed var(--tone);
+    background: transparent;
+}
+
+.day[data-advent-day-state="missed"] .dayNumber {
+    border-color: transparent;
+    background-color: transparent;
+    color: hsl(var(--tertiary-foreground));
+}
+
+.day[data-advent-day-state="opened"]:where(:not(:disabled)):active,
+.day[data-advent-day-state="missed"]:where(:not(:disabled)):active {
+    height: calc(var(--day-height) - 3px);
+    border-bottom-width: 2px;
+    transform: translateY(1px);
+}
+
+/* What the calendar says back: the day a door opens, and what went wrong. */
 .feedback {
     display: grid;
     gap: 0.5rem;
-    margin-top: 1rem;
+    padding: 0.5rem 1.125rem 1rem;
 }
-.feedback:empty {
-    display: none;
-}
-.feedback > p:where(:empty) {
+
+.status:empty {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
 }
-.feedback > p:where(:not(:empty)) {
-    margin: 0;
-    border: 1px solid currentColor;
-    border-radius: 0.5rem;
-    padding: 0.5rem 0.75rem;
+
+.footerRule {
+    height: 2px;
+    margin: 0 1.125rem;
 }
 
-.details {
-    margin-top: 1.5rem;
-    scroll-margin-block: 0.5rem;
-}
-.details:focus-visible {
-    outline: 3px solid var(--winter-focus);
-    outline-offset: 3px;
-}
-
-.details h3 {
-    margin: 0 0 0.5rem;
-    font-size: 1rem;
-    font-weight: 800;
-}
-.details p {
-    margin: 0.5rem 0;
-}
-.detailsActions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-block: 0.875rem;
+.footer {
+    padding: 0.75rem 1.125rem 1rem;
 }
 
 @container (max-width: 650px) {
-    .bar {
-        padding: 0.625rem 4rem 0.625rem 1rem;
-    }
     .scene {
-        min-height: 14.5rem;
+        min-height: 10.5rem;
+        margin-inline: 0.625rem;
     }
-    .sceneCopy {
-        padding: 1.4375rem 0 1.3125rem 1.1875rem;
+
+    .treeGroup {
+        right: 0.5rem;
+        bottom: 1.25rem;
+        height: 6.25rem;
     }
-    .sceneMessage {
-        max-width: 10.9375rem;
+
+    .sceneGift[data-scene-gift="1"],
+    .sceneGift[data-scene-gift="3"] {
+        display: none;
     }
-    .sceneHill {
-        width: 87%;
-        left: 67%;
-        bottom: -6.25rem;
+
+    .sceneGift[data-scene-gift="2"] {
+        right: 3.25rem;
+        bottom: 0.625rem;
+        width: 2.125rem;
     }
-    .skyOrb {
-        right: 27%;
-        top: 1.4375rem;
-        width: 1.875rem;
-        height: 1.875rem;
+
+    .mascot {
+        bottom: -0.75rem;
+        left: -0.75rem;
+        width: 7.5rem;
+        height: 7.5rem;
     }
-    .scenePine,
-    .pineLights {
-        right: -1.375rem;
-        top: 2.0625rem;
-        width: 10.625rem;
-        height: 12.625rem;
+
+    .bubble {
+        max-width: calc(100% - 10.25rem);
+        margin: 0.75rem 0 2rem 5.625rem;
+        padding: 0.4375rem 0.625rem 0.5rem;
     }
-    .sceneGift {
-        right: -2px;
-        bottom: -3px;
-        width: 3.8125rem;
-        height: 3.8125rem;
+
+    .bubbleMessage {
+        font-size: 0.8125rem;
     }
-    .sceneLantern {
-        right: 4.5625rem;
-        bottom: 3px;
-        width: 2.75rem;
-        height: 2.75rem;
+
+    .progress {
+        padding-inline: 0.75rem;
     }
-    .lanternGlow {
-        right: 2.625rem;
-        bottom: -8px;
-        width: 6.75rem;
-        height: 5.3125rem;
-    }
-    .body {
-        padding-inline: clamp(0.625rem, 4.4cqi, 1.0625rem);
-    }
+
     .board {
+        --day-height: 5.75rem;
         grid-template-columns: repeat(4, minmax(2.75rem, 1fr));
-        column-gap: clamp(0.375rem, 3cqi, 0.6875rem);
-        row-gap: 1.5rem;
+        gap: 1.25rem clamp(0.375rem, 2.5cqi, 0.5rem);
+        padding: 1.5rem 0.75rem 0.5rem;
     }
+
     .day {
-        --label-top: 1.3125rem;
-        --label-height: 2.25rem;
-        height: 5.5rem;
+        padding-bottom: 0.375rem;
+        border-radius: 1.125rem;
     }
-    .doorWindow {
-        left: 19%;
-        right: 19%;
-        border-width: 1px;
+
+    .day:nth-of-type(n) {
+        animation-delay: 0ms;
     }
-    .day[data-advent-day="24"] .doorWindow {
-        left: 13%;
-        right: 13%;
+
+    .day:nth-of-type(n + 5) {
+        animation-delay: 45ms;
     }
-    .day[data-advent-day="24"] .doorWindow::after {
-        inset: 0.375rem;
+
+    .day:nth-of-type(n + 9) {
+        animation-delay: 90ms;
     }
-    .stateIcon {
-        width: 0.75rem;
-        height: 0.75rem;
-        font-size: 0.5625rem;
+
+    .day:nth-of-type(n + 13) {
+        animation-delay: 135ms;
     }
-    .day[data-advent-day-state="opened"] .stateIcon {
-        top: 0.8125rem;
+
+    .day:nth-of-type(n + 17) {
+        animation-delay: 180ms;
     }
-    .dayNumber,
-    .tornNumber {
-        font-size: 1.625rem;
+
+    .day:nth-of-type(n + 21) {
+        animation-delay: 225ms;
     }
+
+    .gift {
+        top: 0.625rem;
+        width: 3rem;
+    }
+
+    .day[data-available-today] .gift {
+        top: 0.4375rem;
+        width: 3.375rem;
+    }
+
+    .day[data-advent-day="24"] .gift {
+        top: -0.875rem;
+        width: 4.125rem;
+    }
+
     .dayNumber {
-        top: calc(var(--label-top) + 0.25rem);
+        min-width: 2.25rem;
+        padding-inline: 0.4375rem;
+        font-size: 0.875rem;
+        line-height: 1.25rem;
     }
-    .tornNumber {
-        top: 1.4375rem;
-        width: 67%;
+
+    .calendar .openedMark {
+        top: 0.6875rem;
+        width: 2.25rem;
         height: 2.25rem;
-        gap: 0.3125rem;
     }
-    .giftBow {
-        transform: translateX(-50%) scale(0.82);
-    }
-}
 
-@container (max-width: 400px) {
-    .tornNumber {
-        width: 82%;
-        gap: 0.25rem;
-        font-size: 1.5rem;
+    .feedback {
+        padding-inline: 0.75rem;
     }
-}
 
-@container (max-width: 340px) {
-    .scenePine,
-    .pineLights {
-        right: -1.6875rem;
-        top: 3.5rem;
-        width: 8.875rem;
-        height: 11.0625rem;
+    .footerRule {
+        margin-inline: 0.75rem;
     }
-    .sceneMessage {
-        max-width: 8.75rem;
+
+    .footer {
+        padding-inline: 0.75rem;
     }
 }
 
 @container (max-width: 244px) {
-    .bar {
-        align-items: flex-start;
-        flex-direction: column;
-    }
     .board {
         grid-template-columns: repeat(3, minmax(2.75rem, 1fr));
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .twinkle {
+    .twinkle,
+    .treeLights,
+    .day,
+    .day[data-available-today] .gift {
         animation: none;
     }
-    .day {
+
+    .day,
+    .progressFill {
         transition: none;
     }
-    .day:where(:not(:disabled)):hover {
+
+    .day:where(:not(:disabled)):hover,
+    .day:where(:not(:disabled)):active {
         transform: none;
     }
 }

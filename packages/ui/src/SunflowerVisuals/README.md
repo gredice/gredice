@@ -38,4 +38,6 @@ Game earn/spend history reuses basket, calendar, gift, receipt, community, tasks
 
 Game HUDs, assistant portraits, reward screens, package totals, checkout, build-mode prices, public pages and admin balances use the approved mascot. Decorative sunflower emojis in authored prose, metadata, email/plain-text notification content remain text. Sad/gift illustrations now use the same 3D style in all app and Storybook consumers. The physical garden sunflower model remains a separate entity. Backend notification artwork uses a stable public copy at `apps/www/public/assets/sunflower-3d.webp`, identical to the shared source.
 
+`sunflowerSantaMascotArtwork` is the mascot in a Santa hat, for the advent calendar scene and its welcome and reward screens; it replaces the flat cap that used to be laid over the happy mascot. It was generated on 2026-12-01 the same way and is recorded in the same file.
+
 The sad and gift expressions were created in the Game Icons task using the approved happy mascot as the identity and style reference. Exact prompts, source paths and processing are recorded in [assets/expressions-prompts.json](assets/expressions-prompts.json). The legacy 2D SVG reference files are no longer shipped.
