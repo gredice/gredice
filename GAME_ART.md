@@ -87,6 +87,12 @@ One tile is one unit. The default camera zoom is 100 pixels per unit.
   stair's upper step ends its edge flush with the riser. A soil, sand or
   grass ramp or corner takes the weather of the flat block it continues: in
   rain it is as wet as the ground and the lip beside it.
+- The magic snow block (`Block_Snow_Falling`) is a snow block on a body of
+  ice. Its top and lip are the snow of the snow blocks beside it, so a snow
+  field stays one surface; only its exposed sides differ, in the flat ice
+  blue role where the others show soil. Snow falls over the whole patch of
+  snow it lies in (`entities/magicSnowfallAreas.ts`). It has no glow and no
+  texture.
 - A dragged block looks like a placed one (user feedback 2026-11-26). A
   terrain block picked up or dragged in from the HUD wears the same lip and
   soil or stone body, rimmed on every side as its own small island, and the
@@ -311,7 +317,7 @@ albedo to author, and `AUTUMN_REMAP` and `SEASONAL_REMAP` in
 | Halloween | Ghost lilac (neutral) | `#e2d4f2` | 0.75 | Ghost sheet, cobweb |
 | Any | Ink violet | `#5c4590` | 0.5 (animal eyes 0.35) | Small facial features only: eyes, smiles, snowman coal. Never black. Animal eyes, nostrils and smiles share the glossy eye material ([Animals](#animals)). |
 | Winter | Snow (neutral) | `#d6e2f2` | 0.8 | Snow cover, snow blocks, snowman |
-| Winter | Ice blue | `#6ac6f0` | 0.15 | Ice, icicles |
+| Winter | Ice blue | `#6ac6f0` | 0.15 | Ice, icicles, the body of the magic snow block |
 | Winter | Evergreen | `#42b848` | 0.55 | Pine and fir needles, wreath greenery |
 | Winter | Holiday red, gold | `#dc2f4c`, `#f2c040` | 0.35 | Gift boxes, ribbons, ornaments, stars |
 | Winter | Warm lamp | `#f2cc66`, emissive `#ffd36b` | 0.5 | Fairy lights, winter lamps |

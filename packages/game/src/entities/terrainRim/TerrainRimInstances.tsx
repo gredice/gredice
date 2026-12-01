@@ -11,6 +11,7 @@ import {
 } from 'three';
 import { useBlockData } from '../../hooks/useBlockData';
 import { useSceneBlockData } from '../../scene/SceneBlockDataContext';
+import { seasonalRoles } from '../../scene/seasonalRoles';
 import {
     type SnowMaterialOptions,
     useSnowOverlayVisible,
@@ -49,7 +50,7 @@ import {
     type TerrainRimBody,
     type TerrainRimPlacement,
     type TerrainRimSurface,
-    terrainRimBodyForSurface,
+    terrainRimBodyOf,
     terrainRimSurfaceOf,
 } from './terrainRimPlacements';
 import {
@@ -603,7 +604,25 @@ function PolishedStoneTerrainRimBody(props: TerrainRimBodyProps) {
     );
 }
 
+/**
+ * The magic snow block is ice under its snow: the winter ice role as a flat
+ * colour, glossy where the soil beside it is matte.
+ */
+function IceTerrainRimBody(props: TerrainRimBodyProps) {
+    const material = useSharedTerrainRimResource(terrainRimMaterials, {
+        key: 'body:ice',
+        create: () =>
+            new MeshStandardMaterial({
+                color: seasonalRoles.iceBlue.albedo,
+                roughness: seasonalRoles.iceBlue.roughness,
+                metalness: 0,
+            }),
+    });
+    return <TerrainRimBodyPieces {...props} body="ice" material={material} />;
+}
+
 const bodyComponentByKind = {
+    ice: IceTerrainRimBody,
     polishedStone: PolishedStoneTerrainRimBody,
     soil: SoilTerrainRimBody,
     stone: StoneTerrainRimBody,
@@ -662,10 +681,11 @@ function TerrainRimLayer({
 }) {
     const bodyGroups = useMemo(
         () =>
-            groupPieceSets(placements, liftedPlacements, (placement) => {
-                const surface = rimSurface(placement);
-                return surface ? terrainRimBodyForSurface(surface) : null;
-            }),
+            groupPieceSets(placements, liftedPlacements, (placement) =>
+                isTerrainRimBlockName(placement.block.name)
+                    ? terrainRimBodyOf(placement.block.name)
+                    : null,
+            ),
         [liftedPlacements, placements],
     );
     const lipGroups = useMemo(
@@ -727,7 +747,7 @@ export function useTerrainDragPreview(stacks: Stack[] | undefined) {
  * Rounded lip and body on every exposed terrain side. Terrain blocks
  * themselves stay flush cubes, so the floor reads as one surface and only its
  * outer edge is shaped. Soil-like ground shows a soil body under its lip;
- * stone shows stone.
+ * stone shows stone and the magic snow block ice.
  *
  * While a drag holds terrain blocks up, the garden is rimmed without them and
  * each lifted block carries a rim of its own, so it looks in the air as it

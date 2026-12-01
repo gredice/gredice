@@ -382,8 +382,8 @@ function receiverSnow(
 /**
  * Mirrors the `snow` and `snowLift` each flat surface renderer passes in
  * `EntityInstances`, `AdditionalEntityInstances` (`Block_Ground` sets its own
- * 0.22), `BlockSnowFalling`, `StoneWalkway`, `WoodenWalkway` and
- * `MulchPatch`. A zero lift there becomes 0.003.
+ * 0.22), `StoneWalkway`, `WoodenWalkway` and `MulchPatch`. A zero lift there
+ * becomes 0.003.
  */
 const contactShadowReceiverSnowByName: Readonly<
     Record<string, ContactShadowReceiverSnow>

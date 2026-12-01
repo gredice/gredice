@@ -41,6 +41,8 @@ import {
 } from './helpers/groundPatchMaterial';
 import { StaticContactShadows } from './helpers/StaticContactShadows';
 import { bridgeWeatherCreases } from './helpers/weatherCreaseBridges';
+import { MagicSnowfall } from './MagicSnowfall';
+import { magicSnowBlockName } from './magicSnowfallAreas';
 import { MulchPatchInstances } from './raisedBed/MulchPatch';
 import { RaisedBedGeneratedPlantFieldBatches } from './raisedBed/RaisedBedGeneratedPlantFieldBatches';
 import { RAISED_BED_SUPPORT_SCALE } from './raisedBed/raisedBedDimensions';
@@ -64,6 +66,7 @@ export const instancedBlockNames = [
     'Block_Snow_Angle',
     'Block_Snow_Corner',
     'Block_Snow_Reverse_Corner',
+    'Block_Snow_Falling',
     'Bush',
     'Pine',
     'Tree',
@@ -84,6 +87,9 @@ export const instancedBlockNames = [
     'DesertStoneLarge',
     ...additionalInstancedBlockNames,
 ];
+
+/** The flat snow blocks, drawn alike. */
+const flatSnowBlockNames = ['Block_Snow', magicSnowBlockName] as const;
 
 const instancedSnowOverlayCounts = {
     BaleHey: 1,
@@ -116,6 +122,7 @@ const instancedSnowOverlayCounts = {
     Block_Snow_Angle: 1,
     Block_Snow_Corner: 1,
     Block_Snow_Reverse_Corner: 1,
+    Block_Snow_Falling: 1,
     Bush: 2,
     MulchCoconut: 1,
     MulchHey: 1,
@@ -539,21 +546,27 @@ export function EntityInstances({
                     {...mergedTerrainChunkProps}
                     {...commonSnowProps}
                 />
-                <EntityInstancesAssetBlock
-                    assetName="BlockSand"
-                    stacks={stacks}
-                    name="Block_Snow"
-                    staticOpaqueCacheGroup="base-terrain"
-                    groundPatch="snow"
-                    weatherSurface="base-ground"
-                    yOffset={0.2}
-                    geometry={(gltf) => gltf.nodes.Block_Sand_1.geometry}
-                    material={() => snowMaterial}
-                    snow={snowPresets.snow}
-                    snowLift={0.003}
-                    {...mergedTerrainChunkProps}
-                    {...commonSnowProps}
-                />
+                {/* The magic snow block is a snow block from above. Its ice
+                    body is part of the rim and its snowfall is drawn below. */}
+                {flatSnowBlockNames.map((name) => (
+                    <EntityInstancesAssetBlock
+                        key={name}
+                        assetName="BlockSand"
+                        stacks={stacks}
+                        name={name}
+                        staticOpaqueCacheGroup="base-terrain"
+                        groundPatch="snow"
+                        weatherSurface="base-ground"
+                        yOffset={0.2}
+                        geometry={(gltf) => gltf.nodes.Block_Sand_1.geometry}
+                        material={() => snowMaterial}
+                        snow={snowPresets.snow}
+                        snowLift={0.003}
+                        {...mergedTerrainChunkProps}
+                        {...commonSnowProps}
+                    />
+                ))}
+                <MagicSnowfall stacks={stacks} />
                 <EntityInstancesAssetBlock
                     assetName="BlockSandAngle"
                     stacks={stacks}

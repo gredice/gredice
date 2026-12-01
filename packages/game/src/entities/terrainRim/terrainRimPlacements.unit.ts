@@ -8,6 +8,8 @@ import {
     type TerrainRimPlacement,
     terrainRimBlockShapes,
     terrainRimBodyForSurface,
+    terrainRimBodyOf,
+    terrainRimSurfaceOf,
     terrainRimToeLipScale,
 } from './terrainRimPlacements';
 import { terrainStoneBevel } from './terrainShapes';
@@ -810,6 +812,43 @@ describe('terrain rim placements', () => {
         assert.equal(
             terrainRimBodyForSurface('polishedStone'),
             'polishedStone',
+        );
+    });
+
+    it('shows ice under the magic snow block and soil under plain snow', () => {
+        assert.equal(terrainRimBodyOf('Block_Snow_Falling'), 'ice');
+        assert.equal(terrainRimBodyOf('Block_Snow'), 'soil');
+        assert.equal(terrainRimBodyOf('Block_Grass'), 'soil');
+        assert.equal(terrainRimBodyOf('Block_Stone'), 'stone');
+        // The lip stays snow, so it runs on from the snow beside it.
+        assert.equal(terrainRimSurfaceOf('Block_Snow_Falling'), 'snow');
+    });
+
+    it('rims the magic snow block like the snow block beside it', () => {
+        assert.deepEqual(
+            describePlacements([stack(0, 0, 'Block_Snow_Falling')]),
+            describePlacements([stack(0, 0, 'Block_Snow')]),
+        );
+        // Side by side they share one rim: no piece on the side between
+        // them (side 0 of the block at 0, side 2 of the block at 1) and no
+        // cap where the lip passes from one to the other.
+        assert.deepEqual(
+            describePlacements([
+                stack(0, 0, 'Block_Snow'),
+                stack(1, 0, 'Block_Snow_Falling'),
+            ]),
+            [
+                '0,0:corner2',
+                '0,0:corner3',
+                '0,0:edge1',
+                '0,0:edge2',
+                '0,0:edge3',
+                '1,0:corner0',
+                '1,0:corner1',
+                '1,0:edge0',
+                '1,0:edge1',
+                '1,0:edge3',
+            ],
         );
     });
 
