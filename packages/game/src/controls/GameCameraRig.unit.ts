@@ -4,6 +4,7 @@ import { OrthographicCamera, Vector3 } from 'three';
 import {
     getGameCameraKeyboardPan,
     getPreservedAngleCameraPosition,
+    getScreenOffsetCameraTarget,
     getScreenPositionAdjustedCameraTarget,
     resolvePreservedAngleCloseupZoom,
     shouldGameCameraOwnPointerGesture,
@@ -101,6 +102,56 @@ describe('preserved-angle camera focus', () => {
 
         assert.ok(Math.abs((projected.x + 1) / 2 - screenPosition.x) < 1e-6);
         assert.ok(Math.abs((-projected.y + 1) / 2 - screenPosition.y) < 1e-6);
+    });
+
+    it('draws a close-up target the requested pixels from the middle of the screen', () => {
+        const viewportWidth = 360;
+        const viewportHeight = 640;
+        const zoom = 279;
+        const screenOffset = { x: -6, y: 22.5 };
+        const focusTarget = new Vector3(2, 0, 3.5);
+        // The top-down close-up of a bed along the garden's z axis.
+        const cameraOffset = new Vector3(0, 100, 1);
+        const adjustedTarget = getScreenOffsetCameraTarget({
+            cameraPosition: focusTarget.clone().add(cameraOffset),
+            focusTarget,
+            screenOffset,
+            zoom,
+        });
+        const camera = new OrthographicCamera(
+            -viewportWidth / 2,
+            viewportWidth / 2,
+            viewportHeight / 2,
+            -viewportHeight / 2,
+        );
+        camera.position.copy(adjustedTarget).add(cameraOffset);
+        camera.lookAt(adjustedTarget);
+        camera.zoom = zoom;
+        camera.updateProjectionMatrix();
+        camera.updateMatrixWorld();
+        const projected = focusTarget.clone().project(camera);
+
+        assert.ok(
+            Math.abs((projected.x * viewportWidth) / 2 - screenOffset.x) < 1e-6,
+        );
+        assert.ok(
+            Math.abs((-projected.y * viewportHeight) / 2 - screenOffset.y) <
+                1e-6,
+        );
+    });
+
+    it('leaves a close-up target alone when it is drawn in the middle', () => {
+        const focusTarget = new Vector3(2, 0, 3.5);
+
+        assert.deepEqual(
+            getScreenOffsetCameraTarget({
+                cameraPosition: new Vector3(1, 100, 3.5),
+                focusTarget,
+                screenOffset: { x: 0, y: 0 },
+                zoom: 300,
+            }).toArray(),
+            focusTarget.toArray(),
+        );
     });
 
     it('zooms in to the requested closeup without zooming out an existing view', () => {

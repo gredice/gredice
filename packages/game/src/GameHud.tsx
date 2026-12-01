@@ -217,10 +217,15 @@ export function GameHud({
                 )}
             >
                 {showGameHud && (
-                    <AccountHud
-                        readOnly={isLocalHudPreview}
-                        viewMode={viewMode}
-                    />
+                    // On phones the raised bed's title bar takes this place
+                    // while a bed is open. The card keeps its room, so the
+                    // buttons under it stay where they are.
+                    <div className={cx(isCloseup && 'max-md:invisible')}>
+                        <AccountHud
+                            readOnly={isLocalHudPreview}
+                            viewMode={viewMode}
+                        />
+                    </div>
                 )}
                 {!isLocalSandbox && raisedBedOnboardingAvailable && (
                     <RaisedBedOnboardingModal
@@ -311,7 +316,10 @@ export function GameHud({
                     )}
                 </div>
                 {(showAccountEconomy || isLocalHudPreview) && (
-                    <SunflowersHud readOnly={isLocalHudPreview} />
+                    <SunflowersHud
+                        compactOnPhones={isCloseup}
+                        readOnly={isLocalHudPreview}
+                    />
                 )}
             </div>
             {chatEnabled && (

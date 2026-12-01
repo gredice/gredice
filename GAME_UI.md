@@ -219,6 +219,16 @@ These layouts were agreed in the 2026-11-29 review.
   - Empty: a dashed cream outline with the icon and "Posadi" centred both
     ways.
 - Actions sit in a bar along the bottom: Zalij, Radnje and Suncokret.
+- The fields are HTML drawn over the 3D bed, so the two share one frame.
+  `raisedBedCloseupLayout.ts` lays the grid out between the title and the
+  action bar, and the close-up camera follows it through
+  `raisedBedCloseupFrame.ts`. Never size or move the grid in CSS alone.
+- The grid is drawn at full size, with 80 px field columns, wherever it
+  fits. On a shorter or narrower screen it shrinks with the camera, down to
+  0.65, where a field is still a 44 px target. Badges and labels keep their
+  size.
+- From the tablet breakpoint up, the title card stands on the top edge of
+  the bed, with Suncokret beside it.
 
 ### Phones
 
@@ -244,6 +254,19 @@ These layouts were agreed in the 2026-11-29 review.
     keyboard still opens the item's details card.
 - A touch drag cancels native scrolling once it starts, so a fling cannot
   swallow the next tap.
+- While a raised bed is open on a phone:
+  - The bed's title bar, with its name and "Završi uređivanje", takes the
+    top row beside the sunflower balance and stops short of it. The profile
+    card is hidden until the bed is closed; tasks and the basket stay under
+    the title.
+  - A balance of a million or more reads "1,2 M". The card it opens shows
+    the exact amount, and screen readers always hear it.
+  - The action bar is one row on the bottom edge: Zalij, the soil readings
+    and Suncokret. It wraps rather than run off the screen.
+  - The round layer buttons stand left of the fields and quick sowing right
+    of them, so nothing lies over a field.
+  - A phone on its side is too short for the whole bed at a size that can
+    be tapped; the fields then run under the bars. This is still open.
 
 ### Settings and dialogs
 
@@ -312,6 +335,14 @@ pnpm --filter garden exec playwright test --project=chromium tests/<surface>.spe
 
 Block options changes also run
 `pnpm --filter garden exec playwright test --project=chromium-webgl-block-options`.
+
+Raised-bed close-up changes run `tests/raised-bed-closeup-hud.spec.tsx`,
+which checks at phone, tablet and desktop sizes that no field or control
+covers another, and `tests/raised-bed-closeup-scene.spec.tsx` in the
+`chromium-webgl` project, which checks that the camera keeps the bed under
+its fields. For screenshots of every size over the real scene, run
+`playwright test -c playwright.raised-bed-closeup.config.ts` with
+`RAISED_BED_CLOSEUP_CAPTURE_DIR` set to an output folder.
 
 Look at the change at 360 px wide and on desktop, in the light and dark
 themes, with reduced motion on, and over a bright midday scene and a night
