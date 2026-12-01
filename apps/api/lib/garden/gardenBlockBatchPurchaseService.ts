@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { BlockData } from '@gredice/directory-types';
 import {
+    createGardenBlockExpansionPlacementValidator,
     type GardenBlockBatchPlacementConflict,
     type GardenBlockExpansionIneligibleReason,
     gardenBlockExpansionLimits,
@@ -8,7 +9,6 @@ import {
     validateGardenBlockBatchPlacements,
 } from '@gredice/js/gardenBlockExpansion';
 import {
-    createGardenBlockPlacementValidator,
     type GardenBlockQuarterTurns,
     normalizeGardenBlockRotation,
 } from '@gredice/js/gardenBlocks';
@@ -516,7 +516,7 @@ export function createGardenBlockBatchPurchaseService<Transaction>(
                     );
                 }
 
-                const validator = createGardenBlockPlacementValidator({
+                const validator = createGardenBlockExpansionPlacementValidator({
                     blockName,
                     stacks: snapshot.stacks.map((stack) => ({
                         blocks: [...stack.blocks],

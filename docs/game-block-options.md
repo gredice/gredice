@@ -52,8 +52,9 @@ Expand works for 1×1 blocks. It is not offered for multi-cell blocks, raised
 beds, garden boxes, gift boxes, animals, animal homes or `WoodenSign`. The
 player drags the knob (or taps a cell, or uses the arrow keys on the focused
 knob) to stretch a rectangle of see-through copies that keep the source's
-rotation. Only empty cells at the same level get a copy: the same stack height
-and the same kind of support underneath. Other cells are skipped and counted.
+rotation. A copy needs an open spot at the same height with the same kind of
+support underneath. Terrain blocks placed on top of other blocks can expand
+across compatible stacks at that height. Other cells are skipped and counted.
 The corner is capped at 10 × 10 for instanced types (terrain, bushes, flowers)
 and 5 × 5 for other blocks. The server accepts at most 100 placements in a
 10 × 10 box. Holding the knob at the canvas edge pans the camera; a knob that

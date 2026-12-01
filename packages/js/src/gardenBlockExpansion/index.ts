@@ -1,13 +1,16 @@
 import { isLegacyBlockAlias } from '../blocks';
 import { isAppearanceVariantEntityName } from '../entityAppearanceVariants';
 import {
+    createGardenBlockPlacementValidator,
     type GardenBlockDataLike,
     type GardenBlockGridPosition,
     type GardenBlockLevel,
     type GardenBlockPlacementValidator,
     type GardenBlockQuarterTurns,
     getGardenBlockSpan,
+    isWaterBlockName,
     normalizeGardenBlockRotation,
+    validateStackPlacement,
 } from '../gardenBlocks';
 import { woodenSignBlockName } from '../woodenSign';
 
@@ -307,6 +310,68 @@ export type GardenBlockExpansionPlan = {
 const SAME_LEVEL_EPSILON = 1e-4;
 /** Stands in for a copy when the planner measures where it would end. */
 const EXPANSION_COPY_BLOCK_ID = '__garden_block_expansion_copy__';
+
+/** Placement rules for both the Expand preview and the batch write. */
+export function createGardenBlockExpansionPlacementValidator(
+    params: Parameters<typeof createGardenBlockPlacementValidator>[0],
+): GardenBlockPlacementValidator {
+    const { blockName, blockDataByName } = params;
+    const validator = createGardenBlockPlacementValidator(params);
+    const { width, depth } = getGardenBlockSpan(blockDataByName.get(blockName));
+    if (
+        !blockName.startsWith('Block') ||
+        isWaterBlockName(blockName) ||
+        width !== 1 ||
+        depth !== 1
+    ) {
+        return validator;
+    }
+
+    function allowStackedTerrain(
+        snapshot: GardenBlockPlacementValidator,
+    ): GardenBlockPlacementValidator {
+        return {
+            ...snapshot,
+            validate: (position, rotation) => {
+                const support = snapshot.getCellTopBlock(position);
+                const existingBlocks = snapshot.getStackBlockIds(position);
+                // The copy's height comes from its own stack. A footprint
+                // anchored in a neighbouring cell cannot raise that stack.
+                if (!support || support.blockId !== existingBlocks.at(-1)) {
+                    return snapshot.validate(position, rotation);
+                }
+
+                const blockNameById = new Map(
+                    snapshot
+                        .getStackBlockLevels(position)
+                        .map(({ blockId, blockName }) => [blockId, blockName]),
+                );
+                blockNameById.set(EXPANSION_COPY_BLOCK_ID, blockName);
+                const stackValidation = validateStackPlacement({
+                    blockIds: [...existingBlocks, EXPANSION_COPY_BLOCK_ID],
+                    blockNameById,
+                    blockDataByName,
+                });
+                if (!stackValidation.valid) {
+                    return stackValidation;
+                }
+                return {
+                    valid: true,
+                    placement: {
+                        ...position,
+                        baseHeight: support.topHeight,
+                        existingBlocks,
+                        index: existingBlocks.length,
+                    },
+                };
+            },
+            withPlacedBlock: (placement) =>
+                allowStackedTerrain(snapshot.withPlacedBlock(placement)),
+        };
+    }
+
+    return allowStackedTerrain(validator);
+}
 
 function compareLevels(left: number, right: number) {
     if (left > right + SAME_LEVEL_EPSILON) {
