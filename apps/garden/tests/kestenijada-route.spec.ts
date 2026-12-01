@@ -144,8 +144,13 @@ for (const signedIn of [false, true]) {
 
 test('direct public route and real Link transition fence private reads while preserving authenticated routes', async ({
     page,
-}) => {
+}, testInfo) => {
+    // The canvas, guest bootstrap and transition waits below each allow
+    // canvasStartupTimeout for software WebGL, so give them twice the
+    // config's 60 s.
+    test.setTimeout(120_000);
     const privateRequests: string[] = [];
+    const temporaryAccountRequests: string[] = [];
     const modelOrigins: string[] = [];
     const guest = {
         id: 'kestenijada-test-guest',
@@ -160,6 +165,7 @@ test('direct public route and real Link transition fence private reads while pre
     };
     let temporaryAccountCreated = false;
     const guestReads = Promise.withResolvers<void>();
+    let heldRequests = 0;
     page.on('request', (request) => {
         if (new URL(request.url()).pathname.startsWith('/assets/models/'))
             modelOrigins.push(new URL(request.url()).origin);
@@ -168,10 +174,16 @@ test('direct public route and real Link transition fence private reads while pre
     await page.route('**/api/gredice/**', async (route) => {
         const url = route.request().url();
         const { pathname } = new URL(url);
+        // Count account creations as they arrive, before any hold.
+        if (pathname.endsWith('/api/auth/temporary'))
+            temporaryAccountRequests.push(route.request().method());
         // Once the account exists, every read but its claims waits until the
         // guest bootstrap UI has closed (see below).
-        if (temporaryAccountCreated && !url.includes('/auth/current-claims'))
+        if (temporaryAccountCreated && !url.includes('/auth/current-claims')) {
+            heldRequests += 1;
             await guestReads.promise;
+            heldRequests -= 1;
+        }
         if (url.includes('/directories/entities/block'))
             return route.fulfill({ json: offers });
         if (url.includes('/directories/')) return route.fulfill({ json: [] });
@@ -283,6 +295,9 @@ test('direct public route and real Link transition fence private reads while pre
     // wall-clock bound: on CI's software WebGL, starting the signed-out
     // preview scene and swapping it for the guest scene hold the page's main
     // thread for seconds, and the claims response waits behind that work.
+    // The 30 s timeout is an observation window for that stall, not a UX
+    // budget. The close time is logged and annotated so a slower bootstrap
+    // stays visible.
     const [guestGardens] = await Promise.all([
         page.waitForResponse('**/api/gredice/api/gardens'),
         page
@@ -291,9 +306,16 @@ test('direct public route and real Link transition fence private reads while pre
                 try {
                     expect(response.request().method()).toBe('POST');
                     expect(response.status()).toBe(201);
+                    const accountCreatedAt = Date.now();
                     await expect(guestBootstrapUi).toHaveCount(0, {
                         timeout: canvasStartupTimeout,
                     });
+                    const closed = `${(Date.now() - accountCreatedAt).toString()} ms after the 201, with ${heldRequests.toString()} requests held`;
+                    testInfo.annotations.push({
+                        type: 'guest bootstrap UI closed',
+                        description: closed,
+                    });
+                    console.log(`Guest bootstrap UI closed ${closed}`);
                 } finally {
                     guestReads.resolve();
                 }
@@ -328,4 +350,6 @@ test('direct public route and real Link transition fence private reads while pre
             sessionStorage.getItem('kestenijada-transition-proof'),
         ),
     ).toBe('same-document');
+    // One guest choice creates one temporary account.
+    expect(temporaryAccountRequests).toEqual(['POST']);
 });
