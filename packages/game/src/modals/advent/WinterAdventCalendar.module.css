@@ -409,10 +409,26 @@
     transition: width 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* The final gift can no longer be earned once a door was missed. */
+/*
+ * The final gift can no longer be earned once a door was missed. It turns
+ * grey and is struck through, so the state does not rest on colour alone.
+ */
 .calendar .progressGift[data-advent-final-reward="not_eligible"] {
     filter: grayscale(0.9);
     opacity: 0.7;
+}
+
+.calendar .progressGift[data-advent-final-reward="not_eligible"]::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 112%;
+    height: 3px;
+    border-radius: 9999px;
+    background-color: hsl(var(--foreground));
+    box-shadow: 0 0 0 1.5px hsl(var(--background));
+    transform: translate(-50%, -50%) rotate(-45deg);
 }
 
 /* The board of doors. */
@@ -854,6 +870,39 @@
     }
 }
 
+/*
+ * Too narrow for the bubble to fit between Suncokret and the tree: it spans
+ * the scene and they stand under it.
+ */
+@container (max-width: 300px) {
+    .treeGroup {
+        height: 5.25rem;
+    }
+
+    .sceneGift[data-scene-gift="2"] {
+        right: 2.75rem;
+        width: 1.875rem;
+    }
+
+    .mascot {
+        bottom: -0.5rem;
+        left: -0.375rem;
+        width: 6rem;
+        height: 6rem;
+    }
+
+    .bubble {
+        max-width: calc(100% - 1rem);
+        margin: 0.5rem 0.5rem 5.75rem;
+    }
+
+    .bubbleTail {
+        bottom: -0.5625rem;
+        left: 2rem;
+        transform: rotate(45deg);
+    }
+}
+
 @container (max-width: 244px) {
     .board {
         grid-template-columns: repeat(3, minmax(2.75rem, 1fr));
@@ -874,7 +923,9 @@
     }
 
     .day:where(:not(:disabled)):hover,
-    .day:where(:not(:disabled)):active {
+    .day:where(:not(:disabled)):active,
+    .day[data-advent-day-state="opened"]:where(:not(:disabled)):active,
+    .day[data-advent-day-state="missed"]:where(:not(:disabled)):active {
         transform: none;
     }
 }

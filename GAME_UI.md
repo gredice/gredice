@@ -307,14 +307,16 @@ style. It lives in `packages/game/src/modals/advent` (`WinterAdvent*`).
     adventski pokloni".
   - Missed: a flat dashed outline with nothing in it.
 - A progress bar above the doors counts the opened ones towards the final
-  gift. Its gift medallion turns grey once the final gift cannot be earned.
+  gift. Its gift medallion turns grey and is struck through once the final
+  gift cannot be earned.
 - How the giveaway works, with its rules and privacy links, sits behind the
   "?" medallion ("O kalendaru"), not in the calendar.
 - Suncokret, in his Santa hat, says where the calendar stands from a speech
-  bubble in the winter scene. Only the scene follows the game clock; the
-  card and the doors follow the theme. After dark the lights of the advent
-  tree come on: its bulbs glow and breathe, with a warm halo behind the tree
-  and a pool of light on the snow.
+  bubble in the winter scene. On a calendar narrower than 300 px the bubble
+  spans the scene and he stands under it. Only the scene follows the game
+  clock; the card and the doors follow the theme. After dark the lights of
+  the advent tree come on: its bulbs glow and breathe, with a warm halo
+  behind the tree and a pool of light on the snow.
 - The scene and door artwork is cut from the game's block renders. After
   the tree or the gift boxes are re-rendered, run
   `pnpm --filter garden generate:advent-calendar-art`.
