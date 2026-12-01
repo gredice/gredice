@@ -48,11 +48,21 @@ export function AdventHud() {
     const hasDayToOpen = calendar?.days.some(
         (day) => day.day === today && day.status === 'available',
     );
-    const { showMessage, dismiss } = useAdventMessageDismissed(
-        hasDayToOpen && scope
+    const liveMessage = useAdventMessageDismissed(
+        !simulation.active && hasDayToOpen && scope
             ? `gredice:advent-dismissed:${scope.accountId}:${scope.campaignId}:${today}`
             : null,
     );
+    const [simulatedDismissals, setSimulatedDismissals] = useState<
+        number[] | null
+    >(null);
+
+    if (!simulation.active && simulatedDismissals !== null)
+        setSimulatedDismissals(null);
+
+    const showMessage = simulation.active
+        ? hasDayToOpen && today != null && !simulatedDismissals?.includes(today)
+        : liveMessage.showMessage;
 
     if (
         !calendar ||
@@ -64,7 +74,12 @@ export function AdventHud() {
         return null;
 
     const handleMessageClick = () => {
-        dismiss();
+        if (simulation.active) {
+            if (today != null)
+                setSimulatedDismissals((days) => [...(days ?? []), today]);
+        } else {
+            liveMessage.dismiss();
+        }
         setAdventParam('open');
     };
 

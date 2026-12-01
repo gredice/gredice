@@ -122,6 +122,7 @@ export function AdventCalendarFlow({
             <AdventWelcomeScreen
                 rulesUrl={calendar.campaign.rulesUrl}
                 privacyUrl={calendar.campaign.privacyUrl}
+                simulated={simulated}
                 onContinue={returnToCalendar}
             />
         );

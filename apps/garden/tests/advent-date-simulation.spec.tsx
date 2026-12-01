@@ -31,6 +31,23 @@ test('opens an isolated simulated day and resets to live discovery with no simul
         name: 'Dan 12 – danas, dostupno za otvaranje',
     });
 
+    const reminder = page.getByRole('button', { name: /Novi dan je stigao!/ });
+    const persistedAdventKeys = () =>
+        page.evaluate(() =>
+            Object.keys(localStorage).filter((key) => /advent/i.test(key)),
+        );
+    const initialStoredKeys = await persistedAdventKeys();
+    await reminder.click();
+    await expect(
+        calendar.getByText(
+            'Ogledni završni poklon zahtijeva sva 24 otvorena polja.',
+        ),
+    ).toBeVisible();
+    await expect(calendar.getByText(/fizički poklon/i)).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(reminder).toHaveCount(0);
+    expect(await persistedAdventKeys()).toEqual(initialStoredKeys);
+
     await preview.click();
     await available.click();
     await expect(
@@ -50,7 +67,30 @@ test('opens an isolated simulated day and resets to live discovery with no simul
         .toEqual(['GET /api/occasions/advent/active']);
 
     await page.getByRole('button', { name: 'Freeze time' }).click();
+    await expect(reminder).toBeVisible();
     await preview.click();
     await expect(available).toBeVisible();
     expect(requests).toEqual(['GET /api/occasions/advent/active']);
+});
+
+test('marks preview onboarding and eligibility as simulated on the first day', async ({
+    mount,
+    page,
+}) => {
+    await mount(
+        <AdventDateSimulationFixture previewAt="2026-12-01T12:00:00+01:00" />,
+    );
+    await page
+        .getByRole('button', { name: 'Adventski kalendar · simulacija' })
+        .click();
+    const calendar = page.getByRole('dialog', {
+        name: 'Adventski kalendar · simulacija',
+    });
+    await expect(calendar.getByText(/ogledni dnevni poklon/i)).toBeVisible();
+    await expect(calendar.getByText(/fizički poklon/i)).toHaveCount(0);
+    await calendar.getByRole('button', { name: 'Prikaži kalendar' }).click();
+    await expect(
+        calendar.getByText('Za ogledni završni poklon otvori sva 24 polja.'),
+    ).toBeVisible();
+    await expect(calendar.getByText(/fizički poklon/i)).toHaveCount(0);
 });

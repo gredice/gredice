@@ -17,9 +17,12 @@ import {
     GameStateContext,
 } from '../../../packages/game/src/useGameState';
 
-const previewDate = new Date('2026-12-12T12:00:00+01:00');
-
-export function AdventDateSimulationFixture() {
+export function AdventDateSimulationFixture({
+    previewAt = '2026-12-12T12:00:00+01:00',
+}: {
+    previewAt?: string;
+}) {
+    const [previewDate] = useState(() => new Date(previewAt));
     const [queryClient] = useState(() => {
         const client = new QueryClient();
         client.setQueryData(['currentUser'], {
