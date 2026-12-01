@@ -217,10 +217,11 @@ options.
   their materials; the placed can, the instanced renderer and the snow
   overlay count all read that list.
 - The can is a redesign, not a reshape, so it is the one prop whose object
-  names changed: three parts of the old can (`WateringCan_Base_Ring`,
-  `WateringCan_Fill_Rim`, `WateringCan_Spout`) are now part of the body and
-  `WateringCan_Handle` became the grip. The pivot, the spout along +X and
-  the draw scale of 0.35 stay as they were, and the base sits on the floor.
+  names changed. Four parts of the old can (`WateringCan_Base_Ring`,
+  `WateringCan_Fill_Rim`, `WateringCan_Spout` and `WateringCan_Handle`) are
+  now shapes of the zinc body, and `WateringCan_Handle_Grip` is new. The
+  pivot, the spout along +X and the draw scale of 0.35 stay as they were,
+  and the base sits on the floor.
 - In the game it is about 1.07 long, 0.40 wide and 0.72 high, down from
   1.25 long, and keeps its contact shadow. It is still longer than the
   0.9 × 0.9 of a 1×1 prop; that overhang is open decision 6 in
