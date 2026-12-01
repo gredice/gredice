@@ -689,18 +689,20 @@ test('shows one thinking indicator while the reply is pending', async ({
     await expect(status).toHaveCount(0);
 });
 
-test('approving a tool automatically continues the conversation', async ({
+test('answering a tool approval keeps one spinner during the follow-up', async ({
     mount,
     page,
 }) => {
     await mockSuncokretRoutes(page);
     const requestBodies: Record<string, unknown>[] = [];
+    const followUp = Promise.withResolvers<void>();
     await page.route('**/api/ai/suncokret/chat', async (route) => {
         const payload = route.request().postDataJSON() as Record<
             string,
             unknown
         >;
         requestBodies.push(payload);
+        if (requestBodies.length === 2) await followUp.promise;
 
         const chunks =
             requestBodies.length === 1
@@ -756,8 +758,18 @@ test('approving a tool automatically continues the conversation', async ({
     await page.getByRole('button', { name: 'Pošalji' }).click();
     await page.getByRole('button', { name: 'Dopusti' }).click();
 
-    await expect.poll(() => requestBodies.length).toBe(2);
-    expect(JSON.stringify(requestBodies[1])).toContain('approval-responded');
+    try {
+        await expect.poll(() => requestBodies.length).toBe(2);
+        expect(JSON.stringify(requestBodies[1])).toContain(
+            'approval-responded',
+        );
+        const status = page.getByRole('dialog').getByRole('status');
+        await expect(status).toHaveCount(1);
+        await expect(status.locator('svg')).toHaveClass(/animate-spin/);
+    } finally {
+        followUp.resolve();
+    }
+    await expect(page.getByText('Dodano u košaricu.')).toBeVisible();
 });
 
 test('completed AI cart actions refresh the active shopping-cart query', async ({

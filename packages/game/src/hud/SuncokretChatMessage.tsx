@@ -20,7 +20,6 @@ import {
     debugJson,
     isCompletedRecommendationPart,
     isToolApprovalRequested,
-    isToolApprovalRespondedState,
     isToolDeniedState,
     isToolErrorState,
     isToolRunningState,
@@ -109,9 +108,8 @@ export function SuncokretChatMessage({
     const hasDeniedTool = passiveToolParts.some((part) =>
         isToolDeniedState(toolState(part)),
     );
-    const hasApprovalRespondedTool = passiveToolParts.some((part) =>
-        isToolApprovalRespondedState(toolState(part)),
-    );
+    const showToolSpinner =
+        isStreaming || (hasRunningTool && !hasToolError && !hasDeniedTool);
 
     return (
         <ChatMessageLayout
@@ -213,13 +211,12 @@ export function SuncokretChatMessage({
                         className={styles.statusPill}
                         data-tone={hasToolError ? 'sunflower' : undefined}
                         icon={
-                            hasToolError ? (
+                            showToolSpinner ? (
+                                <LoaderSpinner className="animate-spin motion-reduce:animate-none" />
+                            ) : hasToolError ? (
                                 <Warning />
                             ) : hasDeniedTool ? (
                                 <Close />
-                            ) : hasRunningTool ||
-                              (isStreaming && !hasApprovalRespondedTool) ? (
-                                <LoaderSpinner className="animate-spin motion-reduce:animate-none" />
                             ) : (
                                 <AI />
                             )
