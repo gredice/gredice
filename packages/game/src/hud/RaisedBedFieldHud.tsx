@@ -2,7 +2,7 @@ import { GameRaisedBedIcon as RaisedBedIcon } from '@gredice/ui/GameIcons';
 import { Navigate } from '@gredice/ui/icons';
 import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
-import { type CSSProperties, useState } from 'react';
+import { type CSSProperties, useEffect, useState } from 'react';
 import { useGameAnalytics } from '../analytics/GameAnalyticsContext';
 import { blockOptionsArtSrc } from '../blockOptions/blockOptionsArtwork';
 import {
@@ -30,15 +30,21 @@ import { RaisedBedInfo } from './raisedBed/RaisedBedInfo';
 import { RaisedBedPhotosModal } from './raisedBed/RaisedBedPhotosModal';
 import { RaisedBedSensorInfo } from './raisedBed/RaisedBedSensorInfo';
 import { RaisedBedWatering } from './raisedBed/RaisedBedWatering';
+import { useSetRaisedBedCloseupFrame } from './raisedBed/raisedBedCloseupFrame';
+import {
+    raisedBedCloseupDoubleGridHeight,
+    raisedBedCloseupGridBlockHeight,
+    raisedBedCloseupGridWidth,
+} from './raisedBed/raisedBedCloseupLayout';
+import { useRaisedBedCloseupLayout } from './raisedBed/useRaisedBedCloseupLayout';
 import { SuncokretChatTrigger } from './SuncokretChatTrigger';
 import { suncokretContextConversationLabel } from './suncokretChatContext';
 
-const GRID_SIZE = 240;
-const GRID_HEIGHT_ADDITIONAL = 30;
 /** Space between the title card and the top row of fields. */
 const TITLE_GAP = 10;
-const SIDE_PANEL_MD_LEFT_OFFSET = GRID_SIZE / 2 + 4;
-const MOBILE_SIDE_PANEL_LEFT_OFFSET = GRID_SIZE / 2 + 2;
+/** Space between the fields and the quick sowing card beside them. */
+const SIDE_PANEL_GAP = 4;
+const COMPACT_SIDE_PANEL_GAP = 2;
 
 /**
  * The cream game card of the close-up HUD, in utilities so it can be a pill
@@ -50,6 +56,10 @@ const closeupCardClassName =
 function centerOffset(offset: number) {
     const operator = offset >= 0 ? '+' : '-';
     return `calc(50% ${operator} ${Math.abs(offset)}px)`;
+}
+
+function px(value: number) {
+    return `${value}px`;
 }
 
 export function RaisedBedFieldHud({
@@ -78,23 +88,77 @@ export function RaisedBedFieldHud({
     const raisedBedBlockCount =
         currentGarden && raisedBed ? raisedBedFieldSectionCount : 1;
     const isDoubleRaisedBed = raisedBedBlockCount === 2;
-    const gridHeight = isDoubleRaisedBed
-        ? GRID_SIZE * 2 + GRID_HEIGHT_ADDITIONAL
-        : GRID_SIZE;
-    // The grid sits 1 px above the centre; the title card stands on its top
-    // edge and the quick sowing card starts level with it.
-    const gridTop = -(gridHeight / 2) - 1;
-    const hudStyles: CSSProperties & Record<string, string> = {
-        '--raised-bed-side-panel-left': `${SIDE_PANEL_MD_LEFT_OFFSET}px`,
-        '--raised-bed-grid-top': centerOffset(gridTop),
-        '--raised-bed-title-bottom': centerOffset(gridTop - TITLE_GAP),
-        '--raised-bed-title-left': centerOffset(-(GRID_SIZE / 2)),
-        '--raised-bed-side-panel-left-mobile': centerOffset(
-            MOBILE_SIDE_PANEL_LEFT_OFFSET,
-        ),
-        '--raised-bed-grid-size': `${GRID_SIZE}px`,
-        '--raised-bed-grid-height': `${gridHeight}px`,
-    };
+    const fullGridHeight = isDoubleRaisedBed
+        ? raisedBedCloseupDoubleGridHeight
+        : raisedBedCloseupGridBlockHeight;
+    const {
+        layout,
+        titleMaxWidth,
+        setHudElement,
+        setSafeAreaElement,
+        setTitleElement,
+        setActionBarElement,
+    } = useRaisedBedCloseupLayout({ gridHeight: fullGridHeight });
+    const compact = layout?.compact ?? false;
+    // Until the HUD is measured, the fields sit 1 px above the centre at
+    // full size; the title card stands on their top edge and the quick
+    // sowing card starts level with it.
+    const fallbackGridTop = -(fullGridHeight / 2) - 1;
+    const hudStyles: CSSProperties & Record<string, string> = layout
+        ? {
+              '--raised-bed-grid-left': px(layout.grid.left),
+              '--raised-bed-grid-top': px(layout.grid.top),
+              '--raised-bed-grid-size': px(layout.grid.width),
+              '--raised-bed-grid-height': px(layout.grid.height),
+              '--raised-bed-title-bottom': px(layout.title.bottom),
+              '--raised-bed-title-left': px(layout.title.left),
+              '--raised-bed-title-max-width':
+                  titleMaxWidth === null ? 'none' : px(titleMaxWidth),
+              '--raised-bed-side-panel-left': px(
+                  layout.grid.left +
+                      layout.grid.width +
+                      (compact ? COMPACT_SIDE_PANEL_GAP : SIDE_PANEL_GAP),
+              ),
+              '--raised-bed-field-scale': layout.scale.toString(),
+          }
+        : {
+              '--raised-bed-grid-left': centerOffset(
+                  -(raisedBedCloseupGridWidth / 2),
+              ),
+              '--raised-bed-grid-top': centerOffset(fallbackGridTop),
+              '--raised-bed-grid-size': px(raisedBedCloseupGridWidth),
+              '--raised-bed-grid-height': px(fullGridHeight),
+              '--raised-bed-title-bottom': `max(calc(var(--game-safe-area-top, 0px) + 4.5rem), ${centerOffset(fallbackGridTop - TITLE_GAP)})`,
+              '--raised-bed-title-left': centerOffset(
+                  -(raisedBedCloseupGridWidth / 2),
+              ),
+              '--raised-bed-title-max-width': 'none',
+              '--raised-bed-side-panel-left': centerOffset(
+                  raisedBedCloseupGridWidth / 2 + SIDE_PANEL_GAP,
+              ),
+              '--raised-bed-field-scale': '1',
+          };
+    // The close-up camera frames the bed under the fields.
+    const setCloseupFrame = useSetRaisedBedCloseupFrame();
+    const hasRaisedBed = Boolean(raisedBed);
+    const frameScale = layout?.scale;
+    const frameOffsetX = layout?.bedOffset.x;
+    const frameOffsetY = layout?.bedOffset.y;
+    useEffect(() => {
+        setCloseupFrame(
+            hasRaisedBed &&
+                frameScale !== undefined &&
+                frameOffsetX !== undefined &&
+                frameOffsetY !== undefined
+                ? {
+                      scale: frameScale,
+                      offsetX: frameOffsetX,
+                      offsetY: frameOffsetY,
+                  }
+                : null,
+        );
+    }, [frameOffsetX, frameOffsetY, frameScale, hasRaisedBed, setCloseupFrame]);
+    useEffect(() => () => setCloseupFrame(null), [setCloseupFrame]);
     const closeRaisedBed = () => {
         track('game_raised_bed_closed', {
             garden_id: currentGarden?.id,
@@ -109,6 +173,29 @@ export function RaisedBedFieldHud({
             canUseRaisedBedActions &&
             showGardenBedDetails,
     );
+    const suncokretTrigger =
+        currentGarden && raisedBed && !isSandbox
+            ? (className?: string) => (
+                  <SuncokretChatTrigger
+                      title="Pitaj Suncokreta o ovoj gredici"
+                      className={className}
+                      size="md"
+                      target={{
+                          conversationLabel: suncokretContextConversationLabel({
+                              gardenName: currentGarden.name,
+                              raisedBedName: raisedBed.name,
+                              uiContext: {
+                                  surface: 'raised-bed',
+                              },
+                          }),
+                          gardenId: currentGarden.id,
+                          positionIndex: null,
+                          raisedBedId: raisedBed.id,
+                          uiContext: { surface: 'raised-bed' },
+                      }}
+                  />
+              )
+            : null;
 
     return (
         <div
@@ -120,40 +207,39 @@ export function RaisedBedFieldHud({
                         !instantTransition && '[transition-delay:950ms]',
                     ),
             )}
+            data-raised-bed-closeup-hud={compact ? 'compact' : 'wide'}
             style={hudStyles}
         >
+            {/* Measured: the whole HUD, and the HUD inside its safe area. */}
+            <div
+                aria-hidden
+                className="pointer-events-none invisible absolute inset-0"
+                ref={setHudElement}
+            />
+            <div
+                aria-hidden
+                className="pointer-events-none invisible absolute top-[var(--game-safe-area-top,0px)] right-[var(--game-safe-area-right,0px)] bottom-[var(--game-safe-area-bottom,0px)] left-[var(--game-safe-area-left,0px)]"
+                ref={setSafeAreaElement}
+            />
             {/*
              * The title card stands on the top edge of the bed; on a short
-             * screen it stays below the top of the screen instead.
+             * screen it stays below the top of the screen instead. On
+             * phones it is a bar in the top row, beside the sunflowers.
              */}
-            <div className="absolute z-40 top-[max(calc(var(--game-safe-area-top,0px)+4.5rem),var(--raised-bed-title-bottom))] left-[var(--raised-bed-title-left)] -translate-y-full">
-                {currentGarden && raisedBed && !isSandbox && (
-                    <SuncokretChatTrigger
-                        title="Pitaj Suncokreta o ovoj gredici"
-                        className="absolute top-1/2 right-full mr-2 -translate-y-1/2"
-                        size="md"
-                        target={{
-                            conversationLabel:
-                                suncokretContextConversationLabel({
-                                    gardenName: currentGarden.name,
-                                    raisedBedName: raisedBed.name,
-                                    uiContext: {
-                                        surface: 'raised-bed',
-                                    },
-                                }),
-                            gardenId: currentGarden.id,
-                            positionIndex: null,
-                            raisedBedId: raisedBed.id,
-                            uiContext: { surface: 'raised-bed' },
-                        }}
-                    />
-                )}
+            <div className="absolute z-40 top-[var(--raised-bed-title-bottom)] left-[var(--raised-bed-title-left)] flex max-w-[var(--raised-bed-title-max-width)] -translate-y-full items-center gap-2">
+                {compact
+                    ? // Suncokret stands in the action bar when there is one.
+                      !showRaisedBedActions && suncokretTrigger?.()
+                    : suncokretTrigger?.(
+                          'absolute top-1/2 right-full mr-2 -translate-y-1/2',
+                      )}
                 <div
                     className={cx(
                         closeupCardClassName,
-                        'group/title relative flex max-w-72 items-center gap-1.5 rounded-full p-1 md:max-w-[360px]',
+                        'group/title relative flex min-w-0 max-w-72 items-center gap-1.5 rounded-full p-1 md:max-w-[360px]',
                     )}
                     data-raised-bed-title-cluster
+                    ref={setTitleElement}
                 >
                     {currentGarden && raisedBed && (
                         <div className="flex min-w-0 flex-1 items-center">
@@ -185,7 +271,7 @@ export function RaisedBedFieldHud({
                                 trigger={
                                     <button
                                         type="button"
-                                        className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full pr-2 pl-0.5 text-left text-inherit transition-colors hover:bg-tertiary/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#4c9a1d] focus-visible:ring-offset-2 group-has-[[data-raised-bed-photo-trigger=hud]]/title:pl-2.5"
+                                        className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full pr-2 pl-0.5 text-left text-inherit transition-colors hover:bg-tertiary/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#4c9a1d] focus-visible:ring-offset-2 group-has-[[data-raised-bed-photo-trigger=hud]]/title:pl-2.5"
                                         data-raised-bed-details-trigger
                                     >
                                         {/* A photo of the bed stands in for its medallion. */}
@@ -243,7 +329,7 @@ export function RaisedBedFieldHud({
             </div>
             <div
                 data-raised-bed-field-grid
-                className="absolute z-0 top-[calc(50%-1px)] left-1/2 -translate-x-1/2 -translate-y-1/2 w-[var(--raised-bed-grid-size)] h-[var(--raised-bed-grid-height)]"
+                className="absolute z-0 top-[var(--raised-bed-grid-top)] left-[var(--raised-bed-grid-left)] w-[var(--raised-bed-grid-size)] h-[var(--raised-bed-grid-height)]"
             >
                 {view === 'closeup' && currentGarden && raisedBed ? (
                     <>
@@ -260,19 +346,27 @@ export function RaisedBedFieldHud({
             {currentGarden && raisedBed && showRaisedBedActions && (
                 <>
                     {/* Quick sowing stays beside the fields it fills. */}
-                    <div className="absolute z-40 top-[var(--raised-bed-grid-top)] left-[var(--raised-bed-side-panel-left-mobile)] md:left-[calc(50%+var(--raised-bed-side-panel-left))]">
+                    <div className="absolute z-40 top-[var(--raised-bed-grid-top)] left-[var(--raised-bed-side-panel-left)]">
                         <RaisedBedFieldSuggestions
                             gardenId={currentGarden.id}
                             raisedBedId={raisedBed.id}
                         />
                     </div>
-                    {/* The bed's actions in a cream bar along the bottom. */}
+                    {/*
+                     * The bed's actions in a cream bar along the bottom. On
+                     * phones it hugs the bottom edge and wraps instead of
+                     * running off the screen.
+                     */}
                     <div
                         className={cx(
                             closeupCardClassName,
-                            'absolute z-40 bottom-[calc(var(--game-safe-area-bottom,0px)+1rem)] left-1/2 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-2 rounded-[1.375rem] p-2',
+                            'absolute z-40 flex items-center gap-2 rounded-[1.375rem] p-2',
+                            compact
+                                ? 'right-[calc(var(--game-safe-area-right,0px)+0.5rem)] bottom-[calc(var(--game-safe-area-bottom,0px)+0.5rem)] left-[calc(var(--game-safe-area-left,0px)+0.5rem)] mx-auto w-fit flex-wrap justify-center'
+                                : 'bottom-[calc(var(--game-safe-area-bottom,0px)+1rem)] left-1/2 max-w-[calc(100%-2rem)] -translate-x-1/2',
                         )}
                         data-raised-bed-action-bar
+                        ref={setActionBarElement}
                     >
                         <RaisedBedWatering
                             gardenId={currentGarden.id}
@@ -290,6 +384,7 @@ export function RaisedBedFieldHud({
                                 raisedBedId={raisedBed.id}
                             />
                         </div>
+                        {compact && suncokretTrigger?.()}
                     </div>
                 </>
             )}

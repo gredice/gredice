@@ -20,7 +20,10 @@ import {
     gameChipClassName,
 } from '../shared-ui/game-pieces/GamePieces';
 import { SunflowersList } from '../shared-ui/sunflowers/SunflowersList';
-import { formatSunflowers } from '../utils/sunflowerPricing';
+import {
+    formatSunflowers,
+    formatSunflowersCompact,
+} from '../utils/sunflowerPricing';
 import styles from './SunflowersHud.module.css';
 
 /** A sunflower chip with an amount, for rewards and rates. */
@@ -138,9 +141,12 @@ export function SunflowersInfoTooltipContent() {
 }
 
 function SunflowersCard({
+    balance,
     pendingSunflowers,
     readOnly,
 }: {
+    /** The exact balance, shown when the HUD chip had to shorten it. */
+    balance?: number;
     pendingSunflowers: number;
     readOnly: boolean;
 }) {
@@ -152,6 +158,13 @@ function SunflowersCard({
                 <span className="text-[0.9375rem] font-extrabold">
                     Suncokreti
                 </span>
+                {typeof balance === 'number' && (
+                    <SunflowerAmountChip className="mr-auto md:hidden">
+                        <span data-sunflowers-card-balance>
+                            {formatSunflowers(balance)}
+                        </span>
+                    </SunflowerAmountChip>
+                )}
                 <Popper
                     className={cx(
                         gameCardClassName,
@@ -190,7 +203,13 @@ function SunflowersCard({
     );
 }
 
-function SunflowersAmount({ readOnly }: { readOnly: boolean }) {
+function SunflowersAmount({
+    compactOnPhones,
+    readOnly,
+}: {
+    compactOnPhones: boolean;
+    readOnly: boolean;
+}) {
     const { data: account, isLoading } = useCurrentAccount();
     const { data: cart } = useShoppingCart();
     const sunflowerCount = account?.sunflowers.amount;
@@ -199,6 +218,15 @@ function SunflowersAmount({ readOnly }: { readOnly: boolean }) {
         typeof sunflowerCount === 'number'
             ? sunflowerCount - pendingSunflowers
             : undefined;
+    const amount =
+        typeof displayedSunflowerCount === 'number'
+            ? formatSunflowers(displayedSunflowerCount)
+            : null;
+    const compactAmount =
+        compactOnPhones && typeof displayedSunflowerCount === 'number'
+            ? formatSunflowersCompact(displayedSunflowerCount)
+            : amount;
+    const isShortened = compactAmount !== amount;
 
     return (
         <Popper
@@ -234,10 +262,24 @@ function SunflowersAmount({ readOnly }: { readOnly: boolean }) {
                                 data-sunflowers-hud-amount-skeleton="true"
                                 role="status"
                             />
-                        ) : typeof displayedSunflowerCount === 'number' ? (
-                            formatSunflowers(displayedSunflowerCount)
-                        ) : (
+                        ) : amount === null ? (
                             '—'
+                        ) : isShortened ? (
+                            <>
+                                {/* Phones show the short amount; everyone
+                                    else, screen readers included, the
+                                    exact one. */}
+                                <span
+                                    aria-hidden
+                                    className="md:hidden"
+                                    data-sunflowers-hud-compact-amount
+                                >
+                                    {compactAmount}
+                                </span>
+                                <span className="max-md:sr-only">{amount}</span>
+                            </>
+                        ) : (
+                            amount
                         )}
                     </span>
                     {pendingSunflowers > 0 && (
@@ -254,6 +296,7 @@ function SunflowersAmount({ readOnly }: { readOnly: boolean }) {
             }
         >
             <SunflowersCard
+                balance={isShortened ? displayedSunflowerCount : undefined}
                 pendingSunflowers={pendingSunflowers}
                 readOnly={readOnly}
             />
@@ -262,13 +305,23 @@ function SunflowersAmount({ readOnly }: { readOnly: boolean }) {
 }
 
 export function SunflowersHud({
+    compactOnPhones = false,
     readOnly = false,
 }: {
+    /**
+     * Shorten a balance of a million or more on phones ("1,2 M"), where
+     * the chip shares the top row with something else. The card it opens
+     * then shows the exact balance.
+     */
+    compactOnPhones?: boolean;
     readOnly?: boolean;
 } = {}) {
     return (
         <div className="static z-[48]">
-            <SunflowersAmount readOnly={readOnly} />
+            <SunflowersAmount
+                compactOnPhones={compactOnPhones}
+                readOnly={readOnly}
+            />
         </div>
     );
 }

@@ -620,6 +620,9 @@ function SensorInfoModal({
 
 const STALE_THRESHOLD_MS = 48 * 60 * 60 * 1000; // 48 hours
 
+/** A reading in the action bar: a 44 px touch target on phones. */
+const sensorChipClassName = 'rounded-full max-md:min-h-11';
+
 function isSensorDataStale(updatedAt: string | null | undefined): boolean {
     if (!updatedAt) return true;
     const updatedTime = new Date(updatedAt).getTime();
@@ -683,7 +686,7 @@ export function RaisedBedSensorInfo({
     if (sensorGroups.length === 0) {
         const sensorUnavailable = Boolean(error) || isLocalHudPreview;
         return (
-            <div className="flex flex-col w-full md:flex-row gap-2 md:gap-1">
+            <div className="flex w-full flex-row gap-1">
                 <SensorInfoModal
                     icon={
                         <GameWaterIcon
@@ -738,7 +741,7 @@ export function RaisedBedSensorInfo({
                     trigger={
                         <ButtonGreen
                             size="sm"
-                            className="rounded-full px-2"
+                            className={cx(sensorChipClassName, 'px-2')}
                             fullWidth
                         >
                             <Row spacing={1}>
@@ -792,7 +795,7 @@ export function RaisedBedSensorInfo({
                     trigger={
                         <ButtonGreen
                             size="sm"
-                            className="rounded-full px-2"
+                            className={cx(sensorChipClassName, 'px-2')}
                             fullWidth
                         >
                             <Row spacing={1}>
@@ -842,7 +845,7 @@ export function RaisedBedSensorInfo({
                     group.soilTemperature?.status ?? group.status;
                 return (
                     <div
-                        className="flex flex-col md:flex-row gap-2 md:gap-0.5"
+                        className="flex flex-row gap-1 md:gap-0.5"
                         key={`sensor-${group.id}`}
                     >
                         <SensorInfoModal
@@ -897,7 +900,10 @@ export function RaisedBedSensorInfo({
                                 },
                             ]}
                             trigger={
-                                <ButtonGreen size="sm" className="rounded-full">
+                                <ButtonGreen
+                                    size="sm"
+                                    className={sensorChipClassName}
+                                >
                                     <Row spacing={1}>
                                         <GameWaterIcon
                                             className="size-5 shrink-0"
@@ -950,7 +956,10 @@ export function RaisedBedSensorInfo({
                                 areaGradientEnd: '#fca5a5',
                             }}
                             trigger={
-                                <ButtonGreen size="sm" className="rounded-full">
+                                <ButtonGreen
+                                    size="sm"
+                                    className={sensorChipClassName}
+                                >
                                     <Row spacing={1}>
                                         <GameThermometerIcon
                                             className="size-5 shrink-0"

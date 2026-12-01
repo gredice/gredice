@@ -147,6 +147,17 @@ test('direct public route and real Link transition fence private reads while pre
 }) => {
     const privateRequests: string[] = [];
     const modelOrigins: string[] = [];
+    const guest = {
+        id: 'kestenijada-test-guest',
+        userName: 'Test visitor',
+        displayName: 'Test visitor',
+        isTemporary: true,
+        createdAt: '2026-01-01T00:00:00Z',
+        avatarUrl: null,
+        birthday: null,
+        birthdayLastRewardAt: null,
+        birthdayLastUpdatedAt: null,
+    };
     let temporaryAccountCreated = false;
     const guestReads = Promise.withResolvers<void>();
     page.on('request', (request) => {
@@ -156,6 +167,7 @@ test('direct public route and real Link transition fence private reads while pre
     page.on('pageerror', (error) => console.error(error.message));
     await page.route('**/api/gredice/**', async (route) => {
         const url = route.request().url();
+        const { pathname } = new URL(url);
         // Once the account exists, every read but its claims waits until the
         // guest bootstrap UI has closed (see below).
         if (temporaryAccountCreated && !url.includes('/auth/current-claims'))
@@ -181,19 +193,14 @@ test('direct public route and real Link transition fence private reads while pre
             return route.fulfill({ status: 201, json: {} });
         }
         if (url.includes('/auth/current-claims')) {
-            if (temporaryAccountCreated)
-                return route.fulfill({
-                    json: {
-                        id: 'kestenijada-test-guest',
-                        userName: 'Test visitor',
-                        isTemporary: true,
-                    },
-                });
+            if (temporaryAccountCreated) return route.fulfill({ json: guest });
             return route.fulfill({
                 status: 401,
                 json: { error: 'Unauthorized test visitor' },
             });
         }
+        if (pathname.endsWith('/api/auth/last-login'))
+            return route.fulfill({ json: {} });
         // Home may render its private scene after guest bootstrap. Keep its
         // empty garden list valid rather than returning an error object as data.
         if (
@@ -201,7 +208,34 @@ test('direct public route and real Link transition fence private reads while pre
             url.endsWith('/api/accounts/gardens')
         )
             return route.fulfill({ json: [] });
-        if (url.endsWith('/api/accounts/current'))
+        if (temporaryAccountCreated) {
+            if (pathname.endsWith('/api/users/current'))
+                return route.fulfill({ json: guest });
+            if (pathname.endsWith('/api/accounts/current'))
+                return route.fulfill({
+                    json: { id: 'guest-account', name: 'Test visitor' },
+                });
+            if (pathname.endsWith('/api/accounts/current/sunflowers'))
+                return route.fulfill({ json: { amount: 0 } });
+            if (pathname.endsWith('/api/accounts/current/tutorial-checklist'))
+                return route.fulfill({
+                    json: {
+                        groups: [],
+                        totals: {
+                            availableSunflowers: 0,
+                            claimableCount: 0,
+                            completedCount: 0,
+                            earnedSunflowers: 0,
+                            totalCount: 0,
+                        },
+                    },
+                });
+            if (/\/api\/gardens\/\d+\/operations$/u.test(pathname))
+                return route.fulfill({
+                    json: { items: [], nextCursor: null, total: 0 },
+                });
+        }
+        if (pathname.endsWith('/api/accounts/current'))
             return route.fulfill({ status: 404, json: {} });
         return route.fulfill({
             status: 403,
@@ -235,7 +269,8 @@ test('direct public route and real Link transition fence private reads while pre
     expect(signedOutClaims.status()).toBe(401);
     const guestBootstrapUi = page
         .getByRole('dialog', { name: 'Prijava', exact: true })
-        .or(page.getByText('Pripremamo tvoj vrt...', { exact: true }));
+        .or(page.getByText('Pripremamo tvoj vrt...', { exact: true }))
+        .filter({ visible: true });
     // Choose once the signed-out preview scene is up behind the dialog, so
     // its queries are active when the bootstrap refetches.
     await expect(page.locator('canvas')).toBeVisible({
