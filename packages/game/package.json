@@ -89,7 +89,7 @@
     },
     "dependencies": {
         "@ai-sdk/react": "4.0.187",
-        "@vvo/tzdb": "6.204.0",
+        "@vvo/tzdb": "6.207.0",
         "ai": "7.0.182",
         "nuqs": "2.10.3"
     }
