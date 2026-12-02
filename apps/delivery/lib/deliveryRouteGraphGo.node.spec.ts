@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import { GET as benchmarkRoute } from '../app/api/internal/route-graph-benchmark/route';
 import {
     type DeliveryRouteGraphNode,
     DeliveryRouteGraphPlanningError,
@@ -46,15 +47,20 @@ function fixture(count: number): SolveDeliveryRouteGraphInput {
     };
 }
 
-function configureWorker(context: TestContext) {
+function configureWorker(
+    context: TestContext,
+    overrides: Record<string, string | undefined> = {},
+) {
     const values = {
         GREDICE_DELIVERY_GO: '1',
         GREDICE_DELIVERY_GO_ORIGIN: 'http://127.0.0.1:39141',
         GREDICE_DELIVERY_GO_SECRET: 'test-secret-with-at-least-32-characters',
+        ...overrides,
     };
     for (const [key, value] of Object.entries(values)) {
         const previous = process.env[key];
-        process.env[key] = value;
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
         context.after(() => {
             if (previous === undefined) delete process.env[key];
             else process.env[key] = previous;
@@ -106,5 +112,76 @@ test('preserves the localized domain error returned by an eligible native search
         code: 'route-infeasible',
         nodeKey: 'customer:1',
     });
+    assert.equal(worker.mock.callCount(), 1);
+});
+
+test('scopes the Preview token to the immutable self deployment', async (context) => {
+    configureWorker(context, {
+        GREDICE_DELIVERY_GO_ORIGIN: undefined,
+        VERCEL_ENV: 'preview',
+        VERCEL_URL: 'delivery-example.vercel.app',
+        VERCEL_OIDC_TOKEN: 'test-vercel-oidc-token',
+    });
+    const worker = context.mock.method(globalThis, 'fetch', async () =>
+        Response.json({}),
+    );
+    const input = fixture(12);
+    await solveDeliveryRouteGraphWithGo(input);
+    const [selfUrl, selfInit] = worker.mock.calls[0].arguments;
+    assert.ok(selfUrl instanceof URL && selfInit);
+    assert.equal(selfUrl.hostname, 'delivery-example.vercel.app');
+    assert.equal(
+        new Headers(selfInit.headers).get('x-vercel-trusted-oidc-idp-token'),
+        'test-vercel-oidc-token',
+    );
+
+    process.env.GREDICE_DELIVERY_GO_ORIGIN = 'https://other.example.com';
+    await solveDeliveryRouteGraphWithGo(input);
+    const [otherUrl, otherInit] = worker.mock.calls[1].arguments;
+    assert.ok(otherUrl instanceof URL && otherInit);
+    assert.equal(otherUrl.hostname, 'other.example.com');
+    assert.equal(
+        new Headers(otherInit.headers).get('x-vercel-trusted-oidc-idp-token'),
+        null,
+    );
+});
+
+test('the Preview benchmark requires bearer auth and a successful native result', async (context) => {
+    configureWorker(context, { VERCEL_ENV: 'production' });
+    function request(engine: 'go' | 'typescript', authorized: boolean) {
+        return new Request(
+            `https://test.example.com/api/internal/route-graph-benchmark?engine=${engine}&nodes=8&shape=dense`,
+            {
+                headers: authorized
+                    ? {
+                          Authorization: `Bearer ${process.env.GREDICE_DELIVERY_GO_SECRET}`,
+                      }
+                    : {},
+            },
+        );
+    }
+    assert.equal(
+        (await benchmarkRoute(request('typescript', true))).status,
+        404,
+    );
+    process.env.VERCEL_ENV = 'preview';
+    assert.equal(
+        (await benchmarkRoute(request('typescript', false))).status,
+        401,
+    );
+    const typescript = await benchmarkRoute(request('typescript', true));
+    assert.equal(typescript.status, 200);
+    assert.match(
+        typescript.headers.get('server-timing') ?? '',
+        /route-graph;dur=/,
+    );
+    assert.equal((await typescript.json()).engine, 'typescript');
+
+    const worker = context.mock.method(
+        globalThis,
+        'fetch',
+        async () => new Response(null, { status: 503 }),
+    );
+    assert.equal((await benchmarkRoute(request('go', true))).status, 503);
     assert.equal(worker.mock.callCount(), 1);
 });

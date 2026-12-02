@@ -74,4 +74,78 @@ test('use the authenticated Go source and reserve time for direct fallback', asy
     goState = 'hung';
     assert.equal(await fetchRawDhmzForecast(), 'full');
     assert.deepEqual(requests, [worker, worker, source, worker, source]);
+
+    requests.length = 0;
+    assert.equal(await fetchRawDhmzForecast('ts'), 'full');
+    assert.deepEqual(requests, [source]);
+    await assert.rejects(
+        fetchRawDhmzForecast('go'),
+        /Go weather forecast unavailable/,
+    );
+    assert.deepEqual(requests, [source, worker]);
+});
+
+test('use Vercel Preview credentials only for the same project', async (t) => {
+    const tokenBody = Buffer.from(
+        JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 60 }),
+    ).toString('base64url');
+    const oidc = `header.${tokenBody}.signature`;
+    const config: Record<string, string | undefined> = {
+        GREDICE_WEATHER_GO: '1',
+        GREDICE_WEATHER_GO_ORIGIN: undefined,
+        GREDICE_WEATHER_GO_SECRET: secret,
+        VERCEL_ENV: 'preview',
+        VERCEL_URL: 'weather-preview.vercel.app',
+        VERCEL_OIDC_TOKEN: oidc,
+        VERCEL_AUTOMATION_BYPASS_SECRET: 'test-automation-credential',
+    };
+    for (const [name, value] of Object.entries(config)) {
+        const previous = process.env[name];
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+        t.after(() => {
+            if (previous === undefined) delete process.env[name];
+            else process.env[name] = previous;
+        });
+    }
+
+    const requests: {
+        url: string;
+        oidc: string | null;
+        bypass: string | null;
+    }[] = [];
+    t.mock.method(globalThis, 'fetch', async (url: URL, init: RequestInit) => {
+        const headers = new Headers(init.headers);
+        assert.equal(headers.get('Authorization'), `Bearer ${secret}`);
+        requests.push({
+            url: url.href,
+            oidc: headers.get('x-vercel-trusted-oidc-idp-token'),
+            bypass: headers.get('x-vercel-protection-bypass'),
+        });
+        return requests.length === 1
+            ? new Response('protected', { status: 401 })
+            : new Response('compact', {
+                  headers: { 'X-Gredice-Weather-Format': 'compact-v1' },
+              });
+    });
+
+    assert.equal(await fetchRawDhmzForecast('go'), 'compact');
+    const previewWorker =
+        'https://weather-preview.vercel.app/api/internal/weather/forecast';
+    assert.deepEqual(requests, [
+        { url: previewWorker, oidc, bypass: null },
+        {
+            url: previewWorker,
+            oidc: null,
+            bypass: config.VERCEL_AUTOMATION_BYPASS_SECRET,
+        },
+    ]);
+
+    process.env.GREDICE_WEATHER_GO_ORIGIN = 'https://other-weather.vercel.app';
+    assert.equal(await fetchRawDhmzForecast('go'), 'compact');
+    assert.deepEqual(requests.at(-1), {
+        url: 'https://other-weather.vercel.app/api/internal/weather/forecast',
+        oidc: null,
+        bypass: null,
+    });
 });

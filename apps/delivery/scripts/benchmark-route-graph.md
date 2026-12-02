@@ -54,3 +54,19 @@ build with Node.js 26.13.1 and Go 1.27.4.
 The benchmark checks identical plans for both variants and matching
 errors for infeasible graphs. The Google fixtures exercise both planning
 callers against the built Go endpoint.
+
+## Vercel Preview measurement
+
+Enable the worker and set its bearer secret for the Preview deployment.
+The adapter defaults to the current immutable Vercel deployment URL and
+sends its current request's OIDC token when connecting to that same
+deployment. A separately configured origin receives only the worker's
+bearer credential.
+
+Request `/api/internal/route-graph-benchmark` on the same deployment for
+both `engine=typescript` and `engine=go`. Send the worker bearer and set
+`nodes` to a fixture size from the table and `shape` to `dense` or
+`sparse-windows`. The authenticated Preview route reports the elapsed
+search time in `Server-Timing` and returns a SHA-256 digest of the complete
+plan for parity checks. The Go arm returns `503` if the native worker is
+unavailable, so a TypeScript fallback cannot be recorded as Go.

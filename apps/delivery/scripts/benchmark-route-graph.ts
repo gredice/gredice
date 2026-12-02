@@ -1,68 +1,10 @@
 import assert from 'node:assert/strict';
 import {
-    type DeliveryRouteGraphNode,
     DeliveryRouteGraphPlanningError,
-    type SolveDeliveryRouteGraphInput,
     solveDeliveryRouteGraph,
 } from '../lib/deliveryRouteGraph';
+import { deliveryRouteGraphBenchmarkFixture } from '../lib/deliveryRouteGraphBenchmarkFixture';
 import { tryGoDeliveryRouteGraph } from '../lib/deliveryRouteGraphGo';
-
-const departureAt = new Date('2026-07-15T08:00:00.500Z');
-
-function fixture(
-    nodesCount: number,
-    constrained: boolean,
-): SolveDeliveryRouteGraphInput {
-    const originKey = 'pickup:0';
-    const nodes = Array.from(
-        { length: nodesCount },
-        (_, index): DeliveryRouteGraphNode => {
-            const coordinates = {
-                latitude: 45.8 + (index % 10) / 100,
-                longitude: 15.9 + (index % 7) / 100,
-            };
-            if (index < 3) {
-                return {
-                    kind: 'pickup',
-                    key: `pickup:${index}`,
-                    ...coordinates,
-                    serviceSeconds: 240,
-                };
-            }
-            const windowStartAt = new Date(
-                departureAt.getTime() + (index % 4) * 300_000,
-            );
-            const windowEndAt = new Date(
-                departureAt.getTime() + (index === 3 ? 1_350_000 : 21_600_000),
-            );
-            return {
-                kind: 'customer',
-                key: `customer:10:županijska ulica ${index},10000 zagreb,hr`,
-                ...coordinates,
-                serviceSeconds: 180,
-                requiredPickupKey: `pickup:${index % 3}`,
-                ...(constrained ? { windowStartAt, windowEndAt } : {}),
-            };
-        },
-    );
-    const legs = nodes.flatMap((from, i) =>
-        nodes.flatMap((to, j) => {
-            if (i === j || (constrained && (i + j) % 11 === 10 && j !== i + 1))
-                return [];
-            const travelSeconds = 60 + (((i + 19) * (j + 7) * 23) % 70);
-            const distanceMeters = 430 + (((i + 11) * (j + 31) * 17) % 531);
-            return [
-                {
-                    fromKey: from.key,
-                    toKey: to.key,
-                    travelSeconds,
-                    distanceMeters,
-                },
-            ];
-        }),
-    );
-    return { nodes, legs, originKey, departureAt, maximumNodes: 28 };
-}
 
 function median(samples: number[]) {
     return samples.toSorted((a, b) => a - b)[Math.floor(samples.length / 2)];
@@ -76,7 +18,8 @@ const unauthorized = await fetch(new URL('/api/internal/route-graph', origin), {
 });
 assert.equal(unauthorized.status, 401);
 
-const unsolved = fixture(12, false);
+const unsolved = deliveryRouteGraphBenchmarkFixture(12, false);
+const { departureAt } = unsolved;
 for (const input of [
     { ...unsolved, legs: [] },
     {
@@ -126,7 +69,7 @@ assert(
 for (const count of counts) {
     const groups = [];
     for (const constrained of [false, true]) {
-        const input = fixture(count, constrained);
+        const input = deliveryRouteGraphBenchmarkFixture(count, constrained);
         const baseline = solveDeliveryRouteGraph(input);
         assert.deepEqual(
             await tryGoDeliveryRouteGraph(input),

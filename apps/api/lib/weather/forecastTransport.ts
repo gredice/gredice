@@ -27,7 +27,18 @@ export function getDhmzForecastUrl() {
 
 function vercelPreviewOrigin(host: string | undefined) {
     const url = host ? URL.parse(`https://${host}`) : null;
-    return url?.hostname.endsWith('.vercel.app') ? url.origin : null;
+    if (
+        !url?.hostname.endsWith('.vercel.app') ||
+        url.username ||
+        url.password ||
+        url.port ||
+        url.pathname !== '/' ||
+        url.search ||
+        url.hash
+    ) {
+        return null;
+    }
+    return url.origin;
 }
 
 async function tryFetchGoForecast(signal: AbortSignal) {
@@ -77,7 +88,8 @@ async function tryFetchGoForecast(signal: AbortSignal) {
             ? await getVercelOidcToken().catch(() => undefined)
             : undefined;
         if (oidc) headers.set('x-vercel-trusted-oidc-idp-token', oidc);
-        else if (automation) headers.set('x-vercel-protection-bypass', automation);
+        else if (automation)
+            headers.set('x-vercel-protection-bypass', automation);
 
         const url = new URL('/api/internal/weather/forecast', origin);
         const init = {
@@ -90,7 +102,11 @@ async function tryFetchGoForecast(signal: AbortSignal) {
             ]),
         } satisfies RequestInit;
         let response = await fetch(url, init);
-        if (oidc && automation && (response.status === 401 || response.status === 403)) {
+        if (
+            oidc &&
+            automation &&
+            (response.status === 401 || response.status === 403)
+        ) {
             await response.body?.cancel();
             headers.delete('x-vercel-trusted-oidc-idp-token');
             headers.set('x-vercel-protection-bypass', automation);
@@ -104,12 +120,9 @@ async function tryFetchGoForecast(signal: AbortSignal) {
         }
         await response.body?.cancel();
     } catch (error) {
-        console.warn(
-            'Go weather forecast request failed',
-            {
-                error: error instanceof Error ? error.name : 'UnknownError',
-            },
-        );
+        console.warn('Go weather forecast request failed', {
+            error: error instanceof Error ? error.name : 'UnknownError',
+        });
     }
     return null;
 }
