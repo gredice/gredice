@@ -34,7 +34,7 @@
         "@posthog/next": "0.11.1",
         "@retusha/inline-editor": "file:vendor/retusha-inline-editor-0.1.0.tgz",
         "@vercel/blob": "2.9.0",
-        "@vercel/functions": "3.11.4",
+        "@vercel/functions": "3.12.0",
         "@vvo/tzdb": "6.208.0",
         "@xyflow/react": "13.0.3",
         "drizzle-orm": "0.45.4",
