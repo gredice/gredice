@@ -379,11 +379,16 @@ export function RaisedBedInfoModalStory({
 
 export function RaisedBedCloseupHudStory({
     scenario,
+    searchParams,
 }: {
     scenario: RaisedBedScenario;
+    searchParams?: string;
 }) {
     return (
-        <RaisedBedHudTestProviders scenario={scenario}>
+        <RaisedBedHudTestProviders
+            scenario={scenario}
+            searchParams={searchParams}
+        >
             <RaisedBedCloseupHudStoryContent />
         </RaisedBedHudTestProviders>
     );

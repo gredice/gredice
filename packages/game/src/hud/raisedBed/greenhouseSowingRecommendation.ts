@@ -32,7 +32,10 @@ function normalizedCalendarBoundary(value: number, endBoundary: boolean) {
     return value;
 }
 
-function isDateWithinCalendarRange(date: Date, range: PlantCalendarRange) {
+export function isDateWithinCalendarRange(
+    date: Date,
+    range: PlantCalendarRange,
+) {
     const datePosition = calendarMonthPosition(date);
     const start = normalizedCalendarBoundary(range.start, false);
     const end = normalizedCalendarBoundary(range.end, true);

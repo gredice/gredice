@@ -15,12 +15,14 @@ export function AdvancedSowingPersistedStory({
     pendingPositionIndices = [],
     plantSorts,
     operations = [],
+    searchParams,
 }: {
     plantings: AdvancedSowingGardenPlantingInput[];
     plantingMode?: boolean;
     pendingPositionIndices?: number[];
     plantSorts: AdvancedSowingPlantSortVisual[];
     operations?: OperationData[];
+    searchParams?: string;
 }) {
     const plantings = buildAdvancedSowingGardenPlantingVisuals(
         plantingInputs,
@@ -29,6 +31,7 @@ export function AdvancedSowingPersistedStory({
 
     return (
         <RaisedBedHudTestProviders
+            searchParams={searchParams}
             scenario={{
                 fields: [],
                 operations,

@@ -7,6 +7,8 @@ import {
     useCurrentGarden,
 } from '../../../packages/game/src/hooks/useCurrentGarden';
 import { gardenAccountGroupsKeys } from '../../../packages/game/src/hooks/useGardenAccountGroups';
+import { gardenOperationsQueryKey } from '../../../packages/game/src/hooks/useGardenOperations';
+import { raisedBedGardenNotificationsQueryKey } from '../../../packages/game/src/hooks/useRaisedBedGardenNotifications';
 import { useShoppingCartQueryKey } from '../../../packages/game/src/hooks/useShoppingCart';
 import { RaisedBedDiaryAiAction } from '../../../packages/game/src/hud/raisedBed/RaisedBedDiaryAiAction';
 import { SuncokretChatHud } from '../../../packages/game/src/hud/SuncokretChatHud';
@@ -20,7 +22,10 @@ import {
     createGameState,
     GameStateContext,
 } from '../../../packages/game/src/useGameState';
-import { useCurrentGardenIdParam } from '../../../packages/game/src/useUrlState';
+import {
+    useCurrentGardenIdParam,
+    useRaisedBedCloseupParams,
+} from '../../../packages/game/src/useUrlState';
 import {
     allSorts,
     buildField,
@@ -119,7 +124,14 @@ const recommendationSorts = allSorts.map((plantSort) =>
         : plantSort,
 );
 
-function createQueryClient() {
+type ReturnVisit =
+    | 'completed'
+    | 'completed-bed'
+    | 'harvest'
+    | 'quiet'
+    | 'scheduled';
+
+function createQueryClient(returnVisit?: ReturnVisit) {
     const queryClient = new ReactQuery.QueryClient({
         defaultOptions: {
             queries: { retry: false, staleTime: Infinity },
@@ -132,7 +144,21 @@ function createQueryClient() {
             { id: 2, name: 'Drugi vrt', isSandbox: false },
         ],
     );
-    queryClient.setQueryData(currentGardenKeys('summer', gardenId), garden);
+    queryClient.setQueryData(
+        currentGardenKeys('summer', gardenId),
+        returnVisit === 'harvest'
+            ? {
+                  ...garden,
+                  raisedBeds: garden.raisedBeds.map((bed) => ({
+                      ...bed,
+                      fields: bed.fields.map((field) => ({
+                          ...field,
+                          plantStatus: 'ready',
+                      })),
+                  })),
+              }
+            : garden,
+    );
     queryClient.setQueryData(gardenAccountGroupsKeys, [
         {
             accountId: 'review-account',
@@ -156,6 +182,66 @@ function createQueryClient() {
     );
     queryClient.setQueryData(['sorts'], recommendationSorts);
     queryClient.setQueryData(['currentUser'], { id: 'review-user' });
+    if (returnVisit) {
+        const time = new Date('2026-07-01T10:00:00Z');
+        queryClient.setQueryData(
+            raisedBedGardenNotificationsQueryKey(gardenId),
+            returnVisit === 'completed' || returnVisit === 'completed-bed'
+                ? [
+                      {
+                          id: 'operation-done',
+                          header: 'Zalijevanje je završeno',
+                          content: 'Farma je zalila gredicu.',
+                          category: 'garden',
+                          type: 'operation_completed',
+                          priority: 'high',
+                          gardenId,
+                          raisedBedId,
+                          imageUrl: null,
+                          iconUrl: null,
+                          linkUrl:
+                              returnVisit === 'completed'
+                                  ? 'https://vrt.gredice.com/?gredica=Sun%C4%8Dano+Sunce&polje=2'
+                                  : 'https://vrt.gredice.com/?gredica=Sun%C4%8Dano+Sunce',
+                          metadata: {},
+                          readAt: null,
+                          timestamp: time,
+                          createdAt: time,
+                      },
+                  ]
+                : [],
+        );
+        queryClient.setQueryData(
+            gardenOperationsQueryKey({
+                gardenId,
+                includeCompleted: false,
+                pageSize: 1,
+                upcomingFrom: '2026-07-01',
+            }),
+            {
+                pageParams: [0],
+                pages: [
+                    {
+                        items:
+                            returnVisit === 'scheduled'
+                                ? [
+                                      {
+                                          id: 781,
+                                          raisedBedId,
+                                          raisedBedFieldId: null,
+                                          status: 'planned',
+                                          scheduledDate: '2026-07-03T08:00:00Z',
+                                          scheduledAt: '2026-06-22T11:00:00Z',
+                                      },
+                                  ]
+                                : [],
+                        nextCursor: null,
+                        total: returnVisit === 'scheduled' ? 1 : 0,
+                    },
+                ],
+            },
+        );
+    }
     return queryClient;
 }
 
@@ -208,6 +294,23 @@ function GardenSwitch() {
     );
 }
 
+function ReturnDestinationProbe() {
+    const [target] = useRaisedBedCloseupParams();
+    return (
+        <output aria-label="Odredište posjeta">
+            {[
+                target.gredica,
+                target['gredica-id'],
+                target.polje,
+                target['polje-kartica'],
+                target['gredica-kartica'],
+            ]
+                .filter((value) => value !== null)
+                .join(' / ')}
+        </output>
+    );
+}
+
 export function SuncokretChatHudStory({
     reviewImageUrls = ['/web-app-manifest-192x192.png'],
     review = false,
@@ -220,6 +323,7 @@ export function SuncokretChatHudStory({
     focusedRaisedBed = false,
     observeShoppingCart = false,
     settingsSection,
+    returnVisit,
 }: {
     reviewImageUrls?: string[];
     review?: boolean;
@@ -232,8 +336,12 @@ export function SuncokretChatHudStory({
     focusedRaisedBed?: boolean;
     observeShoppingCart?: boolean;
     settingsSection?: string;
+    returnVisit?: ReturnVisit;
 }) {
-    const queryClient = useMemo(createQueryClient, []);
+    const queryClient = useMemo(
+        () => createQueryClient(returnVisit),
+        [returnVisit],
+    );
     const gameStore = useMemo(() => {
         const store = createGameState({
             appBaseUrl: 'http://localhost',
@@ -319,7 +427,10 @@ export function SuncokretChatHudStory({
                                     target={contextTarget}
                                 />
                             ) : null}
-                            <SuncokretChatHud />
+                            <SuncokretChatHud
+                                showGardenUpdates={Boolean(returnVisit)}
+                            />
+                            {returnVisit ? <ReturnDestinationProbe /> : null}
                         </ChatProvider>
                     </GameFlagsContext.Provider>
                 </GameStateContext.Provider>

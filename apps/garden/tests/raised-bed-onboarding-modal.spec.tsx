@@ -2,21 +2,89 @@ import { expect, test } from '@playwright/experimental-ct-react';
 import type { Page } from '@playwright/test';
 import {
     RaisedBedOnboardingModalEventStory as OnboardingEventStory,
+    RaisedBedOnboardingHandoffStory as OnboardingHandoffStory,
     RaisedBedOnboardingModalReopenStory as OnboardingReopenStory,
     RaisedBedOnboardingModalStory as OnboardingStory,
 } from './RaisedBedOnboardingModalStory';
+import { onboardingSorts } from './raisedBedOnboardingFixtureData';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 const DESKTOP_VIEWPORT = { width: 1280, height: 800 };
 const gardenId = 101;
 const raisedBedId = 201;
 
-async function mockShoppingCart(page: Page) {
+async function mockShoppingCart(
+    page: Page,
+    {
+        persist = false,
+        failAttempt,
+    }: { persist?: boolean; failAttempt?: number } = {},
+) {
     const posts: unknown[] = [];
+    const items: {
+        id: number;
+        cartId: number;
+        gardenId: number;
+        raisedBedId: number;
+        positionIndex: number;
+        additionalData: string;
+        entityId: string;
+        entityTypeName: 'plantSort';
+        amount: number;
+        currency: 'eur';
+        status: 'new';
+        shopData: { name: string; price: number };
+    }[] = [];
 
     await page.route('**/api/gredice/**/shopping-cart', async (route) => {
         if (route.request().method() === 'POST') {
-            posts.push(route.request().postDataJSON());
+            const post: unknown = route.request().postDataJSON();
+            posts.push(post);
+            if (posts.length === failAttempt) {
+                await route.fulfill({
+                    json: { error: 'Test failure' },
+                    status: 500,
+                });
+                return;
+            }
+            if (persist) {
+                if (
+                    typeof post !== 'object' ||
+                    post === null ||
+                    !('entityId' in post) ||
+                    typeof post.entityId !== 'string' ||
+                    !('positionIndex' in post) ||
+                    typeof post.positionIndex !== 'number' ||
+                    !('additionalData' in post) ||
+                    typeof post.additionalData !== 'string'
+                ) {
+                    throw new Error('Invalid onboarding cart item');
+                }
+                const sort = onboardingSorts.find(
+                    (entry) => entry.id.toString() === post.entityId,
+                );
+                expect(sort).toBeDefined();
+                if (!sort) {
+                    throw new Error('Missing fixture sort');
+                }
+                items.push({
+                    id: items.length + 1,
+                    cartId: 1,
+                    gardenId,
+                    raisedBedId,
+                    positionIndex: post.positionIndex,
+                    additionalData: post.additionalData,
+                    entityId: post.entityId,
+                    entityTypeName: 'plantSort',
+                    amount: 1,
+                    currency: 'eur',
+                    status: 'new',
+                    shopData: {
+                        price: sort.information.plant.prices.perPlant,
+                        name: sort.information.name,
+                    },
+                });
+            }
             await route.fulfill({
                 body: JSON.stringify({ success: true }),
                 contentType: 'application/json',
@@ -30,9 +98,15 @@ async function mockShoppingCart(page: Page) {
                 allowPurchase: true,
                 hasDeliverableItems: false,
                 id: 1,
-                items: [],
+                items,
                 notes: [],
-                total: 0,
+                total:
+                    Math.round(
+                        items.reduce(
+                            (sum, item) => sum + item.shopData.price,
+                            0,
+                        ) * 100,
+                    ) / 100,
                 totalSunflowers: 0,
             }),
             contentType: 'application/json',
@@ -724,3 +798,107 @@ test('raised-bed onboarding applies the current preference default layout', asyn
     expect(entityIds).toContain('230');
     expect(entityIds).not.toContain('357');
 });
+
+for (const [device, viewport, failAttempt] of [
+    ['phone', MOBILE_VIEWPORT, undefined],
+    ['desktop', DESKTOP_VIEWPORT, 2],
+] as const) {
+    test(`starter estimate and one chosen companion reach the editable bed on ${device}`, async ({
+        mount,
+        page,
+    }) => {
+        await page.setViewportSize(viewport);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.clock.setFixedTime(new Date('2026-12-02T15:00:00Z'));
+        const posts = await mockShoppingCart(page, {
+            persist: true,
+            failAttempt,
+        });
+        await mount(<OnboardingHandoffStory />);
+
+        const dialog = page.getByRole('dialog', { name: 'Brzi plan gredice' });
+        await dialog.getByRole('button', { name: 'Dalje' }).click();
+        await dialog
+            .getByRole('button', { name: 'Prikaži prijedloge' })
+            .click();
+        await expect(dialog.getByText(/Procjena za plan 35,88/)).toBeVisible();
+        await expect(
+            dialog.getByText(/3\. prosinca 2026.*početni prijedlog/),
+        ).toBeVisible();
+        await expect(
+            dialog.getByText(
+                /1\. ožujka 2027.*prema kalendaru biljke.*Rajčica/,
+            ),
+        ).toBeVisible();
+
+        const companion = dialog.getByRole('button', {
+            name: 'Bosiljak zeleni Dobro uz Krastavac',
+        });
+        await expect(companion).toBeVisible();
+        await expect(
+            dialog.getByRole('button', {
+                name: 'Kopar vrtni Dobro uz Krastavac',
+            }),
+        ).toBeVisible();
+        await companion.click();
+        await expect(companion).toHaveAttribute('aria-pressed', 'true');
+        expect(posts).toHaveLength(0);
+        await expect(dialog.getByText(/Procjena za plan 37,87/)).toBeVisible();
+        await expect(
+            dialog.locator('[data-raised-bed-onboarding-field="7"]'),
+        ).toHaveAttribute('title', 'Bosiljak zeleni · polje 7');
+        const previewFieldOrder = await dialog
+            .locator('[data-raised-bed-onboarding-field]')
+            .evaluateAll((fields) =>
+                fields.map((field) =>
+                    field.getAttribute('data-raised-bed-onboarding-field'),
+                ),
+            );
+
+        await dialog.getByRole('button', { name: 'Dalje' }).click();
+        await expect(dialog.getByText(/Procjena za plan 37,87/)).toBeVisible();
+        await dialog
+            .getByRole('button', { name: 'Dodaj plan u košaru' })
+            .click();
+        if (failAttempt !== undefined) {
+            await expect(dialog.getByRole('alert')).toContainText(
+                'Plan nije do kraja dodan',
+            );
+            await dialog
+                .getByRole('button', { name: 'Dodaj plan u košaru' })
+                .click();
+        }
+
+        await expect(dialog).toBeHidden();
+        const bed = page.getByTestId('editable-bed');
+        await expect(
+            bed.getByRole('button', {
+                exact: true,
+                name: 'U košari: Bosiljak zeleni · Polje 7',
+            }),
+        ).toBeVisible();
+        await expect(bed.getByTestId('saved-cart-total')).toHaveText('37.87');
+        const actualFieldOrder = await bed
+            .locator('[data-raised-bed-field-position-label]')
+            .allTextContents();
+        expect(actualFieldOrder).toEqual(previewFieldOrder);
+
+        expect(posts).toHaveLength(failAttempt === undefined ? 13 : 14);
+        const companionPosts = posts.filter(
+            (post) =>
+                typeof post === 'object' &&
+                post !== null &&
+                'entityId' in post &&
+                post.entityId === '501',
+        );
+        expect(companionPosts).toEqual([
+            expect.objectContaining({ positionIndex: 6 }),
+        ]);
+        expect(posts).toContainEqual(
+            expect.objectContaining({
+                entityId: '206',
+                additionalData: '{"scheduledDate":"2027-03-01T00:00:00.000Z"}',
+            }),
+        );
+    });
+}

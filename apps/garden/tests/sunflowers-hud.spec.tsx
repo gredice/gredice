@@ -25,6 +25,57 @@ async function expectTagCenteredOnTopEdge(card: Locator) {
 }
 
 test.describe('Sunflowers HUD', () => {
+    test('offers the daily reward without auto-opening or claiming it', async ({
+        mount,
+        page,
+    }) => {
+        let claims = 0;
+        await page.route('**/accounts/current/sunflowers/daily', (route) => {
+            if (route.request().method() === 'POST') claims += 1;
+            return route.fulfill({
+                json: {
+                    canClaim: claims === 0,
+                    current: { amount: 5, day: 1 },
+                    next: { amount: 10, day: 2 },
+                    streak: [],
+                },
+            });
+        });
+        await page.route('**/accounts/current', (route) =>
+            route.fulfill({
+                json: {
+                    id: 'test-account',
+                    name: 'Test Account',
+                    sunflowers: { amount: 9039, history: [] },
+                },
+            }),
+        );
+        await page.route('**/accounts/current/sunflowers', (route) =>
+            route.fulfill({ json: { amount: 9039, history: [] } }),
+        );
+        await mount(
+            <SunflowersHudStory dailyRewardClaimable cartSunflowers={0} />,
+        );
+
+        const hud = page.locator('[data-sunflowers-hud-target]');
+        const claim = page.getByRole('button', {
+            name: 'Preuzmi dnevnu nagradu',
+        });
+        await expect(hud).toHaveAccessibleName(/Dnevna nagrada dostupna \+5/u);
+        await expect(claim).toHaveCount(0);
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        expect(claims).toBe(0);
+
+        await hud.click();
+        await claim.click();
+        await expect(
+            page.getByText('Dnevna nagrada je preuzeta.'),
+        ).toBeVisible();
+        await expect(hud).toHaveAccessibleName(/Suncokret 9\.039/u);
+        await expect(claim).toHaveCount(0);
+        expect(claims).toBe(1);
+    });
+
     test('keeps the HUD visible with an amount skeleton while the account loads', async ({
         mount,
         page,

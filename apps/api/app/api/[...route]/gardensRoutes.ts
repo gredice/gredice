@@ -1,3 +1,4 @@
+import { tz } from '@date-fns/tz';
 import { gameBackgroundPaletteKeys } from '@gredice/js/gameBackground';
 import {
     gardenPreviewContentType,
@@ -1238,7 +1239,8 @@ const app = new Hono<{ Variables: AuthVariables }>()
         '/:gardenId/operations',
         describeRoute({
             description:
-                'Get garden operations for timeline and history with cursor pagination and optional raised bed or field filters',
+                'Get operations for an owned garden with cursor pagination and optional raised bed or field filters. With upcomingFrom, return planned work on placed, active beds on or after that calendar date in Europe/Zagreb, earliest first.',
+            security: authSecurity,
         }),
         zValidator(
             'param',
@@ -1252,6 +1254,7 @@ const app = new Hono<{ Variables: AuthVariables }>()
                 cursor: z.coerce.number().int().min(0).optional(),
                 limit: z.coerce.number().int().min(1).max(50).optional(),
                 includeCompleted: queryBooleanSchema.optional(),
+                upcomingFrom: z.iso.date().optional(),
                 raisedBedId: z.coerce.number().int().min(1).optional(),
                 raisedBedFieldId: z.coerce.number().int().min(1).optional(),
                 positionIndex: z.coerce.number().int().min(0).optional(),
@@ -1265,6 +1268,7 @@ const app = new Hono<{ Variables: AuthVariables }>()
                 cursor,
                 limit,
                 includeCompleted,
+                upcomingFrom,
                 raisedBedId,
                 raisedBedFieldId,
                 positionIndex,
@@ -1332,6 +1336,21 @@ const app = new Hono<{ Variables: AuthVariables }>()
                 cursor,
                 limit,
                 includeCompleted,
+                upcoming: upcomingFrom
+                    ? {
+                          from: new Date(
+                              tz('Europe/Zagreb')(
+                                  new Date(`${upcomingFrom}T12:00:00Z`),
+                              ).setHours(0, 0, 0, 0),
+                          ),
+                          raisedBedIds: garden.raisedBeds
+                              .filter(
+                                  (bed) =>
+                                      bed.status === 'active' && bed.blockId,
+                              )
+                              .map((bed) => bed.id),
+                      }
+                    : undefined,
             });
 
             const targetsByRaisedBedId = new Map(

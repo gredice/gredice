@@ -1,3 +1,5 @@
+import { decodeUriComponentSafe } from '@gredice/js/uri';
+
 type RaisedBedWithBlockId = {
     id: number;
     blockId: string | null;
@@ -82,5 +84,19 @@ export function findRaisedBedByBlockId<TRaisedBed extends RaisedBedWithBlockId>(
     return (
         garden?.raisedBeds.find((candidate) => candidate.blockId === blockId) ??
         null
+    );
+}
+
+export function findRaisedBedByCloseupTarget<
+    TRaisedBed extends { id: number; name?: string | null },
+>(raisedBeds: readonly TRaisedBed[], name: string | null, id: number | null) {
+    if (id !== null) {
+        return raisedBeds.find((bed) => bed.id === id);
+    }
+    if (!name) return undefined;
+
+    const normalizedName = decodeUriComponentSafe(name).trim().toLowerCase();
+    return raisedBeds.find(
+        (bed) => bed.name?.trim().toLowerCase() === normalizedName,
     );
 }

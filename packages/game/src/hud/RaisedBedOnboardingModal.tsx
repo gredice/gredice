@@ -12,6 +12,7 @@ import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import {
+    type ReactNode,
     type PointerEvent as ReactPointerEvent,
     useCallback,
     useEffect,
@@ -42,18 +43,28 @@ import {
 } from '../shared-ui/game-pieces/GamePieces';
 import { useGameState } from '../useGameState';
 import { useSetRaisedBedCloseupParam } from '../useRaisedBedCloseup';
+import { raisedBedFieldSectionCount } from '../utils/raisedBedBlocks';
 import { isRaisedBedFieldOccupied } from '../utils/raisedBedFields';
+import { getRaisedBedCloseupFieldIndex } from '../utils/raisedBedOrientation';
 import { HudCard } from './components/HudCard';
+import { RaisedBedOnboardingCompanionChoice } from './RaisedBedOnboardingCompanionChoice';
 import styles from './RaisedBedOnboardingModal.module.css';
+import { RaisedBedOnboardingPlanSummary } from './RaisedBedOnboardingPlanSummary';
 import {
+    getRaisedBedOnboardingCompanions,
     getRaisedBedOnboardingLayouts,
     type RaisedBedOnboardingCare,
     type RaisedBedOnboardingGoal,
     type RaisedBedOnboardingLayout,
+    type RaisedBedOnboardingPlanPlacement,
     raisedBedOnboardingCareOptions,
     raisedBedOnboardingGoals,
     resolveRaisedBedOnboardingCrops,
 } from './raisedBedOnboardingLayouts';
+import {
+    buildRaisedBedOnboardingPlan,
+    raisedBedOnboardingFirstDraftDate,
+} from './raisedBedOnboardingPlan';
 
 const DISMISSED_STORAGE_VERSION = 1;
 const SUGGESTION_CARD_ANIMATION_MS = 360;
@@ -120,20 +131,15 @@ function writeDismissed(key: string | null) {
     window.localStorage.setItem(key, '1');
 }
 
-function tomorrowDate() {
-    const today = new Date();
-    return new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
-}
-
 function positionLabel(positionIndex: number) {
     return (positionIndex + 1).toString();
 }
 
-function cropCounts(layout: RaisedBedOnboardingLayout) {
+function cropCounts(placements: RaisedBedOnboardingPlanPlacement[]) {
     const counts = new Map<string, { count: number; label: string }>();
 
-    for (const placement of layout.placements) {
-        const key = placement.cropDetails.key;
+    for (const placement of placements) {
+        const key = placement.cropDetails.label;
         const current = counts.get(key);
         counts.set(key, {
             count: (current?.count ?? 0) + 1,
@@ -159,19 +165,16 @@ function hasRaisedBedCartActivity(
 }
 
 function LayoutGrid({
-    compact,
-    layout,
+    placements,
     selected,
+    companionPosition,
 }: {
-    compact?: boolean;
-    layout: RaisedBedOnboardingLayout;
+    placements: RaisedBedOnboardingPlanPlacement[];
     selected?: boolean;
+    companionPosition?: number;
 }) {
     const placementsByPosition = new Map(
-        layout.placements.map((placement) => [
-            placement.positionIndex,
-            placement,
-        ]),
+        placements.map((placement) => [placement.positionIndex, placement]),
     );
 
     return (
@@ -179,7 +182,7 @@ function LayoutGrid({
             aria-hidden="true"
             className={cx(
                 'grid grid-cols-3 gap-1 rounded-xl border border-[#dec49a] bg-[#8a6245] p-2 shadow-inner dark:border-[#9a6d49] dark:bg-[#4a2f20]',
-                compact ? 'w-28' : 'mx-auto w-full max-w-64 gap-1.5 p-2.5',
+                'mx-auto w-full max-w-64 gap-1.5 p-2.5',
                 selected &&
                     'border-[#e8cf9e] bg-[#7a553d] dark:border-[#7e5b3f] dark:bg-[#3a2418]',
             )}
@@ -187,39 +190,56 @@ function LayoutGrid({
                 selected ? 'selected' : 'preview'
             }
         >
-            {Array.from({ length: 18 }, (_, visualIndex) => {
-                const row = Math.floor(visualIndex / 3);
-                const col = visualIndex % 3;
-                const positionIndex = row * 3 + col;
-                const placement = placementsByPosition.get(positionIndex);
+            {Array.from(
+                { length: raisedBedFieldSectionCount * 9 },
+                (_, visualIndex) => {
+                    const row = Math.floor(visualIndex / 3);
+                    const col = visualIndex % 3;
+                    const positionIndex = getRaisedBedCloseupFieldIndex(
+                        row,
+                        col,
+                        raisedBedFieldSectionCount,
+                    );
+                    const placement = placementsByPosition.get(positionIndex);
 
-                return (
-                    <div
-                        className={cx(
-                            'relative flex aspect-square min-w-0 items-center justify-center overflow-hidden rounded-md border text-[10px] font-semibold leading-none',
-                            placement
-                                ? 'border-[#d8c194]/70 bg-[#cadb9a] dark:border-[#b4986f]/60 dark:bg-[#a9bd72]'
-                                : 'border-dashed border-[#d1ad7f]/35 bg-[#4f321f] dark:border-[#7a553d]/50 dark:bg-[#1f120c]',
-                        )}
-                        key={positionIndex}
-                        title={
-                            placement
-                                ? `${placement.cropDetails.sortName} · polje ${positionLabel(positionIndex)}`
-                                : 'Prazno za kasnije'
-                        }
-                    >
-                        {placement ? (
-                            <PlantOrSortImage
-                                alt={placement.cropDetails.sortName}
-                                className="object-cover"
-                                fill
-                                plantSort={placement.cropDetails.sort}
-                                sizes={compact ? '44px' : '76px'}
-                            />
-                        ) : null}
-                    </div>
-                );
-            })}
+                    return (
+                        <div
+                            className={cx(
+                                'relative flex aspect-square min-w-0 items-center justify-center overflow-hidden rounded-md border text-[10px] font-semibold leading-none',
+                                placement
+                                    ? 'border-[#d8c194]/70 bg-[#cadb9a] dark:border-[#b4986f]/60 dark:bg-[#a9bd72]'
+                                    : 'border-dashed border-[#d1ad7f]/35 bg-[#4f321f] dark:border-[#7a553d]/50 dark:bg-[#1f120c]',
+                                positionIndex === companionPosition &&
+                                    'border-solid ring-2 ring-green-600',
+                            )}
+                            key={positionIndex}
+                            data-raised-bed-onboarding-field={positionLabel(
+                                positionIndex,
+                            )}
+                            title={
+                                placement
+                                    ? `${placement.cropDetails.sortName} · polje ${positionLabel(positionIndex)}`
+                                    : `Prazno polje ${positionLabel(positionIndex)}`
+                            }
+                        >
+                            {placement ? (
+                                <PlantOrSortImage
+                                    alt={placement.cropDetails.sortName}
+                                    className="object-cover"
+                                    fill
+                                    plantSort={placement.cropDetails.sort}
+                                    sizes="76px"
+                                />
+                            ) : null}
+                            {positionIndex === companionPosition && (
+                                <span className="absolute left-0.5 top-0.5 z-10 rounded-full bg-background px-1.5 py-0.5 text-foreground">
+                                    {positionLabel(positionIndex)}
+                                </span>
+                            )}
+                        </div>
+                    );
+                },
+            )}
         </div>
     );
 }
@@ -270,23 +290,30 @@ function onboardingStepAnalyticsProperties(step: RaisedBedOnboardingStep) {
 
 function LayoutSuggestionCard({
     active,
+    companionPosition,
+    details,
     direction,
     layout,
     motion,
     onNext,
     onPrevious,
     showCardNavigation,
+    placements = layout.placements,
 }: {
     active?: boolean;
+    companionPosition?: number;
+    details?: ReactNode;
     direction: 'next' | 'previous';
     layout: RaisedBedOnboardingLayout;
     motion: 'exit' | 'idle';
     onNext?: () => void;
     onPrevious?: () => void;
     showCardNavigation?: boolean;
+    placements?: RaisedBedOnboardingPlanPlacement[];
 }) {
     return (
         <div
+            aria-hidden={motion === 'exit' ? true : undefined}
             className={cx(
                 gameCardClassName,
                 'grid w-full gap-4 p-4 text-left md:grid-cols-[minmax(0,1fr)_16rem] md:items-center',
@@ -346,30 +373,41 @@ function LayoutSuggestionCard({
                     ))}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                    {cropCounts(layout).map((item) => (
+                    {cropCounts(placements).map((item) => (
                         <span className={styles.cropTag} key={item.label}>
                             {item.label} x{item.count.toString()}
                         </span>
                     ))}
                 </div>
+                {details}
             </Stack>
-            <LayoutGrid layout={layout} selected />
+            <LayoutGrid
+                companionPosition={companionPosition}
+                placements={placements}
+                selected
+            />
         </div>
     );
 }
 
 function LayoutSuggestionCarousel({
+    companionPosition,
+    details,
     direction,
     layout,
     layoutCount,
     onNext,
     onPrevious,
+    placements,
 }: {
+    companionPosition?: number;
+    details: ReactNode;
     direction: 'next' | 'previous';
     layout: RaisedBedOnboardingLayout;
     layoutCount: number;
     onNext: () => void;
     onPrevious: () => void;
+    placements: RaisedBedOnboardingPlanPlacement[];
 }) {
     const multipleLayouts = layoutCount > 1;
     const [activeLayout, setActiveLayout] = useState(layout);
@@ -509,12 +547,25 @@ function LayoutSuggestionCarousel({
                     ) : null}
                     <LayoutSuggestionCard
                         active
+                        companionPosition={
+                            activeLayout.id === layout.id
+                                ? companionPosition
+                                : undefined
+                        }
+                        details={
+                            activeLayout.id === layout.id ? details : undefined
+                        }
                         direction={transitionDirection}
                         key={`active-${activeLayout.id}`}
                         layout={activeLayout}
                         motion="idle"
                         onNext={onNext}
                         onPrevious={onPrevious}
+                        placements={
+                            activeLayout.id === layout.id
+                                ? placements
+                                : activeLayout.placements
+                        }
                         showCardNavigation={multipleLayouts}
                     />
                 </div>
@@ -573,6 +624,10 @@ export function RaisedBedOnboardingModal({
     const [selectedLayoutId, setSelectedLayoutId] = useState<string | null>(
         null,
     );
+    const [companionChoice, setCompanionChoice] = useState<{
+        layoutId: string;
+        sortId: number;
+    } | null>(null);
     const [layoutCarouselDirection, setLayoutCarouselDirection] = useState<
         'next' | 'previous'
     >('next');
@@ -583,6 +638,9 @@ export function RaisedBedOnboardingModal({
     }>({ dismissed: true, key: null });
     const [applyError, setApplyError] = useState<string | null>(null);
     const [isApplying, setIsApplying] = useState(false);
+    const [draftTargetBedId, setDraftTargetBedId] = useState<number | null>(
+        null,
+    );
     const resolvedRef = useRef(false);
     const openedRef = useRef(false);
     const lastTrackedStepViewRef = useRef<string | null>(null);
@@ -610,6 +668,34 @@ export function RaisedBedOnboardingModal({
         layouts.find((layout) => layout.id === selectedLayoutId) ??
         layouts[0] ??
         null;
+    const showPlan = step === 'layouts' || step === 'tasks';
+    const companionOptions = useMemo(
+        () =>
+            selectedLayout && showPlan
+                ? getRaisedBedOnboardingCompanions(
+                      selectedLayout,
+                      sortsQuery.data ?? [],
+                  )
+                : [],
+        [selectedLayout, showPlan, sortsQuery.data],
+    );
+    const selectedCompanion =
+        companionChoice?.layoutId === selectedLayout?.id
+            ? companionOptions.find(
+                  (option) =>
+                      option.cropDetails.sortId === companionChoice?.sortId,
+              )
+            : undefined;
+    const planPlacements = selectedCompanion
+        ? [...(selectedLayout?.placements ?? []), selectedCompanion]
+        : (selectedLayout?.placements ?? []);
+    const plan =
+        selectedLayout && showPlan
+            ? buildRaisedBedOnboardingPlan(
+                  planPlacements,
+                  raisedBedOnboardingFirstDraftDate(),
+              )
+            : null;
     const selectedLayoutIndex = Math.max(
         0,
         selectedLayout
@@ -620,6 +706,16 @@ export function RaisedBedOnboardingModal({
     const targetRaisedBed = useMemo(() => {
         if (!currentGarden || currentGarden.isSandbox) {
             return null;
+        }
+
+        if (draftTargetBedId !== null) {
+            return (
+                currentGarden.raisedBeds.find(
+                    (bed) =>
+                        bed.id === draftTargetBedId &&
+                        !isRaisedBedAbandoned(bed.status),
+                ) ?? null
+            );
         }
 
         const hasPlantedFields = currentGarden.raisedBeds.some((raisedBed) =>
@@ -637,7 +733,7 @@ export function RaisedBedOnboardingModal({
                 (raisedBed) => !isRaisedBedAbandoned(raisedBed.status),
             ) ?? null
         );
-    }, [cartQuery.data, currentGarden]);
+    }, [cartQuery.data, currentGarden, draftTargetBedId]);
 
     const targetBlock = useMemo(() => {
         if (!currentGarden || !targetRaisedBed) {
@@ -695,7 +791,7 @@ export function RaisedBedOnboardingModal({
         !cartQuery.isFetching;
     const canRenderOnboarding = Boolean(
         enabled &&
-            dataReady &&
+            (dataReady || (open && draftTargetBedId !== null)) &&
             targetRaisedBed &&
             targetBlock &&
             layouts.length > 0,
@@ -728,6 +824,7 @@ export function RaisedBedOnboardingModal({
             writeDismissed(dismissedKey);
             setDismissedSnapshot({ dismissed: true, key: dismissedKey });
             setOpen(false);
+            setDraftTargetBedId(null);
             focusRaisedBed();
             track('game_raised_bed_onboarding_dismissed', {
                 ...analyticsProperties,
@@ -765,11 +862,13 @@ export function RaisedBedOnboardingModal({
         setApplyError(null);
         setLayoutCarouselDirection('next');
         setSelectedLayoutId(null);
+        setCompanionChoice(null);
+        setDraftTargetBedId(null);
         lastTrackedStepViewRef.current = null;
     }, [dismissedKey]);
 
     useEffect(() => {
-        if (!enabled || !dataReady) {
+        if (!enabled || !dataReady || draftTargetBedId !== null) {
             return;
         }
 
@@ -793,6 +892,7 @@ export function RaisedBedOnboardingModal({
     }, [
         canAutoOpenOnboarding,
         dataReady,
+        draftTargetBedId,
         enabled,
         onboardingAnalyticsProperties,
         reportResolved,
@@ -900,46 +1000,78 @@ export function RaisedBedOnboardingModal({
     }
 
     async function applyLayout() {
-        if (!currentGarden || !targetRaisedBed || !selectedLayout) {
+        if (
+            !currentGarden ||
+            !targetRaisedBed ||
+            !selectedLayout ||
+            !plan ||
+            isApplying
+        ) {
             return;
         }
 
+        const firstDraftDate = raisedBedOnboardingFirstDraftDate();
+        if (
+            plan.placements.some(
+                ({ scheduledDate }) => new Date(scheduledDate) < firstDraftDate,
+            )
+        ) {
+            setApplyError(
+                'Predloženi termini su osvježeni. Pregledaj ih prije dodavanja plana.',
+            );
+            return;
+        }
+
+        const cartId = cartQuery.data?.id;
         setApplyError(null);
+        setDraftTargetBedId(targetRaisedBed.id);
         setIsApplying(true);
         showShoppingCartTransientHub();
 
         try {
-            const scheduledDate = tomorrowDate().toISOString();
-            const existingItems =
-                cartQuery.data?.items.filter(
-                    (item) =>
-                        item.entityTypeName === 'plantSort' &&
-                        item.gardenId === currentGarden.id &&
-                        item.raisedBedId === targetRaisedBed.id &&
-                        typeof item.positionIndex === 'number',
-                ) ?? [];
-            const selectedPositionIndices = new Set(
-                selectedLayout.placements.map(
-                    (placement) => placement.positionIndex,
-                ),
-            );
-
-            for (const item of existingItems) {
-                if (
-                    typeof item.positionIndex === 'number' &&
-                    selectedPositionIndices.has(item.positionIndex)
-                ) {
-                    await setCartItem.mutateAsync({
-                        ...item,
-                        gardenId: item.gardenId ?? undefined,
-                        raisedBedId: item.raisedBedId ?? undefined,
-                        positionIndex: item.positionIndex,
-                        amount: 0,
-                    });
-                }
+            const refreshedCart = await cartQuery.refetch();
+            if (
+                refreshedCart.isError ||
+                !refreshedCart.data ||
+                refreshedCart.data.id !== cartId
+            ) {
+                throw new Error(
+                    'Shopping cart changed before applying the plan',
+                );
             }
+            const existingItems = refreshedCart.data.items.filter(
+                (item) =>
+                    item.entityTypeName === 'plantSort' &&
+                    item.gardenId === currentGarden.id &&
+                    item.raisedBedId === targetRaisedBed.id &&
+                    item.status !== 'paid',
+            );
+            const placementsToAdd = plan.placements.filter((placement) => {
+                const matchingItems = existingItems.filter(
+                    (item) => item.positionIndex === placement.positionIndex,
+                );
+                const [existingItem] = matchingItems;
+                if (!existingItem) {
+                    return true;
+                }
+                if (
+                    matchingItems.length === 1 &&
+                    existingItem.entityId ===
+                        placement.cropDetails.sortId.toString() &&
+                    existingItem.amount === 1 &&
+                    existingItem.currency === 'eur' &&
+                    existingItem.additionalData ===
+                        JSON.stringify({
+                            scheduledDate: placement.scheduledDate,
+                        })
+                ) {
+                    // This position already holds the intended crop after a partial save.
+                    return false;
+                }
+                throw new Error('Another draft already occupies this field');
+            });
 
-            for (const placement of selectedLayout.placements) {
+            for (const placement of placementsToAdd) {
                 await setCartItem.mutateAsync({
                     entityTypeName: 'plantSort',
                     entityId: placement.cropDetails.sortId.toString(),
@@ -947,7 +1079,9 @@ export function RaisedBedOnboardingModal({
                     gardenId: currentGarden.id,
                     raisedBedId: targetRaisedBed.id,
                     positionIndex: placement.positionIndex,
-                    additionalData: JSON.stringify({ scheduledDate }),
+                    additionalData: JSON.stringify({
+                        scheduledDate: placement.scheduledDate,
+                    }),
                 });
             }
 
@@ -956,7 +1090,7 @@ export function RaisedBedOnboardingModal({
                 garden_id: currentGarden.id,
                 layout_id: selectedLayout.id,
                 raised_bed_id: targetRaisedBed.id,
-                planted_fields: selectedLayout.placements.length,
+                planted_fields: plan.placements.length,
             });
             onApplied?.();
             dismiss('applied');
@@ -966,7 +1100,7 @@ export function RaisedBedOnboardingModal({
                 error,
             );
             setApplyError(
-                'Plan sadnje nije dodan u košaru. Pokušaj ponovno ili nastavi ručno.',
+                'Plan nije do kraja dodan. Pokušaj ponovno ili provjeri spremljena polja u košari.',
             );
         } finally {
             scheduleHideShoppingCartTransientHub();
@@ -975,8 +1109,7 @@ export function RaisedBedOnboardingModal({
     }
 
     if (
-        !enabled ||
-        !dataReady ||
+        !canRenderOnboarding ||
         !targetRaisedBed ||
         !targetBlock ||
         layouts.length === 0
@@ -1001,7 +1134,7 @@ export function RaisedBedOnboardingModal({
             {previousStep ? (
                 <GameMedallionButton
                     className="justify-self-start"
-                    disabled={isApplying}
+                    disabled={draftTargetBedId !== null}
                     icon={<Left className="size-5 stroke-[2.5]" />}
                     label="Natrag"
                     onClick={() => goToStep(previousStep)}
@@ -1045,7 +1178,7 @@ export function RaisedBedOnboardingModal({
                         )}
                         data-tone="grass"
                         variant="plain"
-                        disabled={!selectedLayout}
+                        disabled={!plan}
                         endDecorator={<Navigate className="size-5" />}
                         onClick={() => goToStep('tasks')}
                         size="lg"
@@ -1060,7 +1193,7 @@ export function RaisedBedOnboardingModal({
                         )}
                         data-tone="grass"
                         variant="plain"
-                        disabled={!selectedLayout}
+                        disabled={!plan}
                         loading={isApplying}
                         onClick={applyLayout}
                         size="lg"
@@ -1079,6 +1212,8 @@ export function RaisedBedOnboardingModal({
             title="Brzi plan gredice"
             modal={false}
             open={open}
+            dismissible={!isApplying}
+            disablePointerDismissal
             onOpenChange={(nextOpen) => {
                 if (nextOpen) {
                     setOpen(true);
@@ -1088,7 +1223,7 @@ export function RaisedBedOnboardingModal({
                     });
                     return;
                 }
-                if (!nextOpen) {
+                if (!nextOpen && !isApplying) {
                     dismiss('closed');
                 }
             }}
@@ -1311,13 +1446,45 @@ export function RaisedBedOnboardingModal({
                                             Odaberi raspored
                                         </Typography>
                                         <Typography level="body2" secondary>
-                                            Svi prijedlozi ostavljaju šest
-                                            praznih polja za tvoje kasnije
-                                            ideje.
+                                            {companionOptions.length > 0
+                                                ? 'Odaberi plan i po želji dodaj biljku u prazno polje.'
+                                                : 'Nakon dodavanja plana možeš urediti prazna polja.'}
                                         </Typography>
                                     </Stack>
-                                    {selectedLayout ? (
+                                    {selectedLayout && plan ? (
                                         <LayoutSuggestionCarousel
+                                            companionPosition={
+                                                companionOptions[0]
+                                                    ?.positionIndex
+                                            }
+                                            details={
+                                                <>
+                                                    <RaisedBedOnboardingPlanSummary
+                                                        plan={plan}
+                                                    />
+                                                    <RaisedBedOnboardingCompanionChoice
+                                                        options={
+                                                            companionOptions
+                                                        }
+                                                        selectedSortId={
+                                                            selectedCompanion
+                                                                ?.cropDetails
+                                                                .sortId ?? null
+                                                        }
+                                                        onChange={(sortId) =>
+                                                            setCompanionChoice(
+                                                                sortId === null
+                                                                    ? null
+                                                                    : {
+                                                                          layoutId:
+                                                                              selectedLayout.id,
+                                                                          sortId,
+                                                                      },
+                                                            )
+                                                        }
+                                                    />
+                                                </>
+                                            }
                                             direction={layoutCarouselDirection}
                                             layout={selectedLayout}
                                             layoutCount={layouts.length}
@@ -1333,6 +1500,7 @@ export function RaisedBedOnboardingModal({
                                                     'previous',
                                                 )
                                             }
+                                            placements={planPlacements}
                                         />
                                     ) : null}
                                 </Stack>
@@ -1418,9 +1586,15 @@ export function RaisedBedOnboardingModal({
                                                                     level="body3"
                                                                     secondary
                                                                 >
-                                                                    {
-                                                                        task.shortDescription
-                                                                    }
+                                                                    {task.id ===
+                                                                        'add-plan-to-cart' &&
+                                                                    selectedCompanion
+                                                                        ? `Dodaj ${planPlacements.length.toString()} predloženih sadnji u košaru.`
+                                                                        : task.id ===
+                                                                                'customize-empty-fields' &&
+                                                                            selectedCompanion
+                                                                          ? 'Preostala prazna polja možeš urediti u gredici.'
+                                                                          : task.shortDescription}
                                                                 </Typography>
                                                             </Stack>
                                                         </li>
@@ -1444,11 +1618,14 @@ export function RaisedBedOnboardingModal({
                                                         Spremno za košaru
                                                     </Typography>
                                                 </Row>
-                                                {selectedLayout ? (
+                                                {selectedLayout && plan ? (
                                                     <>
                                                         <LayoutGrid
-                                                            layout={
-                                                                selectedLayout
+                                                            companionPosition={
+                                                                selectedCompanion?.positionIndex
+                                                            }
+                                                            placements={
+                                                                planPlacements
                                                             }
                                                             selected
                                                         />
@@ -1467,6 +1644,9 @@ export function RaisedBedOnboardingModal({
                                                                 }
                                                             </Typography>
                                                         </Stack>
+                                                        <RaisedBedOnboardingPlanSummary
+                                                            plan={plan}
+                                                        />
                                                     </>
                                                 ) : null}
                                                 {applyError ? (

@@ -217,6 +217,93 @@ test('keeps advanced field imagery visible without blocking planting mode', asyn
     await expect(underlyingPicker).toHaveAttribute('data-clicked', 'true');
 });
 
+test('opens the changed field link while keeping in-field plant tabs usable', async ({
+    mount,
+    page,
+}) => {
+    const plantings = [
+        selectedPlanting(),
+        selectedPlanting({
+            id: 902,
+            plantSortId: 43,
+            selectedTask: {
+                scheduledDate: '2099-08-12T00:00:00.000Z',
+                sowingLocation: 'direct',
+                status: 'blocked',
+                verification: null,
+            },
+        }),
+        selectedPlanting({
+            anchorPositionIndex: 16,
+            id: 903,
+            memberships: [
+                {
+                    isAnchor: true,
+                    positionIndex: 16,
+                    relativeColumn: 0,
+                    relativeRow: 0,
+                },
+            ],
+            plantSortId: 44,
+        }),
+    ];
+    const plantSorts = [
+        plantSort(42, 'Bosiljak'),
+        plantSort(43, 'Rajčica'),
+        plantSort(44, 'Tikvica'),
+    ];
+    const component = await mount(
+        <AdvancedSowingPersistedStory
+            plantings={plantings}
+            plantSorts={plantSorts}
+        />,
+    );
+    const updateLink = (searchParams: string) =>
+        component.update(
+            <AdvancedSowingPersistedStory
+                plantings={plantings}
+                plantSorts={plantSorts}
+                searchParams={searchParams}
+            />,
+        );
+    const dialog = page.getByRole('dialog');
+    const tomatoTab = page.getByRole('tab', { name: 'Rajčica' });
+
+    const tomatoTrigger = component.locator(
+        '[data-advanced-sowing-field-segment="advanced:902"]',
+    );
+    await expect(tomatoTrigger).toHaveAccessibleName(/Blokirano/u);
+    await tomatoTrigger.click();
+    await expect(dialog).toHaveAccessibleName('Biljka "Rajčica"');
+
+    await updateLink('polje=18&polje-kartica=operations');
+    await expect(dialog).toHaveAccessibleName('Biljka "Bosiljak"');
+    await expect(page.getByRole('tab', { name: 'Radnje' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+    );
+    await tomatoTab.click();
+    await expect(dialog).toHaveAccessibleName('Biljka "Rajčica"');
+
+    await updateLink('polje=18&polje-kartica=diary');
+    await expect(dialog).toHaveAccessibleName('Biljka "Bosiljak"');
+    await expect(page.getByRole('tab', { name: 'Dnevnik' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+    );
+    await tomatoTab.click();
+
+    await updateLink('polje=17&polje-kartica=operations');
+    await expect(dialog).toHaveCount(1);
+    await expect(dialog).toHaveAccessibleName('Biljka "Tikvica"');
+    await expect(page.getByRole('tab', { name: 'Radnje' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+    );
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+});
+
 test('keeps one persisted 2 by 2 planting visible with every membership', async ({
     mount,
     page,

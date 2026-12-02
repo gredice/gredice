@@ -32,6 +32,7 @@ import { useIsLocalHudPreview } from '../../localPreview';
 import { ButtonGreen } from '../../shared-ui/ButtonGreen';
 import { GameModal } from '../../shared-ui/game-modal';
 import { gameCardClassName } from '../../shared-ui/game-pieces/GamePieces';
+import { isRaisedBedSensorDataStale } from './raisedBedSensorFreshness';
 import { useNeighboringRaisedBeds } from './useNeighboringRaisedBeds';
 
 /**
@@ -648,16 +649,8 @@ function SensorInfoModal({
     );
 }
 
-const STALE_THRESHOLD_MS = 48 * 60 * 60 * 1000; // 48 hours
-
 /** A reading in the action bar: a 44 px touch target on phones. */
 const sensorChipClassName = 'max-md:min-h-11';
-
-function isSensorDataStale(updatedAt: string | null | undefined): boolean {
-    if (!updatedAt) return true;
-    const updatedTime = new Date(updatedAt).getTime();
-    return Date.now() - updatedTime > STALE_THRESHOLD_MS;
-}
 
 export function RaisedBedSensorInfo({
     gardenId,
@@ -953,7 +946,7 @@ export function RaisedBedSensorInfo({
                                         )}
                                         {!isLoading && !error && (
                                             <span>
-                                                {isSensorDataStale(
+                                                {isRaisedBedSensorDataStale(
                                                     group.soilMoisture
                                                         ?.updatedAt,
                                                 )
@@ -1010,7 +1003,7 @@ export function RaisedBedSensorInfo({
                                         )}
                                         {!isLoading && !error && (
                                             <span>
-                                                {isSensorDataStale(
+                                                {isRaisedBedSensorDataStale(
                                                     group.soilTemperature
                                                         ?.updatedAt,
                                                 )

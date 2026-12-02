@@ -41,12 +41,50 @@
         0 4px 10px rgb(20 10 4 / 0.28);
 }
 
+.tile[data-field-appearance="draft"],
+.tile[data-field-appearance="ordered"] {
+    background: var(--tone-tint);
+}
+
+.tile[data-field-appearance="draft"] {
+    border-style: dashed;
+    border-bottom-width: 2px;
+    box-shadow: none;
+}
+
+.plantingLabel {
+    position: absolute;
+    inset-inline: 1px;
+    bottom: 1px;
+    z-index: 2;
+    padding-block: 1px;
+    border-radius: 6px;
+    background: var(--tone-tint);
+    color: var(--tone-ink);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    line-height: 1;
+    text-align: center;
+    pointer-events: none;
+}
+
 /* An empty field: a dashed cream outline on the soil. */
 .tile[data-field-appearance="empty"] {
     border: 2px dashed #e1cbb8;
     background: rgb(254 250 246 / 0.14);
     color: #fefaf6;
     box-shadow: none;
+}
+
+.tile:focus-visible {
+    outline: 3px solid #fefaf6;
+    outline-offset: 2px;
+}
+
+.tile:disabled {
+    cursor: default;
+    opacity: 0.6;
+    pointer-events: none;
 }
 
 .tile:hover:not(:disabled) {
@@ -63,19 +101,10 @@
     transform: translateY(2px);
 }
 
-.tile:not([data-field-appearance="empty"]):active:not(:disabled) {
+.tile:where(
+    :not([data-field-appearance="empty"], [data-field-appearance="draft"])
+):active:not(:disabled) {
     border-bottom-width: 3px;
-}
-
-.tile:focus-visible {
-    outline: 3px solid #fefaf6;
-    outline-offset: 2px;
-}
-
-.tile:disabled {
-    cursor: default;
-    opacity: 0.6;
-    pointer-events: none;
 }
 
 /* Carried to another field. */
@@ -114,6 +143,13 @@
     filter: drop-shadow(0 3px 2px rgb(42 27 15 / 0.25));
     pointer-events: none;
     user-select: none;
+}
+
+.tile[data-field-appearance="draft"] .art,
+.tile[data-field-appearance="ordered"] .art {
+    align-self: start;
+    width: 59%;
+    margin-top: 2px;
 }
 
 /* Two plants sharing one field, side by side. */

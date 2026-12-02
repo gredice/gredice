@@ -21,3 +21,34 @@ export function plantLifecycleMilestones(
         );
     return { sowed, sprouted, ready, harvested };
 }
+
+export function getRaisedBedFieldPlantingState(
+    field: RaisedBedFieldPlantHistoryEntry,
+): 'ordered' | 'verification' | 'blocked' | null {
+    if (field.toBeRemoved || field.plantDeadDate) return null;
+    if (field.plantStatus === 'blocked') return 'blocked';
+    if (field.plantStatus === 'pendingVerification') return 'verification';
+    if (
+        !plantLifecycleMilestones(field).sowed &&
+        (field.plantStatus === 'new' ||
+            field.plantStatus === 'planned' ||
+            (!field.plantStatus && field.plantScheduledDate))
+    ) {
+        return 'ordered';
+    }
+    return null;
+}
+
+export type RaisedBedFieldPlantingState =
+    | 'draft'
+    | NonNullable<ReturnType<typeof getRaisedBedFieldPlantingState>>;
+
+export const raisedBedFieldPlantingLabels: Record<
+    RaisedBedFieldPlantingState,
+    string
+> = {
+    draft: 'U košari',
+    ordered: 'Čeka sijanje',
+    verification: 'Provjera',
+    blocked: 'Blokirano',
+};

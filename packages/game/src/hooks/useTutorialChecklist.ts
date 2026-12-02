@@ -26,6 +26,23 @@ export type TutorialChecklistState = Awaited<
 >;
 export type TutorialChecklistGroup = TutorialChecklistState['groups'][number];
 export type TutorialChecklistTask = TutorialChecklistGroup['tasks'][number];
+export type TutorialFieldTarget = NonNullable<
+    TutorialChecklistTask['plantedFields']
+>[number];
+export type TutorialCareBed = NonNullable<
+    TutorialChecklistTask['careBeds']
+>[number];
+export type TutorialCareDecision = 'water' | 'wait';
+
+export type TutorialReadyInput =
+    | string
+    | {
+          taskKey: string;
+          gardenId: number;
+          raisedBedId: number;
+          positionIndex?: number;
+          decision?: TutorialCareDecision;
+      };
 
 export function useTutorialChecklist() {
     return useQuery({
@@ -63,11 +80,22 @@ export function useMarkTutorialChecklistTaskReady() {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: async (taskKey: string) => {
+        mutationFn: async (input: TutorialReadyInput) => {
+            const taskKey = typeof input === 'string' ? input : input.taskKey;
+            const query =
+                typeof input === 'string'
+                    ? {}
+                    : {
+                          decision: input.decision,
+                          gardenId: input.gardenId.toString(),
+                          raisedBedId: input.raisedBedId.toString(),
+                          positionIndex: input.positionIndex?.toString(),
+                      };
             const response = await clientAuthenticated().api.accounts.current[
                 'tutorial-checklist'
             ][':taskKey'].ready.$post({
                 param: { taskKey },
+                query,
             });
             if (!response.ok) {
                 const reason = await response.text();

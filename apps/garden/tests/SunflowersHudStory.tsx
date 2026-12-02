@@ -151,10 +151,12 @@ const nextNavigationRouter = {
 function createSunflowersHudQueryClient({
     accountSunflowers,
     cartSunflowers,
+    dailyRewardClaimable = false,
     history = [],
 }: {
     accountSunflowers: number;
     cartSunflowers: number;
+    dailyRewardClaimable?: boolean;
     history?: Array<{
         amount: number;
         createdAt: string;
@@ -178,8 +180,9 @@ function createSunflowersHudQueryClient({
         },
     });
     queryClient.setQueryData(['accounts', 'current', 'sunflowers', 'daily'], {
-        current: { amount: 0, day: 1 },
-        next: { amount: 1, day: 2 },
+        canClaim: dailyRewardClaimable,
+        current: { amount: 5, day: 1 },
+        next: { amount: 10, day: 2 },
     });
     queryClient.setQueryData(['shopping-cart'], {
         allowPurchase: true,
@@ -237,11 +240,13 @@ function NextNavigationTestProvider({ children }: PropsWithChildren) {
 function SunflowersHudTestProviders({
     accountSunflowers,
     cartSunflowers,
+    dailyRewardClaimable,
     history,
     children,
 }: PropsWithChildren<{
     accountSunflowers: number;
     cartSunflowers: number;
+    dailyRewardClaimable?: boolean;
     history?: Array<{
         amount: number;
         createdAt: string;
@@ -254,9 +259,10 @@ function SunflowersHudTestProviders({
             createSunflowersHudQueryClient({
                 accountSunflowers,
                 cartSunflowers,
+                dailyRewardClaimable,
                 history,
             }),
-        [accountSunflowers, cartSunflowers, history],
+        [accountSunflowers, cartSunflowers, dailyRewardClaimable, history],
     );
 
     return (
@@ -269,17 +275,26 @@ function SunflowersHudTestProviders({
 export function SunflowersHudStory({
     accountSunflowers = 9034,
     cartSunflowers = 10470,
+    dailyRewardClaimable = false,
 }: {
     accountSunflowers?: number;
     cartSunflowers?: number;
+    dailyRewardClaimable?: boolean;
 }) {
     return (
         <div className="min-h-96 p-12">
             <SunflowersHudTestProviders
                 accountSunflowers={accountSunflowers}
                 cartSunflowers={cartSunflowers}
+                dailyRewardClaimable={dailyRewardClaimable}
             >
-                <SunflowersHud />
+                <NuqsTestingAdapter>
+                    <NextNavigationTestProvider>
+                        <SunflowersHud
+                            showDailyRewardShortcut={dailyRewardClaimable}
+                        />
+                    </NextNavigationTestProvider>
+                </NuqsTestingAdapter>
             </SunflowersHudTestProviders>
         </div>
     );

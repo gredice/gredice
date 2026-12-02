@@ -1,5 +1,16 @@
 export type RaisedBedOrientation = 'vertical' | 'horizontal';
 
+export function getRaisedBedCloseupFieldIndex(
+    row: number,
+    column: number,
+    blockCount: number,
+) {
+    const blockIndex = blockCount - 1 - Math.floor(row / 3);
+    return (
+        getPositionIndexFromGrid(row % 3, column, 'vertical') + blockIndex * 9
+    );
+}
+
 export function getPositionIndexFromGrid(
     rowIndex: number,
     colIndex: number,

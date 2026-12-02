@@ -17,6 +17,8 @@ import { useGameAnalytics } from '../analytics/GameAnalyticsContext';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useShoppingCart } from '../hooks/useShoppingCart';
 import {
+    type TutorialCareBed,
+    type TutorialCareDecision,
     type TutorialChecklistGroup,
     type TutorialChecklistState,
     type TutorialChecklistTask,
@@ -39,6 +41,11 @@ import {
     waitForPlantPickerTrigger,
 } from './raisedBed/plantPickerNavigation';
 import styles from './TutorialChecklistHud.module.css';
+import { TutorialWateringCare } from './TutorialWateringCare';
+import {
+    type TutorialFieldVisit,
+    useTutorialFieldVisit,
+} from './useTutorialFieldVisit';
 import { openWeatherHud } from './WeatherHud';
 
 const tutorialTaskListIconSrc = '/assets/hud/tutorial-task-list.png';
@@ -317,6 +324,9 @@ function findChecklistTask(
 function isTaskReadyAfterOpen(task: TutorialChecklistTask) {
     return (
         task.completion === 'manual' &&
+        task.actionTarget !== 'care' &&
+        task.actionTarget !== 'diary' &&
+        task.actionTarget !== 'field' &&
         task.actionTarget !== 'raisedBedOnboarding'
     );
 }
@@ -364,7 +374,10 @@ function shouldCloseChecklistBeforeOpen(task: TutorialChecklistTask) {
     );
 }
 
-function useOpenTaskTarget(onChecklistOpenChange: (open: boolean) => void) {
+function useOpenTaskTarget(
+    onChecklistOpenChange: (open: boolean) => void,
+    onFieldVisit: (task: TutorialChecklistTask) => Promise<void>,
+) {
     const { data: currentGarden } = useCurrentGarden();
     const { data: cart } = useShoppingCart();
     const [, setBackpackOpen] = useBackpackOpenParam();
@@ -373,7 +386,13 @@ function useOpenTaskTarget(onChecklistOpenChange: (open: boolean) => void) {
     const { mutate: setRaisedBedCloseupParam } = useSetRaisedBedCloseupParam();
 
     async function openFirstEmptyRaisedBedPlantPicker() {
-        const target = findFirstEmptyRaisedBedField(currentGarden, cart?.items);
+        const target = findFirstEmptyRaisedBedField(
+            currentGarden,
+            cart?.items,
+            {
+                includeNotYetActiveRaisedBeds: true,
+            },
+        );
         if (!target) {
             return false;
         }
@@ -456,6 +475,7 @@ function useOpenTaskTarget(onChecklistOpenChange: (open: boolean) => void) {
                 break;
             case 'diary':
             case 'field':
+                await onFieldVisit(task);
                 break;
         }
     };
@@ -565,18 +585,26 @@ function TutorialChecklistTaskRow({
 function TutorialChecklistContent({
     allTasksFinished,
     animateCompletion,
+    fieldVisitFailed,
     onDismissCompleted,
+    onFieldVisit,
     onOpenChange,
 }: {
     allTasksFinished: boolean;
     animateCompletion: boolean;
+    fieldVisitFailed: boolean;
     onDismissCompleted: () => void;
+    onFieldVisit: (task: TutorialChecklistTask) => Promise<void>;
     onOpenChange: (open: boolean) => void;
 }) {
     const checklistQuery = useTutorialChecklist();
     const claimTask = useClaimTutorialChecklistTask();
     const markTaskReady = useMarkTutorialChecklistTaskReady();
-    const openTarget = useOpenTaskTarget(onOpenChange);
+    const openTarget = useOpenTaskTarget(onOpenChange, onFieldVisit);
+    const { data: currentGarden } = useCurrentGarden();
+    const [careTask, setCareTask] = useState<TutorialChecklistTask | null>(
+        null,
+    );
     const [expandedGroups, setExpandedGroups] = useState<
         Record<string, boolean>
     >({});
@@ -604,6 +632,11 @@ function TutorialChecklistContent({
             ...checklistTaskProperties(task),
         });
 
+        if (task.actionTarget === 'care') {
+            setCareTask(task);
+            return;
+        }
+
         await openTarget(task);
 
         if (isTaskReadyAfterOpen(task)) {
@@ -614,6 +647,39 @@ function TutorialChecklistContent({
                 ...checklistTaskProperties(readyTask),
             });
         }
+    }
+
+    async function handleCareDecision(
+        task: TutorialChecklistTask,
+        decision: TutorialCareDecision,
+        bed: TutorialCareBed,
+    ) {
+        const nextState = await markTaskReady.mutateAsync({
+            taskKey: task.key,
+            decision,
+            gardenId: bed.gardenId,
+            raisedBedId: bed.raisedBedId,
+        });
+        track('game_tutorial_checklist_task_ready_marked', {
+            ...checklistProgressProperties(nextState),
+            ...checklistTaskProperties(
+                findChecklistTask(nextState, task.key) ?? task,
+            ),
+            decision,
+        });
+    }
+
+    if (careTask?.careBeds?.length) {
+        return (
+            <TutorialWateringCare
+                beds={careTask.careBeds}
+                onBack={() => setCareTask(null)}
+                onDecision={(decision, bed) =>
+                    handleCareDecision(careTask, decision, bed)
+                }
+                preferredGardenId={currentGarden?.id}
+            />
+        );
     }
 
     if (checklistQuery.isLoading) {
@@ -643,6 +709,11 @@ function TutorialChecklistContent({
 
     return (
         <Stack spacing={4}>
+            {fieldVisitFailed && (
+                <p className="text-sm text-destructive" role="alert">
+                    Biljka se nije mogla otvoriti. Pokušaj ponovno.
+                </p>
+            )}
             <Stack
                 alignItems="center"
                 spacing={2}
@@ -850,6 +921,27 @@ export function TutorialChecklistHud({
     const queryClient = useQueryClient();
     const { data, isFetched } = useTutorialChecklist();
     const { track } = useGameAnalytics();
+    const { mutateAsync: markFieldVisitReady } =
+        useMarkTutorialChecklistTaskReady();
+    const handleFieldVisit = useCallback(
+        async ({ field, task }: TutorialFieldVisit) => {
+            const nextState = await markFieldVisitReady({
+                taskKey: task.key,
+                gardenId: field.gardenId,
+                raisedBedId: field.raisedBedId,
+                positionIndex: field.positionIndex,
+            });
+            track('game_tutorial_checklist_task_ready_marked', {
+                ...checklistProgressProperties(nextState),
+                ...checklistTaskProperties(
+                    findChecklistTask(nextState, task.key) ?? task,
+                ),
+            });
+        },
+        [markFieldVisitReady, track],
+    );
+    const { failed: fieldVisitFailed, open: openFieldVisit } =
+        useTutorialFieldVisit(handleFieldVisit);
     const claimableCount = data?.totals.claimableCount ?? 0;
     const {
         allTasksFinished,
@@ -1005,7 +1097,9 @@ export function TutorialChecklistHud({
                 <TutorialChecklistContent
                     allTasksFinished={allTasksFinished}
                     animateCompletion={shouldAnimateCompletion}
+                    fieldVisitFailed={fieldVisitFailed}
                     onDismissCompleted={handleDismissCompleted}
+                    onFieldVisit={openFieldVisit}
                     onOpenChange={handleOpenChange}
                 />
             </GameModal>
