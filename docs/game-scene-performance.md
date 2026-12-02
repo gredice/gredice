@@ -160,9 +160,15 @@ indices and original vertex attributes until the source is disposed.
 A model whose small details share one primitive with the surface under
 them calls `keepAuthoredModelDetail` and keeps its authored geometry at every
 distance. The hedgehog does: its rig has one material, so its eyes, glints,
-nose and ear linings are vertex-coloured pads inside the head primitive, and
-the medium and far tiers sank them under the head (at Low quality the far
-tier from about zoom 245 down). One visitor costs its 2,208 triangles.
+nose and ear linings are vertex-coloured pads inside the head primitive. The
+medium tier (1,518 triangles) keeps the face, but the far tier (648) sinks or
+distorts those pads: the eyes turn to crescents and the ear linings vanish.
+At the default zoom of 100 a hedgehog is small enough for the far tier at
+every quality level (Low below about zoom 245, Medium below 147, High below
+105), so the opt-out costs about 1,560 extra triangles for each hedgehog on
+screen: 2,208 instead of 648. Only one hedgehog visits a scene at a time
+(`hedgehogVisitLimits.perScene`).
+Capping it at the medium tier would be the cheaper fix if that cost matters.
 
 Opaque model surfaces crossfade with complementary pixel masks over 180 ms.
 Reduced motion switches directly. Stable prop instances return to the existing
