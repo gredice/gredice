@@ -125,7 +125,7 @@ export function OverviewModal({
             <div className="grid max-h-[calc(90dvh-5rem)] min-h-0 grid-rows-[auto_1fr] gap-4 overflow-y-auto pr-1 md:gap-0 md:grid-rows-1 md:grid-cols-[minmax(230px,auto)_1fr] md:overflow-hidden md:pr-0">
                 <Stack
                     spacing={4}
-                    className="md:border-r-2 md:border-tertiary/50 md:pl-1"
+                    className="md:min-h-0 md:overflow-y-auto md:border-r-2 md:border-tertiary/50 md:pb-1.5 md:pl-1.5"
                 >
                     <div className="rounded-[1.125rem] border-2 border-tertiary/60 bg-tertiary/20 p-2 md:mr-4">
                         <ProfileInfo />
