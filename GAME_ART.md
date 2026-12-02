@@ -106,14 +106,20 @@ One tile is one unit. The default camera zoom is 100 pixels per unit.
   following the grid.
 - Ground textures are projected in world space so they line up across blocks.
 - Rim lips and grass banks are a few pixels across, so they work the
-  ground's tonal patches out once per vertex and blend them across each
-  triangle, where the block tops work them out per pixel
-  (`entities/terrainRim/terrainEdgeMaterial.ts`, #5925). The patches are
-  a unit or more across, so they still run on from the top without a seam,
-  and frost, snow and the wet look stay per pixel on both. A new thin piece
-  that continues a ground top uses this edge material: with the pattern per
-  pixel, its thin triangles shaded an edge pixel about four times, and on
-  the high-target garden the edges took about a third of a low-tier frame.
+  ground's tonal patches out at their vertices and blend them in between,
+  where the block tops work them out per pixel
+  (`entities/terrainRim/terrainEdgeMaterial.ts`, #5925). With the pattern
+  per pixel their thin triangles shaded an edge pixel about four times, and
+  on the high-target garden the edges took about a third of a low-tier
+  frame. A new thin piece that continues a ground top uses this edge
+  material. The cost is fine detail on the lip. A lip's vertices run across
+  it, not along it, and a straight run of lip is merged into one strip, so
+  along the run the lip shows one tone blended between its two ends. The
+  lawn's broad patches still meet the top without a seam, but fine pattern
+  stops where the lip begins: sand ripples, soil and moss specks and snow
+  islands do not run onto it. Against per-pixel lips that differs by up to
+  about 18 of 255 on sand and swamp lips, 10 on grass lips and 3 on banks.
+  Frost, snow and the wet look stay per pixel on both.
 
 ## Mulch
 

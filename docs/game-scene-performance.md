@@ -354,11 +354,29 @@ headless Chromium 151 on ANGLE Metal (Apple M4 Pro). The page is
 (the terrain drawn live, as during camera moves and cache captures). Each
 run waits for the fixture's plants, then times 150 frames of the scene's own
 react-three-fiber loop back to back after 20 warm-up frames, each ended by
-a 1 × 1 `readPixels` (the method of the fenced frame set above). The figure
-of a run is the median of its 10-frame batch means; the table gives the
-median of the runs with their range. "2x" is the low tier's settings with a
-DPR 2 backing store (a custom quality profile, 2560 × 1440), since the low
-tier caps DPR at 1. The phone is emulated, not measured: low tier, 390 × 844,
+a 1 × 1 `readPixels`. That is the fence of the profiler's fenced frame set
+(see "Repeatable profiling reports" below), run from a scratch script that
+differs from the set in three ways: 20 warm-up frames instead of 30, the
+`legend=0` page, and a run's figure is the median of its 10-frame batch
+means where the set takes the median frame. The table gives the median of
+the runs with their range.
+
+"2x" is the low tier's settings with a DPR 2 backing store (2560 × 1440),
+since the low tier caps DPR at 1. No fenced-frames scenario reproduces it.
+It is a custom quality profile written before the page loads, with
+`quality` left out of the URL:
+`localStorage['game-quality-setting'] = 'custom'` and
+`localStorage['game-quality-custom-profile']` set to
+`{"cloudShadowMode":"hard","dpr":2,"groundDecorationDensity":0,"modelDetailScale":0.6,"rainParticleMultiplier":0.35,"shadowMapSize":2048,"shadows":false,"snowOverlayMinCoverage":0.35,"snowParticleMultiplier":0.3}`.
+The shadow map size has to be 1024, 2048 or 4096: a stored profile with
+the low tier's 0 is rejected and the medium defaults are used instead
+(`scene/gameQuality.ts`); with shadows off the size is unused. Choices
+keyed to the tier rather than to these values follow the custom tier, not
+the low one: plant leaves keep their full shape and up to 8 garden lights
+are drawn instead of 4, among others. So the row is close to, not the
+same as, the low tier at DPR 2.
+
+The phone is emulated, not measured: low tier, 390 × 844,
 DPR 1, mobile and touch, CPU throttled 4× through CDP
 `Emulation.setCPUThrottlingRate` while timing, on the same Mac GPU. No real
 phone or other low-end device was measured.
@@ -402,19 +420,52 @@ the builds: rendered FPS sat at the 30 FPS target and the frame intervals
 were 11.1 to 14.5 ms at p50 and 21.8 to 27.0 ms at p95 on both. The GPU
 timer's p95 did (17.9 to 19.4 ms on `main`, 11.4 to 12.9 ms on the
 branch), but its total over the window did not (1,632 to 1,799 ms on
-`main`, 1,600 to 1,833 ms on the branch, about 150 samples each). The edge
-probe finds no edge meshes on `main` (no material carries the tag there);
-on the branch it puts the 95 edge meshes (62 draws, 25,486 triangles at
-1x) at 0.2 to 0.7 ms over an empty frame in the `fenced-frames` set's
-three low-tier runs, 0.3 to 0.6 ms at the high tier's 2560 × 1440 and 1.4
-to 1.6 ms on the emulated phone, where the throttled CPU dominates.
+`main`, 1,600 to 1,833 ms on the branch, about 150 samples each).
 
-The look is unchanged: captures of the branch against `main` (high-target
-and default gardens; day, night, frost, snow, snow onset and rain; low,
-medium and high; desktop and phone; zoom up to 220 and DPR 2; grass, sand
-and dirt ramps and corners) differ only where plants, animals, water,
-clouds and flakes move between captures, and by up to about 3 of 255 on
-the lips. No shader errors were logged in any of them.
+The edge probe of those runs also drew animals that arrived after it
+listed the scene, so its edge counts were too high (62 draws and 25,486
+triangles on the branch; 36 draws and 2,446 triangles on `main`, which
+has no edge meshes). With that fixed (measurement mode
+`r3f-advance-readpixels-fence-v2`), the whole `fenced-frames` set was run
+again on each build in three interleaved rounds (`main`, branch, branch,
+`main`, `main`, branch; 3 runs per scenario each time, so 9 per scenario
+and build) with the machine quieter (load average 3 to 4). Medians with
+the range of the 9 runs:
+
+| Fenced frame set, high-target garden | `main` | Branch | Branch vs `main` |
+| --- | ---: | ---: | ---: |
+| Low tier, 1280 × 720 | 12.2 ms (11.8–13.1) | 9.2 ms (8.3–12.9) | −25% |
+| High tier, 2560 × 1440 | 16.9 ms (16.7–17.1) | 14.1 ms (13.3–16.0) | −17% |
+| Emulated phone, low tier, 390 × 844, CPU 4× | 16.9 ms (16.5–17.4) | 14.4 ms (13.8–15.1) | −15% |
+
+Draws and triangles match between the builds (low tier about 370 and
+58,000, high tier 326 and 66,800, phone 256 and 42,900). On the branch the
+probe finds 95 edge meshes, of which 26 draw (23,040 triangles) at
+1280 × 720 and 2560 × 1440 and 24 (20,828 triangles) on the phone, and
+puts them at 0.5 ms (0.3–1.0) over an empty frame at the low tier, 0.4 ms
+(0.3–0.4) at the high tier and 0.7 ms (0.6–0.9) on the emulated phone. On
+`main` it finds no edge meshes and no edge draws, and empty frames draw
+nothing on either build.
+
+The look stays within GAME_ART.md ("Terrain") but is not identical: fine
+ground pattern no longer runs onto the lips. Captures of the branch
+against `main` (high-target and default gardens; day, night, frost, snow,
+snow onset and rain; low, medium and high; desktop and phone; zoom up to
+220 and DPR 2; grass, sand and dirt ramps and corners) differ only on the
+lips and verges, apart from what moves between captures. A second check
+covered a garden of every edge (raised grass, dirt, sand, snow, swamp and
+dry plateaus, ramps and corners, a dirt path with verges, a sand shore) at
+zoom 90 to 400, with a rotated camera, rain-wet, frost, lying snow, the
+legacy weather surfaces and the static cache on. Its largest differences:
+14 of 255 by day and 17 in rain where sand ripple strips no longer cross a
+sand lip (zoom 90), 18 where a moss streak no longer crosses a swamp lip
+(zoom 400), 5 to 10 on grass lips (also along 9- and 10-tile straight runs
+at zoom 400), 6 on snow lips, 4 on dirt lips and 3 on verges. Lying snow
+is identical. No seam, z-fighting or break between verge and lawn showed,
+and frost, rain-wet, the legacy weather surfaces and the static cache
+differ only as much as day does. No shader errors were logged in any
+capture. Under SwiftShader the committed screenshots that show lips and
+verges change by up to 7 of 255, below every comparison's threshold.
 
 ### Repeatable profiling reports
 
@@ -561,9 +612,16 @@ sample (`scripts/game-profile-fenced-frames.mjs`):
 - **Edge probe.** It then draws the plain scene three ways with the same
   fence: everything, only the terrain edge pieces (meshes whose material
   name carries `:TerrainEdge`, the rim lips and grass verges drawn with
-  `terrainRim/terrainEdgeMaterial.ts`), and nothing. `edgeCostMs` is edges
-  alone minus nothing. On builds before #5925 no material carries the tag,
-  so the probe reports no edge meshes.
+  `terrainRim/terrainEdgeMaterial.ts`), and nothing. The edge material
+  keeps a shader hook signature of its own, so static packets never hand
+  its tagged material to a block top. The garden keeps adding objects
+  (animals arrive) and runs its own loop between batches, so every probe
+  frame walks the scene afresh, hides what its condition leaves out just
+  before drawing and shows it again after the fence, outside the timing.
+  `edgeCostMs` is edges alone minus nothing, and the edge draws and
+  triangles are those of edges alone minus what an empty frame still draws
+  (`emptyDrawsPerFrame`, normally 0). On builds before #5925 no material
+  carries the tag, so the probe reports no edge meshes and no edge draws.
 
 The markdown report gets a "Fenced frame cost" table. `--fenced-frames <n>`
 or `GAME_PROFILE_FENCED_FRAMES=<n>` adds the same probe, with `n` frames,
