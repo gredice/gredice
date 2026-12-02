@@ -158,21 +158,46 @@ options; wood stays as built.
   inside the frame's inner faces, on a whole-bed patch and on single fields
   at the bed's edge. A single mulched field shows fewer, larger pieces,
   because pieces at tile scale turn into noise on a field.
-- Pieces are 0.02 to 0.06 high, so props still stand on mulch. A tile draws
-  at most 400 triangles.
-- The low quality tier draws a lighter mulch (#5926): fewer pieces, each
-  drawn larger, so the bed stays covered and each mulch keeps its look.
-  - Wood keeps half of its triangles, coconut about 60% with all four
-    cushions, and hay half. Chips and coir locks are drawn a quarter larger across
-    and as high as before. Straw keeps its size: a thicker straw reads as a
-    chip of potato.
-  - The kept pieces are picked to cover the bed evenly, both its middle and
-    the seams where tiles meet, so no bare spot or bare strip repeats on
-    every tile. A kept piece grows only as far as its kind may reach, so
-    the ragged edge, the turns between tiles, the raised-bed frame and the
-    snow overlay work as on the other tiers. A unit test checks that a
-    tile in a bed and a whole raised bed keep at least 80% of the cover
-    that every piece gives.
+- Pieces are 0.02 to 0.06 high, so props still stand on mulch. On medium
+  and high a tile alone or in the middle of a bed draws at most 400
+  triangles. A tile round inner corners draws more: joined on all four
+  sides with no mulch on its diagonals, it draws every seam piece and four
+  corner arcs, up to 446 triangles for wood (the last row of the table
+  below).
+- The low quality tier draws a lighter mulch (#5926): fewer pieces, chips
+  and coir locks drawn larger, so the bed stays covered and each mulch
+  keeps its look.
+  - Wood keeps 14 of its 24 chips, about 60% of its triangles, coconut 65%
+    with all four cushions, and hay 55%. With 12 chips, parts of a bed's
+    middle keep only 71% of their cover and the seams at its edge 64%.
+  - A kept chip or coir lock is drawn up to a quarter larger across and as
+    high as before. It grows from its middle, a side or a corner, whichever
+    lets it grow most while every tile that draws it still draws it, at
+    every size on the way. So the ragged edge, the rounded and inner
+    corners, the turns between tiles, the raised-bed frame and the snow
+    overlay work as on the other tiers, and a piece along a tile edge grows
+    inward. The chip over a tile's middle keeps its size: it lies in the
+    same place on every tile, and grown it stands out once per tile. Straw
+    keeps its size: a thicker straw reads as a chip of potato.
+  - Each mulch has two picks. A tile joined on every side, and a whole
+    raised bed, draw one picked to cover the middle of a bed evenly; every
+    other tile draws one picked to keep its ragged edge and to cover a tile
+    alone. One pick cannot do both: a bed's middle and its edge need the
+    pieces in different places.
+  - Each pick keeps the barest part of what it covers as covered as it can,
+    measured over the way the game lays the tiles: rings from a tile's
+    middle out to where tiles meet, toward the sides and toward the corners
+    where four tiles meet (coir and chips turn by quarter turns, so all
+    four sides count as one; straw by half turns, so only opposite sides
+    do); the ragged edge along each side, inner corners and a tile alone
+    side by side; and the strip along each side of a raised bed's frame.
+    So no bare strip frames the tiles of a bed and no bare ring circles the
+    whorls. Unit tests check that each band of a bed's middle, its
+    corners, each side of a tile alone and of a bed's edge, the frame of a
+    raised bed and every way a tile can be joined keep at least 80% of the
+    cover every piece gives.
+  - Each tone spends about its share of the triangles, so the mulch keeps
+    its colour.
   - A single field in a raised bed keeps every piece on every tier. It
     shows only a few large pieces, and the lighter set would leave one
     chip on it.
@@ -180,7 +205,13 @@ options; wood stays as built.
     auto draw the lighter mulch, as they draw compact plant leaves. A custom
     profile draws it when its ground decorations are off, as the low
     tier's are. No setting is saved for it.
-  - `selectReducedMulchPieces` in `mulchPatchGeometry.ts` picks the pieces.
+  - Mulch patches are built in code, not loaded as models, so model LODs
+    do not simplify them; the lighter mulch is their low detail. Frost
+    never lies on mulch, and the low tier draws no frost.
+  - `selectReducedMulchPieces` in `reducedMulchPieceSelection.ts` makes
+    the picks. The game does not run it: `pnpm --filter @gredice/game
+    generate:reduced-mulch` writes them to `reducedMulchPieceTable.ts`, and
+    a unit test fails until the table matches the models.
 - Triangles per patch, low tier / medium and high. A ground tile's range
   runs over the sides its neighbours can be on.
   `measureMulchTriangles` in `packages/game/src/data/mulchAssets.unit.ts`
@@ -188,16 +219,18 @@ options; wood stays as built.
 
   | Patch | Wood | Coconut | Hay |
   | --- | --- | --- | --- |
-  | Ground tile alone | 150 / 246 | 196 / 292 | 144 / 232 |
-  | Joined on one side | 134–182 / 262–278 | 173–191 / 287–311 | 130–144 / 232–264 |
-  | Joined on two sides in a line | 134–182 / 294 | 159–168 / 297–306 | 116–130 / 234–272 |
-  | Joined on two sides at a corner | 149–181 / 293–309 | 174–192 / 309–321 | 137–151 / 265–291 |
-  | Joined on three sides | 164–196 / 340 | 175–193 / 322–331 | 146–160 / 290–322 |
-  | Joined on every side | 194 / 386 | 209 / 356 | 182 / 362 |
-  | Whole raised bed | 386 / 770 | 416 / 710 | 362 / 722 |
+  | Ground tile alone | 182 / 246 | 226 / 292 | 186 / 232 |
+  | Joined on one side | 166–182 / 262–278 | 212 / 287–311 | 170–178 / 232–264 |
+  | Joined on two sides in a line | 166–182 / 294 | 198 / 297–306 | 160–164 / 234–272 |
+  | Joined on two sides at a corner | 181–197 / 293–309 | 213 / 309–321 | 173–187 / 265–291 |
+  | Joined on two sides round an inner corner | 196–212 / 308–324 | 228 / 324–336 | 186–202 / 266–306 |
+  | Joined on three sides | 196–212 / 340 | 214 / 322–331 | 176–184 / 290–322 |
+  | Joined on every side | 226 / 386 | 230 / 356 | 198 / 362 |
+  | Whole raised bed | 450 / 770 | 458 / 710 | 394 / 722 |
   | Raised-bed field, alone and among mulched fields | 134 and 66 | 94 and 92 | 86 and 78 |
+  | Most on any tile, over every way it can be joined | 286 / 446 | 290 / 416 | 256 / 402 |
 
-  The last row is the same on every tier.
+  The field row is the same on every tier.
 - The dark warm tones are authored a step warmer than they should look: the
   sky fill adds blue to a top face and would turn them pink.
 - The layouts and tones are in `assets/scripts/mulch_layouts.py`, which
@@ -1021,7 +1054,7 @@ renderer.
 | Splash rings | 29 | 14 | 0 |
 | Snowflakes (snowy 0.8) | 415 | 250 | 125 |
 | Swooshes | 4 | 2 | 1 |
-| Mulch triangles per tile in a bed (wood, coconut, hay) | 386, 356, 362 | 386, 356, 362 | 194, 209, 182 |
+| Mulch triangles per tile in a bed (wood, coconut, hay) | 386, 356, 362 | 386, 356, 362 | 226, 230, 198 |
 
 Each layer is one instanced draw (clouds: at most three draws including
 the deck).
