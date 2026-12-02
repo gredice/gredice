@@ -573,9 +573,9 @@ The improvements below are follow-ups under #5933:
    colour as vertex colours and share one roughness (0.55); for the same
    reason the game keeps it at its authored geometry instead of the derived
    model LOD (#5977), which would sink the eye and glint pads. The rig,
-   clips and visit lifecycle are unchanged; the
-   `hedgehog-lifecycle.spec.tsx` close-up baselines are regenerated
-   separately.
+   clips and visit lifecycle are unchanged; the three
+   `hedgehog-lifecycle.spec.tsx` close-up baselines were regenerated for
+   the new model in the Linux Playwright image.
 9. **Cow graze pitch.** A grazing cow pitches its head 64° down
    (`cowPose.ts`), so the camera mostly sees the crown. A smaller pitch
    would show more face; that is a code change.
