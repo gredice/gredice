@@ -890,7 +890,7 @@
             "name": "Slug",
             "source": "Slug.blend",
             "output": "Slug.glb",
-            "version": "db1fa432dc31",
+            "version": "289cec459b3e",
             "preload": "lazy",
             "objects": [
                 "Slug_Root",
