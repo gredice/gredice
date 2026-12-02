@@ -5,20 +5,28 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { type BufferGeometry, Color, Mesh } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { resolveGroundMulchPatch } from '../entities/raisedBed/groundMulchBatches';
 import {
     createMulchBlockPatchGeometry,
     createMulchPatchGeometry,
     fullMulchPatchConnectionMask,
     getMulchPatchConnectionMask,
     getMulchPatchConnectionsFromMask,
+    getReducedMulchPieceSet,
+    growMulchPiece,
     isolatedMulchPatchConnectionMask,
+    layMulchPatchPieces,
     type MulchBlockName,
+    type MulchPiece,
     type MulchPieceDetail,
     mulchBedColors,
     mulchBlockNames,
     mulchPatchConnectionMasks,
+    mulchPatchTopY,
+    type ReducedMulchPieces,
     readMulchPieces,
     readReducedMulchPieces,
+    resolveMulchPatchConnectionMask,
     turnMulchPatchConnectionMask,
 } from '../entities/raisedBed/mulchPatchGeometry';
 import {
@@ -30,6 +38,12 @@ import {
     resolveRaisedBedMulchPieceDetail,
     resolveRaisedBedMulchPieceOptions,
 } from '../entities/raisedBed/raisedBedMulchRenderGroups';
+import {
+    reducedMulchPieceRules,
+    selectReducedMulchPieces,
+    wholeRaisedBedMulchScales,
+} from '../entities/raisedBed/reducedMulchPieceSelection';
+import { reducedMulchPieceTable } from '../entities/raisedBed/reducedMulchPieceTable';
 import { getRaisedBedFootprintSegments } from '../utils/raisedBedBlocks';
 import { gameAssetModels } from './models';
 
@@ -45,9 +59,11 @@ const mulchObjectNames = {
 } satisfies Record<MulchBlockName, string>;
 
 /**
- * Triangles one tile may draw: its pieces and the bed. Mulch covers whole
- * areas, so a tile stays under the stone walkway (396) and the gravel block
- * (492) beside it.
+ * Triangles a tile alone or in a bed's middle may draw: its pieces and the
+ * bed. Mulch covers whole areas, so such a tile stays under the stone
+ * walkway (396) and the gravel block (492) beside it. A tile round an inner
+ * corner draws seam pieces on both its joined sides and the corner's arc,
+ * up to `mostOnATile` in `recordedMulchTriangles`.
  */
 const maxTileTriangles = 400;
 /** Pieces start in the bed and stay low, so props stand on mulch as before. */
@@ -123,6 +139,14 @@ const groundTileJoins = {
         s: false,
         w: false,
     }),
+    // Joined on two sides that meet, with no mulch on the diagonal between
+    // them: the bed has an inner corner there.
+    twoSidesAtInnerCorner: getMulchPatchConnectionMask({
+        e: true,
+        n: true,
+        s: false,
+        w: false,
+    }),
     threeSides: getMulchPatchConnectionMask({
         e: true,
         n: true,
@@ -139,8 +163,9 @@ const groundTileJoins = {
  * alone and joined to mulch on one to four sides, and a raised bed covered
  * whole or one field at a time. A ground tile's pieces lie the same way
  * whichever side its neighbour is on, so each joined case gives the fewest
- * and the most triangles over the four sides it can face. `low` is the
- * reduced detail of the low tier; medium and high draw `full`.
+ * and the most triangles over the four sides it can face; `mostOnATile` is
+ * the most over every way a tile can be joined. `reduced` is the detail of
+ * the low tier; medium and high draw `full`.
  */
 function measureMulchTriangles(
     blockName: MulchBlockName,
@@ -194,8 +219,23 @@ function measureMulchTriangles(
         return triangles;
     };
 
+    const mostOnATile = Math.max(
+        ...mulchPatchConnectionMasks.map((mask) => {
+            const geometry = createMulchBlockPatchGeometry({
+                blockName,
+                detail,
+                mask,
+                model,
+            });
+            const triangles = triangleCount(geometry);
+            geometry.dispose();
+            return triangles;
+        }),
+    );
+
     return {
         ground,
+        mostOnATile,
         raisedBed: {
             wholeBed: raisedBed(fullMulchPatchConnectionMask, wholeBed),
             fieldAlone: raisedBed(isolatedMulchPatchConnectionMask, field),
@@ -225,21 +265,25 @@ const recordedMulchTriangles = {
                 oneSide: [287, 311],
                 twoSidesInLine: [297, 306],
                 twoSidesAtCorner: [309, 321],
+                twoSidesAtInnerCorner: [324, 336],
                 threeSides: [322, 331],
                 allSides: [356, 356],
             },
+            mostOnATile: 416,
             raisedBed: { wholeBed: 710, fieldAlone: 94, fieldAmongMulch: 92 },
         },
         reduced: {
             ground: {
-                alone: [196, 196],
-                oneSide: [173, 191],
-                twoSidesInLine: [159, 168],
-                twoSidesAtCorner: [174, 192],
-                threeSides: [175, 193],
-                allSides: [209, 209],
+                alone: [226, 226],
+                oneSide: [212, 212],
+                twoSidesInLine: [198, 198],
+                twoSidesAtCorner: [213, 213],
+                twoSidesAtInnerCorner: [228, 228],
+                threeSides: [214, 214],
+                allSides: [230, 230],
             },
-            raisedBed: { wholeBed: 416, fieldAlone: 94, fieldAmongMulch: 92 },
+            mostOnATile: 290,
+            raisedBed: { wholeBed: 458, fieldAlone: 94, fieldAmongMulch: 92 },
         },
     },
     MulchHey: {
@@ -249,21 +293,25 @@ const recordedMulchTriangles = {
                 oneSide: [232, 264],
                 twoSidesInLine: [234, 272],
                 twoSidesAtCorner: [265, 291],
+                twoSidesAtInnerCorner: [266, 306],
                 threeSides: [290, 322],
                 allSides: [362, 362],
             },
+            mostOnATile: 402,
             raisedBed: { wholeBed: 722, fieldAlone: 86, fieldAmongMulch: 78 },
         },
         reduced: {
             ground: {
-                alone: [144, 144],
-                oneSide: [130, 144],
-                twoSidesInLine: [116, 130],
-                twoSidesAtCorner: [137, 151],
-                threeSides: [146, 160],
-                allSides: [182, 182],
+                alone: [186, 186],
+                oneSide: [170, 178],
+                twoSidesInLine: [160, 164],
+                twoSidesAtCorner: [173, 187],
+                twoSidesAtInnerCorner: [186, 202],
+                threeSides: [176, 184],
+                allSides: [198, 198],
             },
-            raisedBed: { wholeBed: 362, fieldAlone: 86, fieldAmongMulch: 78 },
+            mostOnATile: 256,
+            raisedBed: { wholeBed: 394, fieldAlone: 86, fieldAmongMulch: 78 },
         },
     },
     MulchWood: {
@@ -273,21 +321,25 @@ const recordedMulchTriangles = {
                 oneSide: [262, 278],
                 twoSidesInLine: [294, 294],
                 twoSidesAtCorner: [293, 309],
+                twoSidesAtInnerCorner: [308, 324],
                 threeSides: [340, 340],
                 allSides: [386, 386],
             },
+            mostOnATile: 446,
             raisedBed: { wholeBed: 770, fieldAlone: 134, fieldAmongMulch: 66 },
         },
         reduced: {
             ground: {
-                alone: [150, 150],
-                oneSide: [134, 182],
-                twoSidesInLine: [134, 182],
-                twoSidesAtCorner: [149, 181],
-                threeSides: [164, 196],
-                allSides: [194, 194],
+                alone: [182, 182],
+                oneSide: [166, 182],
+                twoSidesInLine: [166, 182],
+                twoSidesAtCorner: [181, 197],
+                twoSidesAtInnerCorner: [196, 212],
+                threeSides: [196, 212],
+                allSides: [226, 226],
             },
-            raisedBed: { wholeBed: 386, fieldAlone: 134, fieldAmongMulch: 66 },
+            mostOnATile: 286,
+            raisedBed: { wholeBed: 450, fieldAlone: 134, fieldAmongMulch: 66 },
         },
     },
 } satisfies Record<
@@ -334,59 +386,176 @@ function geometryDigest(geometry: BufferGeometry) {
     return hash.digest('hex');
 }
 
-/**
- * The share of a patch, seen from above, that its pieces cover. The patch
- * is stretched to `width` by `depth`, as its instance draws it.
- */
-function pieceCover(geometry: BufferGeometry, width: number, depth: number) {
-    const size = 128;
-    const position = geometry.getAttribute('position');
-    const index = geometry.getIndex();
-    assert.ok(index);
-    const covered = new Uint8Array(size * size);
-    for (let offset = 0; offset < index.count; offset += 3) {
-        const corners = [0, 1, 2].map((corner) => index.getX(offset + corner));
-        // Bed triangles lie at or under the bed top; pieces rise above it.
-        if (!corners.some((vertex) => position.getY(vertex) > 0.0275)) {
-            continue;
-        }
+/** A patch as its instance draws it, in tiles. */
+type LaidPatch = {
+    depth: number;
+    geometry: BufferGeometry;
+    /** Quarter turns of the instance. */
+    turns: number;
+    width: number;
+    x: number;
+    z: number;
+};
 
-        const [a, b, c] = corners.map((vertex) => [
-            position.getX(vertex) * width,
-            position.getZ(vertex) * depth,
-        ]);
-        if (!a || !b || !c) continue;
-        const [ax = 0, az = 0] = a;
-        const [bx = 0, bz = 0] = b;
-        const [cx = 0, cz = 0] = c;
-        const area = (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
-        if (Math.abs(area) < 1e-12) continue;
-        const side = (
-            x: number,
-            z: number,
-            x0: number,
-            z0: number,
-            x1: number,
-            z1: number,
-        ) =>
-            ((x1 - x0) * (z - z0) - (z1 - z0) * (x - x0)) * Math.sign(area) >=
-            0;
-        for (let cellX = 0; cellX < size; cellX += 1) {
-            const x = ((cellX + 0.5) / size - 0.5) * width;
-            for (let cellZ = 0; cellZ < size; cellZ += 1) {
-                const z = ((cellZ + 0.5) / size - 0.5) * depth;
-                if (
-                    side(x, z, ax, az, bx, bz) &&
-                    side(x, z, bx, bz, cx, cz) &&
-                    side(x, z, cx, cz, ax, az)
-                ) {
-                    covered[cellX * size + cellZ] = 1;
+/** Raster cells along a tile in `measureVisibleCover`. */
+const coverCellsPerTile = 64;
+
+/**
+ * Where pieces show from above over laid patches, as a raster of
+ * `coverCellsPerTile` cells to a tile from the origin. A piece starts in the
+ * bed, so it covers only where it rises over the bed's top; the bed itself
+ * covers nothing.
+ */
+function measureVisibleCover(
+    patches: readonly LaidPatch[],
+    columns: number,
+    rows: number,
+) {
+    const size = coverCellsPerTile;
+    const covered = new Uint8Array(columns * rows);
+    for (const patch of patches) {
+        const position = patch.geometry.getAttribute('position');
+        const index = patch.geometry.getIndex();
+        assert.ok(index);
+        for (let offset = 0; offset < index.count; offset += 3) {
+            const [a, b, c] = [0, 1, 2].map((corner) => {
+                const vertex = index.getX(offset + corner);
+                let x = position.getX(vertex) * patch.width;
+                let z = position.getZ(vertex) * patch.depth;
+                for (let turn = 0; turn < patch.turns; turn += 1) {
+                    [x, z] = [z, -x];
+                }
+                return {
+                    x: (x + patch.x) * size,
+                    y: position.getY(vertex),
+                    z: (z + patch.z) * size,
+                };
+            });
+            if (!a || !b || !c) continue;
+            // The bed's own faces lie at or under its top: only pieces count.
+            if (Math.max(a.y, b.y, c.y) <= mulchPatchTopY + 0.000_01) continue;
+            const area = (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
+            if (Math.abs(area) < 1e-9) continue;
+            const weight = (
+                x: number,
+                z: number,
+                from: { x: number; z: number },
+                to: { x: number; z: number },
+            ) =>
+                ((to.x - from.x) * (z - from.z) -
+                    (to.z - from.z) * (x - from.x)) /
+                area;
+            const fromColumn = Math.max(0, Math.floor(Math.min(a.x, b.x, c.x)));
+            const toColumn = Math.min(
+                columns - 1,
+                Math.ceil(Math.max(a.x, b.x, c.x)),
+            );
+            const fromRow = Math.max(0, Math.floor(Math.min(a.z, b.z, c.z)));
+            const toRow = Math.min(
+                rows - 1,
+                Math.ceil(Math.max(a.z, b.z, c.z)),
+            );
+            for (let column = fromColumn; column <= toColumn; column += 1) {
+                for (let row = fromRow; row <= toRow; row += 1) {
+                    const x = column + 0.5;
+                    const z = row + 0.5;
+                    const toA = weight(x, z, b, c);
+                    const toB = weight(x, z, c, a);
+                    const toC = weight(x, z, a, b);
+                    if (
+                        toA >= 0 &&
+                        toB >= 0 &&
+                        toC >= 0 &&
+                        toA * a.y + toB * b.y + toC * c.y > mulchPatchTopY
+                    ) {
+                        covered[row * columns + column] = 1;
+                    }
                 }
             }
         }
     }
 
-    return covered.reduce((total, cell) => total + cell, 0) / covered.length;
+    return covered;
+}
+
+/**
+ * The share of the cells of each zone that pieces cover. `zoneOf` names the
+ * zone of a point, in tiles from the origin, or leaves it out.
+ */
+function measureZoneCover(
+    covered: Uint8Array,
+    columns: number,
+    zoneOf: (x: number, z: number) => string | undefined,
+) {
+    const cells = new Map<string, { count: number; covered: number }>();
+    for (const [cell, value] of covered.entries()) {
+        const zone = zoneOf(
+            ((cell % columns) + 0.5) / coverCellsPerTile,
+            (Math.floor(cell / columns) + 0.5) / coverCellsPerTile,
+        );
+        if (zone === undefined) continue;
+        const entry = cells.get(zone) ?? { count: 0, covered: 0 };
+        entry.count += 1;
+        entry.covered += value;
+        cells.set(zone, entry);
+    }
+
+    return new Map(
+        [...cells].map(([zone, entry]) => [zone, entry.covered / entry.count]),
+    );
+}
+
+/**
+ * The share of each zone's cover on medium and high that the low tier
+ * keeps, given the cover on each tier.
+ */
+function keptCoverShares(
+    measure: (detail: MulchPieceDetail) => Map<string, number>,
+) {
+    const full = measure('full');
+    const reduced = measure('reduced');
+
+    return [...full].map(([zone, share]) => ({
+        kept: (reduced.get(zone) ?? 0) / share,
+        zone,
+    }));
+}
+
+/** Ground tiles laid as the game lays them, each turned by its position. */
+function layGroundTiles(
+    blockName: MulchBlockName,
+    model: BufferGeometry,
+    detail: MulchPieceDetail,
+    tiles: readonly (readonly [number, number])[],
+): LaidPatch[] {
+    const targets = tiles.map(([x, z]) => ({
+        position: [x, 0, z] as const,
+        size: [1, 1] as const,
+    }));
+
+    return targets.map((target) => {
+        const [x, , z] = target.position;
+        const { mask, turns } = resolveGroundMulchPatch(
+            blockName,
+            x,
+            z,
+            0,
+            resolveMulchPatchConnectionMask(target, targets),
+        );
+        return {
+            depth: 1,
+            geometry: createMulchBlockPatchGeometry({
+                blockName,
+                detail,
+                mask,
+                model,
+            }),
+            turns,
+            width: 1,
+            x,
+            z,
+        };
+    });
 }
 
 describe('mulch assets', () => {
@@ -612,90 +781,369 @@ describe('mulch assets', () => {
         }
     });
 
-    it('keep most of the cover on the low tier', async () => {
-        const wholeBedScale = [1.78, 0.78] as const;
+    it('keep the low tier picks up to date with the models', async () => {
         for (const name of mulchBlockNames) {
             const model = await loadModelGeometry(name);
-            for (const [patch, options, [width, depth]] of [
-                ['ground tile in a bed', {}, [1, 1]],
-                [
-                    'whole raised bed',
-                    resolveRaisedBedMulchPieceOptions({
-                        mask: fullMulchPatchConnectionMask,
-                        scale: [wholeBedScale[0], 1, wholeBedScale[1]],
-                    }),
-                    wholeBedScale,
-                ],
+            assert.deepEqual(
+                selectReducedMulchPieces(name, readMulchPieces(model)),
+                reducedMulchPieceTable[name],
+                `${name}: run pnpm --filter @gredice/game generate:reduced-mulch`,
+            );
+        }
+    });
+
+    it('size the whole raised bed the selection lays as the game does', () => {
+        const scales = [0, 1, 2, 3].map((rotation) => {
+            const segments = getRaisedBedFootprintSegments(rotation).map(
+                (segment) => ({
+                    origin: [segment.offset.x, 0, segment.offset.z] as const,
+                    rotationQuarterTurns: segment.shapeRotation,
+                }),
+            );
+            return getWholeBedMulchPatch(
+                getRaisedBedSoilBounds(raisedBedBlockSoil, segments),
+                0,
+            ).scale.map((value) => Number(value.toFixed(6)));
+        });
+        for (const scale of scales) {
+            assert.ok(
+                wholeRaisedBedMulchScales.some(
+                    (sampled) => sampled.join() === scale.join(),
+                ),
+                `${scale.join()}`,
+            );
+        }
+    });
+
+    it('draw the low tier pieces as the model has them, only fewer and grown', async () => {
+        for (const name of mulchBlockNames) {
+            const model = await loadModelGeometry(name);
+            const pieces = readMulchPieces(model);
+            for (const [set, mask] of [
+                ['bed', fullMulchPatchConnectionMask],
+                ['edge', isolatedMulchPatchConnectionMask],
             ] as const) {
-                const cover = (detail: MulchPieceDetail) => {
-                    const geometry = createMulchBlockPatchGeometry({
-                        blockName: name,
-                        detail,
-                        mask: fullMulchPatchConnectionMask,
-                        model,
-                        ...options,
-                    });
-                    const share = pieceCover(geometry, width, depth);
-                    geometry.dispose();
-                    return share;
+                assert.equal(getReducedMulchPieceSet(mask), set);
+                const pick: ReducedMulchPieces =
+                    reducedMulchPieceTable[name][set];
+                const reduced = readReducedMulchPieces(name, model, mask);
+                assert.equal(
+                    readReducedMulchPieces(name, model, mask),
+                    reduced,
+                );
+                assert.equal(pieces.length, pick.pieceCount, name);
+                assert.equal(reduced.length, pick.keep.length, name);
+                for (const [slot, index] of pick.keep.entries()) {
+                    const piece = pieces[index];
+                    assert.ok(piece, `${name}: piece ${index}`);
+                    const [scale = 1, anchorX = 0, anchorZ = 0] =
+                        pick.grow[index] ?? [];
+                    // Shape, colours and heights stay; only x and z grow, by
+                    // at most a quarter, and straw not at all.
+                    assert.deepEqual(
+                        reduced[slot],
+                        growMulchPiece(piece, scale, [anchorX, anchorZ]),
+                    );
+                    assert.ok(
+                        scale >= 1 &&
+                            scale <= reducedMulchPieceRules[name].scale,
+                        `${name}: piece ${index} grows ${scale} times`,
+                    );
+                    assert.ok(
+                        [anchorX, anchorZ].every((value) =>
+                            [-1, 0, 1].includes(value),
+                        ),
+                    );
+                }
+            }
+        }
+    });
+
+    it('draw each low tier piece wherever medium and high draw it', async () => {
+        const patches = [
+            ...mulchPatchConnectionMasks.map((mask) => ({
+                connections: getMulchPatchConnectionsFromMask(mask),
+                layout: {},
+            })),
+            ...wholeRaisedBedMulchScales.map((scale) => {
+                const options = resolveRaisedBedMulchPieceOptions({
+                    mask: fullMulchPatchConnectionMask,
+                    scale,
+                });
+                return {
+                    connections: getMulchPatchConnectionsFromMask(
+                        fullMulchPatchConnectionMask,
+                    ),
+                    layout: {
+                        repeat: options.pieceRepeat,
+                        scale: options.pieceScale,
+                        turns: options.pieceTurns,
+                        wallInset: options.pieceWallInset,
+                    },
                 };
-                const full = cover('full');
-                const reduced = cover('reduced');
+            }),
+        ];
+        for (const name of mulchBlockNames) {
+            const model = await loadModelGeometry(name);
+            const pieces = readMulchPieces(model);
+            for (const set of ['bed', 'edge'] as const) {
+                const pick: ReducedMulchPieces =
+                    reducedMulchPieceTable[name][set];
+                for (const index of pick.keep) {
+                    const piece = pieces[index];
+                    assert.ok(piece);
+                    const [scale = 1, anchorX = 0, anchorZ = 0] =
+                        pick.grow[index] ?? [];
+                    for (const { connections, layout } of patches) {
+                        const laid = (drawn: MulchPiece) =>
+                            layMulchPatchPieces({
+                                connections,
+                                layout: { ...layout, pieces: [drawn] },
+                            }).length;
+                        const drawn = laid(piece);
+                        // Grown, a piece still keeps to the tile's edges, its
+                        // rounded and inner corners and a raised bed's frame,
+                        // at its size and every size on the way to it.
+                        for (
+                            let step = 1;
+                            step <= Math.round((scale - 1) * 100);
+                            step += 1
+                        ) {
+                            assert.ok(
+                                laid(
+                                    growMulchPiece(piece, 1 + step / 100, [
+                                        anchorX,
+                                        anchorZ,
+                                    ]),
+                                ) >= drawn,
+                                `${name}: piece ${index} is left out at ${1 + step / 100}`,
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    it("cover a bed's middle evenly on the low tier, out to where tiles meet", async () => {
+        const size = coverCellsPerTile;
+        const tiles = Array.from(
+            { length: 64 },
+            (_, index) => [1 + (index % 8), 1 + Math.floor(index / 8)] as const,
+        );
+        for (const name of mulchBlockNames) {
+            const model = await loadModelGeometry(name);
+            // The tiles of a bed of eight by eight whose neighbours are all
+            // joined on every side, from each tile's middle out to where it
+            // meets its neighbours, whose pieces reach over, and its corners,
+            // where four tiles meet.
+            const shares = keptCoverShares((detail) =>
+                measureZoneCover(
+                    measureVisibleCover(
+                        layGroundTiles(name, model, detail, tiles),
+                        10 * size,
+                        10 * size,
+                    ),
+                    10 * size,
+                    (x, z) => {
+                        const tileX = Math.round(x);
+                        const tileZ = Math.round(z);
+                        if (
+                            Math.min(tileX, tileZ) < 3 ||
+                            Math.max(tileX, tileZ) > 6
+                        ) {
+                            return undefined;
+                        }
+                        const across = Math.abs(x - tileX);
+                        const along = Math.abs(z - tileZ);
+                        return Math.min(across, along) >= 0.3
+                            ? 'corners'
+                            : `band ${Math.min(4, Math.floor(Math.max(across, along) * 10))}`;
+                    },
+                ),
+            );
+            // Each band keeps about as much of its cover as the others: a
+            // bare strip where tiles meet would frame every tile of the bed,
+            // and a bare ring round the middle would show a ring on each.
+            for (const { kept, zone } of shares) {
                 assert.ok(
-                    reduced >= full * 0.8,
-                    `${name}, ${patch}: the low tier covers ${reduced.toFixed(3)} of the bed, against ${full.toFixed(3)}`,
+                    kept >= 0.8,
+                    `${name}, ${zone}: the low tier keeps ${kept.toFixed(3)} of the cover`,
                 );
             }
         }
     });
 
-    it('keep the low tier pieces as the model has them, only fewer and wider', async () => {
+    it('fill a raised bed up to its frame on the low tier', async () => {
+        const size = coverCellsPerTile;
         for (const name of mulchBlockNames) {
             const model = await loadModelGeometry(name);
-            const pieces = readMulchPieces(model);
-            const reduced = readReducedMulchPieces(name, model);
-            assert.equal(readReducedMulchPieces(name, model), reduced);
-            assert.ok(reduced.length < pieces.length, name);
-
-            let from = 0;
-            for (const piece of reduced) {
-                // Kept pieces come in the model's order, with their shape,
-                // colours and heights: props still stand on mulch.
-                const heights = (positions: readonly number[]) =>
-                    positions.filter((_, offset) => offset % 3 === 1).join();
-                const sourceIndex = pieces.findIndex(
-                    (source, index) =>
-                        index >= from &&
-                        source.indices.join() === piece.indices.join() &&
-                        source.colors.join() === piece.colors.join() &&
-                        heights(source.positions) === heights(piece.positions),
+            for (const scale of wholeRaisedBedMulchScales) {
+                const [width, , depth] = scale;
+                const raisedBed = keptCoverShares((detail) =>
+                    measureZoneCover(
+                        measureVisibleCover(
+                            [
+                                {
+                                    depth,
+                                    geometry: createMulchBlockPatchGeometry({
+                                        blockName: name,
+                                        detail: resolveRaisedBedMulchPieceDetail(
+                                            { scale },
+                                            detail,
+                                        ),
+                                        mask: fullMulchPatchConnectionMask,
+                                        model,
+                                        ...resolveRaisedBedMulchPieceOptions({
+                                            mask: fullMulchPatchConnectionMask,
+                                            scale,
+                                        }),
+                                    }),
+                                    turns: 0,
+                                    width,
+                                    x: width / 2,
+                                    z: depth / 2,
+                                },
+                            ],
+                            Math.ceil(width * size),
+                            Math.ceil(depth * size),
+                        ),
+                        Math.ceil(width * size),
+                        (x, z) => {
+                            if (x > width || z > depth) return undefined;
+                            const sides = [
+                                ['frame +x', width - x],
+                                ['frame -x', x],
+                                ['frame +z', depth - z],
+                                ['frame -z', z],
+                            ] as const;
+                            const [side, fromFrame] = sides.reduce(
+                                (nearest, next) =>
+                                    next[1] < nearest[1] ? next : nearest,
+                            );
+                            return fromFrame < 0.12 ? side : 'middle';
+                        },
+                    ),
                 );
-                const source = pieces[sourceIndex];
-                assert.ok(
-                    source,
-                    `${name}: a reduced piece is not in the model`,
-                );
-                from = sourceIndex + 1;
-                const reach = (positions: readonly number[]) =>
-                    Math.max(
-                        ...positions.filter((_, offset) => offset % 3 !== 1),
-                        ...positions
-                            .filter((_, offset) => offset % 3 !== 1)
-                            .map((value) => -value),
+                for (const { kept, zone } of raisedBed) {
+                    assert.ok(
+                        kept >= 0.8,
+                        `${name}, raised bed ${width} by ${depth}, ${zone}: the low tier keeps ${kept.toFixed(3)} of the cover`,
                     );
-                // A piece of the core still fits on a tile alone, and a seam
-                // piece over the edge of a joined one.
+                }
+            }
+        }
+    });
+
+    it('keep a tile alone and the edge of a bed covered, ragged edge and all, on the low tier', async () => {
+        const size = coverCellsPerTile;
+        // A tile alone, and an L two tiles wide: its tiles are joined on one
+        // side, at a corner and round an inner corner, each turned by its
+        // place as the game turns it.
+        const alone = [[1, 1]] as const;
+        const edge = [
+            ...Array.from({ length: 12 }, (_, index) => [
+                4 + (index % 6),
+                1 + Math.floor(index / 6),
+            ]),
+            ...Array.from({ length: 8 }, (_, index) => [
+                4 + (index % 2),
+                3 + Math.floor(index / 2),
+            ]),
+        ].map(([x = 0, z = 0]) => [x, z] as const);
+        const inShape = new Set(edge.map((tile) => tile.join()));
+        for (const name of mulchBlockNames) {
+            const model = await loadModelGeometry(name);
+            const shares = keptCoverShares((detail) =>
+                measureZoneCover(
+                    measureVisibleCover(
+                        layGroundTiles(name, model, detail, [
+                            ...alone,
+                            ...edge,
+                        ]),
+                        11 * size,
+                        8 * size,
+                    ),
+                    11 * size,
+                    (x, z) => {
+                        const tileX = Math.round(x);
+                        const tileZ = Math.round(z);
+                        const across = x - tileX;
+                        const along = z - tileZ;
+                        if (tileX === 1 && tileZ === 1) {
+                            if (
+                                Math.max(Math.abs(across), Math.abs(along)) <
+                                0.2
+                            ) {
+                                return 'alone: middle';
+                            }
+                            return Math.abs(across) > Math.abs(along)
+                                ? `alone: side ${across > 0 ? '+x' : '-x'}`
+                                : `alone: side ${along > 0 ? '+z' : '-z'}`;
+                        }
+                        if (!inShape.has(`${tileX},${tileZ}`)) {
+                            return undefined;
+                        }
+                        // The strip along each open side, where the pieces
+                        // hang over the bed's edge.
+                        const open = [
+                            ['+x', [1, 0], 0.5 - across],
+                            ['-x', [-1, 0], 0.5 + across],
+                            ['+z', [0, 1], 0.5 - along],
+                            ['-z', [0, -1], 0.5 + along],
+                        ] as const;
+                        for (const [side, [stepX, stepZ], fromSide] of open) {
+                            if (
+                                fromSide < 0.25 &&
+                                !inShape.has(
+                                    `${tileX + stepX},${tileZ + stepZ}`,
+                                )
+                            ) {
+                                return `edge: ragged ${side}`;
+                            }
+                        }
+                        return 'edge: inside';
+                    },
+                ),
+            );
+            for (const { kept, zone } of shares) {
                 assert.ok(
-                    reach(piece.positions) <=
-                        (reach(source.positions) <= 0.45 + 0.0001
-                            ? 0.45
-                            : 0.535) +
-                            0.000_01,
-                    `${name}: a reduced piece reaches ${reach(piece.positions)}`,
+                    kept >= 0.8,
+                    `${name}, ${zone}: the low tier keeps ${kept.toFixed(3)} of the cover`,
                 );
+            }
+        }
+    });
+
+    it("keep most of a tile's cover on the low tier, however it is joined", async () => {
+        const size = coverCellsPerTile;
+        for (const name of mulchBlockNames) {
+            const model = await loadModelGeometry(name);
+            const cover = (mask: number, detail: MulchPieceDetail) =>
+                measureVisibleCover(
+                    [
+                        {
+                            depth: 1,
+                            geometry: createMulchBlockPatchGeometry({
+                                blockName: name,
+                                detail,
+                                mask,
+                                model,
+                            }),
+                            turns: 0,
+                            width: 1,
+                            x: 0.5,
+                            z: 0.5,
+                        },
+                    ],
+                    size,
+                    size,
+                ).reduce((total, cell) => total + cell, 0);
+            for (const mask of mulchPatchConnectionMasks) {
+                const kept = cover(mask, 'reduced') / cover(mask, 'full');
                 assert.ok(
-                    reach(piece.positions) >=
-                        reach(source.positions) - 0.000_01,
+                    kept >= 0.8,
+                    `${name}, mask ${mask}: the low tier keeps ${kept.toFixed(3)} of the cover`,
                 );
             }
         }

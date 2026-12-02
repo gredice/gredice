@@ -255,21 +255,28 @@ test('a quality change swaps the ground mulch patches and frees the old ones', (
         full.get('MulchWood', model, fullMulchPatchConnectionMask),
         fullPatch,
     );
-    // Medium and high draw the patch they drew before; low draws fewer
-    // pieces.
-    const before = createMulchBlockPatchGeometry({
-        blockName: 'MulchWood',
-        mask: fullMulchPatchConnectionMask,
-        model,
-    });
-    assert.deepEqual(
-        fullPatch.getAttribute('position').array,
-        before.getAttribute('position').array,
-    );
-    assert.deepEqual(fullPatch.getIndex()?.array, before.getIndex()?.array);
+    // Each cache builds the patches of its own detail. Medium and high draw
+    // the patch they drew before. The low tier's pick is made for the wood
+    // model, so this test model, of 16 chips, draws every chip on it too.
+    for (const [patch, detail] of [
+        [fullPatch, 'full'],
+        [reducedPatch, 'reduced'],
+    ] as const) {
+        const expected = createMulchBlockPatchGeometry({
+            blockName: 'MulchWood',
+            detail,
+            mask: fullMulchPatchConnectionMask,
+            model,
+        });
+        assert.deepEqual(
+            patch.getAttribute('position').array,
+            expected.getAttribute('position').array,
+        );
+        assert.deepEqual(patch.getIndex()?.array, expected.getIndex()?.array);
+        expected.dispose();
+    }
+    assert.notEqual(reducedPatch, fullPatch);
     assert.equal(fullPatch.getIndex()?.count, 2 * 3 + 16 * 3);
-    assert.equal(reducedPatch.getIndex()?.count, 2 * 3 + 8 * 3);
-    before.dispose();
 
     // Leaving the full detail frees its patches and the snow made from them.
     const fullDisposals = countDisposals(fullPatch);
