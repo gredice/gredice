@@ -1204,7 +1204,14 @@ afterwards: each must give a byte-identical GLB.
 
 - Node names, transforms, parents, animations and material names never
   change, and `glbdiff` stays `ok`. Only mesh data changes, and which of the
-  asset's existing materials a node uses.
+  asset's existing materials a node uses. The one exception is the bat's
+  folding wing (decided 2026-12-02, #5922): `bat.py` moves
+  `Bat_WingElbowPivot_*` onto the elbow and `Bat_WingHandPivot_*` onto the
+  wrist (only their translations change; the rest rotations stay identity)
+  and writes the keys of those four pivots in `Bat_Flap` and `Bat_Roost`
+  (`set_wing_joints`, `set_wing_clips`), so a rebuild reproduces them. A
+  rig diff of the bat against the branch point shows exactly those four
+  translations and eight channels, and no other change.
 - Keep one material per node. three.js loads a node with several materials
   as a `Group` holding one mesh per material, named after the mesh data, not
   the node. The generated `GameAssets.tsx` types each mesh node as a
@@ -1220,9 +1227,8 @@ afterwards: each must give a byte-identical GLB.
   neighbour (`hidden_nub`). Never make a nub of the only mesh under a pivot
   that a clip or the code moves: the motion disappears. The sheep's chewing
   moved nothing until `Sheep_Jaw` became a chin roll. Current exceptions,
-  waiting for a decision: `Frog_Eyelid_*`, the slug's `Slug_MiddleBody`,
-  `Slug_Foot` and lower feelers, and the bat's elbow and hand wing nodes
-  (all below).
+  waiting for a decision: `Frog_Eyelid_*`, and the slug's `Slug_MiddleBody`,
+  `Slug_Foot` and lower feelers (all below).
 - A node a clip animates keeps its role. Only nodes nothing animates may
   take another job: `Cat_Eyelid_*` hold the cat's glints because no clip
   moves them; a blink clip would need the glints moved first. `Frog_Blink`
@@ -1239,14 +1245,31 @@ afterwards: each must give a byte-identical GLB.
 - Author legs, feet, wings and tail slices in their own pivot frames, so
   every clip and procedural rotation moves them cleanly.
 - Some rigs keep their pivots at the model origin: every slug pivot,
-  feelers included, and the bat's wing pivots. A joint there cannot
+  feelers included, and the bat's wing root pivots. A joint there cannot
   hide inside a sphere on the pivot. Cut where the relative motion only
   slides along the surface (the slug cuts at y = 0), let an overlapping pad
   stand clear of the body by more than the parts move, and check the gap
-  between the eyes at the code's independent feeler wobbles. Panels on the
-  bat's elbow and hand pivots fan out as spikes at the top of a flap, so
-  each bat wing is one panel on its root pivot. A folding wing needs those
-  pivots moved to the elbow and wrist, which is a rig change.
+  between the eyes at the code's independent feeler wobbles. A panel on a
+  pivot that turns about the model origin, away from its joint, fans out
+  as a spike (the bat's first wings did at the top of every flap), so a
+  segment that folds needs its pivot on its joint.
+- The bat's wing folds at the elbow and the wrist. Each wing is three
+  membrane panels, one per segment on the pivot that turns it: the arm on
+  the root pivot, the forearm on the elbow pivot, the hand on the hand
+  pivot. Bones run along the leading edge and fan from the wrist to the
+  three finger tips; the joints are on the bone axis, and every joint is a
+  ball centred on its pivot (the upper arm's and forearm's end caps at the
+  elbow, the cream thumb knob at the wrist that holds the open bone ends),
+  so it stays closed at any angle. Each seam runs straight back from its
+  joint (at the hand, under the fifth finger), and the outer panel reaches
+  0.06 under the inner one. The clips only turn the forearm and hand back
+  over the inner panel, never forward off it, and the hinge about the long
+  axis lifts a seam by far less than the membrane is thick, so no gap
+  opens. `Bat_Flap` keeps the wing spread through the downstroke and folds
+  it on the upstroke, the hand trailing down, which brings the wing tip
+  about a quarter closer to the root; `Bat_Glide` leaves the joints at
+  rest. `batAsset.unit.ts` checks the pivots, the fold and the seams in
+  every clip.
 - Feet stand on the ground at rest, within 0.03 model units in clip poses.
   Facing does not change. Width, length and height stay within 10% of the
   model the redesign replaced (the GLB at the branch point, not the in-place
@@ -1412,8 +1435,9 @@ from that camera.
   a stance.
 - Wings (`wing_panel`): one rounded teardrop panel per wing node, rooted at
   the wing pivot just inside the body, the flat face toward the camera.
-  Butterfly wings are a fore and a hind panel per side. Each bat wing is one
-  `membrane` panel on its root pivot (see [Rig contract](#rig-contract)).
+  Butterfly wings are a fore and a hind panel per side. Each bat wing is
+  three rounded pillow panels with bones, one per segment, on the root,
+  elbow and hand pivots (see [Rig contract](#rig-contract)).
 - Tails (`sliced_tail`): one Catmull-Rom curve through the tail pivots, cut
   into one tube per pivot node on shared rings, buried in the body at the
   root. Joints are spheres centred on the pivots. A colour tip meets its
