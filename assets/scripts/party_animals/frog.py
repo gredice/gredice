@@ -22,17 +22,23 @@ scales its pivot. Two soft darker spots lie on the back. Short arms stand on rou
 haunches at rest and swing out when Frog_Hop kicks; long rounded pad feet lie
 beside the haunches.
 
-Frog_Blink only slides Frog_Eyelid_* 0.07 straight down. A lid on a round
-dome above an eye that faces the game camera sinks into the dome when it
-moves down, and one standing in front of the eye would float, so the lids
-stay hidden nubs inside the domes (as before); Frog_Pupil_* and Frog_Belly
-are hidden nubs too (the eye is one ink pad, and the belly faces the ground).
+This module also writes the Frog_Blink clip (`author_blink`), the one clip
+the redesign changed (#5922). The old clip slid Frog_Eyelid_* 0.07 down,
+which cannot cover an eye big enough for the glint rule: a lid on a round
+dome sinks into it when it moves down, and one in front of the eye would
+float. So the blink closes the eye itself: Frog_Eye_* squash toward the
+dome's equator and sink under the green dome from the top, like a lid coming
+down, and Frog_EyeGlint_* ride the same squash while they shrink onto their
+centre, gone before the eye is mostly shut. Nothing animates the lids any
+more; they, Frog_Pupil_* and Frog_Belly are hidden nubs (the eye is one ink
+pad, and the belly faces the ground).
 """
 
 import math
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 PREFIX = "Frog_"
 SCALE = 0.21  # frogScale in entities/frogs/Frogs.tsx
@@ -107,6 +113,16 @@ ARM_R = 0.08  # 0.034 game units across
 HAND = (0.12, 0.1, 0.05)  # pad hand half sizes x, y, z
 THIGH_R = 0.085
 FOOT = (0.12, 0.19, 0.05)  # pad foot half sizes x, y, z
+# Frog_Blink keeps the old lid clip's timing: 12 frames at 24 fps (0.5 s),
+# easing shut over frames 1 to 5, shut to frame 8, open again by frame 12.
+# Frogs.tsx plays it once every 2.8 to 7 s while the frog sits.
+BLINK = "Frog_Blink"
+BLINK_FRAMES = 12
+BLINK_SQUASH = 0.1  # eye height left at the shut frames: a thin ink line
+# the game camera looks down about 32 degrees; the blink check looks at the
+# eyes from the front and up to 90 degrees to either side
+BLINK_VIEWS = (0.0, 45.0, -45.0, 90.0, -90.0)
+BLINK_ELEVATION = 32.0
 
 
 def head_form(kit, part, material):
@@ -168,7 +184,8 @@ def sphere_cap(kit, part, material, centre, axis, radius, ang_u, ang_v, rings, l
 def eye_on_dome(kit, eye_part, glint_part, dome, look):
     """A big ink eye on an eye dome and its glint, both exact sphere caps
     (`sphere_cap`): the eye is large for the dome's curve, so pads
-    projected onto the faceted dome left a ragged glint."""
+    projected onto the faceted dome left a ragged glint. Returns the
+    glint's centre, the top of its cap, which the blink shrinks it onto."""
     sphere_cap(kit, eye_part, M["ink"], dome, look, DOME_R, *EYE_ANG, EYE_RINGS, EYE_LIFT, segments=16)
     u = Vector((0.0, 0.0, 1.0)) - look * look.z
     u.normalize()
@@ -179,6 +196,7 @@ def eye_on_dome(kit, eye_part, glint_part, dome, look):
     axis = (look + u * math.tan(EYE_ANG[0] * GLINT_AT[0]) + left * math.tan(EYE_ANG[1] * GLINT_AT[1])).normalized()
     sphere_cap(kit, glint_part, M["glint"], dome, axis, DOME_R, *GLINT_ANG, (0.0, 0.7, 1.0), GLINT_LIFT,
                segments=12)
+    return dome + axis * (DOME_R + GLINT_LIFT[0])
 
 
 def smile_outline(a):
@@ -192,6 +210,177 @@ def smile_outline(a):
         inside = (u / FACE_U) ** 2 + (v / FACE_V) ** 2 <= 1.0 and u <= SMILE_UP + SMILE_K * v * v
         lo, hi = (t, hi) if inside else (lo, t)
     return lo
+
+
+def blink_shut(kit, frame):
+    """How shut the eyes are at `frame` (0 open, 1 shut): the old lid
+    clip's curve, a smoothstep shut over frames 1 to 5 and open over 8 to 12."""
+    return kit.smoothstep(1, 5, frame) * kit.smoothstep(BLINK_FRAMES, 8, frame)
+
+
+def glint_size(kit, frame):
+    """The glints' scale at `frame`: they shrink away by frame 4 and grow
+    back from frame 9, so they are gone while the eyes are 84% shut or more
+    and never sit on a sliver of eye or on the dome's green."""
+    return max(1.0 - kit.smoothstep(1, 4, frame), kit.smoothstep(BLINK_FRAMES - 3, BLINK_FRAMES, frame))
+
+
+def set_clip_track(obj, track_name, keys):
+    """Replace `obj`'s NLA track `track_name` with linear location and scale
+    keys [(frame, location, scale)] in its local (basis) terms, as one action
+    named "<track>_<object>" with one slot, like the clips the file already
+    has. No keys removes the track and its action."""
+    data = obj.animation_data
+    if data is not None:
+        for track in [t for t in data.nla_tracks if t.name == track_name]:
+            actions = [s.action for s in track.strips if s.action is not None]
+            data.nla_tracks.remove(track)
+            for action in actions:
+                bpy.data.actions.remove(action)
+    if not keys:
+        return
+    action = bpy.data.actions.new(f"{track_name}_{obj.name}")
+    action.use_fake_user = True
+    slot = action.slots.new(id_type="OBJECT", name=obj.name)
+    channels = action.layers.new("Layer").strips.new(type="KEYFRAME").channelbag(slot, ensure=True)
+    for path, column in (("location", 1), ("scale", 2)):
+        for index in range(3):
+            curve = channels.fcurves.new(path, index=index)
+            curve.keyframe_points.add(len(keys))
+            for point, key in zip(curve.keyframe_points, keys):
+                point.co = (key[0], key[column][index])
+                point.interpolation = "LINEAR"
+            curve.update()
+    data = obj.animation_data or obj.animation_data_create()
+    track = data.nla_tracks.new()
+    track.name = track_name
+    strip = track.strips.new(action.name, int(keys[0][0]), action)
+    strip.action_slot = slot
+    strip.blend_type = "REPLACE"
+    strip.extrapolation = "HOLD"
+
+
+def author_blink(kit, space, glints):
+    """Write Frog_Blink: per frame, each eye squashes along the head's up
+    axis toward the height of its dome's centre (the dome's equator, just
+    under the eye's middle), so every point moves closer to the dome centre:
+    the top of the eye sinks under the green dome like a lid coming down,
+    nothing stands off the dome, and a thin ink line is left at the shut
+    frames. Each glint first shrinks onto its centre (`glint_size`), then
+    takes the same squash, so it stays on its eye. Frame 1 and 12 are the
+    rest transform, so the node transforms the GLB carries do not change.
+    The lids lose their old slide."""
+    for side, sx in SIDES:
+        dome = Vector((sx * DOME_C.x, DOME_C.y, DOME_C.z))
+        for name, centre in ((f"Frog_Eye_{side}", None), (f"Frog_EyeGlint_{side}", glints[side])):
+            obj = bpy.data.objects[name]
+            if obj.rotation_euler.to_matrix() != Matrix.Identity(3) or tuple(obj.scale) != (1.0, 1.0, 1.0):
+                raise RuntimeError(f"{name}: the blink keys assume a node with no rotation or scale at rest")
+            # the parent's frame (with its parent inverse) in the design pose
+            to_parent = (space[name] @ obj.matrix_basis.inverted()).inverted()
+            equator = (to_parent @ dome).z
+            shrink_to = to_parent @ centre if centre is not None else None
+            rest = obj.location.copy()
+            keys = []
+            for frame in range(1, BLINK_FRAMES + 1):
+                squash = 1.0 - (1.0 - BLINK_SQUASH) * blink_shut(kit, frame)
+                size = glint_size(kit, frame) if shrink_to is not None else 1.0
+                at = rest.copy()
+                if shrink_to is not None:
+                    at += (shrink_to - rest) * (1.0 - size)
+                at.z += (equator - at.z) * (1.0 - squash)
+                keys.append((frame, at, (size, size, size * squash)))
+            set_clip_track(obj, BLINK, keys)
+        set_clip_track(bpy.data.objects[f"Frog_Eyelid_{side}"], BLINK, [])
+
+
+def blink_report(kit, step=0.004):
+    """Look at the eyes through Frog_Blink from the game camera's height
+    (`BLINK_VIEWS`), with only that clip playing: per frame, how much eye
+    (ink and glint) shows against frame 1 in the least and most open view,
+    and in how many sampled rays the glint has green, not ink, right behind
+    it (the glint off its eye). At rest the raised glint rim already
+    overhangs the eye's tucked rim a little from the side, so a frame is
+    flagged only where a view has more of that than at rest. Rays are cast
+    on a `step` grid over the open eyes."""
+    scene = bpy.context.scene
+    objs = list(bpy.data.objects)
+    rest = {o.name: o.matrix_basis.copy() for o in objs}
+    mutes = {(o.name, t.name): t.mute for o in objs if o.animation_data for t in o.animation_data.nla_tracks}
+    for o in objs:
+        if o.animation_data:
+            for t in o.animation_data.nla_tracks:
+                t.mute = t.name != BLINK
+    O = bpy.data.objects
+
+    def trees(depsgraph):
+        out = {}
+        for role, names in (("head", ["Frog_Head"]), ("eye", ["Frog_Eye_L", "Frog_Eye_R"]),
+                            ("glint", ["Frog_EyeGlint_L", "Frog_EyeGlint_R"])):
+            verts, polys = [], []
+            for n in names:
+                v, p = kit._world_mesh(O[n], depsgraph)
+                polys += [tuple(i + len(verts) for i in poly) for poly in p]
+                verts += v
+            out[role] = (BVHTree.FromPolygons(verts, polys), verts)
+        return out
+
+    def sample(bvhs, grid, d):
+        shown = off = 0
+        for origin in grid:
+            hits = []
+            for role, (bvh, _) in bvhs.items():
+                loc, _, _, dist = bvh.ray_cast(origin, d)
+                if loc is not None:
+                    hits.append((dist, role))
+            hits.sort()
+            if not hits or hits[0][1] == "head":
+                continue
+            shown += 1
+            if hits[0][1] == "glint":
+                behind = [role for _, role in hits[1:] if role != "glint"]
+                if not behind or behind[0] != "eye":
+                    off += 1
+        return shown, off
+
+    scene.frame_set(1)
+    open_eyes = trees(bpy.context.evaluated_depsgraph_get())
+    views = []
+    for azimuth in BLINK_VIEWS:
+        a, e = math.radians(azimuth), math.radians(BLINK_ELEVATION)
+        toward = Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e)))
+        d = -toward
+        u = toward.cross(Vector((0.0, 0.0, 1.0))).normalized()
+        v = u.cross(toward).normalized()
+        pts = open_eyes["eye"][1]
+        us, vs = [p.dot(u) for p in pts], [p.dot(v) for p in pts]
+        grid = []
+        for i in range(int((max(us) - min(us)) / step) + 3):
+            for j in range(int((max(vs) - min(vs)) / step) + 3):
+                grid.append(u * (min(us) + (i - 1) * step) + v * (min(vs) + (j - 1) * step) + toward * 5.0)
+        views.append((azimuth, d, grid))
+    base = {azimuth: sample(open_eyes, grid, d) for azimuth, d, grid in views}
+    for frame in range(1, BLINK_FRAMES + 1):
+        for o in objs:
+            o.matrix_basis = rest[o.name]
+        scene.frame_set(frame)
+        bvhs = trees(bpy.context.evaluated_depsgraph_get())
+        shown, off, worse = [], 0, False
+        for azimuth, d, grid in views:
+            s, g = sample(bvhs, grid, d)
+            shown.append(s / max(1, base[azimuth][0]))
+            off += g
+            worse = worse or g > base[azimuth][1]
+        flag = "  <-- GLINT OFF THE EYE" if worse else ""
+        print(f"BLINK f={frame:2d} shut {blink_shut(kit, frame):.2f} eye shown {min(shown):.2f} to {max(shown):.2f} "
+              f"of open, glint off the eye in {off} rays{flag}")
+    for o in objs:
+        if o.animation_data:
+            for t in o.animation_data.nla_tracks:
+                t.mute = mutes[(o.name, t.name)]
+        o.matrix_basis = rest[o.name]
+    scene.frame_set(1)
+    bpy.context.view_layer.update()
 
 
 def build(kit, party_style):
@@ -226,10 +415,11 @@ def build(kit, party_style):
     head = kit.Surface(parts["Frog_Head"])
 
     # eyes, glints; lids and pupils are hidden nubs inside the domes
+    glints = {}
     for side, sx in SIDES:
         dome = Vector((sx * DOME_C.x, DOME_C.y, DOME_C.z))
         look = Vector((sx * EYE_DIR.x, EYE_DIR.y, EYE_DIR.z)).normalized()
-        eye_on_dome(kit, parts[f"Frog_Eye_{side}"], parts[f"Frog_EyeGlint_{side}"], dome, look)
+        glints[side] = eye_on_dome(kit, parts[f"Frog_Eye_{side}"], parts[f"Frog_EyeGlint_{side}"], dome, look)
         kit.hidden_nub(parts[f"Frog_Pupil_{side}"], M["ink"], dome)
         kit.hidden_nub(parts[f"Frog_Eyelid_{side}"], M["skin"], dome + Vector((0.0, -0.03, 0.0)))
 
@@ -272,6 +462,7 @@ def build(kit, party_style):
 
     kit.rebuild_all(parts, space)
     kit.apply_colours(party_style, COLOURS)
+    author_blink(kit, space, glints)
 
 
 def check(kit):
@@ -290,3 +481,4 @@ def check(kit):
               ("Frog_RearThigh_L", "Frog_RearFoot_L"), ("Frog_RearThigh_R", "Frog_RearFoot_R"),
               ("Frog_Throat", "Frog_Head")]
     kit.clip_report("Frog_Body", "Frog_Head", legs, feet, [], joints=joints)
+    blink_report(kit)
