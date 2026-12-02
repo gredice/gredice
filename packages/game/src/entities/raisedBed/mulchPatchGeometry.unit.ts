@@ -914,6 +914,41 @@ test('the reduced mulch grows a piece only as far as every tile still draws it',
     );
 });
 
+test('the reduced mulch grows no piece onto a tile that leaves it out', () => {
+    // Just past the rounded corner of a tile alone, so the tile leaves it
+    // out. Grown from its outer side, it would come back onto the tile.
+    const pastCorner = testPiece(0.4, 0.3, 0.05);
+    const alone = getMulchPatchConnectionsFromMask(
+        isolatedMulchPatchConnectionMask,
+    );
+    const laid = (drawn: MulchPiece) =>
+        layMulchPatchPieces({
+            connections: alone,
+            layout: { pieces: [drawn] },
+        }).length;
+    assert.equal(laid(pastCorner), 0);
+    assert.equal(laid(growMulchPiece(pastCorner, 1.25, [1, 0])), 1);
+    // Tiles joined on a side draw it.
+    assert.equal(
+        layMulchPatchPieces({
+            connections: getMulchPatchConnectionsFromMask(
+                fullMulchPatchConnectionMask,
+            ),
+            layout: { pieces: [pastCorner] },
+        }).length,
+        1,
+    );
+
+    const { anchor, scale } = getReducedMulchPieceGrowth(pastCorner, 1.25);
+    for (let step = 100; step <= Math.round(scale * 100); step += 1) {
+        assert.equal(
+            laid(growMulchPiece(pastCorner, step / 100, anchor)),
+            0,
+            `at ${step / 100} from ${anchor.join()}`,
+        );
+    }
+});
+
 test('the reduced mulch keeps the pieces that lie under the others', () => {
     const cushion: MulchPiece = {
         colors: Array.from({ length: 7 }, () => pieceColor).flat(),
@@ -934,8 +969,8 @@ test('the reduced mulch keeps the pieces that lie under the others', () => {
     for (const { grow, keep } of Object.values(
         selectReducedMulchPieces('MulchCoconut', [cushion, ...locks]),
     )) {
-        // The cushion stays as it is, and the locks fill the rest of 65%
-        // of the 16 triangles.
+        // The cushion stays as it is, and the locks fill the rest of the
+        // two thirds of the 16 triangles each pick keeps.
         assert.equal(keep[0], 0);
         assert.equal(grow[0], undefined);
         assert.equal(keep.length, 1 + 4);

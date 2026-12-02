@@ -27,23 +27,45 @@ import { resolveRaisedBedMulchPieceOptions } from './raisedBedMulchRenderGroups'
  */
 
 /**
- * How the low tier thins each mulch. It keeps pieces worth `share` of the
- * model's triangles and draws each up to `scale` times as large across, so
- * fewer pieces still cover the bed. Straw keeps its size: a thicker straw
- * reads as a chip of potato. Pieces lower than `underlayTop` lie under the
- * others, as the soft cushions of coir lie under the locks: they are always
- * kept, as they are, and do not count as cover.
+ * How the low tier thins each mulch. Each pick (`ReducedMulchPieceSet`)
+ * keeps pieces worth its `share` of the model's triangles, and draws each
+ * up to `scale` times as large across, so fewer pieces still cover the bed.
+ * Straw keeps its size: a thicker straw reads as a chip of potato. Pieces
+ * lower than `underlayTop` lie under the others, as the soft cushions of
+ * coir lie under the locks: they are always kept, as they are, and do not
+ * count as cover.
  *
- * Wood keeps 14 of its 24 chips. With 12, parts of a bed's middle keep
- * only 71% of their cover, and the seams at its edge 64%.
+ * Wood keeps 14 of its 24 chips in a bed's middle and 16 elsewhere. With
+ * 12, parts of a bed's middle keep only 71% of their cover. With 14
+ * elsewhere, the edge pick cannot keep both the ragged edge and the seams
+ * between the tiles at a bed's edge: one of them falls to about 75%.
+ * Coconut's lock by a tile's rounded corner grows only an eighth, as it
+ * must not reach past where medium and high draw it; with 65%, a ring of a
+ * bed's middle keeps 79.8% of its cover.
  */
 export const reducedMulchPieceRules = {
-    MulchCoconut: { scale: 1.25, share: 0.65, underlayTop: 0.04 },
-    MulchHey: { scale: 1, share: 0.55, underlayTop: undefined },
-    MulchWood: { scale: 1.25, share: 0.6, underlayTop: undefined },
+    MulchCoconut: {
+        scale: 1.25,
+        share: { bed: 0.66, edge: 0.68 },
+        underlayTop: 0.04,
+    },
+    MulchHey: {
+        scale: 1,
+        share: { bed: 0.55, edge: 0.55 },
+        underlayTop: undefined,
+    },
+    MulchWood: {
+        scale: 1.25,
+        share: { bed: 0.6, edge: 0.67 },
+        underlayTop: undefined,
+    },
 } satisfies Record<
     MulchBlockName,
-    { scale: number; share: number; underlayTop: number | undefined }
+    {
+        scale: number;
+        share: Record<ReducedMulchPieceSet, number>;
+        underlayTop: number | undefined;
+    }
 >;
 
 /**
@@ -67,6 +89,29 @@ const bedCoverRings = [0.1, 0.2, 0.3, 0.4];
 /** How far into a tile, from an open side, its ragged edge is measured. */
 const openEdgeDepth = 0.25;
 
+/**
+ * The first ring of a tile at a bed's edge that is measured toward each of
+ * its joined sides and its corners apart.
+ */
+const edgeSeamRing = 3;
+
+/** How far from a tile's middle, along both x and z, its corners start. */
+const tileCornerReach = 0.3;
+
+/**
+ * A tile's sides as its pieces lie, before its turns: n is toward +x, s
+ * toward -x, e toward -z and w toward +z, as `MulchPatchConnections` has
+ * them.
+ */
+const layoutSides = [
+    ['n', 1, 0],
+    ['s', -1, 0],
+    ['e', 0, -1],
+    ['w', 0, 1],
+] as const;
+
+type LayoutSide = (typeof layoutSides)[number][0];
+
 /** How far from its middle a tile alone counts as its middle. */
 const aloneMiddleReach = 0.2;
 
@@ -88,15 +133,24 @@ function rectangle(x: number, z: number, width: number, depth: number) {
 /**
  * Ground mulch as players lay it, each shape apart from the others: a large
  * bed, whose middle four by four tiles have every neighbour joined on every
- * side, a bed of two by two, a tile alone, a row each way, an L and a ring,
- * whose tiles have inner corners.
+ * side, a bed of three by three, whose middle tile is joined all round,
+ * beds of two by two, a tile alone, a row and a strip two tiles wide each
+ * way, an L and a ring, whose tiles have inner corners. Neighbouring tiles
+ * turn their pieces, so the small beds lie where they start on a different
+ * turn.
  */
 const sampleGroundShapes: GroundTile[][] = [
     rectangle(0, 0, 8, 8),
-    rectangle(0, 10, 2, 2),
+    rectangle(0, 10, 3, 3),
+    rectangle(5, 10, 2, 2),
+    rectangle(12, 12, 2, 2),
+    rectangle(16, 10, 2, 2),
+    rectangle(21, 12, 2, 2),
     rectangle(10, 0, 1, 1),
     rectangle(10, 3, 4, 1),
     rectangle(16, 0, 1, 4),
+    rectangle(14, 6, 6, 2),
+    rectangle(22, 5, 2, 6),
     [...rectangle(10, 6, 3, 1), ...rectangle(10, 7, 1, 2)],
     rectangle(19, 0, 3, 3).filter(([x, z]) => x !== 20 || z !== 1),
 ];
@@ -108,6 +162,8 @@ const sampleGroundShapes: GroundTile[][] = [
  * lie beside them, at a bed's edge, on a tile alone and on a raised bed.
  */
 type SamplePatch = {
+    /** The sides, as its pieces lie, where a tile drawing the bed pick joins. */
+    besideBed: readonly LayoutSide[];
     /** The patch's connections as its pieces lie, before its turns. */
     connections: MulchPatchConnections;
     kind: 'alone' | 'bed' | 'bed middle' | 'edge' | `raised bed ${number}`;
@@ -171,7 +227,16 @@ function getSamplePatches(blockName: MulchBlockName) {
                     isJoinedAllRound(x + stepX, z + stepZ),
                 ),
             );
+            const besideBed = layoutSides.flatMap(([side, stepX, stepZ]) => {
+                let worldX: number = stepX;
+                let worldZ: number = stepZ;
+                for (let turn = 0; turn < turns; turn += 1) {
+                    [worldX, worldZ] = [worldZ, -worldX];
+                }
+                return isJoinedAllRound(x + worldX, z + worldZ) ? [side] : [];
+            });
             patches.push({
+                besideBed,
                 connections: getMulchPatchConnectionsFromMask(mask),
                 depth: 1,
                 kind:
@@ -195,6 +260,7 @@ function getSamplePatches(blockName: MulchBlockName) {
     for (const [index, scale] of wholeRaisedBedMulchScales.entries()) {
         const [width, , depth] = scale;
         patches.push({
+            besideBed: [],
             connections: getMulchPatchConnectionsFromMask(
                 fullMulchPatchConnectionMask,
             ),
@@ -223,8 +289,7 @@ function getSamplePatches(blockName: MulchBlockName) {
  * half turns, so only opposite sides do.
  */
 function getBedCoverPart(x: number, z: number, quarterTurns: boolean) {
-    const fromMiddle = Math.max(Math.abs(x), Math.abs(z));
-    const ring = bedCoverRings.findIndex((reach) => fromMiddle < reach);
+    const ring = getCoverRing(Math.max(Math.abs(x), Math.abs(z)));
     if (ring === 0) {
         return 'ring 0';
     }
@@ -233,7 +298,7 @@ function getBedCoverPart(x: number, z: number, quarterTurns: boolean) {
     const eighth = Math.round(angle / (Math.PI / 4)) % (quarterTurns ? 2 : 4);
     const parts = ['side', 'corner', 'other side', 'other corner'];
 
-    return `ring ${ring < 0 ? bedCoverRings.length : ring} toward ${parts[eighth]}`;
+    return `ring ${ring} toward ${parts[eighth]}`;
 }
 
 /**
@@ -245,7 +310,11 @@ function getBedCoverPart(x: number, z: number, quarterTurns: boolean) {
  *   pieces reach over;
  * - on a raised bed, the strip along each side of its frame, and the rest;
  * - on a tile at a bed's edge, the ragged edge along each open side of the
- *   layout, the inner corners, and bands from the middle out over the rest;
+ *   layout and the inner corners; rings from the middle out; and in the
+ *   outer rings, each joined side and each corner of the layout on its
+ *   own, by what lies across it (a tile drawing either pick) and how many
+ *   sides beside it are open. Edge tiles side by side meet there, so a
+ *   bare strip would frame each tile of a narrow bed or a bed's border;
  * - on a tile alone, its middle and each side of the layout.
  */
 function getCoverZoneName(patch: SamplePatch, x: number, z: number) {
@@ -320,7 +389,40 @@ function getCoverZoneName(patch: SamplePatch, x: number, z: number) {
         return 'edge: inner corner';
     }
 
-    return `edge: band ${Math.min(2, Math.floor(fromMiddle * 5))}`;
+    const ring = getCoverRing(fromMiddle);
+    if (ring < edgeSeamRing) {
+        return `edge: ring ${ring}`;
+    }
+    const sideX: LayoutSide = layoutX > 0 ? 'n' : 's';
+    const sideZ: LayoutSide = layoutZ > 0 ? 'w' : 'e';
+    if (Math.min(Math.abs(layoutX), Math.abs(layoutZ)) >= tileCornerReach) {
+        const bedAcross = [sideX, sideZ].filter((other) =>
+            patch.besideBed.includes(other),
+        ).length;
+        return `edge: corner ${sideX}${sideZ}, ${bedAcross} bed across`;
+    }
+    if (ring < bedCoverRings.length) {
+        return `edge: ring ${ring} toward ${Math.abs(layoutX) > Math.abs(layoutZ) ? sideX : sideZ}`;
+    }
+
+    // Toward a joined side, out to the seam: open sides are ragged above.
+    // What lies across the seam, and how many of the sides beside it are
+    // open, set how the pieces of both tiles meet there.
+    const side = Math.abs(layoutX) > Math.abs(layoutZ) ? sideX : sideZ;
+    const across = patch.besideBed.includes(side) ? 'bed' : 'edge';
+    const besideOpen = (
+        side === 'n' || side === 's'
+            ? (['e', 'w'] as const)
+            : (['n', 's'] as const)
+    ).filter((other) => !patch.connections[other]).length;
+
+    return `edge: ring ${ring} toward ${side}, ${across} across, ${besideOpen} open beside`;
+}
+
+/** The ring of a tile a point lies in, from its middle out to its edge. */
+function getCoverRing(fromMiddle: number) {
+    const ring = bedCoverRings.findIndex((reach) => fromMiddle < reach);
+    return ring < 0 ? bedCoverRings.length : ring;
 }
 
 /**
@@ -538,19 +640,19 @@ const growthAnchors = [
 /**
  * How a piece grows on the low tier, up to `scale` times as large across:
  * from the anchor (`growthAnchors`) that lets it grow the most while every
- * patch that draws the piece still draws it, at every size up to that one.
- * The full fit test of `layMulchPatchPieces` decides, so a larger piece
- * keeps to its tile's edges, rounded and inner corners and a raised bed's
- * frame, and the ragged edge works as on the other tiers. Sizes go in
- * hundredths; the first anchor wins a tie.
+ * patch draws it exactly as often as it draws the piece at its own size, at
+ * every size up to that one. The full fit test of `layMulchPatchPieces`
+ * decides, so a larger piece keeps to its tile's edges, rounded and inner
+ * corners and a raised bed's frame, and is drawn on no patch that leaves it
+ * out on medium and high: the ragged edge works as on the other tiers.
+ * Sizes go in hundredths; the first anchor wins a tie.
  */
 export function getReducedMulchPieceGrowth(piece: MulchPiece, scale: number) {
     const drawn = fitPatches.map((patch) => countLaidPieces(piece, patch));
     const fits = (hundredths: number, anchor: [number, number]) => {
         const grown = growMulchPiece(piece, hundredths / 100, anchor);
         return fitPatches.every(
-            (patch, index) =>
-                countLaidPieces(grown, patch) >= (drawn[index] ?? 0),
+            (patch, index) => countLaidPieces(grown, patch) === drawn[index],
         );
     };
 
@@ -617,13 +719,30 @@ function getPickedMulchPieces(
 }
 
 /**
+ * How steeply a zone's cover loses worth in the edge pick
+ * (`getCoverWorth`): a zone costs e times as much for every thirtieth of
+ * its cover it loses.
+ */
+const edgeCoverWorthSteepness = 30;
+
+/**
  * What a zone's cover is worth, from the share it keeps of its cover on
  * medium and high: steeply less as that share falls, so the pick spends on
  * the barest zone first and no zone goes bare to cover another better.
+ *
+ * The edge pick measures each side and corner of a tile apart, by what
+ * lies across and beside it, so it weighs about twice as many zones as the
+ * bed pick. Its worth falls faster, so the many zones that keep most of
+ * their cover cannot outweigh one going bare: a zone at 70% weighs as much
+ * as twenty at 80%.
  */
-function getCoverWorth(kept: number, full: number) {
-    const share = 0.05 + Math.min(1, kept / full);
-    return -1 / (share * share * share * share);
+function getCoverWorth(kept: number, full: number, set: ReducedMulchPieceSet) {
+    const share = Math.min(1, kept / full);
+    if (set === 'edge') {
+        return -Math.exp(edgeCoverWorthSteepness * (1 - share));
+    }
+    const padded = 0.05 + share;
+    return -1 / (padded * padded * padded * padded);
 }
 
 /** Models with no more candidates than this also try trading two for two. */
@@ -656,12 +775,12 @@ function selectReducedMulchPieceSet({
     raster: CoverRaster;
     set: ReducedMulchPieceSet;
 }): ReducedMulchPieces {
-    const { share } = reducedMulchPieceRules[blockName];
+    const share = reducedMulchPieceRules[blockName].share[set];
     const zoneCount = raster.zoneNames.length;
     const ownPatches = patches.filter((patch) => patch.set === set);
     // Only the zones of the patches that draw this pick count.
     const ownKinds = new Set<string>(ownPatches.map(({ kind }) => kind));
-    const counts = raster.zoneNames.map((name) =>
+    const ownZones = raster.zoneNames.map((name) =>
         ownKinds.has(name.slice(0, name.indexOf(':'))),
     );
 
@@ -676,6 +795,10 @@ function selectReducedMulchPieceSet({
         const zone = raster.zoneByCell[cell] ?? -1;
         full[zone] = (full[zone] ?? 0) + 1;
     }
+
+    // A zone no piece covers on medium and high, such as a corner the
+    // pieces leave out, has nothing to keep.
+    const counts = ownZones.map((own, zone) => own && (full[zone] ?? 0) > 0);
 
     const kept = new Set<number>();
     let budget =
@@ -756,8 +879,8 @@ function selectReducedMulchPieceSet({
             if (counts[zone]) {
                 const target = full[zone] ?? 0;
                 worth +=
-                    getCoverWorth(keptByZone[zone] ?? 0, target) -
-                    getCoverWorth(before, target);
+                    getCoverWorth(keptByZone[zone] ?? 0, target, set) -
+                    getCoverWorth(before, target, set);
             }
         }
         for (const slot of into) change(slot, -1);
@@ -912,7 +1035,8 @@ function selectReducedMulchPieceSet({
  * mulch keeps its colour.
  *
  * The bed's pick comes first: the edge tiles of a bed lie beside tiles
- * that draw it.
+ * that draw it. The two picks share most pieces, but not all, so a tile's
+ * pieces change when it becomes joined on every side.
  */
 export function selectReducedMulchPieces(
     blockName: MulchBlockName,
