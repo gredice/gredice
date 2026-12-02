@@ -375,7 +375,8 @@ const groundPatchColorFragment = `
 diffuseColor.rgb = applyGroundPatches(diffuseColor.rgb, vGroundPatchWorldPosition);
 `;
 
-// The world up component of the view-space normal, for frost on tops.
+// The world up component of the view-space normal, for frost on tops. The
+// watered patches wash frost away, like rendered wetness on the ground.
 const groundPatchFrostFragment = `
 #ifdef FLAT_SHADED
     vec3 groundPatchFrostNormal = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
@@ -384,7 +385,7 @@ const groundPatchFrostFragment = `
 #endif
 ${frostSurfaceFragment({
     normalY: 'dot(groundPatchFrostNormal, viewMatrix[1].xyz)',
-    wetness: '0.0',
+    wetness: 'groundPatchWetMask(vGroundPatchWorldPosition)',
     worldPosition: 'vGroundPatchWorldPosition',
 })}`;
 

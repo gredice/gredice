@@ -112,6 +112,11 @@ describe('ground patch material presets', () => {
             /grediceFrostSparkle\);\s*#include <opaque_fragment>/,
         );
         assert.match(fragment, /vec3 frostWorld = vGroundPatchWorldPosition;/);
+        // Watered soil washes the frost away.
+        assert.match(
+            fragment,
+            /frostDry = 1\.0 - clamp\(groundPatchWetMask\(vGroundPatchWorldPosition\)/,
+        );
         assert.notEqual(
             soil.customProgramCacheKey(),
             applyGroundPatchMaterial(

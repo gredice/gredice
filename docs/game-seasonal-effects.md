@@ -694,7 +694,8 @@ lives in the integrated base-ground weather material and in the raised-bed soil
 material (`groundPatchMaterial.ts`, `frost` option), both from
 `scene/cold/frostSurfaceShader.ts`, without displacement, overlays, extra
 geometry or raycast targets. Rain fades it out by strength 0.2; snowfall or 3 cm
-accumulation removes it. Rendered wetness additionally masks residual frost, and
+accumulation removes it. Rendered wetness additionally masks residual frost (on
+raised beds, the watered soil patches), and
 snow-covered fragments retain their existing snow rendering. Existing leaves
 remain above the ground. The legacy weather-surface feature-flag fallback omits
 frost on the ground. Active frost moves the integrated base-ground layer of the
