@@ -12,8 +12,8 @@ import {
     evaluateFixedDeliveryRouteGraph,
     maximumDeliveryRouteGraphNodes,
     pickupNodeServiceSeconds,
-    solveDeliveryRouteGraph,
 } from './deliveryRouteGraph';
+import { solveDeliveryRouteGraphWithGo } from './deliveryRouteGraphGo';
 import {
     buildGoogleGeocodingUrl,
     type DeliveryCoordinates,
@@ -583,7 +583,7 @@ function routePlanningError(
     );
 }
 
-function solveRouteGraph({
+async function solveRouteGraph({
     nodes,
     originKey,
     departureTime,
@@ -602,7 +602,7 @@ function solveRouteGraph({
     maximumNodes?: number;
 }) {
     try {
-        return solveDeliveryRouteGraph({
+        return await solveDeliveryRouteGraphWithGo({
             nodes,
             originKey,
             departureAt: departureTime,
@@ -1066,7 +1066,7 @@ export async function planPickupAwareDeliveryRoute({
             nodes,
             departureTime,
         });
-        const matrixPlan = solveRouteGraph({
+        const matrixPlan = await solveRouteGraph({
             nodes,
             originKey,
             departureTime,
@@ -1098,7 +1098,7 @@ export async function planPickupAwareDeliveryRoute({
         );
     }
 
-    const localPlan = solveRouteGraph({
+    const localPlan = await solveRouteGraph({
         nodes,
         originKey,
         departureTime,
@@ -1240,7 +1240,7 @@ function remainingRouteGraphNodes({
     return { originKey, graphNodes, candidatesByNodeKey };
 }
 
-function fixedRemainingRoutePlan({
+async function fixedRemainingRoutePlan({
     graphNodes,
     originKey,
     departureTime,
@@ -1263,7 +1263,7 @@ function fixedRemainingRoutePlan({
             retryLaneRankByNodeKey.has(node.key) ? [] : [node.key],
         ),
     );
-    const normalPlan = solveRouteGraph({
+    const normalPlan = await solveRouteGraph({
         nodes: graphNodes.filter((node) => normalNodeKeys.has(node.key)),
         originKey,
         departureTime,
@@ -1451,7 +1451,7 @@ async function calculateRemainingRoutePlan({
     legs: DeliveryRouteGraphLeg[];
     estimateSource: 'google' | 'local';
 }) {
-    const matrixPlan = fixedRemainingRoutePlan({
+    const matrixPlan = await fixedRemainingRoutePlan({
         graphNodes,
         originKey,
         departureTime,

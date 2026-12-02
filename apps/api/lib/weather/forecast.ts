@@ -1,7 +1,11 @@
 import { TZDate } from '@date-fns/tz';
 import { parseStringPromise } from 'xml2js';
+import {
+    fetchRawDhmzForecast,
+    getDhmzForecastUrl,
+    type WeatherForecastTransport,
+} from './forecastTransport';
 
-const DHMZ_BJELOVAR_FORECAST_URL = 'https://meteo.hr/7d_graf_i_simboli.xml';
 const FORECAST_TIME_ZONE = 'Europe/Zagreb';
 const MAX_SOURCE_AGE_MS = 36 * 60 * 60 * 1000;
 const EXPIRED_FORECAST_GRACE_MS = 3 * 60 * 60 * 1000;
@@ -302,19 +306,14 @@ export async function parseBjelovarForecastXml(
     return (await parseBjelovarForecastSnapshot(xml, now)).forecast;
 }
 
-export async function fetchBjelovarForecast(now = new Date()) {
+export async function fetchBjelovarForecast(
+    now = new Date(),
+    mode?: WeatherForecastTransport,
+) {
     console.info('Fetching forecast data for Bjelovar...', {
-        url: DHMZ_BJELOVAR_FORECAST_URL,
+        url: getDhmzForecastUrl(),
     });
-    const response = await fetch(DHMZ_BJELOVAR_FORECAST_URL, {
-        cache: 'no-store',
-        signal: AbortSignal.timeout(5_000),
-    });
-    if (!response.ok) {
-        throw new Error(`DHMZ forecast request failed with ${response.status}`);
-    }
-
-    return parseBjelovarForecastSnapshot(await response.text(), now);
+    return parseBjelovarForecastSnapshot(await fetchRawDhmzForecast(mode), now);
 }
 
 export async function getBjelovarForecast(): Promise<DayForecast[]> {

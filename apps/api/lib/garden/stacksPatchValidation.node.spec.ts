@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+    createSequentialSpanningBlockIndex,
     validateSpanningBlockMove,
     validateStackPlacement,
 } from './stacksPatchValidation';
@@ -234,5 +235,40 @@ describe('validateSpanningBlockMove', () => {
         });
 
         assert.deepEqual(validation, { valid: true });
+    });
+});
+
+describe('createSequentialSpanningBlockIndex', () => {
+    it('updates both footprints when a move changes later support', () => {
+        const first = { positionX: 0, positionY: 0, blocks: ['first'] };
+        const second = { positionX: 4, positionY: 0, blocks: ['second'] };
+        const destination = {
+            positionX: 8,
+            positionY: 0,
+            blocks: [] as string[],
+        };
+        const blockNameById = new Map([
+            ['first', 'IceCreamCart'],
+            ['second', 'IceCreamCart'],
+        ]);
+        const index = createSequentialSpanningBlockIndex([first, second], {
+            blockDataByName,
+            blockNameById,
+        });
+        assert.ok(index);
+        assert.deepEqual(index.validate('first', first, { x: 8, y: 0 }), {
+            valid: true,
+        });
+        first.blocks.pop();
+        destination.blocks.push('first');
+        index.update(first);
+        index.update(destination);
+        assert.deepEqual(index.validate('second', second, { x: 9, y: 0 }), {
+            valid: false,
+            error: 'Invalid block placement: block first cannot support IceCreamCart',
+        });
+        assert.deepEqual(index.validate('second', second, { x: 0, y: 0 }), {
+            valid: true,
+        });
     });
 });

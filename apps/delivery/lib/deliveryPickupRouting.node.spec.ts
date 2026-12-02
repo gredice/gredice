@@ -90,11 +90,32 @@ function installGoogleMock(
     const matrixBodies: unknown[] = [];
     const routeBodies: unknown[] = [];
     let fetchCount = 0;
+    const nativeWorkerOrigin =
+        process.env.GREDICE_DELIVERY_GO_SMOKE === '1'
+            ? URL.parse(process.env.GREDICE_DELIVERY_GO_ORIGIN ?? '')
+            : null;
+    let nativeSearches = 0;
+    if (nativeWorkerOrigin) {
+        assert.ok(
+            ['127.0.0.1', 'localhost', '[::1]'].includes(
+                nativeWorkerOrigin.hostname,
+            ),
+        );
+    }
 
     process.env.GREDICE_GOOGLE_MAPS_SERVER_API_KEY = 'pickup-routing-test-key';
     globalThis.fetch = async (input, init) => {
-        fetchCount += 1;
         const url = requestUrl(input);
+        if (
+            nativeWorkerOrigin?.origin === url.origin &&
+            url.pathname === '/api/internal/route-graph'
+        ) {
+            const response = await originalFetch(input, init);
+            assert.equal(response.status, 200);
+            nativeSearches++;
+            return response;
+        }
+        fetchCount += 1;
 
         if (url.hostname === 'maps.googleapis.com') {
             const address = url.searchParams.get('address') ?? '';
@@ -219,6 +240,7 @@ function installGoogleMock(
         matrixBodies,
         routeBodies,
         fetchCount: () => fetchCount,
+        nativeSearches: () => nativeSearches,
     };
 }
 
@@ -339,6 +361,9 @@ test('chunks a 27-node matrix below 625 elements and fixes the final Google orde
     });
 
     assert.equal(plan.itinerary.length, 27);
+    if (process.env.GREDICE_DELIVERY_GO_SMOKE === '1') {
+        assert.equal(google.nativeSearches(), 1);
+    }
     assert.equal(google.matrixBodies.length, 2);
     assert.deepEqual(
         google.matrixBodies.map((body) => arrayField(body, 'origins').length),
@@ -651,6 +676,9 @@ test('reuses one Google matrix while selectively relaxing many overdue reroute w
 
     assert.equal(plan.estimateSource, 'google');
     assert.equal(plan.visits.length, nodes.length);
+    if (process.env.GREDICE_DELIVERY_GO_SMOKE === '1') {
+        assert.equal(google.nativeSearches(), 1);
+    }
     assert.equal(google.matrixBodies.length, 2);
     assert.equal(google.routeBodies.length, 1);
     assert.equal(google.fetchCount(), 3);

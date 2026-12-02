@@ -49,3 +49,14 @@ test('round-trips season achievement keys', () => {
     assert.equal(parseSeasonAchievementKey('season_2026_winter'), undefined);
     assert.equal(parseSeasonAchievementKey('season_autumn'), undefined);
 });
+
+test('preserves growing-season years inside a month and for BCE dates', () => {
+    assert.deepEqual(
+        getGrowingSeasonForDate(new Date('2026-07-14T23:55:00.000Z')),
+        { year: 2026, name: 'summer' },
+    );
+    assert.deepEqual(
+        getGrowingSeasonForDate(new Date('0000-07-14T23:55:00.000Z')),
+        { year: 1, name: 'summer' },
+    );
+});
