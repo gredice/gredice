@@ -5,8 +5,8 @@
   "sources": [
     {
       "path": "assets/game-assets/Hedgehog.blend",
-      "bytes": 131647,
-      "sha256": "1d95ace74fcd86a95b68d08b7c2a654d75e1a58b4ce94903a9182096198db700"
+      "bytes": 132942,
+      "sha256": "1cb1e651b7bc79203d15e235522ee61de33a8d6c107c0259c0342283366aca7c"
     },
     {
       "path": "assets/game-assets/HedgehogShelter.blend",
@@ -18,10 +18,10 @@
     {
       "name": "Hedgehog",
       "path": "apps/garden/public/assets/models/Hedgehog.glb",
-      "bytes": 75064,
-      "sha256": "20b3d5285d6f8a83828ceee1b1d558df13b0c97b6e6ad27c6ec298a29ac5ec7d",
-      "url": "https://vrt.gredice.com/assets/models/Hedgehog.glb?v=20b3d5285d6f",
-      "triangles": 2240,
+      "bytes": 72964,
+      "sha256": "de186ecc71ce3880d24a8dfc25f95de33d6805631645c48384972d3bcbc9efa8",
+      "url": "https://vrt.gredice.com/assets/models/Hedgehog.glb?v=de186ecc71ce",
+      "triangles": 2208,
       "meshCount": 6,
       "materialCount": 1
     },

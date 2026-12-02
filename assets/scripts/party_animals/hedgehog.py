@@ -15,24 +15,34 @@ squirrel in the game.
 
 A small family figurine like the squirrel and the frog: one bean body, one
 big round head that overlaps it, big ink eyes with a glint at the upper
-left, pink blush and stub feet. The face is a cream mask (the head ball)
-with a short cream snout and an ink nose button. The coat radiates from
-the face, like the spines of the team's hedgehog avatar: a conker cap
-hugs the crown and the back of the head and ends in a soft fringe round
-the face (nine round points, one in the middle of the brow), and rows of
-fat conker tufts with nut caramel tips stand on the cap and the body at a
-growing angle from the face axis, each leaning away from the face and
-over the roots of the next row like a shingle. A tuft is the tangent hull
-of a buried base circle and a round tip (`tuft`), so it reads as a soft
+left, pink blush, small round ears and stub feet. The face is a cream mask
+(the head ball) with a short cream snout and an ink nose button, and the
+ears sit at its top corners like the avatar's: thick cream discs half sunk
+into the head, their pink lining (a pad that follows the disc's outline)
+turned forward and up so it shows from the game camera. The coat radiates
+from the face, like the spines of the team's hedgehog avatar: a conker cap
+hugs the crown and the back of the head and ends in a fringe round the
+face (nine rounded points, one in the middle of the brow), and 22 fat
+conker tufts stand in rows on the cap and the body at a growing angle from
+the face axis, each leaning away from the face and over the roots of the
+next row like a shingle. A tuft is the tangent hull of a buried base
+circle and a round tip (`tuft`), 8 segments round, so it reads as a soft
 chunky spine and not a needle, and its section is wider across than it
-stands. The flank tufts lie flatter (`side_rise`), so the coat stays within
-the old width, and the outer crown tufts stand at 48 degrees from the top:
-hedgehogModel.unit.ts bounds the head's turned bounding box in
-HedgehogSniff, which a wider crown pushed past 0.25. No tufts on the
-cheeks (GAME_ART face kit: no spikes or
-cheek tufts on the head silhouette), no ears (they would hide among the
-crown tufts; the rig has no ear node for a lining either) and no smile (a
-tube 0.03 game units thick would be a third of the snout's width).
+stands. Rows alternate their tufts round the axis, and the tufts along the
+middle of the back are the biggest and stand tallest, so from behind the
+coat is one round, spiky dome rather than a flat block. Only the tufts on
+the outline (the crown row that frames the face, the outer flank tufts and
+the rump) have a nut caramel tip, coloured from where the side meets the
+round tip, so the colour edge lies on a curved outline; tips on every tuft
+read as an even grid of dots from behind (a pinecone). The flank tufts lie
+flatter (`side_rise`), so the coat stays within the old width, and the
+crown keeps to 26 degrees either side of the top, with the ears outside
+it: hedgehogModel.unit.ts bounds the head's turned bounding box in
+HedgehogSniff, which a wider crown pushed past 0.25. The head tufts sink
+deeper than the body's, so they pass through the cap at a steep angle and
+the seam does not z-fight. No tufts on the cheeks (GAME_ART face kit: no
+spikes or cheek tufts on the head silhouette) and no smile (a tube 0.03
+game units thick would be a third of the snout's width).
 
 Colours are the autumn hedgehog roles (GAME_ART "Seasonal roles"): conker
 for the coat, nut caramel for the tuft tips and acorn cap for the feet,
@@ -42,7 +52,11 @@ attribute, and each node keeps it (one material per node), so each face
 carries its colour as a vertex colour (`rebuild_coloured`). One material
 means one roughness: 0.55 (satin, a painted toy) for coat, face and eyes
 alike, between the face kit's 0.35 gloss on the eyes and the 0.8 of fur;
-the modelled glint carries the eyes' shine.
+the modelled glint carries the eyes' shine. Because the face details are
+vertex colours inside the head primitive, the game keeps this model at its
+authored geometry at every distance (`cloneHedgehogModel` opts it out of
+the derived model LOD): simplification would sink the eye, glint and
+lining pads under the surfaces they sit on.
 
 The feet are round mittens (acorn cap) that rise from the sole to just
 under the leg pivot, tucked in along the swing axis (local X) so they
@@ -110,36 +124,48 @@ CAP_UP = Vector((0.0, -0.5, 0.866))
 CAP_LIFT, CAP_DOME = 0.008, 0.01
 FRINGE_LOBES = 9
 
-TUFT_SEGMENTS = 6
+TUFT_SEGMENTS = 8
 TUFT_TIP = 0.018  # tip radius: 0.03 game units across after the 0.85 section
 TUFT_SECTION = (1.2, 0.85)  # wider across than it stands
+TUFT_SINK = 0.02
+HEAD_TUFT_SINK = 0.032  # through the cap at a steeper angle, so the seam does not z-fight
 # The coat radiates from the face: rows of tufts at a growing angle from the
 # face axis, each leaning away from the face.
 # Rows: (theta from the face axis, [phi round it from straight up...],
-# base radius, rise, sweep), angles in degrees.
+# base radius, rise, sweep, |phi| from which the tufts have a caramel tip or
+# None), angles in degrees.
 BODY_AXIS = Vector((0.0, 1.0, 0.3))
 BODY_ROWS = [
-    (58.0, [-84.0, 84.0], 0.04, 0.02, 0.036),
-    (83.0, [-94.0, -48.0, 0.0, 48.0, 94.0], 0.042, 0.022, 0.04),
-    (112.0, [-90.0, -45.0, 0.0, 45.0, 90.0], 0.042, 0.02, 0.038),
-    (142.0, [-62.0, 0.0, 62.0], 0.04, 0.018, 0.034),
+    (60.0, [-78.0, 0.0, 78.0], 0.042, 0.034, 0.038, 70.0),  # behind the head
+    (88.0, [-100.0, -50.0, 0.0, 50.0, 100.0], 0.048, 0.042, 0.044, 90.0),  # the top of the dome
+    (120.0, [-76.0, -26.0, 26.0, 76.0], 0.046, 0.038, 0.042, 70.0),
+    (148.0, [-34.0, 34.0], 0.04, 0.018, 0.034, 0.0),  # the rump
 ]
 HEAD_AXIS = Vector((0.0, 1.0, 0.15))
 HEAD_ROWS = [  # on the crown and the back of the head, standing on the cap
-    (66.0, [-48.0, -24.0, 0.0, 24.0, 48.0], 0.034, 0.026, 0.03),
-    (98.0, [-50.0, 0.0, 50.0], 0.04, 0.026, 0.038),
-    (128.0, [-40.0, 0.0, 40.0], 0.042, 0.024, 0.04),
+    (66.0, [-26.0, 0.0, 26.0], 0.038, 0.026, 0.03, 0.0),  # the crown over the face
+    (94.0, [-40.0, 0.0, 40.0], 0.046, 0.032, 0.038, None),
+    (124.0, [-26.0, 26.0], 0.048, 0.03, 0.04, None),
 ]
 
 # eyes: the squirrel's construction, about the size the critters show in the
 # game (squirrel 0.068 tall, rabbit 0.079); the glint pad's rim tucks under
 # the eye, so about 0.03 of it shows
-EYE_AT = Vector((0.05, 0.09, 0.016))  # from the head centre, x mirrored
+EYE_AT = Vector((0.046, 0.09, 0.016))  # from the head centre, x mirrored
 EYE_H, EYE_W = 0.08, 0.064  # 45% of the head height (critters: about half)
 GLINT = 0.036
-GLINT_UP, GLINT_SIDE = 0.18, 0.13
+GLINT_UP, GLINT_SIDE = 0.18, 0.08
 BLUSH_AT = Vector((0.07, 0.068, -0.03))
 BLUSH_H, BLUSH_W = 0.037, 0.052
+
+# ears: small round cream discs at the top corners of the face, the pink
+# lining turned forward and up
+EAR_AT = (64.0, 54.0)  # theta from HEAD_AXIS, phi from straight up (x mirrored)
+EAR_R, EAR_T = 0.027, 0.015  # radius, half thickness
+EAR_FACING = Vector((0.3, 0.75, 0.6))  # x mirrored
+EAR_SINK = 0.012
+LINING_R = 0.018
+EAR_SEGMENTS = 10
 
 LEG_INWARD = 0.04  # along the swing axis, under the belly
 LEG_R = 0.019
@@ -167,8 +193,8 @@ def side_rise(kit, rise, phi):
     return rise * (1.0 - 0.4 * kit.smoothstep(45.0, 100.0, abs(phi)))
 
 
-def tuft(kit, part, surface, core, direction, base_r, rise, sweep, back, tip_r=TUFT_TIP,
-         section=TUFT_SECTION, segments=TUFT_SEGMENTS, sink=0.02, tip_from=0.84):
+def tuft(kit, part, surface, core, direction, base_r, rise, sweep, back, tipped, tip_r=TUFT_TIP,
+         section=TUFT_SECTION, segments=TUFT_SEGMENTS, sink=TUFT_SINK):
     """A soft spine tuft: a fat cone with a round tip that leans back.
 
     It rises from inside `surface` where the ray from `core` along
@@ -177,8 +203,9 @@ def tuft(kit, part, surface, core, direction, base_r, rise, sweep, back, tip_r=T
     lie over the roots of the next. The profile is the tangent hull of a
     base circle `base_r` (buried `sink` under the surface, left open) and the
     tip sphere, so the side runs into the tip with no crease. The section is
-    wider across than it stands (`section`). It is the spine colour up to
-    `tip_from` of its straight side, then the tip colour."""
+    wider across than it stands (`section`). A `tipped` tuft is the tip
+    colour from where its side meets the round tip, so the colour edge lies
+    on the rounded part of the outline."""
     hit, normal = surface.project(core, Vector(core) + Vector(direction))
     b = Vector(back) - normal * normal.dot(Vector(back))
     if b.length < 1e-6:
@@ -191,17 +218,19 @@ def tuft(kit, part, surface, core, direction, base_r, rise, sweep, back, tip_r=T
     alpha = math.asin(max(-0.95, min(0.95, (base_r - tip_r) / length)))
     start = (base_r, 0.0)
     tangent = (tip_r * math.cos(alpha), length + tip_r * math.sin(alpha))
-    seam = (start[0] + (tangent[0] - start[0]) * tip_from, start[1] + (tangent[1] - start[1]) * tip_from)
     half = alpha + (math.pi / 2 - alpha) / 2
     cap = [(tip_r * math.cos(half), length + tip_r * math.sin(half)), (0.0, length + tip_r)]
-    kit.lathe(part, "spine", frame, [start, seam], segments, scale_xy=section)
-    kit.lathe(part, "tip", frame, [seam, tangent] + cap, segments, scale_xy=section)
+    if not tipped:
+        kit.lathe(part, "spine", frame, [start, tangent] + cap, segments, scale_xy=section)
+        return
+    kit.lathe(part, "spine", frame, [start, tangent], segments, scale_xy=section)
+    kit.lathe(part, "tip", frame, [tangent] + cap, segments, scale_xy=section)
 
 
 def cap_radius(phi):
     """Angular radius of the cap round CAP_UP (phi 0 toward the face): high
-    over the brow, low over the cheeks at the sides, with a fringe of soft
-    points round the face, one in the middle of the brow."""
+    over the brow, low over the cheeks at the sides, with a fringe of
+    rounded points round the face, one in the middle of the brow."""
     c = math.cos(phi)
     base = 1.34 - 0.2 * c if c > 0 else 1.34 - 0.05 * c
     base += 0.22 * math.sin(phi) ** 2
@@ -209,15 +238,17 @@ def cap_radius(phi):
     return base + fringe
 
 
-def shell(kit, part, material, surface, core, up, front, radius, lift, dome, tuck=0.006, segments=36,
-          rings=((0.4, 2), (0.75, 2), (0.92, 1))):
+def shell(kit, part, material, surface, core, up, front, radius, lift, dome, tuck=0.006, segments=54,
+          rings=((0.4, 3), (0.75, 3), (0.92, 2))):
     """A soft cap hugging a head (the sheep's `tuft`): a shell `lift` above
     `surface` round the direction `up` (seen from `core`), domed `dome`
     higher in the middle, its outline the angular radius `radius(phi)` (phi 0
     toward `front`), rolling down to a rim `tuck` under the surface. Each
-    ring is (fraction of the radius, step): the inner rings take every second
-    rim vertex, so only the rim carries the fine outline, and the facets of
-    the inner rings stay above the head."""
+    ring is (fraction of the radius, step): the inner rings take every third
+    or second rim vertex, so only the rim carries the fine outline (54
+    segments, six to each of the nine fringe points, so each point is
+    rounded and not a V of straight edges), and the facets of the inner
+    rings stay above the head."""
     core, c = Vector(core), Vector(up).normalized()
     e1 = Vector(front) - c * Vector(front).dot(c)
     e1.normalize()
@@ -265,6 +296,26 @@ def eye(kit, part, surface, core, target):
     kit.pad(pad, "glint", kit.Surface(pad), glint_centre, centre + normal * 0.2, GLINT / 2, GLINT / 2, 0.004,
             u_hint=(0, 0, 1), rim=0.004, segments=10, rings=(0.0, 0.8, 1.0), lift=(1.0, 0.9, None))
     part.extend(pad)
+
+
+def ear(kit, part, surface, sx):
+    """A small round ear at a top corner of the face: a thick cream disc
+    revolved about its facing (forward and up, so the lining shows from the
+    game camera), its back half sunk into the head, with a pink lining pad
+    that follows its outline."""
+    theta, phi = EAR_AT
+    d, _ = face_dir(HEAD_AXIS, (0.0, 0.0, 1.0), theta, sx * phi)
+    hit, normal = surface.project(HEAD_C, HEAD_C + d)
+    centre = hit + normal * (EAR_R - EAR_SINK)
+    facing = Vector((sx * EAR_FACING.x, EAR_FACING.y, EAR_FACING.z)).normalized()
+    frame = kit.frame_from(centre, facing, normal)
+    disc = kit.Part("ear")
+    profile = [(0.0, -EAR_T), (EAR_R * 0.8, -EAR_T * 0.8), (EAR_R, 0.0), (EAR_R * 0.8, EAR_T * 0.8), (0.0, EAR_T)]
+    kit.lathe(disc, "cream", frame, profile, EAR_SEGMENTS)
+    kit.pad(disc, "pink", kit.Surface(disc), centre + facing * EAR_T, centre, LINING_R, LINING_R,
+            0.003, u_hint=normal, rim=0.004, segments=EAR_SEGMENTS, rings=(0.0, 0.75, 1.0), lift=(1.0, 0.7, None),
+            project="parallel")
+    part.extend(disc)
 
 
 def stub_leg(kit, part, material, pivot, inward, length):
@@ -326,10 +377,11 @@ def build_parts(kit, space):
     body_part.extend(core_form)
     body = kit.Surface(core_form)
     core = BODY_C + Vector((0.0, 0.03, 0.0))
-    for theta, phis, base_r, rise, sweep in BODY_ROWS:
+    for theta, phis, base_r, rise, sweep, tip_at in BODY_ROWS:
         for phi in phis:
             d, away = face_dir(BODY_AXIS, (0.0, 0.0, 1.0), theta, phi)
-            tuft(kit, body_part, body, core, d, base_r, side_rise(kit, rise, phi), sweep, away)
+            tuft(kit, body_part, body, core, d, base_r, side_rise(kit, rise, phi), sweep, away,
+                 tip_at is not None and abs(phi) >= tip_at)
 
     # head: the cream ball, the cap with its fringe, the crown tufts
     head_part = parts["Hedgehog_Head"]
@@ -337,17 +389,19 @@ def build_parts(kit, space):
     head_part.extend(ball)
     head = kit.Surface(ball)
     shell(kit, head_part, "coat", head, HEAD_C, CAP_UP, (0.0, 1.0, 0.0), cap_radius, CAP_LIFT, CAP_DOME)
-    for theta, phis, base_r, rise, sweep in HEAD_ROWS:
+    for theta, phis, base_r, rise, sweep, tip_at in HEAD_ROWS:
         for phi in phis:
             d, away = face_dir(HEAD_AXIS, (0.0, 0.0, 1.0), theta, phi)
-            tuft(kit, head_part, head, HEAD_C, d, base_r, side_rise(kit, rise, phi), sweep, away)
+            tuft(kit, head_part, head, HEAD_C, d, base_r, side_rise(kit, rise, phi), sweep, away,
+                 tip_at is not None and abs(phi) >= tip_at, sink=HEAD_TUFT_SINK)
 
     # snout and nose button
     head_part.extend(snout(kit))
     kit.blob(head_part, "ink", HEAD_C + SNOUT_AT + NOSE_AT, *NOSE, res=2)
 
-    # eyes and blush on the cream face
+    # eyes, blush and ears on the cream face
     for sx in (1.0, -1.0):
+        ear(kit, head_part, head, sx)
         eye(kit, head_part, head, HEAD_C + Vector((sx * 0.01, 0.0, 0.0)),
             HEAD_C + Vector((sx * EYE_AT.x, EYE_AT.y, EYE_AT.z)))
         kit.blush(head_part, "pink", head, HEAD_C, HEAD_C + Vector((sx * BLUSH_AT.x, BLUSH_AT.y, BLUSH_AT.z)),
