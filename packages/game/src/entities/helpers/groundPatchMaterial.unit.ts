@@ -81,7 +81,7 @@ describe('ground patch material presets', () => {
         const soil = applyGroundPatchMaterial(
             new MeshStandardMaterial(),
             'raisedBedSoil',
-            { frost },
+            { frost, wetPatches: [{ center: [0, 0], halfSize: [1, 1] }] },
         );
         const shader = compile(soil);
         assert.equal(shader.uniforms.uGrediceFrostIntensity, frost.intensity);
@@ -131,8 +131,35 @@ describe('ground patch material presets', () => {
             applyGroundPatchMaterial(
                 new MeshStandardMaterial(),
                 'raisedBedSoil',
-                {},
+                { wetPatches: [{ center: [0, 0], halfSize: [1, 1] }] },
             ).customProgramCacheKey(),
+        );
+    });
+
+    it('omits the wet-patch uniforms and loops on dry materials', () => {
+        const soil = applyGroundPatchMaterial(
+            new MeshStandardMaterial(),
+            'raisedBedSoil',
+            { frost: createFrostSurfaceUniforms() },
+        );
+        const shader = compile(soil);
+        assert.doesNotMatch(
+            shader.fragmentShader,
+            /groundPatchWet|uGroundPatchWet/,
+        );
+        assert.ok(!('uGroundPatchWetPatchCenters' in shader.uniforms));
+        assert.match(shader.fragmentShader, /uGrediceFrostIntensity/);
+        const wetSoil = applyGroundPatchMaterial(
+            new MeshStandardMaterial(),
+            'raisedBedSoil',
+            {
+                frost: createFrostSurfaceUniforms(),
+                wetPatches: [{ center: [0, 0], halfSize: [1, 1] }],
+            },
+        );
+        assert.notEqual(
+            soil.customProgramCacheKey(),
+            wetSoil.customProgramCacheKey(),
         );
     });
 

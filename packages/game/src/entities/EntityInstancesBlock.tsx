@@ -57,6 +57,7 @@ import {
 } from '../scene/StaticOpaqueSceneCache';
 import {
     useFrostSurfaceUniforms,
+    useIntegratedWeatherSurfaceAvailable,
     useRainSurfacePuddleStrengthUniform,
     useRainSurfaceWetnessUniform,
     useSnowSurfaceIntegrationState,
@@ -541,8 +542,10 @@ type IntegratedStableWeather = {
 
 export function EntityInstancesGeometry(props: EntityInstancesGeometryProps) {
     const flags = useGameFlags();
+    const integratedSurfaceAvailable = useIntegratedWeatherSurfaceAvailable();
     const weatherSurfaceMode: WeatherSurfaceMode =
-        flags.enableIntegratedWeatherSurfacesFlag === false
+        flags.enableIntegratedWeatherSurfacesFlag === false ||
+        !integratedSurfaceAvailable
             ? 'legacy'
             : 'integrated';
     const material = 'material' in props ? props.material : undefined;
