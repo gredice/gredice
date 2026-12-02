@@ -1,4 +1,3 @@
-import Snow from '../scene/Snow/Snow';
 import { animated } from '../scene/sceneSpring';
 import { SnowOverlay } from '../snow/SnowOverlay';
 import { snowPresets } from '../snow/snowPresets';
@@ -11,16 +10,17 @@ import {
     useGroundPatchStandardMaterial,
 } from './helpers/groundPatchMaterial';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
-import { magicSnowfallField } from './magicSnowfallAreas';
+import { StandaloneMagicSnowFlakes } from './StandaloneMagicSnowFlakes';
 
-const previewSnowfall = magicSnowfallField(1, 1);
+/** The mesh is centred on the middle of the block; its top is this far up. */
+const blockHalfHeight = 0.2;
 
 /**
  * The magic snow block on its own, as a HUD drag preview and an entity
- * viewer draw it: a snow block with snow falling on it. In the garden it is
- * drawn with the other snow blocks (`EntityInstances`), its ice body by the
- * terrain rim and its snowfall by `MagicSnowfall`, over the whole patch of
- * snow it lies in.
+ * viewer draw it: a snow block with snow falling on its one tile, the same
+ * flakes as in the garden. In the garden it is drawn with the other snow
+ * blocks (`EntityInstances`), its ice body by the terrain rim and its
+ * snowfall by `MagicSnowfall`, over the whole patch of snow it lies in.
  */
 export function BlockSnowFalling({
     stack,
@@ -46,7 +46,9 @@ export function BlockSnowFalling({
 
     return (
         <animated.group
-            position={stack.position.clone().setY(currentStackHeight + 0.2)}
+            position={stack.position
+                .clone()
+                .setY(currentStackHeight + blockHalfHeight)}
             rotation={animatedRotation as unknown as [number, number, number]}
         >
             <mesh
@@ -60,15 +62,13 @@ export function BlockSnowFalling({
                 {...snowPresets.snow}
             />
             {!weatherDisabled && !weatherVisualizationDisabled && (
-                <Snow
-                    count={previewSnowfall.count}
-                    followCamera={false}
-                    size={previewSnowfall.size}
-                    height={10}
-                    heightOffset={1}
-                    groundLevel={-currentStackHeight}
-                    windSpeed={0}
-                />
+                <group position={[0, blockHalfHeight, 0]}>
+                    <StandaloneMagicSnowFlakes
+                        depth={1}
+                        seedKey="preview"
+                        width={1}
+                    />
+                </group>
             )}
         </animated.group>
     );

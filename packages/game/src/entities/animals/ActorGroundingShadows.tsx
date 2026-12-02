@@ -29,6 +29,7 @@ import {
     resolveContactShadowSnowStrength,
 } from '../../scene/contactShadowStyle';
 import { updateGameProfileMetadata } from '../../scene/gameProfileMetadata';
+import { useOptionalWeatherSurfaceUniformRegistry } from '../../scene/WeatherSurfaceUniformProvider';
 import { useOptionalGameState } from '../../useGameState';
 import type { ContactShadowReceiverLookup } from '../helpers/staticContactShadowLayout';
 import {
@@ -254,6 +255,10 @@ function ActorGroundingShadowBatch({
 }) {
     const meshRef = useRef<InstancedMesh | null>(null);
     const snowCoverage = useOptionalGameState((state) => state.snowCoverage, 0);
+    // Local snow cover (the magic snow block) lifts a blob where it lies.
+    const localSnowCover =
+        useOptionalWeatherSurfaceUniformRegistry()?.localSnowCover;
+    const lastLocalSnowCoverVersionRef = useRef(-1);
     const batchCountRef = useRef(0);
     const lastReceiversVersionRef = useRef(-1);
     const lastSnowCoverageRef = useRef(Number.NaN);
@@ -308,7 +313,9 @@ function ActorGroundingShadowBatch({
         const matricesChanged =
             lastVersionRef.current !== version ||
             lastReceiversVersionRef.current !== receivers.version ||
-            !Object.is(lastSnowCoverageRef.current, snowCoverage);
+            !Object.is(lastSnowCoverageRef.current, snowCoverage) ||
+            lastLocalSnowCoverVersionRef.current !==
+                (localSnowCover?.getVersion() ?? -1);
         if (matricesChanged) {
             const tierSnowCoverage = resolveContactShadowSnowCoverage(
                 snowCoverage,
@@ -351,7 +358,16 @@ function ActorGroundingShadowBatch({
                     entry.state.receiverY,
                 );
                 const lift = receiverSnow
-                    ? resolveContactShadowLift(tierSnowCoverage, receiverSnow)
+                    ? resolveContactShadowLift(
+                          Math.max(
+                              tierSnowCoverage,
+                              localSnowCover?.resolveCover(
+                                  resolved.x,
+                                  resolved.z,
+                              ) ?? 0,
+                          ),
+                          receiverSnow,
+                      )
                     : null;
                 scratch.position.set(
                     resolved.x,
@@ -394,6 +410,8 @@ function ActorGroundingShadowBatch({
             visibleCountRef.current = visibleCount;
             lastReceiversVersionRef.current = receivers.version;
             lastSnowCoverageRef.current = snowCoverage;
+            lastLocalSnowCoverVersionRef.current =
+                localSnowCover?.getVersion() ?? -1;
             lastVersionRef.current = version;
             profileReportPendingRef.current = true;
         }

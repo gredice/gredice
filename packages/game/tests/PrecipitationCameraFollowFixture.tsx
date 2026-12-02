@@ -5,9 +5,15 @@ import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { useMemo, useState } from 'react';
 import { Color, Vector3 } from 'three';
 import { GameCameraRig } from '../src/controls/GameCameraRig';
+import { magicSnowBlockName } from '../src/entities/magicSnowfallAreas';
+import { gameQualityProfiles } from '../src/scene/gameQuality';
 import { RainDropField } from '../src/scene/Rain/Drops';
 import { Scene } from '../src/scene/Scene';
-import Snow from '../src/scene/Snow/Snow';
+import { SceneBlockDataContext } from '../src/scene/SceneBlockDataContext';
+import { MagicSnowLayer } from '../src/scene/weather/snow/MagicSnowLayer';
+import { SnowLayer } from '../src/scene/weather/snow/SnowLayer';
+import { WeatherFrameProvider } from '../src/scene/weather/WeatherFrameContext';
+import type { Stack } from '../src/types/Stack';
 import {
     createGameState,
     GameStateContext,
@@ -16,6 +22,17 @@ import {
 
 const overviewPosition = new Vector3(-10, 10, -10);
 const overviewTarget = new Vector3(2, 0, 3);
+
+// One magic snow block: its local snowfall stands on it. Without block data
+// every block has no height, so the block top is the stack position.
+const magicSnowStacks: Stack[] = [
+    {
+        blocks: [{ id: 'magic-snow', name: magicSnowBlockName, rotation: 0 }],
+        position: new Vector3(7, 0, 9),
+    },
+];
+const noBlockData = { data: undefined };
+const snowing = { snowy: 1 };
 
 function CharacterCamera({ position }: { position: [number, number, number] }) {
     const view = useGameState((state) => state.gardenAvatarView);
@@ -34,6 +51,7 @@ type PrecipitationPositions = {
 
 const rainHead = new Color('#a2dcff');
 const rainTail = new Color('#2f9aff');
+const worldPosition = new Vector3();
 
 function formatPosition({ x, y, z }: { x: number; y: number; z: number }) {
     return JSON.stringify([x, y, z]);
@@ -49,17 +67,22 @@ function PrecipitationPositionProbe({
 
     useFrame(() => {
         const globalWeather = scene.getObjectByName('GlobalWeather');
-        const localWeather = scene.getObjectByName('LocalMagicSnow');
         const rain = globalWeather?.getObjectByName('Weather:Rain');
         const snow = globalWeather?.getObjectByName('Weather:Snow');
-        const localSnow = localWeather?.getObjectByName('Weather:Snow');
+        // The local flakes take their place from the world position of
+        // their group, so that is where the local snowfall is.
+        const localSnow = scene
+            .getObjectByName('MagicSnowfall')
+            ?.getObjectByName('MagicSnowfall:Flakes');
         if (!rain || !snow || !localSnow) {
             return;
         }
 
         onChange({
             activeCamera: formatPosition(camera.position),
-            localSnow: formatPosition(localSnow.position),
+            localSnow: formatPosition(
+                localSnow.getWorldPosition(worldPosition),
+            ),
             rain: formatPosition(rain.position),
             snow: formatPosition(snow.position),
         });
@@ -127,28 +150,36 @@ export function PrecipitationCameraFollowFixture() {
                             suspendWhenOffscreen={false}
                             zoom={100}
                         >
-                            <group name="GlobalWeather">
-                                <RainDropField
-                                    capacity={1}
-                                    coreWidthPx={2.5}
-                                    count={1}
-                                    fallSpeed={7.5}
-                                    fallVelocity={0.75}
-                                    groundY={0.4}
-                                    head={rainHead}
-                                    lengthPx={14}
-                                    opacity={1}
-                                    quadWidthPx={5}
-                                    slant={0}
-                                    tail={rainTail}
-                                    viewHeightPx={400}
-                                    windVelocity={0}
-                                />
-                                <Snow count={1} />
-                            </group>
-                            <group name="LocalMagicSnow" position={[7, 0, 9]}>
-                                <Snow count={1} followCamera={false} size={2} />
-                            </group>
+                            <SceneBlockDataContext.Provider value={noBlockData}>
+                                <WeatherFrameProvider
+                                    quality={gameQualityProfiles.high}
+                                    snowCover={0}
+                                    stacks={undefined}
+                                    timeOfDay={0.5}
+                                    weather={snowing}
+                                >
+                                    <group name="GlobalWeather">
+                                        <RainDropField
+                                            capacity={1}
+                                            coreWidthPx={2.5}
+                                            count={1}
+                                            fallSpeed={7.5}
+                                            fallVelocity={0.75}
+                                            groundY={0.4}
+                                            head={rainHead}
+                                            lengthPx={14}
+                                            opacity={1}
+                                            quadWidthPx={5}
+                                            slant={0}
+                                            tail={rainTail}
+                                            viewHeightPx={400}
+                                            windVelocity={0}
+                                        />
+                                        <SnowLayer />
+                                    </group>
+                                    <MagicSnowLayer stacks={magicSnowStacks} />
+                                </WeatherFrameProvider>
+                            </SceneBlockDataContext.Provider>
                             <GameCameraRig
                                 controlsEnabled={false}
                                 initialPosition={overviewPosition}

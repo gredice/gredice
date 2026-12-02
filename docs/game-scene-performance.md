@@ -242,6 +242,21 @@ winter round tree is bare.
   dusting in the transparent pass (`snowCoverRules` in
   `snow/snowShader.ts`), so the blocks they cover leave the static cache
   until the cover is opaque again.
+- A garden with a magic snow block (`Block_Snow_Falling`) keeps its
+  base ground on the weather-integrated material at all times, as on a
+  rainy, snowy or frosty day: the ground draws the block's local snow cover
+  itself (`snow/localSnowCover.ts`), so it stays out of the static cache and
+  its packets while the block is placed, and draws no snow overlays of its
+  own (it also draws sparse weather snow itself there). Local cover is
+  uniforms only (up to 12 rectangles shared by every snow material: 8 live,
+  4 melting), no program variant, and equal ground materials still share
+  (the cold-weather draw budget in `apps/garden/tests/cold-weather.spec.tsx`
+  is unchanged). Snow overlays of props mount for it only on the entities
+  and chunks it reaches (the patch plus 4 tiles). The block's snowfall is
+  two instanced draws per patch, up to 480 flakes × the tier's snow
+  multiplier. Overlay counts in the profile metadata follow weather snow
+  only and do not count overlays mounted for local cover. Not profiled with
+  `profile:game`.
 - Not run: `pnpm --filter garden run profile:game` with the weather
   scenarios. It builds and starts a production server, which the shared
   worktree's dev server makes unsafe. The `game-rain-mobile` and

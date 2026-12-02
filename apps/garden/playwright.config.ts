@@ -22,7 +22,7 @@ const reporter: PlaywrightTestConfig['reporter'] = [
     ['html', { open: 'never' }],
 ];
 const webglComponentTestPattern =
-    /(pumpkin-trail|kestenijada|pack-layouts|distant-bird-flocks|chestnut-steam|leaf-raking|autumn-photo-prompts|warm-props|localized-steam|hedgehog-lifecycle|autumn-prop-wind|cold-weather|rain-ripples|autumn-season|actor-speech-bubble|cursor-anchored-zoom|detailed-inspection-farmer|fauna-runtime|fauna-trajectory|rigid-fauna-batches|garden-palette-packets|garden-preview-capture|hover-outline|instanced-mesh-material-swap|ladybug-suspense-visibility|precipitation-camera-follow|public-garden-switch|r3f-root-isolation|raised-bed-closeup-scene|raised-bed-notification-bubble|scene-query-data|scene-root-isolation|solar-eclipse|spatial-interaction|stars-depth)\.spec\.tsx/;
+    /(pumpkin-trail|kestenijada|pack-layouts|distant-bird-flocks|chestnut-steam|leaf-raking|autumn-photo-prompts|warm-props|localized-steam|magic-snow-cover|hedgehog-lifecycle|autumn-prop-wind|cold-weather|rain-ripples|autumn-season|actor-speech-bubble|cursor-anchored-zoom|detailed-inspection-farmer|fauna-runtime|fauna-trajectory|rigid-fauna-batches|garden-palette-packets|garden-preview-capture|hover-outline|instanced-mesh-material-swap|ladybug-suspense-visibility|precipitation-camera-follow|public-garden-switch|r3f-root-isolation|raised-bed-closeup-scene|raised-bed-notification-bubble|scene-query-data|scene-root-isolation|solar-eclipse|spatial-interaction|stars-depth)\.spec\.tsx/;
 // Block options specs drive the full garden scene through long gestures, so
 // they run as their own WebGL project and CI shards them separately.
 const blockOptionsComponentTestPattern =

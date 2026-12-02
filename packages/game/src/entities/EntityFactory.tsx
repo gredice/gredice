@@ -4,6 +4,7 @@ import { PickableGroup } from '../controls/PickableGroup';
 import { RotatableGroup } from '../controls/RotatableGroup';
 import { SelectableGroup } from '../controls/SelectableGroup';
 import { useBlockData } from '../hooks/useBlockData';
+import { LocalSnowCoverBoundary } from '../snow/useLocalSnowCover';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useGameState } from '../useGameState';
 import { useStackHeight } from '../utils/getStackHeight';
@@ -122,14 +123,20 @@ function EntityFactoryComponent({
         );
     }
 
-    const entity = EntityComponent ? (
-        <EntityComponent stack={stack} block={block} {...rest} />
-    ) : (
-        <UnknownEntityPlaceholder
-            stack={stack}
-            block={block}
-            rotation={rest.rotation}
-        />
+    // Local snow cover (the magic snow block) lies on what stands in it:
+    // the entity's snow reads from here whether it is reached.
+    const entity = (
+        <LocalSnowCoverBoundary x={stack.position.x} z={stack.position.z}>
+            {EntityComponent ? (
+                <EntityComponent stack={stack} block={block} {...rest} />
+            ) : (
+                <UnknownEntityPlaceholder
+                    stack={stack}
+                    block={block}
+                    rotation={rest.rotation}
+                />
+            )}
+        </LocalSnowCoverBoundary>
     );
 
     if (noControl || view === 'closeup') {

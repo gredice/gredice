@@ -4,6 +4,7 @@ import type { GardenStack } from '../types/Stack';
 import {
     magicSnowBlockName,
     magicSnowfallField,
+    magicSnowfallStyle,
     resolveMagicSnowfallAreas,
 } from './magicSnowfallAreas';
 
@@ -125,11 +126,117 @@ describe('magic snowfall areas', () => {
         assert.deepEqual(resolveMagicSnowfallAreas(undefined), []);
     });
 
-    it('sizes the field to the patch and caps its flakes', () => {
-        assert.deepEqual(magicSnowfallField(1, 1), { count: 50, size: 1.2 });
-        const patch = magicSnowfallField(3, 2);
-        assert.equal(patch.count, 200);
-        assert.ok(Math.abs(patch.size - 3.6) < 1e-9, patch.size.toString());
-        assert.equal(magicSnowfallField(10, 10).count, 200);
+    // The snow multipliers of the high, medium and low tiers, and the icon
+    // share of normal snowfall (`weatherTierCaps.ts`).
+    const tier = (snowMultiplier: number) => ({
+        iconFlakeShare: 0.12,
+        snowMultiplier,
+    });
+    const flakes = (width: number, depth: number, snowMultiplier: number) => {
+        const { discs, iconFlakes, total } = magicSnowfallField(
+            width,
+            depth,
+            tier(snowMultiplier),
+        );
+        return { discs, iconFlakes, total };
+    };
+
+    it('stands the field on the block, the patch plus the fade margin', () => {
+        assert.deepEqual(magicSnowfallField(1, 1, tier(1)).field, {
+            box: [4, 3.5, 4],
+            edgeFade: 1.5,
+            landingFade: 0.6,
+            ceilingFade: 0.8,
+        });
+        assert.deepEqual(
+            magicSnowfallField(3, 2, tier(1)).field.box,
+            [6, 3.5, 5],
+        );
+        // The tier changes the flakes, never the field.
+        assert.deepEqual(
+            magicSnowfallField(3, 2, tier(0.3)).field,
+            magicSnowfallField(3, 2, tier(1)).field,
+        );
+        // The flakes fade out inside the margin, so they are full over the
+        // whole patch and the wrap seam is always at alpha 0.
+        const { box, edgeFade } = magicSnowfallField(6, 6, tier(1)).field;
+        assert.equal(box[0] - 2 * edgeFade, 6);
+        assert.equal(box[2] - 2 * edgeFade, 6);
+    });
+
+    it('fills the field at its density, by tier, with the icon share', () => {
+        assert.equal(magicSnowfallStyle.density, 1.6);
+        assert.deepEqual(flakes(1, 1, 1), {
+            discs: 79,
+            iconFlakes: 11,
+            total: 90,
+        });
+        assert.deepEqual(flakes(1, 1, 0.6), {
+            discs: 48,
+            iconFlakes: 6,
+            total: 54,
+        });
+        assert.deepEqual(flakes(1, 1, 0.3), {
+            discs: 24,
+            iconFlakes: 3,
+            total: 27,
+        });
+        assert.deepEqual(flakes(3, 2, 1), {
+            discs: 148,
+            iconFlakes: 20,
+            total: 168,
+        });
+        assert.deepEqual(flakes(3, 2, 0.6), {
+            discs: 89,
+            iconFlakes: 12,
+            total: 101,
+        });
+        assert.deepEqual(flakes(3, 2, 0.3), {
+            discs: 44,
+            iconFlakes: 6,
+            total: 50,
+        });
+        assert.deepEqual(flakes(6, 6, 1), {
+            discs: 400,
+            iconFlakes: 54,
+            total: 454,
+        });
+        assert.deepEqual(flakes(6, 6, 0.6), {
+            discs: 239,
+            iconFlakes: 33,
+            total: 272,
+        });
+        assert.deepEqual(flakes(6, 6, 0.3), {
+            discs: 120,
+            iconFlakes: 16,
+            total: 136,
+        });
+        assert.deepEqual(flakes(1, 1, 0), {
+            discs: 0,
+            iconFlakes: 0,
+            total: 0,
+        });
+    });
+
+    it('caps the flakes of a large patch, by tier', () => {
+        const { discCapacity, iconCapacity } = magicSnowfallStyle;
+        assert.deepEqual(flakes(20, 20, 1), {
+            discs: discCapacity,
+            iconFlakes: iconCapacity,
+            total: discCapacity + iconCapacity,
+        });
+        assert.deepEqual(flakes(20, 20, 0.6), {
+            discs: 252,
+            iconFlakes: 36,
+            total: 288,
+        });
+        assert.deepEqual(flakes(20, 20, 0.3), {
+            discs: 126,
+            iconFlakes: 18,
+            total: 144,
+        });
+        // Never more than the buffers hold.
+        assert.ok(flakes(100, 100, 2).discs <= discCapacity);
+        assert.ok(flakes(100, 100, 2).iconFlakes <= iconCapacity);
     });
 });

@@ -8,6 +8,7 @@ import { useIdleBreathingUniforms } from '../scene/IdleBreathingMotion';
 import { bindIdleBreathingMaterial } from '../scene/idleBreathing';
 import { useSnowOverlayVisible } from '../snow/SnowOverlay';
 import { snowPresets } from '../snow/snowPresets';
+import { useLocalSnowCoverCapsAny } from '../snow/useLocalSnowCover';
 import { useGameState } from '../useGameState';
 import { useGameGLTF } from '../utils/useGameGLTF';
 import {
@@ -54,12 +55,15 @@ export function BushCanopyBatch({
         ),
         minCoverage: snowOverlayMinCoverage,
     });
+    // Local snow cover (the magic snow block) loads the bushes that wear a cap
+    // of it; the batch breathes as one, so then all of it holds still.
+    const localSnowLoaded = useLocalSnowCoverCapsAny(selected);
     // Mound and sprigs share one pivot and phase so they breathe together.
     // Snow overlays do not breathe, so a snowy bush holds still.
     const breathing = useIdleBreathingUniforms(
         'shrub',
         nodes.Bush_1_1.geometry,
-        !(renderSnow && snowLoaded),
+        !(renderSnow && (snowLoaded || localSnowLoaded)),
     );
     const material = useMemo(() => {
         const value = materials['Material.ColorPaletteMain'].clone();

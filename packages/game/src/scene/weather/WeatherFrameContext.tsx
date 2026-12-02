@@ -52,6 +52,7 @@ import {
     resolveWeatherTierCaps,
     type WeatherTierCaps,
 } from './weatherTierCaps';
+import { resolveWeatherViewSize } from './weatherView';
 import { resolveWindClass, resolveWindDirectionDegrees } from './windClass';
 
 /** Blended weather amounts every layer reads. */
@@ -173,13 +174,8 @@ function resolveWeatherView(
         return null;
     }
     camera.updateMatrixWorld();
-    const pixelsPerUnit = Math.max(1e-6, camera.zoom);
     return {
-        widthPx: size.width,
-        heightPx: size.height,
-        pixelsPerUnit,
-        halfWidth: size.width / 2 / pixelsPerUnit,
-        halfHeight: size.height / 2 / pixelsPerUnit,
+        ...resolveWeatherViewSize(camera.zoom, size),
         basis: resolveWeatherViewBasis(camera.matrixWorld.elements),
     };
 }

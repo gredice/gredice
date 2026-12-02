@@ -21,19 +21,25 @@ export function SnowIconFlakes({
     capacity,
     count,
     field,
+    name = 'Weather:SnowIconFlakes',
     reducedMotion,
     roles,
+    seedKey = 'weather-snow-icons',
 }: {
     capacity: number;
     count: number;
     field: SnowFieldUniforms;
+    /** Scene name of the draw, before its count and capacity. */
+    name?: string;
     reducedMotion: boolean;
     roles: Pick<
         ResolvedWeatherRoles,
         'iconFlakeFace' | 'iconFlakeGlint' | 'iconFlakeRim'
     >;
+    /** Seeds the flakes; a local field passes its own key. */
+    seedKey?: string;
 }) {
-    const geometry = useSnowFlakeGeometry(capacity, 'weather-snow-icons');
+    const geometry = useSnowFlakeGeometry(capacity, seedKey);
     // biome-ignore lint/correctness/useExhaustiveDependencies: built once per field; colours and spin are set below.
     const material = useMemo(
         () =>
@@ -91,7 +97,7 @@ export function SnowIconFlakes({
             frustumCulled={false}
             geometry={geometry}
             material={material}
-            name={`Weather:SnowIconFlakes:count:${visibleCount}:capacity:${capacity}`}
+            name={`${name}:count:${visibleCount}:capacity:${capacity}`}
             renderOrder={37}
             visible={visibleCount > 0}
         />

@@ -11,6 +11,7 @@ import {
 import { type BufferGeometry, type Group, Material, Vector3 } from 'three';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 import { useRainWetOverlayVisible } from '../rain/RainWetOverlay';
+import { useLocalSnowCoverCapped } from '../snow/useLocalSnowCover';
 import { useGameState } from '../useGameState';
 import {
     bindIdleBreathingSubtree,
@@ -49,8 +50,10 @@ function useIdleBreathingAmplitude(role: IdleBreathingRole, enabled: boolean) {
     const snowLoaded = useGameState(
         (state) => state.snowCoverage > idleBreathingSnowThreshold,
     );
+    // Local snow cover (the magic snow block) loads what wears a cap of it.
+    const localSnowLoaded = useLocalSnowCoverCapped();
     return resolveIdleBreathingAmplitude({
-        enabled: enabled && !snowLoaded,
+        enabled: enabled && !snowLoaded && !localSnowLoaded,
         fixedTime: fixedTime !== undefined,
         reducedMotion,
         role,
@@ -124,11 +127,13 @@ export function useIdleBreathingBlockMaterial(
     blockName: string,
     geometry: BufferGeometry,
     material: Material | Material[] | undefined,
+    /** False holds the whole batch still (a snow cap that does not breathe). */
+    enabled = true,
 ) {
     const role = getIdleBreathingInstancedRole(blockName);
     const amplitude = useIdleBreathingAmplitude(
         role ?? 'flower',
-        role !== undefined,
+        role !== undefined && enabled,
     );
     const uniforms = useIdleBreathingBatchUniforms(
         amplitude,

@@ -1,6 +1,13 @@
 import type { ColorRepresentation, IUniform, Material } from 'three';
-import { Color, MeshStandardMaterial, NormalBlending } from 'three';
+import { Color, MeshStandardMaterial, NormalBlending, Vector2 } from 'three';
 import { getRainWetSheenColorUniform, rainWetLook } from '../rain/rainWetSheen';
+import {
+    inertLocalSnowCoverUniforms,
+    type LocalSnowCoverUniforms,
+    localSnowCoverShaderPars,
+    localSnowCoverStyle,
+} from '../snow/localSnowCover';
+import { snowCoverRules } from '../snow/snowCoverRules';
 import { getMaterialShaderHooksWithoutCloudShadowAttenuation } from './cloudShadowAttenuation';
 import {
     getGardenMaterialShaderHookSignature,
@@ -50,6 +57,30 @@ export type WeatherSurfaceMaterialOptions = {
         color: ColorRepresentation;
         enabled: boolean;
         lift: number;
+        /**
+         * The scene's local snow cover (the magic snow block) and this
+         * surface's coverage multiplier for it. The surface shows the larger
+         * of it and the weather amount at each point. None outside a scene.
+         */
+        localCover?: {
+            multiplier: number;
+            uniforms: LocalSnowCoverUniforms;
+        };
+        /**
+         * False while the weather's snow is still sparse
+         * (`canIntegrateSnowSurface`) and this material draws snow for the
+         * local cover: it then shows the weather's snow as the dusting the
+         * legacy overlay would, flat, under the local cover. The weather's
+         * full snow by default. A plain value, not a uniform of its own, so
+         * equal materials still share.
+         */
+        weather?: boolean;
+        /**
+         * The snow amounts over which a slow-settling surface (grass) grows
+         * its sparse dusting (`resolveSnowSettleAmountRange`), for that
+         * dusting. None settles at once.
+         */
+        settleRange?: readonly [number, number];
         maxThickness: number;
         noiseAmplitude: number;
         noiseInfluence: number;
@@ -109,18 +140,20 @@ attribute float aSnowTopDistance;
 
 uniform float uGrediceSnowAmount;
 uniform float uGrediceSnowLift;
+uniform float uGrediceSnowLocalMultiplier;
+uniform float uGrediceSnowWeather;
 uniform float uGrediceSnowMaxThickness;
 uniform float uGrediceSnowNoiseAmplitude;
 uniform float uGrediceSnowNoiseScale;
 uniform float uGrediceSnowSlopeExponent;
 
-varying float vGrediceSnowCoverage;
 varying float vGrediceSnowNoise;
+varying float vGrediceSnowShape;
 varying float vGrediceSnowSideDepth;
 varying float vGrediceSnowSideFactor;
 varying float vGrediceSnowSurface;
 varying float vGrediceSnowThickness;
-
+${localSnowCoverShaderPars}
 float grediceWeatherHash(vec3 p) {
     return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 }
@@ -189,10 +222,31 @@ ${worldNormalSetup}
 float grediceSnowCoverage = 0.0;
 float grediceSnowDistanceForSide = 0.0;
 float grediceSnowNoise = 0.0;
+float grediceSnowShape = 0.0;
 float grediceSnowSideFactor = 0.0;
 float grediceSnowThickness = 0.0;
 
-if (uGrediceSnowAmount > 0.001) {
+// The snow that lies here: the weather's, or the local cover (the magic snow
+// block) where that is more, so a local patch stays thicker than a lightly
+// snowed garden and the two blend into one surface. While the weather's snow
+// is still sparse it stays on the legacy overlay and counts for nothing here.
+float grediceSnowWeatherAmount = uGrediceSnowAmount * uGrediceSnowWeather;
+float grediceSnowLocalCover = grediceLocalSnowCover(
+    (grediceWeatherObjectMatrix * vec4(transformed, 1.0)).xz
+);
+float grediceSnowLocalAmount = clamp(
+    grediceSnowLocalCover * uGrediceSnowLocalMultiplier,
+    0.0,
+    1.0
+);
+// Depth follows the same amount as the colour, as weather snow's does: a
+// layer with no depth would leave the tile bevels showing through it.
+float grediceSnowAmount = max(
+    grediceSnowWeatherAmount,
+    grediceSnowLocalAmount
+);
+
+if (grediceSnowAmount > 0.001) {
     vec3 grediceWeatherWorldUp = vec3(0.0, 1.0, 0.0);
     vec3 grediceWeatherLocalUp = normalize(
         transpose(mat3(grediceWeatherObjectMatrix)) *
@@ -243,13 +297,14 @@ if (uGrediceSnowAmount > 0.001) {
         0.0,
         1.0
     );
+    // How much of the snow that lies here this vertex takes, by its slope.
+    grediceSnowShape = mix(
+        grediceSnowSlopeCoverage,
+        grediceSnowSideBand,
+        grediceSnowSideFactor
+    );
     grediceSnowCoverage = clamp(
-        uGrediceSnowAmount *
-            mix(
-                grediceSnowSlopeCoverage,
-                grediceSnowSideBand,
-                grediceSnowSideFactor
-            ),
+        grediceSnowAmount * grediceSnowShape,
         0.0,
         1.0
     );
@@ -281,8 +336,8 @@ if (uGrediceSnowAmount > 0.001) {
         grediceSnowDisplacementAmount;
 }
 
-vGrediceSnowCoverage = grediceSnowCoverage;
 vGrediceSnowNoise = grediceSnowNoise;
+vGrediceSnowShape = grediceSnowShape;
 vGrediceSnowSideDepth = grediceSnowDistanceForSide;
 vGrediceSnowSideFactor = grediceSnowSideFactor;
 vGrediceSnowSurface = aWeatherSurface;
@@ -338,19 +393,23 @@ float grediceWeatherFragmentNoise(vec3 p) {
 const weatherSnowFragmentPars = `
 uniform float uGrediceSnowAmount;
 uniform vec3 uGrediceSnowColor;
+uniform float uGrediceSnowLocalMultiplier;
 uniform float uGrediceSnowNoiseInfluence;
+uniform vec2 uGrediceSnowSettle;
+uniform float uGrediceSnowWeather;
 
-varying float vGrediceSnowCoverage;
 varying float vGrediceSnowNoise;
+varying float vGrediceSnowShape;
 varying float vGrediceSnowSideDepth;
 varying float vGrediceSnowSideFactor;
 varying float vGrediceSnowSurface;
 varying float vGrediceSnowThickness;
-
-float grediceWeatherResolveSnowCoverage() {
+${localSnowCoverShaderPars}
+// \`cover\` is the snow that lies here times the face's share of it.
+float grediceWeatherResolveSnowCoverage(float cover) {
     float coverage = clamp(
         (
-            vGrediceSnowCoverage +
+            cover +
                 vGrediceSnowNoise *
                     uGrediceSnowNoiseInfluence
         ),
@@ -411,17 +470,104 @@ function weatherFastSnowFragment(useBuiltInViewNormal: boolean) {
             normalize(vGrediceWeatherWorldNormal)
     )`;
     return `
+// The snow that lies here, as in the vertex shader, worked out per pixel:
+// the local cover (the magic snow block) fades out in a smooth round edge,
+// never along the mesh's triangles.
+float grediceWeatherSnowWeatherAmount =
+    uGrediceSnowAmount * uGrediceSnowWeather;
+float grediceWeatherSnowLocalAmount = clamp(
+    grediceLocalSnowCover(vGrediceWeatherWorldPosition.xz) *
+        uGrediceSnowLocalMultiplier,
+    0.0,
+    1.0
+);
+float grediceWeatherSnowAmount = max(
+    grediceWeatherSnowWeatherAmount,
+    grediceWeatherSnowLocalAmount
+);
+float grediceWeatherSnowCover = clamp(
+    grediceWeatherSnowAmount * vGrediceSnowShape,
+    0.0,
+    1.0
+);
 float grediceWeatherEarlySnowCoverage =
-    grediceWeatherResolveSnowCoverage();
+    grediceWeatherResolveSnowCoverage(grediceWeatherSnowCover);
 float grediceWeatherEarlySnowStrength = smoothstep(
     0.05,
     0.85,
     grediceWeatherEarlySnowCoverage
 );
-if (
-    grediceWeatherEarlySnowStrength >= 0.01 ||
-    vGrediceSnowSurface > 0.5
+// Where only a little local cover lies it is a dusting, like weather snow
+// that is setting in (GAME_ART.md "Weather > Snow"): the ground shows
+// through an even share of snow on the faces that look up. This pass is
+// opaque, so the share blends the two colours after lighting. A thin layer
+// (\`localSnowCoverStyle.thinBelow\`) takes its snow the same way, whole.
+// While the weather's snow is sparse (uGrediceSnowWeather 0) all of this
+// surface's snow that is not deep is drawn this way, the weather's too.
+bool grediceWeatherSnowDusting =
+    grediceWeatherSnowLocalAmount < ${localSnowCoverStyle.thinBelow.toFixed(3)} &&
+    (
+        grediceWeatherSnowLocalAmount > grediceWeatherSnowWeatherAmount ||
+        uGrediceSnowWeather < 0.5
+    );
+// The share of this pixel that is snow.
+float grediceWeatherSnowShare = 0.0;
+if (grediceWeatherSnowDusting) {
+    // It settles on faces that look up (GAME_ART.md "Weather > Snow":
+    // normal from 0.22 to 0.62), bevels included, so a tile joint draws no
+    // line through it. A face that deep snow would cover (the side of a
+    // tile within the snow's depth, the snow's own thin edge) takes the
+    // share of the top it belongs to, so neither a dark nor a white line
+    // runs through the dusting and the rule meets the deep one without a
+    // step.
+    float grediceWeatherSnowUp = max(
+        max(
+            smoothstep(
+                0.22,
+                0.62,
+                dot(${earlyNormal}, normalize(viewMatrix[1].xyz))
+            ),
+            step(0.5, vGrediceSnowSurface)
+        ),
+        clamp(vGrediceSnowShape, 0.0, 1.0)
+    );
+    grediceWeatherSnowShare = smoothstep(
+        ${snowCoverRules.ramp[0].toFixed(3)},
+        ${snowCoverRules.ramp[1].toFixed(3)},
+        grediceWeatherSnowLocalAmount * grediceWeatherSnowUp
+    );
+    // Sparse weather snow: the dusting the legacy overlay draws on the
+    // rest of the garden (its ramp and, on grass, its slower settling),
+    // here in the ground itself, because this surface rises with the local
+    // cover and would hide an overlay round the patch.
+    float grediceWeatherSnowSparse =
+        uGrediceSnowAmount * (1.0 - uGrediceSnowWeather);
+    grediceWeatherSnowShare = max(
+        grediceWeatherSnowShare,
+        smoothstep(
+            ${snowCoverRules.ramp[0].toFixed(3)},
+            ${snowCoverRules.ramp[1].toFixed(3)},
+            grediceWeatherSnowSparse * grediceWeatherSnowUp
+        ) * clamp(
+            (grediceWeatherSnowSparse - uGrediceSnowSettle.x) /
+                max(uGrediceSnowSettle.y - uGrediceSnowSettle.x, 0.0001),
+            0.0,
+            1.0
+        )
+    );
+} else if (
+    // No snow lies here at all: the noise a neighbouring vertex carries
+    // must not paint any (the cover's amount varies across a tile).
+    grediceWeatherSnowAmount > 0.001 &&
+    (
+        grediceWeatherEarlySnowStrength >= 0.01 ||
+        vGrediceSnowSurface > 0.5
+    )
 ) {
+    grediceWeatherSnowShare = 1.0;
+}
+vec3 grediceWeatherSnowLit = vec3(0.0);
+if (grediceWeatherSnowShare > 0.001) {
     vec3 grediceWeatherEarlyNormal = ${earlyNormal};
     // A snow blanket reads as one surface: faces that mostly point up are
     // lit as a flat top, so bevels and block joints under the snow do not
@@ -474,24 +620,36 @@ if (
         uGrediceSnowColor,
         grediceWeatherEarlySnowStrength
     );
-    gl_FragColor = vec4(
-        max(
-            grediceWeatherEarlySnowColor *
-                grediceWeatherEarlyLight *
-                (RECIPROCAL_PI / ${weatherSnowSunlitGain.toFixed(2)}),
-            grediceWeatherEarlySnowColor * ${weatherSnowLightFloor.toFixed(2)}
-        ),
-        1.0
+    grediceWeatherSnowLit = max(
+        grediceWeatherEarlySnowColor *
+            grediceWeatherEarlyLight *
+            (RECIPROCAL_PI / ${weatherSnowSunlitGain.toFixed(2)}),
+        grediceWeatherEarlySnowColor * ${weatherSnowLightFloor.toFixed(2)}
     );
-    // Covered fragments skip the full lighting path, so they tone map and
-    // convert colour space here, then apply scene fog.
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-    #include <fog_fragment>
-    return;
+    if (grediceWeatherSnowShare > 0.999) {
+        gl_FragColor = vec4(grediceWeatherSnowLit, 1.0);
+        // Covered fragments skip the full lighting path, so they tone map
+        // and convert colour space here, then apply scene fog.
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+        return;
+    }
 }
 `;
 }
+
+/**
+ * A dusting of local cover over the lit ground: the share of each pixel that
+ * is snow, mixed in before tone mapping. Nothing where no dusting lies.
+ */
+const weatherSnowDustingFragment = `
+gl_FragColor.rgb = mix(
+    gl_FragColor.rgb,
+    grediceWeatherSnowLit,
+    grediceWeatherSnowShare
+);
+`;
 
 const weatherSnowColorFragment = `
 float grediceWeatherSnowCoverage =
@@ -506,10 +664,15 @@ vec3 grediceWeatherSnowColor = mix(
     uGrediceSnowColor,
     grediceWeatherSnowStrength
 );
-float grediceWeatherSnowPresence = max(
-    step(0.01, grediceWeatherSnowStrength),
-    step(0.5, vGrediceSnowSurface)
-);
+// A dusting keeps the ground's own colour here; its snow is mixed in after
+// lighting.
+float grediceWeatherSnowPresence =
+    grediceWeatherSnowDusting || grediceWeatherSnowAmount <= 0.001
+        ? 0.0
+        : max(
+            step(0.01, grediceWeatherSnowStrength),
+            step(0.5, vGrediceSnowSurface)
+        );
 diffuseColor.rgb = mix(
     diffuseColor.rgb,
     grediceWeatherSnowColor,
@@ -643,6 +806,20 @@ function injectWeatherSurfaceShader(
             value: new Color(options.snow.color),
         };
         shader.uniforms.uGrediceSnowLift = { value: options.snow.lift };
+        shader.uniforms.uGrediceSnowLocalMultiplier = {
+            value: options.snow.localCover?.multiplier ?? 1,
+        };
+        shader.uniforms.uGrediceSnowWeather = {
+            value: options.snow.weather === false ? 0 : 1,
+        };
+        // (-1, 0) settles at once, as in the snow overlay.
+        shader.uniforms.uGrediceSnowSettle = {
+            value: new Vector2(...(options.snow.settleRange ?? [-1, 0])),
+        };
+        Object.assign(
+            shader.uniforms,
+            options.snow.localCover?.uniforms ?? inertLocalSnowCoverUniforms,
+        );
         shader.uniforms.uGrediceSnowMaxThickness = {
             value: options.snow.maxThickness,
         };
@@ -730,6 +907,11 @@ function injectWeatherSurfaceShader(
             shader.fragmentShader,
             '#include <metalnessmap_fragment>',
             `#include <metalnessmap_fragment>\n${weatherMetalnessFragment}`,
+        );
+        shader.fragmentShader = replaceShaderChunk(
+            shader.fragmentShader,
+            '#include <opaque_fragment>',
+            `#include <opaque_fragment>\n${weatherSnowDustingFragment}`,
         );
     }
     if (includesRain) {
@@ -822,6 +1004,14 @@ export function createIntegratedWeatherSurfaceMaterial(
                 ...options.snow,
                 color: new Color(options.snow.color).toArray(),
                 amountUniform: weatherUniformKey(options.snow.amountUniform),
+                localCover: {
+                    multiplier: options.snow.localCover?.multiplier ?? 1,
+                    uniforms: weatherUniformKey(
+                        options.snow.localCover?.uniforms,
+                    ),
+                },
+                weather: options.snow.weather !== false,
+                settleRange: options.snow.settleRange ?? null,
             },
         });
         registerGardenMaterialShaderHooks(

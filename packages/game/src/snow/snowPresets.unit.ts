@@ -102,7 +102,7 @@ test('a settling dusting lies flat, then thickens by the end of its settle range
     // 5.4 cm. Now it thickens over the last part of the settle range.
     assert.match(
         snowOverlayVertexShader,
-        /displacementAmount \*= smoothstep\(\s*mix\(\s*uSnowSettle\.x,\s*uSnowSettle\.y,\s*0\.800\s*\),\s*uSnowSettle\.y,\s*uSnowAmount\s*\);/,
+        /displacementAmount \*= smoothstep\(\s*mix\(\s*uSnowSettle\.x,\s*uSnowSettle\.y,\s*0\.800\s*\),\s*uSnowSettle\.y,\s*snowAmount\s*\);/,
     );
     assert.doesNotMatch(snowOverlayVertexShader, /uSnowBlend/);
     const grass = snowPresets.grassFlat;
@@ -157,4 +157,64 @@ test('bare tree branches take snow only on faces near up, at the tree scale', ()
     assert.ok(degrees(treeBranchUpRange[1]) < 55);
     assert.ok(degrees(treeBranchUpRange[0]) < 72);
     assert.ok(treeBranchUpRange[0] > 0);
+});
+
+test('an overlay takes the larger of the weather snow and the local cover', () => {
+    // Per vertex for the snow's depth, from its place in the world, so one
+    // overlay over many tiles thins with the magic snow block's cover.
+    assert.match(
+        snowOverlayVertexShader,
+        /vec3 worldPos = \(snowObjectMatrix \* vec4\(position, 1\.0\)\)\.xyz;/,
+    );
+    const amount =
+        /float snowAmount = max\(\s*uSnowAmount \* uSnowWeather,\s*clamp\(\s*grediceLocalSnowCover\((?:worldPos\.xz|vSnowWorldXZ)\) \* uSnowLocalMultiplier,\s*0\.0,\s*1\.0\s*\)\s*\);/;
+    assert.match(snowOverlayVertexShader, amount);
+    assert.match(
+        snowOverlayVertexShader,
+        /float coverage = clamp\(snowAmount \* snowShape, 0\.0, 1\.0\);/,
+    );
+    // Per pixel for what shows, so the cover's edge is smooth and round and
+    // never follows the mesh's triangles.
+    assert.match(snowOverlayVertexShader, /vSnowWorldXZ = worldPos\.xz;/);
+    assert.match(snowOverlayFragmentShader, amount);
+    assert.match(
+        snowOverlayFragmentShader,
+        /float cover = clamp\(snowAmount \* vSnowShape, 0\.0, 1\.0\);/,
+    );
+    // Cover, thickness and the settle range all follow that amount, never
+    // the weather's alone.
+    for (const shader of [snowOverlayVertexShader, snowOverlayFragmentShader]) {
+        assert.equal(
+            shader.match(/uSnowAmount/g)?.length,
+            2,
+            'the weather amount is read once, into snowAmount',
+        );
+    }
+    assert.match(
+        snowOverlayFragmentShader,
+        /\(snowAmount - uSnowSettle\.x\) \//,
+    );
+});
+
+test('a filled local patch draws opaque while its fringe is a dusting', () => {
+    // While the overlay blends (weather snow below opaqueFrom, or none), a
+    // fragment past opaqueFrom crosses over to the full-cover look. Weather
+    // snow blends only below opaqueFrom, where the crossover is 0: its
+    // dusting is as it was.
+    const from = snowCoverRules.opaqueFrom.toFixed(3).replace('.', '\\.');
+    const to = (snowCoverRules.opaqueFrom * 1.4).toFixed(3).replace('.', '\\.');
+    assert.match(
+        snowOverlayFragmentShader,
+        new RegExp(
+            `float solid = uSnowBlend > 0\\.5\\s*\\? smoothstep\\(\\s*${from},\\s*${to},\\s*snowAmount\\s*\\)\\s*: 1\\.0;`,
+        ),
+    );
+    assert.match(
+        snowOverlayFragmentShader,
+        /float snowAlpha = mix\(alpha, step\(0\.01, strength\), solid\);\s*if \(snowAlpha < 0\.004\) \{\s*discard;/,
+    );
+    assert.match(
+        snowOverlayFragmentShader,
+        /uSnowBlend > 0\.5 \? snowAlpha : 1\.0/,
+    );
 });

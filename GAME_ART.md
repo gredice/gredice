@@ -91,8 +91,11 @@ One tile is one unit. The default camera zoom is 100 pixels per unit.
   ice. Its top and lip are the snow of the snow blocks beside it, so a snow
   field stays one surface; only its exposed sides differ, in the flat ice
   blue role where the others show soil. Snow falls over the whole patch of
-  snow it lies in (`entities/magicSnowfallAreas.ts`). It has no glow and no
-  texture.
+  snow it lies in (`entities/magicSnowfallAreas.ts`), the same flakes as
+  the weather's snowfall, and snow lies there whatever the weather: the
+  patch and everything standing in it take the full snow cover, which fades
+  out over the next two to three tiles (see "Weather > Snow"). It has no
+  glow and no texture.
 - A dragged block looks like a placed one (user feedback 2026-11-26). A
   terrain block picked up or dragged in from the HUD wears the same lip and
   soil or stone body, rimmed on every side as its own small island, and the
@@ -482,7 +485,7 @@ default zoom of 100 on a 1280 × 800 view.
 | Layer | What | Size | Where |
 | --- | --- | --- | --- |
 | Sky props | Clouds and the overcast deck (top band only), sky mist rolls, wind swooshes, the bolt | Pixels: they keep their size when the camera zooms | Clouds in the top band; the rest in free sky (below) |
-| Particles | Raindrops, snowflakes | Pixels; their count follows the screen's pixel area | The whole view, depth-tested |
+| Particles | Raindrops, snowflakes | Pixels; their count follows the screen's pixel area | The whole view, depth-tested (the magic snow block's flakes: over its patch only) |
 | Ground effects | Cloud shadows, wet look, puddles, splash rings, snow cover, ground mist, rim mist rolls | World units, like the garden | In the garden |
 
 Weather has to read from the ground layer alone: on a farm that fills the
@@ -803,6 +806,36 @@ first target's fat teardrops.
   They hold no render lease. They twinkle only on frames another lease
   renders (falling snow, fauna, plant sway) and hold still when nothing else
   renders, so lying snow on a clear, still day keeps no frame loop running.
+- **Local cover**: the magic snow block keeps snow lying on its patch
+  whatever the weather (`snow/localSnowCover.ts`). The cover is full over
+  the patch (the bounding rectangle of the snow blocks joined to the magic
+  block), thins to a dusting over the first tile past its edge and fades
+  out as a see-through dusting by the third tile, with round corners; it
+  never ends at a line. Every snow surface takes the larger of the weather's
+  cover and the local cover, so on a snowy day the patch is part of one
+  blanket. The ground (blocks, rim lips, verges) draws it in its own
+  material, per pixel, which is what makes the fade soft; in such a garden
+  it also draws light weather snow as a dusting itself, so the two never
+  hide each other. Props, trees and bushes wear a cap within about a tile
+  of the patch and none in the fade. A new patch grows its cover in about a
+  second, a removed one melts away, and a patch that grows or moves a few
+  tiles glides to its new place (`LocalSnowCoverField`); switching to
+  another garden shows that garden's cover at once. Up to 8 patches take
+  cover at once (further ones snow without it; the profile metadata counts
+  them). Contact shadows, the animals' too, rise over it. A plant that
+  wears a cap holds still, as under weather snow; trees, bushes, pines and
+  tulips breathe as a batch, so one capped plant holds its batch still. It
+  hides with the weather visuals. Sparkles, puddles, leaves and waterfalls
+  do not react to it.
+- **Local snowfall**: over the same patch the magic snow block draws the
+  flakes of normal snowfall (the same discs and icon flakes, sizes, colours,
+  fall speed, sway and reduced motion) in a field 3.5 units tall that fades
+  out over 1.5 tiles past the patch and as the flakes land
+  (`magicSnowfallStyle` in `entities/magicSnowfallAreas.ts`). It has no wind
+  drift, so the flakes stay with the patch. Density is 1.6 flakes per unit³
+  × the tier's snow multiplier, up to 420 discs and 60 icon flakes: 90, 54
+  and 27 flakes over one tile on high, medium and low. It falls whatever the
+  weather and adds to weather snowfall.
 - **Bare trees**: in winter the round tree has no crown, only its branches,
   and no orange shows anywhere on it. Each tree goes bare between about 30
   November and 5 December and leafs out between about 23 and 27 March (leaf

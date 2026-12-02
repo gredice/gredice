@@ -622,6 +622,7 @@ function PublicGardenScene({
                                         ? 0.72
                                         : undefined
                                 }
+                                displayedStacks={retainedScene.stacks}
                                 noBackground={Boolean(capture?.transparent)}
                                 noSound={noSound}
                                 noWeather={Boolean(capture) || noWeather}
@@ -648,6 +649,7 @@ function PublicGardenScene({
                                             />
                                             <EntityInstances
                                                 farmId={garden?.farmId}
+                                                gardenId={garden?.id}
                                                 quality={qualityProfile}
                                                 renderGroundDecorations={shouldRenderPublicGardenGroundDecorations(
                                                     renderLivingDetails,

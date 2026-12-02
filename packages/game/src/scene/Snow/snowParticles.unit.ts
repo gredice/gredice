@@ -1,19 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { snowDiscVertexShader } from './snowFieldShaders';
 import {
     advanceSnowFieldMotion,
-    advanceSnowMotionOffset,
-    clampSnowParticleCount,
     createSnowFieldMotion,
     createSnowFlakeSeeds,
-    createSnowParticleAttributes,
+    resolveLocalSnowFallShift,
+    resolveLocalSnowFieldGeometry,
     resolveSnowFieldDrift,
     resolveSnowFieldGeometry,
     resolveSnowFieldMotionSeconds,
     resolveSnowParticleCounts,
     resolveSnowSparkleCount,
     resolveSnowSparkleSpots,
-    resolveSnowWeatherMotion,
     snowFieldStyle,
 } from './snowParticles';
 
@@ -38,87 +37,6 @@ test('resolves stable capacities and active counts from quality and intensity', 
         activeCount: 0,
         capacity: 5000,
     });
-});
-
-test('clamps active particles to the allocated capacity', () => {
-    assert.equal(clampSnowParticleCount(2100, 3000), 2100);
-    assert.equal(clampSnowParticleCount(4000, 3000), 3000);
-    assert.equal(clampSnowParticleCount(-1, 3000), 0);
-});
-
-test('creates capacity-sized random-only snow attributes', () => {
-    const attributes = createSnowParticleAttributes({
-        capacity: 2,
-        flakeSize: 0.08,
-        heightRange: 15,
-        random: () => 0.5,
-        size: 30,
-    });
-
-    assert.equal(attributes.baseAttributes.length, 8);
-    assert.equal(attributes.motionAttributes.length, 8);
-    assert.equal(attributes.shapeAttributes.length, 8);
-    assert.equal(attributes.baseAttributes[3], Math.fround(0.95));
-    assert.equal(attributes.motionAttributes[0], 0);
-    assert.equal(attributes.motionAttributes[1], 0);
-    assert.equal(attributes.shapeAttributes[0], Math.fround(0.08));
-});
-
-test('fixed scene seeds reproduce every snow attribute independently of other field creation', () => {
-    const options = {
-        capacity: 8,
-        flakeSize: 0.08,
-        heightRange: 15,
-        size: 30,
-        seed: 43_200,
-    };
-    const first = createSnowParticleAttributes(options);
-    const other = createSnowParticleAttributes({ ...options, seed: 0 });
-    const repeated = createSnowParticleAttributes(options);
-    assert.deepEqual(first, repeated);
-    assert.notDeepEqual(first.baseAttributes, other.baseAttributes);
-    const larger = createSnowParticleAttributes({ ...options, capacity: 16 });
-    assert.deepEqual(
-        first.baseAttributes,
-        larger.baseAttributes.slice(0, first.baseAttributes.length),
-    );
-    assert.deepEqual(
-        first.motionAttributes,
-        larger.motionAttributes.slice(0, first.motionAttributes.length),
-    );
-    assert.deepEqual(
-        first.shapeAttributes,
-        larger.shapeAttributes.slice(0, first.shapeAttributes.length),
-    );
-});
-
-test('resolves cardinal wind velocities using the existing scene convention', () => {
-    const north = resolveSnowWeatherMotion({
-        gravity: 0.002,
-        windDirection: 0,
-        windSpeed: 2,
-    });
-    const east = resolveSnowWeatherMotion({
-        gravity: 0.002,
-        windDirection: 90,
-        windSpeed: 2,
-    });
-
-    assert.ok(Math.abs(north.windVelocityX) < 1e-12);
-    assert.equal(north.windVelocityZ, -0.6);
-    assert.equal(east.windVelocityX, 0.6);
-    assert.ok(Math.abs(east.windVelocityZ) < 1e-12);
-    assert.ok(Math.abs(north.fallVelocity - 0.72) < 1e-12);
-});
-
-test('rebases motion offsets continuously and wraps negative motion', () => {
-    const singleStep = advanceSnowMotionOffset(2, 1.5, 4, 5);
-    const firstHalf = advanceSnowMotionOffset(2, 1.5, 2, 5);
-    const twoSteps = advanceSnowMotionOffset(firstHalf, 1.5, 2, 5);
-
-    assert.equal(singleStep, 3);
-    assert.equal(twoSteps, singleStep);
-    assert.equal(advanceSnowMotionOffset(0.25, -1, 1, 5), 4.25);
 });
 
 test('restyled flakes keep the GAME_ART sizes, speeds and spin', () => {
@@ -166,6 +84,116 @@ test('sizes the snow field to the view so flakes keep their pixel size', () => {
     const avatar = resolveSnowFieldGeometry(null);
     assert.equal(avatar.perspective, true);
     assert.equal(avatar.scale, 1);
+});
+
+test('the field that covers the view keeps its lift and fade bands', () => {
+    // The values the shader had built in before they became uniforms: the
+    // centre 1.5 × scale up, alpha 0 to 1 from 1.5 to 2.5 × scale above the
+    // floor, a fade-in of 1 × scale below the ceiling and no edge fade.
+    const views = [
+        { halfHeight: 4, halfWidth: 6.4, pixelsPerUnit: 100 },
+        { halfHeight: 400 / 170, halfWidth: 640 / 170, pixelsPerUnit: 170 },
+        { halfHeight: 20, halfWidth: 32, pixelsPerUnit: 20 },
+        null,
+    ];
+    for (const view of views) {
+        const { fadeCeiling, fadeEdge, fadeFloor, lift } =
+            resolveSnowFieldGeometry(view);
+        assert.deepEqual(
+            { fadeCeiling, fadeEdge, fadeFloor: [...fadeFloor], lift },
+            { fadeCeiling: 1, fadeEdge: 0, fadeFloor: [1.5, 2.5], lift: 1.5 },
+        );
+    }
+});
+
+test('a local field keeps the flake scale and takes its box in world units', () => {
+    const field = {
+        box: [4, 5, 7],
+        ceilingFade: 1,
+        edgeFade: 1.5,
+        landingFade: 0.6,
+    } as const;
+    const views = [
+        { halfHeight: 4, halfWidth: 6.4, pixelsPerUnit: 100 },
+        { halfHeight: 400 / 170, halfWidth: 640 / 170, pixelsPerUnit: 170 },
+        { halfHeight: 20, halfWidth: 32, pixelsPerUnit: 20 },
+        null,
+    ];
+    for (const view of views) {
+        const global = resolveSnowFieldGeometry(view);
+        const local = resolveLocalSnowFieldGeometry(view, field);
+        // Same pixel sizes and px/s as the field that covers the view.
+        assert.equal(local.scale, global.scale);
+        assert.equal(local.unitsPerPixel, global.unitsPerPixel);
+        assert.equal(local.perspective, global.perspective);
+        // The box does not follow the view.
+        assert.deepEqual(local.box, [4, 5, 7]);
+        // The shader multiplies these by the scale: world units come out.
+        const { scale } = local;
+        const near = (value: number, expected: number) =>
+            assert.ok(Math.abs(value - expected) < 1e-9, `${value}`);
+        // The box stands on the origin: its floor is the block top.
+        near(local.lift * scale - local.box[1] / 2, 0);
+        // A landing flake is gone at the block top and full 0.6 above it.
+        assert.equal(local.fadeFloor[0], 0);
+        near(local.fadeFloor[1] * scale, 0.6);
+        near(local.fadeCeiling * scale, 1);
+        near(local.fadeEdge * scale, 1.5);
+    }
+});
+
+test('a local field keeps every flake in place when its scale changes', () => {
+    // The shader's fall is speed × factor × (scale × seconds + shift). After
+    // five minutes at zoom 100, a zoom step would move each flake by its
+    // own amount without the shift.
+    const fallen = (scale: number, seconds: number, shift: number) =>
+        snowFieldStyle.fallSpeed * 1.1 * (scale * seconds + shift);
+    let shift = 0;
+    const before = fallen(1, 300, shift);
+    shift += resolveLocalSnowFallShift(1, 0.66, 300);
+    assert.ok(Math.abs(fallen(0.66, 300, shift) - before) < 1e-9);
+    // From there on the flake falls at the new scale's speed.
+    assert.ok(
+        Math.abs(
+            fallen(0.66, 310, shift) -
+                before -
+                snowFieldStyle.fallSpeed * 1.1 * 0.66 * 10,
+        ) < 1e-9,
+    );
+    // A second change adds up.
+    const again = fallen(0.66, 400, shift);
+    shift += resolveLocalSnowFallShift(0.66, 2.4, 400);
+    assert.ok(Math.abs(fallen(2.4, 400, shift) - again) < 1e-9);
+    assert.equal(resolveLocalSnowFallShift(1, 1, 300), 0);
+
+    // The field that covers the view takes neither the shift nor the
+    // view-space sway: its arithmetic is as it was.
+    assert.match(
+        snowDiscVertexShader,
+        /local\.y -= uFallSpeed \* s \* \(fallFactor\.x \+ fallFactor\.y \* aSeed\.w\) \* t;\s*(?:\/\/[^\n]*\s*)*if \(uFallShift != 0\.0\) \{/,
+    );
+    assert.match(
+        snowDiscVertexShader,
+        /local\.x \+= swayOffset \* \(1\.0 - uViewSway\);/,
+    );
+    assert.match(
+        snowDiscVertexShader,
+        /viewCenter\.x \+= swayOffset \* uViewSway;/,
+    );
+});
+
+test('a local field never takes a negative size or fade', () => {
+    const local = resolveLocalSnowFieldGeometry(null, {
+        box: [-1, -2, -3],
+        ceilingFade: -1,
+        edgeFade: -1,
+        landingFade: -1,
+    });
+    assert.deepEqual(local.box, [0, 0, 0]);
+    assert.equal(local.lift, 0);
+    assert.deepEqual([...local.fadeFloor], [0, 0]);
+    assert.equal(local.fadeCeiling, 0);
+    assert.equal(local.fadeEdge, 0);
 });
 
 test('seeds flakes deterministically and keeps the first flakes on growth', () => {

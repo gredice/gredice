@@ -1,0 +1,86 @@
+import { MagicSnowCoverFixture } from '../../../packages/game/tests/MagicSnowCoverFixture';
+import { expect as baseExpect, test } from './webglComponentTest';
+
+const expect = baseExpect.configure({ timeout: 15_000 });
+// The cover eases per rendered frame, which software WebGL on CI renders
+// about once a second.
+test.setTimeout(150_000);
+
+type Cover = {
+    count: number;
+    amounts: number[];
+    settling: boolean;
+    /** Snow overlay meshes in the scene. */
+    overlays: number;
+    /**
+     * How white the grass is half a tile past the patch, about two tiles
+     * past it and past the fade: about 0.05 for grass, 0.7 for snow.
+     */
+    near: number;
+    fringe: number;
+    beyond: number;
+};
+
+for (const tier of ['high', 'low'] as const) {
+    test(`the magic snow block covers its patch and fades out past it on ${tier}`, async ({
+        mount,
+    }) => {
+        const fixture = await mount(<MagicSnowCoverFixture tier={tier} />);
+        const cover = async (): Promise<Partial<Cover>> =>
+            JSON.parse((await fixture.getAttribute('data-cover')) ?? '{}');
+        const settled = async () => {
+            await expect
+                .poll(async () => (await cover()).settling, {
+                    timeout: 90_000,
+                })
+                .toBe(false);
+            return cover();
+        };
+
+        // One area for the patch of snow, eased in from nothing, with no
+        // weather snow at all.
+        await expect
+            .poll(async () => (await cover()).amounts, { timeout: 90_000 })
+            .toEqual([1]);
+        const snowed = await settled();
+        // Full snow on the grass beside the patch, a see-through dusting
+        // two tiles past it, and bare grass past the fade: the cover ends
+        // at no line.
+        expect(snowed.near).toBeGreaterThan(0.6);
+        expect(snowed.fringe).toBeGreaterThan(0.2);
+        expect(snowed.fringe).toBeLessThan((snowed.near ?? 0) - 0.1);
+        expect(snowed.beyond).toBeLessThan(0.15);
+        // What stands in the cover draws snow of its own.
+        expect(snowed.overlays).toBeGreaterThan(0);
+
+        // Weather snow and the local cover are one surface: the grass
+        // beside the patch stays snowed, and now the far ground is too.
+        await fixture.update(<MagicSnowCoverFixture tier={tier} snow={0.7} />);
+        await expect
+            .poll(async () => (await cover()).beyond, { timeout: 90_000 })
+            .toBeGreaterThan(0.6);
+        const everywhere = await settled();
+        expect(everywhere.near).toBeGreaterThan(0.6);
+        expect(everywhere.fringe).toBeGreaterThan(0.6);
+        expect(everywhere.overlays).toBeGreaterThan(snowed.overlays ?? 0);
+
+        // Without the magic block and without weather snow, the cover
+        // melts away and nothing draws snow any more.
+        await fixture.update(
+            <MagicSnowCoverFixture tier={tier} magic={false} />,
+        );
+        await expect
+            .poll(async () => (await cover()).count, { timeout: 90_000 })
+            .toBe(0);
+        // The overlays unmount in the commit after the cover has melted.
+        await expect
+            .poll(async () => (await cover()).overlays, { timeout: 90_000 })
+            .toBe(0);
+        await expect
+            .poll(async () => (await cover()).near, { timeout: 90_000 })
+            .toBeLessThan(0.15);
+        const bare = await settled();
+        expect(bare.fringe).toBeLessThan(0.15);
+        expect(bare.beyond).toBeLessThan(0.15);
+    });
+}

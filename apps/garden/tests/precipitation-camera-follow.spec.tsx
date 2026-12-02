@@ -11,7 +11,7 @@ test('keeps global precipitation on the character camera and local magic snow on
     await expect(fixture).toHaveAttribute('data-snow-position', '[2,0,3]');
     await expect(fixture).toHaveAttribute(
         'data-local-snow-position',
-        '[0,0,0]',
+        '[7,0,9]',
     );
 
     await page.getByRole('button', { name: 'Enter character mode' }).click();
@@ -31,6 +31,6 @@ test('keeps global precipitation on the character camera and local magic snow on
     await expect(fixture).toHaveAttribute('data-snow-position', '[22,0,14]');
     await expect(fixture).toHaveAttribute(
         'data-local-snow-position',
-        '[0,0,0]',
+        '[7,0,9]',
     );
 });

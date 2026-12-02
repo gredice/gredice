@@ -1,9 +1,11 @@
 'use client';
 
+import type { Stack } from '../../types/Stack';
 import { FogLayer } from './fog/FogLayer';
 import { RainLayer } from './rain/RainLayer';
 import { CloudShadowDriver } from './sky/CloudShadowDriver';
 import { SkyClouds } from './sky/SkyClouds';
+import { MagicSnowLayer } from './snow/MagicSnowLayer';
 import { SnowLayer } from './snow/SnowLayer';
 import { StormLayer } from './storm/StormLayer';
 import { WindLayer } from './wind/WindLayer';
@@ -14,14 +16,18 @@ import { WindLayer } from './wind/WindLayer';
  * while it moves, so this list is the whole weather system: the cloud band
  * and haze, moving cloud shadows, rain, snow, fog and mist, the storm bolt
  * and wind. Sky props switch themselves off in the avatar views.
+ *
+ * `stacks` are the stacks the scene draws: the magic snow block's local
+ * snowfall stands on them and is the one layer that follows a block.
  */
-export function WeatherLayers() {
+export function WeatherLayers({ stacks }: { stacks: Stack[] | undefined }) {
     return (
         <>
             <SkyClouds />
             <CloudShadowDriver />
             <RainLayer />
             <SnowLayer />
+            <MagicSnowLayer stacks={stacks} />
             <FogLayer />
             <StormLayer />
             <WindLayer />
