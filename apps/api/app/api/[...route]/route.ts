@@ -4,7 +4,11 @@ import { handle } from 'hono/vercel';
 import { openAPIRouteHandler } from 'hono-openapi';
 import { sessionCookieName } from '../../../lib/auth/sessionConfig';
 import { openApiDocs } from '../../../lib/docs/openApiDocs';
-import { resolveCorsOrigin } from '../../../lib/http/corsOrigins';
+import {
+    corsAllowHeaders,
+    corsAllowMethods,
+    resolveCorsOrigin,
+} from '../../../lib/http/corsOrigins';
 import accountsRoutes from './accountsRoutes';
 import adventReminderRoutes from './adventReminderRoutes';
 import aiOperationNotesRoutes from './aiOperationNotesRoutes';
@@ -12,6 +16,7 @@ import aiSuncokretRoutes from './aiSuncokretRoutes';
 import authRoutes from './authRoutes';
 import checkoutRoutes from './checkoutRoutes';
 import dataRoutes from './data';
+import { weatherBaseline } from './data/weatherRoutes';
 import deliveryRoutes from './deliveryRoutes';
 import directoriesRoutes from './directoriesRoutes';
 import favoritesRoutes from './favoritesRoutes';
@@ -82,8 +87,8 @@ const app = new Hono()
         '*',
         cors({
             origin: resolveCorsOrigin,
-            allowHeaders: ['Origin', 'Content-Type', 'Authorization'],
-            allowMethods: ['OPTIONS', 'GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
+            allowHeaders: corsAllowHeaders,
+            allowMethods: corsAllowMethods,
             credentials: true,
         }),
     )
@@ -109,7 +114,8 @@ const app = new Hono()
     .route('/news', newsRoutes)
     .route('/outlet', outletRoutes)
     .route('/pricing', pricingRoutes)
-    .route('/wallpapers', wallpaperRoutes);
+    .route('/wallpapers', wallpaperRoutes)
+    .get('/internal/weather-baseline', weatherBaseline);
 
 app.get('/docs/auth', docs(authRoutes, 'Auth API', 'auth'))
     .get(

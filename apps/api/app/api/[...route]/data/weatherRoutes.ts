@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
     getFarms,
     getWeatherHistory,
@@ -33,15 +33,67 @@ import {
 
 // import { signalcoClient } from '@gredice/signalco';
 
-async function getCachedBjelovarForecast() {
-    return grediceCached(
-        grediceCacheKeys.forecastBjelovar,
-        getBjelovarForecast,
-        60 * 60,
-    ).catch((error) => {
+async function getCachedBjelovarForecast(
+    key = grediceCacheKeys.forecastBjelovar,
+    load = getBjelovarForecast,
+) {
+    return grediceCached(key, load, 60 * 60).catch((error) => {
         console.warn('Weather forecast unavailable', { error });
         return [];
     });
+}
+
+export async function weatherBaseline(context: Context) {
+    const secret = process.env.GREDICE_WEATHER_NATIVE_AB_SECRET;
+    const run = context.req.query('weatherRun');
+    const edge = context.req.query('weatherEdge');
+    const proof = context.req.query('weatherProof');
+    if (
+        process.env.VERCEL_ENV !== 'preview' ||
+        !process.env.GREDICE_DIRECTORY_CACHE_PREFIX?.trim() ||
+        !secret ||
+        secret.length < 32 ||
+        !run ||
+        !/^[a-z0-9-]{1,48}$/.test(run) ||
+        (edge !== 'cold' && edge !== 'warm') ||
+        !proof ||
+        !/^[0-9a-f]{64}$/.test(proof)
+    ) {
+        context.header('Cache-Control', 'private, no-store');
+        return context.notFound();
+    }
+
+    const signature = createHmac('sha256', secret)
+        .update(`${context.req.path}\n${run}\n${edge}`)
+        .digest();
+    if (!timingSafeEqual(Buffer.from(proof, 'hex'), signature)) {
+        context.header('Cache-Control', 'private, no-store');
+        return context.notFound();
+    }
+
+    const start = performance.now();
+    let redis = 'hit';
+    let upstream = 'none';
+    const forecast = await getCachedBjelovarForecast(
+        `${grediceCacheKeys.forecastBjelovar}:benchmark:hono:${run}`,
+        async () => {
+            redis = 'miss';
+            upstream = 'error';
+            const { snapshot, transport } =
+                await fetchBjelovarForecastWithTransport();
+            upstream = transport;
+            return snapshot.forecast;
+        },
+    );
+    context.header('X-Gredice-Weather-Engine', 'hono');
+    context.header('X-Gredice-Weather-Redis', redis);
+    context.header('X-Gredice-Weather-Upstream', upstream);
+    context.header(
+        'Server-Timing',
+        `weather;dur=${(performance.now() - start).toFixed(2)}`,
+    );
+    setCacheControl(context, cacheControlPresets.weatherShortTerm);
+    return context.json(forecast ?? []);
 }
 
 function isWeatherBenchmarkAuthorized(

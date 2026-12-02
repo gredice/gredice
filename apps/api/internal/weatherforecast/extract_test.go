@@ -21,6 +21,14 @@ func TestCompactionRetainsOriginalIssueAndFirstCity(t *testing.T) {
 	}
 }
 
+func TestCompactionAcceptsUTF8ByteOrderMark(t *testing.T) {
+	const forecast = `<sedamdana><grad ime="BJELOVAR"><dan datum="06.07.2026." sat="08"/></grad></sedamdana>`
+	got, err := CompactBjelovarXML([]byte("\xef\xbb\xbf" + forecast))
+	if err != nil || string(got) != forecast {
+		t.Fatalf("got %q with error %v, want %q", got, err, forecast)
+	}
+}
+
 func TestCompactionRejectsInvalidOrUnsupportedFeeds(t *testing.T) {
 	const city = `<grad ime="BJELOVAR"/>`
 	for name, raw := range map[string]string{

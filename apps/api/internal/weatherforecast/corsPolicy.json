@@ -1,0 +1,25 @@
+{
+    "productionOrigins": [
+        "https://api.gredice.com",
+        "https://app.gredice.com",
+        "https://dostava.gredice.com",
+        "https://farma.gredice.com",
+        "https://gredice.com",
+        "https://status.gredice.com",
+        "https://vrt.gredice.com",
+        "https://www.gredice.com"
+    ],
+    "previewProjectPrefixes": [
+        "api",
+        "app",
+        "delivery",
+        "farm",
+        "garden",
+        "news",
+        "status",
+        "storybook",
+        "www"
+    ],
+    "allowHeaders": ["Origin", "Content-Type", "Authorization"],
+    "allowMethods": ["OPTIONS", "GET", "POST", "PUT", "DELETE", "PATCH"]
+}
