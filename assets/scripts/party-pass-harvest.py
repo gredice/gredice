@@ -1,17 +1,21 @@
 """Restyle the harvest, woodland and Halloween models for GAME_ART.md.
 
-Covers the nineteen release-pinned autumn and Halloween models: the chestnut
+Covers eighteen release-pinned autumn and Halloween models: the chestnut
 roasting cart, friendly ghost, supported cobweb, garden brazier, scarecrow,
 both harvest crates, the three decorative pumpkins, the harvest wheelbarrow,
-the hedgehog and its shelter, both pumpkin lanterns, the three woodland
-arrangements and the woodland mushroom cluster. The pumpkin lanterns, crates
-and wheelbarrow reuse the smooth pumpkin built here.
+the hedgehog shelter, both pumpkin lanterns, the three woodland arrangements
+and the woodland mushroom cluster. The pumpkin lanterns, crates and
+wheelbarrow reuse the smooth pumpkin built here.
+
+The hedgehog itself is an animal: `assets/scripts/party-animals.py -- --asset
+Hedgehog` rebuilds it from `party_animals/hedgehog.py` (#5923). This pass
+refuses it, so running it can never put the old hedgehog back.
 
 What changes:
 
 - Shape. Boxes become rounded boxes with bevels from the GAME_ART table,
-  round parts (pumpkins, fruit, acorns, mushrooms, the ghost sheet, the
-  hedgehog) are rebuilt from smooth profiles, thin rods, strands and straws
+  round parts (pumpkins, fruit, acorns, mushrooms, the ghost sheet) are
+  rebuilt from smooth profiles, thin rods, strands and straws
   are rebuilt as round tubes at least 0.03 thick, and every face is shaded
   smooth with weighted normals.
 - Surface. Metalness 0 and roughness from the GAME_ART bands.
@@ -186,15 +190,6 @@ PART_ROLES = {
         ("Leg*", "iron"),
         ("Foot*", "iron"),
         ("CharredBillet*", "conker"),
-    ],
-    "Hedgehog": [
-        ("Body", "conker"),
-        ("Spines*", "acorn_cap"),
-        ("Foot*", "conker"),
-        ("Face", "cream"),
-        ("Ear*", "nut_caramel"),
-        ("Eye*", "ink_violet"),
-        ("Nose", "ink_violet"),
     ],
     "HedgehogShelter": [("Bedding", "hay")],
     # Leaf beds take the gold leaf colour: leaf_pile is too close to the
@@ -1958,67 +1953,6 @@ def restyle_cart():
     set_roughness("Material.ChestnutRoastingCart.Roaster", GLOSS)
 
 
-# ------------------------------------------------------------------ hedgehog
-def smoothstep(low, high, value):
-    t = min(1.0, max(0.0, (value - low) / (high - low)))
-    return t * t * (3 - 2 * t)
-
-
-def spiny_mantle(bm, centre, radii, sides=20, rings=12, spike=0.034):
-    """One soft spiky coat: an ellipsoid whose back grows soft spikes.
-
-    Every other vertex of every other ring, staggered, is pulled out and
-    swept up and toward the tail (-Y), so smooth shading turns each into a
-    soft spike. Spikes fade out toward the face (+Y), the belly and the very
-    tail, so the coat stays inside the hedgehog's bounds.
-    """
-    faces = ellipsoid(bm, (0, 0, 0), (1, 1, 1), sides=sides, rings=rings)
-    verts = {vert for face in faces for vert in face.verts}
-    centre = Vector(centre)
-    for vert in verts:
-        d = vert.co.normalized()
-        ring = round(math.acos(max(-1.0, min(1.0, -d.z))) / (math.pi / rings))
-        side = round(math.atan2(d.y, d.x) / (math.tau / sides)) % sides
-        point = Vector((d.x * radii[0], d.y * radii[1], d.z * radii[2]))
-        weight = smoothstep(-0.1, 0.35, d.z) * (1 - smoothstep(0.25, 0.6, d.y)) * smoothstep(-0.95, -0.55, d.y)
-        if ring % 2 == 0 and (side + ring // 2) % 2 == 0 and weight > 0:
-            normal = Vector((d.x / radii[0], d.y / radii[1], d.z / radii[2])).normalized()
-            direction = normal + Vector((0, -0.5, 0.25))
-            direction.x *= 0.3
-            point += direction.normalized() * spike * weight
-        vert.co = centre + point
-    return faces
-
-
-def restyle_hedgehog():
-    body = Rebuilder(bpy.data.objects["Hedgehog_Body"])
-    torso = body.find("Body")
-    low, high = body.bounds(torso)
-    centre, half = (low + high) / 2, (high - low) / 2
-    body.remove(torso)
-    # A slimmer body so the coat covers its back and sides.
-    faces = ellipsoid(body.out, centre, (half.x * 0.9, half.y, half.z * 0.92), sides=16, rings=10)
-    body.paint(faces, torso)
-    # The thirteen scattered cones become one soft spiky coat over the back,
-    # as GAME_ART prefers one soft form over a cluster.
-    spines = body.find("Spines*")
-    body.remove(spines)
-    faces = spiny_mantle(body.out, centre + Vector((0, -0.008, 0.008)), (half.x * 0.98, half.y * 0.93, half.z * 0.88))
-    body.paint(faces, spines, colour=Vector((1, 1, 1, 1)))
-    body.finish()
-    head = Rebuilder(bpy.data.objects["Hedgehog_Head"])
-    head.reblob(head.find("Face"), sides=16, rings=10)
-    head.reblob(head.find("Nose"), sides=10, rings=6, scale=1.15)
-    head.reblob(head.find("Eye*"), sides=8, rings=6, scale=1.2, min_radius=0.015)
-    head.reblob(head.find("Ear*"), sides=10, rings=6, scale=1.1)
-    head.finish()
-    for index in range(4):
-        foot = Rebuilder(bpy.data.objects[f"Hedgehog_Foot{index}"])
-        foot.reblob(foot.parts, sides=10, rings=6)
-        foot.finish()
-    set_roughness("Material.Hedgehog.Palette", 0.75)
-
-
 def restyle_shelter():
     rebuilder = Rebuilder(bpy.data.objects["HedgehogShelter_Arrangement"])
     roof = rebuilder.find("ArchedRoof")
@@ -2154,7 +2088,6 @@ RESTYLERS = {
     "SupportedCobweb": restyle_cobweb,
     "GardenBrazier": restyle_brazier,
     "ChestnutRoastingCart": restyle_cart,
-    "Hedgehog": restyle_hedgehog,
     "HedgehogShelter": restyle_shelter,
     "GardenScarecrow": restyle_scarecrow,
 }
@@ -2163,6 +2096,13 @@ RESTYLERS = {
 def main():
     args = parse_args()
     wanted = args.asset or list(RESTYLERS)
+    unknown = [name for name in wanted if name not in RESTYLERS]
+    if unknown:
+        raise SystemExit(
+            f"Not restyled by this pass: {', '.join(unknown)}. Animals, the "
+            "hedgehog included, are rebuilt by assets/scripts/party-animals.py "
+            "-- --asset <Name>."
+        )
     for asset in wanted:
         source_path = open_source(asset)
         RESTYLERS[asset]()

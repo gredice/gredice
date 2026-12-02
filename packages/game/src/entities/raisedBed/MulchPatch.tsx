@@ -34,7 +34,9 @@ import { createPlacementDropAnimationRenderIdsSelector } from '../placementAnima
 import {
     chunkGroundMulchTiles,
     createGroundMulchBatchGeometry,
+    createGroundMulchGeometryCache,
     type GroundMulchChunk,
+    type GroundMulchGeometryCache,
     type GroundMulchVariant,
     getGroundMulchChunkBatches,
     getGroundMulchTiles,
@@ -50,6 +52,7 @@ import {
     type MulchBlockName,
     type MulchPatchPieceOptions,
     type MulchPatchTarget,
+    type MulchPieceDetail,
     mulchBlockNames,
     resolveMulchPatchConnectionMask,
 } from './mulchPatchGeometry';
@@ -216,10 +219,12 @@ export function MulchPatchMaterial({
 
 /**
  * One mulch patch: the bed for `mask`, with the pieces of the block's model
- * lying on it. Suspends while the model loads.
+ * lying on it. Suspends while the model loads. A new `detail` builds a new
+ * patch and frees the old one, with the snow overlay made from it.
  */
 export function useMulchPatchGeometry({
     blockName,
+    detail = 'full',
     mask,
     pieceOverhang,
     pieceRepeat,
@@ -228,6 +233,7 @@ export function useMulchPatchGeometry({
     pieceWallInset,
 }: {
     blockName: MulchBlockName;
+    detail?: MulchPieceDetail;
     mask: number;
 } & MulchPatchPieceOptions) {
     const { nodes } = useGameGLTF(blockName);
@@ -238,6 +244,7 @@ export function useMulchPatchGeometry({
         () =>
             createMulchBlockPatchGeometry({
                 blockName,
+                detail,
                 mask,
                 model,
                 pieceOverhang,
@@ -251,6 +258,7 @@ export function useMulchPatchGeometry({
             }),
         [
             blockName,
+            detail,
             mask,
             model,
             pieceOverhang,
@@ -417,13 +425,19 @@ function MulchPatchInstancedMesh({
 
 function ActiveMulchPatchGroup({
     blockName,
+    detail,
     variant,
     ...snow
 }: GroundMulchSnowProps & {
     blockName: MulchBlockName;
+    detail: MulchPieceDetail;
     variant: GroundMulchVariant<EntityBlockInstance>;
 }) {
-    const geometry = useMulchPatchGeometry({ blockName, mask: variant.mask });
+    const geometry = useMulchPatchGeometry({
+        blockName,
+        detail,
+        mask: variant.mask,
+    });
 
     return (
         <MulchPatchInstancedMesh
@@ -435,49 +449,23 @@ function ActiveMulchPatchGroup({
     );
 }
 
-const groundGeometriesByModel = new WeakMap<
-    BufferGeometry,
-    Map<number, BufferGeometry>
->();
-
-function getGroundMulchGeometry(
-    blockName: MulchBlockName,
-    model: BufferGeometry,
-    mask: number,
-) {
-    let geometries = groundGeometriesByModel.get(model);
-    if (!geometries) {
-        geometries = new Map<number, BufferGeometry>();
-        const shared = geometries;
-        groundGeometriesByModel.set(model, shared);
-        model.addEventListener('dispose', () => {
-            for (const geometry of shared.values()) geometry.dispose();
-        });
-    }
-
-    let geometry = geometries.get(mask);
-    if (!geometry) {
-        geometry = createMulchBlockPatchGeometry({ blockName, model, mask });
-        geometries.set(mask, geometry);
-    }
-    return geometry;
-}
-
 function GroundMulchBatch({
     blockName,
+    geometryCache,
     instanceKey,
     variants,
     ...snow
 }: GroundMulchSnowProps & {
     blockName: MulchBlockName;
+    geometryCache: GroundMulchGeometryCache;
     instanceKey: string;
     variants: GroundMulchVariant<EntityBlockInstance>[];
 }) {
     const { nodes } = useGameGLTF(blockName);
     const model = nodes[mulchModelNodes[blockName]].geometry;
     const getGeometry = useCallback(
-        (mask: number) => getGroundMulchGeometry(blockName, model, mask),
-        [blockName, model],
+        (mask: number) => geometryCache.get(blockName, model, mask),
+        [blockName, geometryCache, model],
     );
     const first = variants[0];
     if (!first) return null;
@@ -607,15 +595,18 @@ const groundMulchOrigin: [number, number, number] = [0, 0, 0];
 
 const GroundMulchChunkView = memo(function GroundMulchChunkView({
     chunk,
+    geometryCache,
     ...snow
 }: GroundMulchSnowProps & {
     chunk: GroundMulchChunk<EntityBlockInstance>;
+    geometryCache: GroundMulchGeometryCache;
 }) {
     const batches = useMemo(() => getGroundMulchChunkBatches(chunk), [chunk]);
     return batches.map(({ blockName, key, variants }) => (
         <Suspense key={key} fallback={null}>
             <GroundMulchBatch
                 blockName={blockName}
+                geometryCache={geometryCache}
                 variants={variants}
                 instanceKey={`mulch-patch:${chunk.key}:${key}`}
                 {...snow}
@@ -624,12 +615,24 @@ const GroundMulchChunkView = memo(function GroundMulchChunkView({
     ));
 });
 
+/**
+ * Every mulch tile on the ground. `detail` follows the quality tier
+ * (`resolveMulchPieceDetail`); a change swaps the patches in place, without
+ * remounting a batch, and frees the old ones.
+ */
 export function MulchPatchInstances({
+    detail = 'full',
     stacks,
     ...snow
 }: GroundMulchSnowProps & {
+    detail?: MulchPieceDetail;
     stacks: Stack[] | undefined;
 }) {
+    const geometryCache = useMemo(
+        () => createGroundMulchGeometryCache(detail),
+        [detail],
+    );
+    useEffect(() => () => geometryCache.dispose(), [geometryCache]);
     const blockInstances = useEntityBlockInstances({
         names: mulchBlockNames,
         stacks,
@@ -670,7 +673,12 @@ export function MulchPatchInstances({
     return (
         <>
             {stableChunks.map((chunk) => (
-                <GroundMulchChunkView key={chunk.key} chunk={chunk} {...snow} />
+                <GroundMulchChunkView
+                    key={chunk.key}
+                    chunk={chunk}
+                    geometryCache={geometryCache}
+                    {...snow}
+                />
             ))}
             {[...activeGroups].flatMap(([blockName, variants]) =>
                 [...variants.values()].map((variant) => (
@@ -680,6 +688,7 @@ export function MulchPatchInstances({
                     >
                         <ActiveMulchPatchGroup
                             blockName={blockName}
+                            detail={detail}
                             variant={variant}
                             {...snow}
                         />

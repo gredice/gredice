@@ -75,7 +75,8 @@ def audit(name):
     bpy.ops.wm.open_mainfile(filepath=str(ROOT/f'assets/game-assets/{name}.blend'));meshes=[o for o in bpy.context.scene.objects if o.type=='MESH'];points=[];tris=0
     for o in meshes:o.data.calc_loop_triangles();tris+=len(o.data.loop_triangles);points.extend(o.matrix_world@Vector(c) for c in o.bound_box)
     lo=[min(p[i] for p in points) for i in range(3)];hi=[max(p[i] for p in points) for i in range(3)]
-    assert len(bpy.data.materials)==1 and tris<1500
+    # The party-toy hedgehog (#5923) is a small critter: GAME_ART caps those at 2,300 triangles.
+    assert len(bpy.data.materials)==1 and tris<(2300 if name=='Hedgehog' else 1500)
     assert all(lo[i]>=-.45 and hi[i]<=.45 for i in [0,1]) and lo[2]>=-.005 and hi[2]<=.5
     print(json.dumps({'name':name,'triangles':tris,'bounds':[lo,hi],'meshes':len(meshes),'objects':[o.name for o in bpy.context.scene.objects]}))
 if __name__=='__main__':

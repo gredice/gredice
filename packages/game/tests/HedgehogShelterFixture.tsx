@@ -12,6 +12,7 @@ import { RaisedBedFieldItemButton } from '../src/hud/raisedBed/RaisedBedFieldIte
 import { getLocalSandboxBlockData } from '../src/localSandboxBlockData';
 import { Environment } from '../src/scene/Environment';
 import { gameQualityProfiles } from '../src/scene/gameQuality';
+import { ModelLodGroup } from '../src/scene/modelLod/ModelLodGroup';
 import { Scene } from '../src/scene/Scene';
 import {
     createGameState,
@@ -279,15 +280,18 @@ export function HedgehogShelterFixture({
                                         </RaisedBedFieldItemButton>
                                     </div>
                                 </Html>
-                                {visitors && (
-                                    <Hedgehogs
-                                        enabled={details}
-                                        stacks={stacks}
-                                        quality={quality}
-                                        gardenId="hedgehog-review"
-                                        weather={weather}
-                                    />
-                                )}
+                                {/* GameScene mounts the visitors inside its model LOD group. */}
+                                <ModelLodGroup name="review:entities">
+                                    {visitors && (
+                                        <Hedgehogs
+                                            enabled={details}
+                                            stacks={stacks}
+                                            quality={quality}
+                                            gardenId="hedgehog-review"
+                                            weather={weather}
+                                        />
+                                    )}
+                                </ModelLodGroup>
                                 {runtime && (
                                     <HedgehogRuntimeProbe
                                         onReport={reportRuntime}

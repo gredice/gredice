@@ -17,7 +17,7 @@ what is implemented, the remaining gaps and the open art decisions are in
 `assets/scripts/generate-party-core.py` and the
 `assets/scripts/party-pass-*.py` scripts are the sources of the restyled
 models: their shapes, bevel sizes and colours. They share the helpers and
-role colours in `assets/scripts/party_style.py`. The 17 animals come from
+role colours in `assets/scripts/party_style.py`. The 18 animals come from
 `assets/scripts/party-animals.py`, which rebuilds them to [Animals](#animals);
 `party-pass-animals.py` now restyles only the farmer avatar.
 
@@ -161,9 +161,114 @@ options; wood stays as built.
   inside the frame's inner faces, on a whole-bed patch and on single fields
   at the bed's edge. A single mulched field shows fewer, larger pieces,
   because pieces at tile scale turn into noise on a field.
-- Pieces are 0.02 to 0.06 high, so props still stand on mulch. A tile draws
-  at most 400 triangles: joined to mulch on every side, wood draws 386,
-  coconut 356 and hay 362; alone, 246, 292 and 232.
+- Pieces are 0.02 to 0.06 high, so props still stand on mulch. On medium
+  and high a tile alone or in the middle of a bed draws at most 400
+  triangles. A tile round inner corners draws more: joined on all four
+  sides with no mulch on its diagonals, it draws every seam piece and four
+  corner arcs, up to 446 triangles for wood (the last row of the table
+  below).
+- The low quality tier draws a lighter mulch (#5926): fewer pieces, chips
+  and coir locks drawn larger, so the bed stays covered and each mulch
+  keeps its look.
+  - Each mulch has two picks. A tile joined on every side, and a whole
+    raised bed, draw the bed pick, picked to cover the middle of a bed
+    evenly; every other tile draws the edge pick, picked to keep its ragged
+    edge, cover a tile alone and meet the tiles beside it without a bare
+    strip. One pick cannot do both: a bed's middle and its edge need the
+    pieces in different places. The edge pick covers most beds whole: any
+    bed up to two tiles wide, and the outer ring of a larger one.
+  - Wood keeps 14 of its 24 chips in the bed pick, about 60% of its
+    triangles, and 16 in the edge pick, about 70%. Coconut keeps 66% and
+    73% with all four cushions, and hay 55% in both. With 12 chips, parts
+    of a bed's middle keep only about 68% of their cover. The edge pick
+    also has to cover the corners where four tiles meet: at 67%, wood's
+    ring round an edge tile's middle and a side of a lone tile fall to
+    about 67% and 68%, and at 68%, coconut's ragged edge and an edge tile's
+    middle to about 77%. Coconut's bed pick keeps 66%, not 65%, since a
+    lock by the rounded corner no longer grows past where medium and high
+    draw it.
+  - A tile's pieces change when it becomes joined on every side, or stops
+    being, as it switches pick: placing or lifting one tile also reshuffles
+    some pieces in the middle of the tile beside it. Medium and high only
+    add or drop the pieces along the joined side. Measured on the first
+    picks, keeping the pieces within 0.2 of a tile's middle the same in
+    both picks left one side of a lone wood tile with 66% of its cover and
+    coconut's ragged edge with 76%, so the low tier accepts the reshuffle.
+  - A kept chip or coir lock is drawn up to a quarter larger across and as
+    high as before. It grows from its middle, a side or a corner, whichever
+    lets it grow most while every tile draws it exactly where medium and
+    high do, at every size on the way: no tile that draws it leaves it out,
+    and none that leaves it out, such as the rounded corner of a tile
+    alone, draws it. So the ragged edge, the rounded and inner corners, the
+    turns between tiles, the raised-bed frame and the snow overlay work as
+    on the other tiers, and a piece along a tile edge grows inward. The
+    chip over a tile's middle keeps its size: it lies in the same place on
+    every tile, and grown it stands out once per tile. Straw keeps its
+    size: a thicker straw reads as a chip of potato.
+  - Each pick keeps the barest part of what it covers as covered as it can,
+    measured over the way the game lays the tiles. The bed pick measures
+    rings from a tile's middle out to where tiles meet, toward the sides
+    and toward the corners (coir and chips turn by quarter turns, so all
+    four sides count as one; straw by half turns, so only opposite sides
+    do), and the strip along each side of a raised bed's frame. It
+    measures each corner of a tile, where four tiles meet, and the band
+    round it out to 0.35 on its own: three of the four tiles round such a
+    corner show the same corner of their layout there, so a corner left
+    bare goes bare on every corner of that turn, a lane of bare spots
+    across the bed, and pooled with the other corners it would not show.
+    The edge pick measures the ragged edge along each side, inner corners,
+    a tile alone side by side, rings from a tile's middle, the band round
+    each corner where four tiles meet, and each joined side and corner on
+    its own, by what lies across it (a tile of either pick) and how many of
+    the sides beside it are open. It has about twice as many zones, so a
+    zone's worth falls faster as it goes bare than in the bed pick, and
+    many well covered zones cannot outweigh one bare seam.
+  - So no bare strip frames the tiles of a bed, no bare ring circles the
+    whorls and no bare spot marks where four tiles meet, such as the
+    middle of a bed of two by two. Unit tests check that at least 80% of
+    the cover every piece gives is kept by each band of a bed's middle and
+    its corners; by each band, seam and corner of the tiles at the edge of
+    beds of two by two, three by three and five by five, strips two tiles
+    wide and rows, each laid on all four turns; round each corner where
+    four tiles meet in those beds, a bed of eight by eight and the strips,
+    each corner on its own, within 0.2 of it and from there out to 0.35;
+    by each side of a tile alone and of a bed's ragged edge; by the frame
+    of a raised bed; and by every way a tile can be joined.
+  - Each tone spends about its share of the triangles, so the mulch keeps
+    its colour.
+  - A single field in a raised bed keeps every piece on every tier. It
+    shows only a few large pieces, and the lighter set would leave one
+    chip on it.
+  - Medium and high draw every piece, unchanged. Constrained devices on
+    auto draw the lighter mulch, as they draw compact plant leaves. A custom
+    profile draws it when its ground decorations are off, as the low
+    tier's are. No setting is saved for it.
+  - Mulch patches are built in code, not loaded as models, so model LODs
+    do not simplify them; the lighter mulch is their low detail. Frost
+    never lies on mulch, and the low tier draws no frost.
+  - `selectReducedMulchPieces` in `reducedMulchPieceSelection.ts` makes
+    the picks. The game does not run it: `pnpm --filter @gredice/game
+    generate:reduced-mulch` writes them to `reducedMulchPieceTable.ts`, and
+    a unit test fails until the table matches the models.
+- Triangles per patch, low tier / medium and high. A ground tile's range
+  runs over the sides its neighbours can be on.
+  `measureMulchTriangles` in `packages/game/src/data/mulchAssets.unit.ts`
+  measures them and the test pins them.
+
+  | Patch | Wood | Coconut | Hay |
+  | --- | --- | --- | --- |
+  | Ground tile alone | 182 / 246 | 238 / 292 | 166 / 232 |
+  | Joined on one side | 182–198 / 262–278 | 224–233 / 287–311 | 152–164 / 232–264 |
+  | Joined on two sides in a line | 198 / 294 | 210–219 / 297–306 | 138–152 / 234–272 |
+  | Joined on two sides at a corner | 197–213 / 293–309 | 225–234 / 309–321 | 157–171 / 265–291 |
+  | Joined on two sides round an inner corner | 212–228 / 308–324 | 240–249 / 324–336 | 166–186 / 266–306 |
+  | Joined on three sides | 228 / 340 | 235–244 / 322–331 | 164–176 / 290–322 |
+  | Joined on every side | 226 / 386 | 230 / 356 | 198 / 362 |
+  | Whole raised bed | 450 / 770 | 458 / 710 | 394 / 722 |
+  | Raised-bed field, alone and among mulched fields | 134 and 66 | 94 and 92 | 86 and 78 |
+  | Most on any tile, over every way it can be joined | 318 / 446 | 320 / 416 | 248 / 402 |
+
+  The field row is the same on every tier.
 - The dark warm tones are authored a step warmer than they should look: the
   sky fill adds blue to a top face and would turn them pink.
 - The layouts and tones are in `assets/scripts/mulch_layouts.py`, which
@@ -1018,15 +1123,17 @@ renderer.
 | Splash rings | 29 | 14 | 0 |
 | Snowflakes (snowy 0.8) | 415 | 250 | 125 |
 | Swooshes | 4 | 2 | 1 |
+| Mulch triangles per tile in a bed (wood, coconut, hay) | 386, 356, 362 | 386, 356, 362 | 226, 230, 198 |
 
 Each layer is one instanced draw (clouds: at most three draws including
 the deck).
 No new fields in saved custom quality profiles: derive caps from the tier
-and reuse the rain and snow multipliers. Weather animation uses scene-time
-leases and the vertex shader, never a free-running frame loop. An ambient
-effect that may stand still when nothing else moves (the snow sparkles)
-takes no lease and advances only while the scene renders continuously
-(`useSceneContinuousRenderReader`).
+and reuse the rain and snow multipliers. Mulch follows the tier, and a
+custom profile follows its ground decorations (see [Mulch](#mulch)).
+Weather animation uses scene-time leases and the vertex shader, never a
+free-running frame loop. An ambient effect that may stand still when
+nothing else moves (the snow sparkles) takes no lease and advances only
+while the scene renders continuously (`useSceneContinuousRenderReader`).
 
 ### Verify
 
@@ -1084,7 +1191,7 @@ Animals are rebuilt from scratch, never smoothed in place.
 `assets/scripts/party-animals.py -- --asset Cow` runs the design module
 `assets/scripts/party_animals/cow.py`, built on the shared kit in
 `party_animals/kit.py`: primitives with clean topology, the face kit, leg,
-foot, wing and tail builders, markings, and the checks below. All 17 animals
+foot, wing and tail builders, markings, and the checks below. All 18 animals
 have a module; Cow and Cat are the templates. A new animal gets its own
 module. `party-pass-animals.py`, the earlier in-place pass, now restyles only
 the farmer avatar and refuses animal names.
@@ -1152,7 +1259,7 @@ afterwards: each must give a byte-identical GLB.
 | Farm animal | cow, horse, goat, sheep, piglet | 0.55 to 0.7 (cow 0.67 with muzzle) | 1.35 to 1.5 (cow 1.44) | 10 to 15% of height (horse about 18%, set by its knee pivots) |
 | Pet | cat, dog, rabbit | 0.85 to 1.1 (cat 0.95) | 1.25 to 1.4 (cat 1.31) | under 15%, mostly socks |
 | Bird | chicken, small bird | 0.6 to 0.9 | one egg, about 1.2 | short capsule legs on round feet |
-| Small critter | frog, squirrel, slug, bat | 0.8 to 1.2 | one bean | stubs, often hidden |
+| Small critter | frog, squirrel, slug, bat, hedgehog | 0.8 to 1.2 | one bean | stubs, often hidden |
 | Insect | bee, ladybug, butterfly | not applicable | one rounded body | none or tiny |
 
 - One soft superellipsoid per body and per head (`blob`), exponents 0.8 to
@@ -1181,6 +1288,37 @@ afterwards: each must give a byte-identical GLB.
 - Insects and other critters under about 20 pixels on screen read by
   silhouette and colour blocks first. Their faces follow the insect
   exception in [Budget and detail](#budget-and-detail).
+
+The hedgehog (`hedgehog.py`, 2,208 triangles) is a small critter: a bean
+body, a big cream head ball (head to body volume 0.81) with the critters'
+eyes, glint and blush, a short snout with an ink nose button, small round
+ears with a pink lining at the top corners of the face, and acorn-cap
+mitten feet. Its spines radiate from the face like the avatar's: 22 tufts
+in rows, 8 on the head and 14 on the body. Each tuft is the tangent hull of
+a buried, open base circle and a round tip (`tuft`), 8 segments round,
+wider across than it stands, and leans away from the face so each row lies
+over the roots of the next. Rows alternate their tufts, and the tallest,
+biggest tufts run along the middle of the back, so from behind the coat is
+one round dome with a spiky outline. Only the outline tufts (the crown row
+over the face, the outer flanks and the rump) have a nut caramel tip,
+starting where the side meets the round tip; a tip on every tuft reads as an
+even grid of dots from behind. The tufts stand on a conker cap whose fringe
+of nine rounded points (six rim vertices each) frames the face. The spines
+are the one exception to "no spikes on the head silhouette"; the cheeks
+stay clear, and it has no smile. Its rig has one material,
+`Material.Hedgehog.Palette`, which reads the "Color" attribute, so every
+node keeps it and each face carries its colour as a vertex colour
+(`rebuild_coloured`); the ear lining is a vertex-coloured pad, which needs
+no lining node. Its one roughness, 0.55, serves coat, face and eyes; the
+modelled glint carries the eyes' shine. Because the eyes, glints and
+linings share the head primitive, the game keeps the hedgehog at its
+authored geometry at every distance (`cloneHedgehogModel` calls
+`keepAuthoredModelDetail`): the derived model LOD would sink those pads
+under the head. `check` measures attachment and proportions on the closed
+core forms (bean, head ball, snout), since the tufts' open bases sit inside
+the body. `hedgehogModel.unit.ts` bounds each mesh's box turned with its
+node, so the crown tufts stand at most 26° either side of the top, with the
+ears just outside them, keeping the sniffing head inside 0.25 wide.
 
 ### Face kit
 

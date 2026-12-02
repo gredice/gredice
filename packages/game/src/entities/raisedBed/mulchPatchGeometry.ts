@@ -6,6 +6,8 @@ import {
     ShapeUtils,
     Vector2,
 } from 'three';
+import type { GameQualityProfile } from '../../scene/gameQuality';
+import { reducedMulchPieceTable } from './reducedMulchPieceTable';
 
 export type MulchBlockName = 'MulchCoconut' | 'MulchHey' | 'MulchWood';
 
@@ -578,6 +580,152 @@ export function readMulchPieces(model: BufferGeometry): MulchPiece[] {
     return pieces;
 }
 
+/**
+ * The pieces a mulch patch draws: every piece of its model, or the lighter
+ * set of the low quality tier (`readReducedMulchPieces`).
+ */
+export type MulchPieceDetail = 'full' | 'reduced';
+
+/**
+ * The piece detail of a quality profile. The low tier and constrained
+ * devices on auto draw the reduced set, as they draw compact plant leaves.
+ * A custom profile has no tier of its own, so it follows its ground
+ * decorations: with them off, as on the low tier, it draws the reduced set.
+ * Medium and high draw every piece.
+ */
+export function resolveMulchPieceDetail(
+    profile: Pick<GameQualityProfile, 'groundDecorationDensity' | 'tier'>,
+): MulchPieceDetail {
+    switch (profile.tier) {
+        case 'low':
+        case 'auto-constrained':
+            return 'reduced';
+        case 'custom':
+            return profile.groundDecorationDensity > 0 ? 'full' : 'reduced';
+        case 'medium':
+        case 'high':
+            return 'full';
+    }
+}
+
+/**
+ * One of the low tier's picks of a mulch model's pieces (#5926): the place
+ * of each kept piece in `readMulchPieces`, in the model's order, and how
+ * each piece that grows does (`growMulchPiece`): how many times as large
+ * across, and where from along x and z. `selectReducedMulchPieces` makes
+ * the picks, and `reducedMulchPieceTable` holds both of each model's
+ * (`ReducedMulchPieceSet`).
+ */
+export type ReducedMulchPieces = {
+    grow: Readonly<
+        Partial<
+            Record<
+                number,
+                readonly [scale: number, anchorX: number, anchorZ: number]
+            >
+        >
+    >;
+    keep: readonly number[];
+    /** Pieces in the model the pick was made for. */
+    pieceCount: number;
+};
+
+/**
+ * The piece drawn `scale` times as large across and as high as before,
+ * grown away from `anchor`: a point of its footprint, from -1 at its low
+ * side to 1 at its high side along x and z, so `[0, 0]` grows it about its
+ * middle and `[1, 0]` keeps its high-x side where it was.
+ */
+export function growMulchPiece(
+    piece: MulchPiece,
+    scale: number,
+    [anchorX, anchorZ]: readonly [number, number] = [0, 0],
+): MulchPiece {
+    if (scale === 1) {
+        return piece;
+    }
+
+    const xs = piece.positions.filter((_, offset) => offset % 3 === 0);
+    const zs = piece.positions.filter((_, offset) => offset % 3 === 2);
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const minZ = Math.min(...zs);
+    const maxZ = Math.max(...zs);
+    const fromX = (minX + maxX) / 2 + ((maxX - minX) / 2) * anchorX;
+    const fromZ = (minZ + maxZ) / 2 + ((maxZ - minZ) / 2) * anchorZ;
+
+    return {
+        ...piece,
+        positions: piece.positions.map((value, offset) => {
+            const axis = offset % 3;
+            if (axis === 1) {
+                return value;
+            }
+
+            const from = axis === 0 ? fromX : fromZ;
+            return from + (value - from) * scale;
+        }),
+    };
+}
+
+/**
+ * Which of the low tier's two picks of a mulch a patch draws. A tile joined
+ * on every side, and a whole raised bed, draw the `bed` pick, made to cover
+ * the middle of a bed evenly; any other tile draws the `edge` pick, made to
+ * keep its ragged edge and to cover a tile alone. One pick cannot do both:
+ * a bed's middle and an edge need their pieces in different places.
+ */
+export type ReducedMulchPieceSet = 'bed' | 'edge';
+
+export function getReducedMulchPieceSet(mask: number): ReducedMulchPieceSet {
+    return mask === fullMulchPatchConnectionMask ? 'bed' : 'edge';
+}
+
+const reducedMulchPiecesByModel = new WeakMap<
+    BufferGeometry,
+    Partial<Record<ReducedMulchPieceSet, MulchPiece[]>>
+>();
+
+/**
+ * The low tier's pieces of a mulch model for a patch with `mask`, as
+ * `reducedMulchPieceTable` picks them, read once per model and pick. A
+ * model the table was not made for draws every piece; a unit test keeps
+ * the table up to date with the models.
+ */
+export function readReducedMulchPieces(
+    blockName: MulchBlockName,
+    model: BufferGeometry,
+    mask: number,
+): MulchPiece[] {
+    const set = getReducedMulchPieceSet(mask);
+    let cached = reducedMulchPiecesByModel.get(model);
+    if (!cached) {
+        cached = {};
+        reducedMulchPiecesByModel.set(model, cached);
+    }
+    const read = cached[set];
+    if (read) {
+        return read;
+    }
+
+    const pieces = readMulchPieces(model);
+    const pick: ReducedMulchPieces = reducedMulchPieceTable[blockName][set];
+    const { grow, keep, pieceCount } = pick;
+    const reduced =
+        pieces.length === pieceCount
+            ? keep.flatMap((index) => {
+                  const piece = pieces[index];
+                  const [scale = 1, anchorX = 0, anchorZ = 0] =
+                      grow[index] ?? [];
+                  return piece
+                      ? [growMulchPiece(piece, scale, [anchorX, anchorZ])]
+                      : [];
+              })
+            : pieces;
+    cached[set] = reduced;
+    return reduced;
+}
+
 type MulchPieceLimits = {
     maxX: number;
     maxZ: number;
@@ -679,6 +827,119 @@ export type MulchPatchPieceLayout = {
      */
     wallInset?: readonly [number, number];
 };
+
+/** A piece of a layout where a patch draws it. */
+export type LaidMulchPiece = {
+    /** The piece's place in the layout's `pieces`. */
+    index: number;
+    /** x, y, z per vertex, in patch units. */
+    positions: number[];
+};
+
+/**
+ * The pieces a patch with these connections draws, and where: each copy of
+ * the layout, turned, keeps the pieces that fit on its part of the bed. A
+ * piece left out of one copy may still lie on another.
+ */
+export function layMulchPatchPieces({
+    connections,
+    layout,
+    outerCornerRadius = getMulchPatchPerimeter(connections).outerCornerRadius,
+}: {
+    connections: MulchPatchConnections;
+    layout: Omit<MulchPatchPieceLayout, 'bedColor'>;
+    /** The bed's rounded corners, when the caller has its perimeter. */
+    outerCornerRadius?: number;
+}) {
+    const laid: LaidMulchPiece[] = [];
+    const pieceScale = layout.scale ?? 1;
+    const [repeatX, repeatZ] = layout.repeat ?? [1, 1];
+    const overhang = layout.overhang ?? mulchPieceOpenOverhang * pieceScale;
+    const open = isolatedMulchPatchHalfSize + overhang;
+    const seam = connectedMulchPatchHalfSize + mulchPieceSeamReach * pieceScale;
+    // A copy is `repeat` times as wide in its own units as in the
+    // patch's, and so is the wall's inset.
+    const wallX = layout.wallInset
+        ? connectedMulchPatchHalfSize - layout.wallInset[0] * repeatX
+        : seam;
+    const wallZ = layout.wallInset
+        ? connectedMulchPatchHalfSize - layout.wallInset[1] * repeatZ
+        : seam;
+    /** The limit of one side of a copy: `inner` joins the next copy. */
+    const sideLimit = (inner: boolean, joined: boolean, wall: number) =>
+        inner ? seam : joined ? wall : open;
+    for (let copyX = 0; copyX < repeatX; copyX += 1) {
+        for (let copyZ = 0; copyZ < repeatZ; copyZ += 1) {
+            // A copy joins the copies beside it, and is open only where
+            // the whole patch is.
+            const lastX = copyX === repeatX - 1;
+            const lastZ = copyZ === repeatZ - 1;
+            const copyConnections = {
+                e: copyZ > 0 || connections.e,
+                n: !lastX || connections.n,
+                ne: !lastX || copyZ > 0 || connections.ne,
+                nw: !lastX || !lastZ || connections.nw,
+                s: copyX > 0 || connections.s,
+                se: copyX > 0 || copyZ > 0 || connections.se,
+                sw: copyX > 0 || !lastZ || connections.sw,
+                w: !lastZ || connections.w,
+            };
+            const limits = {
+                maxX: sideLimit(!lastX, connections.n, wallX),
+                maxZ: sideLimit(!lastZ, connections.w, wallZ),
+                minX: -sideLimit(copyX > 0, connections.s, wallX),
+                minZ: -sideLimit(copyZ > 0, connections.e, wallZ),
+                overhang,
+            };
+            // Each copy is turned once more, so no two repeat alike.
+            const turns = positiveQuarterTurns(
+                (layout.turns ?? 0) + copyX + copyZ * 2,
+            );
+
+            for (const [index, piece] of layout.pieces.entries()) {
+                const placed: number[] = [];
+                for (
+                    let offset = 0;
+                    offset < piece.positions.length;
+                    offset += 3
+                ) {
+                    let x = (piece.positions[offset] ?? 0) * pieceScale;
+                    let z = (piece.positions[offset + 2] ?? 0) * pieceScale;
+                    for (let turn = 0; turn < turns; turn += 1) {
+                        [x, z] = [z, -x];
+                    }
+                    placed.push(x, piece.positions[offset + 1] ?? 0, z);
+                }
+                if (
+                    !mulchPieceFitsPatch(
+                        placed,
+                        copyConnections,
+                        outerCornerRadius,
+                        limits,
+                    )
+                ) {
+                    continue;
+                }
+
+                const positions: number[] = [];
+                for (let offset = 0; offset < placed.length; offset += 3) {
+                    positions.push(
+                        ((placed[offset] ?? 0) + copyX - (repeatX - 1) / 2) /
+                            repeatX,
+                        placed[offset + 1] ?? 0,
+                        ((placed[offset + 2] ?? 0) +
+                            copyZ -
+                            (repeatZ - 1) / 2) /
+                            repeatZ,
+                    );
+                }
+                laid.push({ index, positions });
+            }
+        }
+    }
+
+    return laid;
+}
 
 export function createMulchPatchGeometry({
     connections,
@@ -814,100 +1075,28 @@ export function createMulchPatchGeometry({
             indices.push(vertex);
         }
 
-        const pieceScale = layout.scale ?? 1;
-        const [repeatX, repeatZ] = layout.repeat ?? [1, 1];
-        const overhang = layout.overhang ?? mulchPieceOpenOverhang * pieceScale;
-        const open = isolatedMulchPatchHalfSize + overhang;
-        const seam =
-            connectedMulchPatchHalfSize + mulchPieceSeamReach * pieceScale;
-        // A copy is `repeat` times as wide in its own units as in the
-        // patch's, and so is the wall's inset.
-        const wallX = layout.wallInset
-            ? connectedMulchPatchHalfSize - layout.wallInset[0] * repeatX
-            : seam;
-        const wallZ = layout.wallInset
-            ? connectedMulchPatchHalfSize - layout.wallInset[1] * repeatZ
-            : seam;
-        /** The limit of one side of a copy: `inner` joins the next copy. */
-        const sideLimit = (inner: boolean, joined: boolean, wall: number) =>
-            inner ? seam : joined ? wall : open;
-        for (let copyX = 0; copyX < repeatX; copyX += 1) {
-            for (let copyZ = 0; copyZ < repeatZ; copyZ += 1) {
-                // A copy joins the copies beside it, and is open only where
-                // the whole patch is.
-                const lastX = copyX === repeatX - 1;
-                const lastZ = copyZ === repeatZ - 1;
-                const copyConnections = {
-                    e: copyZ > 0 || connections.e,
-                    n: !lastX || connections.n,
-                    ne: !lastX || copyZ > 0 || connections.ne,
-                    nw: !lastX || !lastZ || connections.nw,
-                    s: copyX > 0 || connections.s,
-                    se: copyX > 0 || copyZ > 0 || connections.se,
-                    sw: copyX > 0 || !lastZ || connections.sw,
-                    w: !lastZ || connections.w,
-                };
-                const limits = {
-                    maxX: sideLimit(!lastX, connections.n, wallX),
-                    maxZ: sideLimit(!lastZ, connections.w, wallZ),
-                    minX: -sideLimit(copyX > 0, connections.s, wallX),
-                    minZ: -sideLimit(copyZ > 0, connections.e, wallZ),
-                    overhang,
-                };
-                // Each copy is turned once more, so no two repeat alike.
-                const turns = positiveQuarterTurns(
-                    (layout.turns ?? 0) + copyX + copyZ * 2,
-                );
+        for (const laid of layMulchPatchPieces({
+            connections,
+            layout,
+            outerCornerRadius,
+        })) {
+            const piece = layout.pieces[laid.index];
+            if (!piece) {
+                continue;
+            }
 
-                for (const piece of layout.pieces) {
-                    const placed: number[] = [];
-                    for (
-                        let offset = 0;
-                        offset < piece.positions.length;
-                        offset += 3
-                    ) {
-                        let x = (piece.positions[offset] ?? 0) * pieceScale;
-                        let z = (piece.positions[offset + 2] ?? 0) * pieceScale;
-                        for (let turn = 0; turn < turns; turn += 1) {
-                            [x, z] = [z, -x];
-                        }
-                        placed.push(x, piece.positions[offset + 1] ?? 0, z);
-                    }
-                    if (
-                        !mulchPieceFitsPatch(
-                            placed,
-                            copyConnections,
-                            outerCornerRadius,
-                            limits,
-                        )
-                    ) {
-                        continue;
-                    }
-
-                    const firstVertex = positions.length / 3;
-                    for (let offset = 0; offset < placed.length; offset += 3) {
-                        positions.push(
-                            ((placed[offset] ?? 0) +
-                                copyX -
-                                (repeatX - 1) / 2) /
-                                repeatX,
-                            placed[offset + 1] ?? 0,
-                            ((placed[offset + 2] ?? 0) +
-                                copyZ -
-                                (repeatZ - 1) / 2) /
-                                repeatZ,
-                        );
-                        // Pieces take no edge shade from the bed's shader.
-                        edgeShades.push(0);
-                        boundsAttributes.push(0, 0, 0, 0);
-                        exposedEdgeAttributes.push(0, 0, 0, 0);
-                        innerCornerAttributes.push(0, 0, 0, 0);
-                    }
-                    colors.push(...piece.colors);
-                    for (const index of piece.indices) {
-                        indices.push(firstVertex + index);
-                    }
-                }
+            const firstVertex = positions.length / 3;
+            positions.push(...laid.positions);
+            for (let vertex = 0; vertex < laid.positions.length; vertex += 3) {
+                // Pieces take no edge shade from the bed's shader.
+                edgeShades.push(0);
+                boundsAttributes.push(0, 0, 0, 0);
+                exposedEdgeAttributes.push(0, 0, 0, 0);
+                innerCornerAttributes.push(0, 0, 0, 0);
+            }
+            colors.push(...piece.colors);
+            for (const index of piece.indices) {
+                indices.push(firstVertex + index);
             }
         }
 
@@ -960,6 +1149,7 @@ export type MulchPatchPieceOptions = {
  */
 export function createMulchBlockPatchGeometry({
     blockName,
+    detail = 'full',
     mask,
     model,
     pieceOverhang,
@@ -969,6 +1159,8 @@ export function createMulchBlockPatchGeometry({
     pieceWallInset,
 }: {
     blockName: MulchBlockName;
+    /** Every piece of the model, or the low tier's lighter set. */
+    detail?: MulchPieceDetail;
     mask: number;
     model: BufferGeometry;
 } & MulchPatchPieceOptions) {
@@ -977,7 +1169,10 @@ export function createMulchBlockPatchGeometry({
         layout: {
             bedColor: mulchBedColors[blockName],
             overhang: pieceOverhang,
-            pieces: readMulchPieces(model),
+            pieces:
+                detail === 'reduced'
+                    ? readReducedMulchPieces(blockName, model, mask)
+                    : readMulchPieces(model),
             repeat: pieceRepeat,
             scale: pieceScale,
             turns: pieceTurns,

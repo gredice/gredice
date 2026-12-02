@@ -1,4 +1,4 @@
-import type { MulchBlockName } from './mulchPatchGeometry';
+import type { MulchBlockName, MulchPieceDetail } from './mulchPatchGeometry';
 import { raisedBedFrameInset } from './raisedBedMulchPlacement';
 
 export type RaisedBedMulchRenderPatch<TInstance> = {
@@ -115,6 +115,22 @@ export function resolveRaisedBedMulchPieceOptions({
             raisedBedFrameInset / depth,
         ],
     } satisfies RaisedBedMulchPieceOptions;
+}
+
+/**
+ * The pieces a raised-bed patch draws on a tier that draws `detail`. A
+ * field patch keeps every piece on every tier: it shows only the few,
+ * larger pieces from the layout's middle, and the low tier's thinner set
+ * would leave a single chip on a field among mulched fields. The whole-bed
+ * patch thins like a ground tile.
+ */
+export function resolveRaisedBedMulchPieceDetail(
+    {
+        scale: [width, , depth],
+    }: Pick<RaisedBedMulchRenderGroup<unknown>, 'scale'>,
+    detail: MulchPieceDetail,
+): MulchPieceDetail {
+    return Math.max(width, depth) < fieldMulchPatchMaxSize ? 'full' : detail;
 }
 
 export type RaisedBedMulchPieceOptions = {

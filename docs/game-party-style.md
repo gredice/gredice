@@ -366,7 +366,8 @@ Done 2026-11-24, after feedback that the animals still looked bad. The first
 animal pass (`party-pass-animals.py`) only smoothed the old low-poly meshes
 in place, so they kept long bodies, stick legs, small heads and lumpy,
 faceted surfaces. All 17 animals are now rebuilt from scratch as toy
-figurines, to the rules in GAME_ART.md, "Animals".
+figurines, to the rules in GAME_ART.md, "Animals". The hedgehog, a live
+actor that was not in that set, followed on 2026-12-02 (#5923).
 
 ![Each animal before (left of each pair) and after the redesign](game-party-style/animals-before-after.webp)
 
@@ -406,8 +407,12 @@ captured at 1280×800 on 2026-11-24 and cropped.
 `assets/game-assets/<Name>.blend`, runs `party_animals/<name>.py` and saves
 the .blend; `export-game-assets.py` writes the GLB as usual. The build reads
 only the rig, never the old meshes, so a rerun gives a byte-identical GLB;
-all 17 do. Each module has a `build` and a `check`, with the animal's
-runtime scale, budget and replaced size.
+all 18 do. Each module has a `build` and a `check`, with the animal's
+runtime scale, budget and replaced size. The .blend is not byte-identical
+between runs. That matters only for the hedgehog, whose .blend and GLB are
+pinned in `docs/hedgehog-shelter-2026/release-manifest.json`: after a
+rebuild, regenerate it with
+`pnpm --filter @gredice/game exec tsx scripts/build-hedgehog-shelter-release.ts`.
 
 `party_animals/kit.py` holds:
 
@@ -445,7 +450,7 @@ colour, with metalness 0.
 | Farm animals | cow, horse, goat, sheep, piglet | Long faceted bodies on stick legs, small heads, black or grey accents | A plush loaf with a big head, a wide glossy muzzle, chunky hooves in one mauve role, bold patches. The horse keeps a thick neck under its mane; the sheep's fleece is one cloud with a scalloped hem; the piglet has a snout disc and a corkscrew tail; the goat has golden horns, a beard and a collar with a charm. |
 | Pets | cat, dog, rabbit | Low-poly heads, whiskers, separate blocky paws | A round bean with a head about as big as the body, cream socks, cone or slab ears with linings where the rig has a node for one. The dog's legs swing about their own middle (`mid_pivot_leg`). |
 | Birds | chicken, small bird | Faceted bodies, thin legs and toes | One egg with a big head, wing panels, a curled beak and chunky feet. |
-| Small critters | squirrel, frog, slug, bat | Lumpy clusters, thin feelers and membranes | One bean each. The squirrel's tail is one smooth plume; the frog is a squat body with a wide head and two eye domes; the slug is one tapered loft; the bat is one fuzzy bean with big lined ears and soft violet wings. |
+| Small critters | squirrel, frog, slug, bat, hedgehog | Lumpy clusters, thin feelers and membranes, a faceted spiky lump | One bean each. The squirrel's tail is one smooth plume; the frog is a squat body with a wide head and two eye domes; the slug is one tapered loft; the bat is one fuzzy bean with big lined ears and soft violet wings; the hedgehog is a big cream face with round lined ears in a domed coat of soft, round-tipped spine tufts that radiate from it. |
 | Insects | bee, butterfly, ladybug | Faceted bodies, hair-thin legs and antennae | Round bodies read by silhouette and colour blocks: wrap-round bee stripes, cushion butterfly wings, a glossy ladybug dome with six big spots, and a face on each. |
 
 Triangles in the file, before and after, from `glbdiff`:
@@ -460,10 +465,13 @@ Triangles in the file, before and after, from `glbdiff`:
 | Chicken | 1,318 | 3,216 | Bee | 1,594 | 1,950 |
 | Dog | 3,620 | 3,438 | Butterfly | 964 | 2,232 |
 | Cat | 1,826 | 3,436 | Ladybug | 1,344 | 2,444 (2,276 drawn) |
-| Rabbit | 1,500 | 3,444 | **All 17** | 27,075 | 48,740 |
+| Rabbit | 1,500 | 3,444 | Hedgehog | 444 | 2,208 |
+| | | | **All 18** | 27,519 | 50,948 |
 
 The cow draws one of its two coat nodes and the ladybug hides its
-underwings at rest. The 17 GLBs shrank from 2,769,560 to 1,392,312 bytes. In
+underwings at rest. The hedgehog's before is the branch point; the in-place
+pass had given it 1,876. The first 17 GLBs shrank from 2,769,560 to
+1,392,312 bytes; the hedgehog's grew from 70,104 to 72,964. In
 the `fauna-heavy` profile the frame has about 25% more triangles (117,700
 against 93,900), the same draw calls, and no measurable change in GPU or CPU
 frame time, measured in the set audit before the polish pass, which kept the
@@ -472,7 +480,8 @@ counts within a few percent.
 Rigs are unchanged: `rigcmp` finds the same nodes, transforms, parents,
 keyframes and material names as at the branch point for all 17, `glbdiff` is
 `ok`, and each node keeps one material (only `Dog_Body` and `Dog_Head` had
-several before and keep them). In the set audit, sampling every
+several before and keep them). The hedgehog's `glbdiff` is `ok` against
+both the branch point and the in-place pass. In the set audit, sampling every
 `/debug/animals` scene with triggered behaviours found no visible part
 detached by more than 0.002 game units; the old frog front feet and cat paws
 were detached by 0.007 to 0.009. The frog rebuilt after that passes the same
@@ -511,7 +520,7 @@ The improvements below are follow-ups under #5933:
 - triangle budget, size, critter glints, insects, back view and pairs (1, 2,
   5, 6, 7): #5921;
 - frog blink, slug and bat pivots, cow graze pitch (3, 4, 9): #5922;
-- hedgehog redesign (8): #5923;
+- hedgehog redesign (8): #5923, settled (see 8);
 - ladybug cover (10): #5924, settled (see 10).
 
 1. **Triangle budget.** The farm animals and pets sit at 3,402 to 3,444 of
@@ -552,9 +561,21 @@ The improvements below are follow-ups under #5933:
    tall) is almost as tall as the piglet (0.48), the cat (0.53) is taller
    than the dog (0.42), and the horse (1.59) is only a little taller than
    the cow (1.44). Retune the entity scales, or accept?
-8. **Hedgehog.** The hedgehog is a live actor (hedgehog shelter visits) but
+8. ~~**Hedgehog.** The hedgehog is a live actor (hedgehog shelter visits) but
    not part of the redesign: it is still a faceted spiky lump from the
-   generic restyle. Redesign it the same way?
+   generic restyle. Redesign it the same way?~~ Decided 2026-12-02 (#5923):
+   it is rebuilt as a party-toy critter by `party_animals/hedgehog.py`, as
+   GAME_ART.md, "Animals", describes: a cream face with the critters' eyes,
+   glint and blush and round lined ears, a conker cap with a fringe of
+   rounded points, a domed coat of conker spine tufts radiating from the
+   face with nut caramel tips only on the outline, and acorn-cap stub feet,
+   2,208 triangles. Its one palette material stays, so faces carry their
+   colour as vertex colours and share one roughness (0.55); for the same
+   reason the game keeps it at its authored geometry instead of the derived
+   model LOD (#5977), which would sink the eye and glint pads. The rig,
+   clips and visit lifecycle are unchanged; the three
+   `hedgehog-lifecycle.spec.tsx` close-up baselines were regenerated for
+   the new model in the Linux Playwright image.
 9. **Cow graze pitch.** A grazing cow pitches its head 64° down
    (`cowPose.ts`), so the camera mostly sees the crown. A smaller pitch
    would show more face; that is a code change.
@@ -591,8 +612,9 @@ Known limitations:
   functions, and this branch changes three of them on purpose (the
   butterfly's wing axis, the cow and rabbit breathing). The reference
   replay was not run.
-- Everything is exported with Blender 5.2.2 (see below); the kit uses no
-  geometry nodes or modifiers, so mesh names match 5.1.
+- Everything is exported with Blender 5.2.2 (see below), the hedgehog
+  with 5.3.0; the kit uses no geometry nodes or modifiers, so mesh names
+  match 5.1.
 
 ## Not done yet
 
@@ -1022,7 +1044,7 @@ improvements below to follow-ups under #5933.
 - 7 and 8, night grade, night water and day shadow hue: #5918.
 - 9, spring blossom: #5916.
 - 10, advent pine snow: done in #5917.
-- Performance: verges and rim lips #5925, low-tier mulch #5926.
+- Performance: verges and rim lips #5925; low-tier mulch done in #5926.
 
 1. How far to go: the full party style, or stop at "Renderer only" plus bevels
    on the core set? The branch implements the full style.
