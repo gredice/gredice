@@ -25,7 +25,6 @@ type BlockDataLike = SharedGardenBlockDataLike;
 type OccupiedCell = {
     blockId: string;
     blockName: string;
-    stackable: boolean;
     topHeight: number;
 };
 
@@ -46,66 +45,58 @@ function cellKey(x: number, y: number) {
     return `${x}|${y}`;
 }
 
-function createOccupiedCells(params: {
+type BlockGeometry = {
     blockDataByName: Map<string, BlockDataLike>;
     blockNameById: Map<string, string>;
     blockRotationById?: Map<string, number | null | undefined>;
-    movingBlockIds?: Set<string>;
-    stacks: GardenStack[];
-}) {
-    const {
-        blockDataByName,
-        blockNameById,
-        blockRotationById,
-        movingBlockIds,
-        stacks,
-    } = params;
-    const occupiedCells = new Map<string, OccupiedCell[]>();
+};
 
-    for (const stack of stacks) {
-        let stackHeight = 0;
-        let supportBlockName: string | undefined;
-        for (const blockId of stack.blocks) {
-            const blockName = blockNameById.get(blockId);
-            if (!blockName) {
-                continue;
-            }
+function visitOccupiedCells(
+    stack: GardenStack,
+    { blockDataByName, blockNameById, blockRotationById }: BlockGeometry,
+    ignoredBlockId: string | undefined,
+    visit: (key: string, cell: OccupiedCell) => void,
+) {
+    let topHeight = 0;
+    let supportBlockName: string | undefined;
+    for (const blockId of stack.blocks) {
+        const blockName = blockNameById.get(blockId);
+        if (!blockName || blockId === ignoredBlockId) continue;
 
-            const blockData = blockDataByName.get(blockName);
-            const blockHeight = getEffectiveGardenStackBlockHeight({
-                blockHeight: blockData?.attributes?.height ?? 0,
-                blockName,
-                supportBlockName,
-            });
-            if (!movingBlockIds?.has(blockId)) {
-                for (const offset of getGardenBlockFootprintOffsets(
-                    blockData,
-                    blockRotationById?.get(blockId) ?? 0,
-                )) {
-                    const x = stack.positionX + offset.x;
-                    const y = stack.positionY + offset.y;
-                    const key = cellKey(x, y);
-                    const existing = occupiedCells.get(key);
-                    const cell = {
-                        blockId,
-                        blockName,
-                        stackable: blockData?.attributes?.stackable ?? true,
-                        topHeight: stackHeight + blockHeight,
-                    };
+        const blockData = blockDataByName.get(blockName);
+        topHeight += getEffectiveGardenStackBlockHeight({
+            blockHeight: blockData?.attributes?.height ?? 0,
+            blockName,
+            supportBlockName,
+        });
+        supportBlockName = blockName;
+        const cell = { blockId, blockName, topHeight };
 
-                    if (existing) {
-                        existing.push(cell);
-                    } else {
-                        occupiedCells.set(key, [cell]);
-                    }
-                }
-
-                stackHeight += blockHeight;
-                supportBlockName = blockName;
-            }
+        for (const offset of getGardenBlockFootprintOffsets(
+            blockData,
+            blockRotationById?.get(blockId) ?? 0,
+        )) {
+            visit(
+                cellKey(stack.positionX + offset.x, stack.positionY + offset.y),
+                cell,
+            );
         }
     }
+}
 
+function createOccupiedCells(
+    stacks: GardenStack[],
+    geometry: BlockGeometry,
+    ignoredBlockId: string,
+) {
+    const occupiedCells = new Map<string, OccupiedCell[]>();
+    for (const stack of stacks) {
+        visitOccupiedCells(stack, geometry, ignoredBlockId, (key, cell) => {
+            const existing = occupiedCells.get(key);
+            if (existing) existing.push(cell);
+            else occupiedCells.set(key, [cell]);
+        });
+    }
     return occupiedCells;
 }
 
@@ -223,20 +214,62 @@ export function validateSpanningBlockMove(params: {
     }
 
     const destinationPosition = parsePath(toPath);
-    const movingBlockIds = new Set([movedBlockId]);
-    const occupiedCells = createOccupiedCells({
-        blockDataByName,
-        blockNameById,
-        blockRotationById,
-        movingBlockIds,
+    const occupiedCells = createOccupiedCells(
         stacks,
-    });
+        { blockDataByName, blockNameById, blockRotationById },
+        movedBlockId,
+    );
 
+    return validateFootprintSupports({
+        blockDataByName,
+        movedBlockName,
+        movedBlockData,
+        footprintOffsets,
+        destinationPosition,
+        getSupport: (x, y) => {
+            const top = getTopOccupiedCell(occupiedCells, x, y);
+            if (top) return { top, height: top.topHeight };
+            const stack = findStackByPosition(stacks, x, y);
+            const blocks =
+                stack?.blocks.filter((id) => id !== movedBlockId) ?? [];
+            return {
+                top: null,
+                height: getGardenStackHeightByBlockIds(
+                    blocks,
+                    blockNameById,
+                    blockDataByName,
+                ),
+            };
+        },
+    });
+}
+
+function validateFootprintSupports({
+    movedBlockName,
+    movedBlockData,
+    footprintOffsets,
+    destinationPosition,
+    blockDataByName,
+    getSupport,
+}: {
+    movedBlockName: string;
+    movedBlockData: BlockDataLike | undefined;
+    footprintOffsets: ReturnType<typeof getGardenBlockFootprintOffsets>;
+    destinationPosition: StackPosition;
+    blockDataByName: Map<string, BlockDataLike>;
+    getSupport: (
+        x: number,
+        y: number,
+    ) => { top: OccupiedCell | null; height: number };
+}): ValidationResult {
     let firstFootprintHeight: number | null = null;
     for (const offset of footprintOffsets) {
         const x = destinationPosition.x + offset.x;
         const y = destinationPosition.y + offset.y;
-        const topOccupiedCell = getTopOccupiedCell(occupiedCells, x, y);
+        const { top: topOccupiedCell, height: footprintHeight } = getSupport(
+            x,
+            y,
+        );
         if (
             requiresWaterOrSwampSupport(movedBlockName) &&
             (!topOccupiedCell ||
@@ -262,19 +295,6 @@ export function validateSpanningBlockMove(params: {
             };
         }
 
-        const destinationStack = findStackByPosition(stacks, x, y);
-        const supportBlocks =
-            destinationStack?.blocks.filter(
-                (candidateId) => !movingBlockIds.has(candidateId),
-            ) ?? [];
-        const footprintHeight =
-            topOccupiedCell?.topHeight ??
-            getGardenStackHeightByBlockIds(
-                supportBlocks,
-                blockNameById,
-                blockDataByName,
-            );
-
         if (firstFootprintHeight === null) {
             firstFootprintHeight = footprintHeight;
         } else if (Math.abs(firstFootprintHeight - footprintHeight) > 0.0001) {
@@ -286,4 +306,117 @@ export function validateSpanningBlockMove(params: {
     }
 
     return { valid: true };
+}
+
+type IndexedSupport = OccupiedCell & { order: number };
+
+/**
+ * Index by supporting stack so a move can replace the source contribution
+ * without changing the order used to break equal-height ties.
+ */
+export function createSequentialSpanningBlockIndex(
+    stacks: Iterable<GardenStack>,
+    geometry: BlockGeometry,
+) {
+    for (const block of geometry.blockDataByName.values()) {
+        const height = block.attributes?.height;
+        if (
+            height !== undefined &&
+            height !== null &&
+            !Number.isFinite(height)
+        ) {
+            return null;
+        }
+    }
+
+    const orderByStack = new Map<GardenStack, number>();
+    const cellsByStack = new Map<GardenStack, Set<string>>();
+    const supports = new Map<string, Map<GardenStack, IndexedSupport>>();
+    const placed = new Set<string>();
+
+    function update(stack: GardenStack) {
+        for (const key of cellsByStack.get(stack) ?? []) {
+            const contributors = supports.get(key);
+            contributors?.delete(stack);
+            if (contributors?.size === 0) supports.delete(key);
+        }
+        let order = orderByStack.get(stack);
+        if (order === undefined) {
+            order = orderByStack.size;
+            orderByStack.set(stack, order);
+        }
+        const stackOrder = order;
+        const keys = new Set<string>();
+        visitOccupiedCells(stack, geometry, undefined, (key, cell) => {
+            keys.add(key);
+            let contributors = supports.get(key);
+            if (!contributors) {
+                contributors = new Map();
+                supports.set(key, contributors);
+            }
+            const previous = contributors.get(stack);
+            if (!previous || cell.topHeight >= previous.topHeight) {
+                contributors.set(stack, { ...cell, order: stackOrder });
+            }
+        });
+        cellsByStack.set(stack, keys);
+    }
+
+    for (const stack of stacks) {
+        for (const blockId of stack.blocks) {
+            if (placed.has(blockId)) return null;
+            placed.add(blockId);
+        }
+        update(stack);
+    }
+
+    function validate(
+        movedBlockId: string,
+        source: GardenStack,
+        destination: StackPosition,
+    ): ValidationResult {
+        const movedBlockName = geometry.blockNameById.get(movedBlockId);
+        if (!movedBlockName) return { valid: true };
+        const movedBlockData = geometry.blockDataByName.get(movedBlockName);
+        const footprintOffsets = getGardenBlockFootprintOffsets(
+            movedBlockData,
+            geometry.blockRotationById?.get(movedBlockId) ?? 0,
+        );
+        if (footprintOffsets.length <= 1) return { valid: true };
+        const sourceOrder = orderByStack.get(source) ?? 0;
+        const replacements = new Map<string, IndexedSupport>();
+        visitOccupiedCells(source, geometry, movedBlockId, (key, cell) => {
+            const previous = replacements.get(key);
+            if (!previous || cell.topHeight >= previous.topHeight) {
+                replacements.set(key, { ...cell, order: sourceOrder });
+            }
+        });
+
+        return validateFootprintSupports({
+            blockDataByName: geometry.blockDataByName,
+            movedBlockName,
+            movedBlockData,
+            footprintOffsets,
+            destinationPosition: destination,
+            getSupport: (x, y) => {
+                const key = cellKey(x, y);
+                let top = replacements.get(key) ?? null;
+                for (const [stack, candidate] of supports.get(key) ?? []) {
+                    if (
+                        stack !== source &&
+                        (!top ||
+                            candidate.topHeight > top.topHeight ||
+                            (candidate.topHeight === top.topHeight &&
+                                candidate.order > top.order))
+                    ) {
+                        top = candidate;
+                    }
+                }
+                // A recognized support block always occupies its own anchor.
+                return { top, height: top?.topHeight ?? 0 };
+            },
+        });
+    }
+
+    return { update, validate };
 }

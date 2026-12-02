@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
         browserToTerminal: true,
     },
     experimental: {
+        goRoutes: true,
         typedEnv: true,
         useTypeScriptCli: true,
     },

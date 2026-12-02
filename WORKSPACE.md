@@ -21,6 +21,7 @@ Use this guide for repo layout, setup, commands, package boundaries, and local d
 ## Tooling
 
 - Runtime: Node.js `26.x`.
+- Go 1.26 or newer for API and Delivery development and Turbopack builds. Their compiled Go routes run without a Go compiler.
 - Package manager: pnpm, pinned by the root `packageManager` field.
 - Task runner: Turborepo.
 - Formatting and linting: Biome per app/package.
