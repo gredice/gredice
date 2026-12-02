@@ -11,6 +11,7 @@ import {
 } from '../scene/SceneTime';
 import { animated } from '../scene/sceneSpring';
 import { SnowOverlay } from '../snow/SnowOverlay';
+import { RoamingLocalSnowCoverBoundary } from '../snow/useLocalSnowCover';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useGameState } from '../useGameState';
 import { useStackHeight } from '../utils/getStackHeight';
@@ -441,12 +442,16 @@ export function BeachBall({
                                 position={[0, -beachBallVisualCenterY, 0]}
                                 scale={beachBallScale}
                             >
-                                {beachBallNodeNames.map((nodeName) => (
-                                    <BeachBallPart
-                                        key={nodeName}
-                                        node={nodes[nodeName]}
-                                    />
-                                ))}
+                                {/* The ball rolls off its tile, so its
+                                    snow follows where it is now. */}
+                                <RoamingLocalSnowCoverBoundary>
+                                    {beachBallNodeNames.map((nodeName) => (
+                                        <BeachBallPart
+                                            key={nodeName}
+                                            node={nodes[nodeName]}
+                                        />
+                                    ))}
+                                </RoamingLocalSnowCoverBoundary>
                             </group>
                         </animated.group>
                     </group>

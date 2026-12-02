@@ -199,6 +199,21 @@ export function LocalSnowCoverBoundary({
     );
 }
 
+/**
+ * For what moves away from where it was placed (a kicked ball): its snow is
+ * mounted while the garden has any local cover, and its shader places the
+ * cover by where the thing is now.
+ */
+export function RoamingLocalSnowCoverBoundary({ children }: PropsWithChildren) {
+    const reached = useLocalSnowCoverPresent();
+    const value = useMemo(() => ({ capped: false, reached }), [reached]);
+    return (
+        <LocalSnowCoverReachedContext.Provider value={value}>
+            {children}
+        </LocalSnowCoverReachedContext.Provider>
+    );
+}
+
 /** Whether local snow cover reaches the entity this is rendered in. */
 export function useLocalSnowCoverReached() {
     return useContext(LocalSnowCoverReachedContext).reached;
