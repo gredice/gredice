@@ -81,8 +81,8 @@ export type WeatherSurfaceMaterialOptions = {
          * False while the weather's snow is still sparse
          * (`canIntegrateSnowSurface`) and this material draws snow for the
          * local cover: it then shows the weather's snow as the dusting the
-         * legacy overlay would, flat, under the local cover. The weather's
-         * full snow by default. A plain value, not a uniform of its own, so
+         * legacy overlay would, with that overlay's depth, under the local
+         * cover. The weather's full snow by default. A plain value, not a uniform of its own, so
          * equal materials still share.
          */
         weather?: boolean;
@@ -153,6 +153,7 @@ uniform float uGrediceSnowAmount;
 uniform float uGrediceSnowLift;
 uniform float uGrediceSnowLocalMultiplier;
 uniform float uGrediceSnowWeather;
+uniform vec2 uGrediceSnowSettle;
 uniform float uGrediceSnowMaxThickness;
 uniform float uGrediceSnowNoiseAmplitude;
 uniform float uGrediceSnowNoiseScale;
@@ -239,9 +240,25 @@ float grediceSnowThickness = 0.0;
 
 // The snow that lies here: the weather's, or the local cover (the magic snow
 // block) where that is more, so a local patch stays thicker than a lightly
-// snowed garden and the two blend into one surface. While the weather's snow
-// is still sparse it stays on the legacy overlay and counts for nothing here.
+// snowed garden and the two blend into one surface.
 float grediceSnowWeatherAmount = uGrediceSnowAmount * uGrediceSnowWeather;
+// Sparse weather snow this material draws as a dusting keeps the depth the
+// legacy overlay gives it: flat on a slow-settling surface while it is
+// see-through, its normal depth by the end of the settle range. The ground
+// then does not step when the weather's snow becomes this material's own.
+float grediceSnowSparseAmount =
+    uGrediceSnowAmount * (1.0 - uGrediceSnowWeather);
+if (uGrediceSnowSettle.y > 0.00001) {
+    grediceSnowSparseAmount *= smoothstep(
+        mix(
+            uGrediceSnowSettle.x,
+            uGrediceSnowSettle.y,
+            ${snowCoverRules.settleThicknessFrom.toFixed(3)}
+        ),
+        uGrediceSnowSettle.y,
+        grediceSnowSparseAmount
+    );
+}
 float grediceSnowLocalCover = grediceLocalSnowCover(
     (grediceWeatherObjectMatrix * vec4(transformed, 1.0)).xz
 );
@@ -253,7 +270,7 @@ float grediceSnowLocalAmount = clamp(
 // Depth follows the same amount as the colour, as weather snow's does: a
 // layer with no depth would leave the tile bevels showing through it.
 float grediceSnowAmount = max(
-    grediceSnowWeatherAmount,
+    max(grediceSnowWeatherAmount, grediceSnowSparseAmount),
     grediceSnowLocalAmount
 );
 

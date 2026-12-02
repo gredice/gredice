@@ -741,12 +741,23 @@ test('integrated snow takes the larger of the weather snow and the local cover',
     const shader = shaderFixture();
     Reflect.apply(material.onBeforeCompile, material, [shader, undefined]);
 
-    // The weather's snow counts only while this material draws it; sparse
-    // weather snow stays on the overlay.
+    // The weather's snow counts in full only while this material draws it.
     assert.match(
         shader.vertexShader,
         /float grediceSnowWeatherAmount = uGrediceSnowAmount \* uGrediceSnowWeather;/,
     );
+    // Sparse weather snow drawn here as a dusting has the legacy overlay's
+    // depth: none while a slow-settling surface is see-through, all of it
+    // by the end of the settle range.
+    assert.match(
+        shader.vertexShader,
+        /float grediceSnowSparseAmount =\s*uGrediceSnowAmount \* \(1\.0 - uGrediceSnowWeather\);/,
+    );
+    assert.match(
+        shader.vertexShader,
+        /if \(uGrediceSnowSettle\.y > 0\.00001\) \{\s*grediceSnowSparseAmount \*= smoothstep\(\s*mix\(\s*uGrediceSnowSettle\.x,\s*uGrediceSnowSettle\.y,\s*0\.800\s*\),\s*uGrediceSnowSettle\.y,\s*grediceSnowSparseAmount\s*\);/,
+    );
+    assert.match(shader.vertexShader, /uniform vec2 uGrediceSnowSettle;/);
     // The magic snow block's cover, from the vertex's place in the world,
     // times the surface's coverage multiplier, like the weather amount.
     assert.match(
@@ -760,7 +771,7 @@ test('integrated snow takes the larger of the weather snow and the local cover',
     // Depth and colour follow the same amount, as weather snow does.
     assert.match(
         shader.vertexShader,
-        /float grediceSnowAmount = max\(\s*grediceSnowWeatherAmount,\s*grediceSnowLocalAmount\s*\);/,
+        /float grediceSnowAmount = max\(\s*max\(grediceSnowWeatherAmount, grediceSnowSparseAmount\),\s*grediceSnowLocalAmount\s*\);/,
     );
     assert.match(
         shader.vertexShader,

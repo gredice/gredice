@@ -12,7 +12,8 @@ import type { IUniform } from 'three';
  * see-through dusting over the ground per pixel: that is the soft fade past
  * the patch. Everything else draws it with its snow overlay
  * (`snow/snowShader.ts`), which shows snow only where it stands proud of the
- * surface, so props wear a cap near the patch and nothing in the fade.
+ * surface, so props wear a cap near the patch and a thinning dusting on
+ * their tops through the fade.
  */
 export const localSnowCoverStyle = {
     /**
@@ -134,17 +135,17 @@ export function localSnowCoverReaches(
 }
 
 /**
- * Whether something standing at a point can wear a cap of local snow: it is
- * in an area or within the tiles over which the snow thins (plus half a tile
- * for its own size). Past that the cover is a dusting on the ground alone.
- * A plant that wears a cap holds still, as under weather snow.
+ * Whether something standing at a point can wear local snow: it is in an
+ * area or within the tiles over which the cover fades out (plus half a tile
+ * for its own size). Its snow does not move with it, so a plant that wears
+ * any holds still, as under weather snow.
  */
 export function localSnowCoverCaps(
     rects: readonly LocalSnowCoverRect[],
     x: number,
     z: number,
 ) {
-    const reach = localSnowCoverStyle.thinTiles + 0.5;
+    const reach = localSnowCoverStyle.fadeTiles + 0.5;
     return rects.some((rect) => localSnowCoverDistance(rect, x, z) < reach);
 }
 

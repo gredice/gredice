@@ -84,3 +84,26 @@ for (const tier of ['high', 'low'] as const) {
         expect(bare.beyond).toBeLessThan(0.15);
     });
 }
+
+test('light weather snow stays off the ground of a magic garden below the low tier threshold', async ({
+    mount,
+}) => {
+    const fixture = await mount(
+        <MagicSnowCoverFixture tier="low" snow={0.7} />,
+    );
+    const cover = async (): Promise<Partial<Cover>> =>
+        JSON.parse((await fixture.getAttribute('data-cover')) ?? '{}');
+    // Deep weather snow lies on the far ground too.
+    await expect
+        .poll(async () => (await cover()).beyond, { timeout: 90_000 })
+        .toBeGreaterThan(0.6);
+
+    // 6 cm of lying snow is under what the low tier draws on grass: the
+    // far ground is bare again, as in a garden without the block, while
+    // the patch keeps its own cover.
+    await fixture.update(<MagicSnowCoverFixture tier="low" snow={0.2} />);
+    await expect
+        .poll(async () => (await cover()).beyond, { timeout: 90_000 })
+        .toBeLessThan(0.15);
+    expect((await cover()).near).toBeGreaterThan(0.6);
+});

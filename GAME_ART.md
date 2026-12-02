@@ -817,15 +817,16 @@ first target's fat teardrops.
   blanket. The ground (blocks, rim lips, verges) draws it in its own
   material, per pixel, which is what makes the fade soft; in such a garden
   it also draws light weather snow as a dusting itself, so the two never
-  hide each other. Props, trees and bushes wear a cap within about a tile
-  of the patch and none in the fade. A new patch grows its cover in about a
+  hide each other, and only once the quality tier draws snow on that
+  ground. Props, trees and bushes wear a cap within about a tile of the
+  patch and a thinning dusting on their tops through the fade. A new patch grows its cover in about a
   second, a removed one melts away, and a patch that grows or moves a few
   tiles glides to its new place (`LocalSnowCoverField`); switching to
   another garden shows that garden's cover at once. Up to 8 patches take
   cover at once (further ones snow without it; the profile metadata counts
   them). Contact shadows, the animals' too, rise over it. A plant that
-  wears a cap holds still, as under weather snow; trees, bushes, pines and
-  tulips breathe as a batch, so one capped plant holds its batch still. It
+  wears any of it holds still, as under weather snow; trees, bushes, pines
+  and tulips breathe as a batch, so one such plant holds its batch still. It
   hides with the weather visuals. Sparkles, puddles, leaves and waterfalls
   do not react to it.
 - **Local snowfall**: over the same patch the magic snow block draws the

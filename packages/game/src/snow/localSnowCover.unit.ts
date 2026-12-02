@@ -100,12 +100,15 @@ describe('local snow cover', () => {
         assert.equal(localSnowCoverReaches([], 0, 0), false);
     });
 
-    it('caps what stands in the area or where its snow still has depth', () => {
+    it('caps what stands in the area or anywhere in its fade', () => {
         const rects = [area('magic', 0, 0)];
         assert.equal(localSnowCoverCaps(rects, 0, 0), true);
         assert.equal(localSnowCoverCaps(rects, 1, 0), true);
-        // Two tiles out the cover is a dusting on the ground alone.
-        assert.equal(localSnowCoverCaps(rects, 2, 0), false);
+        // In the fade a prop still wears a dusting on its top.
+        assert.equal(localSnowCoverCaps(rects, 2, 0), true);
+        assert.equal(localSnowCoverCaps(rects, 3, 0), true);
+        // Past the fade, and half a tile for the plant's own size.
+        assert.equal(localSnowCoverCaps(rects, 4, 0), false);
         assert.equal(localSnowCoverCaps([], 0, 0), false);
     });
 
