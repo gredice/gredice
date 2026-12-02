@@ -638,7 +638,8 @@ Known limitations:
 - `docs/game-fauna-world.md`: the frozen pose oracle replays manual pose
   functions, and this branch changes three of them on purpose (the
   butterfly's wing axis, the cow and rabbit breathing). The reference
-  replay was not run.
+  replay was not run. #5922 changes a fourth, the slug's `updateRig`
+  (decision 4).
 - Everything is exported with Blender 5.2.2 (see below), the hedgehog
   with 5.3.0; the kit uses no geometry nodes or modifiers, so mesh names
   match 5.1.

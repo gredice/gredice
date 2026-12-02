@@ -3,8 +3,9 @@
 Each animal has a design module, `assets/scripts/party_animals/<name>.py`,
 that rebuilds every mesh node of `assets/game-assets/<Name>.blend` from the
 shared kit (`party_animals/kit.py`) and sets its colours. Node names,
-transforms, parents, animations and material names never change. The rules
-are in GAME_ART.md, "Animals".
+transforms, parents, animations and material names never change, except
+that a module may move a pivot to its joint (GAME_ART.md, "Rig contract";
+the slug's `place_pivots`). The rules are in GAME_ART.md, "Animals".
 
 Run from the repository root, then export the asset as usual:
 
