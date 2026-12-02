@@ -3,32 +3,8 @@ import {
     weatherSnowLightTint,
     weatherSnowSunlitGain,
 } from '../scene/weatherSurfaceMaterial';
-
-/**
- * Snow that is starting to settle or melting (GAME_ART.md "Weather >
- * Snow"): below `opaqueFrom` snow amount the overlay is a translucent,
- * even dusting whose opacity ramps smoothly with the amount on each face
- * (`ramp`, on the amount times the face's slope cover), worked out per
- * fragment without the per-vertex noise, so it never shows the mesh's
- * triangles. From `opaqueFrom` it is opaque again (the full-cover look,
- * cut by the noise), so fully covered props stay in the static cache.
- */
-export const snowCoverRules = {
-    ramp: [0.02, 0.12],
-    opaqueFrom: 0.3,
-    /**
-     * Share of a slow-settling surface's settle range (`settleCm`) after
-     * which its dusting grows its thickness, reaching the normal thickness
-     * at the end of the range. Before it the see-through dusting lies flat,
-     * so its edge skirts draw no light lines along tile joints (grass: below
-     * about 2.9 cm). From it the snow thickens with the cover, so grass has
-     * its normal thickness from 3.5 cm: tufts and lips bury gradually,
-     * verges show no green line, and the integrated ground snow (from
-     * 5.4 cm) and the opaque cover (from 6 cm) take over without a height
-     * step.
-     */
-    settleThicknessFrom: 0.8,
-} as const;
+import { localSnowCoverShaderPars } from './localSnowCover';
+import { snowCoverRules } from './snowCoverRules';
 
 /**
  * Centimetres of lying snow that make full snow coverage (1): the scene
@@ -98,6 +74,11 @@ attribute float aSnowLayer;
 #endif
 
 uniform float uSnowAmount;
+// 1 while weather snow lies on this surface; 0 when only local cover
+// (the magic snow block) mounted it, so no weather dusting shows on it.
+uniform float uSnowWeather;
+// This surface's coverage multiplier, for the local cover.
+uniform float uSnowLocalMultiplier;
 uniform float uMaxThickness;
 uniform float uSlopeExponent;
 uniform float uNoiseScale;
@@ -108,13 +89,14 @@ uniform vec3 uBoundsMax;
 uniform vec3 uSlopeRange;
 // The settle range (see the fragment); y > 0 marks a slow-settling surface.
 uniform vec2 uSnowSettle;
-
-varying float vCoverage;
+${localSnowCoverShaderPars}
 varying float vNoise;
 varying vec3 vNormal;
 varying float vThickness;
 varying float vSideDepth;
 varying float vSideFactor;
+varying float vSnowShape;
+varying vec2 vSnowWorldXZ;
 
 float hash(vec3 p) {
     return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
@@ -157,6 +139,17 @@ void main() {
     vec3 worldUp = vec3(0.0, 1.0, 0.0);
     vec3 up = normalize(transpose(modelRot) * worldUp);
     vec3 worldNormal = normalize(modelRot * normalDir);
+    vec3 worldPos = (snowObjectMatrix * vec4(position, 1.0)).xyz;
+    // The snow that lies here: the weather's, or the local cover (the magic
+    // snow block) where that is more, so the two blend into one surface.
+    float snowAmount = max(
+        uSnowAmount * uSnowWeather,
+        clamp(
+            grediceLocalSnowCover(worldPos.xz) * uSnowLocalMultiplier,
+            0.0,
+            1.0
+        )
+    );
 
     float slopeAlignment = clamp(dot(worldNormal, worldUp), 0.0, 1.0);
     float slopeCoverage = pow(slopeAlignment, uSlopeExponent);
@@ -178,7 +171,6 @@ void main() {
         vec3 boundsCenter = 0.5 * (uBoundsMax + uBoundsMin);
         vec3 boundsHalfSize = 0.5 * (uBoundsMax - uBoundsMin);
         vec3 worldCenter = (snowObjectMatrix * vec4(boundsCenter, 1.0)).xyz;
-        vec3 worldPos = (snowObjectMatrix * vec4(position, 1.0)).xyz;
         float worldCenterHeight = dot(worldUp, worldCenter);
         vec3 axisX = modelRot[0];
         vec3 axisY = modelRot[1];
@@ -196,7 +188,9 @@ void main() {
         (1.0 - smoothstep(0.4, 0.85, slopeAlignment)) * (1.0 - uSlopeRange.z);
     float distanceForSide = mix(distanceFromTop, 0.0, sideFactor);
     float sideBand = clamp(1.0 - distanceForSide / safeThickness, 0.0, 1.0);
-    float coverage = clamp(uSnowAmount * mix(slopeCoverage, sideBand, sideFactor), 0.0, 1.0);
+    // How much of the snow that lies here this vertex takes, by its slope.
+    float snowShape = mix(slopeCoverage, sideBand, sideFactor);
+    float coverage = clamp(snowAmount * snowShape, 0.0, 1.0);
 
     float thickness = coverage * baseThickness;
     float sideDisplacement = clamp(thickness - distanceForSide, 0.0, thickness);
@@ -215,14 +209,15 @@ void main() {
                 ${snowCoverRules.settleThicknessFrom.toFixed(3)}
             ),
             uSnowSettle.y,
-            uSnowAmount
+            snowAmount
         );
     }
     vec3 displacementDir = normalize(mix(normalDir, up, sideFactor));
 
     transformed += displacementDir * displacementAmount;
 
-    vCoverage = coverage;
+    vSnowShape = snowShape;
+    vSnowWorldXZ = worldPos.xz;
     vNoise = n;
     vec3 transformedNormal = normalDir;
     #ifdef USE_INSTANCING
@@ -254,20 +249,34 @@ uniform float uNoiseInfluence;
 // 1 while the overlay blends a partial dusting, 0 once it is opaque.
 uniform float uSnowBlend;
 uniform float uSnowAmount;
+uniform float uSnowWeather;
+uniform float uSnowLocalMultiplier;
 // x, y: the snow amount over which a slow-settling surface (grass) grows
 // its dusting from none to the full partial cover; (-1, 0) settles at once.
 uniform vec2 uSnowSettle;
-
-varying float vCoverage;
+${localSnowCoverShaderPars}
 varying float vNoise;
 varying vec3 vNormal;
 varying float vThickness;
 varying float vSideDepth;
 varying float vSideFactor;
+varying float vSnowShape;
+varying vec2 vSnowWorldXZ;
 
 void main() {
-    float coverage = clamp(vCoverage + vNoise * uNoiseInfluence, 0.0, 1.0);
-    float cover = clamp(vCoverage, 0.0, 1.0);
+    // The snow that lies here, as in the vertex shader, worked out per
+    // pixel: the local cover (the magic snow block) fades out in a smooth
+    // round edge, never along the mesh's triangles.
+    float snowAmount = max(
+        uSnowAmount * uSnowWeather,
+        clamp(
+            grediceLocalSnowCover(vSnowWorldXZ) * uSnowLocalMultiplier,
+            0.0,
+            1.0
+        )
+    );
+    float cover = clamp(snowAmount * vSnowShape, 0.0, 1.0);
+    float coverage = clamp(cover + vNoise * uNoiseInfluence, 0.0, 1.0);
 
     if (vSideFactor > 0.001 && vThickness > 0.0001) {
         float normalizedSide = clamp((vThickness - vSideDepth) / vThickness, 0.0, 1.0);
@@ -286,13 +295,27 @@ void main() {
     // the full cover only by the end of its settle range; one factor for
     // the whole surface, so tile joints never show.
     alpha *= clamp(
-        (uSnowAmount - uSnowSettle.x) /
+        (snowAmount - uSnowSettle.x) /
             max(uSnowSettle.y - uSnowSettle.x, 0.0001),
         0.0,
         1.0
     );
 
-    if (uSnowBlend > 0.5 ? alpha < 0.004 : strength < 0.01) {
+    // While the overlay blends, a place the local cover has filled (the
+    // magic snow block) already shows the full, opaque look, so its patch
+    // reads like lying snow and only the fringe around it is a dusting. The
+    // two looks cross over a short range of the amount past opaqueFrom, so
+    // no line runs through a face where the cover thins. Weather snow never
+    // reaches that range while it blends.
+    float solid = uSnowBlend > 0.5
+        ? smoothstep(
+            ${snowCoverRules.opaqueFrom.toFixed(3)},
+            ${(snowCoverRules.opaqueFrom * 1.4).toFixed(3)},
+            snowAmount
+        )
+        : 1.0;
+    float snowAlpha = mix(alpha, step(0.01, strength), solid);
+    if (snowAlpha < 0.004) {
         discard;
     }
 
@@ -336,7 +359,7 @@ void main() {
                 (RECIPROCAL_PI / ${weatherSnowSunlitGain.toFixed(2)}),
             baseSnow * ${weatherSnowLightFloor.toFixed(2)}
         ),
-        uSnowBlend > 0.5 ? alpha : 1.0
+        uSnowBlend > 0.5 ? snowAlpha : 1.0
     );
 
     #include <tonemapping_fragment>
@@ -344,3 +367,5 @@ void main() {
     #include <fog_fragment>
 }
 `;
+
+export { snowCoverRules };

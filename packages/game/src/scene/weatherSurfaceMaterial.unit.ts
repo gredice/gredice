@@ -5,9 +5,16 @@ import {
     MeshBasicMaterial,
     MeshStandardMaterial,
     ShaderMaterial,
+    Vector2,
 } from 'three';
 import { applyGroundPatchMaterial } from '../entities/helpers/groundPatchMaterial';
 import { getRainWetSheenColorUniform, rainWetLook } from '../rain/rainWetSheen';
+import {
+    createLocalSnowCoverUniforms,
+    inertLocalSnowCoverUniforms,
+    localSnowCoverStyle,
+} from '../snow/localSnowCover';
+import { snowCoverRules } from '../snow/snowCoverRules';
 import {
     getCloudShadowAttenuationMaterialUniforms,
     retainCloudShadowAttenuationMaterial,
@@ -143,7 +150,9 @@ float grediceGroundPatchApplied = 1.0;`,
     );
     assert.match(
         shader.vertexShader,
-        /uGrediceSnowAmount > 0\.001[\s\S]*grediceWeatherNoise/,
+        // Pin moved: the snow work used to run on the weather amount
+        // alone; it now also runs where only local cover lies.
+        /grediceSnowAmount > 0\.001[\s\S]*grediceWeatherNoise/,
     );
     assert.match(
         shader.vertexShader,
@@ -713,4 +722,164 @@ test('frost shares the rain surface program and preserves source materials and g
     );
     material.dispose();
     source.dispose();
+});
+
+test('integrated snow takes the larger of the weather snow and the local cover', () => {
+    const localCoverUniforms = createLocalSnowCoverUniforms();
+    const material = createIntegratedWeatherSurfaceMaterial(
+        new MeshStandardMaterial(),
+        {
+            ...options,
+            snow: {
+                ...options.snow,
+                localCover: { multiplier: 1.5, uniforms: localCoverUniforms },
+                settleRange: [0.025, 0.175],
+                weather: false,
+            },
+        },
+    );
+    const shader = shaderFixture();
+    Reflect.apply(material.onBeforeCompile, material, [shader, undefined]);
+
+    // The weather's snow counts in full only while this material draws it.
+    assert.match(
+        shader.vertexShader,
+        /float grediceSnowWeatherAmount = uGrediceSnowAmount \* uGrediceSnowWeather;/,
+    );
+    // Sparse weather snow drawn here as a dusting has the legacy overlay's
+    // depth: none while a slow-settling surface is see-through, all of it
+    // by the end of the settle range.
+    assert.match(
+        shader.vertexShader,
+        /float grediceSnowSparseAmount =\s*uGrediceSnowAmount \* \(1\.0 - uGrediceSnowWeather\);/,
+    );
+    assert.match(
+        shader.vertexShader,
+        /if \(uGrediceSnowSettle\.y > 0\.00001\) \{\s*grediceSnowSparseAmount \*= smoothstep\(\s*mix\(\s*uGrediceSnowSettle\.x,\s*uGrediceSnowSettle\.y,\s*0\.800\s*\),\s*uGrediceSnowSettle\.y,\s*grediceSnowSparseAmount\s*\);/,
+    );
+    assert.match(shader.vertexShader, /uniform vec2 uGrediceSnowSettle;/);
+    // The magic snow block's cover, from the vertex's place in the world,
+    // times the surface's coverage multiplier, like the weather amount.
+    assert.match(
+        shader.vertexShader,
+        /float grediceSnowLocalCover = grediceLocalSnowCover\(\s*\(grediceWeatherObjectMatrix \* vec4\(transformed, 1\.0\)\)\.xz\s*\);/,
+    );
+    assert.match(
+        shader.vertexShader,
+        /float grediceSnowLocalAmount = clamp\(\s*grediceSnowLocalCover \* uGrediceSnowLocalMultiplier,\s*0\.0,\s*1\.0\s*\);/,
+    );
+    // Depth and colour follow the same amount, as weather snow does.
+    assert.match(
+        shader.vertexShader,
+        /float grediceSnowAmount = max\(\s*max\(grediceSnowWeatherAmount, grediceSnowSparseAmount\),\s*grediceSnowLocalAmount\s*\);/,
+    );
+    assert.match(
+        shader.vertexShader,
+        /grediceSnowCoverage = clamp\(\s*grediceSnowAmount \* grediceSnowShape,/,
+    );
+
+    // What shows is worked out per pixel, so the cover's edge is round.
+    assert.match(
+        shader.fragmentShader,
+        /grediceLocalSnowCover\(vGrediceWeatherWorldPosition\.xz\) \*\s*uGrediceSnowLocalMultiplier/,
+    );
+    // A little local cover is a dusting: an even share of snow on faces
+    // that look up, mixed over the lit ground. Weather snow never is.
+    assert.match(
+        shader.fragmentShader,
+        new RegExp(
+            `bool grediceWeatherSnowDusting =\\s*grediceWeatherSnowLocalAmount < ${localSnowCoverStyle.thinBelow.toFixed(3)} &&\\s*\\(\\s*grediceWeatherSnowLocalAmount > grediceWeatherSnowWeatherAmount \\|\\|\\s*uGrediceSnowWeather < 0\\.5\\s*\\);`,
+        ),
+    );
+    // While the weather's snow is sparse, the ground draws that dusting
+    // too (the overlay's ramp and settling), so nothing hides it round the
+    // patch; once the weather's snow is drawn here, none of it remains.
+    assert.match(
+        shader.fragmentShader,
+        /float grediceWeatherSnowSparse =\s*uGrediceSnowAmount \* \(1\.0 - uGrediceSnowWeather\);/,
+    );
+    assert.match(
+        shader.fragmentShader,
+        /\(grediceWeatherSnowSparse - uGrediceSnowSettle\.x\) \/\s*max\(uGrediceSnowSettle\.y - uGrediceSnowSettle\.x, 0\.0001\)/,
+    );
+    assert.match(
+        shader.fragmentShader,
+        new RegExp(
+            `smoothstep\\(\\s*${snowCoverRules.ramp[0].toFixed(3)},\\s*${snowCoverRules.ramp[1].toFixed(3)},\\s*grediceWeatherSnowLocalAmount \\* grediceWeatherSnowUp\\s*\\)`,
+        ),
+    );
+    // A face deep snow would cover takes the dusting of its top, so the
+    // two rules meet without a step and no line runs along a tile joint.
+    assert.match(
+        shader.fragmentShader,
+        /step\(0\.5, vGrediceSnowSurface\)\s*\),\s*clamp\(vGrediceSnowShape, 0\.0, 1\.0\)\s*\);/,
+    );
+    // Past the fade no snow lies, and the noise of a neighbouring vertex
+    // paints none.
+    assert.match(
+        shader.fragmentShader,
+        /grediceWeatherSnowAmount > 0\.001 &&\s*\(\s*grediceWeatherEarlySnowStrength >= 0\.01 \|\|\s*vGrediceSnowSurface > 0\.5\s*\)/,
+    );
+    assert.match(
+        shader.fragmentShader,
+        /grediceWeatherSnowDusting \|\| grediceWeatherSnowAmount <= 0\.001\s*\? 0\.0/,
+    );
+    assert.match(
+        shader.fragmentShader,
+        /#include <opaque_fragment>\s*gl_FragColor\.rgb = mix\(\s*gl_FragColor\.rgb,\s*grediceWeatherSnowLit,\s*grediceWeatherSnowShare\s*\);/,
+    );
+    // Still one opaque pass with early depth rejection.
+    assert.doesNotMatch(shader.fragmentShader, /discard/);
+
+    // The scene's uniforms are shared, never copied, so one update per
+    // frame reaches every ground material.
+    const uniforms: Record<string, unknown> = shader.uniforms;
+    assert.equal(
+        uniforms.uGrediceLocalSnowAreas,
+        localCoverUniforms.uGrediceLocalSnowAreas,
+    );
+    assert.equal(
+        uniforms.uGrediceLocalSnowAmounts,
+        localCoverUniforms.uGrediceLocalSnowAmounts,
+    );
+    assert.equal(
+        uniforms.uGrediceLocalSnowAreaCount,
+        localCoverUniforms.uGrediceLocalSnowAreaCount,
+    );
+    assert.deepEqual(uniforms.uGrediceSnowWeather, { value: 0 });
+    assert.deepEqual(uniforms.uGrediceSnowLocalMultiplier, { value: 1.5 });
+    assert.deepEqual(uniforms.uGrediceSnowSettle, {
+        value: new Vector2(0.025, 0.175),
+    });
+    // Local cover is a value, not a program variant.
+    assert.equal(
+        material.customProgramCacheKey(),
+        createIntegratedWeatherSurfaceMaterial(
+            new MeshStandardMaterial(),
+            options,
+        ).customProgramCacheKey(),
+    );
+});
+
+test('a weather surface outside a scene has no local cover', () => {
+    const material = createIntegratedWeatherSurfaceMaterial(
+        new MeshStandardMaterial(),
+        options,
+    );
+    const shader = shaderFixture();
+    Reflect.apply(material.onBeforeCompile, material, [shader, undefined]);
+    const uniforms: Record<string, unknown> = shader.uniforms;
+    assert.equal(
+        uniforms.uGrediceLocalSnowAreaCount,
+        inertLocalSnowCoverUniforms.uGrediceLocalSnowAreaCount,
+    );
+    // And it always draws the weather's snow.
+    assert.deepEqual(uniforms.uGrediceSnowWeather, { value: 1 });
+    assert.deepEqual(uniforms.uGrediceSnowSettle, {
+        value: new Vector2(-1, 0),
+    });
+    assert.equal(
+        inertLocalSnowCoverUniforms.uGrediceLocalSnowAreaCount.value,
+        0,
+    );
 });

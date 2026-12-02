@@ -509,6 +509,51 @@ describe('WeatherSurfaceUniformRegistry', () => {
     });
 });
 
+describe('local snow cover in the registry', () => {
+    it('holds frames while a local cover grows or melts, and none after', () => {
+        const registry = new WeatherSurfaceUniformRegistry();
+        const owner = {};
+        let changes = 0;
+        registry.subscribeActivity(() => {
+            changes += 1;
+        });
+        assert.equal(registry.getActivitySnapshot().snowSettling, false);
+
+        // No weather snow at all: the local cover alone asks for frames.
+        registry.setLocalSnowCoverAreas(owner, [
+            { key: 'magic', x: 0, z: 0, halfWidth: 0.5, halfDepth: 0.5 },
+        ]);
+        assert.equal(changes, 1);
+        assert.deepEqual(registry.getActivitySnapshot(), {
+            rainActive: false,
+            rainDrying: false,
+            rainSettling: false,
+            snowActive: false,
+            snowMelting: false,
+            snowSettling: true,
+        });
+
+        const { uniforms } = registry.localSnowCover;
+        for (let frame = 0; frame < 600; frame += 1) {
+            registry.advance({ rainAmount: 0, snowCoverage: 0 }, 1 / 30);
+            if (!registry.getActivitySnapshot().snowSettling) break;
+        }
+        assert.equal(registry.getActivitySnapshot().snowSettling, false);
+        assert.equal(changes, 2);
+        assert.equal(uniforms.uGrediceLocalSnowAreaCount.value, 1);
+        assert.equal(uniforms.uGrediceLocalSnowAmounts.value[0], 1);
+
+        registry.setLocalSnowCoverAreas(owner, []);
+        assert.equal(registry.getActivitySnapshot().snowSettling, true);
+        for (let frame = 0; frame < 600; frame += 1) {
+            registry.advance({ rainAmount: 0, snowCoverage: 0 }, 1 / 30);
+            if (!registry.getActivitySnapshot().snowSettling) break;
+        }
+        assert.equal(registry.getActivitySnapshot().snowSettling, false);
+        assert.equal(uniforms.uGrediceLocalSnowAreaCount.value, 0);
+    });
+});
+
 describe('rain intensity shared uniform', () => {
     it('tracks impacts immediately while puddles and wetness retain their own thresholds', () => {
         const registry = new WeatherSurfaceUniformRegistry();

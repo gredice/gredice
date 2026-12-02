@@ -658,6 +658,7 @@ export function GameScene({
                             ) : null}
                             {!hideHud ? <BlockOptionsScene /> : null}
                             <Environment
+                                displayedStacks={retainedScene.stacks}
                                 noBackground={noBackground}
                                 noWeather={weatherDisabled}
                                 noSound={noSound}
@@ -699,6 +700,7 @@ export function GameScene({
                                     )}
                                     <EntityInstances
                                         farmId={garden?.farmId}
+                                        gardenId={garden?.id}
                                         quality={qualityProfile}
                                         renderGroundDecorations={
                                             renderDetails && zoom !== 'far'

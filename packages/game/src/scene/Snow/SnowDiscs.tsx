@@ -17,7 +17,10 @@ import {
 import { createSnowFlakeSeeds, snowFieldStyle } from './snowParticles';
 import type { SnowFieldUniforms } from './useSnowField';
 
-/** One camera-facing quad per flake, seeds per instance. */
+/**
+ * One camera-facing quad per flake, seeds per instance. Fields that show at
+ * once take different keys, so they never mirror each other.
+ */
 export function useSnowFlakeGeometry(capacity: number, key: string) {
     const geometry = useMemo(() => {
         const plane = new PlaneGeometry(1, 1);
@@ -48,14 +51,20 @@ export function SnowDiscs({
     capacity,
     count,
     field,
+    name = 'Weather:SnowFlakes',
     roles,
+    seedKey = 'weather-snow-discs',
 }: {
     capacity: number;
     count: number;
     field: SnowFieldUniforms;
+    /** Scene name of the draw, before its count and capacity. */
+    name?: string;
     roles: Pick<ResolvedWeatherRoles, 'flakeCore' | 'flakeEdge'>;
+    /** Seeds the flakes; a local field passes its own key. */
+    seedKey?: string;
 }) {
-    const geometry = useSnowFlakeGeometry(capacity, 'weather-snow-discs');
+    const geometry = useSnowFlakeGeometry(capacity, seedKey);
     // biome-ignore lint/correctness/useExhaustiveDependencies: built once per field; the role colours are copied in below.
     const material = useMemo(
         () =>
@@ -99,7 +108,7 @@ export function SnowDiscs({
             frustumCulled={false}
             geometry={geometry}
             material={material}
-            name={`Weather:SnowFlakes:count:${visibleCount}:capacity:${capacity}`}
+            name={`${name}:count:${visibleCount}:capacity:${capacity}`}
             renderOrder={36}
             visible={visibleCount > 0}
         />

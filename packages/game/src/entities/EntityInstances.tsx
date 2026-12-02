@@ -10,6 +10,7 @@ import {
 } from '../scene/gameQuality';
 import { SceneBlockDataBoundary } from '../scene/SceneBlockDataBoundary';
 import { snowPresets } from '../snow/snowPresets';
+import { useLocalSnowCoverPresent } from '../snow/useLocalSnowCover';
 import type { Stack } from '../types/Stack';
 import { useGameState } from '../useGameState';
 import { useGameGLTF } from '../utils/useGameGLTF';
@@ -41,7 +42,7 @@ import {
 } from './helpers/groundPatchMaterial';
 import { StaticContactShadows } from './helpers/StaticContactShadows';
 import { bridgeWeatherCreases } from './helpers/weatherCreaseBridges';
-import { MagicSnowfall } from './MagicSnowfall';
+import { MagicSnowCover } from './MagicSnowCover';
 import { magicSnowBlockName } from './magicSnowfallAreas';
 import { MulchPatchInstances } from './raisedBed/MulchPatch';
 import { RaisedBedGeneratedPlantFieldBatches } from './raisedBed/RaisedBedGeneratedPlantFieldBatches';
@@ -274,6 +275,7 @@ function EntityInstancesAssetBlock(props: EntityInstancesAssetBlockProps) {
 
 export function EntityInstances({
     farmId,
+    gardenId,
     quality,
     renderGroundDecorations,
     stacks,
@@ -281,6 +283,8 @@ export function EntityInstances({
     weather,
 }: {
     farmId?: number | null;
+    /** The garden `stacks` are of, where the scene shows one after another. */
+    gardenId?: number | null;
     quality?: GameQualityProfile;
     renderGroundDecorations?: boolean;
     stacks: Stack[] | undefined;
@@ -290,9 +294,14 @@ export function EntityInstances({
     const entityBlockInstanceIndex = useEntityBlockInstanceIndex(stacks);
     const qualityProfile = quality ?? resolveGameQualityProfile();
     const snowCoverage = useGameState((state) => state.snowCoverage);
-    const snowOverlaysVisible =
+    const weatherSnowOverlaysVisible =
         snowCoverage >= qualityProfile.snowOverlayMinCoverage;
-    const instancedSnowOverlayCount = snowOverlaysVisible
+    // Local snow cover (the magic snow block) draws snow whatever the
+    // weather; each block's overlays then mount only where it reaches.
+    const localSnowCoverPresent = useLocalSnowCoverPresent();
+    const snowOverlaysVisible =
+        weatherSnowOverlaysVisible || localSnowCoverPresent;
+    const instancedSnowOverlayCount = weatherSnowOverlaysVisible
         ? countInstancedSnowOverlays(stacks)
         : 0;
     const shouldRenderGroundDecorations =
@@ -330,7 +339,12 @@ export function EntityInstances({
 
     const commonSnowProps = {
         renderSnow: snowOverlaysVisible,
-        snowOverlayMinCoverage: qualityProfile.snowOverlayMinCoverage,
+        // Local cover keeps the snow surfaces mounted below the tier's
+        // threshold. No weather snow shows there, as without local cover,
+        // whatever a surface's own coverage multiplier.
+        snowOverlayMinCoverage: weatherSnowOverlaysVisible
+            ? qualityProfile.snowOverlayMinCoverage
+            : Number.POSITIVE_INFINITY,
     };
     const mergedTerrainChunkProps = {
         renderStableChunksAsMergedGeometry: true,
@@ -340,6 +354,8 @@ export function EntityInstances({
         <EntityBlockInstanceIndexContext.Provider
             value={entityBlockInstanceIndex}
         >
+            {/* Snow lying around the magic snow blocks, on every snow surface. */}
+            <MagicSnowCover gardenId={gardenId} stacks={stacks} />
             {/* Contact blobs under standing entities, on every quality tier. */}
             <StaticContactShadows
                 shadowMapsEnabled={qualityProfile.shadows}
@@ -566,7 +582,6 @@ export function EntityInstances({
                         {...commonSnowProps}
                     />
                 ))}
-                <MagicSnowfall stacks={stacks} />
                 <EntityInstancesAssetBlock
                     assetName="BlockSandAngle"
                     stacks={stacks}

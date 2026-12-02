@@ -12,6 +12,7 @@ import { useIdleBreathingUniforms } from '../scene/IdleBreathingMotion';
 import { bindIdleBreathingMaterial } from '../scene/idleBreathing';
 import { useSnowOverlayVisible } from '../snow/SnowOverlay';
 import { snowPresets } from '../snow/snowPresets';
+import { useLocalSnowCoverCapsAny } from '../snow/useLocalSnowCover';
 import { useGameState } from '../useGameState';
 import { useGameGLTF } from '../utils/useGameGLTF';
 import {
@@ -62,12 +63,15 @@ export function TreeCanopyBatch({
         coverageMultiplier: snowPresets.treeCanopyInner.coverageMultiplier,
         minCoverage: snowOverlayMinCoverage,
     });
+    // Local snow cover (the magic snow block) loads the crowns that wear a cap
+    // of it; the batch breathes as one, so then all of it holds still.
+    const localSnowLoaded = useLocalSnowCoverCapsAny(selected);
     // Crown and sprigs share one pivot and phase so they breathe together.
     // Snow overlays do not breathe, so a snowy crown holds still.
     const breathing = useIdleBreathingUniforms(
         'canopy',
         nodes.Tree_1_2.geometry,
-        !(renderSnow && snowLoaded),
+        !(renderSnow && (snowLoaded || localSnowLoaded)),
     );
     const material = useMemo(() => {
         const value = materials['Material.Leaves'].clone();

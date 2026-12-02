@@ -15,6 +15,7 @@ import { Color, type DirectionalLight, Vector3 } from 'three';
 import { AutumnRustle } from '../audio/AutumnRustle';
 import { WeatherAmbience } from '../audio/WeatherAmbience';
 import { WindAmbience } from '../audio/WindAmbience';
+import { StandaloneMagicSnowfall } from '../entities/StandaloneMagicSnowfall';
 import { PlantShaderPrewarm } from '../generators/plant/PlantShaderPrewarm';
 import { useAutumnState } from '../hooks/useAutumnState';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
@@ -23,6 +24,7 @@ import { useSnapshotTime } from '../hooks/useSnapshotTime';
 import { useSyncGameTime } from '../hooks/useSyncGameTime';
 import { useWeatherNow } from '../hooks/useWeatherNow';
 import { lyingSnowFullCoverageCm } from '../snow/snowShader';
+import type { Stack } from '../types/Stack';
 import { type GameState, useGameState } from '../useGameState';
 import { WarmProps } from '../warmProps/WarmProps';
 import { AutumnLeaves } from './AutumnLeaves';
@@ -295,6 +297,13 @@ export function environmentState(
 
 export type EnvironmentProps = {
     celestialOffsetMultiplier?: number;
+    /**
+     * The stacks the scene draws with `EntityInstances`. The magic snow
+     * block's local snowfall stands on them; they are not always the current
+     * garden's (a garden transition, a viewer given its own stacks), and a
+     * scene that draws no garden gets no snowfall.
+     */
+    displayedStacks?: Stack[];
     noBackground?: boolean;
     noSound?: boolean;
     noWeather?: boolean;
@@ -637,6 +646,7 @@ const inertAtmosphereFog = {
 
 export function Environment({
     celestialOffsetMultiplier,
+    displayedStacks,
     noBackground,
     noSound,
     noWeather,
@@ -1105,8 +1115,18 @@ export function Environment({
                         timeOfDay={timeOfDay}
                         weather={blendedWeather}
                     >
-                        <WeatherLayers />
+                        <WeatherLayers stacks={displayedStacks} />
                     </WeatherFrameProvider>
+                </SceneBlockDataBoundary>
+            )}
+            {/* A scene drawn without weather has no weather frame, but a
+                magic snow block snows there too. */}
+            {noWeather && displayedStacks && !weatherVisualizationDisabled && (
+                <SceneBlockDataBoundary>
+                    <StandaloneMagicSnowfall
+                        quality={qualityProfile}
+                        stacks={displayedStacks}
+                    />
                 </SceneBlockDataBoundary>
             )}
             {(solarEclipse?.obscuration ?? 0) > 0 ? (

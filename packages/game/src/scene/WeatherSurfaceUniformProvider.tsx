@@ -49,6 +49,14 @@ function reportWeatherSurfaceUniformStats(stats: WeatherSurfaceUniformStats) {
     });
 }
 
+/**
+ * The scene's weather surface registry, or null outside a scene (a preview
+ * or a test that draws a snow surface on its own).
+ */
+export function useOptionalWeatherSurfaceUniformRegistry() {
+    return useContext(WeatherSurfaceUniformContext);
+}
+
 function useWeatherSurfaceUniformRegistry() {
     const registry = useContext(WeatherSurfaceUniformContext);
     if (!registry) {

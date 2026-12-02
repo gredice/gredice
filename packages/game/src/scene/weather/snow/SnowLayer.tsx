@@ -23,8 +23,9 @@ import { resolveSnowFlakeCounts } from '../weatherTierCaps';
 /**
  * Falling snow: soft two-tone discs and spinning icon snowflakes in a field
  * that covers the view (GAME_ART.md "Weather > Snow"). The group keeps the
- * scene name `Weather:Snow` and follows the camera target like the legacy
- * field (`PrecipitationCameraFollowFixture`).
+ * scene name `Weather:Snow` and follows the camera target
+ * (`PrecipitationCameraFollowFixture`); the magic snow block's local
+ * snowfall (`MagicSnowLayer`) stays on its block.
  */
 function SnowFall({
     discs,

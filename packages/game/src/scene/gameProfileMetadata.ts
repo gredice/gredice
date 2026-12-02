@@ -679,6 +679,11 @@ export type GameProfileMetadata = {
     weatherSurfaceSnowIntegrationReadyCount?: number;
     weatherSurfaceSnowIntegrationTrackedCount?: number;
     weatherSurfaceSnowIntegrationTransitionCount?: number;
+    /**
+     * Patches of local snow cover (the magic snow block) past the field's
+     * capacity, which get no cover (`localSnowCoverStyle.capacity`).
+     */
+    localSnowCoverDroppedAreaCount?: number;
 };
 
 declare global {

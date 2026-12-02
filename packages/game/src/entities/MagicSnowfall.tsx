@@ -5,37 +5,55 @@ import {
     getActiveDragPreviewTargetPositionOffset,
 } from '../dragPreviewIdentity';
 import { useSceneBlockData } from '../scene/SceneBlockDataContext';
-import Snow from '../scene/Snow/Snow';
 import type { Stack } from '../types/Stack';
 import { useGameState } from '../useGameState';
-import { getStackHeight } from '../utils/getStackHeight';
+import { getStackBlockHeight, getStackHeight } from '../utils/stackHeightCore';
 import { activeDragPreviewTouchesBlockNames } from './EntityInstancesBlock';
 import { useEntityBlockInstanceIndex } from './entityBlockInstanceIndex';
+import { MagicSnowFlakes, type MagicSnowFrame } from './MagicSnowFlakes';
 import {
-    magicSnowfallField,
+    magicSnowBlockName,
     resolveMagicSnowfallAreas,
     snowBlockNames,
 } from './magicSnowfallAreas';
 
-/** The middle of a block, above the height its stack reaches below it. */
-const blockMiddle = 0.2;
-
 /**
  * Snow falling over every patch of snow that holds a magic snow block
- * (`resolveMagicSnowfallAreas`). The blocks themselves are drawn with the
+ * (`resolveMagicSnowfallAreas`): the flakes of normal snowfall, over that
+ * area only (`MagicSnowFlakes`). The blocks themselves are drawn with the
  * other snow blocks in `EntityInstances`. A magic block that is being
  * carried takes its snowfall with it.
+ *
+ * `stacks` are the stacks the scene draws; `frame` is the weather frame, or
+ * its stand-in where there is no weather (`useStandaloneMagicSnowFrame`).
  */
-export function MagicSnowfall({ stacks }: { stacks: Stack[] | undefined }) {
+export function MagicSnowfall({
+    frame,
+    stacks,
+}: {
+    frame: MagicSnowFrame;
+    stacks: Stack[] | undefined;
+}) {
     const blockData = useSceneBlockData();
     // Weather visuals off (a player setting, or a preview capture) hides the
     // falling flakes; a frozen frame would show them hanging in mid-air.
     const weatherVisualizationDisabled = useGameState(
         (state) => state.weatherVisualizationDisabled,
     );
+    // A garden without a magic snow block has no snowfall to work out, and
+    // needs no index of its blocks here.
+    const snowingStacks = useMemo(
+        () =>
+            stacks?.some((stack) =>
+                stack.blocks.some((block) => block.name === magicSnowBlockName),
+            )
+                ? stacks
+                : undefined,
+        [stacks],
+    );
     // Only a drag that carries a snow block changes the snowfalls.
     const { blockNameByActiveDragTargetKey } =
-        useEntityBlockInstanceIndex(stacks);
+        useEntityBlockInstanceIndex(snowingStacks);
     const activeDragPreview = useGameState((state) =>
         activeDragPreviewTouchesBlockNames(
             state.activeDragPreview,
@@ -50,7 +68,7 @@ export function MagicSnowfall({ stacks }: { stacks: Stack[] | undefined }) {
     const areas = useMemo(
         () =>
             resolveMagicSnowfallAreas(
-                stacks,
+                snowingStacks,
                 carried &&
                     ((stack, block, blockIndex) =>
                         Boolean(
@@ -64,13 +82,21 @@ export function MagicSnowfall({ stacks }: { stacks: Stack[] | undefined }) {
                             ),
                         )),
             ),
-        [stacks, carried],
+        [snowingStacks, carried],
     );
     if (weatherVisualizationDisabled) return null;
 
     return areas.map((area) => {
-        const base = getStackHeight(blockData, area.stack, area.block);
-        const { count, size } = magicSnowfallField(area.width, area.depth);
+        // The top of the magic block: the flakes land on it.
+        const top = blockData
+            ? getStackHeight(blockData, area.stack, area.block) +
+              getStackBlockHeight(
+                  blockData,
+                  area.stack,
+                  area.block,
+                  area.blockIndex,
+              )
+            : 0;
         const carry = area.lifted
             ? getActiveDragPreviewTargetPositionOffset(
                   createActiveDragPreviewTarget({
@@ -81,25 +107,21 @@ export function MagicSnowfall({ stacks }: { stacks: Stack[] | undefined }) {
                   activeDragPreview,
               )
             : null;
-        const y = base + (carry?.y ?? 0);
         return (
             <group
                 key={area.block.id}
                 name="MagicSnowfall"
                 position={[
                     area.x + (carry?.x ?? 0),
-                    y + blockMiddle,
+                    top + (carry?.y ?? 0),
                     area.z + (carry?.z ?? 0),
                 ]}
             >
-                <Snow
-                    count={count}
-                    followCamera={false}
-                    size={size}
-                    height={10}
-                    heightOffset={1}
-                    groundLevel={-y}
-                    windSpeed={0}
+                <MagicSnowFlakes
+                    depth={area.depth}
+                    frame={frame}
+                    seedKey={area.block.id}
+                    width={area.width}
                 />
             </group>
         );

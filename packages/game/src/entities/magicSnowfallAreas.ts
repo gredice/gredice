@@ -1,3 +1,5 @@
+import type { LocalSnowField } from '../scene/Snow/snowParticles';
+import type { WeatherTierCaps } from '../scene/weather/weatherTierCaps';
 import type { Block } from '../types/Block';
 import type { GardenStack } from '../types/Stack';
 
@@ -141,11 +143,74 @@ export function resolveMagicSnowfallAreas<TStack extends GardenStack>(
     return areas;
 }
 
-/** Flakes and field size of a snowfall over `width` by `depth` tiles. */
-export function magicSnowfallField(width: number, depth: number) {
-    return {
-        count: Math.min(200, 50 * width * depth),
-        // A little wider than the patch, so flakes drift past its edge.
-        size: Math.max(width, depth) * 1.2,
+/** Every number of the magic snow block's local snowfall, in one place. */
+export const magicSnowfallStyle = {
+    /**
+     * Flakes per world unit³ of the field box at snow multiplier 1: about
+     * 4.5 × normal snowfall at snowy 1 on a 1280 × 800 view at zoom 100 (520
+     * flakes in a 14.3 × 10 × 10 box, 0.36 per unit³). The field is small
+     * and most of it is the fade margin, so at the weather's density a patch
+     * of one tile would show a handful of flakes and not read as snowing.
+     */
+    density: 1.6,
+    /**
+     * Height of the field above the top of the block, in world units: low
+     * enough that the flakes stay with the patch on screen.
+     */
+    height: 3.5,
+    /**
+     * Flakes fade out across this margin round the patch, in tiles; they
+     * are full over the patch itself.
+     */
+    edgeFade: 1.5,
+    /** A landing flake fades out over this height above the block top. */
+    landingFade: 0.6,
+    /** A new flake fades in over this band below the top of the field. */
+    ceilingFade: 0.8,
+    /**
+     * The most disc and icon flakes one snowfall draws, on any patch, at
+     * snow multiplier 1; a lower tier draws its share of them.
+     */
+    discCapacity: 420,
+    iconCapacity: 60,
+} as const;
+
+/**
+ * The field and the flakes of a snowfall over `width` by `depth` tiles, the
+ * same flakes as normal snowfall (GAME_ART.md "Weather > Snow"): a box in
+ * world units that stands on the top of the block, the patch plus the fade
+ * margin on every side, with `density` flakes per unit³ × the tier's snow
+ * multiplier, of which the tier's icon share are icon flakes, up to the
+ * capacities.
+ */
+export function magicSnowfallField(
+    width: number,
+    depth: number,
+    caps: Pick<WeatherTierCaps, 'iconFlakeShare' | 'snowMultiplier'>,
+) {
+    const style = magicSnowfallStyle;
+    const field: LocalSnowField = {
+        box: [
+            Math.max(0, width) + 2 * style.edgeFade,
+            style.height,
+            Math.max(0, depth) + 2 * style.edgeFade,
+        ],
+        edgeFade: style.edgeFade,
+        landingFade: style.landingFade,
+        ceilingFade: style.ceilingFade,
     };
+    const [boxWidth, boxHeight, boxDepth] = field.box;
+    const multiplier = Math.min(1, Math.max(0, caps.snowMultiplier));
+    const total = Math.round(
+        style.density * boxWidth * boxHeight * boxDepth * multiplier,
+    );
+    const iconFlakes = Math.min(
+        Math.round(style.iconCapacity * multiplier),
+        Math.round(total * caps.iconFlakeShare),
+    );
+    const discs = Math.min(
+        Math.round(style.discCapacity * multiplier),
+        total - iconFlakes,
+    );
+    return { field, discs, iconFlakes, total: discs + iconFlakes };
 }

@@ -7,9 +7,13 @@
  */
 
 /**
- * The shared snow field: each flake's seeds place it in a box that covers
- * the view, it falls, drifts with the wind, sways, and wraps round the box.
- * `fallFactor` and `sway` differ between discs and icon flakes.
+ * The shared snow field: each flake's seeds place it in a box, it falls,
+ * drifts with the wind, sways, and wraps round the box. The box covers the
+ * view, or stands over a patch of snow for the magic snow block's local
+ * field (`useLocalSnowField`). A flake fades in below the box ceiling and
+ * out above its floor (`uFadeCeiling`, `uFadeFloor`), and in a local field
+ * also toward the sides (`uFadeEdge`), so no wrap ever shows. `fallFactor`
+ * and `sway` differ between discs and icon flakes.
  */
 const snowFieldVertexPars = /* glsl */ `
     attribute vec4 aSeed;
@@ -23,7 +27,12 @@ const snowFieldVertexPars = /* glsl */ `
     uniform vec3 uFieldBox;
     uniform float uFieldScale;
     uniform float uFieldLift;
+    uniform vec2 uFadeFloor;
+    uniform float uFadeCeiling;
+    uniform float uFadeEdge;
     uniform float uFallSpeed;
+    uniform float uFallShift;
+    uniform float uViewSway;
     uniform vec3 uAxisRight;
     uniform vec3 uAxisDepth;
     uniform float uUnitsPerPixel;
@@ -43,15 +52,36 @@ const snowFieldVertexPars = /* glsl */ `
         vec2 drift = (uDriftBase + uDriftVelocity * (t - uMotionBase)) * s;
         vec3 local = aSeed.xyz * box;
         local.y -= uFallSpeed * s * (fallFactor.x + fallFactor.y * aSeed.w) * t;
+        // A local field's box does not scale with the view, so a change of
+        // scale (a zoom) would move every flake by its own amount; the shift
+        // keeps the distance each has fallen (useLocalSnowField).
+        if (uFallShift != 0.0) {
+            local.y -= uFallSpeed * (fallFactor.x + fallFactor.y * aSeed.w) * uFallShift;
+        }
         local.x += dot(drift, uAxisRight.xz);
         local.z += dot(drift, uAxisDepth.xz);
-        // Gentle sideways sway, each flake on its own slow sine.
-        local.x += sway * s * sin(t * (swayRate + aSeed.w) + aSeed.z * 6.2831853);
+        // Gentle sideways sway, each flake on its own slow sine: along the
+        // box's right axis, which is the screen's right in the field that
+        // covers the view. A local field lies on the world axes, so it
+        // sways in view space below instead (uViewSway 1).
+        float swayOffset = sway * s * sin(t * (swayRate + aSeed.w) + aSeed.z * 6.2831853);
+        local.x += swayOffset * (1.0 - uViewSway);
         local = mod(local, box) - box * 0.5;
         float halfHeight = box.y * 0.5;
         vAlpha =
-            smoothstep(-halfHeight + 1.5 * s, -halfHeight + 2.5 * s, local.y) *
-            smoothstep(halfHeight, halfHeight - s, local.y);
+            smoothstep(
+                -halfHeight + uFadeFloor.x * s,
+                -halfHeight + uFadeFloor.y * s,
+                local.y
+            ) *
+            smoothstep(halfHeight, halfHeight - uFadeCeiling * s, local.y);
+        // A local field fades out toward its sides as well; the field that
+        // covers the view has no edge fade.
+        if (uFadeEdge > 0.0) {
+            vec2 inset = box.xz * 0.5 - abs(local.xz);
+            vec2 side = smoothstep(vec2(0.0), vec2(uFadeEdge * s), inset);
+            vAlpha *= side.x * side.y;
+        }
         vec3 origin = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
         vec3 world =
             origin +
@@ -59,6 +89,7 @@ const snowFieldVertexPars = /* glsl */ `
             uAxisDepth * local.z +
             vec3(0.0, local.y + uFieldLift * s, 0.0);
         vec4 viewCenter = viewMatrix * vec4(world, 1.0);
+        viewCenter.x += swayOffset * uViewSway;
         // In the avatar views, flakes right at the lens would fill the view.
         vAlpha *= mix(1.0, smoothstep(0.8, 2.2, -viewCenter.z), uPerspective);
         return viewCenter;

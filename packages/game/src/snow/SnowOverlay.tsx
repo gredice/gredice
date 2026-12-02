@@ -29,6 +29,10 @@ import {
     snowOverlayFragmentShader,
     snowOverlayVertexShader,
 } from './snowShader';
+import {
+    useLocalSnowCoverReached,
+    useLocalSnowCoverUniforms,
+} from './useLocalSnowCover';
 
 /**
  * Snow cover colour: the snow role (`#d6e2f2` on screen, GAME_ART "Seasonal
@@ -75,6 +79,12 @@ export type SnowMaterialOptions = {
      * Without it the dusting follows the shared cover ramp alone.
      */
     settleCm?: readonly [number, number];
+    /**
+     * False when only local snow cover (the magic snow block) mounted this
+     * snow: the weather's amount is below what its surface draws, so it
+     * shows the local cover alone. Weather snow by default.
+     */
+    weatherSnow?: boolean;
 };
 
 export type SnowOverlayProps = SnowMaterialOptions & {
@@ -138,11 +148,13 @@ export function useSnowMaterial({
     overrideSnow,
     slopeRange,
     settleCm,
+    weatherSnow = true,
 }: SnowMaterialOptions = {}) {
     const snowAmountUniform = useSnowSurfaceAmountUniform({
         coverageMultiplier,
         overrideSnow,
     });
+    const localSnowCoverUniforms = useLocalSnowCoverUniforms();
     const colorKey = resolveColorKey(color);
     const snowColor = useMemo(() => new Color(colorKey), [colorKey]);
     const resolvedBounds = bounds ?? fallbackBounds;
@@ -166,6 +178,8 @@ export function useSnowMaterial({
                 UniformsLib.fog,
                 {
                     uSnowAmount: { value: 0 },
+                    uSnowWeather: { value: 1 },
+                    uSnowLocalMultiplier: { value: coverageMultiplier },
                     uMaxThickness: { value: maxThickness },
                     uSlopeExponent: { value: slopeExponent },
                     uNoiseScale: { value: noiseScale },
@@ -195,11 +209,15 @@ export function useSnowMaterial({
             fragmentShader: snowOverlayFragmentShader,
         });
         mat.uniforms.uSnowAmount = snowAmountUniform;
+        // The scene's local snow cover, shared like the amount: no copies.
+        Object.assign(mat.uniforms, localSnowCoverUniforms);
         mat.polygonOffset = true;
         mat.polygonOffsetFactor = 1; // push towards camera
         mat.polygonOffsetUnits = 1;
         return mat;
     }, [
+        coverageMultiplier,
+        localSnowCoverUniforms,
         maxThickness,
         noiseAmplitude,
         noiseInfluence,
@@ -226,13 +244,21 @@ export function useSnowMaterial({
         material.uniforms.uBoundsMax.value.set(...targetBounds.max);
     }, [bounds, material]);
 
+    useEffect(() => {
+        material.uniforms.uSnowWeather.value = weatherSnow ? 1 : 0;
+    }, [material, weatherSnow]);
+
     useEffect(() => () => material.dispose(), [material]);
 
     // Settling or melting snow blends as a translucent dusting; full cover
     // draws opaque. Only the render list and blending change, no program.
+    // Snow that only local cover mounted always blends: its fringe is a
+    // dusting, and the shader draws the filled part of the patch opaque.
     useFrame(() => {
         const blend =
-            material.uniforms.uSnowAmount.value < snowCoverRules.opaqueFrom;
+            material.uniforms.uSnowAmount.value *
+                material.uniforms.uSnowWeather.value <
+            snowCoverRules.opaqueFrom;
         if (material.transparent === blend) return;
         material.transparent = blend;
         material.uniforms.uSnowBlend.value = blend ? 1 : 0;
@@ -262,8 +288,11 @@ export function SnowOverlay({
         minCoverage,
         overrideSnow,
     });
+    // Local snow cover (the magic snow block) mounts the snow of what
+    // stands in it, whatever the weather.
+    const localCoverReached = useLocalSnowCoverReached();
 
-    if (!isActive) {
+    if (!isActive && !localCoverReached) {
         return null;
     }
 
@@ -273,6 +302,7 @@ export function SnowOverlay({
             renderOrder={renderOrder}
             overrideSnow={overrideSnow}
             {...options}
+            weatherSnow={isActive}
         />
     );
 }

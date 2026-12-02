@@ -1,4 +1,8 @@
 import { type IUniform, MathUtils } from 'three';
+import {
+    type LocalSnowCoverArea,
+    LocalSnowCoverField,
+} from '../snow/localSnowCover';
 import { createFrostSurfaceUniforms } from './cold/frostSurfaceShader';
 
 export type SnowSurfaceUniformOptions = {
@@ -181,6 +185,12 @@ export class WeatherSurfaceUniformRegistry {
     /** Shared by every frosted material (`cold/frostSurfaceShader.ts`). */
     readonly frostUniforms = createFrostSurfaceUniforms();
     readonly frostIntensityUniform = this.frostUniforms.intensity;
+    /**
+     * Snow that lies on parts of the garden whatever the weather (the magic
+     * snow block). Snow surfaces take the larger of it and their weather
+     * amount at each point; it eases with the amounts in `advance`.
+     */
+    readonly localSnowCover = new LocalSnowCoverField();
     private snowCoverage = 0;
     private snowIntegrationTransitionCount = 0;
 
@@ -248,7 +258,18 @@ export class WeatherSurfaceUniformRegistry {
         };
     }
 
+    /** Sets the local snow cover areas one owner asks for (none withdraws). */
+    setLocalSnowCoverAreas(
+        owner: object,
+        areas: readonly LocalSnowCoverArea[],
+        options?: { immediate?: boolean },
+    ) {
+        this.localSnowCover.setAreas(owner, areas, options);
+        this.refreshActivitySnapshot();
+    }
+
     advance(values: WeatherSurfaceValues, delta: number) {
+        this.localSnowCover.advance(delta);
         this.rainAmount = values.rainAmount;
         this.rainIntensityUniform.value = values.rainAmount;
         this.snowCoverage = values.snowCoverage;
@@ -563,6 +584,9 @@ export class WeatherSurfaceUniformRegistry {
                 Math.abs(entry.uniform.value - target) >
                 weatherSurfaceUniformVisualThreshold;
         }
+
+        // Local cover that is growing, gliding or melting needs frames too.
+        snowSettling ||= this.localSnowCover.isSettling();
 
         const previous = this.activitySnapshot;
         if (

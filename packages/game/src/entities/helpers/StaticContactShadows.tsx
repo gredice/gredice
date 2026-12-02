@@ -27,6 +27,8 @@ import {
 } from '../../scene/contactShadowStyle';
 import { useSceneBlockData } from '../../scene/SceneBlockDataContext';
 import { useSceneRenderRequest } from '../../scene/SceneTime';
+import { localSnowCoverShaderPars } from '../../snow/localSnowCover';
+import { useLocalSnowCoverUniforms } from '../../snow/useLocalSnowCover';
 import type { Stack } from '../../types/Stack';
 import { type GameState, useGameState } from '../../useGameState';
 import { useActorGroundingShadowReceivers } from '../animals/ActorGroundingShadows';
@@ -57,7 +59,7 @@ const vertexShader = /* glsl */ `
     uniform float uLift;
     uniform float uSnowCoverage;
     uniform float uVergeDepthBias;
-
+    ${localSnowCoverShaderPars}
     varying vec2 vLocal;
     varying vec2 vWorld;
     varying vec4 vShape;
@@ -95,10 +97,17 @@ const vertexShader = /* glsl */ `
         // and fade as it rises, as resolveContactShadowLift and
         // resolveContactShadowSnowStrength do. aSnow is (lift, highest drift
         // at full coverage, coverage multiplier).
+        // The snow there is the weather's or the local cover (the magic
+        // snow block) where the blob stands, whichever is more; one height
+        // for the whole blob, so it stays level.
+        float snowCoverage = max(
+            uSnowCoverage,
+            grediceLocalSnowCover(aTransform.xz)
+        );
         float snowHeight = 0.0;
-        if (uSnowCoverage > 0.0 && aSnow.y > 0.0) {
+        if (snowCoverage > 0.0 && aSnow.y > 0.0) {
             snowHeight = aSnow.x +
-                clamp(uSnowCoverage * aSnow.z, 0.0, 1.0) * aSnow.y;
+                clamp(snowCoverage * aSnow.z, 0.0, 1.0) * aSnow.y;
         }
         vSnowStrength = 1.0 - ${glslFloat(1 - contactShadowSnowFade.minScale)} *
             smoothstep(
@@ -399,7 +408,13 @@ export function StaticContactShadows({
         () => createVergeTexture(vergeMap),
         [vergeMap],
     );
-    const material = useMemo(createStaticContactShadowMaterial, []);
+    const localSnowCoverUniforms = useLocalSnowCoverUniforms();
+    const material = useMemo(() => {
+        const created = createStaticContactShadowMaterial();
+        // The scene's local snow cover, shared with every snow surface.
+        Object.assign(created.uniforms, localSnowCoverUniforms);
+        return created;
+    }, [localSnowCoverUniforms]);
 
     useEffect(() => () => geometry?.dispose(), [geometry]);
     useEffect(() => () => vergeTexture.dispose(), [vergeTexture]);

@@ -14,6 +14,7 @@ import {
     resolveGameQualityProfile,
 } from '../../scene/gameQuality';
 import { snowPresets } from '../../snow/snowPresets';
+import { useLocalSnowCoverPresent } from '../../snow/useLocalSnowCover';
 import type { Block } from '../../types/Block';
 import type { GardenStack } from '../../types/Stack';
 import { type ActiveDragPreview, useGameState } from '../../useGameState';
@@ -329,7 +330,12 @@ export function RaisedBedMulchOverlays({
             : null,
     );
     const snowCoverage = useGameState((state) => state.snowCoverage);
-    const renderSnow = snowCoverage >= qualityProfile.snowOverlayMinCoverage;
+    // Local snow cover (the magic snow block) draws snow whatever the
+    // weather; the overlays then mount only where it reaches.
+    const localSnowCoverPresent = useLocalSnowCoverPresent();
+    const weatherSnowVisible =
+        snowCoverage >= qualityProfile.snowOverlayMinCoverage;
+    const renderSnow = weatherSnowVisible || localSnowCoverPresent;
     const renderPatches = useMemo(() => {
         if (!currentGarden || !blockData || !operations) {
             return [];
@@ -575,8 +581,12 @@ export function RaisedBedMulchOverlays({
                     <RaisedBedMulchGroup
                         group={group}
                         renderSnow={renderSnow}
+                        // Below the tier's threshold only local cover
+                        // shows, as on the rest of the garden.
                         snowOverlayMinCoverage={
-                            qualityProfile.snowOverlayMinCoverage
+                            weatherSnowVisible
+                                ? qualityProfile.snowOverlayMinCoverage
+                                : Number.POSITIVE_INFINITY
                         }
                     />
                 </Suspense>

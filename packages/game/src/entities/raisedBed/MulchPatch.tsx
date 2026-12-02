@@ -19,6 +19,7 @@ import {
     useSnowOverlayVisible,
 } from '../../snow/SnowOverlay';
 import { snowPresets } from '../../snow/snowPresets';
+import { useLocalSnowCoverReachesAny } from '../../snow/useLocalSnowCover';
 import type { EntityInstanceProps } from '../../types/runtime/EntityInstanceProps';
 import type { Stack } from '../../types/Stack';
 import { useGameState } from '../../useGameState';
@@ -528,7 +529,14 @@ function MergedGroundMulchBatch({
     const snowVisible = useSnowOverlayVisible({
         minCoverage: snowOverlayMinCoverage,
     });
-    const showSnow = renderSnow && snowVisible;
+    // Local snow cover (the magic snow block) lies on the mulch it reaches
+    // whatever the weather.
+    const tiles = useMemo(
+        () => variants.flatMap((variant) => variant.instances),
+        [variants],
+    );
+    const localSnowCoverReached = useLocalSnowCoverReachesAny(tiles);
+    const showSnow = renderSnow && (snowVisible || localSnowCoverReached);
     const snowGeometry = useMemo(
         () =>
             showSnow
@@ -576,15 +584,18 @@ function MergedGroundMulchBatch({
                     name={`SnowOverlay:${instanceKey}`}
                     geometry={snowGeometry}
                 >
-                    <GroundMulchSnowMaterial />
+                    <GroundMulchSnowMaterial weatherSnow={snowVisible} />
                 </mesh>
             )}
         </group>
     );
 }
 
-function GroundMulchSnowMaterial() {
-    const snowMaterial = useSnowMaterial(snowPresets.mulch);
+function GroundMulchSnowMaterial({ weatherSnow }: { weatherSnow: boolean }) {
+    const snowMaterial = useSnowMaterial({
+        ...snowPresets.mulch,
+        weatherSnow,
+    });
     const material = useMemo(() => {
         snowMaterial.defines.SNOW_BAKED_TILE_SPACE = 1;
         return snowMaterial;

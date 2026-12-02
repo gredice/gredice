@@ -17,6 +17,7 @@ import {
     useSnowOverlayVisible,
 } from '../../snow/SnowOverlay';
 import { snowPresets } from '../../snow/snowPresets';
+import { useLocalSnowCoverPresent } from '../../snow/useLocalSnowCover';
 import type { Block } from '../../types/Block';
 import type { Stack } from '../../types/Stack';
 import { useGameState } from '../../useGameState';
@@ -419,6 +420,9 @@ function TerrainRimLip({
                 : undefined,
         minCoverage: weather.snowOverlayMinCoverage,
     });
+    // Local snow cover (the magic snow block) lies on the lips it reaches
+    // whatever the weather, so they take their snow geometry too.
+    const localSnowCoverPresent = useLocalSnowCoverPresent();
     if (!material) return null;
     const lipWeather = {
         ...weather,
@@ -433,7 +437,12 @@ function TerrainRimLip({
             material={material}
             outlineLifted={outlineLifted}
             placements={placements}
-            set={snowLies && weather.renderSnow !== false ? 'snowLip' : 'lip'}
+            set={
+                (snowLies || localSnowCoverPresent) &&
+                weather.renderSnow !== false
+                    ? 'snowLip'
+                    : 'lip'
+            }
             weather={lipWeather}
         />
     );

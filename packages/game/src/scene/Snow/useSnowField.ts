@@ -10,6 +10,7 @@ import {
     advanceSnowFieldMotion,
     createSnowFieldMotion,
     resolveSnowFieldGeometry,
+    type SnowFieldGeometry,
     type SnowFieldMotion,
     snowFieldStyle,
 } from './snowParticles';
@@ -24,7 +25,14 @@ export type SnowFieldUniforms = {
     uFieldBox: IUniform<Vector3>;
     uFieldScale: IUniform<number>;
     uFieldLift: IUniform<number>;
+    uFadeFloor: IUniform<Vector2>;
+    uFadeCeiling: IUniform<number>;
+    uFadeEdge: IUniform<number>;
     uFallSpeed: IUniform<number>;
+    /** Extra fall, in field-scale seconds: a local field's scale changes. */
+    uFallShift: IUniform<number>;
+    /** 1 sways the flakes sideways on screen instead of along the box. */
+    uViewSway: IUniform<number>;
     uAxisRight: IUniform<Vector3>;
     uAxisDepth: IUniform<Vector3>;
     uUnitsPerPixel: IUniform<number>;
@@ -68,18 +76,13 @@ function writeCameraAxes(
 }
 
 /**
- * Uniforms of the snow field shared by the disc and icon flakes: the motion
- * clock (rebased when the wind or reduced motion changes, so flakes never
- * jump), the field box sized to the view, and the camera's horizontal axes.
- * Nothing runs per frame in the orthographic view; the avatar views follow
- * their moving camera.
+ * The uniforms of one snow field, shared by its disc and icon flakes. They
+ * start as the field that covers the view; `writeSnowFieldGeometry` and
+ * `useSnowFieldMotion` fill them in.
  */
-export function useSnowField(frame: WeatherFrame) {
+export function useSnowFieldUniforms() {
     const timeUniform = useSceneTimeUniform();
-    const camera = useThree((state) => state.camera);
-    const motionRef = useRef<SnowFieldMotion | null>(null);
-
-    const uniforms = useMemo<SnowFieldUniforms>(
+    return useMemo<SnowFieldUniforms>(
         () => ({
             uTime: timeUniform,
             uMotionEpoch: { value: timeUniform.value },
@@ -90,7 +93,14 @@ export function useSnowField(frame: WeatherFrame) {
             uFieldBox: { value: new Vector3(14, 10, 10) },
             uFieldScale: { value: 1 },
             uFieldLift: { value: snowFieldStyle.fieldLift },
+            uFadeFloor: {
+                value: new Vector2(...snowFieldStyle.fieldFadeFloor),
+            },
+            uFadeCeiling: { value: snowFieldStyle.fieldFadeCeiling },
+            uFadeEdge: { value: 0 },
             uFallSpeed: { value: snowFieldStyle.fallSpeed },
+            uFallShift: { value: 0 },
+            uViewSway: { value: 0 },
             uAxisRight: { value: new Vector3(1, 0, 0) },
             uAxisDepth: { value: new Vector3(0, 0, 1) },
             uUnitsPerPixel: { value: 0.01 },
@@ -98,15 +108,24 @@ export function useSnowField(frame: WeatherFrame) {
         }),
         [timeUniform],
     );
+}
 
-    const rate = frame.reducedMotion ? snowFieldStyle.reducedMotionRate : 1;
-    const drift = resolveSnowDrift(frame.amounts.windClass);
-    const wind = resolveWindVector(frame.amounts.windDirection);
-    const velocityX = drift * wind.x;
-    const velocityZ = drift * wind.z;
+/**
+ * The field's motion clock: rebased when its rate (reduced motion) or its
+ * wind drift changes, so flakes never jump.
+ */
+export function useSnowFieldMotion(
+    uniforms: SnowFieldUniforms,
+    {
+        rate,
+        velocityX,
+        velocityZ,
+    }: { rate: number; velocityX: number; velocityZ: number },
+) {
+    const motionRef = useRef<SnowFieldMotion | null>(null);
 
     useLayoutEffect(() => {
-        const now = timeUniform.value;
+        const now = uniforms.uTime.value;
         const motion = advanceSnowFieldMotion(
             motionRef.current ?? createSnowFieldMotion(now),
             now,
@@ -118,16 +137,48 @@ export function useSnowField(frame: WeatherFrame) {
         uniforms.uMotionRate.value = motion.rate;
         uniforms.uDriftBase.value.set(motion.driftX, motion.driftZ);
         uniforms.uDriftVelocity.value.set(motion.velocityX, motion.velocityZ);
-    }, [rate, timeUniform, uniforms, velocityX, velocityZ]);
+    }, [rate, uniforms, velocityX, velocityZ]);
+}
+
+/** Copies a field's box, scale, pixel size and fade bands to its uniforms. */
+export function writeSnowFieldGeometry(
+    uniforms: SnowFieldUniforms,
+    geometry: SnowFieldGeometry,
+) {
+    uniforms.uFieldBox.value.set(...geometry.box);
+    uniforms.uFieldScale.value = geometry.scale;
+    uniforms.uFieldLift.value = geometry.lift;
+    uniforms.uFadeFloor.value.set(...geometry.fadeFloor);
+    uniforms.uFadeCeiling.value = geometry.fadeCeiling;
+    uniforms.uFadeEdge.value = geometry.fadeEdge;
+    uniforms.uUnitsPerPixel.value = geometry.unitsPerPixel;
+    uniforms.uPerspective.value = geometry.perspective ? 1 : 0;
+}
+
+/**
+ * Uniforms of the snow field that covers the view: the motion clock
+ * (rebased when the wind or reduced motion changes, so flakes never jump),
+ * the field box sized to the view, and the camera's horizontal axes.
+ * Nothing runs per frame in the orthographic view; the avatar views follow
+ * their moving camera.
+ */
+export function useSnowField(frame: WeatherFrame) {
+    const camera = useThree((state) => state.camera);
+    const uniforms = useSnowFieldUniforms();
+
+    const drift = resolveSnowDrift(frame.amounts.windClass);
+    const wind = resolveWindVector(frame.amounts.windDirection);
+    useSnowFieldMotion(uniforms, {
+        rate: frame.reducedMotion ? snowFieldStyle.reducedMotionRate : 1,
+        velocityX: drift * wind.x,
+        velocityZ: drift * wind.z,
+    });
 
     const { view } = frame;
     const geometry = useMemo(() => resolveSnowFieldGeometry(view), [view]);
 
     useLayoutEffect(() => {
-        uniforms.uFieldBox.value.set(...geometry.box);
-        uniforms.uFieldScale.value = geometry.scale;
-        uniforms.uUnitsPerPixel.value = geometry.unitsPerPixel;
-        uniforms.uPerspective.value = geometry.perspective ? 1 : 0;
+        writeSnowFieldGeometry(uniforms, geometry);
         if (view) {
             const { forward, right } = view.basis;
             writeHorizontalAxes(
