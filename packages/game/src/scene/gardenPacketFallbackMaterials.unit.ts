@@ -12,6 +12,7 @@ import {
 } from 'three';
 import { applyGroundPatchMaterial } from '../entities/helpers/groundPatchMaterial';
 import { retainCloudShadowAttenuationMaterial } from './cloudShadowAttenuation';
+import { createFrostSurfaceUniforms } from './cold/frostSurfaceShader';
 import { readSharedGardenMaterialMetrics } from './gardenMaterials';
 import { acquireGardenPacketFallbackMaterial as acquireInRoot } from './gardenPacketFallbackMaterials';
 import { createIntegratedWeatherSurfaceMaterial } from './weatherSurfaceMaterial';
@@ -111,7 +112,10 @@ describe('transient stock packet fallback materials', () => {
             {},
         );
         const source = createIntegratedWeatherSurfaceMaterial(ground, {
-            frostIntensityUniform: { value: 0.4 },
+            frost: {
+                ...createFrostSurfaceUniforms(),
+                intensity: { value: 0.4 },
+            },
             rain: {
                 enabled: true,
                 bounds: { min: [-1, -1, -1], max: [1, 1, 1] },

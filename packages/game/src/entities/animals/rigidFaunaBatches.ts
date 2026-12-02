@@ -9,6 +9,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { meshGeometryLayoutSignature } from '../../scene/compiler/meshBuffers';
 import { getGardenMaterialSignature } from '../../scene/gardenMaterials';
+import { inheritModelLodRadius } from '../../scene/modelLod/modelLod';
 import {
     faunaCullingBoundsScale,
     hasRigidFaunaRenderCallbacks,
@@ -115,6 +116,14 @@ function acquireGeometry(
             }
             const geometry = mergeGeometries(copies);
             if (!geometry) return undefined;
+            // Part transforms are baked into the batch, which lives in the pivot's local space.
+            for (const { mesh } of parts) {
+                inheritModelLodRadius(
+                    geometry,
+                    mesh.geometry,
+                    mesh.matrix.getMaxScaleOnAxis(),
+                );
+            }
             geometry.name = `FaunaRigidGeometry:${parent.name}`;
             geometry.computeBoundingBox();
             geometry.computeBoundingSphere();

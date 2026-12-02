@@ -35,7 +35,7 @@
         "@retusha/inline-editor": "file:vendor/retusha-inline-editor-0.1.0.tgz",
         "@vercel/blob": "2.9.0",
         "@vercel/functions": "3.11.4",
-        "@vvo/tzdb": "6.207.0",
+        "@vvo/tzdb": "6.208.0",
         "@xyflow/react": "13.0.3",
         "drizzle-orm": "0.45.4",
         "next": "16.4.6",

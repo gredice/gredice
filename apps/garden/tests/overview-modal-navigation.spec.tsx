@@ -13,6 +13,28 @@ test('opens billing from the settings modal navigation', async ({
     await expect(billingLink).toHaveAttribute('href', '/racun/naplata');
 });
 
+test('scrolls the desktop settings sidebar independently on short screens', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mount(<OverviewModalStory section="postignuca" />);
+
+    const dialog = page.getByRole('dialog', { name: 'Profil' });
+    const general = dialog.getByRole('button', { name: 'Generalno' });
+    const sound = dialog.getByRole('button', { name: 'Zvuk' });
+    const sectionHeading = dialog.getByRole('heading', { name: 'Postignuća' });
+
+    await expect(sound).not.toBeInViewport();
+    await expect(sectionHeading).toBeInViewport({ ratio: 1 });
+    await general.hover();
+    await page.mouse.wheel(0, 1000);
+
+    await expect(sound).toBeInViewport({ ratio: 1 });
+    await expect(sectionHeading).toBeInViewport({ ratio: 1 });
+});
+
 for (const { href, label, section } of [
     {
         href: 'https://www.gredice.com/iskustvo-i-razine',

@@ -91,7 +91,16 @@ export function DistantBirdFlockProfileFixture({
         [],
     );
     useDisposeGameStateStore(store);
-    const quality = gameQualityProfiles[tier];
+    // Measure the flock against the same authored garden in both samples.
+    // Otherwise asynchronous background mesh reductions change the triangle
+    // count between the birds-off and birds-on measurement windows.
+    const quality = useMemo(
+        () => ({
+            ...gameQualityProfiles[tier],
+            modelDetailScale: Number.POSITIVE_INFINITY,
+        }),
+        [tier],
+    );
     const weather = {
         cloudy: 0.3,
         foggy: 0,

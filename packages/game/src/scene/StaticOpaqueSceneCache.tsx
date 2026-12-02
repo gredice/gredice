@@ -522,7 +522,7 @@ function mixOptionalColorSignature(hash: number, value: unknown) {
     );
 }
 
-function buildBoundaryRuntimeSignature(
+export function buildBoundaryRuntimeSignature(
     boundaries: readonly StaticOpaqueSceneCacheBoundaryEntry[],
     renderables: readonly Object3D[],
 ) {
@@ -549,6 +549,8 @@ function buildBoundaryRuntimeSignature(
         }
 
         const geometry = Reflect.get(object, 'geometry');
+        // An instant LOD swap can keep the same mesh and attribute versions but use a different index buffer.
+        hash = mixRuntimeSignature(hash, geometry?.id ?? 0);
         hash = mixRuntimeSignature(hash, geometry?.version ?? 0);
         hash = mixRuntimeSignature(hash, geometry?.drawRange?.start ?? 0);
         hash = mixRuntimeSignature(hash, geometry?.drawRange?.count ?? 0);

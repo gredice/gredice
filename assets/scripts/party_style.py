@@ -168,6 +168,8 @@ SEASONAL_ROLES = {
     # Winter.
     "snow": ("#d6e2f2", 0.8),
     "ice_blue": ("#6ac6f0", 0.15),
+    "rime": ("#c6e4f8", 0.85),
+    "rime_light": ("#e2f2fe", 0.85),
     "evergreen": ("#42b848", 0.55),
     "holiday_red": ("#dc2f4c", 0.35),
     "holiday_gold": ("#f2c040", 0.35),

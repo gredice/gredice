@@ -4,6 +4,7 @@ import {
     type GameQualityCustomProfile,
     type GameQualitySetting,
     isGameQualitySetting,
+    modelDetailScaleRange,
 } from '../../scene/gameQuality';
 import { GameSelect } from '../../shared-ui/game-pieces/GameSelect';
 import { GameSettingsCard } from '../../shared-ui/game-pieces/GameSettingsCard';
@@ -134,6 +135,23 @@ export function QualitySettingsCard() {
                             onValueChange={(value) =>
                                 updateCustomProfile({
                                     dpr: value[0] ?? customQualityProfile.dpr,
+                                })
+                            }
+                        />
+                        <GameSliderField
+                            label="Detalji modela"
+                            valueLabel={formatPercent(
+                                customQualityProfile.modelDetailScale,
+                            )}
+                            value={[customQualityProfile.modelDetailScale]}
+                            min={modelDetailScaleRange.min}
+                            max={modelDetailScaleRange.max}
+                            step={0.05}
+                            onValueChange={(value) =>
+                                updateCustomProfile({
+                                    modelDetailScale:
+                                        value[0] ??
+                                        customQualityProfile.modelDetailScale,
                                 })
                             }
                         />
