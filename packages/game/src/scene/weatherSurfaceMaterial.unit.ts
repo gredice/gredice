@@ -12,6 +12,7 @@ import {
     getCloudShadowAttenuationMaterialUniforms,
     retainCloudShadowAttenuationMaterial,
 } from './cloudShadowAttenuation';
+import { createFrostSurfaceUniforms } from './cold/frostSurfaceShader';
 import {
     createIntegratedWeatherSurfaceMaterial,
     getWeatherSurfacePluginVariantKey,
@@ -427,8 +428,8 @@ test('rain-only specialization omits every snow shader input and operation', () 
     );
     assert.equal(
         shader.fragmentShader.match(/roughnessFactor\s*=\s*mix/g)?.length,
-        1,
-        'only the wet roughness, no snow roughness',
+        2,
+        'only the wet and frost roughness, no snow roughness',
     );
     assert.doesNotMatch(
         shader.vertexShader,
@@ -654,23 +655,58 @@ test('weather integration accepts only opaque depth-writing standard materials',
 
 test('frost shares the rain surface program and preserves source materials and geometry', () => {
     const source = new MeshStandardMaterial();
-    const frost = { value: 0.5 };
+    const frost = createFrostSurfaceUniforms();
+    frost.intensity.value = 0.5;
     const material = createIntegratedWeatherSurfaceMaterial(source, {
         ...options,
-        frostIntensityUniform: frost,
+        frost,
         snow: { ...options.snow, enabled: false },
     });
     const shader = shaderFixture();
     Reflect.apply(material.onBeforeCompile, material, [shader, undefined]);
-    assert.equal(Reflect.get(shader.uniforms, 'uGrediceFrostIntensity'), frost);
+    assert.equal(
+        Reflect.get(shader.uniforms, 'uGrediceFrostIntensity'),
+        frost.intensity,
+    );
+    assert.equal(
+        Reflect.get(shader.uniforms, 'uGrediceFrostSparkleTime'),
+        frost.sparkleTime,
+    );
+    assert.equal(
+        Reflect.get(shader.uniforms, 'uGrediceFrostSparkleAmount'),
+        frost.sparkleAmount,
+    );
     assert.match(
         shader.fragmentShader,
         /if \(uGrediceFrostIntensity > 0.001\)/,
     );
-    assert.match(shader.fragmentShader, /1.0 - uGrediceRainWetness/);
+    // Frost tints the albedo before lighting, washes away with the rain
+    // wetness, and its sparkles join the light before the opaque output.
+    const frostIndex = shader.fragmentShader.indexOf(
+        'float grediceFrostAmount',
+    );
+    assert.ok(
+        frostIndex > shader.fragmentShader.indexOf('float grediceWeatherWet'),
+    );
+    assert.ok(
+        frostIndex <
+            shader.fragmentShader.indexOf('#include <roughnessmap_fragment>'),
+    );
+    assert.match(
+        shader.fragmentShader,
+        /frostDry = 1\.0 - clamp\(grediceWeatherWet/,
+    );
+    assert.ok(
+        shader.fragmentShader.indexOf('grediceFrostSparkle);') <
+            shader.fragmentShader.indexOf('#include <opaque_fragment>'),
+    );
+    // No per-pixel grain (GAME_ART.md "Textures": no noise, no speckle) and
+    // no colour work after tone mapping.
+    assert.doesNotMatch(shader.fragmentShader, /grediceWeatherFragmentNoise/);
+    assert.doesNotMatch(shader.fragmentShader, /gl_FragColor\.rgb = mix/);
     assert.doesNotMatch(shader.vertexShader, /Frost/);
     assert.equal(source.userData.grediceWeatherSurface, undefined);
-    frost.value = 0;
+    frost.intensity.value = 0;
     assert.equal(
         Reflect.get(shader.uniforms, 'uGrediceFrostIntensity').value,
         0,

@@ -201,6 +201,20 @@ export const seasonalRoles = {
         roughness: 0.15,
         season: 'winter',
     },
+    /** Frost patches on the ground (GAME_ART.md "Weather > Frost"). */
+    rime: {
+        screen: '#c6e4f8',
+        albedo: '#8fa6b6',
+        roughness: 0.85,
+        season: 'winter',
+    },
+    /** The band at a frost patch edge and the tint of the frost veil. */
+    rimeLight: {
+        screen: '#e2f2fe',
+        albedo: '#dbf1ff',
+        roughness: 0.85,
+        season: 'winter',
+    },
     /** Pine and fir needles, wreath greenery. */
     evergreen: {
         screen: '#42b848',
