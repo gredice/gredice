@@ -155,7 +155,7 @@ export function AutumnSceneProbe({
                     index++
                 )
                     canopies.push(
-                        `${foliageColors(object, object.material)}:${object.geometry.index?.count ?? object.geometry.attributes.position.count}`,
+                        `${foliageColors(object, object.material)}:${object.geometry.attributes.position.count}`,
                     );
             }
             // A bare winter Tree draws only its branches, no crown
@@ -172,7 +172,7 @@ export function AutumnSceneProbe({
                     index++
                 )
                     bareBranches.push(
-                        `branches:${object.geometry.index?.count ?? object.geometry.attributes.position.count}`,
+                        `branches:${object.geometry.attributes.position.count}`,
                     );
             }
             if (

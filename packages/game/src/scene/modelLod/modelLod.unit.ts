@@ -1,0 +1,205 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+    BoxGeometry,
+    type BufferGeometry,
+    Color,
+    Group,
+    Mesh,
+    MeshBasicMaterial,
+    OrthographicCamera,
+    PerspectiveCamera,
+    SphereGeometry,
+    Vector3,
+} from 'three';
+import { createSnowOverlayGeometry } from '../../snow/createSnowOverlayGeometry';
+import { CameraFrame } from '../../spatial/cameraFrame';
+import { createAutumnFoliageGeometry } from '../autumnFoliageGeometry';
+import { getAutumnPropWindGeometry } from '../autumnPropWind';
+import { getModelLodGeometries } from '../modelLodGeometries';
+import {
+    getModelLodRadius,
+    projectedModelDiameter,
+    registerModelLodSource,
+    selectModelLod,
+} from './modelLod';
+import { trackModelLodGroup } from './modelLodGraph';
+
+const viewport = { width: 400, height: 400 };
+const origin = new Vector3();
+
+test('projection uses zoom for orthographic views and depth for perspective views', () => {
+    const ortho = new OrthographicCamera(-2, 2, 2, -2, 0.1, 200);
+    ortho.position.z = 20;
+    const frame = new CameraFrame().update(ortho, viewport);
+    assert.equal(projectedModelDiameter(frame, origin, 0.5), 100);
+    assert.equal(projectedModelDiameter(frame, origin, 1), 200);
+    ortho.position.z = 10;
+    ortho.zoom = 2;
+    ortho.updateProjectionMatrix();
+    frame.update(ortho, viewport);
+    assert.equal(projectedModelDiameter(frame, origin, 0.5), 200);
+    const perspective = new PerspectiveCamera(60, 1, 0.1, 200);
+    perspective.position.z = 10;
+    frame.update(perspective, viewport);
+    const near = projectedModelDiameter(frame, origin, 0.5);
+    assert.equal(
+        projectedModelDiameter(frame, new Vector3(0, 0, -10), 0.5),
+        near / 2,
+    );
+    assert.equal(
+        projectedModelDiameter(frame, new Vector3(0, 0, 10), 1),
+        Infinity,
+    );
+});
+
+test('models below 200 and 80 pixels use the cheaper tiers at Medium quality', () => {
+    assert.equal(selectModelLod(200, 1), 0);
+    assert.equal(selectModelLod(199, 1), 1);
+    assert.equal(selectModelLod(80, 1), 1);
+    assert.equal(selectModelLod(79, 1), 2);
+    assert.equal(selectModelLod(150, 1.4), 0);
+    assert.equal(selectModelLod(100, 0.6), 2);
+});
+
+test('zooming out drops detail earlier while small reversals keep the current tier', () => {
+    assert.equal(selectModelLod(175, 1, 0), 1);
+    assert.equal(selectModelLod(215, 1, 1), 1);
+    assert.equal(selectModelLod(225, 1, 1), 0);
+    assert.equal(selectModelLod(70, 1, 1), 2);
+    assert.equal(selectModelLod(85, 1, 2), 2);
+    assert.equal(selectModelLod(90, 1, 2), 1);
+});
+
+test('model-wide bounds account for different authored node scales and offsets', () => {
+    const left = new Mesh(new SphereGeometry(), new MeshBasicMaterial());
+    const right = new Mesh(new SphereGeometry(), left.material);
+    left.scale.setScalar(2);
+    right.position.x = 8;
+    const group = new Group().add(left, right);
+    registerModelLodSource(group);
+    const leftRadius = getModelLodRadius(left.geometry);
+    const rightRadius = getModelLodRadius(right.geometry);
+    assert.ok(leftRadius && rightRadius);
+    assert.equal(leftRadius * 2, rightRadius);
+    assert.ok(rightRadius > 5);
+});
+
+test('foliage and wind clones retain the source model size and wind clones follow source lifetime', () => {
+    const source = new SphereGeometry();
+    registerModelLodSource(new Mesh(source));
+    const foliage = createAutumnFoliageGeometry(
+        source,
+        source,
+        new Color('white'),
+        0.6,
+        'maple',
+    );
+    const wind = getAutumnPropWindGeometry(source);
+    assert.equal(getModelLodRadius(foliage), getModelLodRadius(source));
+    assert.equal(getModelLodRadius(wind), getModelLodRadius(source));
+    let releases = 0;
+    wind.addEventListener('dispose', () => releases++);
+    source.dispose();
+    source.dispose();
+    assert.equal(releases, 1);
+    foliage.dispose();
+});
+
+test('a moving actor keeps its live mesh and material when a fade reverses or the actor is removed', async () => {
+    const material = new MeshBasicMaterial();
+    const source = new SphereGeometry(0.5, 48, 24);
+    const template = new Mesh(source, material);
+    registerModelLodSource(template);
+    const mesh = new Mesh<BufferGeometry, MeshBasicMaterial>(
+        new BoxGeometry(),
+        material,
+    );
+    const world = new Group();
+    let framesRequested = 0;
+    const tracker = trackModelLodGroup(world, () => {
+        framesRequested++;
+    });
+    const camera = new PerspectiveCamera(60, 1, 0.1, 200);
+    camera.position.z = 3;
+    const frame = new CameraFrame().update(camera, viewport);
+    // Model added after the initial mount (Suspense or spawned actor).
+    world.add(mesh);
+    assert.equal(tracker.update(frame, 0.01, 1), false);
+    // Same React mesh, with a new geometry prop replacing the placeholder.
+    mesh.geometry.dispose();
+    mesh.geometry = source;
+    mesh.position.z = -20;
+    assert.equal(tracker.update(frame, 0.13, 1), false);
+    const [, , far] = await getModelLodGeometries(source);
+    assert.equal(framesRequested, 1);
+    assert.equal(tracker.update(frame, 0.01, 1), true);
+    const incoming = mesh.children[0];
+    assert.ok(incoming instanceof Mesh);
+    assert.equal(incoming.geometry, far);
+    assert.equal(incoming.castShadow, false);
+    assert.notEqual(mesh.material, material);
+    tracker.update(frame, 0.06, 1);
+    mesh.position.z = 0;
+    camera.position.z = 2;
+    frame.update(camera, viewport);
+    assert.equal(tracker.update(frame, 0.08, 1), false);
+    assert.equal(mesh.geometry, source);
+    assert.equal(mesh.material, material);
+    assert.equal(mesh.children.length, 0);
+
+    mesh.position.z = -20;
+    tracker.update(frame, 0.13, 1);
+    tracker.update(frame, 0.2, 1);
+    assert.equal(mesh.geometry, far);
+    mesh.position.z = 0;
+    tracker.update(frame, 0.13, 1);
+    world.remove(mesh);
+    assert.equal(mesh.geometry, source);
+    assert.equal(mesh.material, material);
+    assert.equal(mesh.children.length, 0);
+    tracker.dispose();
+    source.dispose();
+});
+
+test('a sibling snow shell holds only its matching foliage clone at full detail', async () => {
+    const source = new SphereGeometry(0.5, 48, 24);
+    const material = new MeshBasicMaterial();
+    registerModelLodSource(new Mesh(source, material));
+    const foliage = createAutumnFoliageGeometry(
+        source,
+        source,
+        new Color('white'),
+        0.6,
+        'maple',
+    );
+    const crown = new Mesh(foliage, material);
+    const dryCopy = new Mesh(foliage, material);
+    dryCopy.position.x = 1;
+    const world = new Group().add(crown, dryCopy);
+    const tracker = trackModelLodGroup(world, () => {});
+    const camera = new PerspectiveCamera(60, 1, 0.1, 200);
+    camera.position.z = 20;
+    const frame = new CameraFrame().update(camera, viewport);
+    tracker.update(frame, 0.01, 1);
+    const [, , far] = await getModelLodGeometries(foliage);
+    assert.notEqual(far, foliage);
+    assert.equal(tracker.update(frame, 0.01, 1), true);
+
+    // Snow starts mid-fade. Both copies use the same source but only the
+    // first shares the shell's local transform.
+    const shell = new Mesh(createSnowOverlayGeometry(source), material);
+    world.add(shell);
+    tracker.update(frame, 0.2, 1);
+    assert.equal(crown.children.length, 0);
+    assert.equal(crown.geometry, foliage);
+    assert.equal(dryCopy.geometry, far);
+    world.remove(shell);
+    assert.equal(tracker.update(frame, 0.01, 1), true);
+    tracker.update(frame, 0.2, 1);
+    assert.equal(crown.geometry, far);
+    tracker.dispose();
+    source.dispose();
+    foliage.dispose();
+    material.dispose();
+});

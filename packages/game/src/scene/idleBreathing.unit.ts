@@ -3,15 +3,19 @@ import { test } from 'node:test';
 import {
     BoxGeometry,
     Group,
+    type Material,
     Mesh,
     MeshStandardMaterial,
+    PerspectiveCamera,
     ShaderLib,
     ShaderMaterial,
+    SphereGeometry,
     type Texture,
     Vector2,
     Vector3,
     Vector4,
 } from 'three';
+import { CameraFrame } from '../spatial/cameraFrame';
 import { patchAutumnPropWindShader } from './autumnPropWind';
 import { retainCloudShadowAttenuationMaterial } from './cloudShadowAttenuation';
 import {
@@ -43,6 +47,10 @@ import {
     releaseIdleBreathingSubtree,
     resolveIdleBreathingAmplitude,
 } from './idleBreathing';
+import { registerModelLodSource } from './modelLod/modelLod';
+import { createModelLodDebugMaterials } from './modelLod/modelLodDebug';
+import { trackModelLodGroup } from './modelLod/modelLodGraph';
+import { getModelLodGeometries } from './modelLodGeometries';
 
 test('every breathing role stays inside the GAME_ART stretch range', () => {
     for (const amplitude of Object.values(idleBreathingAmplitudes)) {
@@ -422,6 +430,68 @@ test('an entity binds its own copies of shared materials and gives them back', (
         MeshStandardMaterial.prototype.onBeforeCompile,
     );
     assert.equal(bindings.size, 0);
+});
+
+test('breathing scans preserve active LOD fades and their inspector wireframes', async () => {
+    const shared = new MeshStandardMaterial();
+    const owned = new MeshStandardMaterial();
+    Reflect.set(owned, '__r3f', {});
+    const geometry = new SphereGeometry(0.5, 48, 24);
+    const mesh = new Mesh(geometry, [shared, owned]);
+    const root = new Group().add(mesh);
+    registerModelLodSource(root);
+    const uniforms = createIdleBreathingWorldUniforms({ value: 0 });
+    const bindings = new Map();
+    const bound = new WeakSet<Material>();
+    const scan = () =>
+        bindIdleBreathingSubtree(root, uniforms, bindings, bound);
+    scan();
+    const breathing = mesh.material;
+    assert.notEqual(breathing[0], shared);
+    assert.equal(breathing[1], owned);
+    const inspector = createModelLodDebugMaterials();
+    const tracker = trackModelLodGroup(root, () => {});
+    const camera = new PerspectiveCamera(60, 1, 0.1, 200);
+    camera.position.z = 30;
+    const viewport = { width: 400, height: 400 };
+    const frame = new CameraFrame().update(camera, viewport);
+    const update = (delta: number) =>
+        tracker.update(frame, delta, 1, inspector);
+
+    update(0.01);
+    const stableWireframe = mesh.children[0];
+    assert.ok(stableWireframe instanceof Mesh);
+    scan();
+    assert.equal(stableWireframe.material, inspector[0]);
+    const [, , far] = await getModelLodGeometries(geometry);
+    assert.equal(update(0.01), true);
+    const draws = new Map<Mesh, Material | Material[]>();
+    root.traverse((object) => {
+        if (object instanceof Mesh) draws.set(object, object.material);
+    });
+    // Both surface draws and their respective wireframes remain LOD-owned.
+    assert.equal(draws.size, 4);
+    scan();
+    for (const [draw, material] of draws) assert.equal(draw.material, material);
+    assert.equal(bindings.size, 2);
+    assert.equal(update(0.2), false);
+    assert.equal(mesh.geometry, far);
+    assert.equal(mesh.material, breathing);
+
+    // An unmount may release breathing before the LOD tracker releases a fade.
+    camera.position.z = 2;
+    frame.update(camera, viewport);
+    assert.equal(update(0.01), true);
+    releaseIdleBreathingSubtree(root, bindings);
+    tracker.dispose();
+    assert.equal(mesh.material[0], shared);
+    assert.equal(mesh.material[1], owned);
+    assert.equal(mesh.geometry, geometry);
+    assert.equal(mesh.children.length, 0);
+    for (const material of inspector) material.dispose();
+    geometry.dispose();
+    shared.dispose();
+    owned.dispose();
 });
 
 test('a breathing copy of a cloud-shaded material gets the cloud shader once', () => {

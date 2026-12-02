@@ -37,16 +37,14 @@ export async function generateMetadata({
     params,
 }: OccasionPageProps): Promise<Metadata> {
     const { occasionSlug } = await params;
-    const occasion = await getOccasion(occasionSlug);
-    const rulesTitle = occasion.privacyNotice
-        ? 'Pravila darivanja'
-        : 'Pravila natječaja';
+    const { information } = await getOccasion(occasionSlug);
+    const rulesTitle = information.rulesTitle?.trim() || 'Pravila natječaja';
 
     return createPublicMetadata({
-        title: `${rulesTitle} ${occasion.information.name}`,
-        description: occasion.privacyNotice
-            ? 'Pročitaj uvjete darivanja, kako dobiti dnevne i završni poklon te kako obrađujemo podatke u Adventskom kalendaru 2026.'
-            : `Pročitaj službena pravila za sudjelovanje u natječaju ${occasion.information.name}.`,
+        title: `${rulesTitle} ${information.name}`,
+        description:
+            information.metaDescription?.trim() ||
+            `Pročitaj službena pravila za sudjelovanje u natječaju ${information.name}.`,
         path: `/legalno/natjecaji/${encodeURIComponent(occasionSlug)}`,
         eyebrow: rulesTitle,
     });
@@ -54,7 +52,9 @@ export async function generateMetadata({
 
 export default async function OccasionPage({ params }: OccasionPageProps) {
     const { occasionSlug } = await params;
-    const occasion = await getOccasion(occasionSlug);
+    const { information } = await getOccasion(occasionSlug);
+    const rulesTitle = information.rulesTitle?.trim() || 'Pravila natječaja';
+    const privacyNotice = information.privacyNotice?.trim();
 
     const formatDate = (dateString: string) =>
         new Date(dateString).toLocaleDateString('hr-HR', {
@@ -75,13 +75,13 @@ export default async function OccasionPage({ params }: OccasionPageProps) {
             timeZoneName: 'short',
         });
 
-    const rulesChangedDate = occasion.information.rulesChangedDate
-        ? formatDate(occasion.information.rulesChangedDate)
+    const rulesChangedDate = information.rulesChangedDate
+        ? formatDate(information.rulesChangedDate)
         : null;
 
-    const startDate = formatDateTime(occasion.information.startDate);
-    const endDate = occasion.information.endDate
-        ? formatDateTime(occasion.information.endDate)
+    const startDate = formatDateTime(information.startDate);
+    const endDate = information.endDate
+        ? formatDateTime(information.endDate)
         : null;
 
     return (
@@ -89,11 +89,10 @@ export default async function OccasionPage({ params }: OccasionPageProps) {
             <Stack>
                 <PageHeader
                     padded
-                    header={`${occasion.privacyNotice ? 'Pravila darivanja' : 'Pravila natječaja'} - ${occasion.information.name}`}
+                    header={`${rulesTitle} - ${information.name}`}
                     alternativeName={
-                        occasion.privacyNotice
-                            ? 'Digitalni poklon za svako valjano otvaranje i fizički poklon za sva 24 otvorena polja.'
-                            : `Saznaj kako sudjelovati, osvojiti nagrade i koje su obveze organizatora natječaja - ${occasion.information.name}.`
+                        information.intro?.trim() ||
+                        `Saznaj kako sudjelovati, osvojiti nagrade i koje su obveze organizatora natječaja - ${information.name}.`
                     }
                     headerChildren={
                         <Row spacing={2} className="flex-wrap">
@@ -113,15 +112,15 @@ export default async function OccasionPage({ params }: OccasionPageProps) {
                     }
                 />
 
-                <Markdown size="md">{occasion.information.rules}</Markdown>
+                <Markdown size="md">{information.rules}</Markdown>
 
-                {occasion.privacyNotice && (
+                {privacyNotice && (
                     <Markdown
                         size="md"
                         id="privatnost"
                         className="mt-8 scroll-mt-24"
                     >
-                        {occasion.privacyNotice}
+                        {privacyNotice}
                     </Markdown>
                 )}
 

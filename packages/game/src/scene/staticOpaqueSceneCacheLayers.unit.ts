@@ -2,26 +2,39 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
     BoxGeometry,
+    type BufferGeometry,
     Group,
     InstancedMesh,
     type Material,
     Mesh,
     MeshStandardMaterial,
+    PerspectiveCamera,
     PlaneGeometry,
     Scene,
     ShaderMaterial,
+    SphereGeometry,
 } from 'three';
+import { CameraFrame } from '../spatial/cameraFrame';
+import { registerModelLodSource } from './modelLod/modelLod';
+import { trackModelLodGroup } from './modelLod/modelLodGraph';
+import { getModelLodGeometries } from './modelLodGeometries';
 import {
+    buildBoundaryRuntimeSignature,
     countBoundaryLayerChanges,
     resolveLayerState,
     type StaticOpaqueSceneCacheGroup,
     StaticOpaqueSceneCacheRegistry,
 } from './StaticOpaqueSceneCache';
+import { countGeometryTriangles } from './weatherSurfaceGeometry';
 
-function createBoundary(group: StaticOpaqueSceneCacheGroup, scene: Scene) {
+function createBoundary(
+    group: StaticOpaqueSceneCacheGroup,
+    scene: Scene,
+    geometry: BufferGeometry = new BoxGeometry(),
+) {
     const root = new Group();
-    const mesh = new Mesh<BoxGeometry, Material>(
-        new BoxGeometry(),
+    const mesh = new Mesh<BufferGeometry, Material>(
+        geometry,
         new MeshStandardMaterial(),
     );
     root.add(mesh);
@@ -33,7 +46,7 @@ function createBoundary(group: StaticOpaqueSceneCacheGroup, scene: Scene) {
             instanceCount: 1,
             root,
             submissionCount: 1,
-            triangleCount: 12,
+            triangleCount: countGeometryTriangles(geometry),
         },
         mesh,
     };
@@ -58,6 +71,76 @@ function createLayeredScene() {
 }
 
 describe('layered static opaque scene cache', () => {
+    it('invalidates an instant LOD swap after simplification and keeps both draws live during a fade', async (t) => {
+        let reducedMotion = true;
+        const savedWindow = Object.getOwnPropertyDescriptor(
+            globalThis,
+            'window',
+        );
+        Object.defineProperty(globalThis, 'window', {
+            configurable: true,
+            value: { matchMedia: () => ({ matches: reducedMotion }) },
+        });
+        t.after(() => {
+            if (savedWindow)
+                Object.defineProperty(globalThis, 'window', savedWindow);
+            else Reflect.deleteProperty(globalThis, 'window');
+        });
+
+        const source = new SphereGeometry(0.5, 48, 24);
+        const { entry, mesh } = createBoundary(
+            'static-props',
+            new Scene(),
+            source,
+        );
+        registerModelLodSource(mesh);
+        const registry = new StaticOpaqueSceneCacheRegistry(() => {});
+        registry.setBoundary(Symbol(), entry);
+        const tracker = trackModelLodGroup(entry.root, () => {});
+        t.after(() => {
+            tracker.dispose();
+            source.dispose();
+            mesh.material.dispose();
+        });
+        const camera = new PerspectiveCamera(60, 1, 0.1, 200);
+        camera.position.z = 20;
+        const viewport = { width: 400, height: 400 };
+        const frame = new CameraFrame().update(camera, viewport);
+        const cached = registry.getSnapshot();
+        const signature = () =>
+            buildBoundaryRuntimeSignature(
+                cached.boundaries,
+                cached.renderables,
+            );
+        const changes = () => {
+            const { boundaries, liveBoundaries } = registry.getSnapshot();
+            return countBoundaryLayerChanges(boundaries, liveBoundaries);
+        };
+
+        // The camera is already stationary when an idle slot supplies the cheaper topology.
+        assert.equal(tracker.update(frame, 0, 1), false);
+        const originalSignature = signature();
+        const [, , far] = await getModelLodGeometries(source);
+        assert.equal(tracker.update(frame, 0.01, 1), false);
+        assert.equal(mesh.geometry, far);
+        assert.deepEqual(changes(), { becameCached: 0, becameLive: 0 });
+        assert.notEqual(signature(), originalSignature);
+
+        reducedMotion = false;
+        camera.position.z = 2;
+        frame.update(camera, viewport);
+        assert.equal(tracker.update(frame, 0, 1), true);
+        assert.deepEqual(changes(), { becameCached: 0, becameLive: 1 });
+        registry.invalidate('layer-change');
+        assert.equal(tracker.update(frame, 0.09, 1), true);
+        assert.deepEqual(registry.getSnapshot().liveBoundaries, [entry]);
+        assert.deepEqual(changes(), { becameCached: 0, becameLive: 0 });
+        assert.equal(tracker.update(frame, 0.12, 1), false);
+        assert.equal(mesh.geometry, source);
+        assert.deepEqual(changes(), { becameCached: 1, becameLive: 0 });
+        registry.invalidate('layer-change');
+        assert.deepEqual(registry.getSnapshot().boundaries, [entry]);
+    });
     it('counts the submitted geometry as terrain switches from an instanced fallback to a merged surface', () => {
         const registry = new StaticOpaqueSceneCacheRegistry(() => {});
         const { entry, mesh } = createBoundary('base-terrain', new Scene());

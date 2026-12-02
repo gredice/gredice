@@ -2,8 +2,13 @@
 
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { Slider as SliderPrimitive } from '@base-ui/react/slider';
-import type { HTMLAttributes, ReactNode } from 'react';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import type {
+    HTMLAttributes,
+    ReactNode,
+    PointerEvent as ReactPointerEvent,
+    TouchEvent as ReactTouchEvent,
+} from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { UiDirection, UiOrientation } from '../lib/primitiveTypes';
 import { cx } from '../utils';
 
@@ -37,6 +42,141 @@ function invertValues(values: number[] | undefined, min: number, max: number) {
     }
 
     return values.map((value) => min + max - value).reverse();
+}
+
+/**
+ * Keeps a drag with the pointer that started it. Base UI's pointer drag
+ * follows every pointer on the page, so another finger moved the thumb and
+ * ended the drag when it lifted. A finger drags through Base UI's touch drag
+ * instead, which keeps to the touch that started it, and a held slider
+ * ignores presses from other pointers until it is released. While a
+ * pointer holds the slider, the control has `data-pressed`, because Base UI
+ * marks a finger's drag `data-dragging` only after a few moves.
+ */
+type HeldPointer = {
+    pointerId: number;
+    pointerType: string;
+    /** The touch of a finger's hold, known from its touchstart. */
+    touchId?: number;
+};
+
+function useHeldPointerDrag(disabled: boolean | undefined) {
+    const heldRef = useRef<HeldPointer | null>(null);
+    const controlRef = useRef<HTMLDivElement>(null);
+    const [pressed, setPressed] = useState(false);
+
+    useEffect(() => {
+        const control = controlRef.current;
+        if (!control) {
+            return;
+        }
+
+        // Chromium holds back a finger's moves within its touch slop (about
+        // 15 px) unless the touchstart is cancelled, and Base UI's touchstart
+        // listener is passive. Other fingers never get here while one holds.
+        function claimHeldTouch(event: TouchEvent) {
+            if (heldRef.current?.pointerType === 'touch' && event.cancelable) {
+                event.preventDefault();
+            }
+        }
+        control.addEventListener('touchstart', claimHeldTouch, {
+            passive: false,
+        });
+        return () => control.removeEventListener('touchstart', claimHeldTouch);
+    }, []);
+
+    return {
+        // A phone sheet (Base UI Drawer) stops the document touchmoves it
+        // may swipe on before a finger drag hears them, so a slider is never
+        // a place to swipe the sheet from. Any value but the cross axis 'x'
+        // ignores the swipe outright.
+        'data-base-ui-swipe-ignore': '',
+        'data-pressed': pressed ? '' : undefined,
+        ref: controlRef,
+        onPointerDownCapture(event: ReactPointerEvent<HTMLDivElement>) {
+            const held = heldRef.current;
+            if (held && held.pointerId !== event.pointerId) {
+                event.stopPropagation();
+                return;
+            }
+
+            // Base UI drags only a primary press on an enabled slider.
+            if (disabled || event.button !== 0) {
+                return;
+            }
+
+            const { pointerId, pointerType } = event;
+            const doc = event.currentTarget.ownerDocument;
+            const hold: HeldPointer = { pointerId, pointerType };
+            heldRef.current = hold;
+            setPressed(true);
+            function release() {
+                if (heldRef.current === hold) {
+                    heldRef.current = null;
+                    setPressed(false);
+                }
+                doc.removeEventListener('pointerup', onPointerEnd, true);
+                doc.removeEventListener('pointercancel', onPointerEnd, true);
+                doc.removeEventListener('pointermove', onPointerMove, true);
+                doc.removeEventListener('touchend', onTouchEnd, true);
+                doc.removeEventListener('touchcancel', onTouchEnd, true);
+            }
+            function onPointerEnd(endEvent: PointerEvent) {
+                if (endEvent.pointerId === pointerId) {
+                    release();
+                }
+            }
+            // Base UI also ends its drag when the page never saw the
+            // pointerup: on a move with no button held, or on the touchend
+            // of the finger that drags. The hold ends with it.
+            function onPointerMove(moveEvent: PointerEvent) {
+                if (
+                    moveEvent.pointerId === pointerId &&
+                    moveEvent.buttons === 0
+                ) {
+                    release();
+                }
+            }
+            function onTouchEnd(touchEvent: TouchEvent) {
+                const touches = Array.from(touchEvent.changedTouches);
+                if (
+                    touches.some((touch) => touch.identifier === hold.touchId)
+                ) {
+                    release();
+                }
+            }
+            doc.addEventListener('pointerup', onPointerEnd, true);
+            doc.addEventListener('pointercancel', onPointerEnd, true);
+            doc.addEventListener('pointermove', onPointerMove, true);
+            doc.addEventListener('touchend', onTouchEnd, true);
+            doc.addEventListener('touchcancel', onTouchEnd, true);
+        },
+        onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+            // Base UI skips its pointer drag for a press with its default
+            // prevented and starts its touch drag on the touchstart that
+            // follows. Without touch events, fingers keep the pointer drag.
+            if (event.pointerType === 'touch' && 'ontouchstart' in window) {
+                event.preventDefault();
+            }
+        },
+        onTouchStartCapture(event: ReactTouchEvent<HTMLDivElement>) {
+            const held = heldRef.current;
+            // A pen press can be followed by its own touchstart (Apple Pencil).
+            if (!held || held.pointerType === 'pen') {
+                return;
+            }
+
+            const touches = Array.from(event.changedTouches);
+            if (held.pointerType === 'touch' && held.touchId === undefined) {
+                held.touchId = touches[0]?.identifier;
+                return;
+            }
+
+            if (!touches.some((touch) => touch.identifier === held.touchId)) {
+                event.stopPropagation();
+            }
+        },
+    };
 }
 
 export function Slider({
@@ -88,6 +228,7 @@ export function Slider({
         : value;
     const thumbInputRefs = useRef<Array<HTMLInputElement | null>>([]);
     const thumbCount = value?.length ?? defaultValue?.length ?? 1;
+    const heldPointerDrag = useHeldPointerDrag(disabled);
 
     function toPublicValue(nextValue: number | number[]) {
         // Base UI sends a number for single-thumb pointer input, even with array values.
@@ -160,6 +301,7 @@ export function Slider({
                     className={cx(
                         'relative flex w-full touch-none select-none items-center data-[orientation=vertical]:h-full data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col',
                     )}
+                    {...heldPointerDrag}
                 >
                     <SliderPrimitive.Track
                         className={cx(

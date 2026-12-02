@@ -1,7 +1,10 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page } from '@playwright/test';
 import { readColors } from './colorContrast';
-import { GameSettingsPiecesStory } from './GameSettingsPiecesStory';
+import {
+    GameSettingsPiecesStory,
+    GameSettingsSheetSliderStory,
+} from './GameSettingsPiecesStory';
 
 const grassRim = 'rgb(76, 154, 29)';
 const ripeRim = 'rgb(157, 31, 21)';
@@ -157,6 +160,500 @@ test('the slider keeps its name and keyboard steps, and shows its value', async 
         trackBox.y + trackBox.height / 2 - 18,
     );
     await expect(slider).toHaveValue('75');
+});
+
+test.describe('a second finger during a slider drag', () => {
+    test.use({ hasTouch: true, viewport: { width: 1280, height: 900 } });
+
+    // Where the other finger is, and whether it lands before the drag.
+    const secondFingers = [
+        { name: 'lands beside the card', onTrack: false, first: false },
+        { name: 'lands on the track', onTrack: true, first: false },
+        { name: 'rests beside the card', onTrack: false, first: true },
+    ];
+
+    for (const theme of ['light', 'dark'] as const) {
+        for (const second of secondFingers) {
+            test(`a finger that ${second.name} and lifts keeps the drag with the dragging finger in the ${theme} theme`, async ({
+                mount,
+                page,
+            }) => {
+                if (theme === 'dark') {
+                    await page.evaluate(() =>
+                        document.documentElement.classList.add('dark'),
+                    );
+                }
+                await mount(<GameSettingsPiecesStory />);
+
+                const slider = page.getByRole('slider', { name: 'Glavno' });
+                const root = page.locator('[data-game-slider]');
+                const changes = page.getByTestId('volume-changes');
+                const commits = page.getByTestId('volume-commits');
+                const track = root.locator('[class*="sliderTrack"]');
+                const thumb = root.locator('[class*="sliderThumb"]');
+                const pressed = root.locator('[data-pressed]');
+                const [trackBox, cardBox] = await Promise.all([
+                    track.boundingBox(),
+                    page.getByTestId('tray').boundingBox(),
+                ]);
+                if (!trackBox || !cardBox) {
+                    throw new Error('Expected the slider track in its card');
+                }
+                const y = trackBox.y + trackBox.height / 2;
+                const dragging = (fraction: number) => ({
+                    id: 1,
+                    x: trackBox.x + trackBox.width * fraction,
+                    y,
+                });
+                const other = {
+                    id: 2,
+                    x: second.onTrack
+                        ? trackBox.x + trackBox.width * 0.8
+                        : cardBox.x + cardBox.width + 200,
+                    y,
+                };
+                const otherMoved = { ...other, x: other.x + 30 };
+                const touch = await page.context().newCDPSession(page);
+                const resting = second.first ? [other] : [];
+
+                if (second.first) {
+                    await touch.send('Input.dispatchTouchEvent', {
+                        type: 'touchStart',
+                        touchPoints: [other],
+                    });
+                }
+                await touch.send('Input.dispatchTouchEvent', {
+                    type: 'touchStart',
+                    touchPoints: [...resting, dragging(0.25)],
+                });
+                // The thumb squishes on the press, before the finger moves.
+                await expect(pressed).toHaveCount(1);
+                await expect(thumb).toHaveCSS('scale', '0.96');
+                for (const fraction of [0.3, 0.35, 0.4]) {
+                    await touch.send('Input.dispatchTouchEvent', {
+                        type: 'touchMove',
+                        touchPoints: [...resting, dragging(fraction)],
+                    });
+                }
+                await expect(slider).toHaveValue('40');
+                await expect(root).toHaveAttribute('data-dragging', '');
+
+                if (!second.first) {
+                    await touch.send('Input.dispatchTouchEvent', {
+                        type: 'touchStart',
+                        touchPoints: [dragging(0.4), other],
+                    });
+                }
+                await touch.send('Input.dispatchTouchEvent', {
+                    type: 'touchMove',
+                    touchPoints: [dragging(0.4), otherMoved],
+                });
+                // A touchEnd lifts the fingers it lists.
+                await touch.send('Input.dispatchTouchEvent', {
+                    type: 'touchEnd',
+                    touchPoints: [otherMoved],
+                });
+
+                // The drag goes on with the finger that started it.
+                await touch.send('Input.dispatchTouchEvent', {
+                    type: 'touchMove',
+                    touchPoints: [dragging(0.6)],
+                });
+                await expect(slider).toHaveValue('60');
+                await expect(root).toHaveAttribute('data-dragging', '');
+                await expect(commits).toHaveText('');
+
+                await touch.send('Input.dispatchTouchEvent', {
+                    type: 'touchEnd',
+                    touchPoints: [],
+                });
+                await touch.detach();
+
+                await expect(commits).toHaveText('60');
+                await expect(root).not.toHaveAttribute('data-dragging');
+                await expect(pressed).toHaveCount(0);
+                // The other finger never moved the thumb.
+                await expect(changes).toHaveText('25,30,35,40,60');
+            });
+        }
+
+        test(`a finger's first small moves drag the slider from a pressed thumb in the ${theme} theme`, async ({
+            mount,
+            page,
+        }) => {
+            if (theme === 'dark') {
+                await page.evaluate(() =>
+                    document.documentElement.classList.add('dark'),
+                );
+            }
+            await mount(<GameSettingsPiecesStory />);
+
+            const slider = page.getByRole('slider', { name: 'Glavno' });
+            const root = page.locator('[data-game-slider]');
+            const thumb = root.locator('[class*="sliderThumb"]');
+            const pressed = root.locator('[data-pressed]');
+            const changes = page.getByTestId('volume-changes');
+            const commits = page.getByTestId('volume-commits');
+            const [trackBox, thumbBox] = await Promise.all([
+                root.locator('[class*="sliderTrack"]').boundingBox(),
+                thumb.boundingBox(),
+            ]);
+            if (!trackBox || !thumbBox) {
+                throw new Error('Expected the slider track and thumb');
+            }
+            // Steps of 1 % of the track, all within Chromium's 15 px touch
+            // slop, where it holds back touchmove unless the slider claims
+            // the touch.
+            const onePercent = trackBox.width / 100;
+            expect(onePercent * 3).toBeLessThan(15);
+            const x = thumbBox.x + thumbBox.width / 2;
+            const y = thumbBox.y + thumbBox.height / 2;
+            const touch = await page.context().newCDPSession(page);
+
+            await touch.send('Input.dispatchTouchEvent', {
+                type: 'touchStart',
+                touchPoints: [{ id: 1, x, y }],
+            });
+            await expect(pressed).toHaveCount(1);
+            await expect(thumb).toHaveCSS('scale', '0.96');
+            await expect(slider).toHaveValue('50');
+
+            for (const step of [1, 2, 3]) {
+                await touch.send('Input.dispatchTouchEvent', {
+                    type: 'touchMove',
+                    touchPoints: [{ id: 1, x: x + onePercent * step, y }],
+                });
+                await expect(slider).toHaveValue(String(50 + step));
+            }
+            await expect(commits).toHaveText('');
+
+            await touch.send('Input.dispatchTouchEvent', {
+                type: 'touchEnd',
+                touchPoints: [],
+            });
+            await touch.detach();
+
+            await expect(commits).toHaveText('53');
+            await expect(changes).toHaveText('51,52,53');
+            await expect(pressed).toHaveCount(0);
+        });
+
+        test(`a mouse press during a finger drag leaves the drag with the finger in the ${theme} theme`, async ({
+            mount,
+            page,
+        }) => {
+            if (theme === 'dark') {
+                await page.evaluate(() =>
+                    document.documentElement.classList.add('dark'),
+                );
+            }
+            await mount(<GameSettingsPiecesStory />);
+
+            const slider = page.getByRole('slider', { name: 'Glavno' });
+            const changes = page.getByTestId('volume-changes');
+            const commits = page.getByTestId('volume-commits');
+            const trackBox = await page
+                .locator('[data-game-slider] [class*="sliderTrack"]')
+                .boundingBox();
+            if (!trackBox) {
+                throw new Error('Expected the slider track');
+            }
+            const y = trackBox.y + trackBox.height / 2;
+            const at = (fraction: number) =>
+                trackBox.x + trackBox.width * fraction;
+            const touch = await page.context().newCDPSession(page);
+
+            await touch.send('Input.dispatchTouchEvent', {
+                type: 'touchStart',
+                touchPoints: [{ id: 1, x: at(0.25), y }],
+            });
+            await touch.send('Input.dispatchTouchEvent', {
+                type: 'touchMove',
+                touchPoints: [{ id: 1, x: at(0.4), y }],
+            });
+            await expect(slider).toHaveValue('40');
+
+            // The mouse presses the track elsewhere and lets go.
+            await page.mouse.move(at(0.8), y);
+            await page.mouse.down();
+            await page.mouse.up();
+            await expect(slider).toHaveValue('40');
+            await expect(commits).toHaveText('');
+
+            await touch.send('Input.dispatchTouchEvent', {
+                type: 'touchMove',
+                touchPoints: [{ id: 1, x: at(0.6), y }],
+            });
+            await expect(slider).toHaveValue('60');
+            await touch.send('Input.dispatchTouchEvent', {
+                type: 'touchEnd',
+                touchPoints: [],
+            });
+            await touch.detach();
+
+            await expect(commits).toHaveText('60');
+            await expect(changes).toHaveText('25,40,60');
+        });
+
+        test(`a mouse button let go where the page cannot see it releases the slider in the ${theme} theme`, async ({
+            mount,
+            page,
+        }) => {
+            if (theme === 'dark') {
+                await page.evaluate(() =>
+                    document.documentElement.classList.add('dark'),
+                );
+            }
+            await mount(<GameSettingsPiecesStory />);
+
+            const slider = page.getByRole('slider', { name: 'Glavno' });
+            const root = page.locator('[data-game-slider]');
+            const thumb = root.locator('[class*="sliderThumb"]');
+            const pressed = root.locator('[data-pressed]');
+            const commits = page.getByTestId('volume-commits');
+            const trackBox = await root
+                .locator('[class*="sliderTrack"]')
+                .boundingBox();
+            if (!trackBox) {
+                throw new Error('Expected the slider track');
+            }
+            const y = trackBox.y + trackBox.height / 2;
+            const at = (fraction: number) =>
+                trackBox.x + trackBox.width * fraction;
+            const input = await page.context().newCDPSession(page);
+
+            await page.mouse.move(at(0.5), y);
+            await page.mouse.down();
+            await page.mouse.move(at(0.6), y);
+            await expect(slider).toHaveValue('60');
+            await expect(pressed).toHaveCount(1);
+            // The button comes up outside the window: the page sees no
+            // pointerup, only the next move with no button held.
+            await input.send('Input.dispatchMouseEvent', {
+                type: 'mouseMoved',
+                x: at(0.62),
+                y: y + 60,
+                button: 'none',
+                buttons: 0,
+            });
+            await expect(commits).toHaveText('60');
+            await expect(pressed).toHaveCount(0);
+            await expect(thumb).toHaveCSS('scale', 'none');
+
+            // A finger drags the slider again.
+            await input.send('Input.dispatchTouchEvent', {
+                type: 'touchStart',
+                touchPoints: [{ id: 1, x: at(0.2), y }],
+            });
+            await input.send('Input.dispatchTouchEvent', {
+                type: 'touchMove',
+                touchPoints: [{ id: 1, x: at(0.25), y }],
+            });
+            await expect(slider).toHaveValue('25');
+            await input.send('Input.dispatchTouchEvent', {
+                type: 'touchEnd',
+                touchPoints: [],
+            });
+            await input.detach();
+            await expect(commits).toHaveText('60,25');
+            await expect(pressed).toHaveCount(0);
+        });
+
+        test(`a finger's lift releases the slider when its pointerup is lost in the ${theme} theme`, async ({
+            mount,
+            page,
+        }) => {
+            if (theme === 'dark') {
+                await page.evaluate(() =>
+                    document.documentElement.classList.add('dark'),
+                );
+            }
+            await mount(<GameSettingsPiecesStory />);
+
+            const slider = page.getByRole('slider', { name: 'Glavno' });
+            const root = page.locator('[data-game-slider]');
+            const pressed = root.locator('[data-pressed]');
+            const commits = page.getByTestId('volume-commits');
+            const trackBox = await root
+                .locator('[class*="sliderTrack"]')
+                .boundingBox();
+            if (!trackBox) {
+                throw new Error('Expected the slider track');
+            }
+            const y = trackBox.y + trackBox.height / 2;
+            const at = (fraction: number) =>
+                trackBox.x + trackBox.width * fraction;
+            // Something else on the page swallows the next pointerup.
+            await page.evaluate(() => {
+                function swallow(event: PointerEvent) {
+                    event.stopImmediatePropagation();
+                    window.removeEventListener('pointerup', swallow, true);
+                }
+                window.addEventListener('pointerup', swallow, true);
+            });
+            const touch = await page.context().newCDPSession(page);
+
+            for (const { id, from, to } of [
+                { id: 1, from: 0.2, to: 0.3 },
+                { id: 2, from: 0.8, to: 0.7 },
+            ]) {
+                await touch.send('Input.dispatchTouchEvent', {
+                    type: 'touchStart',
+                    touchPoints: [{ id, x: at(from), y }],
+                });
+                await touch.send('Input.dispatchTouchEvent', {
+                    type: 'touchMove',
+                    touchPoints: [{ id, x: at(to), y }],
+                });
+                await expect(slider).toHaveValue(String(Math.round(to * 100)));
+                await touch.send('Input.dispatchTouchEvent', {
+                    type: 'touchEnd',
+                    touchPoints: [],
+                });
+                await expect(pressed).toHaveCount(0);
+            }
+            await touch.detach();
+
+            await expect(commits).toHaveText('30,70');
+        });
+    }
+
+    test('a single finger and a mouse still drag the slider and commit once', async ({
+        mount,
+        page,
+    }) => {
+        await mount(<GameSettingsPiecesStory />);
+
+        const slider = page.getByRole('slider', { name: 'Glavno' });
+        const commits = page.getByTestId('volume-commits');
+        const track = page.locator('[data-game-slider] [class*="sliderTrack"]');
+        const trackBox = await track.boundingBox();
+        if (!trackBox) {
+            throw new Error('Expected the slider track');
+        }
+        const y = trackBox.y + trackBox.height / 2;
+        const at = (fraction: number) => trackBox.x + trackBox.width * fraction;
+        const touch = await page.context().newCDPSession(page);
+
+        await touch.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: [{ id: 1, x: at(0.2), y }],
+        });
+        await expect(slider).toHaveValue('20');
+        await touch.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [{ id: 1, x: at(0.7), y }],
+        });
+        await expect(slider).toHaveValue('70');
+        await touch.send('Input.dispatchTouchEvent', {
+            type: 'touchEnd',
+            touchPoints: [],
+        });
+        await touch.detach();
+        await expect(commits).toHaveText('70');
+
+        await page.mouse.move(at(0.7), y);
+        await page.mouse.down();
+        await page.mouse.move(at(0.45), y, { steps: 4 });
+        await expect(slider).toHaveValue('45');
+        await page.mouse.up();
+        await expect(commits).toHaveText('70,45');
+        await expect(slider).toBeFocused();
+    });
+});
+
+test.describe('a finger drag on a slider in a phone sheet', () => {
+    test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+    // A sheet that does not scroll, and one scrolled to its top, where a
+    // downward move could start a swipe that closes the sheet.
+    const drags = [
+        { name: 'straight across a short sheet', tall: false, drift: 0 },
+        { name: 'drifting down in a short sheet', tall: false, drift: 4 },
+        {
+            name: 'drifting down at the top of a tall sheet',
+            tall: true,
+            drift: 4,
+        },
+    ];
+
+    for (const theme of ['light', 'dark'] as const) {
+        for (const drag of drags) {
+            test(`a finger dragging ${drag.name} moves the slider in the ${theme} theme`, async ({
+                mount,
+                page,
+            }) => {
+                await page.emulateMedia({ reducedMotion: 'reduce' });
+                if (theme === 'dark') {
+                    await page.evaluate(() =>
+                        document.documentElement.classList.add('dark'),
+                    );
+                }
+                await mount(<GameSettingsSheetSliderStory tall={drag.tall} />);
+
+                const sheet = page.getByRole('dialog', { name: 'Zvuk' });
+                await expect(sheet).toBeVisible();
+                await expect(sheet).not.toHaveAttribute('data-starting-style');
+                await expect(
+                    page.locator('[data-modal-backdrop="mobile"]'),
+                ).toHaveCount(1);
+                const scroll = await sheet
+                    .locator('[data-modal-scroll-content]')
+                    .evaluate((element) => ({
+                        overflows: element.scrollHeight > element.clientHeight,
+                        top: element.scrollTop,
+                    }));
+                expect(scroll).toEqual({ overflows: drag.tall, top: 0 });
+
+                const slider = page.getByRole('slider', { name: 'Glavno' });
+                const root = sheet.locator('[data-game-slider]');
+                const changes = page.getByTestId('volume-changes');
+                const commits = page.getByTestId('volume-commits');
+                const [trackBox, thumbBox] = await Promise.all([
+                    root.locator('[class*="sliderTrack"]').boundingBox(),
+                    root.locator('[class*="sliderThumb"]').boundingBox(),
+                ]);
+                if (!trackBox || !thumbBox) {
+                    throw new Error('Expected the slider track and thumb');
+                }
+                const onePercent = trackBox.width / 100;
+                const x = thumbBox.x + thumbBox.width / 2;
+                const y = thumbBox.y + thumbBox.height / 2;
+                const touch = await page.context().newCDPSession(page);
+
+                await touch.send('Input.dispatchTouchEvent', {
+                    type: 'touchStart',
+                    touchPoints: [{ id: 1, x, y }],
+                });
+                await expect(slider).toHaveValue('50');
+                const targets = [51, 52, 53, 60, 70];
+                for (const [index, target] of targets.entries()) {
+                    await touch.send('Input.dispatchTouchEvent', {
+                        type: 'touchMove',
+                        touchPoints: [
+                            {
+                                id: 1,
+                                x: x + onePercent * (target - 50),
+                                y: y + drag.drift * (index + 1),
+                            },
+                        ],
+                    });
+                    await expect(slider).toHaveValue(String(target));
+                }
+                await touch.send('Input.dispatchTouchEvent', {
+                    type: 'touchEnd',
+                    touchPoints: [],
+                });
+                await touch.detach();
+
+                await expect(commits).toHaveText('70');
+                await expect(changes).toHaveText(targets.join(','));
+                // The sheet stayed where it was.
+                await expect(sheet).toBeVisible();
+                await expect(sheet).not.toHaveAttribute('data-swiping');
+            });
+        }
+    }
 });
 
 test('the select well opens its list as a game card with 44 px options', async ({

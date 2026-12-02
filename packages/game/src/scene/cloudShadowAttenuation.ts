@@ -22,6 +22,7 @@ import {
  */
 const CLOUD_SHADOW_SHADER_CACHE_KEY = 'gredice-cloud-shadow-ellipses-v1';
 const CLOUD_SHADOW_MAX_PROJECTION_SLOPE = 1.5;
+const cloudShadowFragmentMarker = '// gredice:cloud-shadow-attenuation';
 
 /** The most ellipses any tier draws (GAME_ART: 6 / 4 / 0). */
 export const cloudShadowEllipseCapacity = 6;
@@ -156,6 +157,7 @@ export type CloudShadowUniformTable = Readonly<Record<string, IUniform>>;
 
 type CloudShadowMaterialPatchState = {
     consumerCount: number;
+    uniforms: CloudShadowUniformTable;
     originalCustomProgramCacheKey: Material['customProgramCacheKey'];
     originalOnBeforeCompile: Material['onBeforeCompile'];
     patchedCustomProgramCacheKey: Material['customProgramCacheKey'];
@@ -265,20 +267,29 @@ export function getCloudShadowAttenuationMaterialCandidateRevision() {
 
 /**
  * Material clones do not carry compile callbacks automatically. Consumers
- * that deliberately compose a new callback must also avoid copying this
- * scene-owned decorator: the cloud layer will discover and decorate the clone
- * itself. Returning the pre-cloud hooks prevents duplicate shader injection.
+ * that compose a new callback can skip the outermost cloud decorator. The
+ * cloud layer can discover the clone normally, or a short-lived clone can
+ * immediately lease the same uniforms as its source.
  */
 export function getMaterialShaderHooksWithoutCloudShadowAttenuation(
     material: Material,
 ) {
     const state = materialPatchStates.get(material);
+    // Effects installed after the cloud lease may wrap its callback (e.g.
+    // breathing). Keep that effect and let shader injection handle nesting.
+    const cloudIsOutermost =
+        material.onBeforeCompile === state?.patchedOnBeforeCompile;
     return {
+        cloudShadowUniforms: state?.uniforms,
         customProgramCacheKey:
-            state?.originalCustomProgramCacheKey ??
-            material.customProgramCacheKey,
-        onBeforeCompile:
-            state?.originalOnBeforeCompile ?? material.onBeforeCompile,
+            cloudIsOutermost &&
+            material.customProgramCacheKey ===
+                state.patchedCustomProgramCacheKey
+                ? state.originalCustomProgramCacheKey
+                : material.customProgramCacheKey,
+        onBeforeCompile: cloudIsOutermost
+            ? state.originalOnBeforeCompile
+            : material.onBeforeCompile,
     };
 }
 
@@ -370,6 +381,7 @@ function injectCloudShadowAttenuationShader(
     for (const [key, uniform] of Object.entries(uniforms)) {
         shader.uniforms[getCloudShadowUniformBindingName(key)] = uniform;
     }
+    if (shader.fragmentShader.includes(cloudShadowFragmentMarker)) return;
 
     const weatherWorldPositionAvailable =
         shader.vertexShader.includes(
@@ -396,7 +408,10 @@ function injectCloudShadowAttenuationShader(
           )
         : cloudShadowFragmentShaderChunk;
     shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\n${fragmentPars}`)
+        .replace(
+            '#include <common>',
+            `#include <common>\n${cloudShadowFragmentMarker}\n${fragmentPars}`,
+        )
         .replace('#include <aomap_fragment>', fragmentChunk);
 }
 
@@ -459,6 +474,7 @@ export function retainCloudShadowAttenuationMaterial(
             `${originalCustomProgramCacheKey.call(material)}|${CLOUD_SHADOW_SHADER_CACHE_KEY}`;
     const state = {
         consumerCount: 1,
+        uniforms,
         originalCustomProgramCacheKey,
         originalOnBeforeCompile,
         patchedCustomProgramCacheKey,

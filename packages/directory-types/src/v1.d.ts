@@ -2810,6 +2810,10 @@ export interface components {
                 rulesChangedDate: string;
                 startDate: string;
                 endDate?: string;
+                rulesTitle?: string;
+                intro?: string;
+                metaDescription?: string;
+                privacyNotice?: string;
             };
             /** Format: date-time */
             createdAt: string;

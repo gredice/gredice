@@ -31,6 +31,8 @@ export type StaticRenderPacketContribution = {
     originalVisibilityGroup?: string;
     /** Supported immutable stock source with original per-source culling and picking. */
     sourceBoundsCulling?: boolean;
+    /** A split stock LOD draw keeps its shared geometry and instance matrices. */
+    preserveInstancing?: boolean;
     /** Placement membership for physical rebuild telemetry; empty outside a drop. */
     placementSignature?: string;
     receiveShadow: boolean;
@@ -74,6 +76,9 @@ export function staticRenderPacketKey(
         contribution.renderOrder ?? 0,
         contribution.layoutSignature,
         ...(contribution.blockSurface ? [contribution.blockSurface] : []),
+        ...(contribution.preserveInstancing
+            ? [contribution.geometry.uuid]
+            : []),
     ].join('|');
 }
 

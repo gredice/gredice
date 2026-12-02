@@ -30,6 +30,13 @@ test('sunflower package changes revalidate package offer pages', () => {
     assert.ok(paths.some(({ path }) => path === '/cjenik'));
 });
 
+test('occasion changes revalidate the legal layout and sitemap', () => {
+    assert.deepEqual(collectRevalidationPaths(['occasions']), [
+        { path: '/legalno', type: 'layout' },
+        { path: '/sitemap.xml' },
+    ]);
+});
+
 test('combined entity changes keep shared revalidation paths unique', () => {
     const paths = collectRevalidationPaths(['plantSort', 'seed']);
     const pathKeys = paths.map(({ path, type }) => `${type ?? 'path'}:${path}`);

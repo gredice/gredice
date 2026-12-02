@@ -51,6 +51,7 @@ import {
     resolveGameQualityProfile,
 } from './gameQuality';
 import { GardenPacketMaterialRoot } from './gardenPacketMaterialLifetime';
+import { ModelLodProvider } from './modelLod/ModelLodProvider';
 import { subscribeToRendererContextLoss } from './RendererContextLossReporter';
 import { createRendererStatsPublisher } from './rendererStats';
 import {
@@ -370,6 +371,9 @@ export function Scene({
     const effectiveDprCap = adaptiveHighActive
         ? adaptiveHighProfile.dpr
         : qualityProfile.dpr;
+    const modelDetailScale =
+        qualityProfile.modelDetailScale *
+        (adaptiveHighActive ? adaptiveHighProfile.factor : 1);
     const ambientFramesPerSecond =
         baseFramesPerSecond ??
         (adaptiveHighActive
@@ -384,9 +388,14 @@ export function Scene({
         (state) => state.wireframeDebugVisible,
         false,
     );
+    const modelLodDebugVisible = useOptionalGameState(
+        (state) => Boolean(debugStats && state.modelLodDebugVisible),
+        false,
+    );
     const staticOpaqueCacheQualityKey = [
         qualityProfile.cloudShadowMode,
         qualityProfile.dpr,
+        modelDetailScale,
         qualityProfile.shadowMapSize,
         qualityProfile.shadows ? 1 : 0,
         qualityProfile.tier,
@@ -471,7 +480,10 @@ export function Scene({
                         {/* Capability, device memory, and measured benefit gate
                             the cache at runtime for every quality tier. */}
                         <StaticOpaqueSceneCacheProvider
-                            enabled={staticOpaqueCacheEnabled}
+                            enabled={
+                                staticOpaqueCacheEnabled &&
+                                !modelLodDebugVisible
+                            }
                             interactionActive={adaptiveHighInteractionActive}
                             qualityKey={staticOpaqueCacheQualityKey}
                             wireframe={Boolean(
@@ -501,7 +513,16 @@ export function Scene({
                                                     <BreathSourcesProvider>
                                                         <SteamSourcesProvider>
                                                             <WarmPropSourcesProvider>
-                                                                {children}
+                                                                <ModelLodProvider
+                                                                    debugVisible={
+                                                                        modelLodDebugVisible
+                                                                    }
+                                                                    detailScale={
+                                                                        modelDetailScale
+                                                                    }
+                                                                >
+                                                                    {children}
+                                                                </ModelLodProvider>
                                                             </WarmPropSourcesProvider>
                                                         </SteamSourcesProvider>
                                                     </BreathSourcesProvider>
