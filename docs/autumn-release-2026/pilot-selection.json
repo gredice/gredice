@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "76f86f642054c6866da1fc47511f58f98f46314be14df797899267c12f446e3d"
+      "sha256": "4c74958c43c10aa233a142f87ea23c2cee8135ae5f6a1f15d3d6f3ea3984cd5e"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -246,15 +246,15 @@
     },
     {
       "path": "docs/autumn-arrangements-2026/evening-seat.json",
-      "sha256": "6b638d6d67b05d2bee18071d47880d08bf5bca43568534c084b0e3c6599a653b"
+      "sha256": "b2a7695437c249863b68ab22e7dbedaeee3a20230eff710d01b9e490715f2fb1"
     },
     {
       "path": "docs/autumn-arrangements-2026/harvest-corner.json",
-      "sha256": "50daa7e460da55820f76113e23388ca87ea61ec8f3e67f552c3ad52bbb863f04"
+      "sha256": "2b24f1d8b807273e6d17d3c76c1690da48baf3d8e69049a45d3f3540a3d9af28"
     },
     {
       "path": "docs/autumn-arrangements-2026/woodland-path.json",
-      "sha256": "d405d667641fa710aa420e1bf89d8eef59617a6fc65d1b7e631d0e81b9a279a6"
+      "sha256": "3c4ced87ecc7fca62cd5bdb7882eb0a5836408ebd425517d088716e79712517c"
     },
     {
       "path": "docs/autumn-aster-pots-2026/release-manifest.json",
@@ -470,7 +470,7 @@
     },
     {
       "path": "packages/game/src/scene/gameQuality.ts",
-      "sha256": "80cf6a53c07f63c8aa82c914fcc6d2e21cf545333bc2a10b648df4c2d0329aa2"
+      "sha256": "3fd2eb0814ab43e881c04e3bc2a5d1130457dfc81f10c7e6a15ea03db8886210"
     },
     {
       "path": "packages/game/src/scene/gardenLightBudget.ts",
@@ -486,7 +486,7 @@
     },
     {
       "path": "packages/game/src/scene/Scene.tsx",
-      "sha256": "45acc98694c4694e9dafc0f36f523445735098e699510aaca07bbd7595d820d0"
+      "sha256": "b309d5bd03f514da1337d1e2483bd985c7d7d73147cf149246a4e3aab28dd8c7"
     },
     {
       "path": "packages/game/src/scene/SteamEmitter.tsx",
@@ -506,7 +506,7 @@
     },
     {
       "path": "packages/game/src/useGameState.ts",
-      "sha256": "0598d612881290ecc40506f7f29490bdf21926641a51ab5d57deb45220b8be6e"
+      "sha256": "a523376c5f34eaa6cd45924218ca1512086d20c0a0a4e02d3ce88bc3541bdf4f"
     },
     {
       "path": "packages/game/src/utils/configureGameGLTFMaterials.ts",
@@ -518,7 +518,7 @@
     },
     {
       "path": "packages/game/src/utils/useGameGLTF.ts",
-      "sha256": "fe3b92ce5369e1c13c0c0e6f60f0f8f9fa5cde4a0bc6078a4cb74f130b2211ad"
+      "sha256": "d387e6726072d1edb7213cae71c793852c2533bee3e9dd68b38ad4e17f666a9b"
     },
     {
       "path": "packages/game/tests/AutumnArrangementFixture.tsx",
@@ -651,6 +651,30 @@
     {
       "path": "packages/game/src/scene/weatherSurfaceMaterial.ts",
       "sha256": "9e794c7fba540868241a9302f12fcaac6b967eb9657adcb24252245b980cb514"
+    },
+    {
+      "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
+      "sha256": "0fb03897f332bbb2164fb9597ba036131ed0491f6c56b371a20a78510e72b680"
+    },
+    {
+      "path": "packages/game/src/scene/modelLod/modelLod.ts",
+      "sha256": "fbaeeb22eb93702f16179a6d5512445dc3006ac16e7845f2e696730446f4a4d8"
+    },
+    {
+      "path": "packages/game/src/scene/modelLod/modelLodDebug.ts",
+      "sha256": "4d397340e1b82144e95ad51aedb642dd446153ffd371ad6733c949d1199c214b"
+    },
+    {
+      "path": "packages/game/src/scene/autumnFoliageGeometry.ts",
+      "sha256": "abf52803e7e65b41fc251129491f90ec294facd85297d37ccd36b2eb54e53e98"
+    },
+    {
+      "path": "packages/game/src/scene/cloudShadowAttenuation.ts",
+      "sha256": "98f0c34092a99087b70a01d62c76b08ef80b8da4d4546e151ed482906aa169b0"
+    },
+    {
+      "path": "packages/game/src/scene/autumnPropWind.ts",
+      "sha256": "6553eb0e1df5a13408cd20d3c862890836ba9890694ae7d924025d5ba56ee79a"
     }
   ],
   "pickerMembers": [

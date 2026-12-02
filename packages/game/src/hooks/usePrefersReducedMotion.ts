@@ -11,7 +11,7 @@ function subscribeReducedMotion(listener: () => void) {
     return () => media.removeEventListener('change', listener);
 }
 
-function readReducedMotion() {
+export function readReducedMotion() {
     return (
         typeof window !== 'undefined' &&
         typeof window.matchMedia === 'function' &&

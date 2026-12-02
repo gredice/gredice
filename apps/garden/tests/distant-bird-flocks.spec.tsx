@@ -32,39 +32,46 @@ test.beforeEach(async ({ page }) => {
     });
 });
 
-test('matched dense autumn scene adds one draw call and bounded reused bird geometry', async ({
-    mount,
-}, testInfo) => {
-    const fixture = await mount(
-        <DistantBirdFlockProfileFixture tier="high" birds={false} />,
-    );
-    await expect(fixture).toHaveAttribute('data-report', /"enabled":false/);
-    const baseline = JSON.parse(
-        (await fixture.getAttribute('data-report')) || '{}',
-    );
-    await fixture.update(<DistantBirdFlockProfileFixture tier="high" birds />);
-    await expect(fixture).toHaveAttribute('data-report', /"enabled":true/);
-    const candidate = JSON.parse(
-        (await fixture.getAttribute('data-report')) || '{}',
-    );
-    expect(candidate.birds).toBe(5);
-    expect(candidate.calls - baseline.calls).toBeLessThanOrEqual(1.01);
-    expect(candidate.triangles - baseline.triangles).toBe(
-        candidate.birdTriangles * 5,
-    );
-    expect(candidate.steam).toBeGreaterThan(0);
-    expect(candidate.falling).toBeGreaterThan(0);
-    expect(candidate.ground).toBeGreaterThan(0);
-    expect(candidate.entity).toBeGreaterThan(0);
-    await testInfo.attach('dense-autumn-flock-counts.json', {
-        body: JSON.stringify({ baseline, candidate }, null, 2),
-        contentType: 'application/json',
+test.describe(() => {
+    // The reference sky and shadows were captured with UTC browser time.
+    test.use({ timezoneId: 'UTC' });
+
+    test('matched dense autumn scene adds one draw call and bounded reused bird geometry', async ({
+        mount,
+    }, testInfo) => {
+        const fixture = await mount(
+            <DistantBirdFlockProfileFixture tier="high" birds={false} />,
+        );
+        await expect(fixture).toHaveAttribute('data-report', /"enabled":false/);
+        const baseline = JSON.parse(
+            (await fixture.getAttribute('data-report')) || '{}',
+        );
+        await fixture.update(
+            <DistantBirdFlockProfileFixture tier="high" birds />,
+        );
+        await expect(fixture).toHaveAttribute('data-report', /"enabled":true/);
+        const candidate = JSON.parse(
+            (await fixture.getAttribute('data-report')) || '{}',
+        );
+        expect(candidate.birds).toBe(5);
+        expect(candidate.calls - baseline.calls).toBeLessThanOrEqual(1.01);
+        expect(candidate.triangles - baseline.triangles).toBe(
+            candidate.birdTriangles * 5,
+        );
+        expect(candidate.steam).toBeGreaterThan(0);
+        expect(candidate.falling).toBeGreaterThan(0);
+        expect(candidate.ground).toBeGreaterThan(0);
+        expect(candidate.entity).toBeGreaterThan(0);
+        await testInfo.attach('dense-autumn-flock-counts.json', {
+            body: JSON.stringify({ baseline, candidate }, null, 2),
+            contentType: 'application/json',
+        });
+        console.log(JSON.stringify({ baseline, candidate }));
+        await expect(fixture.locator('canvas')).toHaveScreenshot(
+            'distant-flock-dense-autumn.png',
+            { maxDiffPixelRatio: 0.01 },
+        );
     });
-    console.log(JSON.stringify({ baseline, candidate }));
-    await expect(fixture.locator('canvas')).toHaveScreenshot(
-        'distant-flock-dense-autumn.png',
-        { maxDiffPixelRatio: 0.01 },
-    );
 });
 
 test('frozen exact formation reuses existing meshes, never intercepts ground and fades outside framing', async ({

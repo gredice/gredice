@@ -12,6 +12,10 @@ import {
     Vector3,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import {
+    getModelLodRadius,
+    registerModelLodSource,
+} from '../../scene/modelLod/modelLod';
 import { configureFaunaActorCulling } from './faunaActorCulling';
 import { acquireRigidFaunaBatches } from './rigidFaunaBatches';
 
@@ -123,6 +127,22 @@ test('independent actor leases share only immutable output geometry and release 
     );
     assert.notEqual(replay.batches[0]?.geometry, first.geometry);
     replay.release();
+});
+
+test('a rigid batch uses the whole animal radius in the animated pivot coordinate system', () => {
+    const { root, pivot, left, right } = rig();
+    right.geometry = left.geometry.clone();
+    right.scale.setScalar(3);
+    pivot.scale.setScalar(0.5);
+    registerModelLodSource(root);
+    const originalRadius = getModelLodRadius(right.geometry);
+    assert.ok(originalRadius);
+    const lease = acquireRigidFaunaBatches(root, root, ['BodyPivot'], () => {});
+    assert.equal(
+        getModelLodRadius(lease.batches[0].geometry),
+        originalRadius * 3,
+    );
+    lease.release();
 });
 
 test('batched actor raycasts retain nearest positions and UVs without duplicate logical-mesh hits', () => {

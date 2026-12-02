@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+    defaultGameQualityCustomProfile,
     gameQualityProfiles,
     isGameQualitySetting,
+    readStoredGameQualityCustomProfile,
     resolveGameQualityProfile,
     toGameQualityCustomProfile,
 } from './gameQuality';
@@ -32,6 +34,7 @@ test('custom quality profile resolves all adjustable fields', () => {
         ...toGameQualityCustomProfile(gameQualityProfiles.high),
         dpr: 1.75,
         groundDecorationDensity: 0.25,
+        modelDetailScale: 1.15,
         rainParticleMultiplier: 0.45,
         shadowMapSize: 2048,
         shadows: false,
@@ -50,6 +53,47 @@ test('custom quality profile resolves all adjustable fields', () => {
             tier: 'custom',
         },
     );
+});
+
+test('model detail increases across quality presets', () => {
+    const constrained = resolveGameQualityProfile(
+        'auto',
+        undefined,
+        constrainedDeviceMetrics,
+    );
+    assert.ok(
+        gameQualityProfiles.low.modelDetailScale < constrained.modelDetailScale,
+    );
+    assert.ok(
+        constrained.modelDetailScale <
+            gameQualityProfiles.medium.modelDetailScale,
+    );
+    assert.ok(
+        gameQualityProfiles.medium.modelDetailScale <
+            gameQualityProfiles.high.modelDetailScale,
+    );
+});
+
+test('saved custom settings gain a model detail default and keep player overrides', () => {
+    const original = toGameQualityCustomProfile(gameQualityProfiles.high);
+    const { modelDetailScale, ...legacy } = original;
+    assert.deepEqual(readStoredGameQualityCustomProfile(legacy), {
+        ...legacy,
+        modelDetailScale: defaultGameQualityCustomProfile.modelDetailScale,
+    });
+    assert.equal(
+        readStoredGameQualityCustomProfile(original).modelDetailScale,
+        modelDetailScale,
+    );
+    for (const invalid of [-1, 0, 100, '1', null, NaN]) {
+        assert.equal(
+            readStoredGameQualityCustomProfile({
+                ...legacy,
+                modelDetailScale: invalid,
+            }),
+            defaultGameQualityCustomProfile,
+        );
+    }
 });
 
 test('manual quality profiles ignore constrained device metrics', () => {
@@ -96,6 +140,7 @@ test('auto quality profile reduces expensive work on a constrained device', () =
         cloudShadowMode: 'hard',
         dpr: 1,
         groundDecorationDensity: 0.25,
+        modelDetailScale: 0.8,
         rainParticleMultiplier: 0.5,
         shadowMapSize: 1024,
         shadows: true,

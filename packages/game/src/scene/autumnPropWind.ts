@@ -3,6 +3,7 @@ import { autumnGrassWind } from '@gredice/js/autumnGrasses';
 import type { BufferGeometry, IUniform, Material, Vector2 } from 'three';
 import { SeededRNG } from '../generators/plant/lib/rng';
 import type { GameQualityProfileTier } from './gameQuality';
+import { inheritModelLodRadius } from './modelLod/modelLod';
 import { resolveWindClass, resolveWindSway } from './weather/windClass';
 
 export type AutumnPropWindRole =
@@ -86,7 +87,15 @@ export function getAutumnPropWindGeometry(source: BufferGeometry) {
     let geometry = windGeometries.get(source);
     if (!geometry) {
         geometry = padAutumnPropWindCullingBounds(source.clone());
+        inheritModelLodRadius(geometry, source);
         windGeometries.set(source, geometry);
+        const padded = geometry;
+        const dispose = () => {
+            source.removeEventListener('dispose', dispose);
+            windGeometries.delete(source);
+            padded.dispose();
+        };
+        source.addEventListener('dispose', dispose);
     }
     return geometry;
 }

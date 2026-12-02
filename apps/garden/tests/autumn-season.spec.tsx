@@ -690,15 +690,14 @@ for (const instanced of [false, true]) {
                 />,
             );
             await expect(fixture).toHaveAttribute('data-canopies', /.+/);
-            // Index counts of the restyled Bush.glb: the full mound
-            // (`Bush_1_1`) has 960, the winter sparse stage
-            // (`Bush_AutumnSparse`) 240.
+            // Each LOD shares its seasonal mesh's position buffer. The full
+            // mound has 162 vertices in Bush.glb and the sparse crown has 42.
             if (stage === 'summer') {
                 await expect(fixture).toHaveAttribute('data-sprigs', /.+/);
                 expect(
                     (await fixture.getAttribute('data-canopies'))
                         ?.split(',')
-                        .every((entry) => entry.endsWith(':960')),
+                        .every((entry) => entry.endsWith(':162')),
                 ).toBe(true);
             }
             if (stage === 'winter') {
@@ -706,7 +705,7 @@ for (const instanced of [false, true]) {
                 expect(
                     (await fixture.getAttribute('data-canopies'))
                         ?.split(',')
-                        .every((entry) => entry.endsWith(':240')),
+                        .every((entry) => entry.endsWith(':42')),
                 ).toBe(true);
             }
             await expect(page.locator('canvas')).toHaveScreenshot(
