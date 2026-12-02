@@ -539,11 +539,26 @@ The improvements below are follow-ups under #5933:
    hidden in the game). The coop, pen and goat shelter fit as before, and
    the dog's head shows more out of the dog house. Accept, or shrink the
    farm animals?
-3. **Frog blink.** `Frog_Blink` only slides the lids 0.07 down, which
+3. ~~**Frog blink.** `Frog_Blink` only slides the lids 0.07 down, which
    cannot cover an eye big enough for the glint rule, so the lids are
    hidden and the frog no longer visibly blinks. Accept, give the frog a
    heavy brow for a partial squint, or change the code or clip (for example
-   scale `Frog_Eye_*` vertically)?
+   scale `Frog_Eye_*` vertically)?~~ Decided 2026-12-02 (#5922): the clip
+   changes, the code does not. `party_animals/frog.py` now writes
+   `Frog_Blink`, the one clip a module may write (GAME_ART.md, "Rig
+   contract"): over the same 12 frames, each eye squashes to 0.1 of its
+   height toward its dome's equator and sinks under the green dome from the
+   top like a lid, leaving a thin ink line from frame 5 to 8, and each glint
+   shrinks onto its centre under the same squash, gone from frame 4 to 9.
+   A brow was not enough: at the default zoom the eye is about 5 pixels
+   tall, so hiding its top third does not read, while the whole eye and
+   its glint going green does. `Frogs.tsx` plays the clip as before, once
+   every 2.8 to 7 seconds while the frog sits and does not croak. The lids
+   no longer move and stay hidden nubs; node transforms, meshes and the
+   other clips are unchanged. `frogAsset.unit.ts` checks that each eye
+   shuts to 15% of its height or less, that its glint is gone while it is
+   shut, and that the glint never reaches further past its eye than at
+   rest.
 4. **Motion with nothing to move.** The slug's body wave and glide stretch
    (`Slug_MiddlePivot`, `Slug_FootPivot`) and its lower feelers drive hidden
    nubs, and the bat's elbow and hand wing nodes are nubs, because those

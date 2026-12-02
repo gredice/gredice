@@ -1204,7 +1204,13 @@ afterwards: each must give a byte-identical GLB.
 
 - Node names, transforms, parents, animations and material names never
   change, and `glbdiff` stays `ok`. Only mesh data changes, and which of the
-  asset's existing materials a node uses.
+  asset's existing materials a node uses. The one exception is a clip that,
+  by decision, cannot show on the new model: its module may then write that
+  clip on existing nodes, with the same name, frames and frame rate, keyed
+  on every frame and starting and ending on the rest transforms, so the
+  code that plays it and every node transform stay as they were and
+  `glbdiff` differs only in that clip. `frog.py` writes `Frog_Blink` this way
+  (decided 2026-12-02, #5922; see below).
 - Keep one material per node. three.js loads a node with several materials
   as a `Group` holding one mesh per material, named after the mesh data, not
   the node. The generated `GameAssets.tsx` types each mesh node as a
@@ -1220,16 +1226,25 @@ afterwards: each must give a byte-identical GLB.
   neighbour (`hidden_nub`). Never make a nub of the only mesh under a pivot
   that a clip or the code moves: the motion disappears. The sheep's chewing
   moved nothing until `Sheep_Jaw` became a chin roll. Current exceptions,
-  waiting for a decision: `Frog_Eyelid_*`, the slug's `Slug_MiddleBody`,
-  `Slug_Foot` and lower feelers, and the bat's elbow and hand wing nodes
-  (all below).
+  waiting for a decision: the slug's `Slug_MiddleBody`, `Slug_Foot` and
+  lower feelers, and the bat's elbow and hand wing nodes (all below).
 - A node a clip animates keeps its role. Only nodes nothing animates may
   take another job: `Cat_Eyelid_*` hold the cat's glints because no clip
-  moves them; a blink clip would need the glints moved first. `Frog_Blink`
-  only slides `Frog_Eyelid_*` 0.07 down, which cannot cover an eye big
-  enough for the glint rule, so the frog's lids are hidden nubs and its
-  blink does not show. A visible blink needs a clip or code change, for
-  example scaling `Frog_Eye_*` vertically.
+  moves them; a blink clip would need the glints moved first.
+- The frog blinks with its eyes, not lids: a lid sliding 0.07 down, as the
+  old `Frog_Blink` did, cannot cover an eye big enough for the glint rule.
+  `Frog_Blink` (12 frames at 24 fps, shut from frame 5 to 8, as before)
+  squashes each `Frog_Eye_*` along the head's up axis toward the height of
+  its eye dome's centre, down to 0.1 of its height: every point moves
+  closer to the dome's centre, so the top of the eye sinks under the green
+  dome like a lid coming down, nothing stands off the dome, and a thin ink
+  line is left. Each `Frog_EyeGlint_*` shrinks onto its own centre and
+  takes the same squash, gone from frame 4 to 9 while the eye is 84% shut
+  or more, so it never reaches further past its eye than at rest and never
+  sits on the green. `Frog_Eyelid_*` stay hidden nubs and nothing moves
+  them. `frog.py` writes the clip on every rebuild, and its check prints
+  how much eye shows in each frame from the game camera's height and any
+  glint off its eye (`BLINK`).
 - Design in the pose players see: the stored pose for animals that code
   poses (cow), the idle clip's first frame for clip-animated animals (cat).
   A .blend with clips on NLA tracks opens with a clip evaluated into the
