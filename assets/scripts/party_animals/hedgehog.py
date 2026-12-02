@@ -93,7 +93,7 @@ COLOURS = {
 # body: a squat bean, its belly flat; the low chest reaches forward under
 # the head to hold the front leg tops (`chest`)
 BODY_C = Vector((0.0, -0.04, 0.11))
-BODY = dict(rx=0.078, ry=(0.096, 0.15), rz=(0.091, 0.073), ex=0.88, ey=0.88, ez=(0.5, 0.9), res=(4, 3, 3),
+BODY = dict(rx=0.078, ry=(0.096, 0.15), rz=(0.091, 0.073), ex=0.88, ey=0.88, ez=(0.55, 0.9), res=(4, 3, 3),
             taper={"y": ("x", -0.1)})  # the rump about 10% wider than the chest
 CHEST_REACH, CHEST_WIDEN = 0.09, 0.15
 # head: one big round form, a little narrower toward the snout, carried low
@@ -141,7 +141,7 @@ GLINT_UP, GLINT_SIDE = 0.18, 0.13
 BLUSH_AT = Vector((0.07, 0.068, -0.03))
 BLUSH_H, BLUSH_W = 0.037, 0.052
 
-LEG_INWARD = 0.036  # along the swing axis, under the belly
+LEG_INWARD = 0.04  # along the swing axis, under the belly
 LEG_R = 0.019
 LEG_ABOVE = 0.06  # the stub's cone reaches this far above the pivot
 PAW_R, PAW_H = 0.03, 0.04

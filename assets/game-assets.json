@@ -6,7 +6,7 @@
             "name": "Hedgehog",
             "source": "Hedgehog.blend",
             "output": "Hedgehog.glb",
-            "version": "a9fd22803fb1",
+            "version": "20b3d5285d6f",
             "preload": "lazy",
             "objects": [
                 "Hedgehog_Root",
