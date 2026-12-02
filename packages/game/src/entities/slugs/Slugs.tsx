@@ -1,7 +1,7 @@
 import type { BlockData } from '@gredice/client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Group, Material, Object3D } from 'three';
-import { MathUtils, type Mesh, Vector3 } from 'three';
+import type { Group, Material } from 'three';
+import { MathUtils, Vector3 } from 'three';
 import { useGameFlags } from '../../GameFlagsContext';
 import { useBlockData } from '../../hooks/useBlockData';
 import { useWeatherNow } from '../../hooks/useWeatherNow';
@@ -51,11 +51,18 @@ import {
     slugPostRainWindowMs,
     updateSlugRainHistory,
 } from './slugEcology';
+import { prepareSlugMesh, type SlugVisibility } from './slugFade';
 import {
     findSlugPath,
     type SlugPathCell,
     type SlugPathResult,
 } from './slugPathfinding';
+import {
+    createSlugRig,
+    poseSlugRig,
+    type SlugAnimationBlend,
+    type SlugRig,
+} from './slugRig';
 
 type SlugWeatherOverride = Partial<NonNullable<GameState['weather']>>;
 
@@ -63,34 +70,6 @@ type SlugGarden = {
     id?: number | string;
     raisedBeds?: SlugRaisedBed[] | null;
     stacks: Stack[];
-};
-
-type SlugRigNode = {
-    baseRotationX: number;
-    baseRotationY: number;
-    baseRotationZ: number;
-    baseScaleX: number;
-    baseScaleY: number;
-    baseScaleZ: number;
-    object: Object3D | null;
-};
-
-type SlugRig = {
-    foot: SlugRigNode;
-    head: SlugRigNode;
-    lowerLeft: SlugRigNode;
-    lowerRight: SlugRigNode;
-    mantle: SlugRigNode;
-    middle: SlugRigNode;
-    rear: SlugRigNode;
-    upperLeft: SlugRigNode;
-    upperRight: SlugRigNode;
-};
-
-type SlugAnimationBlend = {
-    bodyWave: number;
-    feeding: number;
-    feelers: number;
 };
 
 type MovingSlugState = {
@@ -119,39 +98,6 @@ const clearSlugWeather = {
 } satisfies SlugWeather;
 const slugTurnDamping = 5.5;
 const slugDecisionSeedStep = 0x9e3779b9;
-
-function getSlugRigNode(root: Object3D, name: string): SlugRigNode {
-    const object = root.getObjectByName(name) ?? null;
-    return {
-        baseRotationX: object?.rotation.x ?? 0,
-        baseRotationY: object?.rotation.y ?? 0,
-        baseRotationZ: object?.rotation.z ?? 0,
-        baseScaleX: object?.scale.x ?? 1,
-        baseScaleY: object?.scale.y ?? 1,
-        baseScaleZ: object?.scale.z ?? 1,
-        object,
-    };
-}
-
-function cloneSlugMaterial(material: Material) {
-    const clone = material.clone();
-    clone.transparent = true;
-    clone.depthWrite = true;
-    return clone;
-}
-
-function prepareSlugMesh(mesh: Mesh, materials: Material[]) {
-    if (Array.isArray(mesh.material)) {
-        const clones = mesh.material.map(cloneSlugMaterial);
-        mesh.material = clones;
-        materials.push(...clones);
-    } else {
-        const clone = cloneSlugMaterial(mesh.material);
-        mesh.material = clone;
-        materials.push(clone);
-    }
-    mesh.receiveShadow = false;
-}
 
 function getLifecycleProgress(entry: SlugPopulationEntry, nowMs: number) {
     const duration =
@@ -328,61 +274,7 @@ function updateRig({
     );
     blend.feeding = MathUtils.damp(blend.feeding, targets.feeding, 4.2, delta);
     blend.feelers = MathUtils.damp(blend.feelers, targets.feelers, 3.4, delta);
-
-    const wave = now * 3.2 + seed * 0.0001;
-    const bodyWave = Math.sin(wave) * 0.1 * blend.bodyWave;
-    const bodyWaveTrailing = Math.sin(wave - 1.25) * 0.09 * blend.bodyWave;
-    const glide = (Math.sin(wave * 1.35) + 1) * 0.035 * blend.bodyWave;
-    const headDip = Math.sin(now * 2.1 + seed) * 0.09 * blend.feeding;
-
-    if (rig.rear.object) {
-        rig.rear.object.rotation.y = rig.rear.baseRotationY - bodyWaveTrailing;
-        rig.rear.object.rotation.z = rig.rear.baseRotationZ + bodyWave * 0.45;
-    }
-    if (rig.middle.object) {
-        rig.middle.object.rotation.y = rig.middle.baseRotationY + bodyWave;
-        rig.middle.object.scale.set(
-            rig.middle.baseScaleX * (1 - glide * 0.18),
-            rig.middle.baseScaleY * (1 + glide),
-            rig.middle.baseScaleZ,
-        );
-    }
-    if (rig.mantle.object) {
-        rig.mantle.object.rotation.y =
-            rig.mantle.baseRotationY - bodyWave * 0.7;
-        rig.mantle.object.rotation.z =
-            rig.mantle.baseRotationZ - bodyWaveTrailing * 0.35;
-    }
-    if (rig.foot.object) {
-        rig.foot.object.scale.set(
-            rig.foot.baseScaleX * (1 + glide * 0.2),
-            rig.foot.baseScaleY * (1 + glide * 0.8),
-            rig.foot.baseScaleZ * (1 - glide * 0.22),
-        );
-    }
-    if (rig.head.object) {
-        rig.head.object.rotation.x = rig.head.baseRotationX + headDip;
-        rig.head.object.rotation.y =
-            rig.head.baseRotationY + bodyWaveTrailing * 0.34;
-    }
-
-    for (const [index, node] of [
-        rig.upperLeft,
-        rig.upperRight,
-        rig.lowerLeft,
-        rig.lowerRight,
-    ].entries()) {
-        if (!node.object) {
-            continue;
-        }
-        const feelerWave =
-            Math.sin(now * (1.35 + index * 0.13) + seed + index * 1.7) *
-            0.16 *
-            blend.feelers;
-        node.object.rotation.x = node.baseRotationX + feelerWave * 0.48;
-        node.object.rotation.z =
-            node.baseRotationZ + feelerWave * (index % 2 === 0 ? -1 : 1);
-    }
+    poseSlugRig(rig, { blend, now, seed });
 }
 
 function createSlugDebugEntry({
@@ -457,25 +349,17 @@ function SlugActor({
     const model = useMemo(() => {
         const scene = gltf.scene.clone(true);
         const materials: Material[] = [];
+        const visibility: SlugVisibility = { value: 1 };
         const { primaryCasterCount } = configureActorMeshShadows(
             scene,
-            (mesh) => prepareSlugMesh(mesh, materials),
+            (mesh) => prepareSlugMesh(mesh, materials, visibility),
         );
         return {
             materials,
             primaryCasterCount,
-            rig: {
-                foot: getSlugRigNode(scene, 'Slug_FootPivot'),
-                head: getSlugRigNode(scene, 'Slug_HeadPivot'),
-                lowerLeft: getSlugRigNode(scene, 'Slug_LowerFeelerPivot_L'),
-                lowerRight: getSlugRigNode(scene, 'Slug_LowerFeelerPivot_R'),
-                mantle: getSlugRigNode(scene, 'Slug_MantlePivot'),
-                middle: getSlugRigNode(scene, 'Slug_MiddlePivot'),
-                rear: getSlugRigNode(scene, 'Slug_RearPivot'),
-                upperLeft: getSlugRigNode(scene, 'Slug_UpperFeelerPivot_L'),
-                upperRight: getSlugRigNode(scene, 'Slug_UpperFeelerPivot_R'),
-            } satisfies SlugRig,
+            rig: createSlugRig(scene),
             scene,
+            visibility,
         };
     }, [gltf.scene]);
     useFaunaActorCulling(model.scene);
@@ -533,9 +417,7 @@ function SlugActor({
             slugActorScale * (0.72 + animationTargets.visibility * 0.28);
         group.scale.setScalar(visibleScale);
         group.visible = animationTargets.visibility > 0.01;
-        for (const material of model.materials) {
-            material.opacity = animationTargets.visibility;
-        }
+        model.visibility.value = animationTargets.visibility;
 
         if (
             animalDebugCommand &&
