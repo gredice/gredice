@@ -107,6 +107,7 @@ import {
     getGameQualityAutoProfileMetrics,
     resolveGameQualityProfile,
 } from './scene/gameQuality';
+import { ModelLodGroup } from './scene/modelLod/ModelLodGroup';
 import { GardenSceneResourceController } from './scene/resources/GardenSceneResourceController';
 import { useGardenSceneManifests } from './scene/resources/useGardenSceneManifests';
 import { Scene } from './scene/Scene';
@@ -675,7 +676,7 @@ export function GameScene({
                             <PlacementGroundingShadows
                                 stacks={retainedScene.stacks}
                             />
-                            <group name="GameScene:Entities">
+                            <ModelLodGroup name="GameScene:Entities">
                                 <group ref={blockSurfaces}>
                                     <RetainedEntityChunks
                                         scene={retainedScene}
@@ -925,7 +926,7 @@ export function GameScene({
                                         />
                                     </Suspense>
                                 )}
-                            </group>
+                            </ModelLodGroup>
                             <GameCameraRig
                                 minZoom={
                                     packLayoutPreviewActive ? 1 : undefined

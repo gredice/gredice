@@ -144,11 +144,13 @@ export function useRaisedBedCloseupLayout({
                     : { top: 0, right: 0, bottom: 0, left: 0 },
                 titleHeight: titleElement?.offsetHeight || undefined,
                 actionBarHeight: actionBarElement?.offsetHeight ?? 0,
+                // The resolved inset keeps fractional pixels and excludes
+                // the HUD's slide-in transform.
                 topRightHudLeft:
                     topRightHud &&
                     topRightHud.offsetWidth > 0 &&
                     topRightHud.offsetHeight > 0
-                        ? topRightHud.offsetLeft
+                        ? Number.parseFloat(getComputedStyle(topRightHud).left)
                         : null,
                 topRightHudTop: topRightHud?.offsetTop ?? 0,
             };

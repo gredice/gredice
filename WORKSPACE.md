@@ -373,6 +373,11 @@ update `packages/game/src/data/gameAssetModels.generated.ts` and
 `packages/game/src/models/GameAssets.tsx`. Type generation uses a temporary
 combined GLB under `apps/garden/.tmp` and removes it after `gltfjsx` finishes.
 
+Author the close-up model once. The garden derives medium and far geometry
+from eligible GLB meshes as needed. A new model exported through this pipeline
+picks up LOD through `useGameGLTF`. The rendering rules and geometry budgets
+are in [game scene performance](./docs/game-scene-performance.md#model-detail).
+
 Blender must be installed where the export scripts expect it:
 
 - macOS: `/Applications/Blender.app`

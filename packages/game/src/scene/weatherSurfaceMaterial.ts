@@ -10,6 +10,15 @@ import {
 import { snowCoverRules } from '../snow/snowCoverRules';
 import { getMaterialShaderHooksWithoutCloudShadowAttenuation } from './cloudShadowAttenuation';
 import {
+    bindFrostSurfaceUniforms,
+    createFrostSurfaceUniforms,
+    type FrostSurfaceUniforms,
+    frostSurfaceFragment,
+    frostSurfaceFragmentPars,
+    frostSurfaceRoughnessFragment,
+    frostSurfaceSparkleFragment,
+} from './cold/frostSurfaceShader';
+import {
     getGardenMaterialShaderHookSignature,
     getGardenMaterialSignature,
     registerGardenMaterialShaderHooks,
@@ -19,7 +28,8 @@ const WEATHER_SURFACE_PLUGIN_VARIANT_KEY_PREFIX = 'gredice-weather-surface-v4';
 const weatherUniformIds = new WeakMap<object, number>();
 let nextWeatherUniformId = 0;
 
-function weatherUniformKey(uniform: object | undefined) {
+/** A stable id for a mutable uniform's owner, for material signatures. */
+export function weatherUniformKey(uniform: object | undefined) {
     if (!uniform) return 'none';
     let id = weatherUniformIds.get(uniform);
     if (id === undefined) {
@@ -39,7 +49,8 @@ export type WeatherSurfacePluginActivation = {
 };
 
 export type WeatherSurfaceMaterialOptions = {
-    frostIntensityUniform?: IUniform<number>;
+    /** Cold-condition frost (`cold/frostSurfaceShader.ts`); none without. */
+    frost?: FrostSurfaceUniforms;
     rain: {
         bounds: {
             max: Vector3Tuple;
@@ -379,15 +390,10 @@ varying float vGrediceWeatherWorldNormalY;
 `;
 
 const weatherRainFragmentPars = `
-uniform float uGrediceFrostIntensity;
 uniform float uGrediceRainTopSurfaceBias;
 uniform float uGrediceRainWetness;
 uniform vec3 uGrediceRainSheenColor;
-
-// Frost grain only; the wet look uses no per-pixel noise.
-float grediceWeatherFragmentNoise(vec3 p) {
-    return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453123);
-}
+${frostSurfaceFragmentPars}
 `;
 
 const weatherSnowFragmentPars = `
@@ -792,8 +798,10 @@ function injectWeatherSurfaceShader(
     const usesBuiltInSnowViewNormal = mode === 'snow-only' && !flatShaded;
 
     if (includesRain) {
-        shader.uniforms.uGrediceFrostIntensity =
-            options.frostIntensityUniform ?? { value: 0 };
+        bindFrostSurfaceUniforms(
+            shader.uniforms,
+            options.frost ?? createFrostSurfaceUniforms(),
+        );
         shader.uniforms.uGrediceRainSheenColor = getRainWetSheenColorUniform();
         shader.uniforms.uGrediceRainTopSurfaceBias = {
             value: options.rain.topSurfaceBias,
@@ -922,25 +930,19 @@ function injectWeatherSurfaceShader(
             '#include <roughnessmap_fragment>',
             `${
                 mode === 'rain-only' ? weatherRainOnlyComputationFragment : ''
-            }#include <roughnessmap_fragment>\n${weatherRainRoughnessFragment}`,
+            }${frostSurfaceFragment({
+                normalY:
+                    mode === 'rain-only'
+                        ? 'vGrediceWeatherWorldNormalY'
+                        : 'normalize(vGrediceWeatherWorldNormal).y',
+                wetness: 'grediceWeatherWet',
+                worldPosition: 'vGrediceWeatherWorldPosition',
+            })}#include <roughnessmap_fragment>\n${weatherRainRoughnessFragment}${frostSurfaceRoughnessFragment}`,
         );
         shader.fragmentShader = replaceShaderChunk(
             shader.fragmentShader,
             '#include <opaque_fragment>',
-            `${weatherRainSheenFragment}#include <opaque_fragment>`,
-        );
-        shader.fragmentShader = replaceShaderChunk(
-            shader.fragmentShader,
-            '#include <dithering_fragment>',
-            `// Thin, static crystals on existing ground surfaces; no displacement.
-if (uGrediceFrostIntensity > 0.001) {
-float frostTop = ${mode === 'rain-only' ? 'vGrediceWeatherWorldNormalY' : 'normalize(vGrediceWeatherWorldNormal).y'};
-float frostGrain = grediceWeatherFragmentNoise(vGrediceWeatherWorldPosition * 95.0);
-float frostMask = uGrediceFrostIntensity * pow(max(0.0, frostTop), 4.0) *
-    (0.10 + 0.22 * step(0.68, frostGrain)) * (1.0 - uGrediceRainWetness);
-gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.82, 0.90, 0.95), frostMask);
-}
-#include <dithering_fragment>`,
+            `${weatherRainSheenFragment}${frostSurfaceSparkleFragment}#include <opaque_fragment>`,
         );
     }
 }
@@ -992,7 +994,13 @@ export function createIntegratedWeatherSurfaceMaterial(
         const signature = JSON.stringify({
             source: sourceHookSignature,
             pluginMode,
-            frost: weatherUniformKey(options.frostIntensityUniform),
+            frost: options.frost
+                ? [
+                      weatherUniformKey(options.frost.intensity),
+                      weatherUniformKey(options.frost.sparkleTime),
+                      weatherUniformKey(options.frost.sparkleAmount),
+                  ]
+                : 'none',
             rain: {
                 ...options.rain,
                 puddleStrengthUniform: weatherUniformKey(

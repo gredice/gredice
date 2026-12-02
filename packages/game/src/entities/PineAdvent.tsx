@@ -12,6 +12,7 @@ import { seasonalEmissive, seasonalRoles } from '../scene/seasonalRoles';
 import { SnowOverlay } from '../snow/SnowOverlay';
 import { snowPresets } from '../snow/snowPresets';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
+import { useGameState } from '../useGameState';
 import {
     getAdventDecorationProgress,
     getAdventGiftHistory,
@@ -20,6 +21,7 @@ import { useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
 import { PineAdventStar } from './PineAdventStar';
+import { resolvePineAdventSnowOverride } from './pineAdventSnow';
 
 /** Maximum number of ball decorations on the tree */
 const MAX_BALL_DECORATIONS = 128;
@@ -348,6 +350,13 @@ export function PineAdvent({
     const { nodes, materials } = useGameGLTF('Pine');
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
     const currentStackHeight = useStackHeight(stack, block);
+    // Snowed over in winter; in other seasons it follows the lying snow.
+    const snowOverride = useGameState((state) =>
+        resolvePineAdventSnowOverride({
+            season: state.seasonState.season,
+            winterMode: state.winterMode,
+        }),
+    );
     const { enableAdventCalendarRedesignFlag } = useGameFlags();
     const simulation = useAdventDateSimulation();
     const allowLive = !simulation.active;
@@ -402,7 +411,7 @@ export function PineAdvent({
             >
                 <SnowOverlay
                     geometry={nodes.Tree_2.geometry}
-                    overrideSnow={0.7}
+                    overrideSnow={snowOverride}
                     {...snowPresets.pine}
                 />
             </mesh>

@@ -70,6 +70,13 @@ and a `data-tone` on the element and use the `--tone`, `--tone-tint`,
 `--tone-rim`, `--tone-face` and `--tone-ink` variables. Do not copy hex
 values into a new module.
 
+A chart's hover card is a small game card (`gameCardClassName` with
+`px-3 py-2`) marked `data-game-chart-tooltip`, as in the raised-bed sensor
+charts. It shows the time on a small line and the reading in bold with
+tabular figures, rounded to one decimal the Croatian way, so it fits beside
+the axis on a 320 px phone. A series colour on the card takes a shade for
+each theme that keeps 4.5:1, such as `text-blue-700 dark:text-blue-300`.
+
 ## Shape
 
 - Every raised piece has a thicker bottom edge than its sides, as if it stood
@@ -279,11 +286,29 @@ These layouts were agreed in the 2026-11-29 review.
 - Dialogs use `GameModal`: a medallion header and a cream medallion close
   button. Guides sit behind a "?" medallion beside the close button (a
   `help` link or an inline tip), not in the dialog body.
+- A dialog title wraps onto balanced lines and is never cut short; a single
+  very long word breaks anywhere. The header medallion stays centred beside
+  the title. On phones a header action drops onto its own row below the
+  title, so ordinary words never break mid-word. `GameModalHeader` keeps
+  `pr-8` for the close medallion, and `GameModal` gives its own header
+  `md:pr-20` when it has help, so every line stays clear of the close and
+  "?" medallions. A header you place yourself needs the same right padding,
+  as `RaisedBedPhotosModal` does.
+- To focus something other than the dialog's first control when it opens,
+  pass `initialFocus` to `GameModal`: a ref, or a function of how the
+  dialog was opened. New dialogs use it rather than `autoFocus` or a
+  `focus()` after opening; the referral code field in `ReferralsTab` still
+  uses `autoFocus`. Left out, the desktop dialog focuses its first control
+  and the phone sheet focuses itself, so no on-screen keyboard opens.
 - On/off settings are `GameToggle` switches named by their row label.
   `GameCheckbox` is only for consent, such as "Razumijem posljedice
   brisanja".
 - Buttons in settings cards size to their text at the card's end from 640 px
   up, and fill the card on phones.
+- Size a grid in a dialog by its card, with a container query, not by the
+  screen. The overview card is only 768 px wide on a 1280 px screen. The
+  daily reward shows four day tiles a row until all seven fit, and its
+  "Preuzmi" is a grass candy button under them (#5930).
 - Sound sliders and unmuted mute medallions use the grass tone.
 - Operation prices, photo requests included, show in euros, as the
   scheduling dialog does. In-game items show sunflower chips. Decided on
@@ -320,11 +345,23 @@ style. It lives in `packages/game/src/modals/advent` (`WinterAdvent*`).
 - The scene and door artwork is cut from the game's block renders. After
   the tree or the gift boxes are re-rendered, run
   `pnpm --filter garden generate:advent-calendar-art`.
+  Block renders use a summer date, where the advent pine has no snow.
+  Render `PineAdvent` with a winter `BLOCK_SNAPSHOT_FREEZE_TIME` (from 21
+  December) so the calendar tree stays snowy.
 
 ## Accessibility and interaction
 
 - Touch targets are at least 44 × 44 px. A round button is at least the `md`
   medallion, which is 44 px.
+- A slider drag stays with the finger that started it. Another finger, on
+  the slider or anywhere else, neither moves the thumb nor ends or commits
+  the drag, and the slider commits once, when the dragging finger lifts.
+  The thumb squishes on press and follows a finger from its first pixel.
+  In a phone sheet a finger on a slider drags the thumb and never swipes
+  the sheet, even when the drag drifts down. The shared `@gredice/ui`
+  `Slider` does this, so every slider gets it; its control has
+  `data-pressed` while a pointer holds it and `data-base-ui-swipe-ignore`
+  so the sheet leaves its touches alone.
 - Decorative artwork and badges are `aria-hidden`. Name the control, with any
   count its badge shows.
 - Every piece shows a 3 px `--primary` focus outline when focused from the
@@ -376,11 +413,18 @@ Block options changes also run
 
 Raised-bed close-up changes run `tests/raised-bed-closeup-hud.spec.tsx`,
 which checks at phone, tablet and desktop sizes that no field or control
-covers another, and `tests/raised-bed-closeup-scene.spec.tsx` in the
+covers another (#5929's 320 × 568, 390 × 640 and 1280 × 600 included, by
+day and at night), and `tests/raised-bed-closeup-scene.spec.tsx` in the
 `chromium-webgl` project, which checks that the camera keeps the bed under
 its fields. For screenshots of every size over the real scene, run
 `playwright test -c playwright.raised-bed-closeup.config.ts` with
 `RAISED_BED_CLOSEUP_CAPTURE_DIR` set to an output folder.
+
+Sensor chart changes run `tests/raised-bed-sensor-chart-tooltip.spec.tsx`,
+`GameModal` changes `tests/game-modal.spec.tsx`, and slider changes
+`tests/game-settings-pieces.spec.tsx` and `tests/game-settings-tabs.spec.tsx`.
+The tooltip, modal and pieces specs cover the light and dark themes; the
+tabs spec's older two-finger cases run in the light theme only.
 
 Look at the change at 360 px wide and on desktop, in the light and dark
 themes, with reduced motion on, and over a bright midday scene and a night

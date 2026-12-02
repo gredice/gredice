@@ -321,6 +321,7 @@ albedo to author, and `AUTUMN_REMAP` and `SEASONAL_REMAP` in
 | Any | Ink violet | `#5c4590` | 0.5 (animal eyes 0.35) | Small facial features only: eyes, smiles, snowman coal. Never black. Animal eyes, nostrils and smiles share the glossy eye material ([Animals](#animals)). |
 | Winter | Snow (neutral) | `#d6e2f2` | 0.8 | Snow cover, snow blocks, snowman |
 | Winter | Ice blue | `#6ac6f0` | 0.15 | Ice, icicles, the body of the magic snow block |
+| Winter | Rime, light rime (neutral) | `#c6e4f8`, `#e2f2fe` | 0.85 | Frost patches on the ground; light rime for their edge band and the frost veil |
 | Winter | Evergreen | `#42b848` | 0.55 | Pine and fir needles, wreath greenery |
 | Winter | Holiday red, gold | `#dc2f4c`, `#f2c040` | 0.35 | Gift boxes, ribbons, ornaments, stars |
 | Winter | Warm lamp | `#f2cc66`, emissive `#ffd36b` | 0.5 | Fairy lights, winter lamps |
@@ -847,6 +848,46 @@ first target's fat teardrops.
   70 degrees, so the branches stay whole against snowy ground). The crown
   returns in spring as the sparse stage and is fresh
   green from its first day.
+- **Advent pine**: in winter (from 21 December, or in a winter or holiday
+  garden) it keeps a fixed cover of 0.7 whatever the weather. In spring,
+  summer and autumn it follows the lying snow like every other overlay
+  (`entities/pineAdventSnow.ts`).
+
+### Frost
+
+Rebuilt 2026-12-02 (owner feedback: the old pixel-grain tint did not read as
+frost). Frost is the light, icy look of a cold clear morning, not thin snow:
+the ground keeps its colour and shows through.
+
+- **When.** Below 0 °C forecast air temperature, full at −4 °C
+  (`scene/cold/coldWeather.ts`). None on low or auto-constrained quality,
+  with stale or fallback weather, in rain (gone by rain 0.2) or under snow
+  (snowfall, or 3 cm lying).
+- **Where.** The ground that frosts: the integrated base-ground material
+  (grass, sand, dirt, dry and swamp ground, flat stone and gravel, their ramps
+  and corners, the terrain rim and verge) and the raised-bed soil. Faces that
+  look up frost (world normal up from 0.3 to 0.75); soil sides stay bare.
+  Props, crops, mulch, water and the grass-tuft sprites stay unfrosted:
+  frost on props would need an overlay copy of every part, the cost that
+  retired the wet overlays.
+- **Patches.** Broad painted rime patches in world space, so they run on
+  across blocks and beds: see-through (0.38 toward rime at full strength)
+  with a lighter band just inside each edge, over a whitening veil of 0.13
+  on all frosted ground. Colder means more patches: the patch threshold
+  moves from 0.77 at first frost to 0.65 at full. Rime and light rime are
+  the winter roles in [Seasonal roles](#seasonal-roles). Frost changes the
+  albedo before lighting, so it follows the light like snow: ice blue-white
+  at midday, peach at sunrise, lavender at night. No per-pixel grain.
+- **Sparkles.** Four-ray sparkles on the patches only, upright on screen at
+  every camera rotation: at most one per 0.5-unit cell, in half of the
+  cells, up to 0.085 units half size. Each twinkles once every 2.6 s like
+  the snow sparkles (grows in over the first 12% of its cycle, gone by 32%),
+  then moves to a new place in its cell. Like the snow sparkles they hold no
+  render lease: they twinkle only on frames the scene renders anyway and
+  hold still otherwise (`scene/cold/FrostSparkleClock.tsx`).
+- `scene/cold/frostSurfaceShader.ts` holds the patch and sparkle numbers.
+  `/debug/profile/game?mode=frost` (or `mode=frost-night`, and
+  `&temperature=` in °C) shows it on any garden profile.
 
 ### Fog and mist
 
@@ -959,6 +1000,7 @@ renderer.
 | --- | --- |
 | Rain | Falls at 1.4 units per second, slant at 20%; no splash rings or puddle ripples |
 | Snow | Falls at 25% speed; icon flakes do not spin; no sparkles |
+| Frost | Patches stay; no sparkles |
 | Clouds | Fade in and out over 250 ms; no drift or shape change |
 | Cloud shadows | Move at 40% speed |
 | Bolt | No growth, bounce or glow: fades in over 1 s, holds 0.6 s, fades out over 1 s |

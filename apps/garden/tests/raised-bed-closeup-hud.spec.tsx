@@ -18,6 +18,12 @@ const phones = [
     { height: 915, width: 412 },
     // A phone browser with its toolbars showing.
     { height: 548, width: 375 },
+    // The phones #5929 was accepted at, the narrowest one and a short one,
+    // by day and at night, when the HUD turns dark.
+    { height: 568, width: 320 },
+    { height: 568, night: true, width: 320 },
+    { height: 640, width: 390 },
+    { height: 640, night: true, width: 390 },
 ];
 
 async function mountCloseup(
@@ -40,16 +46,22 @@ async function mountCloseup(
     );
     await expect(page.locator('[data-raised-bed-title-cluster]')).toBeVisible();
     await expect(page.locator('[data-raised-bed-action-bar]')).toBeVisible();
+    if (props.night) {
+        await expect(page.locator('html')).toHaveClass(/\bdark\b/u);
+    }
     return grid;
 }
 
 for (const phone of phones) {
     for (const bed of ['full', 'crowded'] as const) {
-        test(`every field and control is clear on a ${phone.width} × ${phone.height} phone with a ${bed} bed`, async ({
+        test(`every field and control is clear on a ${phone.width} × ${phone.height} phone with a ${bed} bed${phone.night ? ' at night' : ''}`, async ({
             mount,
             page,
         }) => {
-            await mountCloseup({ mount, page }, phone, { bed });
+            await mountCloseup({ mount, page }, phone, {
+                bed,
+                night: phone.night,
+            });
 
             await expect
                 .poll(async () =>
@@ -128,6 +140,8 @@ test('a phone gives the top row to the bed title and shortens a large balance', 
     mount,
     page,
 }) => {
+    // Measure the resting gap. The balance slides in from the right.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await mountCloseup({ mount, page }, { height: 640, width: 360 });
 
     // The profile card makes room for the title bar; it keeps its place.
@@ -275,20 +289,34 @@ for (const screen of [
     });
 }
 
-test('a short desktop window fits the whole bed between its title and the action bar', async ({
-    mount,
-    page,
-}) => {
-    await mountCloseup({ mount, page }, { height: 620, width: 1280 });
+const shortDesktops = [
+    { height: 620, width: 1280 },
+    // The desktop window #5929 was accepted at, by day and at night.
+    { height: 600, width: 1280 },
+    { height: 600, night: true, width: 1280 },
+];
 
-    await expect
-        .poll(async () =>
-            findRaisedBedCloseupLayoutProblems(
-                await readRaisedBedCloseupBoxes(page),
-            ),
-        )
-        .toEqual([]);
-    const scale = (await readRaisedBedCloseupFrame(page)).scale ?? 1;
-    expect(scale).toBeLessThan(1);
-    expect(scale).toBeGreaterThan(0.65);
-});
+for (const screen of shortDesktops) {
+    for (const bed of ['full', 'crowded'] as const) {
+        test(`a short ${screen.width} × ${screen.height} desktop window${screen.night ? ' at night' : ''} fits a ${bed} bed between its title and the action bar`, async ({
+            mount,
+            page,
+        }) => {
+            await mountCloseup({ mount, page }, screen, {
+                bed,
+                night: screen.night,
+            });
+
+            await expect
+                .poll(async () =>
+                    findRaisedBedCloseupLayoutProblems(
+                        await readRaisedBedCloseupBoxes(page),
+                    ),
+                )
+                .toEqual([]);
+            const scale = (await readRaisedBedCloseupFrame(page)).scale ?? 1;
+            expect(scale).toBeLessThan(1);
+            expect(scale).toBeGreaterThan(0.65);
+        });
+    }
+}

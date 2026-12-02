@@ -13,6 +13,7 @@ import {
 } from 'react';
 import type { IUniform } from 'three';
 import { useOptionalGameState } from '../useGameState';
+import type { FrostSurfaceUniforms } from './cold/frostSurfaceShader';
 import { updateGameProfileMetadata } from './gameProfileMetadata';
 import { useSceneRenderRequest, useSceneTimeInvalidation } from './SceneTime';
 import {
@@ -293,4 +294,24 @@ export function useWeatherSurfaceUniformActivitySnapshot(): WeatherSurfaceUnifor
 
 export function useFrostIntensityUniform(): IUniform<number> {
     return useWeatherSurfaceUniformRegistry().frostIntensityUniform;
+}
+
+/** Frost intensity and the sparkle clock, shared by every frosted material. */
+export function useFrostSurfaceUniforms(): FrostSurfaceUniforms {
+    return useWeatherSurfaceUniformRegistry().frostUniforms;
+}
+
+/**
+ * The frost uniforms while frost shows, else undefined, so a material only
+ * compiles the frost shader while it is cold, like the integrated ground.
+ */
+export function useActiveFrostSurfaceUniforms():
+    | FrostSurfaceUniforms
+    | undefined {
+    const uniforms = useFrostSurfaceUniforms();
+    const active = useOptionalGameState(
+        (state) => state.frostIntensity > 0,
+        false,
+    );
+    return active ? uniforms : undefined;
 }

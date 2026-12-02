@@ -1,5 +1,6 @@
 import { type BufferGeometry, Color, Float32BufferAttribute } from 'three';
 import { getAutumnLeafColor } from './autumnPalette';
+import { inheritModelLodRadius } from './modelLod/modelLod';
 import { seasonalRoles } from './seasonalRoles';
 
 const springGreen = new Color(seasonalRoles.springGreen.albedo);
@@ -57,5 +58,6 @@ export function createAutumnFoliageGeometry(
         colors.setXYZ(index, color.r, color.g, color.b);
     }
     geometry.setAttribute('color', colors);
+    inheritModelLodRadius(geometry, source);
     return geometry;
 }

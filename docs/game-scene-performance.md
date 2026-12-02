@@ -131,6 +131,62 @@ not accidentally based on `next dev`.
   outside the repeated instanced block path, CPU weather loops, plant/detail LOD,
   and profiling noise from app-level providers.
 
+## Model detail
+
+The garden uses the projected diameter of each GLB model in CSS pixels. This
+accounts for the authored bounds and the scale of the placed model. Overview
+zoom changes the diameter of every copy. In the avatar's perspective view,
+depth can give two copies of the same prop different geometry inside one
+instance chunk.
+
+At Medium quality the nominal boundaries are 200 pixels for full detail and
+80 pixels for medium detail. A 12% band around each boundary prevents flicker
+during small camera movements. When zooming out, a full-detail model switches
+to medium below 176 pixels and to far below about 70 pixels. Low multiplies
+projected size by 0.6, Medium by 1 and High by 1.4. Auto uses the selected
+device profile, including 0.8 on constrained devices. Custom exposes the scale
+in **Detalji modela**. The adaptive High governor applies its current quality
+factor to this scale.
+
+Each qualifying source mesh supplies up to two extra index buffers. On the
+first request for cheaper geometry, meshoptimizer targets 55% and 24% of the
+original triangles. The queue processes one mesh at a time using browser idle
+callbacks, with a timer fallback. Error limits, border locking, material groups,
+UVs, normals and vertex colours constrain the result. Meshes under 60
+triangles and unsupported deformation or draw
+ranges retain their source geometry. All placements share the generated
+indices and original vertex attributes until the source is disposed.
+
+Opaque model surfaces crossfade with complementary pixel masks over 180 ms.
+Reduced motion switches directly. Stable prop instances return to the existing
+render packets after the transition. A surface with a visible snow overlay
+keeps its authored geometry so snow follows its faces and openings. Distance-based
+detail resumes when the overlay disappears. Terrain, weather overlays and
+generated plant fields use their existing specialized render paths.
+
+To inspect a block, open `/debug/entities/DesertStoneSmall` in the garden
+dev server. Expand **Debug**, turn on **Model LOD** under **Scene**, and zoom.
+Green wireframes show full geometry (LOD 0), amber shows medium (LOD 1), and
+violet shows far (LOD 2). The wireframes add draw calls while the switch is on.
+A new single-block sandbox starts centered. If an older sandbox opens off
+center, **Reset** clears that sandbox's saved layout and loads the centered block.
+
+On 2026-12-01, a Node 26 geometry audit over the 174 shipped GLBs found a
+smaller far tier in 160 assets. Summed once across their authored scene meshes,
+the three tiers contained 343,609, 218,457 and 111,725 triangles. These counts
+measure model geometry. Frame rate and draw calls also depend on placements,
+materials, shadows and the device.
+
+The headless Chromium WebGL component test on the same date measured the
+placed chestnut cart at 5,388 → 2,962 → 1,290 rendered triangles, then 5,388
+on the return zoom. In the avatar view, two instanced cart bodies within one
+chunk submitted 3,738 triangles together, with 3,016 for the near copy and
+722 for the far copy. These fixture counts exclude weather and the shadow pass.
+
+On 2026-12-02, increasing the thresholds from 120/45 to 200/80 reduced the
+placed cart from 5,388 to 2,962 triangles at Low quality and zoom 110. At zoom
+40 it dropped from 2,962 to 1,290 triangles at the same camera position.
+
 ## Current static snapshot
 
 Source inventory refreshed from the current workspace on 2026-08-30. Geometry

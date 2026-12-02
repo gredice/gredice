@@ -136,3 +136,47 @@ describe('createWaterTopChunkGeometry', () => {
         geometry.dispose();
     });
 });
+
+describe('greedy water surfaces', () => {
+    function tile(x: number, z: number): WaterTopChunkInstance {
+        return {
+            ...waterTopInstance(
+                [x, 0, z],
+                new Vector4(0, 0, 0, 0),
+                new Vector4(0, 0, 0, 0),
+            ),
+            depthSamples: [1, 1, 1, 1],
+        };
+    }
+    it('draws a rectangular expanse in two triangles, including a continuous depth gradient', () => {
+        const tiles: WaterTopChunkInstance[] = [];
+        for (let x = 0; x < 5; x++)
+            for (let z = 0; z < 4; z++)
+                tiles.push({
+                    ...tile(x, z),
+                    shoreDepthSamples: [x, x, x + 1, x + 1],
+                });
+        const geometry = createWaterTopChunkGeometry(tiles);
+        assert.equal(geometry.index?.count, 6);
+        const pos = geometry.getAttribute('position'),
+            depth = geometry.getAttribute('waterShoreDepth');
+        assert.equal(pos.count, 4);
+        for (let i = 0; i < pos.count; i++)
+            assert.equal(depth.getX(i), pos.getX(i) + 0.5);
+    });
+    it('preserves a depth kink, a change in foam and a bank across the merge direction', () => {
+        const a = tile(0, 0),
+            b = tile(1, 0);
+        a.depthSamples = [1, 1, 2, 2];
+        b.depthSamples = [2, 2, 1, 1];
+        assert.equal(createWaterTopChunkGeometry([a, b]).index?.count, 12);
+        a.depthSamples = b.depthSamples = [1, 1, 1, 1];
+        b.foamEdges.set(1, 0, 0, 0);
+        assert.equal(createWaterTopChunkGeometry([a, b]).index?.count, 12);
+        a.foamEdges.copy(b.foamEdges);
+        assert.equal(createWaterTopChunkGeometry([a, b]).index?.count, 12);
+        a.foamEdges.set(0, 0, 1, 0);
+        b.foamEdges.copy(a.foamEdges);
+        assert.equal(createWaterTopChunkGeometry([a, b]).index?.count, 6);
+    });
+});

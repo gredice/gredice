@@ -4,6 +4,7 @@ export type PublicDirectoryEntityType =
     | 'block'
     | 'brand'
     | 'hqLocations'
+    | 'occasions'
     | 'plant'
     | 'plantDisease'
     | 'plantPest'
@@ -29,6 +30,7 @@ const revalidationPathsByEntityType: Record<
         { path: '/blokovi/[alias]', type: 'page' },
     ],
     hqLocations: [{ path: '/dostava' }, { path: '/cjenik' }],
+    occasions: [{ path: '/legalno', type: 'layout' }, { path: '/sitemap.xml' }],
     brand: [
         { path: '/sjeme' },
         { path: '/sjeme/[slug]', type: 'page' },

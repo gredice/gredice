@@ -43,13 +43,20 @@ import {
     useGardenPacketSource,
 } from '../scene/gardenPacketMaterials';
 import { useIdleBreathingBlockMaterial } from '../scene/IdleBreathingMotion';
+import type { ModelLodDebugMaterials } from '../scene/modelLod/modelLodDebug';
+import { createModelLodFadeMaterial } from '../scene/modelLod/modelLodFade';
+import {
+    type InstancedModelLodFade,
+    useInstancedModelLod,
+} from '../scene/modelLod/useInstancedModelLod';
+import { getRenderedModelLodLevel } from '../scene/modelLodGeometries';
 import { useSceneBlockData } from '../scene/SceneBlockDataContext';
 import {
     StaticOpaqueSceneCacheBoundary,
     type StaticOpaqueSceneCacheGroup,
 } from '../scene/StaticOpaqueSceneCache';
 import {
-    useFrostIntensityUniform,
+    useFrostSurfaceUniforms,
     useRainSurfacePuddleStrengthUniform,
     useRainSurfaceWetnessUniform,
     useSnowSurfaceIntegrationState,
@@ -84,6 +91,7 @@ import {
     useLocalSnowCoverCapsAny,
     useLocalSnowCoverPresent,
     useLocalSnowCoverReach,
+    useLocalSnowCoverReachesAny,
     useLocalSnowCoverUniforms,
 } from '../snow/useLocalSnowCover';
 import type { Block } from '../types/Block';
@@ -99,6 +107,7 @@ import {
     getIndexedEntityBlocks,
     useEntityBlockInstanceIndex,
 } from './entityBlockInstanceIndex';
+import { canMeshBlockMaterial, GreedyBlockMesh } from './GreedyBlockMesh';
 import { blockPickupOutlineStyle } from './helpers/blockPickupOutlineStyle';
 import { HoverOutline } from './helpers/HoverOutline';
 import { QueuedPlacementDropAnimation } from './helpers/PlacementDropAnimation';
@@ -608,7 +617,7 @@ function IntegratedWeatherEntityInstancesGeometry({
         intensityMultiplier: 1,
         wetSpeed: 5,
     });
-    const frostIntensityUniform = useFrostIntensityUniform();
+    const frostUniforms = useFrostSurfaceUniforms();
     const frostActive = useGameState((state) => state.frostIntensity > 0);
     const puddleStrengthUniform = useRainSurfacePuddleStrengthUniform();
     const rainWetVisible = useRainWetOverlayVisible();
@@ -672,7 +681,7 @@ function IntegratedWeatherEntityInstancesGeometry({
             return undefined;
         }
         return createIntegratedWeatherSurfaceMaterial(sourceMaterial, {
-            frostIntensityUniform,
+            frost: frostUniforms,
             rain: {
                 bounds: rainBounds,
                 darkness: 1,
@@ -708,7 +717,7 @@ function IntegratedWeatherEntityInstancesGeometry({
             },
         });
     }, [
-        frostIntensityUniform,
+        frostUniforms,
         hasIntegratedWeather,
         puddleStrengthUniform,
         rainBounds,
@@ -909,7 +918,6 @@ function EntityInstancesGeometryRenderer(
     const materialNode =
         'materialNode' in props ? props.materialNode : undefined;
     const packetRegistry = useStaticRenderPacketRegistry();
-    const stableGeometry = integratedStableWeather?.geometry ?? geometry;
     const concreteMaterialNode = useStaticGardenMaterialNode(
         materialNode,
         Boolean(packetRegistry) &&
@@ -920,6 +928,36 @@ function EntityInstancesGeometryRenderer(
     );
     const stableMaterial =
         integratedStableWeather?.material ?? material ?? concreteMaterialNode;
+    const stableGeometry = integratedStableWeather?.geometry ?? geometry;
+    const snowOverlayVisible = useSnowOverlayVisible({
+        coverageMultiplier: snow?.coverageMultiplier,
+        minCoverage: snowOverlayMinCoverage,
+        overrideSnow: snow?.overrideSnow,
+    });
+    const activeSnowOverlay = Boolean(snow) && renderSnow && snowOverlayVisible;
+    // Local snow cover (the magic snow block) draws the same shell on what
+    // stands within its reach, whatever the weather.
+    const localSnowOverlay =
+        useLocalSnowCoverReachesAny(instances ?? noBlockInstances) &&
+        Boolean(snow) &&
+        renderSnow;
+    const { draws: lod, debugMaterials } = useInstancedModelLod(
+        stableGeometry,
+        stableChunks,
+        stableMaterial,
+        localTransform,
+        stableScale,
+        {
+            enabled:
+                stableChunks.length > 0 &&
+                !renderStableChunksAsMergedGeometry &&
+                !weatherIntegrated &&
+                staticOpaqueCacheGroup !== 'base-terrain',
+            // The snow shell follows the authored triangles. Simplifying just its
+            // base lets the shell show through solid faces and across openings.
+            keepAuthoredGeometry: activeSnowOverlay || localSnowOverlay,
+        },
+    );
     // Whether the stable material draws the weather's snow; while it does
     // not, the overlays below do.
     const integratesStableSnow =
@@ -927,6 +965,18 @@ function EntityInstancesGeometryRenderer(
     // The stable material draws the local snow cover whenever it draws snow.
     const integratesLocalSnowCover =
         integratedStableWeather?.integratesSnow === true;
+    // Snow the material draws displaces the surface, so it keeps the tiles
+    // it was authored with.
+    const blockSurface =
+        renderStableChunksAsMergedGeometry &&
+        staticOpaqueCacheGroup === 'base-terrain' &&
+        !integratesLocalSnowCover &&
+        canMeshBlockMaterial(stableMaterial) &&
+        supportsStaticPacketVisibility(stableGeometry)
+            ? instanceKey.startsWith('TerrainRim:')
+                ? 'rim'
+                : 'solid'
+            : undefined;
     const stableMaterialNode =
         integratedStableWeather || concreteMaterialNode
             ? undefined
@@ -939,7 +989,7 @@ function EntityInstancesGeometryRenderer(
             receiveShadow,
             renderOrder,
             renderStableChunksAsMergedGeometry,
-            stableChunks,
+            stableDraws: lod.stable,
             stableGeometry,
             stableMaterial,
             stableMaterialNode,
@@ -952,7 +1002,7 @@ function EntityInstancesGeometryRenderer(
             receiveShadow,
             renderOrder,
             renderStableChunksAsMergedGeometry,
-            stableChunks,
+            lod.stable,
             stableGeometry,
             stableMaterial,
             stableMaterialNode,
@@ -979,7 +1029,11 @@ function EntityInstancesGeometryRenderer(
         renderStableChunksAsMergedGeometry || stockCompatible;
     let packetFallbackReason: StaticRenderPacketFallbackReason | undefined;
     if (packetRegistry && packetRequested) {
-        if (renderStableChunksAsMergedGeometry && weatherIntegrated)
+        if (
+            renderStableChunksAsMergedGeometry &&
+            weatherIntegrated &&
+            !blockSurface
+        )
             packetFallbackReason = 'weather-integrated';
         else if (
             stableMaterialNode !== undefined &&
@@ -1016,14 +1070,9 @@ function EntityInstancesGeometryRenderer(
             !renderStableChunksAsMergedGeometry &&
             stockGeometrySupported,
     );
-    const packetGeometry = stockPacketSource.geometry;
-    const stableLayoutSignature = useMemo(
-        () => meshGeometryLayoutSignature(packetGeometry),
-        [packetGeometry],
-    );
     const sharedPacketMaterial = useSharedGardenMaterial(
         stableMaterial,
-        packetEnabled && !stockPacketSource.stock,
+        packetEnabled && !stockPacketSource.stock && !integratedStableWeather,
     );
     const preparedPacketMaterial = stockPacketSource.stock
         ? stockPacketSource.material
@@ -1034,10 +1083,6 @@ function EntityInstancesGeometryRenderer(
         !Array.isArray(preparedPacketMaterial)
             ? preparedPacketMaterial
             : undefined;
-    const stableSourceTriangleCount = useMemo(
-        () => countGeometryTriangles(stableGeometry),
-        [stableGeometry],
-    );
     const packetContributionCache = useRef(
         new Map<string, StaticRenderPacketContribution>(),
     );
@@ -1045,80 +1090,97 @@ function EntityInstancesGeometryRenderer(
         if (!packetMaterial || !packetFamily) return undefined;
         const previous = packetContributionCache.current;
         const next = new Map<string, StaticRenderPacketContribution>();
-        const contributions = stableChunks.map((chunk) => {
-            const placementSignature =
-                placementSignatureByChunkKey.get(chunk.key) ?? '';
-            const old = previous.get(chunk.key);
-            const contribution: StaticRenderPacketContribution =
-                old &&
-                old.instances === chunk.instances &&
-                old.geometry === packetGeometry &&
-                old.material === packetMaterial &&
-                old.fallbackGeometry === stableGeometry &&
-                old.fallbackMaterial === stableMaterial &&
-                old.localTransform === localTransform &&
-                old.scale === stableScale &&
-                old.castShadow === castShadow &&
-                old.receiveShadow === receiveShadow &&
-                old.renderOrder === renderOrder &&
-                old.cacheGroup === staticOpaqueCacheGroup &&
-                old.layoutSignature === stableLayoutSignature &&
-                old.family === packetFamily &&
-                old.originalVisibilityMode === originalVisibilityMode &&
-                old.originalVisibilityGroup === originalPacketGroup &&
-                old.sourceBoundsCulling === stockPacketSource.stock &&
-                old.placementSignature === placementSignature
-                    ? old
-                    : {
-                          cacheGroup: staticOpaqueCacheGroup,
-                          castShadow,
-                          chunkKey: chunk.key,
-                          family: packetFamily,
-                          fallbackGeometry: stableGeometry,
-                          fallbackMaterial:
-                              stableMaterial && !Array.isArray(stableMaterial)
-                                  ? stableMaterial
-                                  : undefined,
-                          geometry: packetGeometry,
-                          id: `${packetOwnerId}:${instanceKey}:${chunk.key}`,
-                          instances: chunk.instances,
-                          layoutSignature: stableLayoutSignature,
-                          localTransform,
-                          material: packetMaterial,
-                          originalVisibilityMode,
-                          originalVisibilityGroup: originalPacketGroup,
-                          sourceBoundsCulling: stockPacketSource.stock,
-                          placementSignature,
-                          receiveShadow,
-                          renderOrder,
-                          scale: stableScale,
-                          triangleCount: stableSourceTriangleCount,
-                      };
-            next.set(chunk.key, contribution);
-            return contribution;
-        });
+        const contributions = lod.stable.map(
+            ({ chunk, geometry: drawGeometry, key }) => {
+                const packetGeometry =
+                    drawGeometry === stableGeometry
+                        ? stockPacketSource.geometry
+                        : drawGeometry;
+                // Whole chunks at any level still join material-compatible props.
+                // A chunk split by LOD must keep a native batch per geometry.
+                const preserveInstancing =
+                    stockPacketSource.stock && key !== chunk.key;
+                const stableLayoutSignature =
+                    meshGeometryLayoutSignature(packetGeometry);
+                const placementSignature =
+                    placementSignatureByChunkKey.get(chunk.key) ?? '';
+                const old = previous.get(key);
+                const contribution: StaticRenderPacketContribution =
+                    old &&
+                    old.instances === chunk.instances &&
+                    old.blockSurface === blockSurface &&
+                    old.geometry === packetGeometry &&
+                    old.material === packetMaterial &&
+                    old.fallbackGeometry === drawGeometry &&
+                    old.fallbackMaterial === stableMaterial &&
+                    old.localTransform === localTransform &&
+                    old.scale === stableScale &&
+                    old.castShadow === castShadow &&
+                    old.receiveShadow === receiveShadow &&
+                    old.renderOrder === renderOrder &&
+                    old.cacheGroup === staticOpaqueCacheGroup &&
+                    old.layoutSignature === stableLayoutSignature &&
+                    old.family === packetFamily &&
+                    old.originalVisibilityMode === originalVisibilityMode &&
+                    old.originalVisibilityGroup === originalPacketGroup &&
+                    old.sourceBoundsCulling === stockPacketSource.stock &&
+                    old.preserveInstancing === preserveInstancing &&
+                    old.placementSignature === placementSignature
+                        ? old
+                        : {
+                              blockSurface,
+                              cacheGroup: staticOpaqueCacheGroup,
+                              castShadow,
+                              chunkKey: chunk.key,
+                              family: packetFamily,
+                              fallbackGeometry: drawGeometry,
+                              fallbackMaterial:
+                                  stableMaterial &&
+                                  !Array.isArray(stableMaterial)
+                                      ? stableMaterial
+                                      : undefined,
+                              geometry: packetGeometry,
+                              id: `${packetOwnerId}:${instanceKey}:${key}`,
+                              instances: chunk.instances,
+                              layoutSignature: stableLayoutSignature,
+                              localTransform,
+                              material: packetMaterial,
+                              originalVisibilityMode,
+                              originalVisibilityGroup: originalPacketGroup,
+                              sourceBoundsCulling: stockPacketSource.stock,
+                              preserveInstancing,
+                              placementSignature,
+                              receiveShadow,
+                              renderOrder,
+                              scale: stableScale,
+                              triangleCount:
+                                  countGeometryTriangles(drawGeometry),
+                          };
+                next.set(key, contribution);
+                return contribution;
+            },
+        );
         packetContributionCache.current = next;
         return contributions;
     }, [
         castShadow,
         instanceKey,
+        blockSurface,
         localTransform,
         originalPacketGroup,
         originalVisibilityMode,
         packetFamily,
-        packetGeometry,
+        stockPacketSource.geometry,
         packetMaterial,
         packetOwnerId,
         placementSignatureByChunkKey,
         receiveShadow,
         renderOrder,
-        stableChunks,
+        lod.stable,
         stockPacketSource.stock,
         stableGeometry,
-        stableLayoutSignature,
         stableMaterial,
         stableScale,
-        stableSourceTriangleCount,
         staticOpaqueCacheGroup,
     ]);
     useStaticRenderPacketContributions(
@@ -1127,12 +1189,6 @@ function EntityInstancesGeometryRenderer(
         packetFallbackReason,
     );
     const weatherRegistryId = useId();
-    const snowOverlayVisible = useSnowOverlayVisible({
-        coverageMultiplier: snow?.coverageMultiplier,
-        minCoverage: snowOverlayMinCoverage,
-        overrideSnow: snow?.overrideSnow,
-    });
-    const activeSnowOverlay = Boolean(snow) && renderSnow && snowOverlayVisible;
     const snowOverlayTriangleCount = useMemo(() => {
         if (!activeSnowOverlay) {
             return 0;
@@ -1163,10 +1219,17 @@ function EntityInstancesGeometryRenderer(
             ),
         [stableChunks],
     );
-    const stableTriangleCount = useMemo(
-        () => stableInstanceCount * countGeometryTriangles(stableGeometry),
-        [stableGeometry, stableInstanceCount],
-    );
+    const cacheCounts = useMemo(() => {
+        let instances = 0;
+        let triangles = 0;
+        for (const draw of lod.stable) {
+            instances += draw.chunk.instances.length;
+            triangles +=
+                draw.chunk.instances.length *
+                countGeometryTriangles(draw.geometry);
+        }
+        return { instances, triangles };
+    }, [lod.stable]);
     const stableSnowOverlaySubmissionCount = activeSnowOverlay
         ? stableChunks.length
         : 0;
@@ -1317,50 +1380,92 @@ function EntityInstancesGeometryRenderer(
     return (
         <>
             {/* Batched chunks render through the shared packet provider. */}
-            {!packetContributions && (
+            {debugMaterials &&
+                lod.stable.map(({ chunk, geometry: drawGeometry, key }) => (
+                    <ChunkedInstancedMesh
+                        key={key}
+                        debugWireframe
+                        castShadow={false}
+                        chunk={chunk}
+                        debugName="ModelLodDebugWireframe"
+                        geometry={drawGeometry}
+                        localTransform={localTransform}
+                        material={
+                            debugMaterials[
+                                getRenderedModelLodLevel(drawGeometry)
+                            ]
+                        }
+                        materialNode={undefined}
+                        placementSignature=""
+                        receiveShadow={false}
+                        renderOrder={(renderOrder ?? 0) + 1}
+                        scale={stableScale}
+                    />
+                ))}
+            {lod.fading.map(({ chunks, fade, key }) => (
+                <FadingInstanceChunks
+                    key={key}
+                    chunks={chunks}
+                    debugMaterials={debugMaterials}
+                    fade={fade}
+                    instanceKey={instanceKey}
+                    localTransform={localTransform}
+                    placementSignatures={placementSignatureByChunkKey}
+                    castShadow={castShadow}
+                    receiveShadow={receiveShadow}
+                    renderOrder={renderOrder}
+                    scale={stableScale}
+                />
+            ))}
+            {!packetContributions && lod.stable.length > 0 && (
                 <StaticOpaqueSceneCacheBoundary
                     contentKey={staticOpaqueCacheContentKey}
+                    measureMeshCounts={Boolean(blockSurface)}
                     group={staticOpaqueCacheGroup}
-                    instanceCount={stableInstanceCount}
-                    submissionCount={stableChunks.length}
-                    triangleCount={stableTriangleCount}
+                    instanceCount={cacheCounts.instances}
+                    submissionCount={lod.stable.length}
+                    triangleCount={cacheCounts.triangles}
                 >
-                    {stableChunks.map((chunk) => {
-                        const placementSignature =
-                            placementSignatureByChunkKey.get(chunk.key) ?? '';
+                    {lod.stable.map(
+                        ({ chunk, geometry: drawGeometry, key }) => {
+                            const placementSignature =
+                                placementSignatureByChunkKey.get(chunk.key) ??
+                                '';
 
-                        return renderStableChunksAsMergedGeometry ? (
-                            <ChunkedMergedMesh
-                                key={`${instanceKey}:${chunk.key}`}
-                                castShadow={castShadow}
-                                chunk={chunk}
-                                debugName={`MergedBlockChunk:${instanceKey}:chunk:${chunk.key}:count:${chunk.instances.length}`}
-                                geometry={stableGeometry}
-                                localTransform={localTransform}
-                                material={stableMaterial}
-                                materialNode={stableMaterialNode}
-                                placementSignature={placementSignature}
-                                receiveShadow={receiveShadow}
-                                renderOrder={renderOrder}
-                                scale={stableScale}
-                            />
-                        ) : (
-                            <ChunkedInstancedMesh
-                                key={`${instanceKey}:${chunk.key}`}
-                                castShadow={castShadow}
-                                chunk={chunk}
-                                debugName={`BlockInstances:${instanceKey}:chunk:${chunk.key}:count:${chunk.instances.length}`}
-                                geometry={stableGeometry}
-                                localTransform={localTransform}
-                                material={stableMaterial}
-                                materialNode={stableMaterialNode}
-                                placementSignature={placementSignature}
-                                receiveShadow={receiveShadow}
-                                renderOrder={renderOrder}
-                                scale={stableScale}
-                            />
-                        );
-                    })}
+                            return renderStableChunksAsMergedGeometry ? (
+                                <ChunkedMergedMesh
+                                    blockSurface={blockSurface}
+                                    key={key}
+                                    castShadow={castShadow}
+                                    chunk={chunk}
+                                    debugName={`MergedBlockChunk:${instanceKey}:chunk:${chunk.key}:count:${chunk.instances.length}`}
+                                    geometry={drawGeometry}
+                                    localTransform={localTransform}
+                                    material={stableMaterial}
+                                    materialNode={stableMaterialNode}
+                                    placementSignature={placementSignature}
+                                    receiveShadow={receiveShadow}
+                                    renderOrder={renderOrder}
+                                    scale={stableScale}
+                                />
+                            ) : (
+                                <ChunkedInstancedMesh
+                                    key={key}
+                                    castShadow={castShadow}
+                                    chunk={chunk}
+                                    debugName={`BlockInstances:${instanceKey}:chunk:${chunk.key}:count:${chunk.instances.length}`}
+                                    geometry={drawGeometry}
+                                    localTransform={localTransform}
+                                    material={stableMaterial}
+                                    materialNode={stableMaterialNode}
+                                    placementSignature={placementSignature}
+                                    receiveShadow={receiveShadow}
+                                    renderOrder={renderOrder}
+                                    scale={stableScale}
+                                />
+                            );
+                        },
+                    )}
                 </StaticOpaqueSceneCacheBoundary>
             )}
             {renderAnimatedInstances('base')}
@@ -1414,10 +1519,95 @@ function EntityInstancesGeometryRenderer(
     );
 }
 
+// Only the colour passes overlap. Keep one shadow caster and leave these
+// temporary meshes outside the static cache until the new level settles.
+function FadingInstanceChunks({
+    chunks,
+    fade,
+    debugMaterials,
+    instanceKey,
+    localTransform,
+    placementSignatures,
+    castShadow,
+    receiveShadow,
+    renderOrder,
+    scale,
+}: {
+    chunks: MeshInstanceChunk<EntityBlockInstance>[];
+    fade: InstancedModelLodFade;
+    debugMaterials?: ModelLodDebugMaterials;
+    instanceKey: string;
+    localTransform: MeshInstanceLocalTransform;
+    placementSignatures: ReadonlyMap<string, string>;
+    castShadow: boolean;
+    receiveShadow: boolean;
+    renderOrder?: number;
+    scale: EntityInstancesBlockBaseProps['scale'];
+}) {
+    const passes = useMemo(
+        () =>
+            [false, true].flatMap((incoming) => {
+                const geometry = incoming ? fade.to : fade.from;
+                const sources = [fade.material];
+                if (debugMaterials)
+                    sources.push(
+                        debugMaterials[getRenderedModelLodLevel(geometry)],
+                    );
+                return sources.map((source, i) => ({
+                    geometry,
+                    incoming,
+                    debugWireframe: i === 1,
+                    material: createModelLodFadeMaterial(
+                        source,
+                        incoming,
+                        fade.progress,
+                    ),
+                }));
+            }),
+        [fade, debugMaterials],
+    );
+    useEffect(
+        () => () => {
+            for (const pass of passes) pass.material.dispose();
+        },
+        [passes],
+    );
+    return passes.map((pass) =>
+        chunks.map((chunk) => (
+            <ChunkedInstancedMesh
+                key={`${chunk.key}:${pass.incoming}:${pass.debugWireframe}`}
+                debugWireframe={pass.debugWireframe}
+                castShadow={
+                    castShadow && !pass.incoming && !pass.debugWireframe
+                }
+                chunk={chunk}
+                debugName={
+                    pass.debugWireframe
+                        ? 'ModelLodDebugWireframe'
+                        : `BlockInstances:${instanceKey}:${chunk.key}:lod-fade`
+                }
+                geometry={pass.geometry}
+                localTransform={localTransform}
+                material={pass.material}
+                materialNode={undefined}
+                placementSignature={placementSignatures.get(chunk.key) ?? ''}
+                receiveShadow={receiveShadow && !pass.debugWireframe}
+                renderOrder={
+                    pass.debugWireframe ? (renderOrder ?? 0) + 1 : renderOrder
+                }
+                scale={scale}
+            />
+        )),
+    );
+}
+
+function ignoreDebugPicking() {}
+
 export const ChunkedInstancedMesh = memo(function ChunkedInstancedMesh({
     castShadow,
     chunk,
     debugName,
+    debugWireframe = false,
     geometry,
     localTransform,
     material,
@@ -1430,6 +1620,7 @@ export const ChunkedInstancedMesh = memo(function ChunkedInstancedMesh({
     castShadow: boolean;
     chunk: MeshInstanceChunk<EntityBlockInstance>;
     debugName: string;
+    debugWireframe?: boolean;
     geometry: BufferGeometry;
     localTransform: MeshInstanceLocalTransform;
     material: Material | Material[] | undefined;
@@ -1469,6 +1660,7 @@ export const ChunkedInstancedMesh = memo(function ChunkedInstancedMesh({
         previousChunkInstances.current = chunk.instances;
         previousPlacementSignature.current = placementSignature;
         if (
+            !debugWireframe &&
             shouldRecordPlacementAnimationChunkRebuild({
                 currentInstances: chunk.instances,
                 currentPlacementSignature: placementSignature,
@@ -1483,6 +1675,7 @@ export const ChunkedInstancedMesh = memo(function ChunkedInstancedMesh({
         }
     }, [
         chunk.instances,
+        debugWireframe,
         geometry,
         localTransform,
         material,
@@ -1498,6 +1691,7 @@ export const ChunkedInstancedMesh = memo(function ChunkedInstancedMesh({
         <instancedMesh
             ref={meshRef}
             name={debugName}
+            raycast={debugWireframe ? ignoreDebugPicking : undefined}
             args={[geometry, material, chunk.instances.length]}
             castShadow={castShadow}
             receiveShadow={receiveShadow}
@@ -1509,6 +1703,7 @@ export const ChunkedInstancedMesh = memo(function ChunkedInstancedMesh({
 });
 
 const ChunkedMergedMesh = memo(function ChunkedMergedMesh({
+    blockSurface,
     castShadow,
     chunk,
     debugName,
@@ -1521,6 +1716,7 @@ const ChunkedMergedMesh = memo(function ChunkedMergedMesh({
     renderOrder,
     scale,
 }: {
+    blockSurface?: 'solid' | 'rim';
     castShadow: boolean;
     chunk: MeshInstanceChunk<EntityBlockInstance>;
     debugName: string;
@@ -1581,6 +1777,19 @@ const ChunkedMergedMesh = memo(function ChunkedMergedMesh({
     }
     if (!mergedGeometry.getAttribute('position')) return null;
 
+    if (blockSurface && material && !Array.isArray(material))
+        return (
+            <GreedyBlockMesh
+                chunkKey={chunk.key}
+                solid={blockSurface === 'solid'}
+                geometry={mergedGeometry}
+                material={material}
+                name={debugName}
+                castShadow={castShadow}
+                receiveShadow={receiveShadow}
+                renderOrder={renderOrder}
+            />
+        );
     return (
         <mesh
             name={debugName}

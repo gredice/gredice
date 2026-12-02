@@ -14,6 +14,10 @@ import {
 import { type BufferGeometry, InstancedMesh, type Material } from 'three';
 import { writeMeshInstanceMatrices } from '../../entities/chunkedMeshGeometry';
 import {
+    BlockFaceNeighborsProvider,
+    GreedyBlockMesh,
+} from '../../entities/GreedyBlockMesh';
+import {
     placementAnimationProfileNow,
     recordPlacementAnimationChunkRebuild,
     shouldRecordPlacementAnimationChunkRebuild,
@@ -64,8 +68,10 @@ export function StaticRenderPacketBatchProvider({
     const [registry] = useState(() => new StaticRenderPacketRegistry());
     return (
         <StaticRenderPacketContext.Provider value={registry}>
-            {children}
-            <StaticRenderPackets registry={registry} />
+            <BlockFaceNeighborsProvider>
+                {children}
+                <StaticRenderPackets registry={registry} />
+            </BlockFaceNeighborsProvider>
         </StaticRenderPacketContext.Provider>
     );
 }
@@ -173,6 +179,9 @@ const StaticRenderPacketGroup = memo(function StaticRenderPacketGroup({
     return (
         <StaticOpaqueSceneCacheBoundary
             contentKey={packets}
+            measureMeshCounts={Boolean(
+                packets[0]?.contributions[0]?.blockSurface,
+            )}
             group={group}
             instanceCount={counts.instanceCount}
             submissionCount={packets.length}
@@ -344,6 +353,20 @@ const StaticRenderPacketCompiledMesh = memo(
                 />
             ));
         if (!build.geometry.getAttribute('position')) return null;
+        const blockSurface = packet.contributions[0]?.blockSurface;
+        if (blockSurface)
+            return (
+                <GreedyBlockMesh
+                    chunkKey={packet.chunkKey}
+                    solid={blockSurface === 'solid'}
+                    geometry={build.geometry}
+                    material={packet.material}
+                    name={debugName}
+                    castShadow={packet.castShadow}
+                    receiveShadow={packet.receiveShadow}
+                    renderOrder={packet.renderOrder}
+                />
+            );
         if (sourceBoundsCulling)
             return meshes.map((mesh) => (
                 <primitive key={mesh.uuid} object={mesh} />

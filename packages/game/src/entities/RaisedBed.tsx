@@ -5,6 +5,7 @@ import { useRaisedBedOperationVisualRewards } from '../hooks/useRaisedBedOperati
 import { useSnapshotTime } from '../hooks/useSnapshotTime';
 import { RainWetOverlay } from '../rain/RainWetOverlay';
 import { animated } from '../scene/sceneSpring';
+import { useActiveFrostSurfaceUniforms } from '../scene/WeatherSurfaceUniformProvider';
 import { SnowOverlay } from '../snow/SnowOverlay';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useGameState } from '../useGameState';
@@ -70,10 +71,11 @@ export function RaisedBed({ stack, block }: EntityInstanceProps) {
             ),
         [currentTime, raisedBed, segments, visualRewards],
     );
+    const frost = useActiveFrostSurfaceUniforms();
     const raisedBedSoilMaterial = useGroundPatchMaterial(
         materials['Material.Dirt'],
         'raisedBedSoil',
-        { wetPatches: soilWetPatches },
+        { frost, wetPatches: soilWetPatches },
     );
 
     return segments.map((segment) => (

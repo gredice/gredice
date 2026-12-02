@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { GameModal } from '../../../packages/game/src/shared-ui/game-modal';
 import { GameCheckbox } from '../../../packages/game/src/shared-ui/game-pieces/GameCheckbox';
 import { GameInput } from '../../../packages/game/src/shared-ui/game-pieces/GameInput';
 import { GameNotice } from '../../../packages/game/src/shared-ui/game-pieces/GameNotice';
@@ -22,6 +23,9 @@ export function GameSettingsPiecesStory() {
     const [alwaysDay, setAlwaysDay] = useState(false);
     const [understood, setUnderstood] = useState(false);
     const [volume, setVolume] = useState(50);
+    // Every value the volume slider took and committed, for touch tests.
+    const [volumeChanges, setVolumeChanges] = useState<number[]>([]);
+    const [volumeCommits, setVolumeCommits] = useState<number[]>([]);
     const [quality, setQuality] = useState('auto');
     const [name, setName] = useState('Moj vrt');
 
@@ -58,11 +62,27 @@ export function GameSettingsPiecesStory() {
                 <GameSliderField
                     label="Glavno"
                     max={100}
-                    onValueChange={(value) => setVolume(value[0] ?? volume)}
+                    onValueChange={(value) => {
+                        const nextVolume = value[0] ?? volume;
+                        setVolume(nextVolume);
+                        setVolumeChanges((changes) => [...changes, nextVolume]);
+                    }}
+                    onValueCommit={(value) =>
+                        setVolumeCommits((commits) => [
+                            ...commits,
+                            value[0] ?? volume,
+                        ])
+                    }
                     step={1}
                     value={[volume]}
                     valueLabel={volume}
                 />
+                <output data-testid="volume-changes" hidden>
+                    {volumeChanges.join(',')}
+                </output>
+                <output data-testid="volume-commits" hidden>
+                    {volumeCommits.join(',')}
+                </output>
                 <GameSelect
                     items={qualityItems}
                     label="Kvaliteta prikaza"
@@ -96,5 +116,58 @@ export function GameSettingsPiecesStory() {
                 />
             </GameSettingsCard>
         </div>
+    );
+}
+
+/**
+ * The volume slider in an open game modal, which is a sheet on phones.
+ * With `tall`, rows of text below the slider make the sheet scroll.
+ */
+export function GameSettingsSheetSliderStory({ tall }: { tall: boolean }) {
+    const [volume, setVolume] = useState(50);
+    const [volumeChanges, setVolumeChanges] = useState<number[]>([]);
+    const [volumeCommits, setVolumeCommits] = useState<number[]>([]);
+
+    return (
+        <>
+            <output data-testid="volume-changes" hidden>
+                {volumeChanges.join(',')}
+            </output>
+            <output data-testid="volume-commits" hidden>
+                {volumeCommits.join(',')}
+            </output>
+            <GameModal open title="Zvuk">
+                <GameSettingsCard data-testid="tray">
+                    <GameSliderField
+                        label="Glavno"
+                        max={100}
+                        onValueChange={(value) => {
+                            const nextVolume = value[0] ?? volume;
+                            setVolume(nextVolume);
+                            setVolumeChanges((changes) => [
+                                ...changes,
+                                nextVolume,
+                            ]);
+                        }}
+                        onValueCommit={(value) =>
+                            setVolumeCommits((commits) => [
+                                ...commits,
+                                value[0] ?? volume,
+                            ])
+                        }
+                        step={1}
+                        value={[volume]}
+                        valueLabel={volume}
+                    />
+                </GameSettingsCard>
+                {tall
+                    ? Array.from({ length: 40 }, (_, row) => (
+                          <p key={`row-${row.toString()}`}>
+                              Glazba i zvukovi vrta prate doba dana.
+                          </p>
+                      ))
+                    : null}
+            </GameModal>
+        </>
     );
 }
