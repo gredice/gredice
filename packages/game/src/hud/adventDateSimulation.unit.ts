@@ -59,12 +59,21 @@ test('starts and ends precisely at Zagreb midnight and stays closed across the n
         [],
     );
     assert.equal(last.campaign.today, 24);
-    assert.equal(last.days[22]?.status, 'missed');
+    assert.equal(last.days[22]?.status, 'available');
     assert.equal(last.days[23]?.status, 'available');
     assert.equal(last.campaign.nextOpensAt, null);
 
+    const grace = getAdventSimulationCalendar(
+        new Date('2026-12-24T23:00:00.000Z'),
+        [],
+    );
+    assert.equal(grace.campaign.status, 'active');
+    assert.equal(grace.campaign.today, null);
+    assert.equal(grace.days[22]?.status, 'missed');
+    assert.equal(grace.days[23]?.status, 'available');
+
     for (const date of [
-        '2026-12-24T23:00:00.000Z',
+        '2026-12-25T23:00:00.000Z',
         '2026-12-31T23:00:00.000Z',
         '2027-12-01T10:00:00.000Z',
     ]) {
@@ -81,7 +90,8 @@ test('keeps fake openings replayable through a light change and hidden when rewo
         [],
     );
     assert.equal(daytime.campaign.today, 12);
-    assert.equal(getAdventSimulationReceipt(daytime, 11), null);
+    assert.equal(getAdventSimulationReceipt(daytime, 10), null);
+    assert.equal(getAdventSimulationReceipt(daytime, 11)?.day, 11);
     assert.equal(getAdventSimulationReceipt(daytime, 13), null);
     assert.equal(getAdventSimulationReceipt(daytime, 0), null);
 

@@ -87,7 +87,8 @@ test('marks preview onboarding and eligibility as simulated on the first day', a
     const calendar = page.getByRole('dialog', {
         name: 'Adventski kalendar · simulacija',
     });
-    await expect(calendar.getByText(/ogledni dnevni poklon/i)).toBeVisible();
+    await expect(calendar.getByText(/ogledni završni poklon/i)).toBeVisible();
+    await expect(calendar.getByText(/do kraja sljedećeg dana/i)).toBeVisible();
     await expect(calendar.getByText(/fizički poklon/i)).toHaveCount(0);
     await calendar.getByRole('button', { name: 'Prikaži kalendar' }).click();
     await expect(
@@ -118,7 +119,7 @@ test('keeps reminder preferences and collected gifts isolated in the redesigned 
     const today = calendar.getByRole('button', {
         name: 'Dan 12 – danas, dostupno za otvaranje',
     });
-    await calendar.getByRole('button', { name: /Dan 11.*propušteno/i }).click();
+    await calendar.getByRole('button', { name: /Dan 10.*propušteno/i }).click();
     await calendar.getByRole('button', { name: 'Na današnje polje' }).click();
     await expect(today).toBeFocused();
 
@@ -143,6 +144,16 @@ test('keeps reminder preferences and collected gifts isolated in the redesigned 
 
     await today.click();
     await calendar.getByRole('button', { name: 'Natrag na kalendar' }).click();
+    const previous = calendar.getByRole('button', {
+        name: 'Dan 11, dostupno za otvaranje do ponoći',
+    });
+    await expect(previous.getByText('Još danas')).toBeVisible();
+    await previous.click();
+    await expect(calendar.getByText('110 suncokreta')).toBeVisible();
+    await calendar.getByRole('button', { name: 'Natrag na kalendar' }).click();
+    await expect(
+        calendar.getByRole('button', { name: 'Dan 11, otvoreno' }),
+    ).toBeFocused();
     await calendar
         .getByRole('button', { name: 'Moji adventski pokloni' })
         .click();
@@ -152,6 +163,31 @@ test('keeps reminder preferences and collected gifts isolated in the redesigned 
     await calendar.getByRole('button', { name: /12\. prosinca/ }).click();
     await expect(calendar.getByText(/120/)).toBeVisible();
     expect(adventRequests).toEqual([]);
+});
+
+test('the Christmas Day HUD surfaces the final grace door', async ({
+    mount,
+    page,
+}) => {
+    await mount(
+        <AdventDateSimulationFixture
+            previewAt="2026-12-25T12:00:00+01:00"
+            redesign
+        />,
+    );
+    await page.getByText('Još danas možeš otvoriti 24. polje!').click();
+    const calendar = page.getByRole('dialog', {
+        name: 'Adventski kalendar · simulacija',
+    });
+    const lastDoor = calendar.getByRole('button', {
+        name: 'Dan 24, dostupno za otvaranje do ponoći',
+    });
+    await expect(lastDoor.getByText('Još danas')).toBeVisible();
+    await expect(
+        calendar.getByRole('button', { name: 'Dan 23, propušteno' }),
+    ).toBeVisible();
+    await lastDoor.click();
+    await expect(calendar.getByText('240 suncokreta')).toBeVisible();
 });
 
 test('legacy calendar keeps opt-out reachable and resets reminder settings when leaving simulation', async ({
@@ -330,7 +366,7 @@ test('validates Zagreb dates, freezes the scene at Advent presets and resets to 
         ['1. prosinca', '2026-12-01T11:00:00.000Z'],
         ['12. prosinca', '2026-12-12T11:00:00.000Z'],
         ['24. prosinca', '2026-12-24T11:00:00.000Z'],
-        ['Nakon Adventa', '2026-12-24T23:00:00.000Z'],
+        ['Nakon Adventa', '2026-12-25T23:00:00.000Z'],
     ]) {
         await page.getByRole('button', { name: label, exact: true }).click();
         await expect(clock).toHaveText(expectedDate ?? '');

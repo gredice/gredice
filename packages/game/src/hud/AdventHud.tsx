@@ -43,12 +43,12 @@ export function AdventHud() {
         ? 'Adventski kalendar · simulacija'
         : 'Adventski kalendar';
     const today = calendar?.campaign.today;
-    const hasDayToOpen = calendar?.days.some(
-        (day) => day.day === today && day.status === 'available',
-    );
+    const dayToOpen = calendar?.days.findLast(
+        (day) => day.status === 'available',
+    )?.day;
     const liveMessage = useAdventMessageDismissed(
-        !simulation.active && hasDayToOpen && scope
-            ? `gredice:advent-dismissed:${scope.accountId}:${scope.campaignId}:${today}`
+        !simulation.active && dayToOpen !== undefined && scope
+            ? `gredice:advent-dismissed:${scope.accountId}:${scope.campaignId}:${dayToOpen}`
             : null,
     );
     const [simulatedDismissals, setSimulatedDismissals] = useState<
@@ -59,7 +59,7 @@ export function AdventHud() {
         setSimulatedDismissals(null);
 
     const showMessage = simulation.active
-        ? hasDayToOpen && today != null && !simulatedDismissals?.includes(today)
+        ? dayToOpen !== undefined && !simulatedDismissals?.includes(dayToOpen)
         : liveMessage.showMessage;
 
     if (
@@ -73,8 +73,8 @@ export function AdventHud() {
 
     const handleMessageClick = () => {
         if (simulation.active) {
-            if (today != null)
-                setSimulatedDismissals((days) => [...(days ?? []), today]);
+            if (dayToOpen !== undefined)
+                setSimulatedDismissals((days) => [...(days ?? []), dayToOpen]);
         } else {
             liveMessage.dismiss();
         }
@@ -90,16 +90,18 @@ export function AdventHud() {
                     variant="green"
                     onClick={handleMessageClick}
                 >
-                    Novi dan je stigao! 🎄
+                    {dayToOpen === today
+                        ? 'Novi dan je stigao! 🎄'
+                        : `Još danas možeš otvoriti ${dayToOpen}. polje!`}
                 </HudMessageBubble>
             )}
             <div className="relative">
                 {/* Pulsating sunflower ring when there's a day to open */}
-                {hasDayToOpen && (
+                {dayToOpen !== undefined && (
                     <div className="pointer-events-none absolute -inset-1 rounded-full border-2 border-[#ffb300] animate-ping motion-reduce:hidden" />
                 )}
                 <GameMedallionButton
-                    badge={hasDayToOpen ? true : undefined}
+                    badge={dayToOpen !== undefined || undefined}
                     icon={<GameSantaHatIcon />}
                     label={label}
                     medallionClassName="md:size-14"

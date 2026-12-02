@@ -25,7 +25,7 @@ export function AdventMissedDayScreen({
                 </Typography>
                 <Typography level="body2">
                     {today === null
-                        ? 'Ovo je polje završilo. Poklon je bio dostupan samo na taj dan.'
+                        ? 'Rok za otvaranje ovog polja je istekao.'
                         : 'Ovo je polje završilo. Današnje polje možeš pogledati u kalendaru.'}
                 </Typography>
             </Stack>

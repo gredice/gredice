@@ -321,7 +321,7 @@ test('twenty-four distinct days earn one physical gift, independently of the fin
             accountId: owner,
             campaignId: physicalCampaignId,
             day,
-            clock: () => new Date(Date.UTC(2026, 11, day)),
+            clock: () => new Date(Date.UTC(2026, 11, day === 23 ? 24 : day)),
             physicalGiftRequiredDays,
             resolveRewards: () => {
                 rewardSelections += 1;
@@ -329,10 +329,11 @@ test('twenty-four distinct days earn one physical gift, independently of the fin
             },
         });
     }
-    for (let day = 1; day < 24; day++) {
+    for (let day = 1; day <= 22; day++) {
         assert.equal((await open(day)).physicalGiftEarned, false);
     }
-    const final = await Promise.all([open(24), open(24)]);
+    assert.equal((await open(24)).physicalGiftEarned, false);
+    const final = await Promise.all([open(23), open(23)]);
     assert.equal(rewardSelections, 24);
     assert.equal(final.filter((result) => !result.replayed).length, 1);
     assert.deepEqual(final[0].receipt, final[1].receipt);

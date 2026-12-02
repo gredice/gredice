@@ -11,7 +11,7 @@ for (const redesign of [false, true]) {
                 <AdventRefreshFocusFixture redesign={redesign} refreshFailed />,
             );
             await page
-                .getByRole('button', { name: 'Dan 11, propušteno' })
+                .getByRole('button', { name: 'Dan 10, propušteno' })
                 .press('Enter');
             await page
                 .getByRole('button', { name: 'Na današnje polje' })
@@ -19,6 +19,9 @@ for (const redesign of [false, true]) {
 
             const today = page.getByRole('button', {
                 name: 'Dan 12 – danas, dostupno za otvaranje',
+            });
+            const previous = page.getByRole('button', {
+                name: 'Dan 11, dostupno za otvaranje do ponoći',
             });
             const refresh = page.getByRole('button', {
                 name: 'Osvježi kalendar',
@@ -28,6 +31,7 @@ for (const redesign of [false, true]) {
             });
 
             await expect(today).toBeDisabled();
+            await expect(previous).toBeDisabled();
             await expect(refresh).toBeFocused();
             await page.keyboard.press('Enter');
             if (moveFocus) {
@@ -44,6 +48,7 @@ for (const redesign of [false, true]) {
 
             await expect(refresh).toHaveCount(0);
             await expect(today).toBeEnabled();
+            await expect(previous).toBeEnabled();
             await expect(moveFocus ? lastDay : today).toBeFocused();
         });
     }

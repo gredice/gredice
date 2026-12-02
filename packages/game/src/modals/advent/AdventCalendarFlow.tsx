@@ -241,10 +241,7 @@ export function AdventCalendarFlow({
                     nextOpensAt={calendar.campaign.nextOpensAt}
                     simulated={simulated}
                     showDestination={Boolean(redesign && !simulated)}
-                    finalRewardEarned={
-                        screen.receipt.day === 24 &&
-                        calendar.finalReward.status === 'earned'
-                    }
+                    finalRewardEarned={calendar.finalReward.status === 'earned'}
                     onContinue={() => {
                         if (screen.index + 1 < screen.receipt.rewards.length) {
                             setScreen({ ...screen, index: screen.index + 1 });

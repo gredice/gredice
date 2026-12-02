@@ -13,7 +13,7 @@ const timeZone = 'Europe/Zagreb';
 const startsAt = Date.parse('2026-12-01T00:00:00+01:00');
 const dayDuration = 24 * 60 * 60 * 1000;
 const dayCount = 24;
-const endsAt = startsAt + dayCount * dayDuration;
+const endsAt = startsAt + (dayCount + 1) * dayDuration;
 const rulesUrl =
     process.env.NEXT_PUBLIC_ADVENT_SIMULATION_RULES_URL ||
     'https://www.gredice.com/legalno/natjecaji/adventski-kalendar-2026';
@@ -37,7 +37,7 @@ export const adventSimulationPresets = [
     { label: '1. prosinca', date: `${year}-12-01T12:00` },
     { label: '12. prosinca', date: `${year}-12-12T12:00` },
     { label: '24. prosinca', date: `${year}-12-24T12:00` },
-    { label: 'Nakon Adventa', date: `${year}-12-25T00:00` },
+    { label: 'Nakon Adventa', date: `${year}-12-26T00:00` },
 ];
 
 export type AdventSimulationScenario =
@@ -97,16 +97,15 @@ export function getAdventSimulationCalendar(
     const now = date.getTime();
     const status =
         now < startsAt ? 'upcoming' : now < endsAt ? 'active' : 'closed';
+    const decemberDay = Math.floor((now - startsAt) / dayDuration) + 1;
     const today =
-        status === 'active'
-            ? Math.floor((now - startsAt) / dayDuration) + 1
-            : null;
+        status === 'active' && decemberDay <= dayCount ? decemberDay : null;
     const days = Array.from(
         { length: dayCount },
         (_, index): AdventCalendarDay => {
             const day = index + 1;
             const opensAt = startsAt + index * dayDuration;
-            const closesAt = opensAt + dayDuration;
+            const closesAt = opensAt + 2 * dayDuration;
             const receipt =
                 now >= opensAt
                     ? (receipts.find((entry) => entry.day === day) ?? null)

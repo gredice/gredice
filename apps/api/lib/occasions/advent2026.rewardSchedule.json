@@ -67,8 +67,20 @@
             { "kind": "sunflowers", "amount": 41 }
         ],
         [
-            { "kind": "sunflowers", "amount": 40 },
-            { "kind": "sunflowers", "amount": 41 }
+            {
+                "kind": "inventory",
+                "entityTypeName": "block",
+                "entityId": "389",
+                "amount": 1,
+                "title": "Crveno-bijela poklon kutija"
+            },
+            {
+                "kind": "inventory",
+                "entityTypeName": "block",
+                "entityId": "391",
+                "amount": 1,
+                "title": "Plavo-bijela poklon kutija"
+            }
         ],
         [
             { "kind": "sunflowers", "amount": 199 },
@@ -103,8 +115,20 @@
             { "kind": "sunflowers", "amount": 41 }
         ],
         [
-            { "kind": "sunflowers", "amount": 40 },
-            { "kind": "sunflowers", "amount": 41 }
+            {
+                "kind": "inventory",
+                "entityTypeName": "block",
+                "entityId": "392",
+                "amount": 1,
+                "title": "Ljubičasto-srebrna poklon kutija"
+            },
+            {
+                "kind": "inventory",
+                "entityTypeName": "block",
+                "entityId": "394",
+                "amount": 1,
+                "title": "Bijelo-zelena poklon kutija"
+            }
         ],
         [
             { "kind": "sunflowers", "amount": 199 },

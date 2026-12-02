@@ -84,7 +84,9 @@ export function createAdventReminderRoutes(deps = defaults) {
                 return context.json({
                     settings,
                     pushAvailable,
-                    canEnable: overview.status !== 'closed',
+                    canEnable:
+                        overview.status === 'upcoming' ||
+                        overview.today !== null,
                 });
             },
         )
@@ -125,7 +127,11 @@ export function createAdventReminderRoutes(deps = defaults) {
                 const overview = getAdventCampaignOverview(campaign, now);
                 if (context.req.param('campaignId') !== overview.id)
                     return context.json(reminderUnavailable, 404);
-                if (settings.enabled && overview.status === 'closed')
+                if (
+                    settings.enabled &&
+                    overview.today === null &&
+                    overview.status !== 'upcoming'
+                )
                     return context.json(
                         { code: 'ADVENT_CAMPAIGN_CLOSED' },
                         409,

@@ -4,7 +4,7 @@ import { getAdventRefreshInterval } from './adventCalendarPeriod';
 
 const campaign = {
     startsAt: '2026-11-30T23:00:00.000Z',
-    endsAt: '2026-12-24T23:00:00.000Z',
+    endsAt: '2026-12-25T23:00:00.000Z',
 };
 
 test('refreshes discovery at the server campaign start', () => {
@@ -45,7 +45,7 @@ test('refreshes at campaign close even when there is no next day', () => {
             {
                 ...campaign,
                 status: 'active',
-                serverTime: '2026-12-24T22:59:50.000Z',
+                serverTime: '2026-12-25T22:59:50.000Z',
                 nextOpensAt: null,
             },
             1_000,

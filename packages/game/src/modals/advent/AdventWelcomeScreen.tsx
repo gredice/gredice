@@ -45,8 +45,8 @@ export function AdventWelcomeScreen({
             {/* Description */}
             <Typography level="body2" className="max-w-xs">
                 {simulated
-                    ? 'Otvori današnje polje za ogledni dnevni poklon. Za ogledni završni poklon otvori sva 24 polja.'
-                    : 'Otvori jedno polje svaki dan i odmah dobivaš dnevni poklon. Za fizički poklon iznenađenja otvori svih 24 polja.'}
+                    ? 'Svako polje možeš otvoriti do kraja sljedećeg dana. Za ogledni završni poklon otvori sva 24 polja.'
+                    : 'Svako polje možeš otvoriti do kraja sljedećeg dana. Za fizički poklon iznenađenja otvori svih 24 polja.'}
             </Typography>
 
             <AdventLegalLinks rulesUrl={rulesUrl} privacyUrl={privacyUrl} />

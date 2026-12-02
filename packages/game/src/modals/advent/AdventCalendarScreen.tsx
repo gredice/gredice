@@ -120,6 +120,12 @@ export function AdventCalendarScreen({
     const rewardStatusMessage = (
         simulated ? simulatedFinalRewardMessages : finalRewardMessages
     )[finalReward.status];
+    const graceDay = days.find(
+        (day) => day.status === 'available' && day.day !== campaign.today,
+    );
+    const graceMessage = graceDay
+        ? `Još danas možeš otvoriti ${graceDay.day}. polje.`
+        : null;
 
     if (enableAdventCalendarRedesignFlag) {
         return (
@@ -129,6 +135,7 @@ export function AdventCalendarScreen({
                 focusDay={focusDay}
                 focusRef={focusRef}
                 futureDay={futureDay}
+                graceMessage={graceMessage}
                 isOpening={isOpening}
                 onDayClick={onDayClick}
                 openError={openError}
@@ -188,11 +195,16 @@ export function AdventCalendarScreen({
                                     : 'Današnja nagrada je spremljena.')}
                         </Typography>
                     )}
-                    {today?.status === 'opened' && nextOpening && (
-                        <Typography level="body2">
-                            Sljedeće otvaranje: {nextOpening}.
-                        </Typography>
+                    {graceMessage && (
+                        <Typography level="body2">{graceMessage}</Typography>
                     )}
+                    {!graceMessage &&
+                        today?.status === 'opened' &&
+                        nextOpening && (
+                            <Typography level="body2">
+                                Sljedeće otvaranje: {nextOpening}.
+                            </Typography>
+                        )}
                 </Stack>
             </div>
 

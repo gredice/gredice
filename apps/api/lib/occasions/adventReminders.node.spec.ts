@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { createAdventReminderRoutes } from '../../app/api/[...route]/adventReminderRoutes';
 import { notificationPreferenceUpdateSchema } from '../notifications/notificationPreferences';
-import sampleManifest from './advent2026.sample.json';
+import sampleManifest from './advent2026.rewardSchedule.json';
 import {
     ADVENT_2026_CALENDAR_ID,
     parseAdventCampaignConfig,
@@ -258,7 +258,7 @@ test('a failed reminder enqueue logs its safe nested database code and continues
     );
 });
 
-test('campaign date windows stop reminders at season close', (t) => {
+test('reminders target only the scheduled door, including when a grace door is open', (t) => {
     const previousEnabled = process.env.GREDICE_ADVENT_2026_ENABLED;
     const previousConfig = process.env.GREDICE_ADVENT_2026_CONFIG;
     t.after(() => {
@@ -273,7 +273,16 @@ test('campaign date windows stop reminders at season close', (t) => {
     process.env.GREDICE_ADVENT_2026_CONFIG = JSON.stringify(sampleManifest);
     assert.equal(getAdventReminderWindow(now), null);
     process.env.GREDICE_ADVENT_2026_ENABLED = 'true';
-    assert.equal(getAdventReminderWindow(now)?.day, 1);
+    const firstWindow = getAdventReminderWindow(now);
+    assert.equal(firstWindow?.day, 1);
+    assert.equal(
+        firstWindow?.closesAt.toISOString(),
+        '2026-12-01T23:00:00.000Z',
+    );
+    assert.equal(
+        getAdventReminderWindow(new Date('2026-12-01T23:00:00Z'))?.day,
+        2,
+    );
     assert.equal(
         getAdventReminderWindow(new Date('2026-12-24T23:00:00Z')),
         null,

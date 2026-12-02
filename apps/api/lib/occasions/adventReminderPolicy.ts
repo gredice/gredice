@@ -5,26 +5,22 @@ import {
     type SelectNotification,
 } from '@gredice/storage';
 import {
-    getAdventCampaignStatus,
+    ADVENT_2026_CALENDAR_ID,
+    getAdventScheduledDay,
     getEnabledAdventCampaign,
 } from './adventCampaign';
 
 export function getAdventReminderWindow(
     now: Date,
 ): AdventReminderWindow | null {
-    const campaign = getEnabledAdventCampaign();
-    if (!campaign) return null;
-    const status = getAdventCampaignStatus(campaign, now, {
-        receipts: [],
-        physicalGiftEarned: false,
-    });
-    const door = status.days.find(({ day }) => day === status.campaign.today);
-    return door && status.campaign.status === 'active'
+    if (!getEnabledAdventCampaign()) return null;
+    const door = getAdventScheduledDay(now);
+    return door
         ? {
-              campaignId: status.campaign.id,
+              campaignId: ADVENT_2026_CALENDAR_ID,
               day: door.day,
-              opensAt: new Date(door.opensAt),
-              closesAt: new Date(door.closesAt),
+              opensAt: door.opensAt,
+              closesAt: door.scheduledDayEndsAt,
           }
         : null;
 }

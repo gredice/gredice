@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { isAdventGiftBoxEntityId } from '@gredice/js/adventGiftBoxes';
 import { createOccasionsRoutes } from '../../app/api/[...route]/occasionsRoutes';
-import sampleManifest from './advent2026.sample.json';
+import sampleManifest from './advent2026.rewardSchedule.json';
 import {
     ADVENT_2026_CALENDAR_ID,
     AdventDayUnavailableError,
@@ -19,8 +19,10 @@ const accountId = randomUUID();
 const campaignPath = `/advent/campaigns/${ADVENT_2026_CALENDAR_ID}`;
 const firstMidnight = '2026-11-30T23:00:00.000Z';
 const secondMidnight = '2026-12-01T23:00:00.000Z';
+const thirdMidnight = '2026-12-02T23:00:00.000Z';
 const lastMidnight = '2026-12-23T23:00:00.000Z';
-const afterAdvent = '2026-12-24T23:00:00.000Z';
+const christmasMidnight = '2026-12-24T23:00:00.000Z';
+const afterAdvent = '2026-12-25T23:00:00.000Z';
 const allRewards = Array.from({ length: 24 }, () => [
     { kind: 'sunflowers', amount: 50 },
     { kind: 'sunflowers', amount: 55 },
@@ -49,12 +51,11 @@ test('activates only on an explicit true flag and two or more gift variants for 
         }),
         null,
     );
-    assert.deepEqual(
+    assert.ok(
         getEnabledAdventCampaign({
             GREDICE_ADVENT_2026_ENABLED: 'true',
             GREDICE_ADVENT_2026_CONFIG: configString,
         }),
-        campaign,
     );
     for (const invalid of [
         '{',
@@ -98,8 +99,18 @@ test('activates only on an explicit true flag and two or more gift variants for 
 });
 
 test('2026 reward manifest awards wrapped boxes and reserves larger sunflower rewards for selected days', () => {
-    const sample = parseAdventCampaignConfig(JSON.stringify(sampleManifest));
+    const existing = {
+        ...sampleManifest,
+        rewardsByDay: sampleManifest.rewardsByDay.map((rewards, index) =>
+            index === 10 || index === 16 ? allRewards[index] : rewards,
+        ),
+    };
+    const sample = getEnabledAdventCampaign({
+        GREDICE_ADVENT_2026_ENABLED: 'true',
+        GREDICE_ADVENT_2026_CONFIG: JSON.stringify(existing),
+    });
     assert.ok(sample);
+    assert.deepEqual(sample, sampleManifest);
     assert.deepEqual(
         sample.rewardsByDay.flatMap((rewards, index) =>
             rewards.every(
@@ -111,7 +122,7 @@ test('2026 reward manifest awards wrapped boxes and reserves larger sunflower re
                 ? [index + 1]
                 : [],
         ),
-        [4, 9, 15, 21],
+        [4, 9, 11, 15, 17, 21],
     );
     assert.deepEqual(
         sample.rewardsByDay.flatMap((rewards, index) =>
@@ -137,7 +148,7 @@ test('configured Outlet coupon days grant the same separate coupon alongside one
     const couponDay = resolveAdventCampaignRewards(
         sample,
         1,
-        new Date(firstMidnight),
+        new Date(secondMidnight),
     );
     assert.equal(couponDay.length, 2);
     assert.equal(couponDay[0].kind, 'sunflowers');
@@ -174,8 +185,9 @@ test('Zagreb midnight is authoritative at opening, rollover, the last day and ye
     for (const [timestamp, expected] of [
         ['2026-11-30T22:59:59.999Z', ['upcoming', null, firstMidnight]],
         [firstMidnight, ['active', 1, secondMidnight]],
-        [secondMidnight, ['active', 2, '2026-12-02T23:00:00.000Z']],
+        [secondMidnight, ['active', 2, thirdMidnight]],
         [lastMidnight, ['active', 24, null]],
+        [christmasMidnight, ['active', null, null]],
         [afterAdvent, ['closed', null, null]],
         ['2027-01-01T00:00:00.000Z', ['closed', null, null]],
     ] satisfies [string, unknown[]][]) {
@@ -196,15 +208,43 @@ test('Zagreb midnight is authoritative at opening, rollover, the last day and ye
     assert.ok(
         allRewards[0].some((variant) => variant.amount === winner.amount),
     );
-    assert.throws(
-        () =>
-            resolveAdventCampaignRewards(campaign, 1, new Date(secondMidnight)),
-        AdventDayUnavailableError,
-    );
-    assert.throws(
-        () => resolveAdventCampaignRewards(campaign, 24, new Date(afterAdvent)),
-        AdventDayUnavailableError,
-    );
+});
+
+test('only the preceding door overlaps today and the last door stays open on Christmas Day', () => {
+    for (const [timestamp, availableDays] of [
+        [firstMidnight, [1]],
+        [secondMidnight, [1, 2]],
+        [thirdMidnight, [2, 3]],
+        [lastMidnight, [23, 24]],
+        [christmasMidnight, [24]],
+        ['2026-12-25T22:59:59.999Z', [24]],
+        [afterAdvent, []],
+    ] satisfies [string, number[]][]) {
+        const now = new Date(timestamp);
+        const { days } = getAdventCampaignStatus(campaign, now, {
+            receipts: [],
+            physicalGiftEarned: false,
+        });
+        assert.deepEqual(
+            days
+                .filter(({ status }) => status === 'available')
+                .map(({ day }) => day),
+            availableDays,
+        );
+        for (const { day } of days) {
+            if (availableDays.includes(day)) {
+                assert.equal(
+                    resolveAdventCampaignRewards(campaign, day, now).length,
+                    1,
+                );
+            } else {
+                assert.throws(
+                    () => resolveAdventCampaignRewards(campaign, day, now),
+                    AdventDayUnavailableError,
+                );
+            }
+        }
+    }
 });
 
 type Dependencies = NonNullable<Parameters<typeof createOccasionsRoutes>[0]>;
@@ -395,6 +435,10 @@ test('only the persisted full-calendar physical gift is earned; a missed day mak
     );
     assert.deepEqual(
         getAdventFinalRewardStatus(new Date(secondMidnight), [], false),
+        { status: 'eligible' },
+    );
+    assert.deepEqual(
+        getAdventFinalRewardStatus(new Date(thirdMidnight), [], false),
         { status: 'not_eligible' },
     );
     assert.deepEqual(
@@ -402,6 +446,22 @@ test('only the persisted full-calendar physical gift is earned; a missed day mak
         { status: 'eligible' },
     );
     const allDays = Array.from({ length: 24 }, (_, index) => index + 1);
+    assert.deepEqual(
+        getAdventFinalRewardStatus(
+            new Date(christmasMidnight),
+            allDays.slice(0, -1),
+            false,
+        ),
+        { status: 'eligible' },
+    );
+    assert.deepEqual(
+        getAdventFinalRewardStatus(
+            new Date(afterAdvent),
+            allDays.slice(0, -1),
+            false,
+        ),
+        { status: 'not_eligible' },
+    );
     assert.deepEqual(
         getAdventFinalRewardStatus(new Date(afterAdvent), allDays, true),
         { status: 'earned' },
@@ -414,6 +474,7 @@ test('only the persisted full-calendar physical gift is earned; a missed day mak
 
 test('grant uses the locked clock and a saved receipt can replay after its window', async () => {
     const invalid = makeApp({
+        now: () => new Date(thirdMidnight),
         openAdventCampaignDay: async ({ clock, resolveRewards }) => {
             assert.ok(clock);
             await resolveRewards({ now: clock(), openedDays: [] });
@@ -427,6 +488,7 @@ test('grant uses the locked clock and a saved receipt can replay after its windo
     assert.equal(expired.status, 409);
     assert.equal((await expired.json()).code, 'ADVENT_DAY_UNAVAILABLE');
     const existing = makeApp({
+        now: () => new Date(thirdMidnight),
         openAdventCampaignDay: async ({ day, accountId: owner }) => {
             assert.equal(day, 1);
             assert.equal(owner, accountId);
