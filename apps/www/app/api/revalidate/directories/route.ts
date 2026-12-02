@@ -14,6 +14,7 @@ function publicDirectoryEntityType(
         case 'block':
         case 'brand':
         case 'hqLocations':
+        case 'occasions':
         case 'plant':
         case 'plantDisease':
         case 'plantPest':

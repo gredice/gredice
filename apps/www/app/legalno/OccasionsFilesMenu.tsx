@@ -9,7 +9,7 @@ import { usePathname } from 'next/navigation';
 
 type OccasionsFilesMenuProps = {
     occasions: {
-        id: number | string;
+        id: number;
         name: string;
         startDate: string;
         endDate?: string;

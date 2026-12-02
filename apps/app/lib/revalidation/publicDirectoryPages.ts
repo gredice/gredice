@@ -10,6 +10,7 @@ type PublicDirectoryEntityType =
     | 'block'
     | 'brand'
     | 'hqLocations'
+    | 'occasions'
     | 'plant'
     | 'plantDisease'
     | 'plantPest'
@@ -29,6 +30,7 @@ function publicDirectoryEntityType(
         case 'block':
         case 'brand':
         case 'hqLocations':
+        case 'occasions':
         case 'plant':
         case 'plantDisease':
         case 'plantPest':

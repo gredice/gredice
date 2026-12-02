@@ -82,8 +82,10 @@ još može naplatiti, rezervacija ostaje zaštićena i kupon se ne može ponovno
 
 1. Provjeri katalog i proračun promocije. Potvrdi zalihu završnog poklona,
    postupak preuzimanja i čuvanje podataka iz ankete.
-2. Na WWW postavi `GREDICE_ADVENT_2026_RULES_PUBLISHED=1` i provjeri da se
-   [pravila i obavijest o privatnosti](https://www.gredice.com/legalno/natjecaji/adventski-kalendar-2026)
+2. U administraciji pod **Sadržaj → Natječaji** objavi zapis **Adventski
+   kalendar 2026** i provjeri da se
+   [pravila](https://www.gredice.com/legalno/natjecaji/adventski-kalendar-2026) i
+   [obavijest o privatnosti](https://www.gredice.com/legalno/natjecaji/adventski-kalendar-2026#privatnost)
    otvaraju iz vrta. Pravila vrijede za konkretan katalog i način dodjele.
 3. Na API postavi pregledani JSON u `GREDICE_ADVENT_2026_CONFIG`, provjeri
    integraciju u prijavljenom vrtu na testnom računu i aktiviraj
@@ -110,10 +112,9 @@ postojeću tablicu događaja. Dodatna migracija nije potrebna.
 Na Garden projektu `GREDICE_ADVENT_EPIC_PREVIEW=true` u Vercel Preview
 okruženju uključuje `enableAdventEpicTesting`. Ta zastavica zajedno uključuje
 Debug HUD, izoliranu simulaciju i Zimski vrt. Postavi je samo na grani za
-pretpregled. Produkcijski API i objava pravila koriste zasebne zastavice.
-Za provjeru pravila postavi `GREDICE_ADVENT_2026_RULES_PUBLISHED=1` samo na
-WWW Preview grani i upiši adresu te stranice u Gardenovu varijablu
-`GREDICE_ADVENT_EPIC_PREVIEW_RULES_URL` na istoj Preview grani.
+pretpregled. Produkcijski API ima zasebnu zastavicu, a objavom pravila upravlja
+se kroz zapis u **Natječajima**. Za provjeru poveznice u Garden Preview
+okruženju upiši adresu pravila u `GREDICE_ADVENT_EPIC_PREVIEW_RULES_URL`.
 
 Otvori `/debug/sandbox?date=2026-12-12` na Garden Preview instalaciji
 i odaberi **Adventski kalendar · simulacija**. Za promjenu datuma, doba
