@@ -82,7 +82,7 @@
         "@electric-sql/pglite": "0.6.0",
         "@gredice/directory-types": "workspace:*",
         "@gredice/js": "workspace:*",
-        "@neondatabase/serverless": "1.2.1",
+        "@neondatabase/serverless": "1.2.2",
         "@types/ws": "8.18.2",
         "@upstash/redis": "1.41.1",
         "ai": "7.0.183",
