@@ -167,35 +167,59 @@ options; wood stays as built.
 - The low quality tier draws a lighter mulch (#5926): fewer pieces, chips
   and coir locks drawn larger, so the bed stays covered and each mulch
   keeps its look.
-  - Wood keeps 14 of its 24 chips, about 60% of its triangles, coconut 65%
-    with all four cushions, and hay 55%. With 12 chips, parts of a bed's
-    middle keep only 71% of their cover and the seams at its edge 64%.
+  - Each mulch has two picks. A tile joined on every side, and a whole
+    raised bed, draw the bed pick, picked to cover the middle of a bed
+    evenly; every other tile draws the edge pick, picked to keep its ragged
+    edge, cover a tile alone and meet the tiles beside it without a bare
+    strip. One pick cannot do both: a bed's middle and its edge need the
+    pieces in different places. The edge pick covers most beds whole: any
+    bed up to two tiles wide, and the outer ring of a larger one.
+  - Wood keeps 14 of its 24 chips in the bed pick, about 60% of its
+    triangles, and 16 in the edge pick. Coconut keeps 66% and 68% with all
+    four cushions, and hay 55% in both. With 12 chips, parts of a bed's
+    middle keep only 71% of their cover; with 14 in the edge pick, either
+    the ragged edge or the seams between edge tiles fall to about 75%.
+    Coconut's bed pick keeps 66%, not 65%, since a lock by the rounded
+    corner no longer grows past where medium and high draw it.
+  - A tile's pieces change when it becomes joined on every side, or stops
+    being, as it switches pick: placing or lifting one tile also reshuffles
+    some pieces in the middle of the tile beside it. Medium and high only
+    add or drop the pieces along the joined side. Keeping the pieces
+    within 0.2 of a tile's middle the same in both picks leaves one side of
+    a lone wood tile with 66% of its cover and coconut's ragged edge with
+    76%, so the low tier accepts the reshuffle.
   - A kept chip or coir lock is drawn up to a quarter larger across and as
     high as before. It grows from its middle, a side or a corner, whichever
-    lets it grow most while every tile that draws it still draws it, at
-    every size on the way. So the ragged edge, the rounded and inner
-    corners, the turns between tiles, the raised-bed frame and the snow
-    overlay work as on the other tiers, and a piece along a tile edge grows
-    inward. The chip over a tile's middle keeps its size: it lies in the
-    same place on every tile, and grown it stands out once per tile. Straw
-    keeps its size: a thicker straw reads as a chip of potato.
-  - Each mulch has two picks. A tile joined on every side, and a whole
-    raised bed, draw one picked to cover the middle of a bed evenly; every
-    other tile draws one picked to keep its ragged edge and to cover a tile
-    alone. One pick cannot do both: a bed's middle and its edge need the
-    pieces in different places.
+    lets it grow most while every tile draws it exactly where medium and
+    high do, at every size on the way: no tile that draws it leaves it out,
+    and none that leaves it out, such as the rounded corner of a tile
+    alone, draws it. So the ragged edge, the rounded and inner corners, the
+    turns between tiles, the raised-bed frame and the snow overlay work as
+    on the other tiers, and a piece along a tile edge grows inward. The
+    chip over a tile's middle keeps its size: it lies in the same place on
+    every tile, and grown it stands out once per tile. Straw keeps its
+    size: a thicker straw reads as a chip of potato.
   - Each pick keeps the barest part of what it covers as covered as it can,
-    measured over the way the game lays the tiles: rings from a tile's
-    middle out to where tiles meet, toward the sides and toward the corners
-    where four tiles meet (coir and chips turn by quarter turns, so all
-    four sides count as one; straw by half turns, so only opposite sides
-    do); the ragged edge along each side, inner corners and a tile alone
-    side by side; and the strip along each side of a raised bed's frame.
-    So no bare strip frames the tiles of a bed and no bare ring circles the
-    whorls. Unit tests check that each band of a bed's middle, its
-    corners, each side of a tile alone and of a bed's edge, the frame of a
-    raised bed and every way a tile can be joined keep at least 80% of the
-    cover every piece gives.
+    measured over the way the game lays the tiles. The bed pick measures
+    rings from a tile's middle out to where tiles meet, toward the sides
+    and toward the corners where four tiles meet (coir and chips turn by
+    quarter turns, so all four sides count as one; straw by half turns, so
+    only opposite sides do), and the strip along each side of a raised
+    bed's frame. The edge pick measures the ragged edge along each side,
+    inner corners, a tile alone side by side, rings from a tile's middle,
+    and each joined side and corner on its own, by what lies across it (a
+    tile of either pick) and how many of the sides beside it are open. It
+    has about twice as many zones, so a zone's worth falls faster as it
+    goes bare than in the bed pick, and many well covered zones cannot
+    outweigh one bare seam.
+  - So no bare strip frames the tiles of a bed and no bare ring circles the
+    whorls. Unit tests check that at least 80% of the cover every piece
+    gives is kept by each band of a bed's middle and its corners; by each
+    band, seam and corner of the tiles at the edge of beds of two by two,
+    three by three and five by five, strips two tiles wide and rows, each
+    laid on all four turns; by each side of a tile alone and of a bed's
+    ragged edge; by the frame of a raised bed; and by every way a tile can
+    be joined.
   - Each tone spends about its share of the triangles, so the mulch keeps
     its colour.
   - A single field in a raised bed keeps every piece on every tier. It
@@ -219,16 +243,16 @@ options; wood stays as built.
 
   | Patch | Wood | Coconut | Hay |
   | --- | --- | --- | --- |
-  | Ground tile alone | 182 / 246 | 226 / 292 | 186 / 232 |
-  | Joined on one side | 166–182 / 262–278 | 212 / 287–311 | 170–178 / 232–264 |
-  | Joined on two sides in a line | 166–182 / 294 | 198 / 297–306 | 160–164 / 234–272 |
-  | Joined on two sides at a corner | 181–197 / 293–309 | 213 / 309–321 | 173–187 / 265–291 |
-  | Joined on two sides round an inner corner | 196–212 / 308–324 | 228 / 324–336 | 186–202 / 266–306 |
-  | Joined on three sides | 196–212 / 340 | 214 / 322–331 | 176–184 / 290–322 |
-  | Joined on every side | 226 / 386 | 230 / 356 | 198 / 362 |
-  | Whole raised bed | 450 / 770 | 458 / 710 | 394 / 722 |
+  | Ground tile alone | 182 / 246 | 217 / 292 | 166 / 232 |
+  | Joined on one side | 182–198 / 262–278 | 203–215 / 287–311 | 150–166 / 232–264 |
+  | Joined on two sides in a line | 182–198 / 294 | 201 / 297–306 | 140–156 / 234–272 |
+  | Joined on two sides at a corner | 197–213 / 293–309 | 204–225 / 309–321 | 159–177 / 265–291 |
+  | Joined on two sides round an inner corner | 212–228 / 308–324 | 219–240 / 324–336 | 170–192 / 266–306 |
+  | Joined on three sides | 212–228 / 340 | 217–226 / 322–331 | 164–180 / 290–322 |
+  | Joined on every side | 226 / 386 | 233 / 356 | 198 / 362 |
+  | Whole raised bed | 450 / 770 | 464 / 710 | 394 / 722 |
   | Raised-bed field, alone and among mulched fields | 134 and 66 | 94 and 92 | 86 and 78 |
-  | Most on any tile, over every way it can be joined | 286 / 446 | 290 / 416 | 256 / 402 |
+  | Most on any tile, over every way it can be joined | 318 / 446 | 302 / 416 | 252 / 402 |
 
   The field row is the same on every tier.
 - The dark warm tones are authored a step warmer than they should look: the
@@ -1054,7 +1078,7 @@ renderer.
 | Splash rings | 29 | 14 | 0 |
 | Snowflakes (snowy 0.8) | 415 | 250 | 125 |
 | Swooshes | 4 | 2 | 1 |
-| Mulch triangles per tile in a bed (wood, coconut, hay) | 386, 356, 362 | 386, 356, 362 | 226, 230, 198 |
+| Mulch triangles per tile in a bed (wood, coconut, hay) | 386, 356, 362 | 386, 356, 362 | 226, 233, 198 |
 
 Each layer is one instanced draw (clouds: at most three draws including
 the deck).
