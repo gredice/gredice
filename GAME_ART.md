@@ -1110,25 +1110,36 @@ afterwards: each must give a byte-identical GLB.
   silhouette and colour blocks first. Their faces follow the insect
   exception in [Budget and detail](#budget-and-detail).
 
-The hedgehog (`hedgehog.py`, 2,240 triangles) is a small critter: a bean
+The hedgehog (`hedgehog.py`, 2,208 triangles) is a small critter: a bean
 body, a big cream head ball (head to body volume 0.81) with the critters'
-eyes, glint and blush, a short snout with an ink nose button, and
-acorn-cap mitten feet. Its spines radiate from the face like the avatar's:
-24 tufts in rows, 11 on the head and 13 on the body. Each tuft is the
-tangent hull of a buried, open base circle and a round tip (`tuft`), wider
-across than it stands, conker with a nut caramel tip, and leans away from
-the face so each row lies over the roots of the next. They stand on a
-conker cap whose fringe of nine soft points frames the face. The spines
+eyes, glint and blush, a short snout with an ink nose button, small round
+ears with a pink lining at the top corners of the face, and acorn-cap
+mitten feet. Its spines radiate from the face like the avatar's: 22 tufts
+in rows, 8 on the head and 14 on the body. Each tuft is the tangent hull of
+a buried, open base circle and a round tip (`tuft`), 8 segments round,
+wider across than it stands, and leans away from the face so each row lies
+over the roots of the next. Rows alternate their tufts, and the tallest,
+biggest tufts run along the middle of the back, so from behind the coat is
+one round dome with a spiky outline. Only the outline tufts (the crown row
+over the face, the outer flanks and the rump) have a nut caramel tip,
+starting where the side meets the round tip; a tip on every tuft reads as an
+even grid of dots from behind. The tufts stand on a conker cap whose fringe
+of nine rounded points (six rim vertices each) frames the face. The spines
 are the one exception to "no spikes on the head silhouette"; the cheeks
-stay clear, and it has no ears or smile. Its rig has one material,
+stay clear, and it has no smile. Its rig has one material,
 `Material.Hedgehog.Palette`, which reads the "Color" attribute, so every
 node keeps it and each face carries its colour as a vertex colour
-(`rebuild_coloured`). Its one roughness, 0.55, serves coat, face and eyes;
-the modelled glint carries the eyes' shine. `check` measures attachment
-and proportions on the closed core forms (bean, head ball, snout), since
-the tufts' open bases sit inside the body. `hedgehogModel.unit.ts` bounds
-each mesh's box turned with its node, so the crown tufts stand at most 48°
-either side of the top, keeping the sniffing head inside 0.25 wide.
+(`rebuild_coloured`); the ear lining is a vertex-coloured pad, which needs
+no lining node. Its one roughness, 0.55, serves coat, face and eyes; the
+modelled glint carries the eyes' shine. Because the eyes, glints and
+linings share the head primitive, the game keeps the hedgehog at its
+authored geometry at every distance (`cloneHedgehogModel` calls
+`keepAuthoredModelDetail`): the derived model LOD would sink those pads
+under the head. `check` measures attachment and proportions on the closed
+core forms (bean, head ball, snout), since the tufts' open bases sit inside
+the body. `hedgehogModel.unit.ts` bounds each mesh's box turned with its
+node, so the crown tufts stand at most 26° either side of the top, with the
+ears just outside them, keeping the sniffing head inside 0.25 wide.
 
 ### Face kit
 

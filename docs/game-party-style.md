@@ -450,7 +450,7 @@ colour, with metalness 0.
 | Farm animals | cow, horse, goat, sheep, piglet | Long faceted bodies on stick legs, small heads, black or grey accents | A plush loaf with a big head, a wide glossy muzzle, chunky hooves in one mauve role, bold patches. The horse keeps a thick neck under its mane; the sheep's fleece is one cloud with a scalloped hem; the piglet has a snout disc and a corkscrew tail; the goat has golden horns, a beard and a collar with a charm. |
 | Pets | cat, dog, rabbit | Low-poly heads, whiskers, separate blocky paws | A round bean with a head about as big as the body, cream socks, cone or slab ears with linings where the rig has a node for one. The dog's legs swing about their own middle (`mid_pivot_leg`). |
 | Birds | chicken, small bird | Faceted bodies, thin legs and toes | One egg with a big head, wing panels, a curled beak and chunky feet. |
-| Small critters | squirrel, frog, slug, bat, hedgehog | Lumpy clusters, thin feelers and membranes, a faceted spiky lump | One bean each. The squirrel's tail is one smooth plume; the frog is a squat body with a wide head and two eye domes; the slug is one tapered loft; the bat is one fuzzy bean with big lined ears and soft violet wings; the hedgehog is a big cream face in a coat of soft, round-tipped spine tufts that radiate from it. |
+| Small critters | squirrel, frog, slug, bat, hedgehog | Lumpy clusters, thin feelers and membranes, a faceted spiky lump | One bean each. The squirrel's tail is one smooth plume; the frog is a squat body with a wide head and two eye domes; the slug is one tapered loft; the bat is one fuzzy bean with big lined ears and soft violet wings; the hedgehog is a big cream face with round lined ears in a domed coat of soft, round-tipped spine tufts that radiate from it. |
 | Insects | bee, butterfly, ladybug | Faceted bodies, hair-thin legs and antennae | Round bodies read by silhouette and colour blocks: wrap-round bee stripes, cushion butterfly wings, a glossy ladybug dome with six big spots, and a face on each. |
 
 Triangles in the file, before and after, from `glbdiff`:
@@ -465,13 +465,13 @@ Triangles in the file, before and after, from `glbdiff`:
 | Chicken | 1,318 | 3,216 | Bee | 1,594 | 1,950 |
 | Dog | 3,620 | 3,438 | Butterfly | 964 | 2,232 |
 | Cat | 1,826 | 3,436 | Ladybug | 1,344 | 2,444 (2,276 drawn) |
-| Rabbit | 1,500 | 3,444 | Hedgehog | 444 | 2,240 |
-| | | | **All 18** | 27,519 | 50,980 |
+| Rabbit | 1,500 | 3,444 | Hedgehog | 444 | 2,208 |
+| | | | **All 18** | 27,519 | 50,948 |
 
 The cow draws one of its two coat nodes and the ladybug hides its
 underwings at rest. The hedgehog's before is the branch point; the in-place
 pass had given it 1,876. The first 17 GLBs shrank from 2,769,560 to
-1,392,312 bytes; the hedgehog's grew from 70,104 to 75,064. In
+1,392,312 bytes; the hedgehog's grew from 70,104 to 72,964. In
 the `fauna-heavy` profile the frame has about 25% more triangles (117,700
 against 93,900), the same draw calls, and no measurable change in GPU or CPU
 frame time, measured in the set audit before the polish pass, which kept the
@@ -566,11 +566,14 @@ The improvements below are follow-ups under #5933:
    generic restyle. Redesign it the same way?~~ Decided 2026-12-02 (#5923):
    it is rebuilt as a party-toy critter by `party_animals/hedgehog.py`, as
    GAME_ART.md, "Animals", describes: a cream face with the critters' eyes,
-   glint and blush, a conker cap with a soft fringe, rows of conker spine
-   tufts with nut caramel tips radiating from the face, and acorn-cap stub
-   feet, 2,240 triangles. Its one palette material stays, so faces carry
-   their colour as vertex colours and share one roughness (0.55). The
-   rig, clips and visit lifecycle are unchanged; the
+   glint and blush and round lined ears, a conker cap with a fringe of
+   rounded points, a domed coat of conker spine tufts radiating from the
+   face with nut caramel tips only on the outline, and acorn-cap stub feet,
+   2,208 triangles. Its one palette material stays, so faces carry their
+   colour as vertex colours and share one roughness (0.55); for the same
+   reason the game keeps it at its authored geometry instead of the derived
+   model LOD (#5977), which would sink the eye and glint pads. The rig,
+   clips and visit lifecycle are unchanged; the
    `hedgehog-lifecycle.spec.tsx` close-up baselines are regenerated
    separately.
 9. **Cow graze pitch.** A grazing cow pitches its head 64° down

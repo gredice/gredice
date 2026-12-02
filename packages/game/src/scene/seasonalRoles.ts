@@ -89,21 +89,21 @@ export const seasonalRoles = {
         roughness: 0.3,
         season: 'autumn',
     },
-    /** Acorns, chestnut flesh, hedgehog face. */
+    /** Acorns, chestnut flesh, hedgehog spine tips. */
     nutCaramel: {
         screen: '#dc9a4c',
         albedo: '#855f35',
         roughness: 0.45,
         season: 'autumn',
     },
-    /** Acorn caps, mushroom caps, hedgehog spines. */
+    /** Acorn caps, mushroom caps, hedgehog feet. */
     acornCap: {
         screen: '#c28a50',
         albedo: '#765537',
         roughness: 0.6,
         season: 'autumn',
     },
-    /** Conker and chestnut shells, charred wood, hedgehog body. */
+    /** Conker and chestnut shells, charred wood, hedgehog coat and spines. */
     conker: {
         screen: '#c4683a',
         albedo: '#77432c',
