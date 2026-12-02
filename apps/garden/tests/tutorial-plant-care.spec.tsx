@@ -40,6 +40,23 @@ function checklist(task: ChecklistTask): TutorialChecklistState {
     };
 }
 
+function fieldVisitTask(actionTarget: 'field' | 'diary'): ChecklistTask {
+    return {
+        actionTarget,
+        claimable: false,
+        claimedAt: null,
+        completed: false,
+        completion: 'manual',
+        description: 'Pogledaj posađenu biljku.',
+        groupId: 'day-1',
+        key: actionTarget === 'field' ? 'review-planted-field' : 'open-diary',
+        plantedFields: [{ ...bed, positionIndex: 5 }],
+        rewardSunflowers: 25,
+        status: 'available',
+        title: actionTarget === 'field' ? 'Pregledaj polje' : 'Otvori dnevnik',
+    };
+}
+
 for (const [actionTarget, tabName] of [
     ['field', 'Biljka'],
     ['diary', 'Dnevnik'],
@@ -48,24 +65,7 @@ for (const [actionTarget, tabName] of [
         mount,
         page,
     }) => {
-        const task: ChecklistTask = {
-            actionTarget,
-            claimable: false,
-            claimedAt: null,
-            completed: false,
-            completion: 'manual',
-            description: 'Pogledaj posađenu biljku.',
-            groupId: 'day-1',
-            key:
-                actionTarget === 'field'
-                    ? 'review-planted-field'
-                    : 'open-diary',
-            plantedFields: [{ ...bed, positionIndex: 5 }],
-            rewardSunflowers: 25,
-            status: 'available',
-            title:
-                actionTarget === 'field' ? 'Pregledaj polje' : 'Otvori dnevnik',
-        };
+        const task = fieldVisitTask(actionTarget);
         let state = checklist(task);
         const readyRequests: Array<{
             bedId: string | null;
@@ -124,6 +124,73 @@ for (const [actionTarget, tabName] of [
             ]);
     });
 }
+
+test('a late tutorial field visit failure does not replace a successful retry', async ({
+    mount,
+    page,
+}) => {
+    const task = fieldVisitTask('field');
+    let state = checklist(task);
+    let visits = 0;
+    const { promise: firstVisitHeld, resolve: releaseFirstVisit } =
+        Promise.withResolvers<void>();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await routeRaisedBedCloseupRequests(page);
+    await page.route(
+        /\/current\/tutorial-checklist(?:\/.*)?(?:\?.*)?$/,
+        async (route) => {
+            if (route.request().method() === 'POST') {
+                visits += 1;
+                if (visits === 1) {
+                    await firstVisitHeld;
+                    return route.fulfill({ status: 503, body: 'Visit failed' });
+                }
+                state = checklist({
+                    ...task,
+                    claimable: true,
+                    status: 'ready',
+                });
+            }
+            return route.fulfill({ json: state });
+        },
+    );
+    await mount(
+        <RaisedBedCloseupHudFixture startAtOverview tutorialState={state} />,
+    );
+
+    const trigger = page.getByRole('button', { name: /Zadaci/ });
+    const open = page.getByRole('button', { name: 'Otvori', exact: true });
+    const fieldTab = page.getByRole('tab', { name: 'Biljka', selected: true });
+    await trigger.click();
+    await open.click();
+    await expect(fieldTab).toBeVisible();
+    await expect.poll(() => visits).toBe(1);
+    await page.keyboard.press('Escape');
+    await expect(fieldTab).toBeHidden();
+
+    await trigger.click();
+    await open.click();
+    await expect(fieldTab).toBeVisible();
+    await expect.poll(() => visits).toBe(2);
+    await page.keyboard.press('Escape');
+    await expect(fieldTab).toBeHidden();
+
+    const failedResponse = page.waitForResponse(
+        (response) =>
+            response.status() === 503 &&
+            response.url().includes(`/tutorial-checklist/${task.key}/ready`),
+    );
+    releaseFirstVisit();
+    await (await failedResponse).finished();
+    await trigger.click();
+    await expect(
+        page.locator(`[data-tutorial-checklist-task="${task.key}"]`),
+    ).toHaveAttribute('data-tutorial-checklist-claimable', 'true');
+    await expect(
+        page.getByText('Biljka se nije mogla otvoriti. Pokušaj ponovno.'),
+    ).toBeHidden();
+});
 
 for (const decision of ['wait', 'water'] as const) {
     test(`the care task uses bed and forecast context before choosing to ${decision}`, async ({

@@ -1,4 +1,6 @@
+import { dayKeyToUtcDate, timeZoneDayKey } from '@gredice/js/dates';
 import { getEffectiveEurPrice } from '../utils/sunflowerPricing';
+import { gardenOperationsTimeZone } from './gardenOperationsDayGrouping';
 import { isDateWithinCalendarRange } from './raisedBed/greenhouseSowingRecommendation';
 import type {
     RaisedBedOnboardingPlanPlacement,
@@ -6,12 +8,14 @@ import type {
 } from './raisedBedOnboardingLayouts';
 
 export function raisedBedOnboardingFirstDraftDate(today = new Date()) {
-    // The cart stores and normalizes scheduled dates at start of UTC day.
+    // Choose tomorrow on the garden calendar, then encode it for the cart.
+    const dayKey = timeZoneDayKey(today, gardenOperationsTimeZone);
+    const calendarDay = dayKeyToUtcDate(dayKey) ?? today;
     return new Date(
         Date.UTC(
-            today.getUTCFullYear(),
-            today.getUTCMonth(),
-            today.getUTCDate() + 1,
+            calendarDay.getUTCFullYear(),
+            calendarDay.getUTCMonth(),
+            calendarDay.getUTCDate() + 1,
         ),
     );
 }

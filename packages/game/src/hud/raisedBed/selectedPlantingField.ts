@@ -10,7 +10,10 @@ export function selectedPlantingField(
         active: true,
         positionIndex,
         plantSortId: planting.plantSortId,
-        plantStatus: planting.lifecycleStatus,
+        plantStatus:
+            planting.selectedTask?.status === 'blocked'
+                ? 'blocked'
+                : planting.lifecycleStatus,
         plantScheduledDate: planting.selectedTask?.scheduledDate,
         plantSowDate: planting.sowedAt,
         sowingLocation: planting.selectedTask?.sowingLocation,

@@ -21,6 +21,7 @@ import { useRemoveRaisedBedCloseupParam } from '../useRaisedBedCloseup';
 import { useRaisedBedCloseupParams } from '../useUrlState';
 import {
     findRaisedBedByBlockId,
+    findRaisedBedByCloseupTarget,
     raisedBedFieldSectionCount,
 } from '../utils/raisedBedBlocks';
 import { RaisedBed2DPlaceholder } from './raisedBed/RaisedBed2DPlaceholder';
@@ -95,9 +96,13 @@ export function RaisedBedFieldHud({
     const showLinkedDiary =
         bedTab === 'diary' &&
         polje === null &&
-        (linkedBedId === null
-            ? raisedBed?.name === gredica
-            : raisedBed?.id === linkedBedId);
+        currentGarden != null &&
+        raisedBed !== null &&
+        findRaisedBedByCloseupTarget(
+            currentGarden.raisedBeds,
+            gredica,
+            linkedBedId,
+        )?.id === raisedBed.id;
     const canUseRaisedBedActions = raisedBed
         ? raisedBed.isValid && !isRaisedBedAbandoned(raisedBed.status)
         : false;

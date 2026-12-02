@@ -1,8 +1,8 @@
-import { decodeUriComponentSafe } from '@gredice/js/uri';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useCurrentGarden } from './hooks/useCurrentGarden';
 import { useGameState } from './useGameState';
 import { useRaisedBedCloseupParams } from './useUrlState';
+import { findRaisedBedByCloseupTarget } from './utils/raisedBedBlocks';
 
 export function useRemoveRaisedBedCloseupParam() {
     const [, setRaisedBedCloseupParams] = useRaisedBedCloseupParams();
@@ -94,19 +94,11 @@ export function useRaisedBedCloseup() {
             return;
         }
 
-        const decodedRaisedBedName = decodeUriComponentSafe(
-            raisedBedParam ?? '',
-        )
-            .trim()
-            .toLowerCase();
-        const raisedBed =
-            raisedBedId === null
-                ? garden.raisedBeds.find(
-                      (bed) =>
-                          bed.name?.trim().toLowerCase() ===
-                          decodedRaisedBedName,
-                  )
-                : garden.raisedBeds.find((bed) => bed.id === raisedBedId);
+        const raisedBed = findRaisedBedByCloseupTarget(
+            garden.raisedBeds,
+            raisedBedParam,
+            raisedBedId,
+        );
         if (!raisedBed) {
             if (view === 'closeup') {
                 setView({ view: 'normal' });

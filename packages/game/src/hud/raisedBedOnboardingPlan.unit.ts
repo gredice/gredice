@@ -35,6 +35,21 @@ function placement(
     };
 }
 
+test('starter plan starts tomorrow in Zagreb while storing dates at UTC midnight', () => {
+    for (const [now, tomorrow] of [
+        ['2026-12-31T22:59:00Z', '2027-01-01T00:00:00.000Z'],
+        ['2026-12-31T23:00:00Z', '2027-01-02T00:00:00.000Z'],
+        ['2026-06-30T21:59:00Z', '2026-07-01T00:00:00.000Z'],
+        ['2026-06-30T22:00:00Z', '2026-07-02T00:00:00.000Z'],
+    ]) {
+        assert.equal(
+            raisedBedOnboardingFirstDraftDate(new Date(now)).toISOString(),
+            tomorrow,
+            now,
+        );
+    }
+});
+
 test('starter plan uses cart price precedence and finds each crop’s next calendar-based proposal', () => {
     const firstDraftDate = raisedBedOnboardingFirstDraftDate(
         new Date('2026-12-02T18:00:00Z'),

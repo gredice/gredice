@@ -1397,6 +1397,26 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
         ).toHaveAttribute('aria-selected', 'true');
     });
 
+    test('opens the bed diary from a link with a normalized bed name', async ({
+        mount,
+        page,
+    }) => {
+        await mount(
+            <RaisedBedCloseupHudStory
+                scenario={plantedGrowingScenario()}
+                searchParams="gredica=%20raised%20bed%201%20&gredica-kartica=diary"
+            />,
+        );
+
+        const dialog = page.getByRole('dialog', {
+            name: 'Informacije o gredici',
+        });
+        await expect(dialog).toBeVisible();
+        await expect(
+            dialog.getByRole('tab', { name: /Dnevnik/ }),
+        ).toHaveAttribute('aria-selected', 'true');
+    });
+
     test('empty field keeps sowing as the primary action and exposes field operations', async ({
         mount,
         page,
