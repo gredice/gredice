@@ -349,15 +349,16 @@ const recordedMulchTriangles = {
 
 /**
  * SHA-256 of every full-detail patch, built before the low tier existed:
- * each ground mask, each mask as a raised-bed field, and a whole bed.
+ * each ground mask, each mask as a raised-bed field, and the whole bed at
+ * each size the game lays it (`wholeRaisedBedMulchScales`).
  */
 const fullDetailDigests = {
     MulchCoconut:
-        'd0968edb324c4c2f5937d0d876c89c1236ad81b798216f26a74f5bcf9d7b2700',
+        'c0a16c1cab8b0292e5ca92d69e70f6ecf65de1853ade8fffe7458b5bfa2a958e',
     MulchHey:
-        '25a6419cb4de8a0ec5eee43a00ad0d8365f0b21183f3eb86ec7c9ddc4a608ecb',
+        'd1176422b6be7f2366993476e865a6533b766bde146a8f862aa5bc75745f3c01',
     MulchWood:
-        '142af70bd27a6519b57d7e042d6b26d3366a61beaf8c05f321a76be03079475c',
+        'ad0ba59ce3272d6bc7fce68d2b63d2c24ef79df5c7c62fb42d635610a97f39b6',
 } satisfies Record<MulchBlockName, string>;
 
 function updateGeometryHash(
@@ -768,13 +769,15 @@ describe('mulch assets', () => {
                     }),
                 });
             }
-            add({
-                mask: fullMulchPatchConnectionMask,
-                ...resolveRaisedBedMulchPieceOptions({
+            for (const scale of wholeRaisedBedMulchScales) {
+                add({
                     mask: fullMulchPatchConnectionMask,
-                    scale: [1.78, 1, 0.78],
-                }),
-            });
+                    ...resolveRaisedBedMulchPieceOptions({
+                        mask: fullMulchPatchConnectionMask,
+                        scale,
+                    }),
+                });
+            }
             // Every ground and raised-bed patch, measured on the code before
             // the low tier's pieces were added (#5926).
             assert.equal(hash.digest('hex'), fullDetailDigests[name], name);
