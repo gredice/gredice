@@ -10,6 +10,7 @@ import {
     adventCampaignRewardSchema,
 } from '@gredice/storage';
 import { z } from 'zod';
+import rewardSchedule from './advent2026.rewardSchedule.json';
 
 export const ADVENT_2026_CALENDAR_ID = 'calendar-2026';
 export const ADVENT_CAMPAIGN_DAYS = 24;
@@ -71,6 +72,16 @@ const configSchema = z.strictObject({
 
 type AdventCampaignConfig = z.infer<typeof configSchema>;
 
+// Amend only these two dates in the active, private campaign manifest.
+const addedGiftBoxDayRewards = new Map(
+    [11, 17].map((day) => [
+        day,
+        configSchema.shape.rewardsByDay.element.parse(
+            rewardSchedule.rewardsByDay[day - 1],
+        ),
+    ]),
+);
+
 function decemberMidnight(day: number) {
     return new Date(
         new TZDate(
@@ -89,10 +100,18 @@ function decemberMidnight(day: number) {
 const dayWindows = Array.from({ length: ADVENT_CAMPAIGN_DAYS }, (_, index) => ({
     day: index + 1,
     opensAt: decemberMidnight(index + 1),
-    closesAt: decemberMidnight(index + 2),
+    scheduledDayEndsAt: decemberMidnight(index + 2),
+    closesAt: decemberMidnight(index + 3),
 }));
 const startsAt = decemberMidnight(1);
-const endsAt = decemberMidnight(ADVENT_CAMPAIGN_DAYS + 1);
+const endsAt = decemberMidnight(ADVENT_CAMPAIGN_DAYS + 2);
+
+export function getAdventScheduledDay(now: Date) {
+    return dayWindows.find(
+        ({ opensAt, scheduledDayEndsAt }) =>
+            opensAt <= now && now < scheduledDayEndsAt,
+    );
+}
 
 export function parseAdventCampaignConfig(
     value: string,
@@ -127,16 +146,23 @@ export function getEnabledAdventCampaign(
     ) {
         return null;
     }
-    return parseAdventCampaignConfig(env.GREDICE_ADVENT_2026_CONFIG);
+    const campaign = parseAdventCampaignConfig(env.GREDICE_ADVENT_2026_CONFIG);
+    if (!campaign) return null;
+
+    return {
+        ...campaign,
+        rewardsByDay: campaign.rewardsByDay.map(
+            (rewards, index) =>
+                addedGiftBoxDayRewards.get(index + 1) ?? rewards,
+        ),
+    };
 }
 
 export function getAdventCampaignOverview(
     campaign: AdventCampaignConfig,
     now: Date,
 ) {
-    const currentDay = dayWindows.find(
-        ({ opensAt, closesAt }) => opensAt <= now && now < closesAt,
-    );
+    const currentDay = getAdventScheduledDay(now);
     const nextDay = dayWindows.find(({ opensAt }) => now < opensAt);
     const status: 'upcoming' | 'active' | 'closed' =
         now < startsAt ? 'upcoming' : now < endsAt ? 'active' : 'closed';

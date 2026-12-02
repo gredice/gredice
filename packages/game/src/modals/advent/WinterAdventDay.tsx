@@ -41,7 +41,13 @@ export function WinterAdventDay({
     const available = status === 'available';
     const wrapped = status === 'available' || status === 'future';
     const gift = getWinterAdventGift(day);
-    const action = retry ? 'Ponovi' : isToday && available ? 'Danas' : '';
+    const action = retry
+        ? 'Ponovi'
+        : available
+          ? isToday
+              ? 'Danas'
+              : 'Još danas'
+          : '';
 
     return (
         <button

@@ -31,7 +31,11 @@ export function getAdventDayLabel(
     isToday: boolean,
     status: AdventCalendarDay['status'],
 ) {
-    return `Dan ${day}${isToday ? ' – danas' : ''}, ${dayLabels[status]}`;
+    const label =
+        !isToday && status === 'available'
+            ? 'dostupno za otvaranje do ponoći'
+            : dayLabels[status];
+    return `Dan ${day}${isToday ? ' – danas' : ''}, ${label}`;
 }
 
 // Deterministic variant based on day number

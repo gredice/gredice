@@ -96,7 +96,8 @@ export function useOpenAdventDay(scope: AdventScope) {
                     if (!existing) return calendar;
                     // A late response cannot undo a previously confirmed outcome.
                     const confirmedFinalReward =
-                        calendar.finalReward.status === 'eligible'
+                        calendar.finalReward.status === 'eligible' ||
+                        finalReward.status === 'earned'
                             ? finalReward
                             : calendar.finalReward;
                     if (existing.status === 'opened') {

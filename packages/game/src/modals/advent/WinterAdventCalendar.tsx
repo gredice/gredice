@@ -29,6 +29,7 @@ export function WinterAdventCalendar({
     focusDay,
     focusRef,
     futureDay,
+    graceMessage,
     isOpening,
     onDayClick,
     openError,
@@ -40,6 +41,7 @@ export function WinterAdventCalendar({
     simulated,
 }: AdventCalendarScreenProps & {
     focusRef: Ref<HTMLButtonElement>;
+    graceMessage: string | null;
     recoveryId: string;
     rewardStatusMessage: string;
 }) {
@@ -51,20 +53,22 @@ export function WinterAdventCalendar({
     const future = days.find(
         (day) => day.day === futureDay && day.status === 'future',
     );
+    const dailyMessage =
+        today?.status === 'opened'
+            ? simulated
+                ? 'Današnja ogledna nagrada je otvorena.'
+                : 'Današnja nagrada je spremljena.'
+            : today
+              ? `Današnje iznenađenje skriva se iza ${today.day}. polja.`
+              : 'Pronađi spremljene poklone u otvorenim poljima.';
     const message =
         campaign.status === 'upcoming'
             ? `Kalendar se otvara ${formatAdventOpening(campaign.startsAt, campaign.timeZone)}.`
             : campaign.status === 'closed'
               ? 'Darivanje je završilo. Svoje poklone možeš vidjeti u otvorenim poljima.'
-              : today?.status === 'opened'
-                ? simulated
-                    ? 'Današnja ogledna nagrada je otvorena.'
-                    : 'Današnja nagrada je spremljena.'
-                : today
-                  ? `Današnje iznenađenje skriva se iza ${today.day}. polja.`
-                  : 'Pronađi spremljene poklone u otvorenim poljima.';
+              : (graceMessage ?? dailyMessage);
     const nextOpening =
-        today?.status === 'opened' && campaign.nextOpensAt
+        !graceMessage && today?.status === 'opened' && campaign.nextOpensAt
             ? formatAdventOpening(campaign.nextOpensAt, campaign.timeZone)
             : null;
     const status = isOpening
@@ -97,6 +101,9 @@ export function WinterAdventCalendar({
                 <AdventCalendarHelp>
                     <p className="text-muted-foreground">
                         {rewardStatusMessage}
+                    </p>
+                    <p className="text-muted-foreground">
+                        Svako polje možeš otvoriti do kraja sljedećeg dana.
                     </p>
                     <AdventLegalLinks
                         privacyUrl={campaign.privacyUrl}

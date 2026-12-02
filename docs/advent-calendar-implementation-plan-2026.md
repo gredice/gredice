@@ -31,7 +31,7 @@ Izbornik **Ogledno stanje kalendara** prikazuje učitavanje, grešku učitavanja
 
 P0 temelji kampanje i pouzdanog otvaranja prethode aktivaciji stvarnih nagrada. Izolirana simulacija prethodi provjeri redizajna. Dnevni tok, uvod i prikaz nagrade koriste te temelje; provjera pristupačnosti obuhvaća završni integrirani kalendar. P2 podsjetnici, zbirka i nadoknada propuštenog dana imaju vlastite preduvjete.
 
-Nadoknada propuštenog dana zahtijeva odluku o pravilima prije implementacije. Ovaj plan ne mijenja povijesne uvjete za 2025. Objavljivanje demo PR-a ne zatvara implementacijske podzadatke.
+Za 2026. svako se polje može otvoriti i sljedeći dan. Ovaj plan ne mijenja povijesne uvjete za 2025. Objavljivanje demo PR-a ne zatvara implementacijske podzadatke.
 
 ## Konfiguracija kampanje 2026.
 
@@ -46,11 +46,11 @@ popis sadrži najmanje dvije različite digitalne varijante približno jednake
 vrijednosti. Indeks 0 pripada 1. prosinca. Svako valjano otvaranje slučajno
 odabire i sprema jednu varijantu. Ponovljeni zahtjev vraća istu dodjelu.
 `outletCouponDays` navodi dane kada svako valjano otvaranje uz digitalni
-poklon donosi i kupon. [Primjer konfiguracije](../apps/api/lib/occasions/advent2026.sample.json)
+poklon donosi i kupon. [Referentni raspored](../apps/api/lib/occasions/advent2026.rewardSchedule.json)
 predlaže 40 ili 41 suncokret na redovne dane, 199 ili 200 suncokreta 6.,
 12. i 18. prosinca te 999 ili 1.000 suncokreta 24. prosinca. Poklon kutije
-su 4., 9., 15. i 21. prosinca, a kuponi 1., 6., 13. i 20. prosinca.
-Najviše 2.256 suncokreta može se dobiti izravno iz svih 24 polja.
+su 4., 9., 11., 15., 17. i 21. prosinca, a kuponi 1., 6., 13. i 20. prosinca.
+Najviše 2.174 suncokreta može se dobiti izravno iz svih 24 polja.
 Potvrdi popis i budžet prije uporabe u produkciji.
 
 Prvo polje dodaje adventski bor u ruksak ako ga račun još nema u ruksaku,
@@ -59,8 +59,13 @@ Poklon kutije iz 2026. mogu se otvoriti od 25. prosinca u 00:00 u Hrvatskoj
 za nasumičnu sortu biljke ili vrtnu radnju. Postojeće kutije zadržavaju svoj
 rok otvaranja.
 
-Vratašca su dostupna od lokalne ponoći do sljedeće ponoći u `Europe/Zagreb`,
-od 1. do 24. prosinca. Propuštena vratašca istječu. Nagrade pripadaju
+Nova vratašca postaju dostupna svakog dana od 1. do 24. prosinca prema
+vremenu u Hrvatskoj (`Europe/Zagreb`). Svaka se vratašca mogu otvoriti jednom
+po računu, do kraja sljedećeg dana. Tako se na isti datum mogu otvoriti i
+jučerašnja i današnja vratašca, redoslijedom po izboru. Otvaranje u produljenom
+roku donosi iste nagrade i računa se među 24 otvaranja za fizički poklon.
+Vratašca za 24. prosinca dostupna su do kraja 25. prosinca. Dnevni podsjetnici
+odnose se na nova vratašca od 1. do 24. prosinca. Nagrade pripadaju
 registriranom računu i ne traže vrt. Kupon automatski umanjuje cijenu jedne
 novorezervirane Outlet presadnice za 25 % bez minimalnog iznosa za Outlet.
 Vrijedi do kraja 1. lipnja 2027. prema vremenu u Hrvatskoj. Kupon se vraća
@@ -92,8 +97,34 @@ još može naplatiti, rezervacija ostaje zaštićena i kupon se ne može ponovno
    `GREDICE_ADVENT_2026_ENABLED=true` prije kraja 1. prosinca u Hrvatskoj.
    Ako prvi dan istekne prije aktivacije, treba uskladiti raspored i pravila
    da svaki sudionik može ostvariti svih 24 otvaranja.
-4. Nakon 24. prosinca ostavi konfiguraciju dostupnom za prikaz evidentiranih
+4. Nakon 25. prosinca ostavi konfiguraciju dostupnom za prikaz evidentiranih
    otvaranja i kupona. Poslužitelj automatski zatvara nova otvaranja.
+
+### Ažuriranje aktivne kampanje
+
+API u važećem produkcijskom katalogu koristi popise poklon kutija za 11. i
+17. prosinca iz [referentnog rasporeda](../apps/api/lib/occasions/advent2026.rewardSchedule.json).
+Svi ostali dani i kuponi čitaju se iz postojeće konfiguracije. Pohranjene
+dodjele ostaju dostupne prema postojećim potvrdama otvaranja.
+
+S objavom API-ja i vrta uskladi zapis **Adventski kalendar 2026** u **Sadržaj →
+Natječaji**. Datum završetka postavi na 25. prosinca 2026. u 23:59 po
+hrvatskom vremenu. U odjeljku **Trajanje i sudjelovanje** zamijeni odlomke o
+trajanju i roku otvaranja sljedećim tekstom:
+
+> Nova polja dostupna su u [aplikaciji Gredice](https://vrt.gredice.com/pregled-vrta?advent=open) od
+> 1. do 24. prosinca 2026. Sudjelovanje je besplatno uz aktivan korisnički račun.
+> Za otvaranje polja ne trebaš ništa kupiti.
+>
+> Svako polje možeš otvoriti jednom po računu, na dan kojem pripada ili do
+> kraja sljedećeg dana prema hrvatskom vremenu. Zadnje polje, za 24. prosinca,
+> možeš otvoriti do kraja 25. prosinca. Svako otvaranje u tom roku donosi
+> dnevni poklon i računa se za fizički poklon. Ako račun koristi više članova,
+> dijele napredak i za to se polje računa jedno otvaranje.
+
+U odjeljku **Dnevni pokloni** navedi da šest polja donosi po jednu poklon
+kutiju. U rečenici o boru napiši „polje za 1. prosinca” kako bi bilo jasno
+da bor pripada i računu koji to polje valjano otvori sljedeći dan.
 
 ### Završni poklon
 

@@ -218,7 +218,7 @@ export function createOccasionsRoutes(
             '/advent/campaigns/:campaignId/open',
             describeRoute({
                 description:
-                    'Open today’s Advent door to grant its daily gift and any guaranteed bonus, or return the saved receipt.',
+                    'Open an Advent door on its scheduled day or the following day to grant its daily gift and any guaranteed bonus, or return the saved receipt.',
                 security: authSecurity,
                 responses: {
                     200: {
