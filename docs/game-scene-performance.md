@@ -394,7 +394,10 @@ The profiler catches the same difference. `profile-game-scene.mjs
 --scenario game-high-target-low-fenced-desktop`, run twice on each build in
 turn (main, branch, main, branch; 3 runs each time), gave fenced frame
 medians of 11.6 to 14.8 ms on `main` (median 12.5) and 9.2 to 9.9 ms on the
-branch (median 9.75). In the same runs the sample window did not separate
+branch (median 9.75). The high tier at DPR 2 (2560 × 1440 with shadows,
+`game-high-target-high-fenced-desktop`, run the same way) gave 17.3 to
+17.8 ms on `main` (median 17.45) and 14.0 to 17.0 ms on the branch
+(median 14.6). In the same runs the sample window did not separate
 the builds: rendered FPS sat at the 30 FPS target and the frame intervals
 were 11.1 to 14.5 ms at p50 and 21.8 to 27.0 ms at p95 on both. The GPU
 timer's p95 did (17.9 to 19.4 ms on `main`, 11.4 to 12.9 ms on the
