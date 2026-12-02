@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "55182709e87b9d52a3429a52607f7749483a6c46586894f0d063d8d6025757b6"
+      "sha256": "271bdf9ff0cd84524786c879018f8328bae4f5ee1e3990dfd80a4dbed9ac5f37"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -242,19 +242,19 @@
     },
     {
       "path": "assets/game-assets.json",
-      "sha256": "d93176fc35e6a823f0049f51aba1f94e03431f4e42b2b890a043e0f80734547e"
+      "sha256": "8772773dbd2f9f84d29fa6965359302e4b30452e8e05c0344aced4949ef07ffc"
     },
     {
       "path": "docs/autumn-arrangements-2026/evening-seat.json",
-      "sha256": "da8070e3e16b2db1599165cf29a6ca112eb6aa6b8785af48ffd0ab6215335b06"
+      "sha256": "369f13db993b38dd0838b512b2d80216234802f69ac07b7dbfa086de4605856d"
     },
     {
       "path": "docs/autumn-arrangements-2026/harvest-corner.json",
-      "sha256": "2396c771506d805d5fc3f7632e8db8e1acdd24b8b465809a0efe81d0c81c4be6"
+      "sha256": "ff957c72daaebf72ed71e4c8c1f2082c4f8ba9d5eb0bb38328253d0e7f08c1a5"
     },
     {
       "path": "docs/autumn-arrangements-2026/woodland-path.json",
-      "sha256": "a74173a4313d84ed52638375ffbb2fc28f70988bfe8760f07870dd91d67e45d4"
+      "sha256": "612292e86fd7b1bd8ed4e7e903279c7513757e42fc7fe4e3353bb3d166a8fc5d"
     },
     {
       "path": "docs/autumn-aster-pots-2026/release-manifest.json",
@@ -310,7 +310,7 @@
     },
     {
       "path": "packages/game/src/data/gameAssetModels.generated.ts",
-      "sha256": "1d21f608fd4b52b850e51fac1cf0726ae83806d922adbcea9c0bc646903dbdc0"
+      "sha256": "3e691597c3ae6590d672f7b7be8fd46a2aecf55a2d6ac1cc3d4a6d4abe440a15"
     },
     {
       "path": "packages/game/src/entities/AutumnAsterPot.tsx",
@@ -614,7 +614,7 @@
     },
     {
       "path": "packages/game/src/scene/seasonalRoles.ts",
-      "sha256": "9c83ae37cba0a9ab1bc513b70caddd7b5230b8de3ef75f7b4da399875ecc457b"
+      "sha256": "957351e44bfbdfa1555b61e8eaeead535cfe048a8e9330a5d4dbd3735ffb84e5"
     },
     {
       "path": "packages/game/src/scene/skyRimShaderChunk.ts",
@@ -658,7 +658,7 @@
     },
     {
       "path": "packages/game/src/scene/modelLod/modelLod.ts",
-      "sha256": "fbaeeb22eb93702f16179a6d5512445dc3006ac16e7845f2e696730446f4a4d8"
+      "sha256": "03376c96969cd89bb7615b9a62622a1fe36d0b44ccd2955b498662af2cafb045"
     },
     {
       "path": "packages/game/src/scene/modelLod/modelLodDebug.ts",
