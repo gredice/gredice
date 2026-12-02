@@ -1432,9 +1432,12 @@ from that camera.
   (the small bird's about 60%) and the glint about half the eye's width.
 - Where a behaviour pitches the head down, the camera sees the crown: eyes
   high on the face and big ears standing out level from the upper head,
-  lining up, keep eyes, pink and gold in view. A forward-facing face turns
-  edge-on to the camera past about 40 degrees down (at 64 degrees the cow
-  showed only its crown, horns and ears). Where the muzzle must still reach
+  lining up, keep eyes, pink and gold in view. Seen from the game camera,
+  about 35 degrees above the ground, a forward-facing face has lost about
+  half its view by 40 degrees down and turns edge-on near 55 to 65 degrees
+  (at 64 degrees the cow showed mostly its crown, horns and ears, with
+  little eye). Keep a lowered face at 40 degrees or less. Where the muzzle
+  must still reach
   the ground, lower the head by moving its pivot in code as well as
   pitching it: the cow's graze (`cowGrazePose` in
   `entities/cows/cowPose.ts`) pitches `Cow_NeckPivot` 45 degrees down,
