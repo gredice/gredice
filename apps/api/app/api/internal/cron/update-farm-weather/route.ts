@@ -1,9 +1,8 @@
 import { getFarms, insertWeatherHistory, updateFarm } from '@gredice/storage';
 import type { NextRequest } from 'next/server';
 import { notifyWeatherRiskAlerts } from '../../../../../lib/weather/alertNotifications';
-import { getBjelovarForecast } from '../../../../../lib/weather/forecast';
+import { getFarmWeatherForecastEntry } from '../../../../../lib/weather/farmWeatherForecast';
 import { populateWeatherFromSymbol } from '../../../../../lib/weather/populateWeatherFromSymbol';
-import { findClosestForecastEntry } from '../../../../../lib/weather/weatherNowContract';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,35 +58,20 @@ export async function GET(request: NextRequest) {
         });
     }
 
+    const now = new Date();
+    const weatherAlertNotifications = notifyWeatherRiskAlerts().catch(
+        (error) => {
+            console.warn('Failed to create weather alert notifications', {
+                error,
+            });
+            return null;
+        },
+    );
+
     try {
+        const { entry: closestEntry, source: forecastSource } =
+            await getFarmWeatherForecastEntry(now);
         const farms = await getFarms();
-        const forecast = await getBjelovarForecast();
-
-        if (!forecast || forecast.length === 0) {
-            console.error('No forecast data available');
-            return Response.json(
-                {
-                    success: false,
-                    error: 'No forecast data available',
-                    timestamp: new Date().toISOString(),
-                },
-                { status: 500 },
-            );
-        }
-
-        const closestEntry = findClosestForecastEntry(forecast, Date.now());
-        if (!closestEntry) {
-            console.error('Could not find closest forecast entry');
-            return Response.json(
-                {
-                    success: false,
-                    error: 'Could not find forecast entry',
-                    timestamp: new Date().toISOString(),
-                },
-                { status: 500 },
-            );
-        }
-
         const weather = populateWeatherFromSymbol(closestEntry.symbol);
         const temperature = closestEntry.temperature;
 
@@ -131,20 +115,12 @@ export async function GET(request: NextRequest) {
             }
         }
 
-        const weatherAlertNotifications = await notifyWeatherRiskAlerts().catch(
-            (error) => {
-                console.warn('Failed to create weather alert notifications', {
-                    error,
-                });
-                return null;
-            },
-        );
-
         return Response.json({
             success: true,
             updatedFarms: updates.length,
             updates,
-            weatherAlertNotifications,
+            weatherAlertNotifications: await weatherAlertNotifications,
+            forecastSource,
             weather: {
                 temperature,
                 snowy: weather.snowy,
@@ -153,6 +129,7 @@ export async function GET(request: NextRequest) {
         });
     } catch (error) {
         console.error('Failed to update farm weather:', error);
+        await weatherAlertNotifications;
         return Response.json(
             {
                 success: false,

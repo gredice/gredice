@@ -198,6 +198,10 @@ function getForecastRoot(data: ParsedXmlData): ForecastXmlRoot | null {
     return data.sedamdana ?? data.sedmodnevna_aliec ?? null;
 }
 
+export function isForecastIssueRecent(issuedAtMs: number, nowMs: number) {
+    return nowMs - issuedAtMs <= MAX_SOURCE_AGE_MS;
+}
+
 function validateForecastFreshness(
     forecast: DayForecast[],
     issuedAt: Date | null,
@@ -205,7 +209,7 @@ function validateForecastFreshness(
 ) {
     const nowTime = now.getTime();
 
-    if (issuedAt && nowTime - issuedAt.getTime() > MAX_SOURCE_AGE_MS) {
+    if (issuedAt && !isForecastIssueRecent(issuedAt.getTime(), nowTime)) {
         throw new Error(
             `DHMZ forecast feed is stale; last update was ${issuedAt.toISOString()}`,
         );
@@ -229,10 +233,7 @@ function validateForecastFreshness(
     }
 }
 
-export async function parseBjelovarForecastXml(
-    xml: string,
-    now: Date = new Date(),
-): Promise<DayForecast[]> {
+async function parseBjelovarForecastSnapshot(xml: string, now: Date) {
     const data: ParsedXmlData = await parseStringPromise(xml);
     const root = getForecastRoot(data);
     const bjelovarForecast = root?.grad?.find(isBjelovarForecast);
@@ -288,25 +289,37 @@ export async function parseBjelovarForecastXml(
         throw new Error('No usable Bjelovar forecast entries found.');
     }
 
-    validateForecastFreshness(forecast, parseIssuedAt(root.izmjena), now);
+    const issuedAt = parseIssuedAt(root.izmjena);
+    validateForecastFreshness(forecast, issuedAt, now);
 
-    return forecast;
+    return { forecast, issuedAtMs: issuedAt?.getTime() ?? null };
+}
+
+export async function parseBjelovarForecastXml(
+    xml: string,
+    now: Date = new Date(),
+): Promise<DayForecast[]> {
+    return (await parseBjelovarForecastSnapshot(xml, now)).forecast;
+}
+
+export async function fetchBjelovarForecast(now = new Date()) {
+    console.info('Fetching forecast data for Bjelovar...', {
+        url: DHMZ_BJELOVAR_FORECAST_URL,
+    });
+    const response = await fetch(DHMZ_BJELOVAR_FORECAST_URL, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(5_000),
+    });
+    if (!response.ok) {
+        throw new Error(`DHMZ forecast request failed with ${response.status}`);
+    }
+
+    return parseBjelovarForecastSnapshot(await response.text(), now);
 }
 
 export async function getBjelovarForecast(): Promise<DayForecast[]> {
     try {
-        console.info('Fetching forecast data for Bjelovar...', {
-            url: DHMZ_BJELOVAR_FORECAST_URL,
-        });
-        const response = await fetch(DHMZ_BJELOVAR_FORECAST_URL);
-        if (!response.ok) {
-            throw new Error(
-                `DHMZ forecast request failed with ${response.status}`,
-            );
-        }
-
-        const xml = await response.text();
-        return await parseBjelovarForecastXml(xml);
+        return (await fetchBjelovarForecast()).forecast;
     } catch (error) {
         console.error('Error fetching or parsing weather data:', error);
         throw error;
