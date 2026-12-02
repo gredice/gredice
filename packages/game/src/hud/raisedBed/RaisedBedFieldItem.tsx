@@ -27,6 +27,7 @@ export function RaisedBedFieldItem({
     isDragging,
     plantingCount = 0,
     plantingMode = false,
+    detailsHandledByOverlay = false,
 }: {
     raisedBedId: number;
     gardenId: number;
@@ -37,6 +38,7 @@ export function RaisedBedFieldItem({
     isDragging?: boolean;
     plantingCount?: number;
     plantingMode?: boolean;
+    detailsHandledByOverlay?: boolean;
 }) {
     const { data: garden, isLoading: isGardenLoading } = useCurrentGarden();
     const [fieldDetailsParams, setFieldDetailsParams] =
@@ -55,7 +57,8 @@ export function RaisedBedFieldItem({
         typeof fieldDetailsParam === 'number' && fieldDetailsParam > 0
             ? fieldDetailsParam - 1
             : null;
-    const isFieldDetailsFocused = focusedPositionIndex === positionIndex;
+    const isFieldDetailsFocused =
+        !detailsHandledByOverlay && focusedPositionIndex === positionIndex;
     const focusedHistoryEntry =
         isFieldDetailsFocused && !hasField && plantHistory.length > 0
             ? plantHistory[plantHistory.length - 1]

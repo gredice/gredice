@@ -14,6 +14,12 @@ export function plantFieldStatusLabel(status: string | undefined) {
                 description:
                     'Termin sijanja je određen i biljka čeka svoj red.',
             };
+        case 'blocked':
+            return {
+                shortLabel: 'Blokirana',
+                label: 'Sijanje biljke je blokirano',
+                description: 'Sijanje čeka rješavanje prepreke.',
+            };
         case 'sowed':
         case 'pendingVerification':
             return {

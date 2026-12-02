@@ -22,6 +22,8 @@ export type ModalProps = Omit<HTMLAttributes<HTMLDivElement>, 'title'> & {
     disableMobile?: boolean;
     mobileOverride?: boolean;
     dismissible?: boolean;
+    /** Keep the modal open while an adjacent control receives a press or focus. */
+    disablePointerDismissal?: boolean;
     overlayClassName?: string;
     /**
      * The element to focus when the modal opens, passed to the Base UI
@@ -45,6 +47,7 @@ export function Modal({
     className,
     description,
     dismissible = true,
+    disablePointerDismissal,
     hideClose,
     modal,
     mobileOverride,
@@ -67,6 +70,7 @@ export function Modal({
             <MobileModal
                 className={className}
                 description={description}
+                disablePointerDismissal={disablePointerDismissal}
                 dismissible={dismissible}
                 modal={modal}
                 onOpenChange={onOpenChange}
@@ -85,6 +89,7 @@ export function Modal({
         <DesktopModal
             className={className}
             description={description}
+            disablePointerDismissal={disablePointerDismissal}
             dismissible={dismissible}
             hideClose={hideClose}
             modal={modal}
@@ -105,6 +110,7 @@ function DesktopModal({
     className,
     description,
     dismissible = true,
+    disablePointerDismissal,
     hideClose,
     initialFocus,
     modal,
@@ -132,7 +138,7 @@ function DesktopModal({
 
     return (
         <DialogPrimitive.Root
-            disablePointerDismissal={!dismissible}
+            disablePointerDismissal={!dismissible || disablePointerDismissal}
             modal={modal}
             onOpenChange={handleOpenChange}
             open={open}
@@ -189,6 +195,7 @@ function MobileModal({
     className,
     description,
     dismissible = true,
+    disablePointerDismissal,
     initialFocus,
     modal,
     onOpenChange,
@@ -215,7 +222,7 @@ function MobileModal({
 
     return (
         <DrawerPrimitive.Root
-            disablePointerDismissal={!dismissible}
+            disablePointerDismissal={!dismissible || disablePointerDismissal}
             modal={modal}
             onOpenChange={handleOpenChange}
             open={open}

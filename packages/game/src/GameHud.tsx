@@ -40,7 +40,6 @@ import { SunflowersHud } from './hud/SunflowersHud';
 import { TemporaryAccountAuthHud } from './hud/TemporaryAccountAuthHud';
 import { TutorialChecklistHud } from './hud/TutorialChecklistHud';
 import { WeatherHud } from './hud/WeatherHud';
-import { WelcomeMessage } from './hud/WelcomeMessage';
 import { WhatsNewWidget } from './hud/WhatsNewWidget';
 import { useIsLocalHudPreview } from './localPreview';
 import { AdventModal } from './modals/advent/AdventModal';
@@ -94,7 +93,6 @@ export function GameHud({
     suppressOpeningHud?: boolean;
     viewMode?: GardenViewMode;
 }) {
-    const [welcomeConfirmed, setWelcomeConfirmed] = useState(false);
     const [whatsNewOpenRequestId, setWhatsNewOpenRequestId] = useState(0);
     const [
         raisedBedOnboardingConfirmation,
@@ -156,20 +154,16 @@ export function GameHud({
         isCloseup && 'hidden md:block',
     );
     const currentGardenId = currentGarden?.id ?? null;
-    const openingWelcomeConfirmed =
-        Boolean(currentUser?.isTemporary) || welcomeConfirmed;
     const raisedBedOnboardingAvailable = Boolean(currentGarden) && !isSandbox;
     const raisedBedOnboardingChecklistResolved =
         raisedBedOnboardingConfirmation.confirmed &&
         raisedBedOnboardingConfirmation.gardenId === currentGardenId;
     const raisedBedOnboardingEnabled =
         !suppressOpeningHud &&
-        openingWelcomeConfirmed &&
         !raisedBedOnboardingChecklistResolved &&
         !isSandbox;
     const openingFlowComplete =
         !suppressOpeningHud &&
-        openingWelcomeConfirmed &&
         (isSandbox || raisedBedOnboardingChecklistResolved);
     const whatsNewHudEnabled =
         !isLocalSandbox && !suppressOpeningHud && openingFlowComplete;
@@ -204,7 +198,7 @@ export function GameHud({
             {!isLocalSandbox && (
                 <GardenActionHud enabled={openingFlowComplete} />
             )}
-            {!isLocalSandbox && currentUser?.isTemporary ? (
+            {!isLocalSandbox && !isCloseup && currentUser?.isTemporary ? (
                 <TemporaryAccountAuthHud />
             ) : null}
             <div
@@ -319,6 +313,9 @@ export function GameHud({
                     <SunflowersHud
                         compactOnPhones={isCloseup}
                         readOnly={isLocalHudPreview}
+                        showDailyRewardShortcut={
+                            currentUser?.isTemporary === false
+                        }
                     />
                 )}
             </div>
@@ -333,7 +330,12 @@ export function GameHud({
                         'motion-safe:slide-in-from-right-4',
                     )}
                 >
-                    <SuncokretChatHud />
+                    <SuncokretChatHud
+                        showGardenUpdates={
+                            openingFlowComplete &&
+                            currentUser?.isTemporary === false
+                        }
+                    />
                 </div>
             )}
             <div className={gameHudBottomBarClassName}>
@@ -401,11 +403,6 @@ export function GameHud({
             <WoodenSignModal />
             {!isLocalSandbox && !suppressOpeningHud && (
                 <>
-                    {!currentUser?.isTemporary && currentUser ? (
-                        <WelcomeMessage
-                            onClosed={() => setWelcomeConfirmed(true)}
-                        />
-                    ) : null}
                     <GardenTargetHighlightHud />
                     <WhatsNewWidget
                         enabled={openingFlowComplete}

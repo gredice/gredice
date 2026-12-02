@@ -51,6 +51,7 @@ import {
     UserDefaultGardenNotAccessibleError,
     UserDefaultGardenSandboxError,
     updateAccountTimeZone,
+    withSunflowerAccountTransaction,
 } from '@gredice/storage';
 import AccountDeleteConfirmationTemplate from '@gredice/transactional/emails/Account/delete-confirmation';
 import { addDays, differenceInCalendarDays, startOfDay } from 'date-fns';
@@ -106,8 +107,11 @@ function getReferralLink(code: string) {
     return url.toString();
 }
 
-async function getDailyRewardState(accountId: string) {
-    const history = await getSunflowersHistory(accountId, 0, 10000);
+async function getDailyRewardState(
+    accountId: string,
+    db?: Parameters<typeof getSunflowersHistory>[3],
+) {
+    const history = await getSunflowersHistory(accountId, 0, 10000, db);
     const toLocalTime = tz(DAILY_REWARD_TIME_ZONE);
     const dailyEvents = history
         .filter(
@@ -371,7 +375,8 @@ const app = new Hono<{ Variables: AuthVariables }>()
     .post(
         '/current/tutorial-checklist/:taskKey/ready',
         describeRoute({
-            description: 'Mark a manual tutorial checklist task as ready',
+            description:
+                'Mark a manual tutorial task ready for the current account and validate the bed and field when required.',
             security: authSecurity,
         }),
         zValidator(
@@ -380,15 +385,31 @@ const app = new Hono<{ Variables: AuthVariables }>()
                 taskKey: z.string().min(1),
             }),
         ),
+        zValidator(
+            'query',
+            z.object({
+                decision: z.enum(['water', 'wait']).optional(),
+                gardenId: z.coerce.number().int().positive().optional(),
+                raisedBedId: z.coerce.number().int().positive().optional(),
+                positionIndex: z
+                    .string()
+                    .regex(/^\d+$/)
+                    .transform(Number)
+                    .pipe(z.number().int().nonnegative())
+                    .optional(),
+            }),
+        ),
         authValidator(['user', 'admin']),
         async (context) => {
             const { accountId, userId } = context.get('authContext');
             const { taskKey } = context.req.valid('param');
+            const evidence = context.req.valid('query');
 
             try {
                 return context.json(
                     await markTutorialChecklistTaskReady({
                         accountId,
+                        evidence,
                         taskKey,
                         userId,
                     }),
@@ -773,21 +794,32 @@ const app = new Hono<{ Variables: AuthVariables }>()
     .post(
         '/current/sunflowers/daily',
         describeRoute({
-            description: 'Claim daily sunflower reward',
+            description:
+                'Claim today’s sunflower reward once for the current account and return the updated reward state.',
+            security: authSecurity,
         }),
         authValidator(['user', 'admin']),
         async (context) => {
             const { accountId } = context.get('authContext');
-            const state = await getDailyRewardState(accountId);
-            if (state.canClaim) {
-                await earnSunflowers(
-                    accountId,
-                    state.current.amount,
-                    `daily:${state.current.day}`,
-                );
-            }
-            const newState = await getDailyRewardState(accountId);
-            return context.json(newState);
+            const state = await withSunflowerAccountTransaction(
+                accountId,
+                async (transaction) => {
+                    const reward = await getDailyRewardState(
+                        accountId,
+                        transaction,
+                    );
+                    if (!reward.canClaim) return reward;
+
+                    await earnSunflowers(
+                        accountId,
+                        reward.current.amount,
+                        `daily:${reward.current.day}`,
+                        transaction,
+                    );
+                    return getDailyRewardState(accountId, transaction);
+                },
+            );
+            return context.json(state);
         },
     )
     .get(

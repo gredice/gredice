@@ -26,7 +26,9 @@ import {
     selectRaisedBedGardenNotifications,
 } from '../raisedBedNotifications';
 import { useGameState } from '../useGameState';
+import { useRaisedBedCloseupParams } from '../useUrlState';
 import {
+    getRaisedBedNotificationCloseup,
     navigateNotificationLink,
     resolveRaisedBedNotificationHref,
 } from './notificationNavigation';
@@ -209,6 +211,7 @@ export function useRaisedBedNotificationSurface(
     garden: RaisedBedNotificationSurfaceGarden | null | undefined,
 ) {
     const router = useRouter();
+    const [, setRaisedBedCloseupParams] = useRaisedBedCloseupParams();
     const { track } = useGameAnalytics();
     const notificationSurfaceUnavailable = useGameState(
         (state) => state.isMock || state.localSandboxStorageKey !== null,
@@ -252,6 +255,21 @@ export function useRaisedBedNotificationSurface(
                 return;
             }
 
+            const closeup = raisedBed?.name
+                ? getRaisedBedNotificationCloseup(
+                      href,
+                      window.location.origin,
+                      raisedBed.name,
+                  )
+                : null;
+            if (closeup) {
+                await setRaisedBedCloseupParams({
+                    ...closeup,
+                    'gredica-id': notification.raisedBedId,
+                    'gredica-kartica':
+                        isOperation && closeup.polje === null ? 'diary' : null,
+                });
+            }
             try {
                 await dismissRaisedBedNotification.mutateAsync({
                     gardenId: garden.id,
@@ -259,7 +277,8 @@ export function useRaisedBedNotificationSurface(
                     scope: 'selected',
                 });
             } catch {
-                return;
+                // A failed read receipt must not block opening a bed.
+                if (!closeup) return;
             }
 
             track('game_raised_bed_notification_opened', {
@@ -268,14 +287,22 @@ export function useRaisedBedNotificationSurface(
                 notification_kind: notification.kind,
                 raised_bed_id: notification.raisedBedId,
             });
-            navigateNotificationLink({
-                assign: (url) => window.location.assign(url),
-                currentOrigin: window.location.origin,
-                href,
-                push: (url) => router.push(url as Route),
-            });
+            if (!closeup) {
+                navigateNotificationLink({
+                    assign: (url) => window.location.assign(url),
+                    currentOrigin: window.location.origin,
+                    href,
+                    push: (url) => router.push(url as Route),
+                });
+            }
         },
-        [dismissRaisedBedNotification, garden, router, track],
+        [
+            dismissRaisedBedNotification,
+            garden,
+            router,
+            setRaisedBedCloseupParams,
+            track,
+        ],
     );
 
     const openImageNotification = useCallback(

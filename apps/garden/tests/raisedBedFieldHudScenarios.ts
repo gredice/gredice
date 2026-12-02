@@ -140,6 +140,7 @@ export type FieldConfig = {
         | 'harvested'
         | 'notSprouted'
         | 'died'
+        | 'blocked'
         | 'deleted'
         | 'canceled';
     plantScheduledDate?: string;

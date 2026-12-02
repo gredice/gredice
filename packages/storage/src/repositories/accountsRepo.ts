@@ -480,8 +480,9 @@ export async function getSunflowersHistory(
     accountId: string,
     offset: number = 0,
     limit: number = 10,
+    db: DatabaseClient = storage(),
 ) {
-    const earnEvents = await storage().query.events.findMany({
+    const earnEvents = await db.query.events.findMany({
         where: and(
             eq(events.aggregateId, accountId),
             inArray(events.type, [

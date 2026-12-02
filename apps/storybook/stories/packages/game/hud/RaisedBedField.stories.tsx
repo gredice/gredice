@@ -12,6 +12,7 @@ import { type ReactNode, useRef } from 'react';
 const raisedBedId = 1;
 const gardenId = 42;
 const now = new Date('2026-06-03T10:00:00.000Z');
+const proposedSowingDate = '2026-06-04T10:00:00.000Z';
 const msPerDay = 1000 * 60 * 60 * 24;
 const sortIds = {
     basil: 458,
@@ -266,9 +267,17 @@ function buildSorts() {
     ];
 }
 
-function buildField(positionIndex: number, plantSortId: number) {
-    const plantSowDate = isoDaysAgo(74 + (positionIndex % 4) * 4);
-    const plantGrowthDate = isoDaysAgo(62 + (positionIndex % 3) * 4);
+function buildField(
+    positionIndex: number,
+    plantSortId: number,
+    ordered: boolean,
+) {
+    const plantSowDate = ordered
+        ? undefined
+        : isoDaysAgo(74 + (positionIndex % 4) * 4);
+    const plantGrowthDate = ordered
+        ? undefined
+        : isoDaysAgo(62 + (positionIndex % 3) * 4);
     const plantCycles = (fieldHistorySortIds.get(positionIndex) ?? []).map(
         (historyPlantSortId, historyIndex) =>
             buildPlantCycle({
@@ -287,9 +296,9 @@ function buildField(positionIndex: number, plantSortId: number) {
         stoppedDate: undefined,
         positionIndex,
         plantSortId,
-        plantStatus: 'sprouted',
+        plantStatus: ordered ? 'planned' : 'sprouted',
         sowingLocation: 'direct',
-        plantScheduledDate: undefined,
+        plantScheduledDate: ordered ? proposedSowingDate : undefined,
         plantSowDate,
         plantGrowthDate,
         plantReadyDate: undefined,
@@ -301,12 +310,20 @@ function buildField(positionIndex: number, plantSortId: number) {
         assignedUserIds: [],
         assignedBy: null,
         assignedAt: undefined,
-        createdAt: plantSowDate,
-        updatedAt: plantGrowthDate,
+        createdAt: plantSowDate ?? now.toISOString(),
+        updatedAt: plantGrowthDate ?? now.toISOString(),
     };
 }
 
-function buildGarden() {
+function buildGarden(showPlantingStates: boolean) {
+    const fields = fieldSortLayout.map((plantSortId, positionIndex) =>
+        buildField(
+            positionIndex,
+            plantSortId,
+            showPlantingStates && positionIndex === 16,
+        ),
+    );
+
     return {
         id: gardenId,
         name: 'Storybook vrt',
@@ -354,8 +371,9 @@ function buildGarden() {
                 name: 'Sunčano Sunce',
                 blockId: 'raised-bed-1-a',
                 physicalId: 'storybook-raised-bed-1',
-                fields: fieldSortLayout.map((plantSortId, positionIndex) =>
-                    buildField(positionIndex, plantSortId),
+                fields: fields.filter(
+                    (field) =>
+                        !showPlantingStates || field.positionIndex !== 17,
                 ),
                 appliedOperations: [],
                 status: 'new',
@@ -369,7 +387,7 @@ function buildGarden() {
     };
 }
 
-function createQueryClient() {
+function createQueryClient(showPlantingStates: boolean) {
     const queryClient = new QueryClient({
         defaultOptions: {
             queries: {
@@ -394,9 +412,30 @@ function createQueryClient() {
     }
     queryClient.setQueryData(
         currentGardenKeys('summer', null, 'default'),
-        buildGarden(),
+        buildGarden(showPlantingStates),
     );
-    queryClient.setQueryData(useShoppingCartQueryKey, { items: [] });
+    const draftSort = sorts.find((sort) => sort.id === sortIds.tomato);
+    queryClient.setQueryData(useShoppingCartQueryKey, {
+        items:
+            showPlantingStates && draftSort
+                ? [
+                      {
+                          id: 1,
+                          entityId: String(draftSort.id),
+                          entityTypeName: 'plantSort',
+                          entityData: draftSort,
+                          gardenId,
+                          raisedBedId,
+                          positionIndex: 17,
+                          additionalData: JSON.stringify({
+                              scheduledDate: proposedSowingDate,
+                          }),
+                          status: 'new',
+                          shopData: { name: draftSort.information.name },
+                      },
+                  ]
+                : [],
+    });
     queryClient.setQueryData(currentUserQueryKey.currentUser, {
         id: 1,
         name: 'Storybook user',
@@ -405,14 +444,20 @@ function createQueryClient() {
     return queryClient;
 }
 
-function RaisedBedStoryProviders({ children }: { children: ReactNode }) {
+function RaisedBedStoryProviders({
+    children,
+    showPlantingStates,
+}: {
+    children: ReactNode;
+    showPlantingStates: boolean;
+}) {
     const queryClientRef = useRef<QueryClient | null>(null);
     const gameStateRef = useRef<ReturnType<typeof createGameState> | null>(
         null,
     );
 
     if (!queryClientRef.current) {
-        queryClientRef.current = createQueryClient();
+        queryClientRef.current = createQueryClient(showPlantingStates);
     }
 
     if (!gameStateRef.current) {
@@ -438,9 +483,13 @@ function RaisedBedStoryProviders({ children }: { children: ReactNode }) {
     );
 }
 
-function RaisedBedRelationshipDemo() {
+function RaisedBedDemo({
+    showPlantingStates = false,
+}: {
+    showPlantingStates?: boolean;
+}) {
     return (
-        <RaisedBedStoryProviders>
+        <RaisedBedStoryProviders showPlantingStates={showPlantingStates}>
             <div className="relative min-h-[680px] w-[480px] overflow-hidden bg-[#c7be74]">
                 <div className="absolute -left-16 top-10 h-[560px] w-[260px] rotate-[-8deg] bg-lime-800/40 blur-[2px]" />
                 <div className="absolute bottom-0 left-0 h-32 w-full bg-lime-900/15" />
@@ -480,5 +529,10 @@ type Story = StoryObj<typeof meta>;
 
 export const RelationshipIndicators: Story = {
     name: 'Relationship indicators',
-    render: () => <RaisedBedRelationshipDemo />,
+    render: () => <RaisedBedDemo />,
+};
+
+export const PlantingStates: Story = {
+    name: 'Draft, ordered and planted fields',
+    render: () => <RaisedBedDemo showPlantingStates />,
 };

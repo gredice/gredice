@@ -10,6 +10,8 @@ export function useRemoveRaisedBedCloseupParam() {
         () =>
             setRaisedBedCloseupParams({
                 gredica: null,
+                'gredica-id': null,
+                'gredica-kartica': null,
                 polje: null,
                 'polje-kartica': null,
             }),
@@ -27,6 +29,8 @@ export function useSetRaisedBedCloseupParam() {
         (value: string, positionIndex?: number | null) =>
             setRaisedBedCloseupParams({
                 gredica: value,
+                'gredica-id': null,
+                'gredica-kartica': null,
                 polje:
                     typeof positionIndex === 'number'
                         ? positionIndex + 1
@@ -43,8 +47,10 @@ export function useSetRaisedBedCloseupParam() {
 
 export function useRaisedBedCloseup() {
     const { data: garden } = useCurrentGarden();
-    const [{ gredica: raisedBedParam }, setRaisedBedCloseupParams] =
-        useRaisedBedCloseupParams();
+    const [
+        { gredica: raisedBedParam, 'gredica-id': raisedBedId },
+        setRaisedBedCloseupParams,
+    ] = useRaisedBedCloseupParams();
     const setView = useGameState((state) => state.setView);
     const closeupBlock = useGameState((state) => state.closeupBlock);
     const view = useGameState((state) => state.view);
@@ -71,13 +77,15 @@ export function useRaisedBedCloseup() {
             }
             void setRaisedBedCloseupParams({
                 gredica: null,
+                'gredica-id': null,
+                'gredica-kartica': null,
                 polje: null,
                 'polje-kartica': null,
             });
             return;
         }
 
-        if (!garden || !raisedBedParam) {
+        if (!garden || (!raisedBedParam && raisedBedId === null)) {
             // No raised bed param, reset view if needed
             if (view === 'closeup') {
                 // If we were viewing a closeup, reset to default view
@@ -86,24 +94,27 @@ export function useRaisedBedCloseup() {
             return;
         }
 
-        const decodedRaisedBedName =
-            decodeUriComponentSafe(raisedBedParam).trim();
-        if (!decodedRaisedBedName) {
-            return;
-        }
-
-        // Resolve the raised bed by name
-        const raisedBed = garden.raisedBeds.find(
-            (bed) =>
-                bed.name?.trim().toLowerCase() ===
-                decodedRaisedBedName.toLowerCase(),
-        );
+        const decodedRaisedBedName = decodeUriComponentSafe(
+            raisedBedParam ?? '',
+        )
+            .trim()
+            .toLowerCase();
+        const raisedBed =
+            raisedBedId === null
+                ? garden.raisedBeds.find(
+                      (bed) =>
+                          bed.name?.trim().toLowerCase() ===
+                          decodedRaisedBedName,
+                  )
+                : garden.raisedBeds.find((bed) => bed.id === raisedBedId);
         if (!raisedBed) {
             if (view === 'closeup') {
                 setView({ view: 'normal' });
             }
             void setRaisedBedCloseupParams({
                 gredica: null,
+                'gredica-id': null,
+                'gredica-kartica': null,
                 polje: null,
                 'polje-kartica': null,
             });
@@ -120,6 +131,8 @@ export function useRaisedBedCloseup() {
             }
             void setRaisedBedCloseupParams({
                 gredica: null,
+                'gredica-id': null,
+                'gredica-kartica': null,
                 polje: null,
                 'polje-kartica': null,
             });
@@ -137,6 +150,7 @@ export function useRaisedBedCloseup() {
         blocks,
         closeupBlock?.id,
         garden,
+        raisedBedId,
         raisedBedParam,
         setRaisedBedCloseupParams,
         setView,

@@ -48,7 +48,11 @@ test.describe('Garden operations HUD', () => {
     }) => {
         await mount(<GardenOperationsHudStory />);
 
-        await page.getByTitle('Status radnji').click();
+        const statusTrigger = page.getByTitle('Status radnji');
+        await expect(statusTrigger).toHaveAccessibleName(
+            /^Status radnji, aktivnih: \d+, u košari: 3$/u,
+        );
+        await statusTrigger.click();
 
         await expect(
             page.getByText('Planirane radnje', { exact: true }),
@@ -90,9 +94,13 @@ test.describe('Garden operations HUD', () => {
         await expect(
             page.getByLabel('Raised Bed 1 › Polje 5').first(),
         ).toBeVisible();
-        await expect(page.getByText('Zakazano: 20. svibnja')).toBeVisible();
-        await expect(page.getByText('Zakazano: 21. svibnja')).toBeVisible();
-        await expect(page.getByText('Zakazano: sutra')).toBeVisible();
+        await expect(
+            page.getByText('Predloženi termin: 20. svibnja'),
+        ).toBeVisible();
+        await expect(
+            page.getByText('Predloženi termin: 21. svibnja'),
+        ).toBeVisible();
+        await expect(page.getByText('Predloženi termin: sutra')).toBeVisible();
         await expect(page.getByText('U košari', { exact: true })).toHaveCount(
             0,
         );
@@ -475,7 +483,7 @@ test.describe('Garden operations HUD', () => {
         await mount(<GardenOperationsHudStory />);
         await page.getByTitle('Status radnji').click();
         await expect(
-            page.getByText('Zakazano: 20. svibnja 2026.'),
+            page.getByText('Predloženi termin: 20. svibnja 2026.'),
         ).toBeVisible();
         await page
             .getByRole('button', { name: /^petak, 22\. svibnja 2026/ })

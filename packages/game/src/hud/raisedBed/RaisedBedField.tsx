@@ -33,9 +33,10 @@ import {
     getRaisedBedFieldPlantHistory,
     isRaisedBedFieldOccupied,
 } from '../../utils/raisedBedFields';
-import { getPositionIndexFromGrid } from '../../utils/raisedBedOrientation';
+import { getRaisedBedCloseupFieldIndex } from '../../utils/raisedBedOrientation';
 import { buildAdvancedSowingGardenPlantingVisuals } from './advancedSowingGardenVisuals';
 import { getRaisedBedPlantingCountsByPosition } from './advancedSowingSubmission';
+import { getRaisedBedFieldPlantingState } from './plantLifecycleMilestones';
 import {
     getRaisedBedFieldRelationshipIndicators,
     type RaisedBedFieldRelationshipIndicator as RaisedBedFieldRelationshipIndicatorData,
@@ -396,6 +397,8 @@ export function RaisedBedField({
             ? [
                   {
                       plantSortId: field.plantSortId,
+                      plantStatus: field.plantStatus,
+                      plantingState: getRaisedBedFieldPlantingState(field),
                       positionIndex: field.positionIndex,
                   },
               ]
@@ -414,18 +417,13 @@ export function RaisedBedField({
     const allPositionIndices: number[] = [];
     for (const row of rows) {
         for (const column of columns) {
-            const visualBlockIndex = Math.floor(row.index / 3);
-            const blockIndex = blockCount - 1 - visualBlockIndex;
-            const rowWithinBlock = row.index % 3;
-            const columnWithinBlock = column.index;
-            const positionIndex =
-                getPositionIndexFromGrid(
-                    rowWithinBlock,
-                    columnWithinBlock,
-                    'vertical',
-                ) +
-                blockIndex * 9;
-            allPositionIndices.push(positionIndex);
+            allPositionIndices.push(
+                getRaisedBedCloseupFieldIndex(
+                    row.index,
+                    column.index,
+                    blockCount,
+                ),
+            );
         }
     }
 
@@ -618,20 +616,12 @@ export function RaisedBedField({
                                 }}
                             >
                                 {columns.map((column) => {
-                                    const visualBlockIndex = Math.floor(
-                                        row.index / 3,
-                                    );
-                                    const blockIndex =
-                                        blockCount - 1 - visualBlockIndex;
-                                    const rowWithinBlock = row.index % 3;
-                                    const columnWithinBlock = column.index;
                                     const positionIndex =
-                                        getPositionIndexFromGrid(
-                                            rowWithinBlock,
-                                            columnWithinBlock,
-                                            'vertical',
-                                        ) +
-                                        blockIndex * 9;
+                                        getRaisedBedCloseupFieldIndex(
+                                            row.index,
+                                            column.index,
+                                            blockCount,
+                                        );
 
                                     const isInCart =
                                         cartItemsByPosition.has(positionIndex);
@@ -692,6 +682,9 @@ export function RaisedBedField({
                                                                     positionIndex,
                                                                 ) ?? 0
                                                             }
+                                                            detailsHandledByOverlay={advancedSowingPositionIndices.has(
+                                                                positionIndex,
+                                                            )}
                                                             plantingMode={
                                                                 isPlantingMode
                                                             }

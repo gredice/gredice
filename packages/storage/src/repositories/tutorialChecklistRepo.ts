@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { hasConfirmedPlanting } from '@gredice/js/plants';
 import { and, eq } from 'drizzle-orm';
 import { tutorialChecklistTaskClaims } from '../schema';
 import { storage } from '../storage';
@@ -20,10 +21,6 @@ import {
 import { getAccountGardens } from './gardensRepo';
 import { getOperations } from './operationsRepo';
 import { getAccountReferralState } from './referralsRepo';
-import {
-    FREE_WATERING_OPERATION_ID,
-    RAISED_BED_WATERING_50L_OPERATION_ID,
-} from './seasonalOffersRepo';
 import { getAllShoppingCarts } from './shoppingCartRepo';
 import { isGeneratedUserDisplayName } from './userDisplayNames';
 import { listUserFavorites } from './userFavoritesRepo';
@@ -42,6 +39,7 @@ export type TutorialChecklistActionTarget =
     | 'accountUsers'
     | 'achievements'
     | 'cart'
+    | 'care'
     | 'contact'
     | 'delivery'
     | 'diary'
@@ -79,7 +77,6 @@ type TutorialChecklistSignal =
     | 'usedReferralCode'
     | 'userProfileUpdated'
     | 'wateringAchievement10'
-    | 'wateringOrdered'
     | 'harvestAchievement1';
 
 type TutorialChecklistTaskDefinition = {
@@ -98,11 +95,37 @@ type TutorialChecklistTaskDefinition = {
 
 type TutorialChecklistSignals = Record<TutorialChecklistSignal, boolean>;
 
+type TutorialBedTarget = {
+    gardenId: number;
+    gardenName: string;
+    raisedBedId: number;
+    raisedBedName: string;
+};
+
+type TutorialFieldTarget = TutorialBedTarget & {
+    positionIndex: number;
+};
+
+type TutorialChecklistProgress = {
+    signals: TutorialChecklistSignals;
+    careBeds: TutorialBedTarget[];
+    plantedFields: TutorialFieldTarget[];
+};
+
+type TutorialChecklistReadyInput = {
+    decision?: 'water' | 'wait';
+    gardenId?: number;
+    raisedBedId?: number;
+    positionIndex?: number;
+};
+
 export type TutorialChecklistTask = TutorialChecklistTaskDefinition & {
     status: TutorialChecklistTaskStatus;
     completed: boolean;
     claimable: boolean;
     claimedAt: string | null;
+    careBeds?: TutorialBedTarget[];
+    plantedFields?: TutorialFieldTarget[];
 };
 
 export type TutorialChecklistGroup = {
@@ -128,11 +151,6 @@ export type TutorialChecklistState = {
 
 type TutorialChecklistTaskClaim =
     typeof tutorialChecklistTaskClaims.$inferSelect;
-
-const WATERING_OPERATION_ENTITY_IDS = new Set([
-    FREE_WATERING_OPERATION_ID,
-    RAISED_BED_WATERING_50L_OPERATION_ID,
-]);
 
 const groupDefinitions = [
     {
@@ -175,22 +193,23 @@ const taskDefinitions = [
     {
         key: 'plant-first',
         groupId: 'day-1',
-        title: 'Postavi biljku u gredicu',
-        description: 'Posadi barem jednu biljku u bilo koju aktivnu gredicu.',
+        title: 'Prva posađena biljka',
+        description: 'Kad vrtlari potvrde prvu sadnju, preuzmi nagradu.',
         rewardSunflowers: 100,
         completion: 'derived',
         signal: 'plantedField',
-        actionTarget: 'field',
+        actionTarget: 'plantPicker',
     },
     {
         key: 'plant-nine-in-bed',
         groupId: 'day-1',
-        title: 'Popuni gredicu s 9 biljaka',
-        description: 'U jednu gredicu postavi najmanje 9 biljaka.',
+        title: 'Deveto posađeno polje',
+        description:
+            'Preuzmi nagradu kad vrtlari potvrde sadnju u 9 različitih polja iste gredice.',
         rewardSunflowers: 100,
         completion: 'derived',
         signal: 'raisedBedNinePlants',
-        actionTarget: 'field',
+        actionTarget: 'plantPicker',
     },
     {
         key: 'open-cart',
@@ -214,12 +233,13 @@ const taskDefinitions = [
     {
         key: 'order-watering',
         groupId: 'day-1',
-        title: 'Naruči zalijevanje',
-        description: 'Dodaj ili naruči radnju zalijevanja za svoju gredicu.',
+        title: 'Provjeri treba li gredicu zaliti',
+        description:
+            'Pogledaj prognozu i vlagu tla pa odluči hoćeš li zaliti ili pričekati.',
         rewardSunflowers: 1000,
-        completion: 'derived',
-        signal: 'wateringOrdered',
-        actionTarget: 'operations',
+        completion: 'manual',
+        blockedReason: 'Za odluku o zalijevanju najprije postavi gredicu.',
+        actionTarget: 'care',
     },
     {
         key: 'open-operations',
@@ -335,7 +355,8 @@ const taskDefinitions = [
         rewardSunflowers: 25,
         completion: 'manual',
         requiresSignal: 'plantedField',
-        blockedReason: 'Najprije posadi barem jednu biljku.',
+        blockedReason:
+            'Ovaj se zadatak otvara nakon što vrtlari potvrde sadnju.',
         actionTarget: 'field',
     },
     {
@@ -346,7 +367,8 @@ const taskDefinitions = [
         rewardSunflowers: 25,
         completion: 'manual',
         requiresSignal: 'plantedField',
-        blockedReason: 'Najprije posadi barem jednu biljku.',
+        blockedReason:
+            'Dnevnik možeš pregledati nakon što vrtlari potvrde sadnju.',
         actionTarget: 'diary',
     },
     {
@@ -588,12 +610,37 @@ function emptySignals(): TutorialChecklistSignals {
         usedReferralCode: false,
         userProfileUpdated: false,
         wateringAchievement10: false,
-        wateringOrdered: false,
     };
 }
 
-function hasPlant(field: { plantSortId?: number; active?: boolean }) {
-    return typeof field.plantSortId === 'number' && field.active !== false;
+function getConfirmedPlantingPositions(
+    raisedBed: Awaited<
+        ReturnType<typeof getAccountGardens>
+    >[number]['raisedBeds'][number],
+) {
+    const positions = new Set<number>();
+    for (const field of raisedBed.fields) {
+        if (
+            field.active &&
+            typeof field.plantSortId === 'number' &&
+            hasConfirmedPlanting(field.plantStatus)
+        ) {
+            positions.add(field.positionIndex);
+        }
+    }
+
+    for (const planting of raisedBed.plantings) {
+        if (
+            !planting.isActive ||
+            !hasConfirmedPlanting(planting.lifecycleStatus)
+        ) {
+            continue;
+        }
+        for (const membership of planting.memberships) {
+            positions.add(membership.raisedBedField.positionIndex);
+        }
+    }
+    return positions;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -607,6 +654,17 @@ function getManualReadyTaskKey(value: unknown) {
 
     const definition = taskDefinitionsByKey.get(value.taskKey);
     if (definition?.completion !== 'manual') {
+        return undefined;
+    }
+
+    // Older clients marked a field visit ready simply for closing the checklist.
+    // Only keep unclaimed readiness recorded by a client that reached the field.
+    if (
+        (definition.actionTarget === 'field' ||
+            definition.actionTarget === 'diary' ||
+            definition.actionTarget === 'care') &&
+        !isRecord(value.evidence)
+    ) {
         return undefined;
     }
 
@@ -626,40 +684,6 @@ async function getManualReadyTaskKeys(accountId: string) {
     );
 }
 
-function isPlantCartPlacement(item: {
-    amount: number;
-    entityTypeName: string;
-    raisedBedId: number | null;
-    positionIndex: number | null;
-}): item is {
-    amount: number;
-    entityTypeName: string;
-    raisedBedId: number;
-    positionIndex: number;
-} {
-    return (
-        item.entityTypeName === 'plantSort' &&
-        item.amount > 0 &&
-        typeof item.raisedBedId === 'number' &&
-        typeof item.positionIndex === 'number'
-    );
-}
-
-function markRaisedBedPlantPosition({
-    plantedPositionsByRaisedBed,
-    positionIndex,
-    raisedBedId,
-}: {
-    plantedPositionsByRaisedBed: Map<number, Set<number>>;
-    positionIndex: number;
-    raisedBedId: number;
-}) {
-    const plantedPositions =
-        plantedPositionsByRaisedBed.get(raisedBedId) ?? new Set<number>();
-    plantedPositions.add(positionIndex);
-    plantedPositionsByRaisedBed.set(raisedBedId, plantedPositions);
-}
-
 function isFutureDate(date: Date | undefined) {
     return date instanceof Date && date.getTime() > Date.now();
 }
@@ -674,7 +698,7 @@ async function getTutorialChecklistSignals({
 }: {
     accountId: string;
     userId: string;
-}): Promise<TutorialChecklistSignals> {
+}): Promise<TutorialChecklistProgress> {
     const [
         accountUsers,
         achievements,
@@ -702,30 +726,42 @@ async function getTutorialChecklistSignals({
     ]);
 
     const signals = emptySignals();
-    const plantedPositionsByRaisedBed = new Map<number, Set<number>>();
+    const careBeds: TutorialBedTarget[] = [];
+    const plantedFields: TutorialFieldTarget[] = [];
 
+    signals.secondGardenCreated =
+        gardens.filter((garden) => !garden.isSandbox).length >= 2;
     for (const garden of gardens) {
-        if (!garden.isSandbox) {
-            signals.secondGardenCreated ||=
-                gardens.filter((candidate) => !candidate.isSandbox).length >= 2;
+        if (garden.isSandbox) {
+            continue;
         }
         for (const raisedBed of garden.raisedBeds) {
-            signals.activeRaisedBed ||=
-                !garden.isSandbox && raisedBed.status === 'active';
-
-            for (const field of raisedBed.fields) {
-                if (!hasPlant(field)) {
-                    continue;
-                }
-
-                markRaisedBedPlantPosition({
-                    plantedPositionsByRaisedBed,
-                    positionIndex: field.positionIndex,
-                    raisedBedId: raisedBed.id,
-                });
+            if (raisedBed.status !== 'active' && raisedBed.status !== 'new') {
+                continue;
+            }
+            signals.activeRaisedBed ||= raisedBed.status === 'active';
+            const raisedBedName = raisedBed.name?.trim();
+            if (!raisedBed.blockId || !raisedBedName) {
+                continue;
+            }
+            const target = {
+                gardenId: garden.id,
+                gardenName: garden.name,
+                raisedBedId: raisedBed.id,
+                raisedBedName,
+            };
+            careBeds.push(target);
+            if (raisedBed.status !== 'active') {
+                continue;
+            }
+            const positions = getConfirmedPlantingPositions(raisedBed);
+            signals.raisedBedNinePlants ||= positions.size >= 9;
+            for (const positionIndex of positions) {
+                plantedFields.push({ ...target, positionIndex });
             }
         }
     }
+    signals.plantedField = plantedFields.length > 0;
 
     const gardenIds = gardens.map((garden) => garden.id.toString());
     if (gardenIds.length > 0) {
@@ -739,48 +775,12 @@ async function getTutorialChecklistSignals({
     }
 
     signals.cartItemAdded = carts.some((cart) => cart.items.length > 0);
-    for (const cart of carts) {
-        for (const item of cart.items) {
-            if (!isPlantCartPlacement(item)) {
-                continue;
-            }
-
-            markRaisedBedPlantPosition({
-                plantedPositionsByRaisedBed,
-                positionIndex: item.positionIndex,
-                raisedBedId: item.raisedBedId,
-            });
-        }
-    }
-
-    for (const plantedPositions of plantedPositionsByRaisedBed.values()) {
-        if (plantedPositions.size > 0) {
-            signals.plantedField = true;
-        }
-        if (plantedPositions.size >= 9) {
-            signals.raisedBedNinePlants = true;
-        }
-    }
 
     signals.paidOrder = carts.some(
         (cart) =>
             cart.status === 'paid' ||
             cart.items.some((item) => item.status === 'paid'),
     );
-    signals.wateringOrdered =
-        carts.some((cart) =>
-            cart.items.some(
-                (item) =>
-                    item.entityTypeName === 'operation' &&
-                    WATERING_OPERATION_ENTITY_IDS.has(Number(item.entityId)),
-            ),
-        ) ||
-        operations.some(
-            (operation) =>
-                operation.entityTypeName === 'operation' &&
-                WATERING_OPERATION_ENTITY_IDS.has(operation.entityId) &&
-                operation.status !== 'canceled',
-        );
     signals.hasOperationHistory = operations.length > 0;
     signals.futureOperationScheduled = operations.some(
         (operation) =>
@@ -806,11 +806,8 @@ async function getTutorialChecklistSignals({
     const achievementKeys = new Set(
         achievements.map((achievement) => achievement.achievementKey),
     );
-    const plantedFieldCount = Array.from(
-        plantedPositionsByRaisedBed.values(),
-    ).reduce((total, positions) => total + positions.size, 0);
     signals.plantingAchievement10 =
-        plantedFieldCount >= 10 ||
+        plantedFields.length >= 10 ||
         hasAchievement(achievementKeys, 'planting_10');
     signals.wateringAchievement10 = hasAchievement(
         achievementKeys,
@@ -835,20 +832,21 @@ async function getTutorialChecklistSignals({
             referralState.referredAccounts.some((account) => account.rewarded),
     );
 
-    return signals;
+    return { signals, careBeds, plantedFields };
 }
 
 function buildTask({
     claim,
     definition,
     manualReadyTaskKeys,
-    signals,
+    progress,
 }: {
     claim?: TutorialChecklistTaskClaim;
     definition: TutorialChecklistTaskDefinition;
     manualReadyTaskKeys: ReadonlySet<string>;
-    signals: TutorialChecklistSignals;
+    progress: TutorialChecklistProgress;
 }): TutorialChecklistTask {
+    const { careBeds, plantedFields, signals } = progress;
     const claimed = Boolean(claim);
     const derivedComplete = definition.signal
         ? signals[definition.signal]
@@ -859,7 +857,9 @@ function buildTask({
     const requiredSignalSatisfied = definition.requiresSignal
         ? signals[definition.requiresSignal]
         : true;
-    const blocked = !requiredSignalSatisfied;
+    const blocked =
+        !requiredSignalSatisfied ||
+        (definition.actionTarget === 'care' && careBeds.length === 0);
     const claimable =
         !claimed &&
         !blocked &&
@@ -886,17 +886,32 @@ function buildTask({
         claimable,
         completed,
         status,
+        ...(status === 'available' && definition.actionTarget === 'care'
+            ? { careBeds }
+            : {}),
+        ...(status === 'available' &&
+        (definition.actionTarget === 'field' ||
+            definition.actionTarget === 'diary')
+            ? {
+                  plantedFields: careBeds.flatMap(
+                      (bed) =>
+                          plantedFields.find(
+                              (field) => field.raisedBedId === bed.raisedBedId,
+                          ) ?? [],
+                  ),
+              }
+            : {}),
     };
 }
 
 function buildState({
     claims,
     manualReadyTaskKeys,
-    signals,
+    progress,
 }: {
     claims: TutorialChecklistTaskClaim[];
     manualReadyTaskKeys: ReadonlySet<string>;
-    signals: TutorialChecklistSignals;
+    progress: TutorialChecklistProgress;
 }): TutorialChecklistState {
     const claimsByTaskKey = new Map(
         claims.map((claim) => [claim.taskKey, claim]),
@@ -908,7 +923,7 @@ function buildState({
                 buildTask({
                     definition,
                     manualReadyTaskKeys,
-                    signals,
+                    progress,
                     claim: claimsByTaskKey.get(definition.key),
                 }),
             );
@@ -946,7 +961,7 @@ export async function getTutorialChecklistState({
     accountId: string;
     userId: string;
 }): Promise<TutorialChecklistState> {
-    const [claims, manualReadyTaskKeys, signals] = await Promise.all([
+    const [claims, manualReadyTaskKeys, progress] = await Promise.all([
         storage().query.tutorialChecklistTaskClaims.findMany({
             where: eq(tutorialChecklistTaskClaims.accountId, accountId),
             orderBy: tutorialChecklistTaskClaims.claimedAt,
@@ -955,15 +970,45 @@ export async function getTutorialChecklistState({
         getTutorialChecklistSignals({ accountId, userId }),
     ]);
 
-    return buildState({ claims, manualReadyTaskKeys, signals });
+    return buildState({ claims, manualReadyTaskKeys, progress });
+}
+
+function hasReadyEvidence(
+    target: TutorialChecklistActionTarget | undefined,
+    progress: TutorialChecklistProgress,
+    evidence: TutorialChecklistReadyInput | undefined,
+) {
+    const matchesBed = (bed: TutorialBedTarget) =>
+        bed.gardenId === evidence?.gardenId &&
+        bed.raisedBedId === evidence.raisedBedId;
+
+    switch (target) {
+        case 'care':
+            return (
+                (evidence?.decision === 'water' ||
+                    evidence?.decision === 'wait') &&
+                progress.careBeds.some(matchesBed)
+            );
+        case 'diary':
+        case 'field':
+            return progress.plantedFields.some(
+                (field) =>
+                    matchesBed(field) &&
+                    field.positionIndex === evidence?.positionIndex,
+            );
+        default:
+            return true;
+    }
 }
 
 export async function markTutorialChecklistTaskReady({
     accountId,
+    evidence,
     taskKey,
     userId,
 }: {
     accountId: string;
+    evidence?: TutorialChecklistReadyInput;
     taskKey: string;
     userId: string;
 }) {
@@ -976,7 +1021,7 @@ export async function markTutorialChecklistTaskReady({
         throw new TutorialChecklistTaskNotClaimableError(taskKey, 'not_manual');
     }
 
-    const [manualReadyTaskKeys, signals, existingClaim] = await Promise.all([
+    const [manualReadyTaskKeys, progress, existingClaim] = await Promise.all([
         getManualReadyTaskKeys(accountId),
         getTutorialChecklistSignals({ accountId, userId }),
         storage().query.tutorialChecklistTaskClaims.findFirst({
@@ -989,7 +1034,7 @@ export async function markTutorialChecklistTaskReady({
     const task = buildTask({
         definition,
         manualReadyTaskKeys,
-        signals,
+        progress,
         claim: existingClaim,
     });
 
@@ -1004,11 +1049,19 @@ export async function markTutorialChecklistTaskReady({
         );
     }
 
+    if (!hasReadyEvidence(definition.actionTarget, progress, evidence)) {
+        throw new TutorialChecklistTaskNotClaimableError(
+            taskKey,
+            'target_not_available',
+        );
+    }
+
     await createEvent({
         type: knownEventTypes.tutorialChecklist.taskReady,
         version: 1,
         aggregateId: accountId,
         data: {
+            ...(evidence ? { evidence } : {}),
             taskKey,
             userId,
         },
@@ -1031,7 +1084,7 @@ export async function claimTutorialChecklistTask({
         throw new TutorialChecklistTaskNotFoundError(taskKey);
     }
 
-    const [manualReadyTaskKeys, signals, existingClaim] = await Promise.all([
+    const [manualReadyTaskKeys, progress, existingClaim] = await Promise.all([
         getManualReadyTaskKeys(accountId),
         getTutorialChecklistSignals({ accountId, userId }),
         storage().query.tutorialChecklistTaskClaims.findFirst({
@@ -1044,7 +1097,7 @@ export async function claimTutorialChecklistTask({
     const task = buildTask({
         definition,
         manualReadyTaskKeys,
-        signals,
+        progress,
         claim: existingClaim,
     });
 

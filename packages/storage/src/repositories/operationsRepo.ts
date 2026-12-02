@@ -1386,6 +1386,7 @@ export async function getOperationsPage(
         cursor?: number;
         limit?: number;
         includeCompleted?: boolean;
+        upcoming?: { from: Date; raisedBedIds: number[] };
     },
 ) {
     const offset = input.cursor ?? 0;
@@ -1398,7 +1399,21 @@ export async function getOperationsPage(
               terminalOperationStatuses.map((value) => sql`${value}`),
               sql`, `,
           )})`;
-    const sortOrder = [desc(taskSortExpression), desc(operations.id)];
+    const scheduledDate = getOperationScheduledDateExpression();
+    const sortOrder = input.upcoming
+        ? [asc(scheduledDate), asc(operations.id)]
+        : [desc(taskSortExpression), desc(operations.id)];
+    const where = and(
+        getOperationsWhere(input),
+        input.upcoming
+            ? and(
+                  // Assigned and accepted visits are still planned until performed.
+                  eq(statusExpression, 'planned'),
+                  gte(scheduledDate, input.upcoming.from),
+                  inArray(operations.raisedBedId, input.upcoming.raisedBedIds),
+              )
+            : includeCompletedWhere,
+    );
 
     const [pageRows, totalResult] = await Promise.all([
         storage()
@@ -1406,14 +1421,11 @@ export async function getOperationsPage(
                 id: operations.id,
             })
             .from(operations)
-            .where(and(getOperationsWhere(input), includeCompletedWhere))
+            .where(where)
             .orderBy(...sortOrder)
             .offset(offset)
             .limit(pageSize + 1),
-        storage()
-            .select({ count: count() })
-            .from(operations)
-            .where(and(getOperationsWhere(input), includeCompletedWhere)),
+        storage().select({ count: count() }).from(operations).where(where),
     ]);
 
     const pageIds = pageRows.slice(0, pageSize).map((row) => row.id);
