@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as storage from '@gredice/storage';
+
+const warningXml = `<alert>
+  <identifier>test-warning</identifier>
+  <info>
+    <language>hr</language><severity>Moderate</severity>
+    <onset>2026-12-01T09:00:00Z</onset><expires>2026-12-01T10:01:00Z</expires>
+    <area>
+      <areaDesc>Zagrebačka regija</areaDesc>
+      <geocode><valueName>EMMA_ID</valueName><value>HR002</value></geocode>
+    </area>
+  </info>
+</alert>`;
+
+test('weather routes serve no-store during an alert outage and revalidate before a recovered warning expires', async (t) => {
+    t.mock.module('@gredice/storage', {
+        exports: {
+            ...storage,
+            getFarms: async () => [
+                {
+                    id: 1,
+                    latitude: 45.9,
+                    longitude: 16.84,
+                    snowAccumulation: 0,
+                },
+            ],
+            grediceCached: async (key: string, load: () => Promise<unknown>) =>
+                key === storage.grediceCacheKeys.forecastBjelovar
+                    ? [
+                          {
+                              date: '2026-12-01',
+                              entries: [
+                                  {
+                                      time: 11,
+                                      temperature: -2,
+                                      symbol: 1,
+                                      windDirection: null,
+                                      windStrength: 0,
+                                      rain: 0,
+                                  },
+                              ],
+                          },
+                      ]
+                    : load(),
+        },
+    });
+    t.mock.method(console, 'warn', () => {});
+    t.mock.timers.enable({
+        apis: ['Date'],
+        now: new Date('2026-12-01T10:00:00Z'),
+    });
+
+    let outage = true;
+    t.mock.method(globalThis, 'fetch', async (input: string) => {
+        if (outage) throw new TypeError('fetch failed');
+        return new Response(
+            input.endsWith('/cap_hr_today.xml') ? warningXml : '<alert />',
+        );
+    });
+
+    const { default: weatherRoutes } = await import(
+        '../../app/api/[...route]/data/weatherRoutes'
+    );
+    for (const path of ['/alerts', '/now']) {
+        const response = await weatherRoutes.request(path);
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get('Cache-Control'), 'no-store');
+        assert.deepEqual((await response.json()).alerts, []);
+    }
+
+    outage = false;
+    for (const path of ['/alerts', '/now']) {
+        const recovered = await weatherRoutes.request(path);
+        assert.equal((await recovered.json()).alerts.length, 1);
+        assert.equal(
+            recovered.headers.get('Cache-Control'),
+            'public, max-age=60, s-maxage=60, must-revalidate',
+        );
+    }
+
+    t.mock.timers.setTime(Date.parse('2026-12-01T10:01:00Z'));
+    const expired = await weatherRoutes.request('/alerts');
+    assert.deepEqual((await expired.json()).alerts, []);
+});

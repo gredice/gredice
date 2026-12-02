@@ -114,6 +114,33 @@ key in the environment where overrides are used. Reuse an existing Flags SDK
 secret on that project. The tool uses the Gredice API to check the current
 administrator session.
 
+#### Garden flags managed in Vercel
+
+Before shipping a Garden flag that uses `vercelAdapter`, register its exact key
+and type in the `gredice/garden` Vercel project. If the Boolean flag starts off,
+create it with an explicit `false` default for all three environments.
+[Garden flag declarations](./apps/garden/app/flags.ts)
+
+Use a Vercel CLI version that lists `--default-variant` in
+`vercel flags create --help`.
+
+```bash
+vercel --scope gredice flags create '<flag-key>' --project garden \
+  --kind boolean --description '<description from source>' --default-variant false
+```
+
+If the key already exists, inspect its settings before making any changes.
+Run the command below for `production`, `preview`, and `development` to confirm
+what the SDK receives. [Vercel Flags CLI reference](https://vercel.com/docs/cli/flags#reading-the-current-flag-configuration)
+
+```bash
+vercel --scope gredice flags datafile --project garden --environment production --json
+```
+
+On the Garden `/debug/flags` page, an administrator can confirm the current
+value with the override set to **Zadana vrijednost**. A successful response
+can still log a missing definition warning when the SDK uses the code fallback.
+
 ### Full release CI
 
 Manually dispatching the `CI` workflow runs every configured app/package suite,

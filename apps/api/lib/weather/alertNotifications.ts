@@ -2,8 +2,6 @@ import {
     accountUsers,
     createNotification,
     gardens,
-    grediceCached,
-    grediceCacheKeys,
     notifications,
     notificationUserChannelPreferences,
     storage,
@@ -220,17 +218,16 @@ export async function notifyWeatherRiskAlerts({
 }: {
     now?: Date;
 } = {}): Promise<WeatherAlertNotificationResult> {
-    const sourceAlerts = await grediceCached(
-        grediceCacheKeys.weatherAlertsCroatia,
-        getDhmzWeatherAlerts,
-        30 * 60,
-    );
-    const gardenRows = await storage().query.gardens.findMany({
-        where: eq(gardens.isDeleted, false),
-        with: {
-            farm: true,
-        },
-    });
+    const { alerts: sourceAlerts } = await getDhmzWeatherAlerts();
+    const gardenRows =
+        sourceAlerts.length === 0
+            ? []
+            : await storage().query.gardens.findMany({
+                  where: eq(gardens.isDeleted, false),
+                  with: {
+                      farm: true,
+                  },
+              });
 
     let alertsMatched = 0;
     let notificationsCreated = 0;

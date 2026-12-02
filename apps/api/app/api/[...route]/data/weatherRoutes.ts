@@ -5,13 +5,14 @@ import {
     grediceCached,
     grediceCacheKeys,
 } from '@gredice/storage';
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import { describeRoute } from 'hono-openapi';
 import {
     cacheControlPresets,
     setCacheControl,
 } from '../../../../lib/http/cacheControl';
 import {
+    type DhmzWeatherAlert,
     filterWeatherAlertsForFarm,
     getDhmzWeatherAlerts,
     resolveWeatherAlertRegionCode,
@@ -38,6 +39,37 @@ async function getCachedBjelovarForecast() {
     });
 }
 
+function setWeatherAlertCacheControl(
+    context: Context,
+    alerts: DhmzWeatherAlert[],
+    complete: boolean,
+) {
+    if (!complete) {
+        context.header('Cache-Control', 'no-store');
+        return;
+    }
+    if (alerts.length === 0) {
+        setCacheControl(context, cacheControlPresets.weatherShortTerm);
+        return;
+    }
+
+    const expiresAt = Math.min(
+        ...alerts.map((alert) => Date.parse(alert.expires)),
+    );
+    const maxAgeSeconds = Math.max(
+        0,
+        Math.min(
+            cacheControlPresets.weatherShortTerm.maxAgeSeconds,
+            Math.floor((expiresAt - Date.now()) / 1000),
+        ),
+    );
+    setCacheControl(context, {
+        maxAgeSeconds,
+        sharedMaxAgeSeconds: maxAgeSeconds,
+        mustRevalidate: true,
+    });
+}
+
 const app = new Hono()
     .get(
         '/',
@@ -56,7 +88,12 @@ const app = new Hono()
             description: 'Get current weather',
         }),
         async (context) => {
-            const forecast = await getCachedBjelovarForecast();
+            const farmId = context.req.query('farmId');
+            const [forecast, source, farms] = await Promise.all([
+                getCachedBjelovarForecast(),
+                getDhmzWeatherAlerts(),
+                getFarms(),
+            ]);
 
             // const measurements = await grediceCached(grediceCacheKeys.airSensorOpgIb, async () => {
             //     const airSensorData = await signalcoClient().GET('/entity/{id}', { params: { path: { id: '565c2653-b3eb-4a7e-9399-bf5734128e03' } } });
@@ -73,46 +110,23 @@ const app = new Hono()
             //     };
             // }, 60 * 60);
 
-            const farmId = context.req.query('farmId');
-            const farms = await getFarms();
             const farm = pickWeatherFarm(farms, farmId);
             const snowAccumulation = pickFarmSnowAccumulation(farms, farmId);
-            const alerts = await grediceCached(
-                grediceCacheKeys.weatherAlertsCroatia,
-                getDhmzWeatherAlerts,
-                30 * 60,
-            )
-                .then((sourceAlerts) =>
-                    filterWeatherAlertsForFarm(sourceAlerts ?? [], farm),
-                )
-                .catch((error) => {
-                    console.warn('Weather alerts unavailable for now route', {
-                        error,
-                        farmId,
-                    });
-                    return [];
-                });
-
-            if (!forecast || forecast.length === 0) {
-                setCacheControl(context, cacheControlPresets.weatherShortTerm);
-                return context.json({
-                    ...fallbackWeatherNow,
-                    snowAccumulation,
-                    alerts,
-                });
-            }
+            const alerts = filterWeatherAlertsForFarm(source.alerts, farm);
 
             const closestEntry = findClosestForecastEntry(forecast, Date.now());
+            setWeatherAlertCacheControl(
+                context,
+                alerts,
+                source.complete && !!closestEntry,
+            );
             if (!closestEntry) {
-                setCacheControl(context, cacheControlPresets.weatherShortTerm);
                 return context.json({
                     ...fallbackWeatherNow,
                     snowAccumulation,
                     alerts,
                 });
             }
-            setCacheControl(context, cacheControlPresets.weatherShortTerm);
-
             const weather = {
                 symbol: closestEntry.symbol,
                 temperature: closestEntry?.temperature,
@@ -137,15 +151,13 @@ const app = new Hono()
         }),
         async (context) => {
             const farmId = context.req.query('farmId');
-            const farms = await getFarms();
+            const [farms, source] = await Promise.all([
+                getFarms(),
+                getDhmzWeatherAlerts(),
+            ]);
             const farm = pickWeatherFarm(farms, farmId);
-            const sourceAlerts = await grediceCached(
-                grediceCacheKeys.weatherAlertsCroatia,
-                getDhmzWeatherAlerts,
-                30 * 60,
-            );
-            const alerts = filterWeatherAlertsForFarm(sourceAlerts ?? [], farm);
-            setCacheControl(context, cacheControlPresets.weatherShortTerm);
+            const alerts = filterWeatherAlertsForFarm(source.alerts, farm);
+            setWeatherAlertCacheControl(context, alerts, source.complete);
             return context.json({
                 alerts,
                 regionCode: resolveWeatherAlertRegionCode(farm),

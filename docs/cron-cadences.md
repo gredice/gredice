@@ -47,6 +47,7 @@ appropriate; a deployment's READY state alone does not prove worker success.
 | Job | Schedule | Delay and recovery |
 | --- | --- | --- |
 | Web Push | Hourly, minute 0 | Up to an hour of polling delay; existing quiet-hours eligibility, retry claims and expired-message checks apply. |
+| Farm weather | Hourly, minute 0 | Fetches DHMZ over verified HTTPS. On failure it can use a verified forecast fetched less than two hours ago, provided the issue time is still fresh and there is a forecast entry within 90 minutes of the run. Without a usable forecast the run fails before writing history or changing snow. The weather-alert scan runs independently. |
 | Delivery-ready email | Hourly, minute 0 | Existing ten-minute batching delay remains; total delay is approximately 10–70 minutes. Delivery-lifecycle email remains separate. |
 | Delivery notification health | Hourly, minute 0 | Explicit 135-minute failure window covers one missed hourly run and 15 minutes of jitter. Feature flag, failure-rate thresholds and ten-minute stale/ambiguous queue age remain unchanged. |
 | Social publishing | Hourly, minute 0 | Up to an hour of publishing delay; committed queue/schedule edits publish Redis hints. The hourly recovery preflight checks eligibility before any Admin request. Empty passes do not call Admin or revalidate its page. |

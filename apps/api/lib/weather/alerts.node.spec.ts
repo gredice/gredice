@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+    type DhmzWeatherAlert,
     filterWeatherAlertsForFarm,
     getDhmzWeatherAlerts,
     parseDhmzCapAlertXml,
@@ -174,7 +175,7 @@ describe('getDhmzWeatherAlerts', () => {
             throw new Error(`Unexpected weather alert URL: ${url}`);
         };
 
-        const alerts = await getDhmzWeatherAlerts(fetchAlerts);
+        const { alerts, complete } = await getDhmzWeatherAlerts(fetchAlerts);
 
         assert.deepEqual(requestedUrls, [
             'https://meteo.hr/upozorenja/cap_hr_today.xml',
@@ -182,11 +183,81 @@ describe('getDhmzWeatherAlerts', () => {
             'https://meteo.hr/upozorenja/cap_hr_day_after_tomorrow.xml',
             'https://meteo.hr/upozorenja/cap_hr_tmorrow.xml',
         ]);
+        assert.equal(complete, true);
         assert.equal(alerts.length, 2);
         assert.equal(
             alerts[0]?.sourceUrl,
             'https://meteo.hr/upozorenja/cap_hr_tmorrow.xml',
         );
+    });
+
+    it('retries failed feeds while caching a confirmed empty feed and a healthy feed', async (t) => {
+        t.mock.method(console, 'warn', () => {});
+        const cache = new Map<string, DhmzWeatherAlert[]>();
+        const cached: NonNullable<
+            Parameters<typeof getDhmzWeatherAlerts>[1]
+        > = async (key, load) => {
+            const existing = cache.get(key);
+            if (existing) return existing;
+            const value = await load();
+            cache.set(key, value);
+            return value;
+        };
+        let outage = true;
+        let allFeedsDown = true;
+        const requests: string[] = [];
+        const fetchAlerts: typeof fetch = async (input) => {
+            const url = input.toString();
+            requests.push(url);
+            if (allFeedsDown || (outage && url.endsWith('/cap_hr_today.xml'))) {
+                throw new TypeError('fetch failed', {
+                    cause: Object.assign(new Error('certificate has expired'), {
+                        code: 'CERT_HAS_EXPIRED',
+                    }),
+                });
+            }
+            return new Response(
+                url.endsWith('/cap_hr_tomorrow.xml')
+                    ? '<alert />'
+                    : sampleCapXml,
+            );
+        };
+
+        assert.deepEqual(await getDhmzWeatherAlerts(fetchAlerts, cached), {
+            alerts: [],
+            complete: false,
+        });
+        assert.equal(cache.size, 0);
+
+        allFeedsDown = false;
+        const partial = await getDhmzWeatherAlerts(fetchAlerts, cached);
+        assert.equal(partial.complete, false);
+        assert.equal(partial.alerts.length, 2);
+        assert.equal(cache.size, 2);
+
+        outage = false;
+        requests.length = 0;
+        const recovered = await getDhmzWeatherAlerts(fetchAlerts, cached);
+        assert.equal(recovered.complete, true);
+        assert.deepEqual(requests, [
+            'https://meteo.hr/upozorenja/cap_hr_today.xml',
+        ]);
+        assert.equal(cache.size, 3);
+        assert.deepEqual(
+            filterWeatherAlertsForFarm(recovered.alerts, bjelovarFarm, {
+                now: new Date('2026-06-03T20:00:00+02:00'),
+            }),
+            [],
+        );
+    });
+
+    it('rejects a successful HTTP response containing a non-CAP document', async (t) => {
+        t.mock.method(console, 'warn', () => {});
+        const result = await getDhmzWeatherAlerts(
+            async () => new Response('<html><body>Unavailable</body></html>'),
+            async (_key, load) => load(),
+        );
+        assert.deepEqual(result, { alerts: [], complete: false });
     });
 });
 
