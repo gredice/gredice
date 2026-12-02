@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "76f86f642054c6866da1fc47511f58f98f46314be14df797899267c12f446e3d"
+      "sha256": "04659ef3696cc42a65886d1ccbe9e76f58a6812fa8804b31640dd2df53bdf585"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -246,15 +246,15 @@
     },
     {
       "path": "docs/autumn-arrangements-2026/evening-seat.json",
-      "sha256": "6b638d6d67b05d2bee18071d47880d08bf5bca43568534c084b0e3c6599a653b"
+      "sha256": "983715c56e177a313c93ec9e4c6fbb210bf470c781d16bb27ab373971ae5e760"
     },
     {
       "path": "docs/autumn-arrangements-2026/harvest-corner.json",
-      "sha256": "50daa7e460da55820f76113e23388ca87ea61ec8f3e67f552c3ad52bbb863f04"
+      "sha256": "bb09ffa291db14ab2138fcdb2b41e1400244564f1051587b6d2e80c2a3346656"
     },
     {
       "path": "docs/autumn-arrangements-2026/woodland-path.json",
-      "sha256": "d405d667641fa710aa420e1bf89d8eef59617a6fc65d1b7e631d0e81b9a279a6"
+      "sha256": "e1124ec88e6de598b8b471ff90efc88172d23218e7fd68cc6be60b2f8b0c91fc"
     },
     {
       "path": "docs/autumn-aster-pots-2026/release-manifest.json",
@@ -614,7 +614,7 @@
     },
     {
       "path": "packages/game/src/scene/seasonalRoles.ts",
-      "sha256": "295ae62408874ca9ecd7a28238b2ab43dbb984691878f8c54868824ee9d55bd9"
+      "sha256": "9c83ae37cba0a9ab1bc513b70caddd7b5230b8de3ef75f7b4da399875ecc457b"
     },
     {
       "path": "packages/game/src/scene/skyRimShaderChunk.ts",
@@ -634,7 +634,7 @@
     },
     {
       "path": "packages/game/src/scene/weather/WeatherLayers.tsx",
-      "sha256": "bfd8b4d234aa9d691e0d18f43394980b25d590f725cb6f6b421266f201cbefad"
+      "sha256": "385bdb7184c6eec34e8125ccf62338e251d1d0c9b3ad912badd497b19793ec42"
     },
     {
       "path": "packages/game/src/scene/weather/sky/cloudBand.ts",
@@ -650,7 +650,7 @@
     },
     {
       "path": "packages/game/src/scene/weatherSurfaceMaterial.ts",
-      "sha256": "9e794c7fba540868241a9302f12fcaac6b967eb9657adcb24252245b980cb514"
+      "sha256": "e7305b187874add3a0d9403fe92f977f4eefe8c01c1c0b01038699376099d529"
     }
   ],
   "pickerMembers": [
