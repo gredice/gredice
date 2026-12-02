@@ -79,7 +79,7 @@
     },
     "devDependencies": {
         "@biomejs/biome": "2.6.9",
-        "@electric-sql/pglite": "0.6.0",
+        "@electric-sql/pglite": "0.6.1",
         "@gredice/directory-types": "workspace:*",
         "@gredice/js": "workspace:*",
         "@neondatabase/serverless": "1.2.2",
