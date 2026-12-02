@@ -1272,7 +1272,9 @@ afterwards: each must give a byte-identical GLB.
   the seam step at each joint (how far a joint ring stands out of its
   neighbour, at most 0.012), each segment's lowest point (the feeding dip
   sinks the face 0.026; nothing lifts), the mantle's clearance and the gap
-  between the eyes at the independent feeler wobbles.
+  between the eyes at the independent feeler wobbles. A slug arriving or
+  leaving fades with an ordered dither on the pixel (`slugFade.ts`), never
+  by blending: blended, the domes inside each joint show through as bands.
 - Feet stand on the ground at rest, within 0.03 model units in clip poses.
   Facing does not change. Width, length and height stay within 10% of the
   model the redesign replaced (the GLB at the branch point, not the in-place

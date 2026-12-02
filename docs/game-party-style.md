@@ -572,7 +572,10 @@ The improvements below are follow-ups under #5933:
      the face 0.07) and the mantle stays 0.023 clear of the body.
      `updateRig` in `Slugs.tsx` now calls `poseSlugRig`, so the frozen pose
      oracle's slug replay (`faunaPoseOraclePlugin.mjs`) no longer matches
-     its reference; it was not run.
+     its reference; it was not run. The arrival and departure fade blended
+     every material, which showed the joint domes through the body as
+     bands; it is now an ordered dither on the pixel (`slugFade.ts`), so
+     only the nearest surface shows.
 5. **Critter glints.** At a runtime scale of 0.25 or less (squirrel, frog,
    slug, small bird, bat), the 0.03 game unit glint is about half the eye's
    width and reads a little googly next to the farm animals' small glints.

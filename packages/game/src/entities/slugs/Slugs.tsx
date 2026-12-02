@@ -1,7 +1,7 @@
 import type { BlockData } from '@gredice/client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Group, Material } from 'three';
-import { MathUtils, type Mesh, Vector3 } from 'three';
+import { MathUtils, Vector3 } from 'three';
 import { useGameFlags } from '../../GameFlagsContext';
 import { useBlockData } from '../../hooks/useBlockData';
 import { useWeatherNow } from '../../hooks/useWeatherNow';
@@ -51,6 +51,7 @@ import {
     slugPostRainWindowMs,
     updateSlugRainHistory,
 } from './slugEcology';
+import { prepareSlugMesh, type SlugVisibility } from './slugFade';
 import {
     findSlugPath,
     type SlugPathCell,
@@ -97,26 +98,6 @@ const clearSlugWeather = {
 } satisfies SlugWeather;
 const slugTurnDamping = 5.5;
 const slugDecisionSeedStep = 0x9e3779b9;
-
-function cloneSlugMaterial(material: Material) {
-    const clone = material.clone();
-    clone.transparent = true;
-    clone.depthWrite = true;
-    return clone;
-}
-
-function prepareSlugMesh(mesh: Mesh, materials: Material[]) {
-    if (Array.isArray(mesh.material)) {
-        const clones = mesh.material.map(cloneSlugMaterial);
-        mesh.material = clones;
-        materials.push(...clones);
-    } else {
-        const clone = cloneSlugMaterial(mesh.material);
-        mesh.material = clone;
-        materials.push(clone);
-    }
-    mesh.receiveShadow = false;
-}
 
 function getLifecycleProgress(entry: SlugPopulationEntry, nowMs: number) {
     const duration =
@@ -368,15 +349,17 @@ function SlugActor({
     const model = useMemo(() => {
         const scene = gltf.scene.clone(true);
         const materials: Material[] = [];
+        const visibility: SlugVisibility = { value: 1 };
         const { primaryCasterCount } = configureActorMeshShadows(
             scene,
-            (mesh) => prepareSlugMesh(mesh, materials),
+            (mesh) => prepareSlugMesh(mesh, materials, visibility),
         );
         return {
             materials,
             primaryCasterCount,
             rig: createSlugRig(scene),
             scene,
+            visibility,
         };
     }, [gltf.scene]);
     useFaunaActorCulling(model.scene);
@@ -434,9 +417,7 @@ function SlugActor({
             slugActorScale * (0.72 + animationTargets.visibility * 0.28);
         group.scale.setScalar(visibleScale);
         group.visible = animationTargets.visibility > 0.01;
-        for (const material of model.materials) {
-            material.opacity = animationTargets.visibility;
-        }
+        model.visibility.value = animationTargets.visibility;
 
         if (
             animalDebugCommand &&
