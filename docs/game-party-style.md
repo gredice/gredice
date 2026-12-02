@@ -576,9 +576,23 @@ The improvements below are follow-ups under #5933:
    clips and visit lifecycle are unchanged; the three
    `hedgehog-lifecycle.spec.tsx` close-up baselines were regenerated for
    the new model in the Linux Playwright image.
-9. **Cow graze pitch.** A grazing cow pitches its head 64° down
+9. ~~**Cow graze pitch.** A grazing cow pitches its head 64° down
    (`cowPose.ts`), so the camera mostly sees the crown. A smaller pitch
-   would show more face; that is a code change.
+   would show more face; that is a code change.~~ Decided 2026-12-02
+   (#5922): the face now looks 40° down. `cowGrazePose` in `cowPose.ts`
+   pitches the neck pivot 45° down and tips the head 5° back up; since
+   pitch alone left the muzzle 0.25 model units above the grass even at
+   64°, the neck pivot also drops 0.25 and moves 0.1 forward, so the muzzle
+   rests 0.036 above the hoof soles (0.012 at the top of a breath). From a
+   game camera the cow looks straight at, the eyes face it about half as
+   squarely as at rest (the cosine to the camera is 0.44 against 0.88 at
+   rest and 0.06 at 64°), and the muzzle, nostrils and smile show. The head
+   overlaps the body by 0.111 (0.154 before), stays 0.064 clear of the front
+   legs and `Cow_Neck` fills the joint; the feet do not move. The model and
+   rig are unchanged; `Cow.tsx` now also damps the neck pivot's position,
+   and `cowPose.unit.ts` poses the exported GLB to pin the muzzle height and
+   the eye facing. Horse, sheep and goat grazing has its own code and is
+   unchanged.
 10. ~~**Ladybug cover.** `apps/www/public/assets/environment-animals/Ladybug.webp`,
     the ladybug's picture in the environment animal directory, is an old
     Blender render of the original low-poly ladybug, and no script in the
