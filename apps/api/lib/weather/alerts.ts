@@ -1,13 +1,16 @@
+import { grediceCached, grediceCacheKeys } from '@gredice/storage';
 import { parseStringPromise } from 'xml2js';
 
-const dhmzCapUrlGroups = [
-    ['https://meteo.hr/upozorenja/cap_hr_today.xml'],
-    [
+const dhmzCapUrlGroups = {
+    today: ['https://meteo.hr/upozorenja/cap_hr_today.xml'],
+    tomorrow: [
         'https://meteo.hr/upozorenja/cap_hr_tomorrow.xml',
         'https://meteo.hr/upozorenja/cap_hr_tmorrow.xml',
     ],
-    ['https://meteo.hr/upozorenja/cap_hr_day_after_tomorrow.xml'],
-];
+    dayAfterTomorrow: [
+        'https://meteo.hr/upozorenja/cap_hr_day_after_tomorrow.xml',
+    ],
+};
 
 const defaultAlertRegionCode = 'HR002';
 
@@ -276,14 +279,18 @@ export async function parseDhmzCapAlertXml(
     sourceUrl = 'dhmz-cap',
 ): Promise<DhmzWeatherAlert[]> {
     return parseStringPromise(xml).then((data: unknown) => {
-        if (!isRecord(data) || !isRecord(data.alert)) return [];
+        if (!isRecord(data) || (!isRecord(data.alert) && data.alert !== '')) {
+            throw new Error('DHMZ feed does not contain a CAP alert');
+        }
         const alert = data.alert;
+        if (alert === '') return [];
         const identifier =
             normalizeText(stringField(alert, 'identifier')) ?? sourceUrl;
         const sent = normalizeText(stringField(alert, 'sent'));
         const parsedAlerts: DhmzWeatherAlert[] = [];
+        const infoItems = arrayFromUnknown(field(alert, 'info'));
 
-        for (const infoItem of arrayFromUnknown(field(alert, 'info'))) {
+        for (const infoItem of infoItems) {
             if (!isRecord(infoItem)) continue;
 
             const language = normalizeText(stringField(infoItem, 'language'));
@@ -292,7 +299,14 @@ export async function parseDhmzCapAlertXml(
             const certainty = normalizeText(stringField(infoItem, 'certainty'));
             const onset = normalizeText(stringField(infoItem, 'onset'));
             const expires = normalizeText(stringField(infoItem, 'expires'));
-            if (!onset || !expires) continue;
+            if (
+                !onset ||
+                !expires ||
+                !Number.isFinite(Date.parse(onset)) ||
+                !Number.isFinite(Date.parse(expires))
+            ) {
+                continue;
+            }
 
             const awarenessLevel = parseAwarenessLevel(
                 parseParameter(infoItem, 'awareness_level'),
@@ -354,6 +368,9 @@ export async function parseDhmzCapAlertXml(
             }
         }
 
+        if (infoItems.length > 0 && parsedAlerts.length === 0) {
+            throw new Error('DHMZ CAP feed contains no usable alert entries');
+        }
         return parsedAlerts;
     });
 }
@@ -362,16 +379,16 @@ async function fetchDhmzWeatherAlertsFromUrlGroup(
     urls: string[],
     fetchFn: typeof fetch,
 ): Promise<DhmzWeatherAlert[]> {
-    let lastFailure: unknown = null;
+    let lastFailure: unknown;
 
     for (const url of urls) {
         try {
-            const response = await fetchFn(url);
+            const response = await fetchFn(url, {
+                cache: 'no-store',
+                signal: AbortSignal.timeout(5_000),
+            });
             if (!response.ok) {
-                lastFailure = {
-                    status: response.status,
-                    url,
-                };
+                lastFailure = new Error(`DHMZ CAP HTTP ${response.status}`);
                 continue;
             }
 
@@ -381,31 +398,48 @@ async function fetchDhmzWeatherAlertsFromUrlGroup(
         }
     }
 
-    console.warn('Failed to fetch DHMZ weather alerts feed', {
-        error: lastFailure,
-        url: urls[0],
-        fallbackUrls: urls.slice(1),
+    throw new Error('Failed to fetch DHMZ weather alerts feed', {
+        cause: lastFailure,
     });
-    return [];
 }
 
 export async function getDhmzWeatherAlerts(
     fetchFn: typeof fetch = fetch,
-): Promise<DhmzWeatherAlert[]> {
-    const parsedGroups = await Promise.all(
-        dhmzCapUrlGroups.map((urls) =>
-            fetchDhmzWeatherAlertsFromUrlGroup(urls, fetchFn),
+    cache: (
+        key: string,
+        load: () => Promise<DhmzWeatherAlert[]>,
+        ttl: number,
+    ) => Promise<DhmzWeatherAlert[]> = grediceCached,
+) {
+    const groups = Object.entries(dhmzCapUrlGroups);
+    const parsedGroups = await Promise.allSettled(
+        groups.map(([day, urls]) =>
+            cache(
+                `${grediceCacheKeys.weatherAlertsCroatia}:v2:${day}`,
+                () => fetchDhmzWeatherAlertsFromUrlGroup(urls, fetchFn),
+                30 * 60,
+            ),
         ),
     );
 
     const alertsByKey = new Map<string, DhmzWeatherAlert>();
-    for (const alert of parsedGroups.flat()) {
-        alertsByKey.set(alert.id, alert);
+    let complete = true;
+    for (const [index, result] of parsedGroups.entries()) {
+        if (result.status === 'rejected') {
+            complete = false;
+            console.warn('Failed to fetch DHMZ weather alerts feed', {
+                feed: groups[index]?.[0],
+                error: result.reason,
+            });
+            continue;
+        }
+        for (const alert of result.value) alertsByKey.set(alert.id, alert);
     }
 
-    return Array.from(alertsByKey.values()).sort((left, right) =>
+    const alerts = Array.from(alertsByKey.values()).sort((left, right) =>
         alertSortKey(left).localeCompare(alertSortKey(right)),
     );
+    return { alerts, complete };
 }
 
 function configuredRegionCode() {

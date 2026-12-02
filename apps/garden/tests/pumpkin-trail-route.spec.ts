@@ -3,6 +3,9 @@ import { expect, test } from '@playwright/test';
 test('real public route never reads private data, resets on reload and restores auth on garden navigation', async ({
     page,
 }) => {
+    const trailStatus = page
+        .getByRole('status')
+        .and(page.locator('[data-pumpkin-trail-status]'));
     const privateRequests: string[] = [];
     const writes: string[] = [];
     const modelOrigins: string[] = [];
@@ -33,17 +36,13 @@ test('real public route never reads private data, resets on reload and restores 
     ).toBeEnabled();
     await page.getByRole('button', { name: 'Započni stazu' }).tap();
     await page.getByRole('button', { name: 'Bundeva 3', exact: true }).tap();
-    await expect(page.locator('[data-pumpkin-trail-status]')).toHaveText(
-        'Upaljeno 1 od 5 bundeva.',
-    );
+    await expect(trailStatus).toHaveText('Upaljeno 1 od 5 bundeva.');
     expect(privateRequests).toEqual([]);
     expect(writes).toEqual([]);
     await expect.poll(() => modelOrigins.length).toBeGreaterThan(0);
     expect([...new Set(modelOrigins)]).toEqual([new URL(page.url()).origin]);
     await page.reload();
-    await expect(page.locator('[data-pumpkin-trail-status]')).toContainText(
-        'prvi korak',
-    );
+    await expect(trailStatus).toContainText('prvi korak');
     await page.getByRole('link', { name: 'Posjeti Kestenijadu' }).click();
     await expect(
         page.getByRole('heading', { name: 'Kestenijada', exact: true }),
@@ -54,9 +53,7 @@ test('real public route never reads private data, resets on reload and restores 
     await expect(
         page.getByRole('heading', { name: 'Staza bundeva', exact: true }),
     ).toBeVisible();
-    await expect(page.locator('[data-pumpkin-trail-status]')).toContainText(
-        'prvi korak',
-    );
+    await expect(trailStatus).toContainText('prvi korak');
     await page
         .getByRole('link', { name: 'Posjeti Kestenijadu', exact: true })
         .click();
@@ -85,15 +82,16 @@ test('real public route never reads private data, resets on reload and restores 
     await expect(
         page.getByRole('heading', { name: 'Staza bundeva', exact: true }),
     ).toBeVisible();
-    await expect(page.locator('[data-pumpkin-trail-status]')).toContainText(
-        'prvi korak',
-    );
+    await expect(trailStatus).toContainText('prvi korak');
     expect(writes).toEqual([]);
 });
 
 test('unavailable model fails visibly and refresh retries a fresh public scene', async ({
     page,
 }) => {
+    const trailStatus = page
+        .getByRole('status')
+        .and(page.locator('[data-pumpkin-trail-status]'));
     await page.route('**/assets/models/PumpkinLanternSmile.glb*', (route) =>
         route.abort(),
     );
@@ -111,7 +109,5 @@ test('unavailable model fails visibly and refresh retries a fresh public scene',
     await expect(
         page.getByRole('button', { name: 'Započni stazu' }),
     ).toBeEnabled();
-    await expect(page.locator('[data-pumpkin-trail-status]')).toContainText(
-        'prvi korak',
-    );
+    await expect(trailStatus).toContainText('prvi korak');
 });
