@@ -44,6 +44,7 @@ import { bridgeWeatherCreases } from './helpers/weatherCreaseBridges';
 import { MagicSnowfall } from './MagicSnowfall';
 import { magicSnowBlockName } from './magicSnowfallAreas';
 import { MulchPatchInstances } from './raisedBed/MulchPatch';
+import { resolveMulchPieceDetail } from './raisedBed/mulchPatchGeometry';
 import { RaisedBedGeneratedPlantFieldBatches } from './raisedBed/RaisedBedGeneratedPlantFieldBatches';
 import { RAISED_BED_SUPPORT_SCALE } from './raisedBed/raisedBedDimensions';
 import { TreeCanopyInstances } from './TreeCanopyInstances';
@@ -683,7 +684,11 @@ export function EntityInstances({
                     snowLift={0.002}
                     {...commonSnowProps}
                 />
-                <MulchPatchInstances stacks={stacks} {...commonSnowProps} />
+                <MulchPatchInstances
+                    detail={resolveMulchPieceDetail(qualityProfile)}
+                    stacks={stacks}
+                    {...commonSnowProps}
+                />
                 {tulipBouquetStems.map((stem) => (
                     <EntityInstancesAssetBlock
                         key={`Tulip-${stem.key}`}

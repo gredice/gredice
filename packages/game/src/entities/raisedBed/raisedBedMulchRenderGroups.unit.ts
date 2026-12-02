@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
     getRaisedBedMulchRenderGroups,
     type RaisedBedMulchRenderPatch,
+    resolveRaisedBedMulchPieceDetail,
     resolveRaisedBedMulchPieceOptions,
 } from './raisedBedMulchRenderGroups';
 
@@ -148,4 +149,33 @@ test('a whole-bed patch repeats the pieces along the bed and keeps them inside t
             .pieceRepeat,
         [1, 1],
     );
+});
+
+test('a field patch keeps every piece on the low tier, a whole bed thins', () => {
+    for (const scale of [
+        [0.285, 1, 0.27],
+        [0.27, 1, 0.285],
+    ] satisfies [number, number, number][]) {
+        assert.equal(
+            resolveRaisedBedMulchPieceDetail({ scale }, 'reduced'),
+            'full',
+        );
+        assert.equal(
+            resolveRaisedBedMulchPieceDetail({ scale }, 'full'),
+            'full',
+        );
+    }
+    for (const scale of [
+        [1.78, 1, 0.78],
+        [0.78, 1, 1.78],
+    ] satisfies [number, number, number][]) {
+        assert.equal(
+            resolveRaisedBedMulchPieceDetail({ scale }, 'reduced'),
+            'reduced',
+        );
+        assert.equal(
+            resolveRaisedBedMulchPieceDetail({ scale }, 'full'),
+            'full',
+        );
+    }
 });

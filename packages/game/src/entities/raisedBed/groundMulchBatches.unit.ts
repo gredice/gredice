@@ -1,17 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { type BufferGeometry, Vector3 } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three';
 import { createSnowOverlayGeometry } from '../../snow/createSnowOverlayGeometry';
 import { createMeshInstanceMatrix } from '../chunkedMeshGeometry';
 import {
     chunkGroundMulchTiles,
     createGroundMulchBatchGeometry,
+    createGroundMulchGeometryCache,
     getGroundMulchChunkBatches,
     getGroundMulchTiles,
     groundMulchSnowLift,
     groupGroundMulchVariants,
 } from './groundMulchBatches';
 import {
+    createMulchBlockPatchGeometry,
     createMulchPatchGeometry,
     fullMulchPatchConnectionMask,
     getMulchPatchConnectionsFromMask,
@@ -187,4 +189,101 @@ test('merged base and snow preserve transformed vertices and tile-space shader i
         merged.dispose();
     }
     for (const geometry of baseGeometries.values()) geometry.dispose();
+});
+
+/**
+ * A mulch model as the exporter writes one, a third of a tile wide: a grid
+ * of small chips, each a triangle carrying its centre as UV, on a bed
+ * triangle whose UV lies outside the tile.
+ */
+function createChipModel() {
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    for (let row = 0; row < 4; row += 1) {
+        for (let column = 0; column < 4; column += 1) {
+            const x = (-0.36 + column * 0.24) / 3;
+            const z = (-0.36 + row * 0.24) / 3;
+            positions.push(
+                ...[x - 0.012, 0.02, z - 0.012],
+                ...[x + 0.012, 0.02, z - 0.012],
+                ...[x, 0.05, z + 0.012],
+            );
+            uvs.push(...Array.from({ length: 3 }, () => [x, z]).flat());
+        }
+    }
+    positions.push(-0.16, 0, -0.16, 0.16, 0, -0.16, 0, 0.026, 0.16);
+    uvs.push(2, -1, 2, -1, 2, -1);
+    const model = new BufferGeometry();
+    model.setAttribute('position', new Float32BufferAttribute(positions, 3));
+    model.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
+    model.setAttribute(
+        'color',
+        new Float32BufferAttribute(
+            positions.map((_, index) => [0.5, 0.25, 0.125][index % 3] ?? 0),
+            3,
+        ),
+    );
+    model.setIndex(Array.from({ length: positions.length / 3 }, (_, i) => i));
+    return model;
+}
+
+function countDisposals(geometry: BufferGeometry) {
+    const disposals = { count: 0 };
+    geometry.addEventListener('dispose', () => {
+        disposals.count += 1;
+    });
+    return disposals;
+}
+
+test('a quality change swaps the ground mulch patches and frees the old ones', () => {
+    const model = createChipModel();
+    const full = createGroundMulchGeometryCache('full');
+    const reduced = createGroundMulchGeometryCache('reduced');
+    const fullPatch = full.get(
+        'MulchWood',
+        model,
+        fullMulchPatchConnectionMask,
+    );
+    const reducedPatch = reduced.get(
+        'MulchWood',
+        model,
+        fullMulchPatchConnectionMask,
+    );
+
+    // Batches of one detail share each mask's patch.
+    assert.equal(
+        full.get('MulchWood', model, fullMulchPatchConnectionMask),
+        fullPatch,
+    );
+    // Medium and high draw the patch they drew before; low draws fewer
+    // pieces.
+    const before = createMulchBlockPatchGeometry({
+        blockName: 'MulchWood',
+        mask: fullMulchPatchConnectionMask,
+        model,
+    });
+    assert.deepEqual(
+        fullPatch.getAttribute('position').array,
+        before.getAttribute('position').array,
+    );
+    assert.deepEqual(fullPatch.getIndex()?.array, before.getIndex()?.array);
+    assert.equal(fullPatch.getIndex()?.count, 2 * 3 + 16 * 3);
+    assert.equal(reducedPatch.getIndex()?.count, 2 * 3 + 8 * 3);
+    before.dispose();
+
+    // Leaving the full detail frees its patches and the snow made from them.
+    const fullDisposals = countDisposals(fullPatch);
+    const snowDisposals = countDisposals(createSnowOverlayGeometry(fullPatch));
+    const reducedDisposals = countDisposals(reducedPatch);
+    full.dispose();
+    assert.equal(fullDisposals.count, 1);
+    assert.equal(snowDisposals.count, 1);
+    assert.equal(reducedDisposals.count, 0);
+
+    // The old cache let go of the model: freeing the model frees only the
+    // patches of the cache still in use.
+    model.dispose();
+    assert.equal(fullDisposals.count, 1);
+    assert.equal(reducedDisposals.count, 1);
+    reduced.dispose();
 });

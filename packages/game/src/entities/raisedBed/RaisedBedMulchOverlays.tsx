@@ -32,7 +32,9 @@ import {
     isMulchBlockName,
     type MulchBlockName,
     type MulchPatchTarget,
+    type MulchPieceDetail,
     resolveMulchPatchConnectionMask,
+    resolveMulchPieceDetail,
 } from './mulchPatchGeometry';
 import { appliedMulchOperationsOldestFirst } from './raisedBedMulchOperationOrder';
 import {
@@ -45,6 +47,7 @@ import {
     getRaisedBedMulchRenderGroups,
     type RaisedBedMulchRenderGroup,
     type RaisedBedMulchRenderPatch,
+    resolveRaisedBedMulchPieceDetail,
     resolveRaisedBedMulchPieceOptions,
 } from './raisedBedMulchRenderGroups';
 import {
@@ -320,6 +323,7 @@ export function RaisedBedMulchOverlays({
     const { nodes: raisedBedNodes } = useGameGLTF('RaisedBed');
     const renderInstanceCache = useRef(new Map<string, EntityBlockInstance>());
     const qualityProfile = quality ?? resolveGameQualityProfile();
+    const detail = resolveMulchPieceDetail(qualityProfile);
     const activeDragPreview = useGameState((state) =>
         activeDragPreviewTouchesRaisedBed(
             state.activeDragPreview,
@@ -573,6 +577,7 @@ export function RaisedBedMulchOverlays({
                 // applied operation, not a garden block, names the mulch.
                 <Suspense key={group.key} fallback={null}>
                     <RaisedBedMulchGroup
+                        detail={detail}
                         group={group}
                         renderSnow={renderSnow}
                         snowOverlayMinCoverage={
@@ -586,16 +591,19 @@ export function RaisedBedMulchOverlays({
 }
 
 function RaisedBedMulchGroup({
+    detail,
     group,
     renderSnow,
     snowOverlayMinCoverage,
 }: {
+    detail: MulchPieceDetail;
     group: RaisedBedMulchRenderGroup<EntityBlockInstance>;
     renderSnow: boolean;
     snowOverlayMinCoverage: number;
 }) {
     const geometry = useMulchPatchGeometry({
         blockName: group.blockName,
+        detail: resolveRaisedBedMulchPieceDetail(group, detail),
         mask: group.mask,
         ...resolveRaisedBedMulchPieceOptions(group),
     });

@@ -13,11 +13,13 @@ import {
 } from '../chunkedMeshGeometry';
 import type { EntityBlockInstance } from '../EntityInstancesBlock';
 import {
+    createMulchBlockPatchGeometry,
     fullMulchPatchConnectionMask,
     getMulchPatchPieceTurns,
     isMulchBlockName,
     type MulchBlockName,
     type MulchPatchTarget,
+    type MulchPieceDetail,
     resolveMulchPatchConnectionMask,
     turnMulchPatchConnectionMask,
 } from './mulchPatchGeometry';
@@ -220,3 +222,64 @@ export function createGroundMulchBatchGeometry(
         ),
     );
 }
+
+/**
+ * The ground patches of one piece detail, one per model and connection
+ * mask, shared by every ground batch that draws that detail. A quality
+ * change swaps the whole cache: `dispose` frees the patches of the old
+ * detail and, through each patch's dispose event, the snow overlays made
+ * from them, and lets go of the models. The patches stay in the cache, so
+ * a renderer that still draws one, as after a React effect replay, uploads
+ * it again instead of drawing a freed buffer.
+ */
+export function createGroundMulchGeometryCache(detail: MulchPieceDetail) {
+    const geometriesByModel = new Map<
+        BufferGeometry,
+        Map<number, BufferGeometry>
+    >();
+    const releaseModel = ({ target }: { target: BufferGeometry }) => {
+        const geometries = geometriesByModel.get(target);
+        target.removeEventListener('dispose', releaseModel);
+        geometriesByModel.delete(target);
+        for (const geometry of geometries?.values() ?? []) {
+            geometry.dispose();
+        }
+    };
+
+    return {
+        get(blockName: MulchBlockName, model: BufferGeometry, mask: number) {
+            let geometries = geometriesByModel.get(model);
+            if (!geometries) {
+                geometries = new Map();
+                geometriesByModel.set(model, geometries);
+                // A model that is freed takes its patches with it.
+                model.addEventListener('dispose', releaseModel);
+            }
+
+            let geometry = geometries.get(mask);
+            if (!geometry) {
+                geometry = createMulchBlockPatchGeometry({
+                    blockName,
+                    detail,
+                    mask,
+                    model,
+                });
+                geometries.set(mask, geometry);
+            }
+            return geometry;
+        },
+        dispose() {
+            for (const [model, geometries] of geometriesByModel) {
+                // The model outlives the cache: let go of it.
+                model.removeEventListener('dispose', releaseModel);
+                for (const geometry of geometries.values()) {
+                    geometry.dispose();
+                }
+            }
+        },
+    };
+}
+
+export type GroundMulchGeometryCache = ReturnType<
+    typeof createGroundMulchGeometryCache
+>;

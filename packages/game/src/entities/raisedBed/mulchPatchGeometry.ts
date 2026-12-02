@@ -6,6 +6,7 @@ import {
     ShapeUtils,
     Vector2,
 } from 'three';
+import type { GameQualityProfile } from '../../scene/gameQuality';
 
 export type MulchBlockName = 'MulchCoconut' | 'MulchHey' | 'MulchWood';
 
@@ -578,6 +579,464 @@ export function readMulchPieces(model: BufferGeometry): MulchPiece[] {
     return pieces;
 }
 
+/**
+ * The pieces a mulch patch draws: every piece of its model, or the lighter
+ * set of the low quality tier (`readReducedMulchPieces`).
+ */
+export type MulchPieceDetail = 'full' | 'reduced';
+
+/**
+ * The piece detail of a quality profile. The low tier and constrained
+ * devices on auto draw the reduced set, as they draw compact plant leaves.
+ * A custom profile has no tier of its own, so it follows its ground
+ * decorations: with them off, as on the low tier, it draws the reduced set.
+ * Medium and high draw every piece.
+ */
+export function resolveMulchPieceDetail(
+    profile: Pick<GameQualityProfile, 'groundDecorationDensity' | 'tier'>,
+): MulchPieceDetail {
+    switch (profile.tier) {
+        case 'low':
+        case 'auto-constrained':
+            return 'reduced';
+        case 'custom':
+            return profile.groundDecorationDensity > 0 ? 'full' : 'reduced';
+        case 'medium':
+        case 'high':
+            return 'full';
+    }
+}
+
+/**
+ * How the low tier thins each mulch. It keeps pieces worth `share` of the
+ * model's triangles and draws each `scale` times as large, about its own
+ * centre, so fewer pieces still cover the bed. Straw keeps its size: a
+ * thicker straw reads as a chip of potato. Pieces lower than `underlayTop`
+ * lie under the others, as the soft cushions of coir lie under the locks:
+ * they are always kept, as they are, and do not count as cover.
+ */
+const reducedMulchPieceRules = {
+    MulchCoconut: { scale: 1.25, share: 0.6, underlayTop: 0.04 },
+    MulchHey: { scale: 1, share: 0.5, underlayTop: undefined },
+    MulchWood: { scale: 1.25, share: 0.5, underlayTop: undefined },
+} satisfies Record<
+    MulchBlockName,
+    { scale: number; share: number; underlayTop: number | undefined }
+>;
+
+/**
+ * Cells along one side of a tile in the cover raster: about 1.5 pixels at
+ * the default zoom.
+ */
+const mulchCoverRasterSize = 64;
+/**
+ * Cells along one side of a patch of the raster, a quarter of a tile. Cover
+ * counts by the square root of the cells covered in each patch, so a piece
+ * on bare bed counts for more than one on bed that is already covered, and
+ * the kept pieces spread evenly instead of leaving a hole in the same place
+ * on every tile.
+ */
+const mulchCoverPatchSize = 16;
+/**
+ * Cells of the strip along each tile edge, about 0.05 wide, that make
+ * patches of their own, each a quarter of the edge long. Neighbouring tiles
+ * meet there, and a bare strip would frame every tile of a bed.
+ */
+const mulchCoverSeamSize = 3;
+/**
+ * A mulch bed shows each of these tiles in the middle of a 3 by 3 bed, as
+ * the game turns them (`getMulchPatchPieceTurns`): together they meet every
+ * way a tile's neighbours are turned against it.
+ */
+const mulchCoverRasterColumns = [0, 1, 2, 3];
+
+function getMulchPieceTriangleCount(piece: MulchPiece) {
+    return piece.indices.length / 3;
+}
+
+function getMulchPieceTop(piece: MulchPiece) {
+    let top = 0;
+    for (let offset = 1; offset < piece.positions.length; offset += 3) {
+        top = Math.max(top, piece.positions[offset] ?? 0);
+    }
+
+    return top;
+}
+
+/** How far a piece reaches from the tile's middle along x or z. */
+function getMulchPieceReach(positions: readonly number[]) {
+    let reach = 0;
+    for (let offset = 0; offset < positions.length; offset += 3) {
+        reach = Math.max(
+            reach,
+            Math.abs(positions[offset] ?? 0),
+            Math.abs(positions[offset + 2] ?? 0),
+        );
+    }
+
+    return reach;
+}
+
+/**
+ * The piece drawn `scale` times as large across, about the middle of its
+ * footprint, and as high as before. It grows only as far as its kind may
+ * reach: a piece of the core stays inside `CORE_LIMIT` of
+ * `mulch_layouts.py` and a seam piece inside `SEAM_LIMIT`, so a tile alone
+ * and a tile in a bed leave out the same pieces as before.
+ */
+function enlargeMulchPiece(piece: MulchPiece, scale: number): MulchPiece {
+    if (scale === 1) {
+        return piece;
+    }
+
+    const xs = piece.positions.filter((_, offset) => offset % 3 === 0);
+    const zs = piece.positions.filter((_, offset) => offset % 3 === 2);
+    const centreX = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const centreZ = (Math.min(...zs) + Math.max(...zs)) / 2;
+    const coreLimit = isolatedMulchPatchHalfSize + mulchPieceOpenOverhang;
+    const limit =
+        getMulchPieceReach(piece.positions) <= coreLimit + 0.0001
+            ? coreLimit
+            : connectedMulchPatchHalfSize + mulchPieceSeamReach;
+    let factor = scale;
+    for (let offset = 0; offset < piece.positions.length; offset += 1) {
+        const axis = offset % 3;
+        if (axis === 1) {
+            continue;
+        }
+
+        const centre = axis === 0 ? centreX : centreZ;
+        const away = (piece.positions[offset] ?? 0) - centre;
+        if (away !== 0) {
+            factor = Math.min(
+                factor,
+                (limit - Math.sign(away) * centre) / Math.abs(away),
+            );
+        }
+    }
+    factor = Math.max(1, factor);
+
+    return {
+        ...piece,
+        positions: piece.positions.map((value, offset) => {
+            const axis = offset % 3;
+            if (axis === 1) {
+                return value;
+            }
+
+            const centre = axis === 0 ? centreX : centreZ;
+            return centre + (value - centre) * factor;
+        }),
+    };
+}
+
+/**
+ * The raster cells a piece covers, seen from above, in the middle tile of
+ * each bed in `mulchCoverRasterColumns`. Every tile of the bed lays the
+ * piece, turned as the game turns that tile, so the cells include the bits
+ * of the neighbours' pieces that reach over the tile's edges.
+ */
+function getMulchPieceCoverCells(blockName: MulchBlockName, piece: MulchPiece) {
+    const size = mulchCoverRasterSize;
+    const cells = new Set<number>();
+    const corners = [0, 0, 0, 0, 0, 0];
+    // Only a piece that reaches over its tile's edge lies on a neighbour.
+    const neighbours = getMulchPieceReach(piece.positions) > 0.5 ? 1 : 0;
+
+    for (const [window, column] of mulchCoverRasterColumns.entries()) {
+        for (let tileX = -neighbours; tileX <= neighbours; tileX += 1) {
+            for (let tileZ = -neighbours; tileZ <= neighbours; tileZ += 1) {
+                const turns = getMulchPatchPieceTurns(
+                    blockName,
+                    column + tileX,
+                    tileZ,
+                );
+                for (
+                    let offset = 0;
+                    offset + 2 < piece.indices.length;
+                    offset += 3
+                ) {
+                    for (let corner = 0; corner < 3; corner += 1) {
+                        const vertex =
+                            (piece.indices[offset + corner] ?? 0) * 3;
+                        let x = piece.positions[vertex] ?? 0;
+                        let z = piece.positions[vertex + 2] ?? 0;
+                        for (let turn = 0; turn < turns; turn += 1) {
+                            [x, z] = [z, -x];
+                        }
+                        corners[corner * 2] = x + tileX;
+                        corners[corner * 2 + 1] = z + tileZ;
+                    }
+                    const [ax = 0, az = 0, bx = 0, bz = 0, cx = 0, cz = 0] =
+                        corners;
+                    const area = (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
+                    if (Math.abs(area) < 1e-9) {
+                        continue;
+                    }
+
+                    const toCell = (value: number) => (value + 0.5) * size;
+                    const fromX = Math.max(
+                        0,
+                        Math.ceil(toCell(Math.min(ax, bx, cx)) - 0.5),
+                    );
+                    const toX = Math.min(
+                        size - 1,
+                        Math.floor(toCell(Math.max(ax, bx, cx)) - 0.5),
+                    );
+                    const fromZ = Math.max(
+                        0,
+                        Math.ceil(toCell(Math.min(az, bz, cz)) - 0.5),
+                    );
+                    const toZ = Math.min(
+                        size - 1,
+                        Math.floor(toCell(Math.max(az, bz, cz)) - 0.5),
+                    );
+                    const sign = Math.sign(area);
+                    // Whether (x, z) lies on the inner side of the edge
+                    // from (x0, z0) to (x1, z1).
+                    const within = (
+                        x: number,
+                        z: number,
+                        x0: number,
+                        z0: number,
+                        x1: number,
+                        z1: number,
+                    ) =>
+                        ((x1 - x0) * (z - z0) - (z1 - z0) * (x - x0)) * sign >=
+                        0;
+                    for (let cellX = fromX; cellX <= toX; cellX += 1) {
+                        const x = (cellX + 0.5) / size - 0.5;
+                        for (let cellZ = fromZ; cellZ <= toZ; cellZ += 1) {
+                            const z = (cellZ + 0.5) / size - 0.5;
+                            if (
+                                within(x, z, ax, az, bx, bz) &&
+                                within(x, z, bx, bz, cx, cz) &&
+                                within(x, z, cx, cz, ax, az)
+                            ) {
+                                cells.add(
+                                    (window * size + cellX) * size + cellZ,
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    return [...cells];
+}
+
+/**
+ * The raster patch a cell of `getMulchPieceCoverCells` lies in: a quarter
+ * of a tile square, or a quarter of the strip along one of its edges.
+ */
+function getMulchCoverPatch(cell: number) {
+    const size = mulchCoverRasterSize;
+    const blocks = size / mulchCoverPatchSize;
+    const window = Math.floor(cell / (size * size));
+    const cellX = Math.floor(cell / size) % size;
+    const cellZ = cell % size;
+    const first = window * blocks * blocks * 2;
+    const seam = mulchCoverSeamSize;
+    const segment = (along: number) => Math.floor(along / mulchCoverPatchSize);
+    if (cellX < seam || cellX >= size - seam) {
+        return (
+            first +
+            blocks * blocks +
+            (cellX < seam ? 0 : 1) * blocks +
+            segment(cellZ)
+        );
+    }
+    if (cellZ < seam || cellZ >= size - seam) {
+        return (
+            first +
+            blocks * blocks +
+            (cellZ < seam ? 2 : 3) * blocks +
+            segment(cellX)
+        );
+    }
+
+    return first + segment(cellX) * blocks + segment(cellZ);
+}
+
+let mulchCoverPatchWeights: Float64Array | undefined;
+
+/**
+ * How much the cover of each raster patch counts: the fourth root of its
+ * cells. A thin strip along a tile edge counts nearly as much as a wide
+ * patch of the middle, so the seams between tiles stay covered, but not so
+ * much that the middle and a tile alone, which shows no seam pieces, go
+ * bare.
+ */
+function getMulchCoverPatchWeights() {
+    if (!mulchCoverPatchWeights) {
+        const size = mulchCoverRasterSize;
+        const blocks = size / mulchCoverPatchSize;
+        const cells = new Float64Array(
+            mulchCoverRasterColumns.length * blocks * blocks * 2,
+        );
+        for (
+            let cell = 0;
+            cell < mulchCoverRasterColumns.length * size * size;
+            cell += 1
+        ) {
+            const patch = getMulchCoverPatch(cell);
+            cells[patch] = (cells[patch] ?? 0) + 1;
+        }
+        mulchCoverPatchWeights = cells.map((count) =>
+            Math.sqrt(Math.sqrt(count)),
+        );
+    }
+
+    return mulchCoverPatchWeights;
+}
+
+/**
+ * The low tier's pieces of a mulch (`reducedMulchPieceRules`), picked so
+ * the bed stays evenly covered. Starting from none, it keeps the piece that
+ * adds the most cover for its triangles, until the share is spent. Cover is
+ * measured over a bed, with the pieces of the neighbouring tiles that reach
+ * over the edges, so the seams between tiles stay covered as well as the
+ * middle; it counts more on the barest parts of the bed. Kept pieces keep
+ * their shape and colours and the model's order.
+ */
+export function selectReducedMulchPieces(
+    blockName: MulchBlockName,
+    pieces: readonly MulchPiece[],
+) {
+    const { scale, share, underlayTop } = reducedMulchPieceRules[blockName];
+    let budget =
+        share *
+        pieces.reduce(
+            (total, piece) => total + getMulchPieceTriangleCount(piece),
+            0,
+        );
+    const kept = new Map<MulchPiece, MulchPiece>();
+    const candidates: { piece: MulchPiece; source: MulchPiece }[] = [];
+    for (const piece of pieces) {
+        if (
+            underlayTop !== undefined &&
+            getMulchPieceTop(piece) < underlayTop
+        ) {
+            kept.set(piece, piece);
+            budget -= getMulchPieceTriangleCount(piece);
+        } else {
+            candidates.push({
+                piece: enlargeMulchPiece(piece, scale),
+                source: piece,
+            });
+        }
+    }
+
+    // Each candidate's cells, grouped by the raster patch they lie in, with
+    // a count of the ones still bare; and for each cell, the candidates
+    // and patch slots that cover it.
+    const patchesByCandidate: number[][] = [];
+    const bareByCandidate: number[][] = [];
+    const cellsByCandidate: number[][] = [];
+    const rasterCells =
+        mulchCoverRasterColumns.length * mulchCoverRasterSize ** 2;
+    const slotsByCell: [number, number][][] = Array.from(
+        { length: rasterCells },
+        () => [],
+    );
+    for (const [candidate, { piece }] of candidates.entries()) {
+        const cells = getMulchPieceCoverCells(blockName, piece);
+        const patches: number[] = [];
+        const bare: number[] = [];
+        for (const cell of cells) {
+            const patch = getMulchCoverPatch(cell);
+            let slot = patches.indexOf(patch);
+            if (slot < 0) {
+                slot = patches.length;
+                patches.push(patch);
+                bare.push(0);
+            }
+            bare[slot] = (bare[slot] ?? 0) + 1;
+            slotsByCell[cell]?.push([candidate, slot]);
+        }
+        patchesByCandidate.push(patches);
+        bareByCandidate.push(bare);
+        cellsByCandidate.push(cells);
+    }
+    const covered = new Uint8Array(rasterCells);
+    const patchWeights = getMulchCoverPatchWeights();
+    const coveredByPatch = new Float64Array(patchWeights.length);
+    const taken = candidates.map(() => false);
+
+    for (;;) {
+        let best = -1;
+        let bestScore = 0;
+        for (const [candidate, { piece }] of candidates.entries()) {
+            const triangles = getMulchPieceTriangleCount(piece);
+            if (taken[candidate] || triangles > budget) {
+                continue;
+            }
+
+            const patches = patchesByCandidate[candidate] ?? [];
+            const bare = bareByCandidate[candidate] ?? [];
+            let gain = 0;
+            for (const [slot, patch] of patches.entries()) {
+                const before = coveredByPatch[patch] ?? 0;
+                gain +=
+                    (patchWeights[patch] ?? 1) *
+                    (Math.sqrt(before + (bare[slot] ?? 0)) - Math.sqrt(before));
+            }
+            const score = gain / triangles;
+            if (best < 0 || score > bestScore) {
+                best = candidate;
+                bestScore = score;
+            }
+        }
+        const chosen = candidates[best];
+        if (!chosen) {
+            break;
+        }
+
+        taken[best] = true;
+        kept.set(chosen.source, chosen.piece);
+        budget -= getMulchPieceTriangleCount(chosen.piece);
+        for (const cell of cellsByCandidate[best] ?? []) {
+            if (covered[cell]) {
+                continue;
+            }
+
+            covered[cell] = 1;
+            const patch = getMulchCoverPatch(cell);
+            coveredByPatch[patch] = (coveredByPatch[patch] ?? 0) + 1;
+            for (const [candidate, slot] of slotsByCell[cell] ?? []) {
+                const bare = bareByCandidate[candidate];
+                if (bare) {
+                    bare[slot] = (bare[slot] ?? 0) - 1;
+                }
+            }
+        }
+    }
+
+    return pieces.flatMap((piece) => {
+        const keptPiece = kept.get(piece);
+        return keptPiece ? [keptPiece] : [];
+    });
+}
+
+const reducedMulchPiecesByModel = new WeakMap<BufferGeometry, MulchPiece[]>();
+
+/** The low tier's pieces of a mulch model, read once per model. */
+export function readReducedMulchPieces(
+    blockName: MulchBlockName,
+    model: BufferGeometry,
+): MulchPiece[] {
+    const cached = reducedMulchPiecesByModel.get(model);
+    if (cached) {
+        return cached;
+    }
+
+    const pieces = selectReducedMulchPieces(blockName, readMulchPieces(model));
+    reducedMulchPiecesByModel.set(model, pieces);
+    return pieces;
+}
+
 type MulchPieceLimits = {
     maxX: number;
     maxZ: number;
@@ -960,6 +1419,7 @@ export type MulchPatchPieceOptions = {
  */
 export function createMulchBlockPatchGeometry({
     blockName,
+    detail = 'full',
     mask,
     model,
     pieceOverhang,
@@ -969,6 +1429,8 @@ export function createMulchBlockPatchGeometry({
     pieceWallInset,
 }: {
     blockName: MulchBlockName;
+    /** Every piece of the model, or the low tier's lighter set. */
+    detail?: MulchPieceDetail;
     mask: number;
     model: BufferGeometry;
 } & MulchPatchPieceOptions) {
@@ -977,7 +1439,10 @@ export function createMulchBlockPatchGeometry({
         layout: {
             bedColor: mulchBedColors[blockName],
             overhang: pieceOverhang,
-            pieces: readMulchPieces(model),
+            pieces:
+                detail === 'reduced'
+                    ? readReducedMulchPieces(blockName, model)
+                    : readMulchPieces(model),
             repeat: pieceRepeat,
             scale: pieceScale,
             turns: pieceTurns,

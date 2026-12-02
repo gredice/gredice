@@ -12,6 +12,8 @@ import {
     mulchPatchConnectionMasks,
     readMulchPieces,
     resolveMulchPatchConnectionMask,
+    resolveMulchPieceDetail,
+    selectReducedMulchPieces,
     turnMulchPatchConnectionMask,
 } from './mulchPatchGeometry';
 
@@ -784,4 +786,117 @@ test('reads the pieces of a mulch model by their centre UV and skips its bed', (
     plain.setAttribute('position', model.getAttribute('position'));
     plain.setIndex([0, 1, 2]);
     assert.deepEqual(readMulchPieces(plain), []);
+});
+
+test('the low tier and constrained devices draw the reduced mulch', () => {
+    const detail = (
+        tier: Parameters<typeof resolveMulchPieceDetail>[0]['tier'],
+        groundDecorationDensity = 0.5,
+    ) => resolveMulchPieceDetail({ groundDecorationDensity, tier });
+
+    assert.equal(detail('low'), 'reduced');
+    assert.equal(detail('auto-constrained'), 'reduced');
+    assert.equal(detail('medium'), 'full');
+    assert.equal(detail('high'), 'full');
+    // A custom profile follows its ground decorations, which the low tier
+    // turns off.
+    assert.equal(detail('custom'), 'full');
+    assert.equal(detail('custom', 0), 'reduced');
+});
+
+/** Rounded x and z reach of a piece from the tile's middle. */
+function getTestPieceReach(piece: MulchPiece) {
+    return rounded(
+        Math.max(
+            ...piece.positions
+                .filter((_, offset) => offset % 3 !== 1)
+                .map(Math.abs),
+        ),
+    );
+}
+
+test('the reduced mulch keeps a share of the triangles, spread over the bed', () => {
+    // A 4 by 4 grid of straws, one triangle each.
+    const straws = Array.from({ length: 16 }, (_, index) =>
+        testPiece(
+            -0.36 + (index % 4) * 0.24,
+            -0.36 + Math.floor(index / 4) * 0.24,
+        ),
+    );
+    const kept = selectReducedMulchPieces('MulchHey', straws);
+
+    // Straw keeps half of its triangles and its size.
+    assert.equal(kept.length, 8);
+    for (const piece of kept) {
+        assert.ok(straws.includes(piece));
+    }
+    // In the model's order, and the same every time.
+    assert.deepEqual(
+        kept.map((piece) => straws.indexOf(piece)),
+        [...kept.map((piece) => straws.indexOf(piece))].sort((a, b) => a - b),
+    );
+    assert.deepEqual(selectReducedMulchPieces('MulchHey', straws), kept);
+    // Spread over the bed: every column keeps a straw, and so does each
+    // half of the rows. Straw tiles alternate with half-turned ones, which
+    // lay each row where the opposite row lies.
+    for (let column = 0; column < 4; column += 1) {
+        assert.ok(kept.some((piece) => straws.indexOf(piece) % 4 === column));
+    }
+    assert.ok(kept.some((piece) => straws.indexOf(piece) < 8));
+    assert.ok(kept.some((piece) => straws.indexOf(piece) >= 8));
+});
+
+test('the reduced mulch draws its chips larger, as far as each may reach', () => {
+    const reduce = (piece: MulchPiece) => {
+        // Half of two copies of the piece: one of them, drawn larger.
+        const kept = selectReducedMulchPieces('MulchWood', [
+            piece,
+            { ...piece },
+        ]);
+        assert.equal(kept.length, 1);
+        const [larger] = kept;
+        assert.ok(larger);
+        return larger;
+    };
+    const middle = testPiece(0, 0);
+    const keptMiddle = reduce(middle);
+
+    // A quarter larger across, about its middle, and as high as before.
+    assert.equal(getTestPieceReach(keptMiddle), 0.05);
+    assert.deepEqual(
+        keptMiddle.positions.filter((_, offset) => offset % 3 === 1),
+        middle.positions.filter((_, offset) => offset % 3 === 1),
+    );
+    // A core piece stays inside 0.06 of the bed edge of a tile alone, and
+    // a seam piece within reach of a joined tile.
+    const core = testPiece(0.4, 0);
+    assert.equal(getTestPieceReach(core), 0.44);
+    assert.equal(getTestPieceReach(reduce(core)), 0.45);
+    const seam = testPiece(0.5, 0, 0.03);
+    assert.equal(getTestPieceReach(seam), 0.53);
+    assert.equal(getTestPieceReach(reduce(seam)), 0.535);
+});
+
+test('the reduced mulch keeps the pieces that lie under the others', () => {
+    const cushion: MulchPiece = {
+        colors: Array.from({ length: 7 }, () => pieceColor).flat(),
+        indices: [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 1],
+        positions: [
+            ...[0, 0.034, 0],
+            ...Array.from({ length: 6 }, (_, corner) => [
+                Math.cos((corner * Math.PI) / 3) * 0.18,
+                0.02,
+                Math.sin((corner * Math.PI) / 3) * 0.16,
+            ]).flat(),
+        ],
+    };
+    const locks = Array.from({ length: 10 }, (_, index) =>
+        testPiece(-0.3 + (index % 5) * 0.15, index < 5 ? -0.2 : 0.2),
+    );
+    const kept = selectReducedMulchPieces('MulchCoconut', [cushion, ...locks]);
+
+    // The cushion stays as it is, and the locks fill the rest of 60% of
+    // the 16 triangles.
+    assert.equal(kept[0], cushion);
+    assert.equal(kept.length, 1 + 3);
 });
