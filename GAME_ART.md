@@ -1431,21 +1431,19 @@ from that camera.
   to 0.15 model units there, so the eyes are about half the head height
   (the small bird's about 60%) and the glint about half the eye's width.
 - Where a behaviour pitches the head down, the camera sees the crown: eyes
-  high on the face and big ears standing out level from the upper head,
-  lining up, keep eyes, pink and gold in view. Seen from the game camera,
-  about 35 degrees above the ground, a forward-facing face has lost about
-  half its view by 40 degrees down and turns edge-on near 55 to 65 degrees
-  (at 64 degrees the cow showed mostly its crown, horns and ears, with
-  little eye). Keep a lowered face at 40 degrees or less. Where the muzzle
-  must still reach
-  the ground, lower the head by moving its pivot in code as well as
-  pitching it: the cow's graze (`cowGrazePose` in
-  `entities/cows/cowPose.ts`) pitches `Cow_NeckPivot` 45 degrees down,
-  drops it 0.25 and moves it 0.1 forward, and tips the head 5 degrees back
-  up, so the face looks 40 degrees down and the muzzle rests 0.036 model
-  units above the hoof soles (0.012 at the top of a breath), clear of the
-  front legs. `procedural_report` applies the position offsets as well as
-  the rotations, so check such a pose there.
+  high on the face and big ears standing out level from the upper head, lining
+  up, keep eyes, pink and gold in view. Seen from the game camera, about 35
+  degrees above the ground, a forward-facing face has lost about half its view
+  by 40 degrees down and turns edge-on near 55 to 65 degrees (at 64 degrees
+  the cow showed mostly its crown, horns and ears, with little eye). Keep a
+  lowered face at 40 degrees or less. Where the muzzle must still reach the
+  ground, lower the head by moving its pivot in code as well as pitching it:
+  the cow's graze (`cowGrazePose` in `entities/cows/cowPose.ts`) pitches
+  `Cow_NeckPivot` 45 degrees down, drops it 0.25 and moves it 0.1 forward, and
+  tips the head 5 degrees back up, so the face looks 40 degrees down and the
+  muzzle rests 0.036 model units above the hoof soles (0.012 at the top of a
+  breath), clear of the front legs. `procedural_report` applies the position
+  offsets as well as the rotations, so check such a pose there.
 - Glint: `#fff4dc` at the upper left, the same world direction for both
   eyes, at least 0.03 game units across where it shows, and fully inside the
   eye. `eye` places its glint 0.24 of the eye height up and 0.2 of its width
