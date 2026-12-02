@@ -17,7 +17,7 @@ what is implemented, the remaining gaps and the open art decisions are in
 `assets/scripts/generate-party-core.py` and the
 `assets/scripts/party-pass-*.py` scripts are the sources of the restyled
 models: their shapes, bevel sizes and colours. They share the helpers and
-role colours in `assets/scripts/party_style.py`. The 17 animals come from
+role colours in `assets/scripts/party_style.py`. The 18 animals come from
 `assets/scripts/party-animals.py`, which rebuilds them to [Animals](#animals);
 `party-pass-animals.py` now restyles only the farmer avatar.
 
@@ -1180,7 +1180,7 @@ Animals are rebuilt from scratch, never smoothed in place.
 `assets/scripts/party-animals.py -- --asset Cow` runs the design module
 `assets/scripts/party_animals/cow.py`, built on the shared kit in
 `party_animals/kit.py`: primitives with clean topology, the face kit, leg,
-foot, wing and tail builders, markings, and the checks below. All 17 animals
+foot, wing and tail builders, markings, and the checks below. All 18 animals
 have a module; Cow and Cat are the templates. A new animal gets its own
 module. `party-pass-animals.py`, the earlier in-place pass, now restyles only
 the farmer avatar and refuses animal names.
@@ -1248,7 +1248,7 @@ afterwards: each must give a byte-identical GLB.
 | Farm animal | cow, horse, goat, sheep, piglet | 0.55 to 0.7 (cow 0.67 with muzzle) | 1.35 to 1.5 (cow 1.44) | 10 to 15% of height (horse about 18%, set by its knee pivots) |
 | Pet | cat, dog, rabbit | 0.85 to 1.1 (cat 0.95) | 1.25 to 1.4 (cat 1.31) | under 15%, mostly socks |
 | Bird | chicken, small bird | 0.6 to 0.9 | one egg, about 1.2 | short capsule legs on round feet |
-| Small critter | frog, squirrel, slug, bat | 0.8 to 1.2 | one bean | stubs, often hidden |
+| Small critter | frog, squirrel, slug, bat, hedgehog | 0.8 to 1.2 | one bean | stubs, often hidden |
 | Insect | bee, ladybug, butterfly | not applicable | one rounded body | none or tiny |
 
 - One soft superellipsoid per body and per head (`blob`), exponents 0.8 to
@@ -1277,6 +1277,37 @@ afterwards: each must give a byte-identical GLB.
 - Insects and other critters under about 20 pixels on screen read by
   silhouette and colour blocks first. Their faces follow the insect
   exception in [Budget and detail](#budget-and-detail).
+
+The hedgehog (`hedgehog.py`, 2,208 triangles) is a small critter: a bean
+body, a big cream head ball (head to body volume 0.81) with the critters'
+eyes, glint and blush, a short snout with an ink nose button, small round
+ears with a pink lining at the top corners of the face, and acorn-cap
+mitten feet. Its spines radiate from the face like the avatar's: 22 tufts
+in rows, 8 on the head and 14 on the body. Each tuft is the tangent hull of
+a buried, open base circle and a round tip (`tuft`), 8 segments round,
+wider across than it stands, and leans away from the face so each row lies
+over the roots of the next. Rows alternate their tufts, and the tallest,
+biggest tufts run along the middle of the back, so from behind the coat is
+one round dome with a spiky outline. Only the outline tufts (the crown row
+over the face, the outer flanks and the rump) have a nut caramel tip,
+starting where the side meets the round tip; a tip on every tuft reads as an
+even grid of dots from behind. The tufts stand on a conker cap whose fringe
+of nine rounded points (six rim vertices each) frames the face. The spines
+are the one exception to "no spikes on the head silhouette"; the cheeks
+stay clear, and it has no smile. Its rig has one material,
+`Material.Hedgehog.Palette`, which reads the "Color" attribute, so every
+node keeps it and each face carries its colour as a vertex colour
+(`rebuild_coloured`); the ear lining is a vertex-coloured pad, which needs
+no lining node. Its one roughness, 0.55, serves coat, face and eyes; the
+modelled glint carries the eyes' shine. Because the eyes, glints and
+linings share the head primitive, the game keeps the hedgehog at its
+authored geometry at every distance (`cloneHedgehogModel` calls
+`keepAuthoredModelDetail`): the derived model LOD would sink those pads
+under the head. `check` measures attachment and proportions on the closed
+core forms (bean, head ball, snout), since the tufts' open bases sit inside
+the body. `hedgehogModel.unit.ts` bounds each mesh's box turned with its
+node, so the crown tufts stand at most 26° either side of the top, with the
+ears just outside them, keeping the sniffing head inside 0.25 wide.
 
 ### Face kit
 

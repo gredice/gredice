@@ -50,6 +50,7 @@ export function projectedModelDiameter(
 
 const sourceRadii = new WeakMap<BufferGeometry, number>();
 const registeredModels = new WeakSet<Object3D>();
+const authoredOnly = new WeakSet<BufferGeometry>();
 
 /** All parts of one authored model share its size, even if they are mounted as individual meshes. */
 export function registerModelLodSource(root: Object3D) {
@@ -68,8 +69,22 @@ export function registerModelLodSource(root: Object3D) {
     });
 }
 
+/**
+ * Keeps every mesh of a model at its authored geometry at any distance.
+ * For models whose small details share one primitive with the surface under
+ * them: the hedgehog's rig has one material, so its eyes, glints and nose are
+ * vertex colours inside the head primitive, and simplification sinks them
+ * under the head.
+ */
+export function keepAuthoredModelDetail(root: Object3D) {
+    root.traverse((node) => {
+        if (node instanceof Mesh) authoredOnly.add(node.geometry);
+    });
+}
+
+/** No radius means no cheaper tiers: the LOD group and instanced LOD both skip the geometry. */
 export function getModelLodRadius(geometry: BufferGeometry) {
-    return sourceRadii.get(geometry);
+    return authoredOnly.has(geometry) ? undefined : sourceRadii.get(geometry);
 }
 
 /** A derived primitive retains its model's size in the derived geometry's coordinate space. */
