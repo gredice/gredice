@@ -49,10 +49,16 @@ async function loadModelGeometry(name: MulchBlockName) {
 
 const entries: string[] = [];
 for (const name of [...mulchBlockNames].sort()) {
-    const pick = selectReducedMulchPieces(
-        name,
-        readMulchPieces(await loadModelGeometry(name)),
-    );
+    const pieces = readMulchPieces(await loadModelGeometry(name));
+    // A model exported without its index, UVs or colours reads as no
+    // pieces, and would pick none. Stop before the table is written, so the
+    // committed one stays as it was.
+    if (pieces.length === 0) {
+        throw new Error(
+            `${name}: no mulch pieces read; the model needs an index, UVs and vertex colours`,
+        );
+    }
+    const pick = selectReducedMulchPieces(name, pieces);
     entries.push(`${name}: ${JSON.stringify(pick)},`);
     console.log(
         `${name}: keeps ${pick.bed.keep.length} of ${pick.bed.pieceCount} pieces in a bed's middle, ${pick.edge.keep.length} at its edge`,
