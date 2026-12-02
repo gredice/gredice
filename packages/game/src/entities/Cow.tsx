@@ -61,6 +61,7 @@ import { getCowPoseTargets } from './cows/cowPose';
 
 type CowRigNode = {
     basePositionY: number;
+    basePositionZ: number;
     baseRotationX: number;
     baseRotationY: number;
     baseRotationZ: number;
@@ -93,6 +94,7 @@ function getRigNode(root: Object3D, name: string): CowRigNode {
     const object = root.getObjectByName(name) ?? null;
     return {
         basePositionY: object?.position.y ?? 0,
+        basePositionZ: object?.position.z ?? 0,
         baseRotationX: object?.rotation.x ?? 0,
         baseRotationY: object?.rotation.y ?? 0,
         baseRotationZ: object?.rotation.z ?? 0,
@@ -131,6 +133,7 @@ function poseRigNode(
     delta: number,
     offsets: {
         positionY?: number;
+        positionZ?: number;
         rotationX?: number;
         rotationY?: number;
         rotationZ?: number;
@@ -145,6 +148,12 @@ function poseRigNode(
     node.object.position.y = MathUtils.damp(
         node.object.position.y,
         node.basePositionY + (offsets.positionY ?? 0),
+        8,
+        delta,
+    );
+    node.object.position.z = MathUtils.damp(
+        node.object.position.z,
+        node.basePositionZ + (offsets.positionZ ?? 0),
         8,
         delta,
     );
@@ -231,6 +240,8 @@ function updateCowPose({
         scaleZ: targets.bodyScaleZ,
     });
     poseRigNode(rig.neck, delta, {
+        positionY: targets.neckPositionY,
+        positionZ: targets.neckPositionZ,
         rotationX: targets.neckRotationX,
     });
     poseRigNode(rig.head, delta, {
