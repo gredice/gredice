@@ -1260,16 +1260,24 @@ afterwards: each must give a byte-identical GLB.
   three finger tips; the joints are on the bone axis, and every joint is a
   ball centred on its pivot (the upper arm's and forearm's end caps at the
   elbow, the cream thumb knob at the wrist that holds the open bone ends),
-  so it stays closed at any angle. Each seam runs straight back from its
-  joint (at the hand, under the fifth finger), and the outer panel reaches
+  so it stays closed at any angle. The elbow seam runs straight back from
+  the elbow. The hand seam runs from the wrist diagonally back to the
+  trailing edge next to the arm panel, so the hand panel holds the membrane
+  behind the forearm out to the fifth finger and takes it along when it
+  folds. A forearm panel that reached back to the fifth finger stayed
+  behind as a bare, pointed corner once the hand swept back. The arm
+  panel's back corner is cut the same way (the forearm and hand panels fill
+  it while the wing is spread), and the forearm panel's back edge stays
+  inside the arm panel's when the elbow folds. Each outer panel reaches
   0.06 under the inner one. The clips only turn the forearm and hand back
   over the inner panel, never forward off it, and the hinge about the long
-  axis lifts a seam by far less than the membrane is thick, so no gap
+  axis lifts a seam by less than half the membrane's thickness, so no gap
   opens. `Bat_Flap` keeps the wing spread through the downstroke and folds
   it on the upstroke, the hand trailing down, which brings the wing tip
   about a quarter closer to the root; `Bat_Glide` leaves the joints at
-  rest. `batAsset.unit.ts` checks the pivots, the fold and the seams in
-  every clip.
+  rest. The R wing is an exact mirror of the L wing. `batAsset.unit.ts`
+  checks the pivots, the fold, the seams in every clip, that the forearm
+  panel never trails the folded wing, and the mirror.
 - Feet stand on the ground at rest, within 0.03 model units in clip poses.
   Facing does not change. Width, length and height stay within 10% of the
   model the redesign replaced (the GLB at the branch point, not the in-place

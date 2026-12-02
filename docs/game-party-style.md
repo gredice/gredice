@@ -552,18 +552,21 @@ The improvements below are follow-ups under #5933:
    Bat: decided 2026-12-02 (#5922): the pivots move. `party_animals/bat.py`
    puts `Bat_WingElbowPivot_*` on the elbow and `Bat_WingHandPivot_*` on the
    wrist and builds each wing as three panels, arm, forearm and hand, each
-   on the pivot that turns it, with bones along the leading edge, three
-   fingers fanning from a cream thumb knob at the wrist, and the fifth
-   finger over the hand seam. It also writes the elbow and hand keys of
-   `Bat_Flap` and `Bat_Roost`: the wing stays spread through the downstroke
-   and folds back at the elbow (0.34 rad) and the wrist (0.8 rad, the hand
-   trailing 0.28 rad down) on the upstroke, so the tip comes 26% closer to
-   the wing root (1.43 to 1.06 model units); the roost pose folds the
-   raised wings back instead of curling the hands over the back. No other
-   key, node or material name changes, the bat stays at 2,280 triangles,
-   and `Bats.tsx` needs no change: it already plays the clips. GAME_ART.md,
-   "Rig contract", records the exception; `batAsset.unit.ts` checks the
-   pivots, the fold and that no seam opens in any clip.
+   on the pivot that turns it, with bones along the leading edge and three
+   fingers fanning from a cream thumb knob at the wrist. The hand seam runs
+   from the wrist diagonally back to the arm panel, so the hand panel
+   carries the membrane behind the forearm when it folds and no bare
+   forearm corner trails the folded wing. It also writes the elbow and hand
+   keys of `Bat_Flap` and `Bat_Roost`: the wing stays spread through the
+   downstroke and folds back at the elbow (0.34 rad) and the wrist (0.8
+   rad, the hand trailing 0.22 rad down) on the upstroke, so the tip comes
+   about a quarter closer to the wing root (1.44 to 1.07 model units); the
+   roost pose folds the raised wings back instead of curling the hands over
+   the back. No other key, node or material name changes, the bat stays at
+   2,280 triangles, and `Bats.tsx` needs no change: it already plays the
+   clips. GAME_ART.md, "Rig contract", records the exception;
+   `batAsset.unit.ts` checks the pivots, the fold, that no seam opens in any
+   clip and that the forearm panel never trails the folded wing.
 5. **Critter glints.** At a runtime scale of 0.25 or less (squirrel, frog,
    slug, small bird, bat), the 0.03 game unit glint is about half the eye's
    width and reads a little googly next to the farm animals' small glints.
