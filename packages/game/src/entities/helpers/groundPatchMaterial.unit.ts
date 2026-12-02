@@ -112,10 +112,19 @@ describe('ground patch material presets', () => {
             /grediceFrostSparkle\);\s*#include <opaque_fragment>/,
         );
         assert.match(fragment, /vec3 frostWorld = vGroundPatchWorldPosition;/);
-        // Watered soil washes the frost away.
+        // Watered soil washes the frost away completely: the full watered
+        // footprint, not the attenuated wet tint.
         assert.match(
             fragment,
-            /frostDry = 1\.0 - clamp\(groundPatchWetMask\(vGroundPatchWorldPosition\)/,
+            /frostDry = 1\.0 - clamp\(groundPatchWetCoverage\(vGroundPatchWorldPosition\)/,
+        );
+        assert.match(
+            fragment,
+            /float groundPatchWetCoverage\(vec3 worldPosition\)/,
+        );
+        assert.doesNotMatch(
+            fragment.slice(fragment.indexOf('float groundPatchWetCoverage')),
+            /uGroundPatchWetStrength/,
         );
         assert.notEqual(
             soil.customProgramCacheKey(),

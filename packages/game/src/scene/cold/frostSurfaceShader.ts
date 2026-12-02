@@ -1,6 +1,6 @@
 import { Color, type IUniform } from 'three';
-import { seasonalRoles } from '../seasonalRoles';
 import { snowFieldStyle } from '../Snow/snowParticles';
+import { seasonalRoles } from '../seasonalRoles';
 
 /**
  * Cold-condition frost (GAME_ART.md "Weather > Frost"): broad painted rime
@@ -133,7 +133,7 @@ float grediceFrostSparkles(vec3 worldPosition) {
         grediceFrostHash(id + 27.1) * 5.0;
     float sparkleRound = mod(floor(cycle), 97.0);
     float phase = fract(cycle);
-    float life = smoothstep(0.0, 0.12, phase) * smoothstep(0.32, 0.16, phase);
+    float life = smoothstep(0.0, 0.12, phase) * (1.0 - smoothstep(0.16, 0.32, phase));
     float present = step(
         grediceFrostHash(id + 91.3 + sparkleRound * 7.31),
         ${float(frostSurfaceStyle.sparkleDensity)}

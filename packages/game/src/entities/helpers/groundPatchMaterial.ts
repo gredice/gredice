@@ -375,6 +375,32 @@ const groundPatchColorFragment = `
 diffuseColor.rgb = applyGroundPatches(diffuseColor.rgb, vGroundPatchWorldPosition);
 `;
 
+// The full footprint of the watered patches, without the wet tint's strength
+// and mottling, so frost stays off watered soil entirely.
+const groundPatchFrostParameters = `
+float groundPatchWetCoverage(vec3 worldPosition) {
+    float coverage = 0.0;
+    vec2 point = worldPosition.xz;
+
+    for (int i = 0; i < ${maxWetPatchCount}; i++) {
+        if (float(i) >= uGroundPatchWetPatchCount) {
+            break;
+        }
+
+        vec2 halfSize = max(uGroundPatchWetPatchHalfSizes[i], vec2(0.001));
+        vec2 normalized = abs(point - uGroundPatchWetPatchCenters[i]) / halfSize;
+        float edge = max(normalized.x, normalized.y);
+        coverage = max(
+            coverage,
+            (1.0 - smoothstep(0.58, 1.0, edge)) *
+                step(0.001, uGroundPatchWetPatchStrengths[i])
+        );
+    }
+
+    return coverage;
+}
+${frostSurfaceFragmentPars}`;
+
 // The world up component of the view-space normal, for frost on tops. The
 // watered patches wash frost away, like rendered wetness on the ground.
 const groundPatchFrostFragment = `
@@ -385,7 +411,7 @@ const groundPatchFrostFragment = `
 #endif
 ${frostSurfaceFragment({
     normalY: 'dot(groundPatchFrostNormal, viewMatrix[1].xyz)',
-    wetness: 'groundPatchWetMask(vGroundPatchWorldPosition)',
+    wetness: 'groundPatchWetCoverage(vGroundPatchWorldPosition)',
     worldPosition: 'vGroundPatchWorldPosition',
 })}`;
 
@@ -529,7 +555,7 @@ export function applyGroundPatchMaterial(
                 );
         }
         const allFragmentParameters = frost
-            ? `${fragmentParameters}${frostSurfaceFragmentPars}`
+            ? `${fragmentParameters}${groundPatchFrostParameters}`
             : fragmentParameters;
         shader.fragmentShader = (
             weatherWorldPositionAvailable

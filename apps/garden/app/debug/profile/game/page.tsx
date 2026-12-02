@@ -400,8 +400,10 @@ export default async function GameProfilePage({
     const isOperationRewardDebug =
         isOperationVisualRewardDebugProfile(mockGardenProfile);
     const quality = resolveQuality(firstValue(params.quality));
-    // `temperature=` sets the air temperature of the frost modes (°C).
-    const frostTemperature = Number(firstValue(params.temperature) ?? -5);
+    // `temperature=` sets the air temperature of the frost modes (°C); blank
+    // keeps the -5 °C default and an explicit 0 stays 0.
+    const temperatureParam = firstValue(params.temperature)?.trim();
+    const frostTemperature = temperatureParam ? Number(temperatureParam) : -5;
     const weather = resolveWeather(
         mode,
         Number.isFinite(frostTemperature) ? frostTemperature : -5,

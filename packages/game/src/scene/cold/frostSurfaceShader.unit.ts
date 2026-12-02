@@ -64,7 +64,7 @@ describe('frost surface shader', () => {
         assert.match(frostSurfaceFragmentPars, /uGrediceFrostSparkleTime \//);
         assert.match(
             frostSurfaceFragmentPars,
-            /smoothstep\(0\.0, 0\.12, phase\) \* smoothstep\(0\.32, 0\.16, phase\)/,
+            /smoothstep\(0\.0, 0\.12, phase\) \* \(1\.0 - smoothstep\(0\.16, 0\.32, phase\)\)/,
         );
         assert.match(
             fragment,
