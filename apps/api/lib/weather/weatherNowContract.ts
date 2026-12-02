@@ -53,6 +53,7 @@ export const fallbackWeatherNow: WeatherNowResponse = {
 export function findClosestForecastEntry(
     forecast: ForecastDay[],
     nowMs: number,
+    maxDistanceMs = Number.POSITIVE_INFINITY,
 ) {
     let closestEntry: ForecastEntry | null = null;
     let minDiff = Number.POSITIVE_INFINITY;
@@ -71,7 +72,7 @@ export function findClosestForecastEntry(
                 FORECAST_TIME_ZONE,
             );
             const diff = Math.abs(entryDateTime.getTime() - nowMs);
-            if (diff < minDiff) {
+            if (diff <= maxDistanceMs && diff < minDiff) {
                 minDiff = diff;
                 closestEntry = entry;
             }
