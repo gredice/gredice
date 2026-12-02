@@ -31,6 +31,7 @@
         "benchmark:spatial": "tsx scripts/benchmark-spatial.ts",
         "benchmark:plants": "tsx scripts/benchmark-plants.ts",
         "clean": "rimraf .turbo dist build out coverage tsconfig.tsbuildinfo",
+        "generate:reduced-mulch": "tsx --import ./scripts/register-test-assets.mjs scripts/generate-reduced-mulch-pieces.ts",
         "lint": "biome check --write",
         "lint:migrate": "biome migrate --write",
         "typecheck": "tsc --noEmit --pretty false",

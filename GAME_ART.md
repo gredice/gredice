@@ -161,9 +161,103 @@ options; wood stays as built.
   inside the frame's inner faces, on a whole-bed patch and on single fields
   at the bed's edge. A single mulched field shows fewer, larger pieces,
   because pieces at tile scale turn into noise on a field.
-- Pieces are 0.02 to 0.06 high, so props still stand on mulch. A tile draws
-  at most 400 triangles: joined to mulch on every side, wood draws 386,
-  coconut 356 and hay 362; alone, 246, 292 and 232.
+- Pieces are 0.02 to 0.06 high, so props still stand on mulch. On medium
+  and high a tile alone or in the middle of a bed draws at most 400
+  triangles. A tile round inner corners draws more: joined on all four
+  sides with no mulch on its diagonals, it draws every seam piece and four
+  corner arcs, up to 446 triangles for wood (the last row of the table
+  below).
+- The low quality tier draws a lighter mulch (#5926): fewer pieces, chips
+  and coir locks drawn larger, so the bed stays covered and each mulch
+  keeps its look.
+  - Each mulch has two picks. A tile joined on every side, and a whole
+    raised bed, draw the bed pick, picked to cover the middle of a bed
+    evenly; every other tile draws the edge pick, picked to keep its ragged
+    edge, cover a tile alone and meet the tiles beside it without a bare
+    strip. One pick cannot do both: a bed's middle and its edge need the
+    pieces in different places. The edge pick covers most beds whole: any
+    bed up to two tiles wide, and the outer ring of a larger one.
+  - Wood keeps 14 of its 24 chips in the bed pick, about 60% of its
+    triangles, and 16 in the edge pick. Coconut keeps 66% and 68% with all
+    four cushions, and hay 55% in both. With 12 chips, parts of a bed's
+    middle keep only 71% of their cover; with 14 in the edge pick, either
+    the ragged edge or the seams between edge tiles fall to about 75%.
+    Coconut's bed pick keeps 66%, not 65%, since a lock by the rounded
+    corner no longer grows past where medium and high draw it.
+  - A tile's pieces change when it becomes joined on every side, or stops
+    being, as it switches pick: placing or lifting one tile also reshuffles
+    some pieces in the middle of the tile beside it. Medium and high only
+    add or drop the pieces along the joined side. Keeping the pieces
+    within 0.2 of a tile's middle the same in both picks leaves one side of
+    a lone wood tile with 66% of its cover and coconut's ragged edge with
+    76%, so the low tier accepts the reshuffle.
+  - A kept chip or coir lock is drawn up to a quarter larger across and as
+    high as before. It grows from its middle, a side or a corner, whichever
+    lets it grow most while every tile draws it exactly where medium and
+    high do, at every size on the way: no tile that draws it leaves it out,
+    and none that leaves it out, such as the rounded corner of a tile
+    alone, draws it. So the ragged edge, the rounded and inner corners, the
+    turns between tiles, the raised-bed frame and the snow overlay work as
+    on the other tiers, and a piece along a tile edge grows inward. The
+    chip over a tile's middle keeps its size: it lies in the same place on
+    every tile, and grown it stands out once per tile. Straw keeps its
+    size: a thicker straw reads as a chip of potato.
+  - Each pick keeps the barest part of what it covers as covered as it can,
+    measured over the way the game lays the tiles. The bed pick measures
+    rings from a tile's middle out to where tiles meet, toward the sides
+    and toward the corners where four tiles meet (coir and chips turn by
+    quarter turns, so all four sides count as one; straw by half turns, so
+    only opposite sides do), and the strip along each side of a raised
+    bed's frame. The edge pick measures the ragged edge along each side,
+    inner corners, a tile alone side by side, rings from a tile's middle,
+    and each joined side and corner on its own, by what lies across it (a
+    tile of either pick) and how many of the sides beside it are open. It
+    has about twice as many zones, so a zone's worth falls faster as it
+    goes bare than in the bed pick, and many well covered zones cannot
+    outweigh one bare seam.
+  - So no bare strip frames the tiles of a bed and no bare ring circles the
+    whorls. Unit tests check that at least 80% of the cover every piece
+    gives is kept by each band of a bed's middle and its corners; by each
+    band, seam and corner of the tiles at the edge of beds of two by two,
+    three by three and five by five, strips two tiles wide and rows, each
+    laid on all four turns; by each side of a tile alone and of a bed's
+    ragged edge; by the frame of a raised bed; and by every way a tile can
+    be joined.
+  - Each tone spends about its share of the triangles, so the mulch keeps
+    its colour.
+  - A single field in a raised bed keeps every piece on every tier. It
+    shows only a few large pieces, and the lighter set would leave one
+    chip on it.
+  - Medium and high draw every piece, unchanged. Constrained devices on
+    auto draw the lighter mulch, as they draw compact plant leaves. A custom
+    profile draws it when its ground decorations are off, as the low
+    tier's are. No setting is saved for it.
+  - Mulch patches are built in code, not loaded as models, so model LODs
+    do not simplify them; the lighter mulch is their low detail. Frost
+    never lies on mulch, and the low tier draws no frost.
+  - `selectReducedMulchPieces` in `reducedMulchPieceSelection.ts` makes
+    the picks. The game does not run it: `pnpm --filter @gredice/game
+    generate:reduced-mulch` writes them to `reducedMulchPieceTable.ts`, and
+    a unit test fails until the table matches the models.
+- Triangles per patch, low tier / medium and high. A ground tile's range
+  runs over the sides its neighbours can be on.
+  `measureMulchTriangles` in `packages/game/src/data/mulchAssets.unit.ts`
+  measures them and the test pins them.
+
+  | Patch | Wood | Coconut | Hay |
+  | --- | --- | --- | --- |
+  | Ground tile alone | 182 / 246 | 217 / 292 | 166 / 232 |
+  | Joined on one side | 182–198 / 262–278 | 203–215 / 287–311 | 150–166 / 232–264 |
+  | Joined on two sides in a line | 182–198 / 294 | 201 / 297–306 | 140–156 / 234–272 |
+  | Joined on two sides at a corner | 197–213 / 293–309 | 204–225 / 309–321 | 159–177 / 265–291 |
+  | Joined on two sides round an inner corner | 212–228 / 308–324 | 219–240 / 324–336 | 170–192 / 266–306 |
+  | Joined on three sides | 212–228 / 340 | 217–226 / 322–331 | 164–180 / 290–322 |
+  | Joined on every side | 226 / 386 | 233 / 356 | 198 / 362 |
+  | Whole raised bed | 450 / 770 | 464 / 710 | 394 / 722 |
+  | Raised-bed field, alone and among mulched fields | 134 and 66 | 94 and 92 | 86 and 78 |
+  | Most on any tile, over every way it can be joined | 318 / 446 | 302 / 416 | 252 / 402 |
+
+  The field row is the same on every tier.
 - The dark warm tones are authored a step warmer than they should look: the
   sky fill adds blue to a top face and would turn them pink.
 - The layouts and tones are in `assets/scripts/mulch_layouts.py`, which
@@ -1018,15 +1112,17 @@ renderer.
 | Splash rings | 29 | 14 | 0 |
 | Snowflakes (snowy 0.8) | 415 | 250 | 125 |
 | Swooshes | 4 | 2 | 1 |
+| Mulch triangles per tile in a bed (wood, coconut, hay) | 386, 356, 362 | 386, 356, 362 | 226, 233, 198 |
 
 Each layer is one instanced draw (clouds: at most three draws including
 the deck).
 No new fields in saved custom quality profiles: derive caps from the tier
-and reuse the rain and snow multipliers. Weather animation uses scene-time
-leases and the vertex shader, never a free-running frame loop. An ambient
-effect that may stand still when nothing else moves (the snow sparkles)
-takes no lease and advances only while the scene renders continuously
-(`useSceneContinuousRenderReader`).
+and reuse the rain and snow multipliers. Mulch follows the tier, and a
+custom profile follows its ground decorations (see [Mulch](#mulch)).
+Weather animation uses scene-time leases and the vertex shader, never a
+free-running frame loop. An ambient effect that may stand still when
+nothing else moves (the snow sparkles) takes no lease and advances only
+while the scene renders continuously (`useSceneContinuousRenderReader`).
 
 ### Verify
 
