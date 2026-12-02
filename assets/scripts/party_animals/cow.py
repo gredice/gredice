@@ -11,18 +11,21 @@ and three bold patches that wrap over the back so the top-down camera sees
 them.
 Both coat nodes share one patch geometry (the runtime shows one of them).
 
-The face is tuned to the game camera, not a front view: grazing pitches the
-head 64 degrees down (entities/cows/cowPose.ts), so the camera sees the
-crown. The eyes sit high on the face and the big ears stand out level from
-the crown with their pink lining facing up, so a grazing cow still shows
-eyes, pink and gold from above. The tail ends in a soft cream puff at hock
-height (a dark tuft near the ground read as a fifth hoof).
+The face is tuned to the game camera, not a front view: grazing turns the
+face 40 degrees down (`cowGrazePose` in entities/cows/cowPose.ts: the neck
+pitches 45 degrees and drops forward, the head tips 5 degrees back up), so
+the camera sees much of the crown. The eyes sit high on the face and the big
+ears stand out level from the crown with their pink lining facing up, so a
+grazing cow still shows eyes, muzzle, pink and gold from above. The tail
+ends in a soft cream puff at hock height (a dark tuft near the ground read
+as a fifth hoof).
 """
 
 import math
 
 import bpy
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 PREFIX = "Cow_"
 SCALE = 0.66  # cowModelScale in entities/Cow.tsx
@@ -198,6 +201,16 @@ def check(kit):
     # Cow.tsx writes them; see kit.apply_pose)
     trot_bob = step(0.52 * math.sqrt(0.5))  # the bob peaks half way through a stride
     trot_bob["Cow_BodyPivot"] = {"pos": (0.0, 0.045, 0.0)}
+    # cowGrazePose in entities/cows/cowPose.ts; the code damps every offset
+    # at the same rate, so a pose part way down is that share of each
+    graze = lambda k=1.0, roll=0.0: {  # noqa: E731
+        "Cow_NeckPivot": {"rot": (-0.78 * k, 0, 0), "pos": (0.0, -0.25 * k, -0.1 * k)},
+        "Cow_HeadPivot": (0.08 * k, 0, roll)}
+    graze_breath = graze()
+    graze_breath["Cow_BodyPivot"] = {"scale": (0.9875, 1.025, 0.9875)}
+    graze_chew = graze(roll=0.055)
+    graze_chew.update({"Cow_JawPivot": (0, 0.095, 0), "Cow_EarPivot_L": (0, 0, 0.145),
+                       "Cow_EarPivot_R": (0, 0, -0.145)})
     poses = {
         "rest": {},
         "walk +": step(0.34),
@@ -206,12 +219,29 @@ def check(kit):
         "trot -": step(-0.52),
         "trot bob (feet lift)": trot_bob,
         "breathe in (feet sink)": {"Cow_BodyPivot": {"scale": (0.9875, 1.025, 0.9875)}},
-        "graze": {"Cow_NeckPivot": (-0.5, 0, 0), "Cow_HeadPivot": (-0.62, 0, 0)},
-        "graze, chew, ears": {"Cow_NeckPivot": (-0.5, 0, 0), "Cow_HeadPivot": (-0.62, 0, 0.055),
-                              "Cow_JawPivot": (0, 0.095, 0), "Cow_EarPivot_L": (0, 0, 0.145),
-                              "Cow_EarPivot_R": (0, 0, -0.145)},
+        "graze": graze(),
+        "graze half way": graze(0.5),
+        "graze, breathe in": graze_breath,
+        "graze, chew, ears": graze_chew,
         "look around": {"Cow_HeadPivot": (0.035, 0, 0.055)},
         "tail flick +": {"Cow_TailPivot_Base": (0, 0.56, 0), "Cow_TailPivot_Tip": (0, 0.72, 0)},
         "tail flick -": {"Cow_TailPivot_Base": (0, -0.56, 0), "Cow_TailPivot_Tip": (0, -0.72, 0)},
     }
-    kit.procedural_report("Cow_Body", "Cow_Head", legs, feet, ["Cow_Tail"], poses)
+    kit.procedural_report("Cow_Body", "Cow_Head", legs, feet, ["Cow_Tail"], poses,
+                          joints=[("Cow_Neck", "Cow_Body"), ("Cow_Head", "Cow_Neck")])
+    # grazing must reach the grass without sinking into it, and keep the head
+    # clear of the front legs
+    O = bpy.data.objects
+    rest = {o.name: o.matrix_basis.copy() for o in O}
+    for label in ("graze", "graze half way", "graze, breathe in"):
+        kit.apply_pose(poses[label])
+        dg = bpy.context.evaluated_depsgraph_get()
+        muzzle = min(v.z for n in ("Cow_Muzzle", "Cow_Nostrils") for v in kit._world_mesh(O[n], dg)[0])
+        head = [v for n in ("Cow_Head", "Cow_Muzzle") for v in kit._world_mesh(O[n], dg)[0]]
+        legs_in = max(kit._signed_depth(BVHTree.FromPolygons(*kit._world_mesh(O[n], dg)), head)
+                      for n in ("Cow_Leg_FL", "Cow_Leg_FR", "Cow_Hoof_FL", "Cow_Hoof_FR"))
+        print(f"CHECK {label:20s} muzzle {muzzle:+.3f} above the soles, head in front legs {legs_in:+.3f}"
+              + ("  <-- MUZZLE IN GROUND" if muzzle < 0 else "") + ("  <-- HEAD IN LEGS" if legs_in > 0 else ""))
+        for o in O:
+            o.matrix_basis = rest[o.name]
+        bpy.context.view_layer.update()
