@@ -1,11 +1,13 @@
 # Pickup-aware route search
 
-The preflight and reroute callers use the native Go beam search when the
-matrix has at least 12 stations and half its possible directed edges. The
-ordinary TypeScript solver also scores only the states that survive Pareto
-pruning. Delivery retains its TypeScript graph validation, provider calls,
-itinerary replay, and response/error formatting. The Go worker receives
-matrix metrics, window times, and integer indexes.
+The preflight and reroute callers use the native Go beam search for
+window-free graphs with 12–15 stations and a complete directed matrix.
+At 16 stations and above, the matrix needs at least 90% of its possible
+directed legs. Other graphs use the TypeScript solver, which scores only
+the states that survive Pareto pruning. Delivery retains its TypeScript
+graph validation, provider calls, itinerary replay, and response/error
+formatting. The Go worker receives matrix metrics, window times, and
+integer indexes.
 
 The native worker is opt-in at runtime. Set `GREDICE_DELIVERY_GO=1` and
 `GREDICE_DELIVERY_GO_ORIGIN` to the trusted origin serving the
@@ -70,3 +72,27 @@ both `engine=typescript` and `engine=go`. Send the worker bearer and set
 search time in `Server-Timing` and returns a SHA-256 digest of the complete
 plan for parity checks. The Go arm returns `503` if the native worker is
 unavailable, so a TypeScript fallback cannot be recorded as Go.
+
+A same-deployment comparison used 13 sequential pairs per fixture at 8,
+12, 16, 20, and 27 stations. Both engines produced identical plan digests
+in all 130 pairs. At 16–27 stations, the server median was 78%–83% lower
+with Go. In that size range, the incomplete matrices had 91.3%–92.1% of
+their possible directed legs. Both 8-station fixtures were faster in
+TypeScript.
+
+The 12-station follow-up used 31 fresh pairs per fixture. Both had three
+pickups and nine customer stops. The windowed fixture had 121 of 132
+directed legs and a time window for every customer. All plan digests
+matched and every timed request succeeded. Times are milliseconds.
+
+| Fixture | Timing | TypeScript p50 | Go p50 | TypeScript p95 | Go p95 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Complete and window-free | Server | 116 | 71 | 156 | 124 |
+| Complete and window-free | Client | 281 | 232 | 339 | 307 |
+| Windowed and incomplete | Server | 49 | 55 | 68 | 83 |
+| Windowed and incomplete | Client | 211 | 214 | 249 | 273 |
+
+At 12–15 stations, the native path is limited to complete, window-free
+matrices because only this 12-station shape showed a repeatable gain.
+The 90% gate for larger graphs keeps the native path close to the observed
+directed densities.

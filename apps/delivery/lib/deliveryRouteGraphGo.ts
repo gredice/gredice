@@ -9,6 +9,8 @@ import {
 } from './deliveryRouteGraph';
 
 const minimumNativeRouteGraphNodes = 12;
+const minimumNativeRouteGraphWithWindowsNodes = 16;
+const minimumNativeRouteGraphDensity = 0.9;
 
 function workerConfig() {
     const previewHost = process.env.VERCEL_URL;
@@ -116,9 +118,16 @@ export async function solveDeliveryRouteGraphWithGo(
     input: SolveDeliveryRouteGraphInput,
 ) {
     const count = input.nodes.length;
+    const possibleDirectedLegs = count * (count - 1);
     if (
         count >= minimumNativeRouteGraphNodes &&
-        input.legs.length >= (count * (count - 1)) / 2
+        input.legs.length >=
+            possibleDirectedLegs * minimumNativeRouteGraphDensity &&
+        (count >= minimumNativeRouteGraphWithWindowsNodes ||
+            (input.legs.length === possibleDirectedLegs &&
+                input.nodes.every(
+                    (node) => !node.windowStartAt && !node.windowEndAt,
+                )))
     ) {
         const plan = await tryGoDeliveryRouteGraph(input);
         if (plan) return plan;

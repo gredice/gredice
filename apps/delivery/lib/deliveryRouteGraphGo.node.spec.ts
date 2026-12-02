@@ -47,6 +47,24 @@ function fixture(count: number): SolveDeliveryRouteGraphInput {
     };
 }
 
+function withCustomerDeadline(
+    input: SolveDeliveryRouteGraphInput,
+): SolveDeliveryRouteGraphInput {
+    return {
+        ...input,
+        nodes: input.nodes.map((node) =>
+            node.key === 'customer:1'
+                ? {
+                      ...node,
+                      windowEndAt: new Date(
+                          input.departureAt.getTime() + 60_000,
+                      ),
+                  }
+                : node,
+        ),
+    };
+}
+
 function configureWorker(
     context: TestContext,
     overrides: Record<string, string | undefined> = {},
@@ -79,6 +97,39 @@ test('retains the TypeScript path below the measured crossover', async (context)
         solveDeliveryRouteGraph(input),
     );
     assert.equal(worker.mock.callCount(), 0);
+});
+
+test('requires complete window-free graphs at the lower native crossover', async (context) => {
+    configureWorker(context);
+    const worker = context.mock.method(globalThis, 'fetch', async () =>
+        Response.json({}),
+    );
+    const complete = fixture(12);
+    const incomplete = { ...complete, legs: complete.legs.slice(1) };
+    for (const input of [withCustomerDeadline(complete), incomplete]) {
+        assert.deepEqual(
+            await solveDeliveryRouteGraphWithGo(input),
+            solveDeliveryRouteGraph(input),
+        );
+    }
+    assert.equal(worker.mock.callCount(), 0);
+    await solveDeliveryRouteGraphWithGo(complete);
+    assert.equal(worker.mock.callCount(), 1);
+});
+
+test('uses Go for larger windowed graphs at the measured density', async (context) => {
+    configureWorker(context);
+    const worker = context.mock.method(globalThis, 'fetch', async () =>
+        Response.json({}),
+    );
+    const complete = withCustomerDeadline(fixture(16));
+    const legs = complete.legs.filter((_, index) => index % 10 !== 0);
+    assert.equal(legs.length, complete.legs.length * 0.9);
+    await solveDeliveryRouteGraphWithGo({ ...complete, legs });
+    assert.equal(worker.mock.callCount(), 1);
+
+    await solveDeliveryRouteGraphWithGo({ ...complete, legs: legs.slice(1) });
+    assert.equal(worker.mock.callCount(), 1);
 });
 
 test('rejects invalid native orders and falls back on a worker outage', async (context) => {
