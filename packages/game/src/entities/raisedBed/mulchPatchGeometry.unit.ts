@@ -966,13 +966,19 @@ test('the reduced mulch keeps the pieces that lie under the others', () => {
         testPiece(-0.3 + (index % 5) * 0.15, index < 5 ? -0.2 : 0.2),
     );
 
-    for (const { grow, keep } of Object.values(
-        selectReducedMulchPieces('MulchCoconut', [cushion, ...locks]),
-    )) {
-        // The cushion stays as it is, and the locks fill the rest of the
-        // two thirds of the 16 triangles each pick keeps.
+    const { bed, edge } = selectReducedMulchPieces('MulchCoconut', [
+        cushion,
+        ...locks,
+    ]);
+    // The cushion stays as it is, and the locks fill the rest of the share
+    // of the 16 triangles each pick keeps: 66% of them in the bed pick,
+    // room for four locks, and 73% in the edge pick, room for five.
+    for (const [{ grow, keep }, lockCount] of [
+        [bed, 4],
+        [edge, 5],
+    ] as const) {
         assert.equal(keep[0], 0);
         assert.equal(grow[0], undefined);
-        assert.equal(keep.length, 1 + 4);
+        assert.equal(keep.length, 1 + lockCount);
     }
 });

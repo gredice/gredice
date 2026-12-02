@@ -36,17 +36,21 @@ import { resolveRaisedBedMulchPieceOptions } from './raisedBedMulchRenderGroups'
  * count as cover.
  *
  * Wood keeps 14 of its 24 chips in a bed's middle and 16 elsewhere. With
- * 12, parts of a bed's middle keep only 71% of their cover. With 14
- * elsewhere, the edge pick cannot keep both the ragged edge and the seams
- * between the tiles at a bed's edge: one of them falls to about 75%.
- * Coconut's lock by a tile's rounded corner grows only an eighth, as it
- * must not reach past where medium and high draw it; with 65%, a ring of a
- * bed's middle keeps 79.8% of its cover.
+ * 12, parts of a bed's middle keep only about 68% of their cover. The edge
+ * pick must keep the ragged edge, the seams between the tiles at a bed's
+ * edge and the corners where four of them meet: with 67%, also 16 chips,
+ * the ring round an edge tile's middle and a side of a tile alone fall to
+ * about 67% and 68%. Coconut's edge pick keeps 73% for the same reason:
+ * with 72%, a side of a tile alone keeps 69%, and with 68%, the ragged
+ * edge and an edge tile's middle about 77%. Its bed pick keeps 66%: its
+ * lock by a tile's rounded corner grows only an eighth, as it must not
+ * reach past where medium and high draw it, and with 65%, a ring of a
+ * bed's middle keeps 79% of its cover.
  */
 export const reducedMulchPieceRules = {
     MulchCoconut: {
         scale: 1.25,
-        share: { bed: 0.66, edge: 0.68 },
+        share: { bed: 0.66, edge: 0.73 },
         underlayTop: 0.04,
     },
     MulchHey: {
@@ -56,7 +60,7 @@ export const reducedMulchPieceRules = {
     },
     MulchWood: {
         scale: 1.25,
-        share: { bed: 0.6, edge: 0.67 },
+        share: { bed: 0.6, edge: 0.7 },
         underlayTop: undefined,
     },
 } satisfies Record<
@@ -97,6 +101,13 @@ const edgeSeamRing = 3;
 
 /** How far from a tile's middle, along both x and z, its corners start. */
 const tileCornerReach = 0.3;
+
+/**
+ * How far from a corner where four tiles meet the band round it reaches,
+ * along x or z: from where the corner's own zone stops, at
+ * `tileCornerReach` from the tile's middle, out to here.
+ */
+const meetingBandReach = 0.35;
 
 /**
  * A tile's sides as its pieces lie, before its turns: n is toward +x, s
@@ -280,13 +291,14 @@ function getSamplePatches(blockName: MulchBlockName) {
 }
 
 /**
- * The part of a tile in a bed's middle a point lies in. Neighbouring tiles
- * turn their pieces, so what repeats on every tile of a bed is what the
- * layout shows in the same place under each of those turns: a ring around
- * the tile's middle, and in the outer rings, the parts toward the tile's
- * sides and toward its corners, where four tiles meet. Chips and coir turn
- * by quarter turns, so all four sides count as one part; straw turns by
- * half turns, so only opposite sides do.
+ * The part of a tile in a bed's middle a point lies in, away from its
+ * corners (`getCoverZoneName` measures those). Neighbouring tiles turn
+ * their pieces, so what repeats on every tile of a bed is what the layout
+ * shows in the same place under each of those turns: a ring around the
+ * tile's middle, and in the outer rings, the parts toward the tile's sides
+ * and toward its corners. Chips and coir turn by quarter turns, so all four
+ * sides count as one part; straw turns by half turns, so only opposite
+ * sides do.
  */
 function getBedCoverPart(x: number, z: number, quarterTurns: boolean) {
     const ring = getCoverRing(Math.max(Math.abs(x), Math.abs(z)));
@@ -305,24 +317,31 @@ function getBedCoverPart(x: number, z: number, quarterTurns: boolean) {
  * The zone of the sample garden a point of a patch counts in, at `x`, `z`
  * from the patch's middle, or none. Each zone holds what must not go bare
  * on its own, measured over every patch of its kind:
- * - in a bed's middle, the parts of a tile that repeat on every tile
+ * - in a bed's middle, each corner of the layout, where four tiles meet,
+ *   and the band round it out to `meetingBandReach`, each corner apart;
+ *   elsewhere, the parts of a tile that repeat on every tile
  *   (`getBedCoverPart`), out to where it meets its neighbours, whose
- *   pieces reach over;
+ *   pieces reach over. Of the four tiles round a corner, three show the
+ *   same corner of their layout there and the fourth the opposite one, so
+ *   one corner of the layout left bare leaves every corner of a bed on
+ *   that turn bare, in diagonal lanes; pooled with the other corners, it
+ *   would not show;
  * - on a raised bed, the strip along each side of its frame, and the rest;
  * - on a tile at a bed's edge, the ragged edge along each open side of the
- *   layout and the inner corners; rings from the middle out; and in the
- *   outer rings, each joined side and each corner of the layout on its
- *   own, by what lies across it (a tile drawing either pick) and how many
- *   sides beside it are open. Edge tiles side by side meet there, so a
- *   bare strip would frame each tile of a narrow bed or a bed's border;
+ *   layout and the inner corners; the band round each corner of the
+ *   layout where four tiles meet, as in a bed's middle; rings from the
+ *   middle out; and in the outer rings, each joined side and each corner
+ *   of the layout on its own. Corners and their bands count by how many
+ *   tiles across them draw the bed pick, and sides by what lies across
+ *   them (a tile drawing either pick) and how many sides beside them are
+ *   open. Edge tiles side by side meet there, so a bare strip would frame
+ *   each tile of a narrow bed or a bed's border, and a bare corner would
+ *   leave a bare spot in the middle of a bed of two by two;
  * - on a tile alone, its middle and each side of the layout.
  */
 function getCoverZoneName(patch: SamplePatch, x: number, z: number) {
     if (patch.kind === 'bed') {
         return undefined;
-    }
-    if (patch.kind === 'bed middle') {
-        return `bed middle: ${getBedCoverPart(x, z, patch.quarterTurns)}`;
     }
     if (patch.kind.startsWith('raised bed')) {
         const sides = [
@@ -344,6 +363,20 @@ function getCoverZoneName(patch: SamplePatch, x: number, z: number) {
     let layoutZ = z;
     for (let turn = 0; turn < patch.turns; turn += 1) {
         [layoutX, layoutZ] = [-layoutZ, layoutX];
+    }
+    // The corner of the layout nearest the point, and how far the point
+    // lies from it along x or z, whichever is further.
+    const sideX: 'n' | 's' = layoutX > 0 ? 'n' : 's';
+    const sideZ: 'e' | 'w' = layoutZ > 0 ? 'w' : 'e';
+    const corner = `${sideX}${sideZ}` as const;
+    const fromCorner = 0.5 - Math.min(Math.abs(layoutX), Math.abs(layoutZ));
+    const roundCorner =
+        fromCorner >= 0.5 - tileCornerReach && fromCorner < meetingBandReach;
+    if (patch.kind === 'bed middle') {
+        if (fromCorner < meetingBandReach) {
+            return `bed middle: ${roundCorner ? 'round corner' : 'corner'} ${corner}`;
+        }
+        return `bed middle: ${getBedCoverPart(x, z, patch.quarterTurns)}`;
     }
     const fromMiddle = Math.max(Math.abs(layoutX), Math.abs(layoutZ));
     const sides = [
@@ -389,17 +422,23 @@ function getCoverZoneName(patch: SamplePatch, x: number, z: number) {
         return 'edge: inner corner';
     }
 
+    const bedAcross = [sideX, sideZ].filter((other) =>
+        patch.besideBed.includes(other),
+    ).length;
+    if (
+        roundCorner &&
+        patch.connections[sideX] &&
+        patch.connections[sideZ] &&
+        patch.connections[corner]
+    ) {
+        return `edge: round corner ${corner}, ${bedAcross} bed across`;
+    }
     const ring = getCoverRing(fromMiddle);
     if (ring < edgeSeamRing) {
         return `edge: ring ${ring}`;
     }
-    const sideX: LayoutSide = layoutX > 0 ? 'n' : 's';
-    const sideZ: LayoutSide = layoutZ > 0 ? 'w' : 'e';
     if (Math.min(Math.abs(layoutX), Math.abs(layoutZ)) >= tileCornerReach) {
-        const bedAcross = [sideX, sideZ].filter((other) =>
-            patch.besideBed.includes(other),
-        ).length;
-        return `edge: corner ${sideX}${sideZ}, ${bedAcross} bed across`;
+        return `edge: corner ${corner}, ${bedAcross} bed across`;
     }
     if (ring < bedCoverRings.length) {
         return `edge: ring ${ring} toward ${Math.abs(layoutX) > Math.abs(layoutZ) ? sideX : sideZ}`;

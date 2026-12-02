@@ -274,16 +274,16 @@ const recordedMulchTriangles = {
         },
         reduced: {
             ground: {
-                alone: [217, 217],
-                oneSide: [203, 215],
-                twoSidesInLine: [201, 201],
-                twoSidesAtCorner: [204, 225],
-                twoSidesAtInnerCorner: [219, 240],
-                threeSides: [217, 226],
-                allSides: [233, 233],
+                alone: [238, 238],
+                oneSide: [224, 233],
+                twoSidesInLine: [210, 219],
+                twoSidesAtCorner: [225, 234],
+                twoSidesAtInnerCorner: [240, 249],
+                threeSides: [235, 244],
+                allSides: [230, 230],
             },
-            mostOnATile: 302,
-            raisedBed: { wholeBed: 464, fieldAlone: 94, fieldAmongMulch: 92 },
+            mostOnATile: 320,
+            raisedBed: { wholeBed: 458, fieldAlone: 94, fieldAmongMulch: 92 },
         },
     },
     MulchHey: {
@@ -303,14 +303,14 @@ const recordedMulchTriangles = {
         reduced: {
             ground: {
                 alone: [166, 166],
-                oneSide: [150, 166],
-                twoSidesInLine: [140, 156],
-                twoSidesAtCorner: [159, 177],
-                twoSidesAtInnerCorner: [170, 192],
-                threeSides: [164, 180],
+                oneSide: [152, 164],
+                twoSidesInLine: [138, 152],
+                twoSidesAtCorner: [157, 171],
+                twoSidesAtInnerCorner: [166, 186],
+                threeSides: [164, 176],
                 allSides: [198, 198],
             },
-            mostOnATile: 252,
+            mostOnATile: 248,
             raisedBed: { wholeBed: 394, fieldAlone: 86, fieldAmongMulch: 78 },
         },
     },
@@ -332,10 +332,10 @@ const recordedMulchTriangles = {
             ground: {
                 alone: [182, 182],
                 oneSide: [182, 198],
-                twoSidesInLine: [182, 198],
+                twoSidesInLine: [198, 198],
                 twoSidesAtCorner: [197, 213],
                 twoSidesAtInnerCorner: [212, 228],
-                threeSides: [212, 228],
+                threeSides: [228, 228],
                 allSides: [226, 226],
             },
             mostOnATile: 318,
@@ -1228,6 +1228,84 @@ describe('mulch assets', () => {
                 // Each band from a tile's middle out to the seams, the
                 // seams each way and the corners where tiles meet keep at
                 // least 80% of their cover, as a bed's middle does.
+                for (const { kept, zone } of shares) {
+                    assert.ok(
+                        kept >= 0.8,
+                        `${name}, ${shape}, ${zone}: the low tier keeps ${kept.toFixed(3)} of the cover`,
+                    );
+                }
+            }
+        }
+    });
+
+    it('keep the cover round each corner where four tiles meet on the low tier', async () => {
+        const size = coverCellsPerTile;
+        // Neighbouring tiles turn their pieces, so three of the four tiles
+        // round such a corner show one corner of their layout there, and the
+        // fourth the opposite one. A corner of the layout that one pick
+        // leaves bare leaves a bare spot round every corner of that turn: in
+        // the middle of a bed of two by two, at every other joint along a
+        // strip, and in diagonal lanes across a large bed. The seam and bed
+        // tests above count each corner within the bands round a tile's
+        // middle, where the rest of the tile hides it.
+        const shapes = {
+            'bed of 2 by 2': [2, 2],
+            'bed of 3 by 3': [3, 3],
+            'bed of 5 by 5': [5, 5],
+            'bed of 8 by 8': [8, 8],
+            'strip along x': [6, 2],
+            'strip along z': [2, 6],
+        } satisfies Record<string, [number, number]>;
+        for (const name of mulchBlockNames) {
+            const model = await loadModelGeometry(name);
+            for (const [shape, [width, depth]] of Object.entries(shapes)) {
+                // Laid four times, each starting on a different turn.
+                const stride = 4 * Math.ceil((width + 2) / 4) + 1;
+                const tiles = [0, 1, 2, 3].flatMap((copy) =>
+                    Array.from(
+                        { length: width * depth },
+                        (_, index) =>
+                            [
+                                1 + copy * stride + (index % width),
+                                1 + Math.floor(index / width),
+                            ] as const,
+                    ),
+                );
+                const inShape = new Set(tiles.map((tile) => tile.join()));
+                const columns = (4 * stride + 2) * size;
+                const rows = (depth + 2) * size;
+                const shares = keptCoverShares((detail) =>
+                    measureZoneCover(
+                        measureVisibleCover(
+                            layGroundTiles(name, model, detail, tiles),
+                            columns,
+                            rows,
+                        ),
+                        columns,
+                        (x, z) => {
+                            // The corner of the tiles nearest the point.
+                            const cornerX = Math.floor(x) + 0.5;
+                            const cornerZ = Math.floor(z) + 0.5;
+                            const fourTiles = [-0.5, 0.5].every((stepX) =>
+                                [-0.5, 0.5].every((stepZ) =>
+                                    inShape.has(
+                                        `${cornerX + stepX},${cornerZ + stepZ}`,
+                                    ),
+                                ),
+                            );
+                            const fromCorner = Math.max(
+                                Math.abs(x - cornerX),
+                                Math.abs(z - cornerZ),
+                            );
+                            if (!fourTiles || fromCorner >= 0.35) {
+                                return undefined;
+                            }
+                            return `corner at ${cornerX}, ${cornerZ}, ${fromCorner < 0.2 ? 'where the tiles meet' : 'round it'}`;
+                        },
+                    ),
+                );
+                // Round every such corner, the low tier keeps at least 80%
+                // of the cover, as the rest of a bed does.
                 for (const { kept, zone } of shares) {
                     assert.ok(
                         kept >= 0.8,
