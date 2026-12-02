@@ -339,7 +339,12 @@ export function EntityInstances({
 
     const commonSnowProps = {
         renderSnow: snowOverlaysVisible,
-        snowOverlayMinCoverage: qualityProfile.snowOverlayMinCoverage,
+        // Local cover keeps the snow surfaces mounted below the tier's
+        // threshold. No weather snow shows there, as without local cover,
+        // whatever a surface's own coverage multiplier.
+        snowOverlayMinCoverage: weatherSnowOverlaysVisible
+            ? qualityProfile.snowOverlayMinCoverage
+            : Number.POSITIVE_INFINITY,
     };
     const mergedTerrainChunkProps = {
         renderStableChunksAsMergedGeometry: true,

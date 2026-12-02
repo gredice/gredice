@@ -98,10 +98,11 @@ test('light weather snow stays off the ground of a magic garden below the low ti
         .poll(async () => (await cover()).beyond, { timeout: 90_000 })
         .toBeGreaterThan(0.6);
 
-    // 6 cm of lying snow is under what the low tier draws on grass: the
+    // 9 cm of lying snow is under what the low tier draws (10.5 cm), also
+    // on grass, whose cover counts one and a half times: the
     // far ground is bare again, as in a garden without the block, while
     // the patch keeps its own cover.
-    await fixture.update(<MagicSnowCoverFixture tier="low" snow={0.2} />);
+    await fixture.update(<MagicSnowCoverFixture tier="low" snow={0.3} />);
     await expect
         .poll(async () => (await cover()).beyond, { timeout: 90_000 })
         .toBeLessThan(0.15);
