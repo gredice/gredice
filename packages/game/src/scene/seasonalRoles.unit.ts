@@ -103,6 +103,8 @@ const neutralRoles = new Set([
     'iron',
     'ghostLilac',
     'snow',
+    'rime',
+    'rimeLight',
     'blossomWhite',
 ]);
 // Small facial features may sit at the rich-soil value floor of about 0.55.

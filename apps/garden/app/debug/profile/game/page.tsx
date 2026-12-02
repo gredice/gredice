@@ -60,7 +60,9 @@ type GameProfileMode =
     | 'storm'
     | 'autumn'
     | 'windy'
-    | 'mist';
+    | 'mist'
+    | 'frost'
+    | 'frost-night';
 
 type GameProfileMockGardenProfile = NonNullable<
     GameSceneProps['mockGardenProfile']
@@ -112,7 +114,9 @@ function resolveMode(value: string | undefined): GameProfileMode {
         value === 'storm' ||
         value === 'autumn' ||
         value === 'windy' ||
-        value === 'mist'
+        value === 'mist' ||
+        value === 'frost' ||
+        value === 'frost-night'
     ) {
         return value;
     }
@@ -154,7 +158,13 @@ function resolveMockGardenProfile(
 
 function resolveWeather(
     mode: GameProfileMode,
+    temperature: number,
 ): NonNullable<GameSceneProps['weather']> {
+    if (mode === 'frost' || mode === 'frost-night') {
+        // Cold effects read the air temperature (coldWeather.ts).
+        return { ...gameProfileClearWeather, cloudy: 0.1, temperature };
+    }
+
     if (mode === 'mist') {
         return {
             ...gameProfileClearWeather,
@@ -260,9 +270,14 @@ function resolveWeather(
 
 function resolveFreezeTime(mode: GameProfileMode) {
     const dates = getSeasonDebugDates();
-    const date = mode === 'autumn' ? dates.earlyAutumn : dates.summer;
+    const date =
+        mode === 'autumn'
+            ? dates.earlyAutumn
+            : mode === 'frost' || mode === 'frost-night'
+              ? dates.winter
+              : dates.summer;
     if (mode === 'mist') date.setHours(8, 0);
-    if (mode === 'night') date.setHours(22, 30);
+    if (mode === 'night' || mode === 'frost-night') date.setHours(22, 30);
     if (mode === 'storm') date.setHours(18, 30);
     if (mode === 'autumn') date.setHours(16, 30);
     return date;
@@ -385,7 +400,14 @@ export default async function GameProfilePage({
     const isOperationRewardDebug =
         isOperationVisualRewardDebugProfile(mockGardenProfile);
     const quality = resolveQuality(firstValue(params.quality));
-    const weather = resolveWeather(mode);
+    // `temperature=` sets the air temperature of the frost modes (°C); blank
+    // keeps the -5 °C default and an explicit 0 stays 0.
+    const temperatureParam = firstValue(params.temperature)?.trim();
+    const frostTemperature = temperatureParam ? Number(temperatureParam) : -5;
+    const weather = resolveWeather(
+        mode,
+        Number.isFinite(frostTemperature) ? frostTemperature : -5,
+    );
     const freezeTime = resolveGameProfileDate(
         firstValue(params.date),
         resolveFreezeTime(mode),

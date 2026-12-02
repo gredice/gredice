@@ -1,4 +1,5 @@
 import { type IUniform, MathUtils } from 'three';
+import { createFrostSurfaceUniforms } from './cold/frostSurfaceShader';
 
 export type SnowSurfaceUniformOptions = {
     coverageMultiplier: number;
@@ -177,7 +178,9 @@ export class WeatherSurfaceUniformRegistry {
         SnowIntegrationTracker
     >();
     private readonly snowEntries = new Map<string, SnowSurfaceUniformEntry>();
-    readonly frostIntensityUniform = { value: 0 };
+    /** Shared by every frosted material (`cold/frostSurfaceShader.ts`). */
+    readonly frostUniforms = createFrostSurfaceUniforms();
+    readonly frostIntensityUniform = this.frostUniforms.intensity;
     private snowCoverage = 0;
     private snowIntegrationTransitionCount = 0;
 

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { MeshStandardMaterial, Scene, Texture } from 'three';
 import { applyGroundPatchMaterial } from '../entities/helpers/groundPatchMaterial';
+import { createFrostSurfaceUniforms } from './cold/frostSurfaceShader';
 import { readSharedGardenMaterialMetrics } from './gardenMaterials';
 import {
     acquireGardenPacketMaterialRoot,
@@ -186,7 +187,10 @@ describe('bounded resident stock material lifetime', () => {
         assert.equal(acquireGardenPacketMaterial(transparent, root), undefined);
         const wetness = { value: 0.8 };
         const weather = createIntegratedWeatherSurfaceMaterial(source, {
-            frostIntensityUniform: { value: 0.4 },
+            frost: {
+                ...createFrostSurfaceUniforms(),
+                intensity: { value: 0.4 },
+            },
             rain: {
                 enabled: true,
                 bounds: { min: [-1, -1, -1], max: [1, 1, 1] },
