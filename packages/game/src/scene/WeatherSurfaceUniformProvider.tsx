@@ -13,6 +13,7 @@ import {
 } from 'react';
 import type { IUniform } from 'three';
 import { useOptionalGameState } from '../useGameState';
+import type { FrostSurfaceUniforms } from './cold/frostSurfaceShader';
 import { updateGameProfileMetadata } from './gameProfileMetadata';
 import { useSceneRenderRequest, useSceneTimeInvalidation } from './SceneTime';
 import {
@@ -285,4 +286,9 @@ export function useWeatherSurfaceUniformActivitySnapshot(): WeatherSurfaceUnifor
 
 export function useFrostIntensityUniform(): IUniform<number> {
     return useWeatherSurfaceUniformRegistry().frostIntensityUniform;
+}
+
+/** Frost intensity and the sparkle clock, shared by every frosted material. */
+export function useFrostSurfaceUniforms(): FrostSurfaceUniforms {
+    return useWeatherSurfaceUniformRegistry().frostUniforms;
 }

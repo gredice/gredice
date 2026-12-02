@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { Matrix4 } from 'three';
+import { createFrostSurfaceUniforms } from '../src/scene/cold/frostSurfaceShader';
 import {
     compileMeshBuffers,
     packMeshGeometry,
@@ -40,7 +41,10 @@ export function GardenPaletteFixtureMesh({
         const bounds = source.geometry.boundingBox;
         if (!bounds) throw new Error('Palette fixture geometry has no bounds.');
         return createIntegratedWeatherSurfaceMaterial(source.material, {
-            frostIntensityUniform: { value: weather === 'rain' ? 0.2 : 0 },
+            frost: {
+                ...createFrostSurfaceUniforms(),
+                intensity: { value: weather === 'rain' ? 0.2 : 0 },
+            },
             rain: {
                 bounds: {
                     min: [bounds.min.x, bounds.min.y, bounds.min.z],

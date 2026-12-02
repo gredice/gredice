@@ -687,16 +687,22 @@ overrides must explicitly supply `temperature`; cached live temperatures never
 fill that field. A frozen autumn date alone cannot activate cold effects. These
 are presentation thresholds, independent of plant health, growth or storage.
 
-Frost grows from zero at 0°C to full strength at -4°C. It reuses the integrated
-base-ground weather material as a static, upward-facing crystal tint, limited
-to 32% blend, without displacement, overlays, extra geometry or raycast targets.
-Rain fades it out by strength 0.2; snowfall or 3 cm accumulation removes it.
-Rendered wetness additionally masks residual frost, and snow-covered fragments
-retain their existing snow rendering. Existing leaves remain above the ground.
-The legacy weather-surface feature-flag fallback omits frost. Active frost moves
-the integrated base-ground layer of the static opaque scene cache to live
-rendering, while other cached layers stay cached (see
-[game-layered-static-cache.md](./game-layered-static-cache.md)).
+Frost grows from zero at 0°C to full strength at -4°C. Its look is in
+"Weather > Frost" in [GAME_ART.md](../GAME_ART.md): see-through ice-blue rime
+patches over a light veil, with twinkling four-ray sparkles on the patches. It
+lives in the integrated base-ground weather material and in the raised-bed soil
+material (`groundPatchMaterial.ts`, `frost` option), both from
+`scene/cold/frostSurfaceShader.ts`, without displacement, overlays, extra
+geometry or raycast targets. Rain fades it out by strength 0.2; snowfall or 3 cm
+accumulation removes it. Rendered wetness additionally masks residual frost, and
+snow-covered fragments retain their existing snow rendering. Existing leaves
+remain above the ground. The legacy weather-surface feature-flag fallback omits
+frost on the ground. Active frost moves the integrated base-ground layer of the
+static opaque scene cache to live rendering, while other cached layers stay
+cached (see [game-layered-static-cache.md](./game-layered-static-cache.md)).
+The raised-bed soil already renders live. The sparkle clock
+(`FrostSparkleClock.tsx`, mounted with the weather layers) holds no render
+lease, like the snow sparkles.
 
 Visible breath begins below 5°C and reaches full strength at -2°C. Supported
 actors are the live cloned goat and sheep rigs; source IDs determine a repeatable
@@ -704,14 +710,15 @@ actors are the live cloned goat and sheep rigs; source IDs determine a repeatabl
 the entire scene at 4/8/6 billboard quads in one batch (at most 16 triangles).
 Source selection is stable and frame work is bounded by that cap. Hidden actors
 are skipped. Breath writes no depth or shadows, accepts no pointer events and
-adds no audio. Reduced motion suppresses breath while retaining static frost.
+adds no audio. Reduced motion suppresses breath and the frost sparkles while
+retaining the frost patches.
 Hidden/offscreen scenes release the animation lease, frozen fixtures use the
 shared fixed clock without a breath lease, and unmount disposes batch resources,
 releases source registrations and clears frost/profile state.
 
 Validation:
 
-- `pnpm --filter @gredice/game exec tsx --import ./scripts/register-test-assets.mjs --test src/scene/cold/coldWeather.unit.ts`
+- `pnpm --filter @gredice/game exec tsx --import ./scripts/register-test-assets.mjs --test src/scene/cold/coldWeather.unit.ts src/scene/cold/frostSurfaceShader.unit.ts src/entities/helpers/groundPatchMaterial.unit.ts`
 - `pnpm --filter garden exec playwright test --config playwright.season.config.ts tests/cold-weather.spec.tsx --workers=1`
 
 The WebGL fixture combines 99 ground tiles, ten actors, a tree, autumn leaves,

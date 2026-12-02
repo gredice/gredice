@@ -49,7 +49,7 @@ import {
     type StaticOpaqueSceneCacheGroup,
 } from '../scene/StaticOpaqueSceneCache';
 import {
-    useFrostIntensityUniform,
+    useFrostSurfaceUniforms,
     useRainSurfacePuddleStrengthUniform,
     useRainSurfaceWetnessUniform,
     useSnowSurfaceIntegrationState,
@@ -587,7 +587,7 @@ function IntegratedWeatherEntityInstancesGeometry({
         intensityMultiplier: 1,
         wetSpeed: 5,
     });
-    const frostIntensityUniform = useFrostIntensityUniform();
+    const frostUniforms = useFrostSurfaceUniforms();
     const frostActive = useGameState((state) => state.frostIntensity > 0);
     const puddleStrengthUniform = useRainSurfacePuddleStrengthUniform();
     const rainWetVisible = useRainWetOverlayVisible();
@@ -643,7 +643,7 @@ function IntegratedWeatherEntityInstancesGeometry({
             return undefined;
         }
         return createIntegratedWeatherSurfaceMaterial(sourceMaterial, {
-            frostIntensityUniform,
+            frost: frostUniforms,
             rain: {
                 bounds: rainBounds,
                 darkness: 1,
@@ -668,7 +668,7 @@ function IntegratedWeatherEntityInstancesGeometry({
             },
         });
     }, [
-        frostIntensityUniform,
+        frostUniforms,
         hasIntegratedWeather,
         puddleStrengthUniform,
         rainBounds,

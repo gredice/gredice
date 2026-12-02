@@ -19,6 +19,7 @@ import {
     releaseCloudShadowAttenuationMaterials,
     syncCloudShadowAttenuationMaterials,
 } from './cloudShadowAttenuation';
+import { createFrostSurfaceUniforms } from './cold/frostSurfaceShader';
 import {
     compileMeshBufferSources,
     packMeshGeometry,
@@ -250,7 +251,10 @@ describe('stock uniform garden packets', () => {
         const source = createIntegratedWeatherSurfaceMaterial(
             applyGroundPatchMaterial(new MeshStandardMaterial(), 'dirt', {}),
             {
-                frostIntensityUniform: { value: 0.4 },
+                frost: {
+                    ...createFrostSurfaceUniforms(),
+                    intensity: { value: 0.4 },
+                },
                 rain: {
                     enabled: true,
                     bounds: { min: [-1, -1, -1], max: [1, 1, 1] },

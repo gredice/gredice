@@ -1,11 +1,20 @@
 import { useMemo } from 'react';
 import { Color, type Material, MeshStandardMaterial, Vector2 } from 'three';
 import {
+    bindFrostSurfaceUniforms,
+    type FrostSurfaceUniforms,
+    frostSurfaceFragment,
+    frostSurfaceFragmentPars,
+    frostSurfaceRoughnessFragment,
+    frostSurfaceSparkleFragment,
+} from '../../scene/cold/frostSurfaceShader';
+import {
     getGardenMaterialInstalledShaderHookSignature,
     registerGardenMaterialShaderHooks,
 } from '../../scene/gardenMaterials';
 import { inheritGardenMaterialOrigin } from '../../scene/resources/gardenMaterialOrigins';
 import { seasonalRoles } from '../../scene/seasonalRoles';
+import { weatherUniformKey } from '../../scene/weatherSurfaceMaterial';
 import {
     dryGroundBaseColor,
     dryGroundDarkColor,
@@ -28,6 +37,11 @@ export type GroundPatchWetPatch = {
 };
 
 export type GroundPatchOptions = {
+    /**
+     * Cold-condition frost for ground that is not on the integrated weather
+     * material (the raised-bed soil). The integrated ground brings its own.
+     */
+    frost?: FrostSurfaceUniforms;
     wetColor?: string;
     wetPatches?: readonly GroundPatchWetPatch[];
     wetStrength?: number;
@@ -361,6 +375,27 @@ const groundPatchColorFragment = `
 diffuseColor.rgb = applyGroundPatches(diffuseColor.rgb, vGroundPatchWorldPosition);
 `;
 
+// The world up component of the view-space normal, for frost on tops.
+const groundPatchFrostFragment = `
+#ifdef FLAT_SHADED
+    vec3 groundPatchFrostNormal = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
+#else
+    vec3 groundPatchFrostNormal = normalize(vNormal);
+#endif
+${frostSurfaceFragment({
+    normalY: 'dot(groundPatchFrostNormal, viewMatrix[1].xyz)',
+    wetness: '0.0',
+    worldPosition: 'vGroundPatchWorldPosition',
+})}`;
+
+function frostKey(frost: FrostSurfaceUniforms | undefined) {
+    return frost
+        ? [frost.intensity, frost.sparkleTime, frost.sparkleAmount]
+              .map(weatherUniformKey)
+              .join(',')
+        : '';
+}
+
 function wetPatchKey(wetPatches: readonly GroundPatchWetPatch[]) {
     return wetPatches
         .slice(0, maxWetPatchCount)
@@ -449,10 +484,17 @@ export function applyGroundPatchMaterial(
                   '',
               )
             : resolvedFragmentParameters;
-        const colorFragment = groundPatchColorFragment.replaceAll(
-            'vGroundPatchWorldPosition',
-            worldPositionVarying,
-        );
+        // Frost only where the shader has none of its own yet.
+        const frost =
+            options.frost &&
+            !shader.fragmentShader.includes(
+                'uniform float uGrediceFrostIntensity;',
+            )
+                ? options.frost
+                : undefined;
+        const colorFragment = `${groundPatchColorFragment}${
+            frost ? groundPatchFrostFragment : ''
+        }`.replaceAll('vGroundPatchWorldPosition', worldPositionVarying);
 
         shader.uniforms.uGroundPatchMode = { value: preset.mode };
         shader.uniforms.uGroundPatchLightColor = {
@@ -471,6 +513,9 @@ export function applyGroundPatchMaterial(
             shader.uniforms,
             createWetPatchUniforms(wetPatches, options),
         );
+        if (frost) {
+            bindFrostSurfaceUniforms(shader.uniforms, frost);
+        }
         if (!weatherWorldPositionAvailable) {
             shader.vertexShader = shader.vertexShader
                 .replace(
@@ -482,23 +527,39 @@ export function applyGroundPatchMaterial(
                     `#include <worldpos_vertex>\n${groundPatchWorldPosition}`,
                 );
         }
+        const allFragmentParameters = frost
+            ? `${fragmentParameters}${frostSurfaceFragmentPars}`
+            : fragmentParameters;
         shader.fragmentShader = (
             weatherWorldPositionAvailable
                 ? shader.fragmentShader.replace(
                       'void main() {',
-                      `${fragmentParameters}\nvoid main() {`,
+                      `${allFragmentParameters}\nvoid main() {`,
                   )
                 : shader.fragmentShader.replace(
                       '#include <common>',
-                      `#include <common>\n${fragmentParameters}`,
+                      `#include <common>\n${allFragmentParameters}`,
                   )
         ).replace(
             '#include <color_fragment>',
             `#include <color_fragment>\n${colorFragment}`,
         );
+        if (frost) {
+            shader.fragmentShader = shader.fragmentShader
+                .replace(
+                    '#include <roughnessmap_fragment>',
+                    `#include <roughnessmap_fragment>\n${frostSurfaceRoughnessFragment}`,
+                )
+                .replace(
+                    '#include <opaque_fragment>',
+                    `${frostSurfaceSparkleFragment}#include <opaque_fragment>`,
+                );
+        }
     };
     const customProgramCacheKey: Material['customProgramCacheKey'] = () =>
-        `${originalCustomProgramCacheKey()}:ground-patch:${surface}`;
+        `${originalCustomProgramCacheKey()}:ground-patch:${surface}${
+            options.frost ? ':frost' : ''
+        }`;
     material.onBeforeCompile = onBeforeCompile;
     material.customProgramCacheKey = customProgramCacheKey;
     staticGroundPatchShaderHookPairs.set(
@@ -510,7 +571,7 @@ export function applyGroundPatchMaterial(
         // materials can share one instance and one static render packet.
         registerGardenMaterialShaderHooks(
             { customProgramCacheKey, onBeforeCompile },
-            `${baseHookSignature}>ground-patch:${surface}:${wetPatchKey(wetPatches)}:${options.wetColor ?? ''}:${options.wetStrength ?? ''}`,
+            `${baseHookSignature}>ground-patch:${surface}:${wetPatchKey(wetPatches)}:${options.wetColor ?? ''}:${options.wetStrength ?? ''}:${frostKey(options.frost)}`,
         );
     }
     material.needsUpdate = true;
@@ -578,7 +639,14 @@ export function useGroundPatchMaterial(
         }
 
         return createGroundPatchMaterial(material, surface, options);
-    }, [key, material, options.wetColor, options.wetStrength, surface]);
+    }, [
+        key,
+        material,
+        options.frost,
+        options.wetColor,
+        options.wetStrength,
+        surface,
+    ]);
 }
 
 export function useGroundPatchStandardMaterial({
