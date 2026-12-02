@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "76f86f642054c6866da1fc47511f58f98f46314be14df797899267c12f446e3d"
+      "sha256": "dfc6e71a78a10d611596a1d333db5807a5bff8274edace2b221d04d4721db43b"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -242,19 +242,19 @@
     },
     {
       "path": "assets/game-assets.json",
-      "sha256": "d93176fc35e6a823f0049f51aba1f94e03431f4e42b2b890a043e0f80734547e"
+      "sha256": "d4a267d473a8f20d8e310a393df112cc81295ee1f4fa961826664ef7c5c50a59"
     },
     {
       "path": "docs/autumn-arrangements-2026/evening-seat.json",
-      "sha256": "6b638d6d67b05d2bee18071d47880d08bf5bca43568534c084b0e3c6599a653b"
+      "sha256": "7bb1e8b992be0f3fc272ac12418eab42e7a279f80288fa662ef3f292696e46a1"
     },
     {
       "path": "docs/autumn-arrangements-2026/harvest-corner.json",
-      "sha256": "50daa7e460da55820f76113e23388ca87ea61ec8f3e67f552c3ad52bbb863f04"
+      "sha256": "8423c557c440af2052baec9502219edd460bbd728e3ff6eb449c05b4284a7224"
     },
     {
       "path": "docs/autumn-arrangements-2026/woodland-path.json",
-      "sha256": "d405d667641fa710aa420e1bf89d8eef59617a6fc65d1b7e631d0e81b9a279a6"
+      "sha256": "4e28d9cdce9adbdda857b11bd3f08c4f9233db6980b7bc52e00876f9cf056290"
     },
     {
       "path": "docs/autumn-aster-pots-2026/release-manifest.json",
@@ -310,7 +310,7 @@
     },
     {
       "path": "packages/game/src/data/gameAssetModels.generated.ts",
-      "sha256": "1d21f608fd4b52b850e51fac1cf0726ae83806d922adbcea9c0bc646903dbdc0"
+      "sha256": "9e0d943149cb5f6a4eabb1dc5701f14ad3417eba89d4a093c5af3e01839885a8"
     },
     {
       "path": "packages/game/src/entities/AutumnAsterPot.tsx",
