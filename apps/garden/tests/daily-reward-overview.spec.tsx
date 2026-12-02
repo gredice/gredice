@@ -152,6 +152,7 @@ test('the claim button claims the reward and waits on one line', async ({
         releaseClaim = resolve;
     });
     let claims = 0;
+    let rewardReads = 0;
     await page.route(
         /\/api\/gredice\/api\/accounts\/current(?:\/sunflowers(?:\/daily)?)?(?:\?|$)/,
         async (route) => {
@@ -160,7 +161,8 @@ test('the claim button claims the reward and waits on one line', async ({
                 if (route.request().method() === 'POST') {
                     claims += 1;
                     await claimHeld;
-                    return route.fulfill({ json: {} });
+                } else {
+                    rewardReads += 1;
                 }
                 return route.fulfill({
                     json: {
@@ -212,4 +214,5 @@ test('the claim button claims the reward and waits on one line', async ({
         section.locator('[data-daily-reward-day="3"]'),
     ).toHaveAttribute('data-tone', 'sunflower');
     expect(claims).toBe(1);
+    expect(rewardReads).toBe(0);
 });
