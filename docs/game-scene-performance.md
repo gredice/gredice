@@ -335,6 +335,84 @@ winter round tree is bare.
   worktree's dev server makes unsafe. The `game-rain-mobile` and
   `game-snow-mobile` smoke budgets are therefore not re-measured.
 
+### Terrain edges (#5925, 2026-12-02)
+
+The party style (#5874) added grass verges where lawn meets a path and a
+rounded lip on every exposed terrain side. They used the lawn's procedural
+ground shader per pixel, and their thin triangles leave most 2 × 2 pixel
+quads partly covered, so an edge pixel cost about four lawn pixels. The rim
+lips and verges now work the ground pattern out per vertex
+(`entities/terrainRim/terrainEdgeMaterial.ts`, `pattern: 'vertex'` in
+`entities/helpers/groundPatchMaterial.ts`); geometry, draws and triangles
+are unchanged.
+
+Method: production builds (`next build` and `next start`) of the
+pre-party-style commit `32f6305e9`, `main` at `13866196e` and the branch,
+served side by side and measured in alternation, round after round, in
+headless Chromium 151 on ANGLE Metal (Apple M4 Pro). The page is
+`/debug/profile/game?profile=high-target&legend=0&quality=low&staticSceneCache=legacy`
+(the terrain drawn live, as during camera moves and cache captures). Each
+run waits for the fixture's plants, then times 150 frames of the scene's own
+react-three-fiber loop back to back after 20 warm-up frames, each ended by
+a 1 × 1 `readPixels` (the method of the fenced frame set above). The figure
+of a run is the median of its 10-frame batch means; the table gives the
+median of the runs with their range. "2x" is the low tier's settings with a
+DPR 2 backing store (a custom quality profile, 2560 × 1440), since the low
+tier caps DPR at 1. The phone is emulated, not measured: low tier, 390 × 844,
+DPR 1, mobile and touch, CPU throttled 4× through CDP
+`Emulation.setCPUThrottlingRate` while timing, on the same Mac GPU. No real
+phone or other low-end device was measured.
+
+Other agents ran Blender and browser tests on the same Mac throughout (GPU
+utilisation about 70% before any run started), so absolute times are
+inflated and noisy: the same build moved by up to 40% between rounds. Only
+the interleaved comparison is meaningful, and it should be repeated on a
+quiet machine.
+
+| Low tier, high-target garden | Pre-party `32f6305e9` | `main` | Branch | Branch vs `main` |
+| --- | ---: | ---: | ---: | ---: |
+| 1280 × 720, 4 rounds | 9.25 ms (8.37–10.58) | 13.47 ms (12.80–15.67) | 9.62 ms (8.97–9.96) | −29% |
+| 2560 × 1440 (2x), 4 rounds | 15.16 ms (15.16–16.17) | 17.20 ms (17.02–17.69) | 15.40 ms (13.47–16.66) | −10% |
+| Draws / triangles per frame, 1x | 326 / 34,603 | 376 / 58,452 | 365 / 57,672 | unchanged |
+
+A second, two-way run (5 rounds, the same method) gave `main` 13.51 ms
+(12.68–15.46) against 10.33 ms (9.21–15.35) at 1x, 17.35 ms (17.13–19.31)
+against 14.81 ms (13.85–17.63) at 2x, and 20.32 ms (19.71–23.38) against
+18.30 ms (17.51–19.05) on the emulated phone (282 to 287 draws and about
+46,000 triangles on both). Draw and triangle counts move by a few percent
+between runs with the animals.
+
+What the edges cost, from an earlier run of the same page with the
+experiment switched in one build (3 rounds, low tier 1x, medians): drawing
+the terrain without verges and lips took 7.16 ms against 10.61 ms with
+them; edges drawn with a flat material took 7.16 ms and with the pattern
+per vertex 7.09 ms, so the per-vertex pattern costs about what no pattern
+does. Fewer rows on the lip's rounds (3 and 2 instead of 6 and 6) alone
+took 12.16 ms, no better than as is, and was not kept.
+
+The profiler catches the same difference. `profile-game-scene.mjs
+--scenario game-high-target-low-fenced-desktop`, run twice on each build in
+turn (main, branch, main, branch; 3 runs each time), gave fenced frame
+medians of 11.6 to 14.8 ms on `main` (median 12.5) and 9.2 to 9.9 ms on the
+branch (median 9.75). In the same runs the sample window did not separate
+the builds: rendered FPS sat at the 30 FPS target and the frame intervals
+were 11.1 to 14.5 ms at p50 and 21.8 to 27.0 ms at p95 on both. The GPU
+timer's p95 did (17.9 to 19.4 ms on `main`, 11.4 to 12.9 ms on the
+branch), but its total over the window did not (1,632 to 1,799 ms on
+`main`, 1,600 to 1,833 ms on the branch, about 150 samples each). The edge
+probe finds no edge meshes on `main` (no material carries the tag there);
+on the branch it puts the 95 edge meshes (62 draws, 25,486 triangles at
+1x) at 0.2 to 0.7 ms over an empty frame in the `fenced-frames` set's
+three low-tier runs, 0.3 to 0.6 ms at the high tier's 2560 × 1440 and 1.4
+to 1.6 ms on the emulated phone, where the throttled CPU dominates.
+
+The look is unchanged: captures of the branch against `main` (high-target
+and default gardens; day, night, frost, snow, snow onset and rain; low,
+medium and high; desktop and phone; zoom up to 220 and DPR 2; grass, sand
+and dirt ramps and corners) differ only where plants, animals, water,
+clouds and flakes move between captures, and by up to about 3 of 255 on
+the lips. No shader errors were logged in any of them.
+
 ### Repeatable profiling reports
 
 The garden app now has a profiling route and report generator for future checks.
@@ -448,6 +526,50 @@ Reported results therefore establish a reproducible local production-build
 regression baseline; they do not replace physical-device, sustained thermal,
 or deployed runtime validation. Do not record performance conclusions here
 until a report has been generated and reviewed.
+
+Run the fenced frame set to measure what a frame costs the GPU, which the
+sample window's frame intervals and GPU timer do not show (#5925):
+
+```bash
+cd apps/garden
+pnpm run profile:game:fenced-frames
+```
+
+It profiles the high-target garden with the static terrain cache off
+(`staticSceneCache=legacy`), so every frame draws the terrain as a camera
+move or a cache capture does: the low tier at 1280 × 720 and DPR 1, the
+high tier at DPR 2, and an emulated constrained phone (low tier, 390 × 844,
+DPR 1, CPU throttled 4× through `Emulation.setCPUThrottlingRate` during the
+probe; the GPU is the host's, so it is not a phone measurement). After each
+sample (`scripts/game-profile-fenced-frames.mjs`):
+
+- **Fenced frames.** It finds the scene's react-three-fiber root through
+  Three's devtools hook and times 150 frames of the game's own loop
+  (`advance`) back to back after 30 warm-up frames, each ended by a 1 × 1
+  `readPixels`, which cannot return before the frame is drawn. The report
+  keeps the median, p25, p90, min and max, and the draws and triangles of
+  each frame. `gl.finish()` is not a fence here: under ANGLE's Metal
+  backend it returned after about 2 ms whether the frame was 1280 × 720 or
+  2560 × 1440, while the pixel read took 10.3 and 16.7 ms for the same
+  frames. The GPU timer (`EXT_disjoint_timer_query_webgl2`) around the
+  same frames read 7.7 ms at 1x and 17.0 ms at 2x in one run and 9.5 and
+  12.5 ms in the next, so on a shared machine it does not separate the
+  frame from other GPU work.
+- **Edge probe.** It then draws the plain scene three ways with the same
+  fence: everything, only the terrain edge pieces (meshes whose material
+  name carries `:TerrainEdge`, the rim lips and grass verges drawn with
+  `terrainRim/terrainEdgeMaterial.ts`), and nothing. `edgeCostMs` is edges
+  alone minus nothing. On builds before #5925 no material carries the tag,
+  so the probe reports no edge meshes.
+
+The markdown report gets a "Fenced frame cost" table. `--fenced-frames <n>`
+or `GAME_PROFILE_FENCED_FRAMES=<n>` adds the same probe, with `n` frames,
+to any other scenario; it runs after every other piece of evidence, so it
+changes none of them. Fenced scenarios replace the high-target acceptance
+(which pins the high tier at 2560 × 1440) with their own: the requested
+tier, the loaded garden, every frame timed, and no page or shader errors.
+The phone view shows only part of the garden, so it waits for the plants to
+load, not to be visible.
 
 Run the daytime fauna profile to measure the shared all-animal fixture at
 explicit High quality, a reported DPR of 2, and the legacy static-scene-cache
