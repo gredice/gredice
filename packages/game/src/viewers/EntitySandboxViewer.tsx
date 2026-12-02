@@ -42,7 +42,10 @@ function createEntitySandboxStacks({
     rotation: number;
     variant?: number;
 }): Stack[] {
-    const safeColumns = Math.max(1, Math.floor(columns));
+    const safeColumns = Math.max(
+        1,
+        Math.min(blockNames.length, Math.floor(columns)),
+    );
     const rowCount = Math.ceil(blockNames.length / safeColumns);
     const xOffset = Math.floor(safeColumns / 2);
     const zOffset = Math.floor(rowCount / 2);

@@ -245,8 +245,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ui
       '@hono/mcp':
-        specifier: 0.3.5
-        version: 0.3.5(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@4.13.23))(hono@4.13.23)(zod@4.6.7)
+        specifier: 0.3.6
+        version: 0.3.6(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@4.13.23))(hono@4.13.23)(zod@4.6.7)
       '@hono/standard-validator':
         specifier: 0.4.1
         version: 0.4.1(@standard-schema/spec@1.1.0)(hono@4.13.23)
@@ -477,8 +477,8 @@ importers:
         specifier: 3.11.4
         version: 3.11.4(@aws-sdk/credential-provider-web-identity@3.972.92)(ws@8.21.3)
       '@vvo/tzdb':
-        specifier: 6.207.0
-        version: 6.207.0
+        specifier: 6.208.0
+        version: 6.208.0
       '@xyflow/react':
         specifier: 13.0.3
         version: 13.0.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
@@ -1466,8 +1466,8 @@ importers:
         specifier: 4.0.188
         version: 4.0.188(react@19.3.1)(zod@4.6.7)
       '@vvo/tzdb':
-        specifier: 6.207.0
-        version: 6.207.0
+        specifier: 6.208.0
+        version: 6.208.0
       ai:
         specifier: 7.0.183
         version: 7.0.183(zod@4.6.7)
@@ -1553,6 +1553,9 @@ importers:
       chroma-js:
         specifier: 3.3.0
         version: 3.3.0
+      meshoptimizer:
+        specifier: 1.3.0
+        version: 1.3.0
       next:
         specifier: 16.4.6
         version: 16.4.6(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2)
@@ -3101,10 +3104,10 @@ packages:
     peerDependencies:
       vue: ^3.2.0
 
-  '@hono/mcp@0.3.5':
-    resolution: {integrity: sha512-CquYSjbl9BuprbMMjvgO2owK7kdEA9wh2CJqAjn1Zk2QAM24y2OBSv5gz5O8jHCp39ae4dgIxOSonEVR+2PpJQ==}
+  '@hono/mcp@0.3.6':
+    resolution: {integrity: sha512-HB8kL/HlM1KsF4jBOE+M+8Wp9i/scCRMxF+pyNZCPhehAEGemN7IAgpMX6wbEW2NkdjOiHQA4YPOfNSvTrRhXA==}
     peerDependencies:
-      '@modelcontextprotocol/sdk': ^1.29.0
+      '@modelcontextprotocol/sdk': ^1.32.2
       hono: '*'
       hono-rate-limiter: ^0.5.4
       zod: ^3.25.0 || ^4.0.0
@@ -6207,8 +6210,8 @@ packages:
     peerDependencies:
       vue: ^3.5.0
 
-  '@vvo/tzdb@6.207.0':
-    resolution: {integrity: sha512-HPwl5q8rkCmkHSpYiYt/V3KDmyIfz7ZvYHEaSuX0L9g48cWFDwFR/P3BWgGL11NyGToHvykrC2fCXj7mb4gl1w==}
+  '@vvo/tzdb@6.208.0':
+    resolution: {integrity: sha512-94DXNIWWOlxjcLPIU4PwzKGtTJluN50zuZUZ2KekG/fuTngAjreYCC1EutKsqr81ASlWb9Lh8JdLsYU0nxl/5A==}
 
   '@webcontainer/env@1.1.1':
     resolution: {integrity: sha512-6aN99yL695Hi9SuIk1oC88l9o0gmxL1nGWWQ/kNy81HigJ0FoaoTXpytCj6ItzgyCEwA9kF1wixsTuv5cjsgng==}
@@ -8348,6 +8351,9 @@ packages:
 
   meshoptimizer@1.1.1:
     resolution: {integrity: sha512-oRFNWJRDA/WTrVj7NWvqa5HqE1t9MYDj2VaWirQCzCCrAd2GHrqR/sQezCxiWATPNlKTcRaPRHPJwIRoPBAp5g==}
+
+  meshoptimizer@1.3.0:
+    resolution: {integrity: sha512-2oZqMAcEEiCtXWUjIGtZ71oPx1B0ZxYGTqIKsXB1wzWFhleNsCFxQuUJzgCV706bRcwPWtMGf1odmQvAcqKkIw==}
 
   microdiff@1.6.0:
     resolution: {integrity: sha512-w7JWt8Bno6I8h0rEqlxr4lNG4UbT1FVtWo42wWosIiaJ+rP3pXh7shCYDnyqBrYx36LJ1CZ64p8A62aVp0sJpQ==}
@@ -11900,7 +11906,7 @@ snapshots:
       '@tanstack/vue-virtual': 3.13.39(vue@3.5.46(typescript@7.0.2))
       vue: 3.5.46(typescript@7.0.2)
 
-  '@hono/mcp@0.3.5(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@4.13.23))(hono@4.13.23)(zod@4.6.7)':
+  '@hono/mcp@0.3.6(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@4.13.23))(hono@4.13.23)(zod@4.6.7)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(supports-color@10.2.2)(zod@4.6.7)
       hono: 4.13.23
@@ -15273,7 +15279,7 @@ snapshots:
     dependencies:
       vue: 3.5.46(typescript@7.0.2)
 
-  '@vvo/tzdb@6.207.0': {}
+  '@vvo/tzdb@6.208.0': {}
 
   '@webcontainer/env@1.1.1': {}
 
@@ -17675,6 +17681,8 @@ snapshots:
       three: 0.187.0
 
   meshoptimizer@1.1.1: {}
+
+  meshoptimizer@1.3.0: {}
 
   microdiff@1.6.0: {}
 

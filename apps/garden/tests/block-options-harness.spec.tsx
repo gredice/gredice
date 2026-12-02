@@ -140,15 +140,24 @@ test('probe projects blocks, reports instanced outlines and follows the camera',
         )
         .toEqual([]);
 
-    // Arrow keys pan the camera; the probe reports the new position.
+    // The camera reads held keys on render frames, which can take longer
+    // than a short key press on the CI software renderer.
     const cameraBefore = (await readBlockOptionsProbe(page))?.camera;
+    if (!cameraBefore) throw new Error('Expected the camera before panning.');
+    expect(cameraBefore.placementLocked).toBe(false);
     await page.keyboard.down('ArrowRight');
-    await page.waitForTimeout(400);
-    await page.keyboard.up('ArrowRight');
-    await expect
-        .poll(async () => (await readBlockOptionsProbe(page))?.camera.position)
-        .not.toEqual(cameraBefore?.position);
-    expect(cameraBefore?.placementLocked).toBe(false);
+    try {
+        await expect
+            .poll(async () => {
+                const camera = (await readBlockOptionsProbe(page))?.camera;
+                return camera?.position.some(
+                    (coordinate, i) => coordinate !== cameraBefore.position[i],
+                );
+            })
+            .toBe(true);
+    } finally {
+        await page.keyboard.up('ArrowRight');
+    }
 
     // A refetch reads the garden the harness backend serves.
     const stacks = createBlockOptionsFixtureStacks();

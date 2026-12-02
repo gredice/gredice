@@ -2,6 +2,7 @@ import { useGLTF } from '@react-three/drei';
 import { useEffect, useMemo } from 'react';
 import { type GameAssetName, gameAssetModels } from '../data/models';
 import type { GLTFResult } from '../models/GameAssets';
+import { registerModelLodSource } from '../scene/modelLod/modelLod';
 import {
     getGameResourceCache,
     loadGameGLTF,
@@ -47,6 +48,7 @@ export function useGameGLTF(assetName: GameAssetName) {
     return useMemo(() => {
         configureGameGLTFColorPaletteMaterials(gltf);
         normalizeGameGLTFMatteMetalness(gltf);
+        registerModelLodSource(gltf.scene);
         return gltf;
     }, [gltf]);
 }

@@ -2,20 +2,24 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
     BoxGeometry,
+    type BufferGeometry,
     Frustum,
     Group,
     Matrix4,
     MeshStandardMaterial,
     OrthographicCamera,
     Raycaster,
+    SphereGeometry,
     Vector3,
 } from 'three';
 import { createChunkMatrices } from '../../entities/chunkedMeshGeometry';
+import { getModelLodGeometries } from '../modelLodGeometries';
 import { isStaticOpaqueSceneCacheReplayEligible } from '../staticOpaqueSceneCacheReplay';
 import { meshGeometryLayoutSignature } from './meshBuffers';
 import {
     planStaticRenderPackets,
     type StaticRenderPacketContribution,
+    StaticRenderPacketRegistry,
 } from './staticRenderPackets';
 import {
     createNativeStaticRenderPacketMeshes,
@@ -82,6 +86,58 @@ test('native packets preserve exact uploaded matrices with borrowed geometry and
     );
     assert.deepEqual(Array.from(meshes[0].instanceMatrix.array), expected);
     assert.ok(meshes.every(isStaticOpaqueSceneCacheReplayEligible));
+});
+
+test('mixed LOD chunks retain native packets while whole reduced props still batch together', async () => {
+    const { sources } = fixture();
+    const cart = new SphereGeometry(1, 32, 16);
+    const prop = new SphereGeometry(0.5, 24, 12);
+    const [[, , farCart], [, , farProp]] = await Promise.all([
+        getModelLodGeometries(cart),
+        getModelLodGeometries(prop),
+    ]);
+    assert.notEqual(farCart, cart);
+    assert.notEqual(farProp, prop);
+    const draw = (id: string, geometry: BufferGeometry, split = false) => ({
+        ...sources[0],
+        id,
+        geometry,
+        layoutSignature: meshGeometryLayoutSignature(geometry),
+        triangleCount: (geometry.index?.count ?? 0) / 3,
+        preserveInstancing: split,
+    });
+    const registry = new StaticRenderPacketRegistry();
+    registry.set('whole chunks', [
+        draw('cart', farCart),
+        draw('prop', farProp),
+    ]);
+    const [whole] = registry.getSnapshot();
+    assert.ok(whole);
+    assert.deepEqual(
+        whole.sources.map((source) => source.geometry),
+        [farCart, farProp],
+    );
+
+    for (const owner of ['first', 'second']) {
+        registry.set(owner, [
+            draw(`${owner}:near`, cart, true),
+            draw(`${owner}:far`, farCart, true),
+        ]);
+    }
+    const packets = registry.getSnapshot();
+    assert.equal(packets.length, 3);
+    assert.ok(packets.includes(whole));
+    const mixed = packets.filter((packet) => packet !== whole);
+    assert.deepEqual(
+        new Set(mixed.map((packet) => packet.sources[0].geometry)),
+        new Set([cart, farCart]),
+    );
+    for (const packet of mixed) {
+        assert.equal(packet.instanceCount, 2);
+        assert.equal(supportsNativeStaticRenderPacket(packet), true);
+    }
+    cart.dispose();
+    prop.dispose();
 });
 
 test('native aggregate and authored groups preserve main/shadow and changing-frustum culling', () => {
