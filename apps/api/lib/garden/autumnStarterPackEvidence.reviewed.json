@@ -1,7 +1,7 @@
 {
     "harvest-corner": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "c63027aec8dffa90303cb435cb08541abe4b3383f36b98f68880b158d0a30b06",
+        "captureSha256": "2396c771506d805d5fc3f7632e8db8e1acdd24b8b465809a0efe81d0c81c4be6",
         "included": [
             {
                 "entityName": "HarvestPumpkinGroupOrange",
@@ -650,7 +650,7 @@
             },
             {
                 "path": "packages/game/src/entities/EntityFactory.tsx",
-                "sha256": "cef0bb630cc10034fecbf1c7d9216e22413cb0d53224eef3da7956a8411d19a8"
+                "sha256": "f102d8e3859d5de936b457608f6cc5df43430a4c4405c919e788ae666b32980e"
             },
             {
                 "path": "packages/game/src/entities/GardenScarecrow.tsx",
@@ -734,7 +734,7 @@
             },
             {
                 "path": "packages/game/src/scene/Environment.tsx",
-                "sha256": "7fa4ccead5816432f081f188a9bf1e93eb740c310308f0119776b9ea40b92181"
+                "sha256": "739294e554766917c657853b48ec2d2eb222d100ecb06592690503c737828130"
             },
             {
                 "path": "packages/game/src/scene/GardenLightProvider.tsx",
@@ -770,7 +770,7 @@
             },
             {
                 "path": "packages/game/src/snow/SnowOverlay.tsx",
-                "sha256": "7ef730a5801c1911fb6c90711cc675897cb11f93e916a7cb1c82210a882e44d2"
+                "sha256": "6a889eea1a9bb71e25142f7dd389cf37ff33e44f238751a220179b4869567cba"
             },
             {
                 "path": "packages/game/src/snow/snowPresets.ts",
@@ -882,11 +882,11 @@
             },
             {
                 "path": "packages/game/src/scene/weather/WeatherFrameContext.tsx",
-                "sha256": "781ab1f628146de902eeaa584484d41ac8c1a4404dcce69d2fda8239afb11fa7"
+                "sha256": "4eeddaeba63949de447d305231ee7c3222c4a236f4194e86640d8c759f97d321"
             },
             {
                 "path": "packages/game/src/scene/weather/WeatherLayers.tsx",
-                "sha256": "385bdb7184c6eec34e8125ccf62338e251d1d0c9b3ad912badd497b19793ec42"
+                "sha256": "08d3b989ca3893df75910d676dcbc224d059c8225c0420d2e67a98bc2b315ae4"
             },
             {
                 "path": "packages/game/src/scene/weather/sky/cloudBand.ts",
@@ -902,7 +902,7 @@
             },
             {
                 "path": "packages/game/src/scene/weatherSurfaceMaterial.ts",
-                "sha256": "e7305b187874add3a0d9403fe92f977f4eefe8c01c1c0b01038699376099d529"
+                "sha256": "6eb4568a88521375c4d13237202c6c0c1eeccc564e620771e73a9f4eda654887"
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
@@ -932,17 +932,17 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "42bd2b3c8139061937a571e623bbf29ef1acfc2b",
-                "tree": "3912984ae13e41805501b15cc39df61c6369fa8f",
+                "commit": "2668c87dd912e6eb3c9a2af5a8d2d235020bddc8",
+                "tree": "07eff616a561c737a53be5642edc81b8794cb9d8",
                 "status": ""
             },
-            "previousCaptureSha256": "2b24f1d8b807273e6d17d3c76c1690da48baf3d8e69049a45d3f3540a3d9af28",
+            "previousCaptureSha256": "c63027aec8dffa90303cb435cb08541abe4b3383f36b98f68880b158d0a30b06",
             "previousPreviewSha256": "5b9831b74b19e8619f277c9d2203d3db740cec0e12f752b90bd8a14099b2206a"
         }
     },
     "woodland-path": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "7f79f00999e92510dce12e6ff7ddfbb6dd7d03a9cdefae2b33ca89a6dc2c7e55",
+        "captureSha256": "a74173a4313d84ed52638375ffbb2fc28f70988bfe8760f07870dd91d67e45d4",
         "included": [
             {
                 "entityName": "WoodlandMushrooms",
@@ -1598,7 +1598,7 @@
             },
             {
                 "path": "packages/game/src/entities/EntityFactory.tsx",
-                "sha256": "cef0bb630cc10034fecbf1c7d9216e22413cb0d53224eef3da7956a8411d19a8"
+                "sha256": "f102d8e3859d5de936b457608f6cc5df43430a4c4405c919e788ae666b32980e"
             },
             {
                 "path": "packages/game/src/entities/FallenLog.tsx",
@@ -1682,7 +1682,7 @@
             },
             {
                 "path": "packages/game/src/scene/Environment.tsx",
-                "sha256": "7fa4ccead5816432f081f188a9bf1e93eb740c310308f0119776b9ea40b92181"
+                "sha256": "739294e554766917c657853b48ec2d2eb222d100ecb06592690503c737828130"
             },
             {
                 "path": "packages/game/src/scene/GardenLightProvider.tsx",
@@ -1718,7 +1718,7 @@
             },
             {
                 "path": "packages/game/src/snow/SnowOverlay.tsx",
-                "sha256": "7ef730a5801c1911fb6c90711cc675897cb11f93e916a7cb1c82210a882e44d2"
+                "sha256": "6a889eea1a9bb71e25142f7dd389cf37ff33e44f238751a220179b4869567cba"
             },
             {
                 "path": "packages/game/src/snow/snowPresets.ts",
@@ -1830,11 +1830,11 @@
             },
             {
                 "path": "packages/game/src/scene/weather/WeatherFrameContext.tsx",
-                "sha256": "781ab1f628146de902eeaa584484d41ac8c1a4404dcce69d2fda8239afb11fa7"
+                "sha256": "4eeddaeba63949de447d305231ee7c3222c4a236f4194e86640d8c759f97d321"
             },
             {
                 "path": "packages/game/src/scene/weather/WeatherLayers.tsx",
-                "sha256": "385bdb7184c6eec34e8125ccf62338e251d1d0c9b3ad912badd497b19793ec42"
+                "sha256": "08d3b989ca3893df75910d676dcbc224d059c8225c0420d2e67a98bc2b315ae4"
             },
             {
                 "path": "packages/game/src/scene/weather/sky/cloudBand.ts",
@@ -1850,7 +1850,7 @@
             },
             {
                 "path": "packages/game/src/scene/weatherSurfaceMaterial.ts",
-                "sha256": "e7305b187874add3a0d9403fe92f977f4eefe8c01c1c0b01038699376099d529"
+                "sha256": "6eb4568a88521375c4d13237202c6c0c1eeccc564e620771e73a9f4eda654887"
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
@@ -1876,17 +1876,17 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "42bd2b3c8139061937a571e623bbf29ef1acfc2b",
-                "tree": "3912984ae13e41805501b15cc39df61c6369fa8f",
+                "commit": "2668c87dd912e6eb3c9a2af5a8d2d235020bddc8",
+                "tree": "07eff616a561c737a53be5642edc81b8794cb9d8",
                 "status": ""
             },
-            "previousCaptureSha256": "3c4ced87ecc7fca62cd5bdb7882eb0a5836408ebd425517d088716e79712517c",
+            "previousCaptureSha256": "7f79f00999e92510dce12e6ff7ddfbb6dd7d03a9cdefae2b33ca89a6dc2c7e55",
             "previousPreviewSha256": "8a480c230ce22204419339d9941ee6f863b63430c3edc87158341ad5889b6f89"
         }
     },
     "evening-seat": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "13ff147d4f7a02e4dfddb3ebcd3bb51026ec8a141df8189264937f34da5c3d54",
+        "captureSha256": "da8070e3e16b2db1599165cf29a6ca112eb6aa6b8785af48ffd0ab6215335b06",
         "included": [
             {
                 "entityName": "AutumnBlanketBench",
@@ -2551,7 +2551,7 @@
             },
             {
                 "path": "packages/game/src/entities/EntityFactory.tsx",
-                "sha256": "cef0bb630cc10034fecbf1c7d9216e22413cb0d53224eef3da7956a8411d19a8"
+                "sha256": "f102d8e3859d5de936b457608f6cc5df43430a4c4405c919e788ae666b32980e"
             },
             {
                 "path": "packages/game/src/entities/GardenTeaTable.tsx",
@@ -2627,7 +2627,7 @@
             },
             {
                 "path": "packages/game/src/scene/Environment.tsx",
-                "sha256": "7fa4ccead5816432f081f188a9bf1e93eb740c310308f0119776b9ea40b92181"
+                "sha256": "739294e554766917c657853b48ec2d2eb222d100ecb06592690503c737828130"
             },
             {
                 "path": "packages/game/src/scene/GardenLightProvider.tsx",
@@ -2663,7 +2663,7 @@
             },
             {
                 "path": "packages/game/src/snow/SnowOverlay.tsx",
-                "sha256": "7ef730a5801c1911fb6c90711cc675897cb11f93e916a7cb1c82210a882e44d2"
+                "sha256": "6a889eea1a9bb71e25142f7dd389cf37ff33e44f238751a220179b4869567cba"
             },
             {
                 "path": "packages/game/src/snow/snowPresets.ts",
@@ -2779,11 +2779,11 @@
             },
             {
                 "path": "packages/game/src/scene/weather/WeatherFrameContext.tsx",
-                "sha256": "781ab1f628146de902eeaa584484d41ac8c1a4404dcce69d2fda8239afb11fa7"
+                "sha256": "4eeddaeba63949de447d305231ee7c3222c4a236f4194e86640d8c759f97d321"
             },
             {
                 "path": "packages/game/src/scene/weather/WeatherLayers.tsx",
-                "sha256": "385bdb7184c6eec34e8125ccf62338e251d1d0c9b3ad912badd497b19793ec42"
+                "sha256": "08d3b989ca3893df75910d676dcbc224d059c8225c0420d2e67a98bc2b315ae4"
             },
             {
                 "path": "packages/game/src/scene/weather/sky/cloudBand.ts",
@@ -2799,7 +2799,7 @@
             },
             {
                 "path": "packages/game/src/scene/weatherSurfaceMaterial.ts",
-                "sha256": "e7305b187874add3a0d9403fe92f977f4eefe8c01c1c0b01038699376099d529"
+                "sha256": "6eb4568a88521375c4d13237202c6c0c1eeccc564e620771e73a9f4eda654887"
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
@@ -2825,11 +2825,11 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "42bd2b3c8139061937a571e623bbf29ef1acfc2b",
-                "tree": "3912984ae13e41805501b15cc39df61c6369fa8f",
+                "commit": "2668c87dd912e6eb3c9a2af5a8d2d235020bddc8",
+                "tree": "07eff616a561c737a53be5642edc81b8794cb9d8",
                 "status": ""
             },
-            "previousCaptureSha256": "b2a7695437c249863b68ab22e7dbedaeee3a20230eff710d01b9e490715f2fb1",
+            "previousCaptureSha256": "13ff147d4f7a02e4dfddb3ebcd3bb51026ec8a141df8189264937f34da5c3d54",
             "previousPreviewSha256": "5ff4f80f45e659b9a85c828d18263c08616de38b8fc43a464d222ca57594d225"
         }
     }
