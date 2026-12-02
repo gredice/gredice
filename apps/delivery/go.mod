@@ -1,3 +1,3 @@
 module gredice.local/delivery
 
-go 1.26
+go 1.27.4
