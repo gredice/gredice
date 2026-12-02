@@ -1,7 +1,7 @@
 {
     "harvest-corner": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "2b24f1d8b807273e6d17d3c76c1690da48baf3d8e69049a45d3f3540a3d9af28",
+        "captureSha256": "1bb8b2ea3d1ba7a7ce53dbe6858d128d17f92c54d036ec06dc5b1abc85d995ac",
         "included": [
             {
                 "entityName": "HarvestPumpkinGroupOrange",
@@ -642,7 +642,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "1d21f608fd4b52b850e51fac1cf0726ae83806d922adbcea9c0bc646903dbdc0"
+                "sha256": "3e691597c3ae6590d672f7b7be8fd46a2aecf55a2d6ac1cc3d4a6d4abe440a15"
             },
             {
                 "path": "packages/game/src/entities/BlockGrass.tsx",
@@ -866,7 +866,7 @@
             },
             {
                 "path": "packages/game/src/scene/seasonalRoles.ts",
-                "sha256": "295ae62408874ca9ecd7a28238b2ab43dbb984691878f8c54868824ee9d55bd9"
+                "sha256": "df33e45898019d94797b14ede327a8fe80f897cfb497f6c0f023e14d34348873"
             },
             {
                 "path": "packages/game/src/scene/skyRimShaderChunk.ts",
@@ -910,7 +910,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLod.ts",
-                "sha256": "fbaeeb22eb93702f16179a6d5512445dc3006ac16e7845f2e696730446f4a4d8"
+                "sha256": "03376c96969cd89bb7615b9a62622a1fe36d0b44ccd2955b498662af2cafb045"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLodDebug.ts",
@@ -932,17 +932,17 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "09bd15c62a7452fef89ae626dd5dcca26062b7a3",
-                "tree": "39649eef4999c1141b1fc16b57f5f1b1f0ca3b4d",
+                "commit": "fce60d85e01a3b4eb32d7c0dd01d4271b918d1a9",
+                "tree": "247bd4373494673f47772e61291f20c77dd5f709",
                 "status": ""
             },
-            "previousCaptureSha256": "50daa7e460da55820f76113e23388ca87ea61ec8f3e67f552c3ad52bbb863f04",
+            "previousCaptureSha256": "2b24f1d8b807273e6d17d3c76c1690da48baf3d8e69049a45d3f3540a3d9af28",
             "previousPreviewSha256": "5b9831b74b19e8619f277c9d2203d3db740cec0e12f752b90bd8a14099b2206a"
         }
     },
     "woodland-path": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "3c4ced87ecc7fca62cd5bdb7882eb0a5836408ebd425517d088716e79712517c",
+        "captureSha256": "5bb7383538a9d30048d360cf9a30f75dc9e3519cede5a6a7191c1baaf1c93dd3",
         "included": [
             {
                 "entityName": "WoodlandMushrooms",
@@ -1586,7 +1586,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "1d21f608fd4b52b850e51fac1cf0726ae83806d922adbcea9c0bc646903dbdc0"
+                "sha256": "3e691597c3ae6590d672f7b7be8fd46a2aecf55a2d6ac1cc3d4a6d4abe440a15"
             },
             {
                 "path": "packages/game/src/entities/AutumnLeafPile.tsx",
@@ -1814,7 +1814,7 @@
             },
             {
                 "path": "packages/game/src/scene/seasonalRoles.ts",
-                "sha256": "295ae62408874ca9ecd7a28238b2ab43dbb984691878f8c54868824ee9d55bd9"
+                "sha256": "df33e45898019d94797b14ede327a8fe80f897cfb497f6c0f023e14d34348873"
             },
             {
                 "path": "packages/game/src/scene/skyRimShaderChunk.ts",
@@ -1858,7 +1858,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLod.ts",
-                "sha256": "fbaeeb22eb93702f16179a6d5512445dc3006ac16e7845f2e696730446f4a4d8"
+                "sha256": "03376c96969cd89bb7615b9a62622a1fe36d0b44ccd2955b498662af2cafb045"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLodDebug.ts",
@@ -1876,17 +1876,17 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "09bd15c62a7452fef89ae626dd5dcca26062b7a3",
-                "tree": "39649eef4999c1141b1fc16b57f5f1b1f0ca3b4d",
+                "commit": "fce60d85e01a3b4eb32d7c0dd01d4271b918d1a9",
+                "tree": "247bd4373494673f47772e61291f20c77dd5f709",
                 "status": ""
             },
-            "previousCaptureSha256": "d405d667641fa710aa420e1bf89d8eef59617a6fc65d1b7e631d0e81b9a279a6",
+            "previousCaptureSha256": "3c4ced87ecc7fca62cd5bdb7882eb0a5836408ebd425517d088716e79712517c",
             "previousPreviewSha256": "8a480c230ce22204419339d9941ee6f863b63430c3edc87158341ad5889b6f89"
         }
     },
     "evening-seat": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "b2a7695437c249863b68ab22e7dbedaeee3a20230eff710d01b9e490715f2fb1",
+        "captureSha256": "df24cf43f61f65d1c5d13fe318e1d7d50816e1a09bfe05224f3d836575de0093",
         "included": [
             {
                 "entityName": "AutumnBlanketBench",
@@ -2531,7 +2531,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "1d21f608fd4b52b850e51fac1cf0726ae83806d922adbcea9c0bc646903dbdc0"
+                "sha256": "3e691597c3ae6590d672f7b7be8fd46a2aecf55a2d6ac1cc3d4a6d4abe440a15"
             },
             {
                 "path": "packages/game/src/entities/AutumnAsterPot.tsx",
@@ -2763,7 +2763,7 @@
             },
             {
                 "path": "packages/game/src/scene/seasonalRoles.ts",
-                "sha256": "295ae62408874ca9ecd7a28238b2ab43dbb984691878f8c54868824ee9d55bd9"
+                "sha256": "df33e45898019d94797b14ede327a8fe80f897cfb497f6c0f023e14d34348873"
             },
             {
                 "path": "packages/game/src/scene/skyRimShaderChunk.ts",
@@ -2807,7 +2807,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLod.ts",
-                "sha256": "fbaeeb22eb93702f16179a6d5512445dc3006ac16e7845f2e696730446f4a4d8"
+                "sha256": "03376c96969cd89bb7615b9a62622a1fe36d0b44ccd2955b498662af2cafb045"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLodDebug.ts",
@@ -2825,11 +2825,11 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "09bd15c62a7452fef89ae626dd5dcca26062b7a3",
-                "tree": "39649eef4999c1141b1fc16b57f5f1b1f0ca3b4d",
+                "commit": "fce60d85e01a3b4eb32d7c0dd01d4271b918d1a9",
+                "tree": "247bd4373494673f47772e61291f20c77dd5f709",
                 "status": ""
             },
-            "previousCaptureSha256": "6b638d6d67b05d2bee18071d47880d08bf5bca43568534c084b0e3c6599a653b",
+            "previousCaptureSha256": "b2a7695437c249863b68ab22e7dbedaeee3a20230eff710d01b9e490715f2fb1",
             "previousPreviewSha256": "5ff4f80f45e659b9a85c828d18263c08616de38b8fc43a464d222ca57594d225"
         }
     }
