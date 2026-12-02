@@ -1113,7 +1113,12 @@ export function selectReducedMulchPieces(
         });
 
     const bed = select('bed', []);
-    return { bed, edge: select('edge', getPickedMulchPieces(pieces, bed)) };
+    // The tiles beside that draw the bed pick reach over with its pieces,
+    // but not with its underlay, which is not cover.
+    const bedCover = getPickedMulchPieces(pieces, bed).filter(
+        (piece) => !isMulchPieceUnderlay(blockName, piece),
+    );
+    return { bed, edge: select('edge', bedCover) };
 }
 
 /**
