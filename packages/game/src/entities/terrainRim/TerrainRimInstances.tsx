@@ -28,11 +28,9 @@ import {
     EntityInstancesGeometry,
 } from '../EntityInstancesBlock';
 import { blockPickupOutlineStyle } from '../helpers/blockPickupOutlineStyle';
-import {
-    createGroundPatchMaterial,
-    groundSurfaceColors,
-} from '../helpers/groundPatchMaterial';
+import { groundSurfaceColors } from '../helpers/groundPatchMaterial';
 import { HoverOutline } from '../helpers/HoverOutline';
+import { useTerrainEdgeMaterial } from './terrainEdgeMaterial';
 import {
     createTerrainDragTargetKeys,
     dragPreviewLiftsTerrain,
@@ -199,7 +197,7 @@ function useTerrainRimGeometries() {
     );
 }
 
-/** Code-owned ground and patched lip materials, shared like the soil. */
+/** Code-owned ground and body materials, shared like the soil. */
 const terrainRimMaterials = createSharedTerrainRimResources<Material>(
     (material) => material.dispose(),
 );
@@ -391,9 +389,11 @@ function TerrainRimLip({
     sourceMaterial: Material | Material[];
     surface: TerrainRimSurface;
 }) {
-    // The same patched material as the block top, so the lip continues it,
-    // one per source shared by the garden and the HUD preview. Gravel and
-    // stone have no ground patch and use their material as is.
+    // The block top's patched material with its patches worked out per
+    // vertex (`terrainEdgeMaterial.ts`), so the thin lip continues the top
+    // without the per-pixel cost, one per source shared by the garden and
+    // the HUD preview. Gravel and stone have no ground patch and use their
+    // material as is.
     const source = Array.isArray(sourceMaterial) ? null : sourceMaterial;
     const patchSurface =
         surface === 'gravel' ||
@@ -401,16 +401,7 @@ function TerrainRimLip({
         surface === 'polishedStone'
             ? null
             : surface;
-    const patched = useSharedTerrainRimResource(
-        terrainRimMaterials,
-        source instanceof MeshStandardMaterial && patchSurface
-            ? {
-                  key: `lip:${patchSurface}:${source.uuid}`,
-                  create: () =>
-                      createGroundPatchMaterial(source, patchSurface, {}),
-              }
-            : null,
-    );
+    const patched = useTerrainEdgeMaterial(source, patchSurface);
     const material = patched ?? source;
     const lipSnow = lipSnowBySurface[surface];
     const snowLies = useSnowOverlayVisible({

@@ -105,6 +105,15 @@ One tile is one unit. The default camera zoom is 100 pixels per unit.
   high) that rolls onto the path along an edge that wanders instead of
   following the grid.
 - Ground textures are projected in world space so they line up across blocks.
+- Rim lips and grass banks are a few pixels across, so they work the
+  ground's tonal patches out once per vertex and blend them across each
+  triangle, where the block tops work them out per pixel
+  (`entities/terrainRim/terrainEdgeMaterial.ts`, #5925). The patches are
+  a unit or more across, so they still run on from the top without a seam,
+  and frost, snow and the wet look stay per pixel on both. A new thin piece
+  that continues a ground top uses this edge material: with the pattern per
+  pixel, its thin triangles shaded an edge pixel about four times, and on
+  the high-target garden the edges took about a third of a low-tier frame.
 
 ## Mulch
 

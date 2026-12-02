@@ -267,7 +267,11 @@ What changed in the renderer:
   wandering edge, with rounded outer corners and filled inner ones. The bank
   casts no shadow, and its row where it meets the lawn has its normals
   pointed straight up to soften the line there. The default mock garden has a
-  soil trail so this shows.
+  soil trail so this shows. Since #5925 the bank and the rim lips work the
+  ground's patches out per vertex (`terrainRim/terrainEdgeMaterial.ts`):
+  per pixel their thin triangles cost about a third of a low-tier frame on
+  the high-target garden (see "Terrain edges" in
+  [game-scene-performance.md](game-scene-performance.md#terrain-edges-5925-2026-12-02)).
 - **Bounce.** Placing a block drops it in stretched and lands it with a
   squash. Picking a block up, dropping a moved block, clicking one and
   harvesting each play their own squash or hop, with volume kept. The values
@@ -658,7 +662,10 @@ Renderer:
 - Performance was not profiled with the `profile:game` scenarios. In the
   dense garden on the high tier the live scene has about 100,000 triangles,
   against about 20,000 before, mostly from the grass bank; draw calls are
-  unchanged. Weather was measured on the farm (draws and triangles only; see
+  unchanged. The per-pixel cost of the bank and rim lips was won back in
+  #5925 (low tier, high-target garden at 1280 × 720 with the terrain drawn
+  live: 13.47 ms on `main`, 9.62 ms after, 9.25 ms before the party style,
+  measured on a shared Mac); their triangles stay. Weather was measured on the farm (draws and triangles only; see
   "Weather restyle" in
   [game-scene-performance.md](game-scene-performance.md#weather-restyle-2026-11-24)):
   heavy rain is 510 draws and about 108,000 triangles against a budget of
@@ -1044,7 +1051,8 @@ improvements below to follow-ups under #5933.
 - 7 and 8, night grade, night water and day shadow hue: #5918.
 - 9, spring blossom: #5916.
 - 10, advent pine snow: done in #5917.
-- Performance: verges and rim lips #5925; low-tier mulch done in #5926.
+- Performance: verges and rim lips done in #5925; low-tier mulch done in
+  #5926.
 
 1. How far to go: the full party style, or stop at "Renderer only" plus bevels
    on the core set? The branch implements the full style.

@@ -163,6 +163,88 @@ describe('ground patch material presets', () => {
         );
     });
 
+    it('works the patches out per vertex for thin edge pieces', () => {
+        const pixel = applyGroundPatchMaterial(
+            new MeshStandardMaterial(),
+            'grass',
+            {},
+        );
+        const vertex = applyGroundPatchMaterial(
+            new MeshStandardMaterial(),
+            'grass',
+            { pattern: 'vertex' },
+        );
+        const pixelShader = compile(pixel);
+        const shader = compile(vertex);
+        // The same pattern, in the vertex stage.
+        assert.match(shader.vertexShader, /uniform float uGroundPatchMode;/);
+        assert.match(shader.vertexShader, /float groundPatchFbm\(vec3 p\)/);
+        assert.match(
+            shader.vertexShader,
+            /#include <worldpos_vertex>[\s\S]*vGroundPatchMasks = groundPatchMasks\(\(modelMatrix \* groundPatchMaskPosition\)\.xyz\);/,
+        );
+        // No noise per pixel: only the blend of the interpolated masks.
+        assert.doesNotMatch(
+            shader.fragmentShader,
+            /groundPatchFbm|groundPatchNoise|groundPatchMasks\(/,
+        );
+        assert.match(
+            shader.fragmentShader,
+            /#include <color_fragment>\s*diffuseColor\.rgb = applyGroundPatchMasks\(diffuseColor\.rgb, vGroundPatchMasks\);/,
+        );
+        assert.match(
+            pixelShader.fragmentShader,
+            /applyGroundPatchMasks\(baseColor, groundPatchMasks\(worldPosition\)\)/,
+        );
+        assert.doesNotMatch(pixelShader.vertexShader, /vGroundPatchMasks/);
+        // Same preset uniforms, so the edge shows the top's colours.
+        for (const name of [
+            'uGroundPatchMode',
+            'uGroundPatchLightStrength',
+            'uGroundPatchDarkStrength',
+        ]) {
+            assert.deepEqual(shader.uniforms[name], pixelShader.uniforms[name]);
+        }
+        assert.notEqual(
+            vertex.customProgramCacheKey(),
+            pixel.customProgramCacheKey(),
+        );
+        assert.match(vertex.customProgramCacheKey(), /:vertex-pattern$/);
+    });
+
+    it('keeps the per-pixel pattern for wet patches', () => {
+        const soil = applyGroundPatchMaterial(
+            new MeshStandardMaterial(),
+            'raisedBedSoil',
+            {
+                pattern: 'vertex',
+                wetPatches: [{ center: [0, 0], halfSize: [1, 1] }],
+            },
+        );
+        const shader = compile(soil);
+        assert.doesNotMatch(shader.vertexShader, /vGroundPatchMasks/);
+        assert.match(shader.fragmentShader, /groundPatchWetMask\(/);
+        assert.doesNotMatch(soil.customProgramCacheKey(), /vertex-pattern/);
+    });
+
+    it('reads the weather world position per vertex under integrated weather', () => {
+        const weatherVarying = 'varying vec3 vGrediceWeatherWorldPosition;\n';
+        const shader = compile(
+            applyGroundPatchMaterial(new MeshStandardMaterial(), 'grass', {
+                pattern: 'vertex',
+            }),
+            weatherVarying,
+            weatherVarying,
+        );
+        // The weather varying stays the only world position varying.
+        assert.doesNotMatch(shader.vertexShader, /vGroundPatchWorldPosition/);
+        assert.doesNotMatch(
+            shader.fragmentShader,
+            /varying vec3 vGroundPatchWorldPosition/,
+        );
+        assert.match(shader.vertexShader, /vGroundPatchMasks = /);
+    });
+
     it('adds no frost without frost uniforms or over the integrated frost', () => {
         const plain = compile(
             applyGroundPatchMaterial(new MeshStandardMaterial(), 'grass', {}),
@@ -185,7 +267,11 @@ describe('ground patch material presets', () => {
     });
 });
 
-function compile(material: MeshStandardMaterial, existingPars = '') {
+function compile(
+    material: MeshStandardMaterial,
+    existingPars = '',
+    existingVertexPars = '',
+) {
     const shader = {
         fragmentShader: `${existingPars}#include <common>
 void main() {
@@ -195,7 +281,7 @@ void main() {
     #include <opaque_fragment>
 }`,
         uniforms: {} as Record<string, { value: unknown }>,
-        vertexShader: `#include <common>
+        vertexShader: `${existingVertexPars}#include <common>
 void main() {
     #include <worldpos_vertex>
 }`,
