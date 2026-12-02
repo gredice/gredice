@@ -220,8 +220,9 @@ def blink_shut(kit, frame):
 
 def glint_size(kit, frame):
     """The glints' scale at `frame`: they shrink away by frame 4 and grow
-    back from frame 9, so they are gone while the eyes are 84% shut or more
-    and never sit on a sliver of eye or on the dome's green."""
+    back from frame 9, so they are gone while the eyes are a quarter of
+    their height or less (`blink_shut` 0.84 or more) and never sit on a
+    sliver of eye or on the dome's green."""
     return max(1.0 - kit.smoothstep(1, 4, frame), kit.smoothstep(BLINK_FRAMES - 3, BLINK_FRAMES, frame))
 
 

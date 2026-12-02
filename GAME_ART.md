@@ -1239,12 +1239,12 @@ afterwards: each must give a byte-identical GLB.
   closer to the dome's centre, so the top of the eye sinks under the green
   dome like a lid coming down, nothing stands off the dome, and a thin ink
   line is left. Each `Frog_EyeGlint_*` shrinks onto its own centre and
-  takes the same squash, gone from frame 4 to 9 while the eye is 84% shut
-  or more, so it never reaches further past its eye than at rest and never
-  sits on the green. `Frog_Eyelid_*` stay hidden nubs and nothing moves
-  them. `frog.py` writes the clip on every rebuild, and its check prints
-  how much eye shows in each frame from the game camera's height and any
-  glint off its eye (`BLINK`).
+  takes the same squash, gone from frame 4 to 9 while the eye is a quarter
+  of its height or less, so it never reaches further past its eye than at
+  rest and never sits on the green. `Frog_Eyelid_*` stay hidden nubs and
+  nothing moves them. `frog.py` writes the clip on every rebuild, and its
+  check prints how much eye shows in each frame from the game camera's
+  height and any glint off its eye (`BLINK`).
 - Design in the pose players see: the stored pose for animals that code
   poses (cow), the idle clip's first frame for clip-animated animals (cat).
   A .blend with clips on NLA tracks opens with a clip evaluated into the
