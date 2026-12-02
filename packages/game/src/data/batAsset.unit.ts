@@ -315,11 +315,40 @@ function nearest(points: Vector3[], target: Vector3) {
     return Math.min(...points.map((point) => point.distanceTo(target)));
 }
 
+/** The convex outline of points seen from above (x, z), counter-clockwise. */
+function outline(points: Vector3[]) {
+    const sorted = [...points].sort((a, b) => a.x - b.x || a.z - b.z);
+    const turn = (o: Vector3, a: Vector3, b: Vector3) =>
+        (a.x - o.x) * (b.z - o.z) - (a.z - o.z) * (b.x - o.x);
+    const half = (list: Vector3[]) => {
+        const out: Vector3[] = [];
+        for (const point of list) {
+            while (out.length >= 2) {
+                const last = out[out.length - 1];
+                const before = out[out.length - 2];
+                if (!last || !before || turn(before, last, point) > 0) break;
+                out.pop();
+            }
+            out.push(point);
+        }
+        return out.slice(0, -1);
+    };
+    const hull = [...half(sorted), ...half([...sorted].reverse())];
+    return (point: Vector3) =>
+        hull.every((corner, index) => {
+            const next = hull[(index + 1) % hull.length];
+            return next !== undefined && turn(corner, next, point) >= 0;
+        });
+}
+
 /**
  * One seam of a wing: the outer panel turns on `outerPivot`, the inner one
- * on `innerPivot`, whose space carries the seam line. `outboard(point)` is
- * the signed distance of a point (in the inner pivot's space) outboard of
- * the seam line, and `edge` how far outboard the inner panel reaches.
+ * on `innerPivot`, whose space carries the seam line. The lip is the part
+ * of the outer panel that lies on the inner one at rest (inside its outline
+ * seen from above, away from the joint), and the seam line runs along the
+ * lip. `outboard(point)` is the signed distance of a point (in the inner
+ * pivot's space) across the seam line, away from the inner panel, and
+ * `edge` how far across it the inner panel reaches.
  */
 function seam(
     model: BatModel,
@@ -346,52 +375,38 @@ function seam(
             .invert()
             .multiply(rest(model.nodeIndex(outerPivot))),
     );
-    let normal: Vector3;
-    if (joint === 'Elbow') {
-        // The elbow seam runs straight back along the wing axis.
-        normal = new Vector3(Math.sign(jointPoint.x), 0, 0);
-    } else {
-        // The hand seam runs along the fifth finger, away from the wrist.
-        const finger = verticesIn(
-            model,
-            rest,
-            `Bat_FingerBack_${side}`,
-            innerPivot,
-        );
-        const end = finger.reduce((far, point) =>
-            point.distanceTo(jointPoint) > far.distanceTo(jointPoint)
-                ? point
-                : far,
-        );
-        const along = end.clone().sub(jointPoint).setY(0).normalize();
-        normal = new Vector3(along.z, 0, -along.x);
-        const front = verticesIn(
-            model,
-            rest,
-            `Bat_FingerFront_${side}`,
-            innerPivot,
-        );
-        const tip = front.reduce((far, point) =>
-            point.distanceTo(jointPoint) > far.distanceTo(jointPoint)
-                ? point
-                : far,
-        );
-        if (normal.dot(tip.clone().sub(jointPoint)) < 0) normal.negate();
-    }
-    const outboard = (point: Vector3) =>
-        normal.dot(point.clone().sub(jointPoint).setY(0));
-    const edge = Math.max(
-        ...verticesIn(model, rest, innerPanel, innerPivot).map(outboard),
-    );
-    // The outer panel's lip: the part that lies on the inner panel at rest,
-    // away from the joint itself.
-    const outer = verticesIn(model, rest, outerPanel, innerPivot);
-    const lip = outer
+    const inner = verticesIn(model, rest, innerPanel, innerPivot);
+    const onInner = outline(inner);
+    const lip = verticesIn(model, rest, outerPanel, innerPivot)
         .map((point, index) => ({ index, point }))
         .filter(
-            ({ point }) =>
-                outboard(point) <= edge && point.distanceTo(jointPoint) > 0.1,
+            ({ point }) => point.distanceTo(jointPoint) > 0.1 && onInner(point),
         );
+    // The seam line: the lip's long axis, through its centre.
+    const centre = lip
+        .reduce((sum, { point }) => sum.add(point), new Vector3())
+        .divideScalar(Math.max(1, lip.length))
+        .setY(0);
+    let xx = 0;
+    let xz = 0;
+    let zz = 0;
+    for (const { point } of lip) {
+        const dx = point.x - centre.x;
+        const dz = point.z - centre.z;
+        xx += dx * dx;
+        xz += dx * dz;
+        zz += dz * dz;
+    }
+    const angle = Math.atan2(2 * xz, xx - zz) / 2;
+    const normal = new Vector3(-Math.sin(angle), 0, Math.cos(angle));
+    const innerCentre = inner
+        .reduce((sum, point) => sum.add(point), new Vector3())
+        .divideScalar(inner.length)
+        .setY(0);
+    if (normal.dot(innerCentre.sub(centre)) > 0) normal.negate();
+    const outboard = (point: Vector3) =>
+        normal.dot(point.clone().setY(0).sub(centre));
+    const edge = Math.max(...inner.map(outboard));
     return { edge, innerPivot, lip, outboard, outerPanel };
 }
 
@@ -638,6 +653,68 @@ describe('Bat game asset', () => {
                     }
                 }
             }
+        }
+    });
+
+    it('never leaves the forearm panel sticking out behind the folded wing', () => {
+        const model = readBatModel();
+        for (const side of sides) {
+            const root = `Bat_WingRootPivot_${side}`;
+            // How far back (+z) a panel reaches in the wing root's space,
+            // which the flap turns about the long axis.
+            const back = (world: WorldMatrix, part: string) =>
+                Math.max(
+                    ...verticesIn(
+                        model,
+                        world,
+                        `Bat_${part}_${side}`,
+                        root,
+                    ).map((point) => point.z),
+                );
+            for (const name of ['Bat_Flap', 'Bat_Glide', 'Bat_Roost']) {
+                const clip = model.clip(name);
+                for (const time of clip.times) {
+                    const world = model.world(clip.pose(time));
+                    const forearm = back(world, 'OuterMembrane');
+                    const rest = Math.max(
+                        back(world, 'InnerMembrane'),
+                        back(world, 'HandMembrane'),
+                    );
+                    // The swept hand takes the membrane behind the forearm
+                    // with it, so no bare forearm corner trails the wing.
+                    assert.ok(
+                        forearm <= rest + 0.03,
+                        `${name} ${time.toFixed(2)}: ${side} forearm panel trails the wing by ${(forearm - rest).toFixed(3)}`,
+                    );
+                }
+            }
+        }
+    });
+
+    it('mirrors the R wing from the L wing', () => {
+        const model = readBatModel();
+        const rest = model.world();
+        for (const part of [
+            'InnerMembrane',
+            'OuterMembrane',
+            'HandMembrane',
+            'UpperArm',
+            'Forearm',
+            'FingerFront',
+            'FingerMid',
+            'FingerBack',
+            'ThumbClaw',
+        ]) {
+            const left = verticesIn(model, rest, `Bat_${part}_L`).map(
+                (point) => new Vector3(-point.x, point.y, point.z),
+            );
+            const right = verticesIn(model, rest, `Bat_${part}_R`);
+            assert.equal(right.length, left.length, `${part} vertex count`);
+            const gap = Math.max(...right.map((point) => nearest(left, point)));
+            assert.ok(
+                gap < 1e-4,
+                `${part}: R is ${gap.toFixed(4)} off L's mirror`,
+            );
         }
     });
 

@@ -21,12 +21,15 @@ so however far the clips turn it, its exit slot only slides round the round
 body. Each wing is three membrane panels, one per segment: the arm panel on
 the root pivot, the forearm panel on the elbow pivot and the hand panel on
 the hand pivot. Deep violet bones run along the leading edge (upper arm,
-forearm) and fan from the wrist to the three finger tips; the fifth finger
-lies on the seam between the forearm and hand panels, and every joint is a
-ball centred on its pivot (the bone caps), so the joints never open. Each
-seam overlaps by `LIP`, and the fold only turns the outer panel back over
-the inner one, so no gap opens. `set_wing_clips` writes the elbow and hand
-keys of Bat_Flap and Bat_Roost: the wing stays spread through the
+forearm) and fan from the wrist to the three finger tips, and every joint is
+a ball centred on its pivot (the bone caps), so the joints never open. The
+elbow seam runs straight back from the elbow; the hand seam runs from the
+wrist diagonally back to the trailing edge near the elbow, so the hand panel
+holds the membrane behind the forearm out to the fifth finger and takes it
+along when it folds: the swept hand leaves no bare forearm corner behind it.
+Each seam overlaps by `LIP`, and the fold only turns the outer panel back
+over the inner one, so no gap opens. `set_wing_clips` writes the elbow and
+hand keys of Bat_Flap and Bat_Roost: the wing stays spread through the
 downstroke and folds back at the elbow and the wrist on the upstroke, the
 hand trailing down, which shortens the span by about a quarter; Bat_Glide
 leaves the joints at rest, spread. The bat centre sits on the flight path
@@ -104,7 +107,7 @@ WING_CAP = 5.0
 BONE_R = 0.066  # the stripe seen from above stays >= 0.12 model units (0.03 game units)
 BONE_Z = 0.03  # bones stand this far above the membrane's mid-plane
 BONE_SEGMENTS = 6
-THUMB_R = 0.088  # the wrist knob: holds the bones' open ends (0.95 BONE_R) at any hand angle
+THUMB_R = 0.09  # the wrist knob: holds the bones' open ends (0.95 BONE_R) at any hand angle
 # The L wing in its plane (x out, y back; the plane holds the wing axis).
 # The joints are on the bone axis, BONE_Z above the plane, and the elbow and
 # hand pivots sit on them.
@@ -113,21 +116,34 @@ ELBOW = Vector((0.56, -0.13))
 WRIST = Vector((0.90, -0.29))
 TIPS = [Vector((1.42, -0.12)), Vector((1.26, 0.36)), Vector((0.86, 0.60))]  # fingers 3, 4 and 5
 FINGER_REACH = (0.86, 0.86, 0.94)  # how far each finger bone runs toward its tip
-LIP = 0.06  # each seam overlaps this much; the fifth finger covers the hand seam
+LIP = 0.06  # each seam overlaps this much
 # Panel outlines, with ("scallop", bow) between finger tips bowing toward
 # the panel's centre. Leading edges run 0.03 ahead of the bone axis, under
-# the bone; seams run straight back from the elbow (x = 0.56) and along the
-# fifth finger, the outer panel reaching LIP under the inner one. The arm
-# panel's root runs along the wing axis inside the body, 0.14 off it, so
-# raised wings never meet over the back.
-ARM_PANEL = (Vector((0.38, 0.16)), [(0.14, 0.02), (0.25, -0.048), (0.55, -0.158), (0.565, 0.10), (0.56, 0.47),
-                                     ("scallop", 0.10), (0.30, 0.44), (0.16, 0.28)], 10, (0.7,))
-FOREARM_PANEL = (Vector((0.70, 0.12)), [(0.50, -0.13), (0.547, -0.157), (0.887, -0.317), (0.93, -0.29),
-                                         (0.915, 0.15), (0.89, 0.60), ("scallop", 0.12),
-                                         (0.56 - LIP, 0.49), (0.56 - LIP, 0.10)], 14, WING_TOP_RINGS)
-HAND_PANEL = (Vector((1.06, 0.10)), [(0.87, -0.29), (0.909, -0.319), (1.20, -0.225), (1.429, -0.149),
-                                      ("scallop", 0.15), tuple(TIPS[1]), ("scallop", 0.14), (0.83, 0.60),
-                                      (0.855, 0.15)], 20, WING_TOP_RINGS)
+# the bone. The elbow seam runs straight back from the elbow (x = 0.56); the
+# hand seam runs straight from the wrist to HAND_SEAM, just inside the
+# trailing edge, so the forearm panel narrows toward the wrist and the hand
+# panel holds the membrane behind it, its trailing edge running from the
+# fifth finger to the arm panel. The outer panel reaches LIP under the inner
+# one. Corners a fold uncovers are tucked in: the arm panel's back corner is
+# cut (the forearm and hand panels fill it while the wing is spread), and
+# the forearm panel's back edge sits inside the arm panel's once the elbow
+# folds. Points along the forearm's straight edges keep the rounding from
+# bulging its short back edge. The arm panel's root runs along the wing axis
+# inside the body, 0.14 off it, so raised wings never meet over the back.
+HAND_SEAM = Vector((0.66, 0.42))
+_SEAM = (Vector((0.93, -0.29)), HAND_SEAM)
+ARM_PANEL = (Vector((0.38, 0.16)), [(0.14, 0.02), (0.25, -0.048), (0.55, -0.158), (0.565, 0.10), (0.56, 0.38),
+                                     (0.52, 0.45), ("scallop", 0.10), (0.30, 0.44), (0.16, 0.28)], 10, (0.7,))
+FOREARM_PANEL = (Vector((0.66, 0.12)), [(0.50, -0.13), (0.547, -0.157), (0.887, -0.317), tuple(_SEAM[0]),
+                                         tuple(_SEAM[0].lerp(_SEAM[1], 0.5)), tuple(_SEAM[0].lerp(_SEAM[1], 0.85)),
+                                         tuple(HAND_SEAM), (0.58, 0.44), (0.56 - LIP, 0.46), (0.56 - LIP, 0.36),
+                                         (0.56 - LIP, 0.10)], 12, WING_TOP_RINGS)
+# The hand's inner edge runs from (0.87, -0.29) to (0.565, 0.485), LIP inboard
+# of the forearm's; its trailing edge curves from the fifth finger to the arm.
+HAND_PANEL = (Vector((1.02, 0.16)), [(0.87, -0.29), (0.909, -0.319), (1.20, -0.225), (1.429, -0.149),
+                                      ("scallop", 0.15), tuple(TIPS[1]), ("scallop", 0.14), tuple(TIPS[2]),
+                                      (0.78, 0.54), (0.69, 0.50), (0.61, 0.485), (0.565, 0.485)], 22,
+                                     WING_TOP_RINGS)
 
 # Bat_Flap folds the wing on the upstroke. The root's keys (left as they
 # are) put the top of the stroke at frame 7 and the bottom at frame 13, so
@@ -138,7 +154,7 @@ HAND_PANEL = (Vector((1.06, 0.10)), [(0.87, -0.29), (0.909, -0.319), (1.20, -0.2
 # vertical, which sweeps it back when positive). The R pivots mirror them.
 FLAP_FOLD = ((1, 0.55), (4, 0.3), (7, 0.1), (10, 0.0), (13, 0.05), (16, 0.75), (19, 1.0), (22, 0.85), (25, 0.55))
 ELBOW_FOLD = (-0.12, 0.34)
-HAND_FOLD = (-0.28, 0.80)
+HAND_FOLD = (-0.22, 0.80)
 # Bat_Roost (the bat is hidden while it plays, but it shows through the
 # fade into Bat_Flap as the bat emerges): the raised wings fold back.
 ROOST_FOLD = ((1, 1.0), (24, 1.08), (48, 1.0))
@@ -159,10 +175,12 @@ def rest_space(objects):
     """World matrices in the GLB rest: every animated pivot unturned.
 
     The .blend opens with Bat_Roost evaluated into the pivots, so their
-    stored rotations are not the rest three.js starts from. No clip moves a
-    pivot's location, and the GLB gives every pivot its location (the
-    elbow and hand pivots sit on their joints, the others at the origin)
-    with no rotation or scale.
+    stored rotations are not the rest three.js starts from. The GLB gives
+    every pivot its stored location (the elbow and hand pivots sit on their
+    joints, the others at the origin) with no rotation or scale. Only
+    Bat_BodyPivot has a location key (in Bat_Flap and Bat_Glide), and its
+    stored location and first key are both zero, so its stored location is
+    still its rest.
     """
     out = {}
 
@@ -376,13 +394,14 @@ def pillow(kit, part, material, frame, outline, thickness, segments, top_rings, 
 def panel(kit, part, material, spec, sx):
     """One wing segment's membrane: a rounded pillow in the wing plane,
     from an L-wing (centre, outline, segments, top rings) spec, mirrored
-    for R."""
+    for R. The R outline runs backwards from the same first point, so the
+    pillow resamples it at the mirrored points and R is an exact mirror."""
     centre, points, segments, top_rings = spec
     outline = outline_points(points, centre)
     frame = Matrix.Translation((sx * centre.x, centre.y, 0.0))
     local = [(sx * (p.x - centre.x), p.y - centre.y) for p in outline]
     if sx < 0:
-        local.reverse()
+        local = local[:1] + local[:0:-1]
     pillow(kit, part, material, frame, local, MEMBRANE, segments, top_rings, WING_BOTTOM_RINGS, WING_CAP)
 
 
