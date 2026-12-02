@@ -8,6 +8,7 @@ import {
     evaluateFencedFrameAcceptance,
     fencedFrameMeasurementMode,
     fencedFrameScenarios,
+    measureFencedFramesInPage,
     resolveFencedFrameRequest,
     summarizeFencedFrames,
     summarizeFrameTimes,
@@ -91,8 +92,9 @@ test('the edge probe reports the edges over an empty frame', () => {
             edgeProbe: {
                 all: frames([9, 10, 11], 300, 50_000),
                 edgeMeshCount: 12,
-                edgesOnly: frames([2, 2.5, 3], 12, 20_000),
-                empty: frames([0.5, 0.5, 0.6], 0, 0),
+                edgesOnly: frames([2, 2.5, 3], 13, 20_002),
+                // A background or anything else an empty frame still draws.
+                empty: frames([0.5, 0.5, 0.6], 1, 2),
             },
             frame: frames([10, 11, 12], 310, 52_000),
         },
@@ -103,7 +105,9 @@ test('the edge probe reports the edges over an empty frame', () => {
     assert.equal(summary.drawsPerFrame, 310);
     assert.equal(summary.trianglesPerFrame, 52_000);
     assert.equal(summary.edgeProbe.edgeCostMs, 2);
+    assert.equal(summary.edgeProbe.edgeDrawsPerFrame, 12);
     assert.equal(summary.edgeProbe.edgeTrianglesPerFrame, 20_000);
+    assert.equal(summary.edgeProbe.emptyDrawsPerFrame, 1);
 
     const markdown = buildFencedFrameMarkdown([
         { name: 'game-high-target-low-fenced-desktop', fencedFrames: summary },
@@ -114,6 +118,8 @@ test('the edge probe reports the edges over an empty frame', () => {
         markdown,
         /\| game-high-target-low-fenced-desktop \| 1280x720 \| 1x \| 3 \| 11\.00 \|/,
     );
+    // Edge meshes, draws and triangles, the empty frame's taken off.
+    assert.match(markdown, /\| 12 \| 12 \| 20000 \|/);
     assert.match(markdown, /\| 2\.00 \|$/m);
     assert.doesNotMatch(markdown, /not-fenced/);
 });
@@ -203,4 +209,133 @@ test('fenced frame acceptance needs the tier, the garden and every frame', () =>
         }).pass,
         false,
     );
+});
+
+/**
+ * A stand-in for the page: a scene of plain objects, a renderer that issues
+ * one `drawElements` per shown mesh, and a react-three-fiber root whose loop
+ * adds an animal while the fenced frames run, as the garden does.
+ */
+function createFakeGarden() {
+    const createObject = (name, materialName = 'Material.Ground') => ({
+        children: [],
+        isMesh: true,
+        material: { name: materialName },
+        name,
+        parent: null,
+        visible: true,
+    });
+    const scene = {
+        children: [],
+        isScene: true,
+        traverse(callback) {
+            const visit = (object) => {
+                callback(object);
+                for (const child of object.children) visit(child);
+            };
+            visit(this);
+        },
+    };
+    const add = (object) => {
+        object.parent = scene;
+        scene.children.push(object);
+        return object;
+    };
+    const shown = (object) => {
+        for (let node = object; node; node = node.parent) {
+            if (node.visible === false) return false;
+        }
+        return true;
+    };
+    class FakeContext {
+        TRIANGLES = 4;
+        TRIANGLE_STRIP = 5;
+        TRIANGLE_FAN = 6;
+        RGBA = 6408;
+        UNSIGNED_BYTE = 5121;
+        drawingBufferWidth = 1280;
+        drawingBufferHeight = 720;
+        getExtension() {
+            return null;
+        }
+        drawElements() {}
+        readPixels() {}
+    }
+    const context = new FakeContext();
+    const drawn = [];
+    const gl = {
+        getContext: () => context,
+        render(renderScene) {
+            renderScene.traverse((object) => {
+                if (object.isMesh && shown(object)) {
+                    drawn.push(object.name);
+                    context.drawElements(context.TRIANGLES, 3 * 10);
+                }
+            });
+        },
+        setRenderTarget() {},
+    };
+    let advances = 0;
+    const state = {
+        advance() {
+            advances += 1;
+            // An animal arrives after the scene was first seen.
+            if (advances === 2) add(createObject('Butterfly'));
+            gl.render(scene);
+        },
+        camera: {},
+        gl,
+        invalidate() {},
+        scene,
+    };
+    scene.__r3f = { root: { getState: () => state } };
+    add(createObject('Lawn'));
+    add(createObject('Lip', 'Material.Grass:TerrainEdge'));
+    add(createObject('Verge', 'Material.Grass:TerrainEdge'));
+    const hiddenStone = add(createObject('Stone'));
+    hiddenStone.visible = false;
+    return { drawn, scene };
+}
+
+test('the edge probe hides objects that arrive after the fenced frames', async () => {
+    const { drawn, scene } = createFakeGarden();
+    const previousScenes = globalThis.__gameProfileFencedFrameScenes;
+    globalThis.__gameProfileFencedFrameScenes = [new WeakRef(scene)];
+    try {
+        const raw = await measureFencedFramesInPage({
+            edgeMaterialTag: terrainEdgeMaterialTag,
+            edgeProbeFrames: 4,
+            frames: 3,
+            warmupFrames: 1,
+        });
+        assert.equal(raw.frame.times.length, 3);
+        assert.equal(raw.edgeProbe.edgeMeshCount, 2);
+        // Lawn, both edges and the butterfly; the stone stays hidden.
+        assert.deepEqual(raw.edgeProbe.all.draws, [4, 4, 4, 4]);
+        assert.deepEqual(raw.edgeProbe.edgesOnly.draws, [2, 2, 2, 2]);
+        assert.deepEqual(raw.edgeProbe.edgesOnly.triangles, [20, 20, 20, 20]);
+        assert.deepEqual(raw.edgeProbe.empty.draws, [0, 0, 0, 0]);
+        assert.ok(!drawn.includes('Stone'));
+        // Every object is as the game left it, the late one included.
+        assert.deepEqual(
+            scene.children.map((object) => [object.name, object.visible]),
+            [
+                ['Lawn', true],
+                ['Lip', true],
+                ['Verge', true],
+                ['Stone', false],
+                ['Butterfly', true],
+            ],
+        );
+        const summary = summarizeFencedFrames(raw, {
+            cpuThrottlingRate: 1,
+            edgeProbeFrames: 4,
+            frames: 3,
+            warmupFrames: 1,
+        });
+        assert.equal(summary.edgeProbe.edgeDrawsPerFrame, 2);
+        assert.equal(summary.edgeProbe.edgeTrianglesPerFrame, 20);
+    } finally {
+        globalThis.__gameProfileFencedFrameScenes = previousScenes;
+    }
 });

@@ -17,9 +17,16 @@
  * The edge probe then draws the scene through Three's plain render path three
  * ways (all, terrain edges only, nothing) with the same fence, so the per-pixel
  * cost of the rim lips and grass verges shows on its own. Edge pieces are the
- * meshes whose material name carries `terrainEdgeMaterialTag`.
+ * meshes whose material name carries `terrainEdgeMaterialTag`; the edge
+ * material keeps a shader hook signature of its own, so static packets never
+ * give the tag to a block top. The scene keeps changing while the probe runs
+ * (animals arrive, the game's own loop runs between batches), so every probe
+ * frame walks it afresh, hides what its condition leaves out just before it
+ * draws and shows it again right after, outside the timing.
  */
-export const fencedFrameMeasurementMode = 'r3f-advance-readpixels-fence-v1';
+// v2: the edge probe hides objects added after the fenced frames and
+// subtracts what an empty frame draws from the edge counts.
+export const fencedFrameMeasurementMode = 'r3f-advance-readpixels-fence-v2';
 export const terrainEdgeMaterialTag = ':TerrainEdge';
 export const defaultFencedFrameCount = 150;
 export const defaultFencedFrameWarmupCount = 30;
@@ -213,9 +220,38 @@ export async function measureFencedFramesInPage({
             context.UNSIGNED_BYTE,
             pixel,
         );
+    const isRenderable = (object) =>
+        object.isMesh || object.isLine || object.isPoints || object.isSprite;
+    const isEdge = (object) =>
+        (Array.isArray(object.material)
+            ? object.material
+            : [object.material]
+        ).some((material) => material?.name?.includes(edgeMaterialTag));
+    // Objects a probe frame hid, shown again once it is drawn.
+    const hidden = [];
+    const showHidden = () => {
+        for (const object of hidden) object.visible = true;
+        hidden.length = 0;
+    };
+    // Walks the scene as it is now, so objects added since the last frame
+    // are hidden too.
+    const hideAllBut = (keep) => () => {
+        state.scene.traverse((object) => {
+            if (isRenderable(object) && object.visible && !keep(object)) {
+                object.visible = false;
+                hidden.push(object);
+            }
+        });
+    };
     // Ten frames per task keeps every task short; frames inside a task run
-    // back to back, so nothing else reaches the GPU between them.
-    const timeFrames = async (count, warmup, renderFrame) => {
+    // back to back, so nothing else reaches the GPU between them. `prepare`
+    // and `finish` run outside the timing.
+    const timeFrames = async (
+        count,
+        warmup,
+        renderFrame,
+        { finish, prepare } = {},
+    ) => {
         const times = [];
         const draws = [];
         const triangles = [];
@@ -225,12 +261,14 @@ export async function measureFencedFramesInPage({
                 batch < 10 && index < warmup + count;
                 batch++, index++
             ) {
+                prepare?.();
                 counters.draws = 0;
                 counters.triangles = 0;
                 const startedAt = performance.now();
                 renderFrame();
                 fence();
                 const endedAt = performance.now();
+                finish?.();
                 if (index >= warmup) {
                     times.push(endedAt - startedAt);
                     draws.push(counters.draws);
@@ -243,23 +281,6 @@ export async function measureFencedFramesInPage({
     };
 
     let timestamp = performance.now();
-    const renderables = [];
-    state.scene.traverse((object) => {
-        if (
-            object.isMesh ||
-            object.isLine ||
-            object.isPoints ||
-            object.isSprite
-        )
-            renderables.push(object);
-    });
-    const isEdge = (object) =>
-        (Array.isArray(object.material)
-            ? object.material
-            : [object.material]
-        ).some((material) => material?.name?.includes(edgeMaterialTag));
-    const edgeObjects = renderables.filter(isEdge);
-    const visibility = renderables.map((object) => object.visible);
     const renderPlain = () => {
         gl.setRenderTarget(null);
         gl.render(state.scene, state.camera);
@@ -271,23 +292,23 @@ export async function measureFencedFramesInPage({
         });
         let edgeProbe = null;
         if (edgeProbeFrames > 0) {
-            const all = await timeFrames(edgeProbeFrames, 10, renderPlain);
-            renderables.forEach((object, index) => {
-                object.visible = visibility[index] && isEdge(object);
+            let edgeMeshCount = 0;
+            state.scene.traverse((object) => {
+                if (isRenderable(object) && object.visible && isEdge(object))
+                    edgeMeshCount += 1;
             });
+            const all = await timeFrames(edgeProbeFrames, 10, renderPlain);
             const edgesOnly = await timeFrames(
                 edgeProbeFrames,
                 10,
                 renderPlain,
+                { finish: showHidden, prepare: hideAllBut(isEdge) },
             );
-            for (const object of renderables) object.visible = false;
-            const empty = await timeFrames(edgeProbeFrames, 10, renderPlain);
-            edgeProbe = {
-                all,
-                edgeMeshCount: edgeObjects.length,
-                edgesOnly,
-                empty,
-            };
+            const empty = await timeFrames(edgeProbeFrames, 10, renderPlain, {
+                finish: showHidden,
+                prepare: hideAllBut(() => false),
+            });
+            edgeProbe = { all, edgeMeshCount, edgesOnly, empty };
         }
         return {
             canvas: {
@@ -298,9 +319,7 @@ export async function measureFencedFramesInPage({
             frame,
         };
     } finally {
-        renderables.forEach((object, index) => {
-            object.visible = visibility[index];
-        });
+        showHidden();
         for (const undo of restore) undo();
         // Leave the scene as the game drew it.
         state.invalidate?.();
@@ -367,13 +386,27 @@ export function summarizeFencedFrames(raw, request) {
         const all = summarizeFrameTimes(raw.edgeProbe.all.times);
         const edgesOnly = summarizeFrameTimes(raw.edgeProbe.edgesOnly.times);
         const empty = summarizeFrameTimes(raw.edgeProbe.empty.times);
+        // Whatever an empty frame still draws is not the edges'.
+        const emptyDrawsPerFrame = medianOf(raw.edgeProbe.empty.draws) ?? 0;
+        const emptyTrianglesPerFrame =
+            medianOf(raw.edgeProbe.empty.triangles) ?? 0;
+        const minusEmpty = (value, emptyValue) =>
+            value === null ? null : Math.max(0, value - emptyValue);
         summary.edgeProbe = {
             all,
-            edgeDrawsPerFrame: medianOf(raw.edgeProbe.edgesOnly.draws),
+            edgeDrawsPerFrame: minusEmpty(
+                medianOf(raw.edgeProbe.edgesOnly.draws),
+                emptyDrawsPerFrame,
+            ),
             edgeMeshCount: raw.edgeProbe.edgeMeshCount,
-            edgeTrianglesPerFrame: medianOf(raw.edgeProbe.edgesOnly.triangles),
+            edgeTrianglesPerFrame: minusEmpty(
+                medianOf(raw.edgeProbe.edgesOnly.triangles),
+                emptyTrianglesPerFrame,
+            ),
             edgesOnly,
             empty,
+            emptyDrawsPerFrame,
+            emptyTrianglesPerFrame,
             // The edges' own cost: drawing them alone, over an empty frame.
             edgeCostMs:
                 raw.edgeProbe.edgeMeshCount > 0 &&
@@ -501,22 +534,22 @@ export function buildFencedFrameMarkdown(scenarios) {
     const lines = [
         '## Fenced frame cost',
         '',
-        `Back-to-back frames of the scene's own render loop, each waiting for the GPU through a 1x1 \`readPixels\` (${fencedFrameMeasurementMode}). Unlike the GPU timer and \`gl.finish()\`, it includes all fragment work of the frame. The edge probe draws the plain scene, the terrain edge pieces alone and nothing; edge cost is edges alone minus nothing.`,
+        `Back-to-back frames of the scene's own render loop, each waiting for the GPU through a 1x1 \`readPixels\` (${fencedFrameMeasurementMode}). Unlike the GPU timer and \`gl.finish()\`, it includes all fragment work of the frame. The edge probe draws the plain scene, the terrain edge pieces alone and nothing; edge cost, draws and triangles are edges alone minus nothing.`,
         '',
-        '| Scenario | Canvas | CPU throttle | Frames | Median ms | p90 ms | Min ms | Draws | Triangles | Edge meshes | Edge triangles | Plain all ms | Edges only ms | Empty ms | Edge cost ms |',
-        '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+        '| Scenario | Canvas | CPU throttle | Frames | Median ms | p90 ms | Min ms | Draws | Triangles | Edge meshes | Edge draws | Edge triangles | Plain all ms | Edges only ms | Empty ms | Edge cost ms |',
+        '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
     ];
     for (const scenario of measured) {
         const fenced = scenario.fencedFrames;
         if (fenced.error) {
             lines.push(
-                `| ${scenario.name} | n/a | ${cell(fenced.request?.cpuThrottlingRate, 0)} | 0 | ${fenced.error} |  |  |  |  |  |  |  |  |  |  |`,
+                `| ${scenario.name} | n/a | ${cell(fenced.request?.cpuThrottlingRate, 0)} | 0 | ${fenced.error} |  |  |  |  |  |  |  |  |  |  |  |`,
             );
             continue;
         }
         const probe = fenced.edgeProbe;
         lines.push(
-            `| ${scenario.name} | ${fenced.canvas.width}x${fenced.canvas.height} | ${cell(fenced.request.cpuThrottlingRate, 0)}x | ${fenced.frame.count} | ${cell(fenced.frame.medianMs)} | ${cell(fenced.frame.p90Ms)} | ${cell(fenced.frame.minMs)} | ${cell(fenced.drawsPerFrame, 0)} | ${cell(fenced.trianglesPerFrame, 0)} | ${cell(probe?.edgeMeshCount, 0)} | ${cell(probe?.edgeTrianglesPerFrame, 0)} | ${cell(probe?.all.medianMs)} | ${cell(probe?.edgesOnly.medianMs)} | ${cell(probe?.empty.medianMs)} | ${cell(probe?.edgeCostMs)} |`,
+            `| ${scenario.name} | ${fenced.canvas.width}x${fenced.canvas.height} | ${cell(fenced.request.cpuThrottlingRate, 0)}x | ${fenced.frame.count} | ${cell(fenced.frame.medianMs)} | ${cell(fenced.frame.p90Ms)} | ${cell(fenced.frame.minMs)} | ${cell(fenced.drawsPerFrame, 0)} | ${cell(fenced.trianglesPerFrame, 0)} | ${cell(probe?.edgeMeshCount, 0)} | ${cell(probe?.edgeDrawsPerFrame, 0)} | ${cell(probe?.edgeTrianglesPerFrame, 0)} | ${cell(probe?.all.medianMs)} | ${cell(probe?.edgesOnly.medianMs)} | ${cell(probe?.empty.medianMs)} | ${cell(probe?.edgeCostMs)} |`,
         );
     }
     lines.push('');
