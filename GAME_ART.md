@@ -1204,7 +1204,12 @@ afterwards: each must give a byte-identical GLB.
 
 - Node names, transforms, parents, animations and material names never
   change, and `glbdiff` stays `ok`. Only mesh data changes, and which of the
-  asset's existing materials a node uses.
+  asset's existing materials a node uses. The one exception is moving a
+  pivot to its joint (the slug, below): the pivot's translation changes and
+  each of its children's changes back by the same amount, so every node
+  keeps its rest-pose world transform, and names, parents, rotations,
+  scales, mesh names, clips and materials stay. The entity code that poses
+  the pivots changes with it.
 - Keep one material per node. three.js loads a node with several materials
   as a `Group` holding one mesh per material, named after the mesh data, not
   the node. The generated `GameAssets.tsx` types each mesh node as a
@@ -1220,9 +1225,8 @@ afterwards: each must give a byte-identical GLB.
   neighbour (`hidden_nub`). Never make a nub of the only mesh under a pivot
   that a clip or the code moves: the motion disappears. The sheep's chewing
   moved nothing until `Sheep_Jaw` became a chin roll. Current exceptions,
-  waiting for a decision: `Frog_Eyelid_*`, the slug's `Slug_MiddleBody`,
-  `Slug_Foot` and lower feelers, and the bat's elbow and hand wing nodes
-  (all below).
+  waiting for a decision: `Frog_Eyelid_*` and the bat's elbow and hand wing
+  nodes (both below).
 - A node a clip animates keeps its role. Only nodes nothing animates may
   take another job: `Cat_Eyelid_*` hold the cat's glints because no clip
   moves them; a blink clip would need the glints moved first. `Frog_Blink`
@@ -1238,15 +1242,37 @@ afterwards: each must give a byte-identical GLB.
   pose checks on animals that have both clips and code poses.
 - Author legs, feet, wings and tail slices in their own pivot frames, so
   every clip and procedural rotation moves them cleanly.
-- Some rigs keep their pivots at the model origin: every slug pivot,
-  feelers included, and the bat's wing pivots. A joint there cannot
-  hide inside a sphere on the pivot. Cut where the relative motion only
-  slides along the surface (the slug cuts at y = 0), let an overlapping pad
-  stand clear of the body by more than the parts move, and check the gap
-  between the eyes at the code's independent feeler wobbles. Panels on the
-  bat's elbow and hand pivots fan out as spikes at the top of a flap, so
-  each bat wing is one panel on its root pivot. A folding wing needs those
-  pivots moved to the elbow and wrist, which is a rig change.
+- Some rigs keep their pivots at the model origin: the bat's wing pivots.
+  A joint there cannot hide inside a sphere on the pivot. Cut where the
+  relative motion only slides along the surface and let an overlapping pad
+  stand clear of the body by more than the parts move. Panels on the bat's
+  elbow and hand pivots fan out as spikes at the top of a flap, so each bat
+  wing is one panel on its root pivot. A folding wing needs those pivots
+  moved to the elbow and wrist, which is a rig change.
+- The slug's pivots sit at its joints (moved there from the model origin
+  for #5922). Its body is four segments cut on shared rings from one loft:
+  `Slug_Head`, `Slug_MiddleBody` under the mantle, `Slug_RearBody` and
+  `Slug_Foot`, the tail end of its foot. Each body pivot is on the ground
+  on the centre line: the head's at the joint behind it, the rear's and the
+  foot's at the joint in front of them, the middle's halfway between its
+  two joints, and the mantle's above the middle's, so the mantle turns with
+  it. The eye stalks and the lower feelers (a stalk with a round knob,
+  forward, out and up from the face's front corners, so they never read as
+  legs) turn about their roots in the head. Past each joint a segment
+  carries a dome into its neighbour: one ring of the neighbour's section
+  shrunk toward its widest line (`JOINT_DOME`, 28°) and a pole, like a ball
+  on the pivot, shrunk by more than the joint bends, so a bend never opens
+  a gap. The segments take the uncut loft's normals, so the cuts do not
+  show at rest. The pivots are siblings, so `slugRig.ts` carries the head
+  and rear pivots on the middle's two ends and the foot pivot on the rear's
+  back end, and the joints stay closed while the middle and foot stretch.
+  The module moves the pivots on every build (`place_pivots`) and rounds
+  the locations, so it gives the same GLB from this rig or from the old one
+  with every pivot at the origin. Its checks print, for every code pose,
+  the seam step at each joint (how far a joint ring stands out of its
+  neighbour, at most 0.012), each segment's lowest point (the feeding dip
+  sinks the face 0.026; nothing lifts), the mantle's clearance and the gap
+  between the eyes at the independent feeler wobbles.
 - Feet stand on the ground at rest, within 0.03 model units in clip poses.
   Facing does not change. Width, length and height stay within 10% of the
   model the redesign replaced (the GLB at the branch point, not the in-place
@@ -1497,7 +1523,7 @@ it keeps the face kit's gloss on ink, glints and muzzles (`Bees.tsx`,
   more than 15% over (3,450), and about 2,000 per small critter, small bird
   or insect, never more than 15% over (2,300). The farm animals and pets
   render 3,216 to 3,444 (the cow 3,442, 3,886 in the file with both coats),
-  the critters and insects 1,938 to 2,294.
+  the critters and insects 1,950 to 2,294.
 - Spend triangles where the camera sees an outline: head and body
   silhouettes, ear and lining rims, hoof and paw rims. Save them on hidden
   parts: buried leg tops (`arc=1`), soles, decal interiors.

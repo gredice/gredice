@@ -450,7 +450,7 @@ colour, with metalness 0.
 | Farm animals | cow, horse, goat, sheep, piglet | Long faceted bodies on stick legs, small heads, black or grey accents | A plush loaf with a big head, a wide glossy muzzle, chunky hooves in one mauve role, bold patches. The horse keeps a thick neck under its mane; the sheep's fleece is one cloud with a scalloped hem; the piglet has a snout disc and a corkscrew tail; the goat has golden horns, a beard and a collar with a charm. |
 | Pets | cat, dog, rabbit | Low-poly heads, whiskers, separate blocky paws | A round bean with a head about as big as the body, cream socks, cone or slab ears with linings where the rig has a node for one. The dog's legs swing about their own middle (`mid_pivot_leg`). |
 | Birds | chicken, small bird | Faceted bodies, thin legs and toes | One egg with a big head, wing panels, a curled beak and chunky feet. |
-| Small critters | squirrel, frog, slug, bat, hedgehog | Lumpy clusters, thin feelers and membranes, a faceted spiky lump | One bean each. The squirrel's tail is one smooth plume; the frog is a squat body with a wide head and two eye domes; the slug is one tapered loft; the bat is one fuzzy bean with big lined ears and soft violet wings; the hedgehog is a big cream face with round lined ears in a domed coat of soft, round-tipped spine tufts that radiate from it. |
+| Small critters | squirrel, frog, slug, bat, hedgehog | Lumpy clusters, thin feelers and membranes, a faceted spiky lump | One bean each. The squirrel's tail is one smooth plume; the frog is a squat body with a wide head and two eye domes; the slug is one tapered loft, cut into four segments that bend at their joints; the bat is one fuzzy bean with big lined ears and soft violet wings; the hedgehog is a big cream face with round lined ears in a domed coat of soft, round-tipped spine tufts that radiate from it. |
 | Insects | bee, butterfly, ladybug | Faceted bodies, hair-thin legs and antennae | Round bodies read by silhouette and colour blocks: wrap-round bee stripes, cushion butterfly wings, a glossy ladybug dome with six big spots, and a face on each. |
 
 Triangles in the file, before and after, from `glbdiff`:
@@ -459,18 +459,19 @@ Triangles in the file, before and after, from `glbdiff`:
 | --- | --- | --- | --- | --- | --- |
 | Cow | 2,248 | 3,886 (3,442 drawn) | Squirrel | 1,232 | 2,284 |
 | Horse | 2,256 | 3,428 | Frog | 2,060 | 2,294 |
-| Goat | 1,772 | 3,402 | Slug | 844 | 1,938 |
+| Goat | 1,772 | 3,402 | Slug | 844 | 2,214 |
 | Sheep | 1,792 | 3,440 | Bat | 793 | 2,280 |
 | Piglet | 1,200 | 3,408 | Small bird | 712 | 2,220 |
 | Chicken | 1,318 | 3,216 | Bee | 1,594 | 1,950 |
 | Dog | 3,620 | 3,438 | Butterfly | 964 | 2,232 |
 | Cat | 1,826 | 3,436 | Ladybug | 1,344 | 2,444 (2,276 drawn) |
 | Rabbit | 1,500 | 3,444 | Hedgehog | 444 | 2,208 |
-| | | | **All 18** | 27,519 | 50,948 |
+| | | | **All 18** | 27,519 | 51,224 |
 
 The cow draws one of its two coat nodes and the ladybug hides its
 underwings at rest. The hedgehog's before is the branch point; the in-place
-pass had given it 1,876. The first 17 GLBs shrank from 2,769,560 to
+pass had given it 1,876. The slug's after includes the real middle, foot
+and lower feelers of decision 4 (1,938 when they were nubs). The first 17 GLBs shrank from 2,769,560 to
 1,392,312 bytes; the hedgehog's grew from 70,104 to 72,964. In
 the `fauna-heavy` profile the frame has about 25% more triangles (117,700
 against 93,900), the same draw calls, and no measurable change in GPU or CPU
@@ -478,7 +479,8 @@ frame time, measured in the set audit before the polish pass, which kept the
 counts within a few percent.
 
 Rigs are unchanged: `rigcmp` finds the same nodes, transforms, parents,
-keyframes and material names as at the branch point for all 17, `glbdiff` is
+keyframes and material names as at the branch point for all 17 (the slug's
+pivots have since moved to its joints, decision 4), `glbdiff` is
 `ok`, and each node keeps one material (only `Dog_Body` and `Dog_Head` had
 several before and keep them). The hedgehog's `glbdiff` is `ok` against
 both the branch point and the in-place pass. In the set audit, sampling every
@@ -549,6 +551,28 @@ The improvements below are follow-ups under #5933:
    nubs, and the bat's elbow and hand wing nodes are nubs, because those
    pivots sit at the model origin. Move the pivots to the joints (a rig and
    code change), or accept?
+   - Slug: decided 2026-12-02 (#5922), the pivots moved to the joints, as
+     GAME_ART.md, "Rig contract", describes. Only node translations
+     changed: each pivot moved and its children moved back, so the rest
+     pose, names, parents, rotations, scales and materials are unchanged
+     (`Slug_Foot` now uses the existing `Material.Slug.Body`). The body is
+     four real segments, head, middle (under the mantle), rear and foot
+     (the tail end of the foot), each with a dome into its neighbours, and
+     the lower feelers are short knobbed stalks at the face's front
+     corners, 2,214 triangles (1,938 before). `entities/slugs/slugRig.ts`
+     poses it: a lateral wave runs from the head to the tail (yaw 0.14,
+     0.05, 0.14 and 0.24 from head to foot, each 0.9 rad behind the one in
+     front), the middle and foot stretch up to 12% and 16% along their
+     length (the glide), the head and rear ride on the middle's ends and
+     the foot on the rear's, the head dips face down only while feeding
+     (up to 0.06 rad, the eye stalks leaning in by 0.14), and the lower
+     feelers pitch and sweep about their roots. In every checked pose the
+     joint rings stand at most 0.012 model units out of their neighbours,
+     the sole stays within 0.026 of the ground (the old feeding dip sank
+     the face 0.07) and the mantle stays 0.023 clear of the body.
+     `updateRig` in `Slugs.tsx` now calls `poseSlugRig`, so the frozen pose
+     oracle's slug replay (`faunaPoseOraclePlugin.mjs`) no longer matches
+     its reference; it was not run.
 5. **Critter glints.** At a runtime scale of 0.25 or less (squirrel, frog,
    slug, small bird, bat), the 0.03 game unit glint is about half the eye's
    width and reads a little googly next to the farm animals' small glints.
