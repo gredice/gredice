@@ -1,7 +1,7 @@
 {
     "harvest-corner": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "2b24f1d8b807273e6d17d3c76c1690da48baf3d8e69049a45d3f3540a3d9af28",
+        "captureSha256": "c63027aec8dffa90303cb435cb08541abe4b3383f36b98f68880b158d0a30b06",
         "included": [
             {
                 "entityName": "HarvestPumpkinGroupOrange",
@@ -866,7 +866,7 @@
             },
             {
                 "path": "packages/game/src/scene/seasonalRoles.ts",
-                "sha256": "295ae62408874ca9ecd7a28238b2ab43dbb984691878f8c54868824ee9d55bd9"
+                "sha256": "9c83ae37cba0a9ab1bc513b70caddd7b5230b8de3ef75f7b4da399875ecc457b"
             },
             {
                 "path": "packages/game/src/scene/skyRimShaderChunk.ts",
@@ -886,7 +886,7 @@
             },
             {
                 "path": "packages/game/src/scene/weather/WeatherLayers.tsx",
-                "sha256": "bfd8b4d234aa9d691e0d18f43394980b25d590f725cb6f6b421266f201cbefad"
+                "sha256": "385bdb7184c6eec34e8125ccf62338e251d1d0c9b3ad912badd497b19793ec42"
             },
             {
                 "path": "packages/game/src/scene/weather/sky/cloudBand.ts",
@@ -902,7 +902,7 @@
             },
             {
                 "path": "packages/game/src/scene/weatherSurfaceMaterial.ts",
-                "sha256": "9e794c7fba540868241a9302f12fcaac6b967eb9657adcb24252245b980cb514"
+                "sha256": "e7305b187874add3a0d9403fe92f977f4eefe8c01c1c0b01038699376099d529"
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
@@ -932,17 +932,17 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "09bd15c62a7452fef89ae626dd5dcca26062b7a3",
-                "tree": "39649eef4999c1141b1fc16b57f5f1b1f0ca3b4d",
+                "commit": "42bd2b3c8139061937a571e623bbf29ef1acfc2b",
+                "tree": "3912984ae13e41805501b15cc39df61c6369fa8f",
                 "status": ""
             },
-            "previousCaptureSha256": "50daa7e460da55820f76113e23388ca87ea61ec8f3e67f552c3ad52bbb863f04",
+            "previousCaptureSha256": "2b24f1d8b807273e6d17d3c76c1690da48baf3d8e69049a45d3f3540a3d9af28",
             "previousPreviewSha256": "5b9831b74b19e8619f277c9d2203d3db740cec0e12f752b90bd8a14099b2206a"
         }
     },
     "woodland-path": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "3c4ced87ecc7fca62cd5bdb7882eb0a5836408ebd425517d088716e79712517c",
+        "captureSha256": "7f79f00999e92510dce12e6ff7ddfbb6dd7d03a9cdefae2b33ca89a6dc2c7e55",
         "included": [
             {
                 "entityName": "WoodlandMushrooms",
@@ -1814,7 +1814,7 @@
             },
             {
                 "path": "packages/game/src/scene/seasonalRoles.ts",
-                "sha256": "295ae62408874ca9ecd7a28238b2ab43dbb984691878f8c54868824ee9d55bd9"
+                "sha256": "9c83ae37cba0a9ab1bc513b70caddd7b5230b8de3ef75f7b4da399875ecc457b"
             },
             {
                 "path": "packages/game/src/scene/skyRimShaderChunk.ts",
@@ -1834,7 +1834,7 @@
             },
             {
                 "path": "packages/game/src/scene/weather/WeatherLayers.tsx",
-                "sha256": "bfd8b4d234aa9d691e0d18f43394980b25d590f725cb6f6b421266f201cbefad"
+                "sha256": "385bdb7184c6eec34e8125ccf62338e251d1d0c9b3ad912badd497b19793ec42"
             },
             {
                 "path": "packages/game/src/scene/weather/sky/cloudBand.ts",
@@ -1850,7 +1850,7 @@
             },
             {
                 "path": "packages/game/src/scene/weatherSurfaceMaterial.ts",
-                "sha256": "9e794c7fba540868241a9302f12fcaac6b967eb9657adcb24252245b980cb514"
+                "sha256": "e7305b187874add3a0d9403fe92f977f4eefe8c01c1c0b01038699376099d529"
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
@@ -1876,17 +1876,17 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "09bd15c62a7452fef89ae626dd5dcca26062b7a3",
-                "tree": "39649eef4999c1141b1fc16b57f5f1b1f0ca3b4d",
+                "commit": "42bd2b3c8139061937a571e623bbf29ef1acfc2b",
+                "tree": "3912984ae13e41805501b15cc39df61c6369fa8f",
                 "status": ""
             },
-            "previousCaptureSha256": "d405d667641fa710aa420e1bf89d8eef59617a6fc65d1b7e631d0e81b9a279a6",
+            "previousCaptureSha256": "3c4ced87ecc7fca62cd5bdb7882eb0a5836408ebd425517d088716e79712517c",
             "previousPreviewSha256": "8a480c230ce22204419339d9941ee6f863b63430c3edc87158341ad5889b6f89"
         }
     },
     "evening-seat": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "b2a7695437c249863b68ab22e7dbedaeee3a20230eff710d01b9e490715f2fb1",
+        "captureSha256": "13ff147d4f7a02e4dfddb3ebcd3bb51026ec8a141df8189264937f34da5c3d54",
         "included": [
             {
                 "entityName": "AutumnBlanketBench",
@@ -2763,7 +2763,7 @@
             },
             {
                 "path": "packages/game/src/scene/seasonalRoles.ts",
-                "sha256": "295ae62408874ca9ecd7a28238b2ab43dbb984691878f8c54868824ee9d55bd9"
+                "sha256": "9c83ae37cba0a9ab1bc513b70caddd7b5230b8de3ef75f7b4da399875ecc457b"
             },
             {
                 "path": "packages/game/src/scene/skyRimShaderChunk.ts",
@@ -2783,7 +2783,7 @@
             },
             {
                 "path": "packages/game/src/scene/weather/WeatherLayers.tsx",
-                "sha256": "bfd8b4d234aa9d691e0d18f43394980b25d590f725cb6f6b421266f201cbefad"
+                "sha256": "385bdb7184c6eec34e8125ccf62338e251d1d0c9b3ad912badd497b19793ec42"
             },
             {
                 "path": "packages/game/src/scene/weather/sky/cloudBand.ts",
@@ -2799,7 +2799,7 @@
             },
             {
                 "path": "packages/game/src/scene/weatherSurfaceMaterial.ts",
-                "sha256": "9e794c7fba540868241a9302f12fcaac6b967eb9657adcb24252245b980cb514"
+                "sha256": "e7305b187874add3a0d9403fe92f977f4eefe8c01c1c0b01038699376099d529"
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
@@ -2825,11 +2825,11 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "09bd15c62a7452fef89ae626dd5dcca26062b7a3",
-                "tree": "39649eef4999c1141b1fc16b57f5f1b1f0ca3b4d",
+                "commit": "42bd2b3c8139061937a571e623bbf29ef1acfc2b",
+                "tree": "3912984ae13e41805501b15cc39df61c6369fa8f",
                 "status": ""
             },
-            "previousCaptureSha256": "6b638d6d67b05d2bee18071d47880d08bf5bca43568534c084b0e3c6599a653b",
+            "previousCaptureSha256": "b2a7695437c249863b68ab22e7dbedaeee3a20230eff710d01b9e490715f2fb1",
             "previousPreviewSha256": "5ff4f80f45e659b9a85c828d18263c08616de38b8fc43a464d222ca57594d225"
         }
     }
