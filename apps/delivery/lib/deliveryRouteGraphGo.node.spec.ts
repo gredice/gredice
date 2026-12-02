@@ -7,6 +7,7 @@ import {
     type SolveDeliveryRouteGraphInput,
     solveDeliveryRouteGraph,
 } from './deliveryRouteGraph';
+import { deliveryRouteGraphBenchmarkFixture } from './deliveryRouteGraphBenchmarkFixture';
 import { solveDeliveryRouteGraphWithGo } from './deliveryRouteGraphGo';
 
 function fixture(count: number): SolveDeliveryRouteGraphInput {
@@ -198,7 +199,11 @@ test('scopes the Preview token to the immutable self deployment', async (context
 });
 
 test('the Preview benchmark requires bearer auth and a successful native result', async (context) => {
-    configureWorker(context, { VERCEL_ENV: 'production' });
+    configureWorker(context, {
+        VERCEL_ENV: 'production',
+        GREDICE_DELIVERY_PRODUCTION_VERIFY_UNTIL: undefined,
+        GREDICE_DELIVERY_PRODUCTION_VERIFY_TOKEN: undefined,
+    });
     function request(engine: 'go' | 'typescript', authorized: boolean) {
         return new Request(
             `https://test.example.com/api/internal/route-graph-benchmark?engine=${engine}&nodes=8&shape=dense`,
@@ -235,4 +240,89 @@ test('the Preview benchmark requires bearer auth and a successful native result'
     );
     assert.equal((await benchmarkRoute(request('go', true))).status, 503);
     assert.equal(worker.mock.callCount(), 1);
+});
+
+test('production verification is time-limited, independently authenticated, and uses the ordinary solver selection', async (context) => {
+    const verifier = 'verification-token-with-at-least-32-characters';
+    const future = new Date(Date.now() + 30 * 60_000).toISOString();
+    configureWorker(context, {
+        VERCEL_ENV: 'production',
+        GREDICE_DELIVERY_PRODUCTION_VERIFY_UNTIL: future,
+        GREDICE_DELIVERY_PRODUCTION_VERIFY_TOKEN: verifier,
+    });
+    function probe(
+        engine: 'auto' | 'go' | 'typescript',
+        nodes = 12,
+        token = verifier,
+    ) {
+        return benchmarkRoute(
+            new Request(
+                `https://test.example.com/api/internal/route-graph-benchmark?engine=${engine}&nodes=${nodes}&shape=dense`,
+                { headers: { Authorization: `Bearer ${token}` } },
+            ),
+        );
+    }
+
+    assert.equal(
+        (await probe('auto', 12, process.env.GREDICE_DELIVERY_GO_SECRET))
+            .status,
+        404,
+    );
+    process.env.GREDICE_DELIVERY_PRODUCTION_VERIFY_TOKEN =
+        process.env.GREDICE_DELIVERY_GO_SECRET;
+    assert.equal(
+        (await probe('auto', 12, process.env.GREDICE_DELIVERY_GO_SECRET))
+            .status,
+        404,
+    );
+    process.env.GREDICE_DELIVERY_PRODUCTION_VERIFY_TOKEN = verifier;
+    process.env.GREDICE_DELIVERY_PRODUCTION_VERIFY_UNTIL = new Date(
+        Date.now() - 1_000,
+    ).toISOString();
+    assert.equal((await probe('auto')).status, 404);
+    process.env.GREDICE_DELIVERY_PRODUCTION_VERIFY_UNTIL = new Date(
+        Date.now() + 3 * 60 * 60_000,
+    ).toISOString();
+    assert.equal((await probe('auto')).status, 404);
+    process.env.GREDICE_DELIVERY_PRODUCTION_VERIFY_UNTIL = future;
+    assert.equal((await probe('go')).status, 400);
+    assert.equal((await probe('auto', 27)).status, 400);
+
+    const input = deliveryRouteGraphBenchmarkFixture(12, false);
+    const reference = solveDeliveryRouteGraph(input);
+    const sortedKeys = input.nodes
+        .map((node) => node.key)
+        .sort((first, second) => first.localeCompare(second));
+    const order = reference.visits.map(({ node }) =>
+        sortedKeys.indexOf(node.key),
+    );
+    const worker = context.mock.method(globalThis, 'fetch', async () =>
+        Response.json({ status: 'ordered', order }),
+    );
+    const baseline = await probe('typescript');
+    assert.equal(baseline.status, 200);
+    const baselineBody = await baseline.json();
+    const native = await probe('auto');
+    assert.equal(native.status, 200);
+    const nativeBody = await native.json();
+    assert.equal(nativeBody.selectedEngine, 'go');
+    assert.equal(nativeBody.digest, baselineBody.digest);
+    assert.equal(worker.mock.callCount(), 1);
+
+    const applicationLog = context.mock.method(console, 'info', () => {});
+    await solveDeliveryRouteGraphWithGo(input, 'reroute');
+    const [message, fields] = applicationLog.mock.calls[0].arguments;
+    assert.equal(message, 'Delivery route graph solved with Go');
+    assert.deepEqual(Object.keys(fields), ['flow', 'nodes', 'durationMs']);
+    assert.equal(fields.flow, 'reroute');
+    assert.equal(fields.nodes, 12);
+
+    worker.mock.mockImplementation(
+        async () => new Response(null, { status: 503 }),
+    );
+    const fallback = await probe('auto');
+    assert.equal(fallback.status, 200);
+    const fallbackBody = await fallback.json();
+    assert.equal(fallbackBody.selectedEngine, 'typescript');
+    assert.equal(fallbackBody.digest, baselineBody.digest);
 });

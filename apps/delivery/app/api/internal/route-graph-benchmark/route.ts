@@ -1,15 +1,22 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { solveDeliveryRouteGraph } from '../../../../lib/deliveryRouteGraph';
 import { deliveryRouteGraphBenchmarkFixture } from '../../../../lib/deliveryRouteGraphBenchmarkFixture';
-import { tryGoDeliveryRouteGraph } from '../../../../lib/deliveryRouteGraphGo';
+import {
+    deliveryProductionVerificationToken,
+    solveDeliveryRouteGraphWithEngine,
+    tryGoDeliveryRouteGraph,
+} from '../../../../lib/deliveryRouteGraphGo';
 
-const benchmarkSizes = [8, 12, 16, 20, 27, 28];
+const previewBenchmarkSizes = [8, 12, 16, 20, 27, 28];
+const productionBenchmarkSizes = [8, 12, 20];
 const noCache = { 'Cache-Control': 'no-store' };
 
 export async function GET(request: Request) {
-    const secret = process.env.GREDICE_DELIVERY_GO_SECRET;
+    const preview = process.env.VERCEL_ENV === 'preview';
+    const secret = preview
+        ? process.env.GREDICE_DELIVERY_GO_SECRET
+        : deliveryProductionVerificationToken();
     if (
-        process.env.VERCEL_ENV !== 'preview' ||
         process.env.GREDICE_DELIVERY_GO !== '1' ||
         !secret ||
         secret.length < 32
@@ -22,15 +29,22 @@ export async function GET(request: Request) {
         received.length !== expected.length ||
         !timingSafeEqual(received, expected)
     ) {
-        return new Response(null, { status: 401, headers: noCache });
+        return new Response(null, {
+            status: preview ? 401 : 404,
+            headers: noCache,
+        });
     }
 
     const { searchParams } = new URL(request.url);
     const engine = searchParams.get('engine');
     const nodes = Number(searchParams.get('nodes'));
     const shape = searchParams.get('shape');
+    const benchmarkSizes = preview
+        ? previewBenchmarkSizes
+        : productionBenchmarkSizes;
     if (
-        (engine !== 'typescript' && engine !== 'go') ||
+        (engine !== 'typescript' &&
+            (preview ? engine !== 'go' : engine !== 'auto')) ||
         !benchmarkSizes.includes(nodes) ||
         (shape !== 'dense' && shape !== 'sparse-windows')
     ) {
@@ -42,10 +56,16 @@ export async function GET(request: Request) {
         shape === 'sparse-windows',
     );
     const start = performance.now();
-    const plan =
-        engine === 'go'
-            ? await tryGoDeliveryRouteGraph(input)
-            : solveDeliveryRouteGraph(input);
+    const { plan, engine: selectedEngine } =
+        engine === 'auto'
+            ? await solveDeliveryRouteGraphWithEngine(input)
+            : {
+                  engine,
+                  plan:
+                      engine === 'go'
+                          ? await tryGoDeliveryRouteGraph(input)
+                          : solveDeliveryRouteGraph(input),
+              };
     const runtimeMs = performance.now() - start;
     if (!plan) {
         return new Response(null, { status: 503, headers: noCache });
@@ -55,7 +75,7 @@ export async function GET(request: Request) {
         .update(JSON.stringify(plan))
         .digest('hex');
     return Response.json(
-        { engine, nodes, shape, runtimeMs, digest },
+        { engine, selectedEngine, nodes, shape, runtimeMs, digest },
         {
             headers: {
                 ...noCache,

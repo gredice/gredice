@@ -590,6 +590,7 @@ async function solveRouteGraph({
     legs,
     candidatesByNodeKey,
     maximumNodes,
+    flow,
 }: {
     nodes: DeliveryRouteGraphNode[];
     originKey: string;
@@ -600,15 +601,19 @@ async function solveRouteGraph({
         DeliveryPickupRouteCandidate | PickupAwareDeliveryRouteCandidate
     >;
     maximumNodes?: number;
+    flow: 'preflight' | 'reroute';
 }) {
     try {
-        return await solveDeliveryRouteGraphWithGo({
-            nodes,
-            originKey,
-            departureAt: departureTime,
-            legs,
-            maximumNodes,
-        });
+        return await solveDeliveryRouteGraphWithGo(
+            {
+                nodes,
+                originKey,
+                departureAt: departureTime,
+                legs,
+                maximumNodes,
+            },
+            flow,
+        );
     } catch (error) {
         if (error instanceof DeliveryRouteGraphPlanningError) {
             throw routePlanningError(error, candidatesByNodeKey);
@@ -1072,6 +1077,7 @@ export async function planPickupAwareDeliveryRoute({
             departureTime,
             legs: matrixLegs,
             candidatesByNodeKey,
+            flow: 'preflight',
         });
         const finalRoute = await computeFixedGoogleRoute({
             graphPlan: matrixPlan,
@@ -1104,6 +1110,7 @@ export async function planPickupAwareDeliveryRoute({
         departureTime,
         legs: localRouteLegs(nodes),
         candidatesByNodeKey,
+        flow: 'preflight',
     });
     return formatPlan({
         graphPlan: localPlan,
@@ -1274,6 +1281,7 @@ async function fixedRemainingRoutePlan({
         ),
         candidatesByNodeKey,
         maximumNodes: maximumDeliveryRouteGraphNodes + 1,
+        flow: 'reroute',
     });
     const graphNodesByKey = new Map(graphNodes.map((node) => [node.key, node]));
     const orderedNodes = [

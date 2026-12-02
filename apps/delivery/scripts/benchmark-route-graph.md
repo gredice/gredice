@@ -96,3 +96,19 @@ At 12–15 stations, the native path is limited to complete, window-free
 matrices because only this 12-station shape showed a repeatable gain.
 The 90% gate for larger graphs keeps the native path close to the observed
 directed densities.
+
+## Production verification
+
+Use the worker's explicit trusted origin and bearer configuration in
+Production. For a verification run, set
+`GREDICE_DELIVERY_PRODUCTION_VERIFY_UNTIL` to a UTC ISO timestamp within
+the next two hours and provide a separate, at least 32-character
+`GREDICE_DELIVERY_PRODUCTION_VERIFY_TOKEN`. The read-only benchmark accepts
+that token for `engine=typescript` and `engine=auto` on the fixed 8-, 12-,
+and 20-station fixtures. It reports `selectedEngine` for each response and
+never calls Google or reads or updates delivery records.
+
+During the same window, actual preflight and reroute searches log the flow,
+station count, and elapsed search time when Go returns a validated plan.
+The verification route and these application logs stop automatically at
+the deadline.

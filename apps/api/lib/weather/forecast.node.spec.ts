@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { parseBjelovarForecastXml } from './forecast';
+import { getBjelovarForecast, parseBjelovarForecastXml } from './forecast';
 
 const currentFeedXml = `<?xml version="1.0" encoding="utf-8"?>
 <sedamdana>
@@ -138,4 +138,52 @@ describe('parseBjelovarForecastXml', () => {
             /stale/,
         );
     });
+});
+
+it('logs the selected transport on ordinary loads only during the verification window', async (t) => {
+    const now = new Date('2026-07-05T15:03:00+02:00');
+    t.mock.timers.enable({ apis: ['Date'], now });
+    const config = {
+        VERCEL_ENV: 'production',
+        GREDICE_WEATHER_GO: '1',
+        GREDICE_WEATHER_GO_ORIGIN: 'https://api.gredice.test',
+        GREDICE_WEATHER_GO_SECRET: 'a'.repeat(32),
+        GREDICE_WEATHER_PRODUCTION_VERIFY_TOKEN: 'b'.repeat(32),
+        GREDICE_WEATHER_PRODUCTION_VERIFY_UNTIL: new Date(
+            now.getTime() + 60_000,
+        ).toISOString(),
+    };
+    for (const [name, value] of Object.entries(config)) {
+        const previous = process.env[name];
+        process.env[name] = value;
+        t.after(() => {
+            if (previous === undefined) delete process.env[name];
+            else process.env[name] = previous;
+        });
+    }
+
+    t.mock.method(globalThis, 'fetch', async (url: URL) => {
+        assert.equal(
+            url.href,
+            'https://api.gredice.test/api/internal/weather/forecast',
+        );
+        return new Response(currentFeedXml, {
+            headers: { 'X-Gredice-Weather-Format': 'compact-v1' },
+        });
+    });
+    const info = t.mock.method(console, 'info', () => {});
+    assert.equal((await getBjelovarForecast()).length, 2);
+
+    const selection =
+        'Bjelovar forecast transport selected for public cache load';
+    const verificationMessages = () =>
+        info.mock.calls
+            .map((call) => call.arguments)
+            .filter(([message]) => message === selection);
+    assert.deepEqual(verificationMessages(), [
+        [selection, { transport: 'go' }],
+    ]);
+    t.mock.timers.tick(60_000);
+    assert.equal((await getBjelovarForecast()).length, 2);
+    assert.equal(verificationMessages().length, 1);
 });

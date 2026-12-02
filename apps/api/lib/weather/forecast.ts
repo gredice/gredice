@@ -306,19 +306,52 @@ export async function parseBjelovarForecastXml(
     return (await parseBjelovarForecastSnapshot(xml, now)).forecast;
 }
 
-export async function fetchBjelovarForecast(
+export function getProductionWeatherVerificationToken(now = Date.now()) {
+    const token = process.env.GREDICE_WEATHER_PRODUCTION_VERIFY_TOKEN;
+    const deadlineValue = process.env.GREDICE_WEATHER_PRODUCTION_VERIFY_UNTIL;
+    if (
+        process.env.VERCEL_ENV !== 'production' ||
+        !token ||
+        token.length < 32 ||
+        token === process.env.GREDICE_WEATHER_GO_SECRET ||
+        !deadlineValue ||
+        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(
+            deadlineValue,
+        )
+    ) {
+        return;
+    }
+    const deadline = Date.parse(deadlineValue);
+    if (deadline > now && deadline - now <= 2 * 60 * 60 * 1_000) return token;
+}
+
+export async function fetchBjelovarForecastWithTransport(
     now = new Date(),
     mode?: WeatherForecastTransport,
 ) {
     console.info('Fetching forecast data for Bjelovar...', {
         url: getDhmzForecastUrl(),
     });
-    return parseBjelovarForecastSnapshot(await fetchRawDhmzForecast(mode), now);
+    const { xml, transport } = await fetchRawDhmzForecast(mode);
+    return {
+        snapshot: await parseBjelovarForecastSnapshot(xml, now),
+        transport,
+    };
 }
 
 export async function getBjelovarForecast(): Promise<DayForecast[]> {
     try {
-        return (await fetchBjelovarForecast()).forecast;
+        const { snapshot, transport } =
+            await fetchBjelovarForecastWithTransport();
+        if (getProductionWeatherVerificationToken()) {
+            console.info(
+                'Bjelovar forecast transport selected for public cache load',
+                {
+                    transport,
+                },
+            );
+        }
+        return snapshot.forecast;
     } catch (error) {
         console.error('Error fetching or parsing weather data:', error);
         throw error;

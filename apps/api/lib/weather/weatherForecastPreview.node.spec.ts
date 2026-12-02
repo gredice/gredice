@@ -3,24 +3,31 @@ import test from 'node:test';
 import * as storage from '@gredice/storage';
 import { Hono } from 'hono';
 
-test('weather benchmark forces a transport only for authenticated Preview requests', async (t) => {
-    const previousEnvironment = process.env.VERCEL_ENV;
-    const previousSecret = process.env.GREDICE_WEATHER_GO_SECRET;
+test('weather verification isolates preview and production probes from the ordinary cache path', async (t) => {
     const secret = 'a'.repeat(32);
-    process.env.VERCEL_ENV = 'preview';
-    process.env.GREDICE_WEATHER_GO_SECRET = secret;
-    t.after(() => {
-        if (previousEnvironment === undefined) delete process.env.VERCEL_ENV;
-        else process.env.VERCEL_ENV = previousEnvironment;
-        if (previousSecret === undefined)
-            delete process.env.GREDICE_WEATHER_GO_SECRET;
-        else process.env.GREDICE_WEATHER_GO_SECRET = previousSecret;
-    });
+    const productionToken = 'b'.repeat(32);
+    const config = {
+        VERCEL_ENV: 'preview',
+        GREDICE_WEATHER_GO_SECRET: secret,
+        GREDICE_WEATHER_PRODUCTION_VERIFY_TOKEN: productionToken,
+        GREDICE_WEATHER_PRODUCTION_VERIFY_UNTIL: new Date(
+            Date.now() + 60_000,
+        ).toISOString(),
+    };
+    for (const [name, value] of Object.entries(config)) {
+        const previous = process.env[name];
+        process.env[name] = value;
+        t.after(() => {
+            if (previous === undefined) delete process.env[name];
+            else process.env[name] = previous;
+        });
+    }
 
     const forecast = [{ day: 'preview-fixture' }];
-    const transports: string[] = [];
+    const requestedTransports: (string | undefined)[] = [];
     let goAvailable = true;
     let cacheReads = 0;
+    const actualForecast = await import('./forecast');
     t.mock.module('@gredice/storage', {
         exports: {
             ...storage,
@@ -32,14 +39,18 @@ test('weather benchmark forces a transport only for authenticated Preview reques
     });
     t.mock.module('./forecast', {
         exports: {
-            fetchBjelovarForecast: async (
+            ...actualForecast,
+            fetchBjelovarForecastWithTransport: async (
                 _now: undefined,
-                transport: string,
+                mode?: string,
             ) => {
-                transports.push(transport);
-                if (transport === 'go' && !goAvailable)
+                requestedTransports.push(mode);
+                if (mode === 'go' && !goAvailable)
                     throw new Error('Go is unavailable');
-                return { forecast };
+                return {
+                    snapshot: { forecast },
+                    transport: mode === 'ts' || !goAvailable ? 'ts' : 'go',
+                };
             },
             getBjelovarForecast: async () => forecast,
         },
@@ -83,14 +94,97 @@ test('weather benchmark forces a transport only for authenticated Preview reques
     });
     assert.equal(unavailable.status, 502);
     assert.equal(unavailable.headers.get('X-Gredice-Weather-Transport'), null);
-    assert.deepEqual(transports, ['go', 'ts', 'go']);
+    assert.deepEqual(requestedTransports, ['go', 'ts', 'go']);
     assert.equal(cacheReads, 0);
 
     process.env.VERCEL_ENV = 'production';
-    const livePath = await app.request(`${path}?weatherBenchmark=go`, {
+    const productionHeaders = {
+        'X-Gredice-Weather-Benchmark-Token': productionToken,
+    };
+    const rejected = await app.request(`${path}?weatherBenchmark=auto`, {
         headers,
     });
+    assert.equal(rejected.status, 404);
+    assert.match(rejected.headers.get('Cache-Control') ?? '', /no-store/);
+
+    const forced = await app.request(`${path}?weatherBenchmark=go`, {
+        headers: productionHeaders,
+    });
+    assert.equal(forced.status, 400);
+
+    const fallback = await app.request(`${path}?weatherBenchmark=auto`, {
+        headers: productionHeaders,
+    });
+    assert.equal(fallback.status, 200);
+    assert.equal(fallback.headers.get('X-Gredice-Weather-Transport'), 'ts');
+    goAvailable = true;
+
+    for (const [mode, transport] of [
+        ['auto', 'go'],
+        ['ts', 'ts'],
+    ]) {
+        const response = await app.request(`${path}?weatherBenchmark=${mode}`, {
+            headers: productionHeaders,
+        });
+        assert.equal(response.status, 200);
+        assert.equal(
+            response.headers.get('X-Gredice-Weather-Transport'),
+            transport,
+        );
+        assert.match(response.headers.get('Cache-Control') ?? '', /no-store/);
+        assert.deepEqual(await response.json(), forecast);
+    }
+    assert.deepEqual(requestedTransports, [
+        'go',
+        'ts',
+        'go',
+        undefined,
+        undefined,
+        'ts',
+    ]);
+    assert.equal(cacheReads, 0);
+
+    process.env.GREDICE_WEATHER_PRODUCTION_VERIFY_TOKEN = secret;
+    const reusedSecret = await app.request(`${path}?weatherBenchmark=auto`, {
+        headers,
+    });
+    assert.equal(reusedSecret.status, 404);
+    process.env.GREDICE_WEATHER_PRODUCTION_VERIFY_TOKEN = productionToken;
+
+    process.env.GREDICE_WEATHER_PRODUCTION_VERIFY_UNTIL = new Date(
+        Date.now() + 60_000,
+    )
+        .toISOString()
+        .replace(/Z$/, '+00:00');
+    const nonUtcSyntax = await app.request(`${path}?weatherBenchmark=auto`, {
+        headers: productionHeaders,
+    });
+    assert.equal(nonUtcSyntax.status, 404);
+
+    process.env.GREDICE_WEATHER_PRODUCTION_VERIFY_UNTIL = new Date(
+        Date.now() + 3 * 60 * 60 * 1000,
+    ).toISOString();
+    const unbounded = await app.request(`${path}?weatherBenchmark=auto`, {
+        headers: productionHeaders,
+    });
+    assert.equal(unbounded.status, 404);
+
+    process.env.GREDICE_WEATHER_PRODUCTION_VERIFY_UNTIL = new Date(
+        Date.now() - 1,
+    ).toISOString();
+    const expired = await app.request(`${path}?weatherBenchmark=auto`, {
+        headers: productionHeaders,
+    });
+    assert.equal(expired.status, 404);
+    assert.match(expired.headers.get('Cache-Control') ?? '', /no-store/);
+    assert.equal(cacheReads, 0);
+
+    const livePath = await app.request(path);
     assert.equal(livePath.status, 200);
     assert.equal(livePath.headers.get('X-Gredice-Weather-Transport'), null);
+    assert.doesNotMatch(
+        livePath.headers.get('Cache-Control') ?? '',
+        /no-store/,
+    );
     assert.equal(cacheReads, 1);
 });

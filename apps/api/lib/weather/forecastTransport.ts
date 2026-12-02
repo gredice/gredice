@@ -131,7 +131,7 @@ export async function fetchRawDhmzForecast(mode?: WeatherForecastTransport) {
     const signal = AbortSignal.timeout(FORECAST_TRANSPORT_TIMEOUT_MS);
     if (mode !== 'ts') {
         const compact = await tryFetchGoForecast(signal);
-        if (compact !== null) return compact;
+        if (compact !== null) return { xml: compact, transport: 'go' } as const;
         if (mode === 'go') throw new Error('Go weather forecast unavailable');
     }
 
@@ -141,5 +141,5 @@ export async function fetchRawDhmzForecast(mode?: WeatherForecastTransport) {
     if (!response.ok) {
         throw new Error(`DHMZ forecast request failed with ${response.status}`);
     }
-    return response.text();
+    return { xml: await response.text(), transport: 'ts' } as const;
 }

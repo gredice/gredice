@@ -12,6 +12,25 @@ const minimumNativeRouteGraphNodes = 12;
 const minimumNativeRouteGraphWithWindowsNodes = 16;
 const minimumNativeRouteGraphDensity = 0.9;
 
+export function deliveryProductionVerificationToken(now = Date.now()) {
+    const token = process.env.GREDICE_DELIVERY_PRODUCTION_VERIFY_TOKEN;
+    const deadlineValue = process.env.GREDICE_DELIVERY_PRODUCTION_VERIFY_UNTIL;
+    if (
+        process.env.VERCEL_ENV !== 'production' ||
+        !token ||
+        token.length < 32 ||
+        token === process.env.GREDICE_DELIVERY_GO_SECRET ||
+        !deadlineValue ||
+        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(
+            deadlineValue,
+        )
+    ) {
+        return;
+    }
+    const deadline = Date.parse(deadlineValue);
+    if (deadline > now && deadline - now <= 2 * 60 * 60 * 1_000) return token;
+}
+
 function workerConfig() {
     const previewHost = process.env.VERCEL_URL;
     const previewOrigin =
@@ -114,9 +133,9 @@ export async function tryGoDeliveryRouteGraph(
     return null;
 }
 
-export async function solveDeliveryRouteGraphWithGo(
+export async function solveDeliveryRouteGraphWithEngine(
     input: SolveDeliveryRouteGraphInput,
-) {
+): Promise<{ engine: 'go' | 'typescript'; plan: DeliveryRouteGraphPlan }> {
     const count = input.nodes.length;
     const possibleDirectedLegs = count * (count - 1);
     if (
@@ -130,7 +149,26 @@ export async function solveDeliveryRouteGraphWithGo(
                 )))
     ) {
         const plan = await tryGoDeliveryRouteGraph(input);
-        if (plan) return plan;
+        if (plan) return { engine: 'go', plan };
     }
-    return solveDeliveryRouteGraph(input);
+    return { engine: 'typescript', plan: solveDeliveryRouteGraph(input) };
+}
+
+export async function solveDeliveryRouteGraphWithGo(
+    input: SolveDeliveryRouteGraphInput,
+    flow?: 'preflight' | 'reroute',
+) {
+    const start =
+        flow && deliveryProductionVerificationToken()
+            ? performance.now()
+            : undefined;
+    const { engine, plan } = await solveDeliveryRouteGraphWithEngine(input);
+    if (start !== undefined && engine === 'go') {
+        console.info('Delivery route graph solved with Go', {
+            flow,
+            nodes: input.nodes.length,
+            durationMs: Math.round(performance.now() - start),
+        });
+    }
+    return plan;
 }
