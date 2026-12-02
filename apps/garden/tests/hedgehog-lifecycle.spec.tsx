@@ -67,7 +67,7 @@ for (const small of [false, true])
         // the GAME_ART.md small-critter budget of about 2,000 triangles.
         expect(a.actors[0]).toMatchObject({
             meshes: 6,
-            triangles: 1876,
+            triangles: 2240,
             shadowCasters: 0,
             pickable: 0,
             elapsed: 8,
