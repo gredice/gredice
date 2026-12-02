@@ -64,7 +64,8 @@ for (const small of [false, true])
             .toBe(8);
         const a = await report(fixture);
         // The party-toy Hedgehog.glb (hedgehogModel.unit.ts) stays inside
-        // the GAME_ART.md small-critter budget of about 2,000 triangles.
+        // the GAME_ART.md small-critter budget of about 2,000 triangles, and
+        // the model LOD group around it keeps that authored geometry.
         expect(a.actors[0]).toMatchObject({
             meshes: 6,
             triangles: 2208,

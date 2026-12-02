@@ -157,6 +157,13 @@ triangles and unsupported deformation or draw
 ranges retain their source geometry. All placements share the generated
 indices and original vertex attributes until the source is disposed.
 
+A model whose small details share one primitive with the surface under
+them calls `keepAuthoredModelDetail` and keeps its authored geometry at every
+distance. The hedgehog does: its rig has one material, so its eyes, glints,
+nose and ear linings are vertex-coloured pads inside the head primitive, and
+the medium and far tiers sank them under the head (at Low quality the far
+tier from about zoom 245 down). One visitor costs its 2,208 triangles.
+
 Opaque model surfaces crossfade with complementary pixel masks over 180 ms.
 Reduced motion switches directly. Stable prop instances return to the existing
 render packets after the transition. A surface with a visible snow overlay

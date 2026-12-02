@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { AnimationMixer, type Group, Mesh } from 'three';
+import { AnimationMixer, type Group } from 'three';
 import {
     useSceneFixedTimeSeconds,
     useSceneRuntimeVisible,
@@ -9,9 +9,9 @@ import {
 import { useGameGLTF } from '../../utils/useGameGLTF';
 import { useActorGroundingShadow } from '../animals/ActorGroundingShadows';
 import type { HedgehogHabitat } from './hedgehogHabitat';
+import { cloneHedgehogModel } from './hedgehogModel';
 import { planHedgehogVisit, sampleHedgehogVisit } from './hedgehogVisit';
 
-const noRaycast = () => {};
 const motionQuery = '(prefers-reduced-motion: reduce)';
 function subscribeMotion(listener: () => void) {
     const query = window.matchMedia(motionQuery);
@@ -34,17 +34,7 @@ export function Hedgehog({
     onComplete: () => void;
 }) {
     const gltf = useGameGLTF('Hedgehog');
-    const model = useMemo(() => {
-        const root = gltf.scene.clone(true);
-        root.traverse((node) => {
-            if (node instanceof Mesh) {
-                node.castShadow = false;
-                node.receiveShadow = true;
-                node.raycast = noRaycast;
-            }
-        });
-        return root;
-    }, [gltf.scene]);
+    const model = useMemo(() => cloneHedgehogModel(gltf.scene), [gltf.scene]);
     const mixer = useMemo(() => new AnimationMixer(model), [model]);
     const actions = useMemo(
         () =>

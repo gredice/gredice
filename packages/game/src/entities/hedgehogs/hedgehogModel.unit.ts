@@ -1,8 +1,26 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { it } from 'node:test';
-import { AnimationMixer, Box3, Mesh, Raycaster, Vector3 } from 'three';
+import {
+    AnimationMixer,
+    Box3,
+    type BufferGeometry,
+    Group,
+    Mesh,
+    OrthographicCamera,
+    Raycaster,
+    SphereGeometry,
+    Vector3,
+} from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import {
+    getModelLodRadius,
+    registerModelLodSource,
+} from '../../scene/modelLod/modelLod';
+import { trackModelLodGroup } from '../../scene/modelLod/modelLodGraph';
+import { getModelLodGeometries } from '../../scene/modelLodGeometries';
+import { CameraFrame } from '../../spatial/cameraFrame';
+import { cloneHedgehogModel } from './hedgehogModel';
 
 async function model(name: string) {
     const bytes = readFileSync(
@@ -72,6 +90,44 @@ it('exports readable independent idle/walk/sniff clips within the bounded actor 
         mixer.stopAllAction();
         mixer.uncacheRoot(root);
     }
+});
+it('keeps every visitor at its authored geometry, so LOD never sinks the face details', async () => {
+    const gltf = await model('Hedgehog');
+    // useGameGLTF registers every model for LOD before Hedgehog.tsx clones it.
+    registerModelLodSource(gltf.scene);
+    const visitor = cloneHedgehogModel(gltf.scene);
+    const authored = new Map<string, BufferGeometry>();
+    visitor.traverse((n) => {
+        if (n instanceof Mesh) {
+            authored.set(n.name, n.geometry);
+            assert.equal(getModelLodRadius(n.geometry), undefined, n.name);
+            assert.equal(n.castShadow, false);
+            assert.notEqual(n.raycast, Mesh.prototype.raycast);
+        }
+    });
+    assert.equal(authored.size, 6);
+    // About 50 pixels across: the far tier for a tracked model.
+    const camera = new OrthographicCamera(-200, 200, 200, -200, 0.1, 100);
+    camera.zoom = 90;
+    camera.position.set(5, 5, 5);
+    camera.lookAt(0, 0, 0);
+    camera.updateProjectionMatrix();
+    const frame = new CameraFrame().update(camera, { width: 400, height: 400 });
+    const tracker = trackModelLodGroup(new Group().add(visitor), () => {});
+    tracker.update(frame, 0.13, 1);
+    const probe = new SphereGeometry(0.5, 48, 24);
+    await getModelLodGeometries(probe);
+    tracker.update(frame, 0.13, 1);
+    let triangles = 0;
+    visitor.traverse((n) => {
+        if (n instanceof Mesh) {
+            assert.ok(n.geometry === authored.get(n.name), n.name);
+            triangles += (n.geometry.index?.count ?? 0) / 3;
+        }
+    });
+    assert.equal(triangles, 2208);
+    tracker.dispose();
+    probe.dispose();
 });
 it('keeps the authored shelter corridor open for the hedgehog body', async () => {
     const gltf = await model('HedgehogShelter');

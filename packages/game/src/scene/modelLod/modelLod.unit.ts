@@ -19,6 +19,7 @@ import { getAutumnPropWindGeometry } from '../autumnPropWind';
 import { getModelLodGeometries } from '../modelLodGeometries';
 import {
     getModelLodRadius,
+    keepAuthoredModelDetail,
     projectedModelDiameter,
     registerModelLodSource,
     selectModelLod,
@@ -160,6 +161,39 @@ test('a moving actor keeps its live mesh and material when a fade reverses or th
     assert.equal(mesh.children.length, 0);
     tracker.dispose();
     source.dispose();
+});
+
+test('a model kept at authored detail never queues or swaps in cheaper geometry', async () => {
+    const material = new MeshBasicMaterial();
+    const source = new SphereGeometry(0.5, 48, 24);
+    const template = new Group().add(new Mesh(source, material));
+    registerModelLodSource(template);
+    keepAuthoredModelDetail(template);
+    assert.equal(getModelLodRadius(source), undefined);
+    const mesh = new Mesh(source, material);
+    mesh.position.z = -20;
+    const world = new Group().add(mesh);
+    let framesRequested = 0;
+    const tracker = trackModelLodGroup(world, () => {
+        framesRequested++;
+    });
+    const camera = new PerspectiveCamera(60, 1, 0.1, 200);
+    camera.position.z = 3;
+    const frame = new CameraFrame().update(camera, viewport);
+    assert.equal(tracker.update(frame, 0.13, 1), false);
+    // A tracked copy this far away would have queued its tiers; anything
+    // queued resolves before this later request does.
+    const probe = new SphereGeometry(0.5, 48, 24);
+    await getModelLodGeometries(probe);
+    assert.equal(tracker.update(frame, 0.13, 1), false);
+    assert.equal(framesRequested, 0);
+    assert.equal(mesh.geometry, source);
+    assert.equal(mesh.material, material);
+    assert.equal(mesh.children.length, 0);
+    tracker.dispose();
+    probe.dispose();
+    source.dispose();
+    material.dispose();
 });
 
 test('a sibling snow shell holds only its matching foliage clone at full detail', async () => {
