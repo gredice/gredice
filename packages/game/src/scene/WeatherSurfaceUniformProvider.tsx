@@ -1,14 +1,16 @@
 'use client';
 
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import {
     createContext,
     type PropsWithChildren,
     useCallback,
     useContext,
     useEffect,
+    useLayoutEffect,
     useMemo,
     useRef,
+    useState,
     useSyncExternalStore,
 } from 'react';
 import type { IUniform } from 'three';
@@ -26,6 +28,11 @@ import {
 
 const WeatherSurfaceUniformContext =
     createContext<WeatherSurfaceUniformRegistry | null>(null);
+const IntegratedWeatherSurfaceAvailableContext = createContext(true);
+
+export function useIntegratedWeatherSurfaceAvailable() {
+    return useContext(IntegratedWeatherSurfaceAvailableContext);
+}
 
 function reportWeatherSurfaceUniformStats(stats: WeatherSurfaceUniformStats) {
     updateGameProfileMetadata({
@@ -51,6 +58,9 @@ function useWeatherSurfaceUniformRegistry() {
 }
 
 export function WeatherSurfaceUniformProvider({ children }: PropsWithChildren) {
+    const gl = useThree((state) => state.gl);
+    const [integratedSurfaceAvailable, setIntegratedSurfaceAvailable] =
+        useState(true);
     const pendingStatsRef = useRef<WeatherSurfaceUniformStats | null>(null);
     const registry = useMemo(
         () =>
@@ -78,6 +88,49 @@ export function WeatherSurfaceUniformProvider({ children }: PropsWithChildren) {
         'weather-surface-transition',
         activity.rainSettling || activity.snowSettling,
     );
+
+    useLayoutEffect(() => {
+        const previous = gl.debug.onShaderError;
+        const onShaderError: NonNullable<typeof previous> = (
+            context,
+            program,
+            vertex,
+            fragment,
+        ) => {
+            if (
+                !context.isContextLost() &&
+                context
+                    .getShaderSource(fragment)
+                    ?.includes('varying vec3 vGrediceWeatherWorldPosition;')
+            ) {
+                // This program will stay failed in the renderer's cache. Use
+                // the base terrain material and existing snow overlays again.
+                setIntegratedSurfaceAvailable(false);
+            }
+            if (previous) {
+                previous(context, program, vertex, fragment);
+            } else {
+                console.error(
+                    'WebGL shader link failed',
+                    context.getProgramInfoLog(program),
+                    context.getShaderInfoLog(vertex),
+                    context.getShaderInfoLog(fragment),
+                );
+            }
+        };
+        gl.debug.onShaderError = onShaderError;
+        return () => {
+            if (gl.debug.onShaderError === onShaderError) {
+                gl.debug.onShaderError = previous;
+            }
+        };
+    }, [gl]);
+
+    useLayoutEffect(() => {
+        if (!integratedSurfaceAvailable) {
+            requestRender('weather-surface-shader-fallback', 1);
+        }
+    }, [integratedSurfaceAvailable, requestRender]);
 
     useEffect(() => {
         registry.frostIntensityUniform.value = frostIntensity;
@@ -113,7 +166,11 @@ export function WeatherSurfaceUniformProvider({ children }: PropsWithChildren) {
 
     return (
         <WeatherSurfaceUniformContext.Provider value={registry}>
-            {children}
+            <IntegratedWeatherSurfaceAvailableContext.Provider
+                value={integratedSurfaceAvailable}
+            >
+                {children}
+            </IntegratedWeatherSurfaceAvailableContext.Provider>
         </WeatherSurfaceUniformContext.Provider>
     );
 }

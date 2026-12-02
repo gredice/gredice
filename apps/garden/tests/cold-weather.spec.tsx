@@ -115,6 +115,50 @@ test('warm and unavailable weather, quality and reduced motion gate the effects'
     await expect.poll(async () => (await sample()).frost).toBe(0);
 });
 
+test('keeps terrain visible when the integrated frost shader fails to link', async ({
+    mount,
+    page,
+}) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const fixture = await mount(
+        <ColdWeatherFixture capture weather={{ temperature: 14 }} />,
+    );
+    await expect(fixture).toHaveAttribute('data-sample', /"frost":0,/);
+    await settleWebglScene(page);
+    const canvas = page.locator('canvas');
+    const warmTerrain = await canvas.screenshot();
+
+    await page.evaluate(() => {
+        const shaderSource = WebGL2RenderingContext.prototype.shaderSource;
+        WebGL2RenderingContext.prototype.shaderSource = function (
+            shader,
+            source,
+        ) {
+            shaderSource.call(
+                this,
+                shader,
+                source.includes('float grediceFrostAmount =')
+                    ? `${source}\n#error Test of weather shader fallback`
+                    : source,
+            );
+        };
+    });
+
+    const failure = page.waitForEvent('console', {
+        predicate: (message) =>
+            message.type() === 'error' &&
+            message.text().includes('Test of weather shader fallback'),
+    });
+    await fixture.update(<ColdWeatherFixture capture />);
+    await failure;
+    await expect(fixture).toHaveAttribute('data-sample', /"frost":1,/);
+    await settleWebglScene(page);
+    expect(
+        (await canvas.screenshot()).equals(warmTerrain),
+        'The terrain should match the base materials after recovery',
+    ).toBe(true);
+});
+
 test('rain and snow replace frost while autumn leaves and breath remain repeatable', async ({
     mount,
     page,

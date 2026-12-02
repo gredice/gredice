@@ -178,7 +178,17 @@ groundPatchWorldPosition = modelMatrix * groundPatchWorldPosition;
 vGroundPatchWorldPosition = groundPatchWorldPosition.xyz;
 `;
 
-const groundPatchFragmentParameters = `
+const groundPatchWetUniforms = `
+uniform float uGroundPatchWetPatchCount;
+uniform vec2 uGroundPatchWetPatchCenters[${maxWetPatchCount}];
+uniform vec2 uGroundPatchWetPatchHalfSizes[${maxWetPatchCount}];
+uniform float uGroundPatchWetPatchStrengths[${maxWetPatchCount}];
+uniform vec3 uGroundPatchWetColor;
+uniform float uGroundPatchWetStrength;
+`;
+
+function groundPatchFragmentParameters(hasWetPatches: boolean) {
+    return `
 varying vec3 vGroundPatchWorldPosition;
 
 uniform float uGroundPatchMode;
@@ -186,12 +196,7 @@ uniform vec3 uGroundPatchLightColor;
 uniform vec3 uGroundPatchDarkColor;
 uniform float uGroundPatchLightStrength;
 uniform float uGroundPatchDarkStrength;
-uniform float uGroundPatchWetPatchCount;
-uniform vec2 uGroundPatchWetPatchCenters[${maxWetPatchCount}];
-uniform vec2 uGroundPatchWetPatchHalfSizes[${maxWetPatchCount}];
-uniform float uGroundPatchWetPatchStrengths[${maxWetPatchCount}];
-uniform vec3 uGroundPatchWetColor;
-uniform float uGroundPatchWetStrength;
+${hasWetPatches ? groundPatchWetUniforms : ''}
 
 float groundPatchHash(vec3 p) {
     return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453123);
@@ -251,28 +256,7 @@ float groundPatchLayeredNoiseMask(vec3 p, float scale, float threshold, float ed
     return smoothstep(threshold, threshold + edge, field);
 }
 
-float groundPatchWetMask(vec3 worldPosition) {
-    float wetMask = 0.0;
-    vec2 point = worldPosition.xz;
-
-    for (int i = 0; i < ${maxWetPatchCount}; i++) {
-        if (float(i) >= uGroundPatchWetPatchCount) {
-            break;
-        }
-
-        vec2 halfSize = max(uGroundPatchWetPatchHalfSizes[i], vec2(0.001));
-        vec2 normalized = abs(point - uGroundPatchWetPatchCenters[i]) / halfSize;
-        float edge = max(normalized.x, normalized.y);
-        float wetPatch = 1.0 - smoothstep(0.58, 1.0, edge);
-        float mottled = 0.74 + groundPatchFbm(
-            vec3(point.x * 9.0, worldPosition.y * 1.7, point.y * 9.0) +
-            vec3(float(i) * 2.9, 4.2, 7.3)
-        ) * 0.26;
-        wetMask = max(wetMask, wetPatch * mottled * uGroundPatchWetPatchStrengths[i]);
-    }
-
-    return clamp(wetMask * uGroundPatchWetStrength, 0.0, 1.0);
-}
+${hasWetPatches ? groundPatchWetMaskFunction : ''}
 
 vec2 groundPatchMasks(vec3 worldPosition) {
     vec3 p = worldPosition;
@@ -364,10 +348,35 @@ vec3 applyGroundPatches(vec3 baseColor, vec3 worldPosition) {
     vec2 masks = groundPatchMasks(worldPosition);
     vec3 patchedColor = mix(baseColor, uGroundPatchLightColor, masks.x * uGroundPatchLightStrength);
     patchedColor = mix(patchedColor, uGroundPatchDarkColor, masks.y * uGroundPatchDarkStrength);
-    float wetMask = groundPatchWetMask(worldPosition);
-    patchedColor = mix(patchedColor, uGroundPatchWetColor, wetMask);
+    ${hasWetPatches ? 'patchedColor = mix(patchedColor, uGroundPatchWetColor, groundPatchWetMask(worldPosition));' : ''}
 
     return patchedColor;
+}
+`;
+}
+
+const groundPatchWetMaskFunction = `
+float groundPatchWetMask(vec3 worldPosition) {
+    float wetMask = 0.0;
+    vec2 point = worldPosition.xz;
+
+    for (int i = 0; i < ${maxWetPatchCount}; i++) {
+        if (float(i) >= uGroundPatchWetPatchCount) {
+            break;
+        }
+
+        vec2 halfSize = max(uGroundPatchWetPatchHalfSizes[i], vec2(0.001));
+        vec2 normalized = abs(point - uGroundPatchWetPatchCenters[i]) / halfSize;
+        float edge = max(normalized.x, normalized.y);
+        float wetPatch = 1.0 - smoothstep(0.58, 1.0, edge);
+        float mottled = 0.74 + groundPatchFbm(
+            vec3(point.x * 9.0, worldPosition.y * 1.7, point.y * 9.0) +
+            vec3(float(i) * 2.9, 4.2, 7.3)
+        ) * 0.26;
+        wetMask = max(wetMask, wetPatch * mottled * uGroundPatchWetPatchStrengths[i]);
+    }
+
+    return clamp(wetMask * uGroundPatchWetStrength, 0.0, 1.0);
 }
 `;
 
@@ -377,7 +386,7 @@ diffuseColor.rgb = applyGroundPatches(diffuseColor.rgb, vGroundPatchWorldPositio
 
 // The full footprint of the watered patches, without the wet tint's strength
 // and mottling, so frost stays off watered soil entirely.
-const groundPatchFrostParameters = `
+const groundPatchWetCoverageFunction = `
 float groundPatchWetCoverage(vec3 worldPosition) {
     float coverage = 0.0;
     vec2 point = worldPosition.xz;
@@ -399,11 +408,12 @@ float groundPatchWetCoverage(vec3 worldPosition) {
 
     return coverage;
 }
-${frostSurfaceFragmentPars}`;
+`;
 
 // The world up component of the view-space normal, for frost on tops. The
 // watered patches wash frost away, like rendered wetness on the ground.
-const groundPatchFrostFragment = `
+function groundPatchFrostFragment(hasWetPatches: boolean) {
+    return `
 #ifdef FLAT_SHADED
     vec3 groundPatchFrostNormal = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
 #else
@@ -411,9 +421,12 @@ const groundPatchFrostFragment = `
 #endif
 ${frostSurfaceFragment({
     normalY: 'dot(groundPatchFrostNormal, viewMatrix[1].xyz)',
-    wetness: 'groundPatchWetCoverage(vGroundPatchWorldPosition)',
+    wetness: hasWetPatches
+        ? 'groundPatchWetCoverage(vGroundPatchWorldPosition)'
+        : '0.0',
     worldPosition: 'vGroundPatchWorldPosition',
 })}`;
+}
 
 function frostKey(frost: FrostSurfaceUniforms | undefined) {
     return frost
@@ -476,6 +489,7 @@ export function applyGroundPatchMaterial(
 ) {
     const preset: GroundPatchPreset = groundPatchPresets[surface];
     const wetPatches = options.wetPatches ?? emptyWetPatches;
+    const hasWetPatches = wetPatches.length > 0;
     if (preset.baseColor) {
         material.color.set(preset.baseColor);
     }
@@ -500,11 +514,9 @@ export function applyGroundPatchMaterial(
         const worldPositionVarying = weatherWorldPositionAvailable
             ? 'vGrediceWeatherWorldPosition'
             : 'vGroundPatchWorldPosition';
-        const resolvedFragmentParameters =
-            groundPatchFragmentParameters.replaceAll(
-                'vGroundPatchWorldPosition',
-                worldPositionVarying,
-            );
+        const resolvedFragmentParameters = groundPatchFragmentParameters(
+            hasWetPatches,
+        ).replaceAll('vGroundPatchWorldPosition', worldPositionVarying);
         const fragmentParameters = weatherWorldPositionAvailable
             ? resolvedFragmentParameters.replace(
                   `varying vec3 ${worldPositionVarying};`,
@@ -520,7 +532,7 @@ export function applyGroundPatchMaterial(
                 ? options.frost
                 : undefined;
         const colorFragment = `${groundPatchColorFragment}${
-            frost ? groundPatchFrostFragment : ''
+            frost ? groundPatchFrostFragment(hasWetPatches) : ''
         }`.replaceAll('vGroundPatchWorldPosition', worldPositionVarying);
 
         shader.uniforms.uGroundPatchMode = { value: preset.mode };
@@ -536,10 +548,12 @@ export function applyGroundPatchMaterial(
         shader.uniforms.uGroundPatchDarkStrength = {
             value: preset.darkStrength,
         };
-        Object.assign(
-            shader.uniforms,
-            createWetPatchUniforms(wetPatches, options),
-        );
+        if (hasWetPatches) {
+            Object.assign(
+                shader.uniforms,
+                createWetPatchUniforms(wetPatches, options),
+            );
+        }
         if (frost) {
             bindFrostSurfaceUniforms(shader.uniforms, frost);
         }
@@ -555,7 +569,7 @@ export function applyGroundPatchMaterial(
                 );
         }
         const allFragmentParameters = frost
-            ? `${fragmentParameters}${groundPatchFrostParameters}`
+            ? `${fragmentParameters}${hasWetPatches ? groundPatchWetCoverageFunction : ''}${frostSurfaceFragmentPars}`
             : fragmentParameters;
         shader.fragmentShader = (
             weatherWorldPositionAvailable
@@ -584,7 +598,7 @@ export function applyGroundPatchMaterial(
         }
     };
     const customProgramCacheKey: Material['customProgramCacheKey'] = () =>
-        `${originalCustomProgramCacheKey()}:ground-patch:${surface}${
+        `${originalCustomProgramCacheKey()}:ground-patch:${surface}${hasWetPatches ? ':wet-patches' : ''}${
             options.frost ? ':frost' : ''
         }`;
     material.onBeforeCompile = onBeforeCompile;
