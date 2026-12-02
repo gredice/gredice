@@ -745,7 +745,7 @@
             "name": "Bat",
             "source": "Bat.blend",
             "output": "Bat.glb",
-            "version": "ffe3c2cef9dc",
+            "version": "5c1efa69e825",
             "preload": "lazy",
             "objects": [
                 "Bat_Root",
