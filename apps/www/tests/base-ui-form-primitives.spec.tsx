@@ -180,6 +180,94 @@ test('preserves inverted slider values for accessibility and forms', async ({
     ).toEqual({ horizontal: ['15', '80'], vertical: ['15'] });
 });
 
+test.describe('slider finger drags', () => {
+    test.use({ hasTouch: true });
+
+    test('a finger drags inverted and vertical sliders along their own axis', async ({
+        mount,
+        page,
+    }) => {
+        const commits: number[][] = [];
+        await mount(
+            <div className="space-y-8 p-4">
+                <Slider
+                    aria-label="Obrnuti raspon"
+                    defaultValue={[20]}
+                    inverted
+                    onValueCommit={(value) => commits.push(value)}
+                />
+                <div className="h-56">
+                    <Slider
+                        aria-label="Obrnuta visina"
+                        defaultValue={[20]}
+                        inverted
+                        onValueCommit={(value) => commits.push(value)}
+                        orientation="vertical"
+                    />
+                </div>
+            </div>,
+        );
+
+        const horizontal = page.getByRole('slider', {
+            name: 'Obrnuti raspon',
+        });
+        const vertical = page.getByRole('slider', { name: 'Obrnuta visina' });
+        const [horizontalTrack, verticalTrack] = await Promise.all([
+            horizontal.locator('xpath=../..').boundingBox(),
+            vertical.locator('xpath=../..').boundingBox(),
+        ]);
+        if (!horizontalTrack || !verticalTrack) {
+            throw new Error('Expected both slider tracks');
+        }
+        const touch = await page.context().newCDPSession(page);
+        const across = (fraction: number) => ({
+            id: 1,
+            x: horizontalTrack.x + horizontalTrack.width * fraction,
+            y: horizontalTrack.y + horizontalTrack.height / 2,
+        });
+        const down = (fraction: number) => ({
+            id: 1,
+            x: verticalTrack.x + verticalTrack.width / 2,
+            y: verticalTrack.y + verticalTrack.height * fraction,
+        });
+
+        // The inverted horizontal slider grows to the left.
+        await touch.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: [across(0.25)],
+        });
+        await expect(horizontal).toHaveAttribute('aria-valuenow', '75');
+        await touch.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [across(0.4)],
+        });
+        await expect(horizontal).toHaveAttribute('aria-valuenow', '60');
+        await touch.send('Input.dispatchTouchEvent', {
+            type: 'touchEnd',
+            touchPoints: [],
+        });
+        await expect.poll(() => commits).toEqual([[60]]);
+
+        // The inverted vertical slider grows downwards.
+        await touch.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: [down(0.25)],
+        });
+        await expect(vertical).toHaveAttribute('aria-valuenow', '25');
+        await touch.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [down(0.6)],
+        });
+        await expect(vertical).toHaveAttribute('aria-valuenow', '60');
+        await touch.send('Input.dispatchTouchEvent', {
+            type: 'touchEnd',
+            touchPoints: [],
+        });
+        await touch.detach();
+        await expect.poll(() => commits).toEqual([[60], [60]]);
+    });
+});
+
 test('keeps automatic and manual tabs activation plus mounted panels', async ({
     mount,
     page,

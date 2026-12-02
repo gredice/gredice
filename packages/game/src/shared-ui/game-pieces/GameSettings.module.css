@@ -397,14 +397,19 @@
     scale: 1.08;
 }
 
-.sliderThumb[data-dragging] {
-    cursor: grabbing;
-    scale: 0.96;
-}
-
 .sliderThumb:has(:focus-visible) {
     outline: 3px solid hsl(var(--primary));
     outline-offset: 2px;
+}
+
+/*
+ * A press squishes the thumb. A finger's drag is marked dragging only
+ * after a few moves, so the control's `data-pressed` shows it on touch.
+ */
+.sliderThumb[data-dragging],
+.slider [data-pressed] .sliderThumb {
+    cursor: grabbing;
+    scale: 0.96;
 }
 
 /*
@@ -775,7 +780,8 @@
     }
 
     .sliderThumb:hover,
-    .sliderThumb[data-dragging] {
+    .sliderThumb[data-dragging],
+    .slider [data-pressed] .sliderThumb {
         scale: none;
     }
 }
