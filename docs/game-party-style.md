@@ -1022,7 +1022,7 @@ improvements below to follow-ups under #5933.
 - 7 and 8, night grade, night water and day shadow hue: #5918.
 - 9, spring blossom: #5916.
 - 10, advent pine snow: done in #5917.
-- Performance: verges and rim lips #5925, low-tier mulch #5926.
+- Performance: verges and rim lips #5925; low-tier mulch done in #5926.
 
 1. How far to go: the full party style, or stop at "Renderer only" plus bevels
    on the core set? The branch implements the full style.
