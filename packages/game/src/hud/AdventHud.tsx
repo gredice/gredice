@@ -43,7 +43,8 @@ export function AdventHud() {
         ? 'Adventski kalendar · simulacija'
         : 'Adventski kalendar';
     const today = calendar?.campaign.today;
-    const dayToOpen = calendar?.days.findLast(
+    // Doors are chronological. Surface the first claim that will expire.
+    const dayToOpen = calendar?.days.find(
         (day) => day.status === 'available',
     )?.day;
     const liveMessage = useAdventMessageDismissed(

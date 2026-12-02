@@ -32,7 +32,9 @@ test('opens an isolated simulated day and resets to live discovery with no simul
         name: 'Dan 12 – danas, dostupno za otvaranje',
     });
 
-    const reminder = page.getByRole('button', { name: /Novi dan je stigao!/ });
+    const reminder = page.getByRole('button', {
+        name: 'Još danas možeš otvoriti 11. polje!',
+    });
     const persistedAdventKeys = () =>
         page.evaluate(() =>
             Object.keys(localStorage).filter((key) => /advent/i.test(key)),
