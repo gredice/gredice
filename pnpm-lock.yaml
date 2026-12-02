@@ -1423,8 +1423,8 @@ importers:
         specifier: 1.14.1
         version: 1.14.1(supports-color@10.2.2)
       undici:
-        specifier: 8.13.1
-        version: 8.13.1
+        specifier: 8.14.0
+        version: 8.14.0
       xml-crypto:
         specifier: 6.4.0
         version: 6.4.0(patch_hash=1dbd9be50dfab917ec43d0cb5802eb73ca3672cc572824ff0f8a56d1ecd3e892)
@@ -1789,8 +1789,8 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
       undici:
-        specifier: 8.13.1
-        version: 8.13.1
+        specifier: 8.14.0
+        version: 8.14.0
       uuid:
         specifier: 14.0.3
         version: 14.0.3
