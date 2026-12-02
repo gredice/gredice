@@ -701,7 +701,8 @@ remain above the ground. The legacy weather-surface feature-flag fallback omits
 frost on the ground. Active frost moves the integrated base-ground layer of the
 static opaque scene cache to live rendering, while other cached layers stay
 cached (see [game-layered-static-cache.md](./game-layered-static-cache.md)).
-The raised-bed soil already renders live. The sparkle clock
+The raised-bed soil already renders live and, like the ground, carries the
+frost shader only while frost shows. The sparkle clock
 (`FrostSparkleClock.tsx`, mounted with the weather layers) holds no render
 lease, like the snow sparkles.
 

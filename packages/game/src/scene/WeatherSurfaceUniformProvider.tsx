@@ -292,3 +292,18 @@ export function useFrostIntensityUniform(): IUniform<number> {
 export function useFrostSurfaceUniforms(): FrostSurfaceUniforms {
     return useWeatherSurfaceUniformRegistry().frostUniforms;
 }
+
+/**
+ * The frost uniforms while frost shows, else undefined, so a material only
+ * compiles the frost shader while it is cold, like the integrated ground.
+ */
+export function useActiveFrostSurfaceUniforms():
+    | FrostSurfaceUniforms
+    | undefined {
+    const uniforms = useFrostSurfaceUniforms();
+    const active = useOptionalGameState(
+        (state) => state.frostIntensity > 0,
+        false,
+    );
+    return active ? uniforms : undefined;
+}

@@ -16,7 +16,7 @@ import { useSnapshotTime } from '../hooks/useSnapshotTime';
 import type { GLTFResult } from '../models/GameAssets';
 import type { GameQualityProfileTier } from '../scene/gameQuality';
 import { IdleBreathingGroup } from '../scene/IdleBreathingMotion';
-import { useFrostSurfaceUniforms } from '../scene/WeatherSurfaceUniformProvider';
+import { useActiveFrostSurfaceUniforms } from '../scene/WeatherSurfaceUniformProvider';
 import type { SnowMaterialOptions } from '../snow/SnowOverlay';
 import { snowPresets } from '../snow/snowPresets';
 import type { Stack } from '../types/Stack';
@@ -1303,7 +1303,7 @@ function RaisedBedInstances({
             wateringRewardsByRaisedBedId,
         ],
     );
-    const frost = useFrostSurfaceUniforms();
+    const frost = useActiveFrostSurfaceUniforms();
     const raisedBedSoilMaterial = useGroundPatchMaterial(
         materials[dirtMaterialName],
         'raisedBedSoil',
