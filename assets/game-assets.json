@@ -1335,7 +1335,7 @@
             "name": "Sheep",
             "source": "Sheep.blend",
             "output": "Sheep.glb",
-            "version": "d82ab513c9c7",
+            "version": "d2ce28becc37",
             "preload": "lazy",
             "objects": [
                 "Sheep_Root",

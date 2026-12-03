@@ -111,7 +111,9 @@ HOOF_RINGS = (1, 8, 16, 16, LEG_SEGMENTS, LEG_SEGMENTS)
 CHIN_R, CHIN_HALF, CHIN_SINK = 0.065, 0.1, 0.0  # the chin roll on Sheep_Jaw
 LEG_R, LEG_TOP_R = 0.1, 0.092
 HOOF_R, HOOF_H = 0.135, 0.12
-SMILE_R = 0.0345  # 2 x 0.0345 x 0.44 = 0.0304 game units across at scale 0.44
+# the smile is a 5-sided tube, at its narrowest 1.81 x its radius across (not 2 x), so 0.038 keeps
+# it 0.030 game units across at scale 0.44 (0.0345 was 0.0275)
+SMILE_R, SMILE_SEGMENTS = 0.038, 5
 
 SIDES = (("L", 1.0), ("R", -1.0))  # the sheep's L nodes are on +X
 
@@ -354,7 +356,7 @@ def build(kit, party_style):
             0.055, 0.075, 0.01, u_hint=(0, 0, 1), rim=0.008, segments=12, rings=(0.0, 0.7, 1.0),
             lift=(1.0, 0.8, None), dome=0.008, outline=lambda a: 1.0 - 0.14 * math.cos(3 * a))
     smile = [snout + Vector((x, -0.08, -0.045 + 2.4 * x * x)) for x in (-0.09, 0.0, 0.09)]
-    kit.smile(parts["Sheep_Nose"], M["eye"], muzzle, smile, SMILE_R, segments=5)
+    kit.smile(parts["Sheep_Nose"], M["eye"], muzzle, smile, SMILE_R, segments=SMILE_SEGMENTS)
 
     # eyes, glints (both on EyeGlint_L) and blush (both on EyeGlint_R)
     for side, sx in SIDES:
