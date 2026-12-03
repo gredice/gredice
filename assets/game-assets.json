@@ -973,7 +973,7 @@
             "name": "Cat",
             "source": "Cat.blend",
             "output": "Cat.glb",
-            "version": "da19fe807667",
+            "version": "d7f5283375fd",
             "preload": "lazy",
             "objects": [
                 "Cat_Root",
@@ -1188,7 +1188,7 @@
             "name": "Cow",
             "source": "Cow.blend",
             "output": "Cow.glb",
-            "version": "1d9505538229",
+            "version": "dfbeced76c25",
             "preload": "lazy",
             "objects": [
                 "Cow_Root",
@@ -1419,7 +1419,7 @@
             "source": "Horse.blend",
             "output": "Horse.glb",
             "preload": "lazy",
-            "version": "e991a043f9f2",
+            "version": "410bc4e97cbd",
             "objects": [
                 "Horse_Root",
                 "Horse_BodyPivot",

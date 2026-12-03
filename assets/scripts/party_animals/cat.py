@@ -84,6 +84,14 @@ EYE_H, EYE_W = 0.22, 0.18  # 36% of the head height: big from the game camera
 # and glint_side). The kit's default 0.24 and 0.2 ran it over the eye's rim
 # at the upper left.
 GLINT, GLINT_RAISE, GLINT_SIDE = 0.095, 0.17, 0.12
+# pupil: (height, width, raise) as fractions of the eye (kit.eye's `pupil`).
+# The iris crescent below it must stand 0.03 game units tall, 0.091 model
+# units at scale 0.33: here (1 - 0.5) x 0.11 + 0.2 x 0.22 = 0.099 on the
+# eye's axis, 0.031 to 0.032 game units straight down each eye's normal.
+# The old pupil, 0.6 x 0.62 raised 0.18, left 0.084 (0.026 to 0.028 game
+# units) once the scale went from 0.42 to 0.33. It is shorter and a little
+# wider now, so the ink still shows round the glint.
+PUPIL = (0.5, 0.66, 0.2)
 # nose and blush: at scale 0.33 the 0.03 game unit floor is 0.091 model
 # units, so the nose's height and depth and the blush's height must reach it.
 # The nose grew about 1.24 times in height and depth but only 1.09 in width, with a
@@ -179,7 +187,7 @@ def build(kit, party_style):
     for side, sx in SIDES:
         kit.eye(parts[f"Cat_Eye_{side}"], parts[f"Cat_Eyelid_{side}"], head, head_c + Vector((sx * 0.03, 0.0, 0.0)),
                 head_c + Vector((sx * 0.155, -0.5, 0.065)), EYE_H, EYE_W, M["iris"], M["glint"], glint_size=GLINT,
-                dome=0.014, segments=12, pupil=(parts[f"Cat_Pupil_{side}"], M["pupil"], 0.6, 0.62, 0.18),
+                dome=0.014, segments=12, pupil=(parts[f"Cat_Pupil_{side}"], M["pupil"], *PUPIL),
                 glint_raise=GLINT_RAISE, glint_side=GLINT_SIDE)
         kit.blush(parts[f"Cat_Whisker_{side}_1"], M["pink"], head, head_c,
                   head_c + Vector((sx * 0.26, -0.24, -0.08)), BLUSH_H, BLUSH_W, segments=12)

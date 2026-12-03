@@ -84,6 +84,10 @@ MUZZLE_C = HEAD_C + Vector((0.0, -0.46, -0.33))
 MUZZLE = dict(rx=0.46, ry=(0.28, 0.20), rz=(0.25, 0.23), ex=0.85, ey=0.9, ez=0.85, res=6)
 EYE_X, EYE_Z = 0.34, HEAD_C.z + 0.2  # high, so the eyes still show when grazing
 EYE_H, EYE_W = 0.31, 0.24  # 29% of the head height
+# glint: about 0.43 of the eye's width straight down its normal, set GLINT_RAISE of the eye height up
+# and GLINT_SIDE of its width toward the viewer's left (kit.eye). The kit's 0.095 at 0.24 and 0.2
+# was 0.34 of the eye's width, and a bigger glint there ran over the rim.
+GLINT, GLINT_RAISE, GLINT_SIDE = 0.115, 0.18, 0.12
 # the smile is a 5-sided tube, at its narrowest 1.81 x its radius across (not 2 x), so 0.0285 keeps
 # it 0.030 game units across at scale 0.59 (0.026 was 0.028)
 SMILE_R, SMILE_SEGMENTS = 0.0285, 5
@@ -180,7 +184,8 @@ def build(kit, party_style):
     for side, sx in SIDES:
         kit.eye(parts[f"Cow_Eye_{side}"], parts[f"Cow_EyeGlint_{side}"], head,
                 HEAD_C + Vector((sx * 0.06, 0.0, 0.0)), Vector((sx * EYE_X, HEAD_C.y - 0.7, EYE_Z)), EYE_H, EYE_W,
-                M["eye"], M["glint"], glint_size=0.095, dome=0.03, segments=16, glint_segments=12)
+                M["eye"], M["glint"], glint_size=GLINT, dome=0.03, segments=16, glint_segments=12,
+                glint_raise=GLINT_RAISE, glint_side=GLINT_SIDE)
         kit.blush(parts["Cow_Forehead"], M["pink"], head, HEAD_C,
                   HEAD_C + Vector((sx * 0.52, -0.52, -0.09)), 0.13, 0.2, segments=10)
 

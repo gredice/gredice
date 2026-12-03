@@ -112,7 +112,10 @@ HEAD_BACK = 0.25  # behind the cranium centre; the neck fills the rest
 MUZZLE = dict(rx=0.228, rz=0.18, ry=(0.2, 0.165), power=0.95, segments=28)  # 72% of the head width
 EYE_X, EYE_UP = 0.175, 0.075  # from the cranium centre
 EYE_H, EYE_W = 0.19, 0.135  # about 31% of the head height
-GLINT = 0.06
+# glint: about 0.41 of the eye's width straight down its normal, set GLINT_RAISE of the eye height up
+# and GLINT_SIDE of its width toward the viewer's left (kit.eye). At the kit's 0.24 and 0.2 the
+# left eye's glint touched the rim.
+GLINT, GLINT_RAISE, GLINT_SIDE = 0.062, 0.18, 0.12
 # neck: control points (y, z) from inside the withers into the back of the
 # head, with (side, depth) radii
 NECK = [((-0.373, 0.972), (0.235, 0.25)), ((-0.47, 1.06), (0.24, 0.255)), ((-0.55, 1.12), (0.26, 0.255)),
@@ -561,7 +564,8 @@ def build(kit, party_style):
     for side, sx in SIDES:
         kit.eye(parts[f"Horse_Eye_{side}"], parts[f"Horse_EyeGlint_{side}"], head,
                 CRANIUM + Vector((sx * 0.05, 0.0, 0.0)), CRANIUM + Vector((sx * EYE_X, -0.6, EYE_UP)),
-                EYE_H, EYE_W, M["eye"], M["glint"], glint_size=GLINT, dome=0.02, segments=14)
+                EYE_H, EYE_W, M["eye"], M["glint"], glint_size=GLINT, dome=0.02, segments=14,
+                glint_raise=GLINT_RAISE, glint_side=GLINT_SIDE)
 
     # blaze: a broad cream stripe down the nose, from under the forelock to
     # the muzzle
