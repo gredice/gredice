@@ -729,9 +729,8 @@ async function getCompletionEventCandidateIds({
         .filter(Number.isSafeInteger);
 }
 
-function getOperationStatusExpression() {
-    return sql<OperationStatus>`coalesce((
-        select case ${events.type}
+function getOperationEventStatusExpression() {
+    return sql<OperationStatus>`case ${events.type}
             when ${knownEventTypes.operations.adminUpdate} then ${events.data} -> 'task' ->> 'status'
             when ${knownEventTypes.operations.schedule} then 'planned'
             when ${knownEventTypes.operations.complete} then 'pendingVerification'
@@ -739,7 +738,12 @@ function getOperationStatusExpression() {
             when ${knownEventTypes.operations.verify} then 'completed'
             when ${knownEventTypes.operations.fail} then 'failed'
             when ${knownEventTypes.operations.cancel} then 'canceled'
-        end
+        end`;
+}
+
+function getOperationStatusExpression() {
+    return sql<OperationStatus>`coalesce((
+        select ${getOperationEventStatusExpression()}
         from ${events}
         where ${events.aggregateId} = CAST(${operations.id} as text)
           and ${events.type} in (${sql.join(
@@ -1674,6 +1678,116 @@ export async function getAppliedRaisedBedOperationSummariesForGarden(
             completedAt,
         }),
     );
+}
+
+const isoSceneScheduleDate =
+    /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2}))?$/;
+
+/** Caller must authorize the garden. Undefined means its history requires canonical replay. */
+export async function getCompactRaisedBedOperationSummariesForGarden(
+    accountId: string,
+    gardenId: number,
+) {
+    const db = storage();
+    const eventTypes = knownEventTypes.operations;
+    // Keep each timeline scan on the aggregate ID index before filtering by event type.
+    const ranked = sql`(
+        select ${events.type} as event_type, ${events.createdAt},
+               ${getOperationEventStatusExpression()} as status,
+               case when ${events.type} = ${eventTypes.schedule}
+                         and jsonb_typeof(${events.data} -> 'scheduledDate') = 'string'
+                    then ${events.data} ->> 'scheduledDate' end as scheduled_date,
+               row_number() over timeline as latest_position,
+               count(*) filter (where ${events.type} = ${eventTypes.schedule})
+                   over timeline as schedules_seen
+        from (
+            select ${events.id}, ${events.type}, ${events.createdAt}, ${events.data}
+            from ${events}
+            where ${events.aggregateId} = ${operations.id}::text
+            offset 0
+        ) as ${events}
+        where ${inArray(events.type, operationTimelineStatusTypes)}
+        window timeline as (order by ${events.createdAt} desc, ${events.id} desc rows unbounded preceding)
+    ) as ranked`;
+    const projection = db
+        .select({
+            status: sql<OperationStatus>`max(status) filter (where latest_position = 1)`.as(
+                'status',
+            ),
+            // Read newest to oldest. Zero schedules means the event follows the last reset.
+            scheduledDate: sql<string | null>`
+                max(scheduled_date) filter (where schedules_seen = 1 and event_type = ${eventTypes.schedule})
+            `.as('scheduled_date'),
+            completedAt: sql`
+                min(created_at) filter (where schedules_seen = 0 and event_type = ${eventTypes.complete})
+            `
+                .mapWith((value: unknown): Date | null => {
+                    if (value === null) return null;
+                    const date = events.createdAt.mapFromDriverValue(value);
+                    if (!(date instanceof Date)) {
+                        throw new Error(
+                            'Invalid operation completion timestamp',
+                        );
+                    }
+                    return date;
+                })
+                .as('completed_at'),
+            hasAdminCorrection: sql<boolean>`
+                bool_or(event_type = ${eventTypes.adminUpdate})
+            `.as('has_admin_correction'),
+        })
+        .from(ranked)
+        .as('projection');
+
+    const rows = await db
+        .select({
+            id: operations.id,
+            entityId: operations.entityId,
+            raisedBedId: operations.raisedBedId,
+            raisedBedFieldId: operations.raisedBedFieldId,
+            createdAt: operations.createdAt,
+            status: projection.status,
+            completedAt: projection.completedAt,
+            scheduledDate: projection.scheduledDate,
+            hasAdminCorrection: projection.hasAdminCorrection,
+        })
+        .from(operations)
+        .innerJoinLateral(
+            projection,
+            inArray(projection.status, appliedRaisedBedOperationStatuses),
+        )
+        .where(
+            and(
+                getOperationsWhere({ accountId }),
+                eq(operations.gardenId, gardenId),
+                isNotNull(operations.raisedBedId),
+            ),
+        )
+        .orderBy(desc(operations.timestamp), asc(operations.id));
+
+    const items: Awaited<
+        ReturnType<typeof getAppliedRaisedBedOperationSummariesForGarden>
+    > = [];
+    for (const {
+        hasAdminCorrection,
+        scheduledDate: date,
+        completedAt,
+        ...summary
+    } of rows) {
+        if (hasAdminCorrection || (date && !isoSceneScheduleDate.test(date))) {
+            return undefined;
+        }
+        const scheduledDate = date ? new Date(date) : undefined;
+        if (scheduledDate && Number.isNaN(scheduledDate.getTime())) {
+            return undefined;
+        }
+        items.push({
+            ...summary,
+            scheduledDate,
+            completedAt: completedAt ?? undefined,
+        });
+    }
+    return items;
 }
 
 async function readAppliedRaisedBedOperationsForGarden(
