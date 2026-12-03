@@ -245,19 +245,6 @@ def static_tail(kit, fur_part, tip_part, fur, tip, points, lead_in, radius, tip_
     return curve
 
 
-def glint(kit, part, material, eye_part, centre, normal, height, width, size, raise_by, side_by, direction):
-    """The eye's glint, like `kit.eye`'s but set `raise_by` of the eye
-    height above its centre and `side_by` of its width toward `direction`
-    (the kit uses 0.24 and 0.2)."""
-    up = Vector((0.0, 0.0, 1.0)) - normal * normal.z
-    up.normalize()
-    side = Vector(direction) - normal * normal.dot(Vector(direction)) - up * up.dot(Vector(direction))
-    side.normalize()
-    target = centre + up * (height * raise_by) + side * (width * side_by)
-    kit.pad(part, material, kit.Surface(eye_part), target, centre + normal * 0.4, size * 0.56, size / 2, 0.007,
-            u_hint=(0, 0, 1), rim=0.006, segments=GLINT_SEGMENTS, rings=(0.0, 0.7, 1.0), lift=(1.0, 0.75, None))
-
-
 def build(kit, party_style):
     objects = list(bpy.data.objects)
     space = kit.clip_pose_space(objects, "Dog_Idle", 1)
@@ -313,12 +300,9 @@ def build(kit, party_style):
     # eyes (ink), glints on Dog_Tag in the same world direction for both
     for side, sx in SIDES:
         target, _ = front_point(head, sx * EYE_X, HEAD_C.z + EYE_Z, HEAD_C.y)
-        eye_part = parts[f"Dog_Eye_{side}"]
-        centre, normal = kit.eye(eye_part, kit.Part("unused glint"), head, HEAD_C + Vector((sx * 0.03, 0.0, 0.0)),
-                                 target, EYE_H, EYE_W, M["ink"], M["glint"], glint_size=GLINT, dome=0.018,
-                                 segments=12)
-        glint(kit, parts["Dog_Tag"], M["glint"], eye_part, centre, normal, EYE_H, EYE_W, GLINT, GLINT_RAISE,
-              GLINT_SIDE, (1.0, 0.0, 0.0))
+        kit.eye(parts[f"Dog_Eye_{side}"], parts["Dog_Tag"], head, HEAD_C + Vector((sx * 0.03, 0.0, 0.0)), target,
+                EYE_H, EYE_W, M["ink"], M["glint"], glint_size=GLINT, glint_dir=(1.0, 0.0, 0.0), dome=0.018,
+                segments=12, glint_segments=GLINT_SEGMENTS, glint_raise=GLINT_RAISE, glint_side=GLINT_SIDE)
 
     # muzzle: two soft cream cheek puffs under a button nose, the tongue
     # peeking out between them. No smile: a tube 0.03 game units thick is a

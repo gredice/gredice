@@ -91,7 +91,7 @@ EYE_H, EYE_W = 0.24, 0.18  # 30% of the head height
 # glint: about 0.45 of the eye's width and fully inside it, at least 0.055 model units (0.02 game
 # units, kit.GLINT_MINIMUM) across. The kit's place, 0.24 of the eye height up and 0.2 of its width
 # out, ran a glint this size over the narrow top of the egg-shaped eye (0.115 touched the rim on
-# both eyes and covered 0.52 to 0.57 of the eye's width), so `glint` sets it lower and further in.
+# both eyes and covered 0.52 to 0.57 of the eye's width), so `kit.eye` sets it lower and further in.
 GLINT, GLINT_RAISE, GLINT_SIDE = 0.09, 0.18, 0.11
 LEG_INWARD = 0.05
 LEG_R, LEG_TOP_R = 0.12, 0.11
@@ -166,19 +166,6 @@ def flower(radius, petals=5, depth=0.32):
     return out
 
 
-def glint(kit, part, material, eye_part, centre, normal, height, width, size, raise_by, side_by, direction):
-    """The eye's glint, like `kit.eye`'s but set `raise_by` of the eye
-    height above its centre and `side_by` of its width toward `direction`
-    (the kit uses 0.24 and 0.2)."""
-    up = Vector((0.0, 0.0, 1.0)) - normal * normal.z
-    up.normalize()
-    side = Vector(direction) - normal * normal.dot(Vector(direction)) - up * up.dot(Vector(direction))
-    side.normalize()
-    target = centre + up * (height * raise_by) + side * (width * side_by)
-    kit.pad(part, material, kit.Surface(eye_part), target, centre + normal * 0.4, size * 0.56, size / 2, 0.007,
-            u_hint=(0, 0, 1), rim=0.006, segments=10, rings=(0.0, 0.7, 1.0), lift=(1.0, 0.75, None))
-
-
 def build(kit, party_style):
     objects = list(bpy.data.objects)
     space = kit.design_space(objects)
@@ -246,12 +233,10 @@ def build(kit, party_style):
     # eyes, glints (in the same world direction for both eyes) and blush (the
     # blush is on the Muzzle node with the nose)
     for side, sx in SIDES:
-        eye_part = parts[f"Goat_Eye_{side}"]
-        centre, normal = kit.eye(eye_part, kit.Part("unused glint"), head, HEAD_C + Vector((sx * 0.04, 0.0, 0.0)),
-                                 Vector((sx * EYE_X, HEAD_C.y - 0.7, EYE_Z)), EYE_H, EYE_W, M["eye"], M["glint"],
-                                 glint_size=GLINT, dome=0.025, segments=14)
-        glint(kit, parts[f"Goat_EyeGlint_{side}"], M["glint"], eye_part, centre, normal, EYE_H, EYE_W, GLINT,
-              GLINT_RAISE, GLINT_SIDE, (-1.0, 0.0, 0.0))
+        kit.eye(parts[f"Goat_Eye_{side}"], parts[f"Goat_EyeGlint_{side}"], head,
+                HEAD_C + Vector((sx * 0.04, 0.0, 0.0)), Vector((sx * EYE_X, HEAD_C.y - 0.7, EYE_Z)), EYE_H, EYE_W,
+                M["eye"], M["glint"], glint_size=GLINT, dome=0.025, segments=14, glint_raise=GLINT_RAISE,
+                glint_side=GLINT_SIDE)
         kit.blush(parts["Goat_Muzzle"], M["pink"], head, HEAD_C,
                   HEAD_C + Vector((sx * 0.32, -0.44, -0.09)), 0.095, 0.14, segments=10)
 

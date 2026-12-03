@@ -297,19 +297,6 @@ def pillow_ear(kit, ear_part, inner_part, ear_material, inner_material, root, ax
              segments=inner_segments, rings=(0.7,))
 
 
-def glint(kit, part, material, eye_part, centre, normal, height, width, size, raise_by, side_by, direction):
-    """The eye's glint, like `kit.eye`'s but set `raise_by` of the eye
-    height above its centre and `side_by` of its width toward `direction`
-    (the kit uses 0.24 and 0.2)."""
-    up = Vector((0.0, 0.0, 1.0)) - normal * normal.z
-    up.normalize()
-    side = Vector(direction) - normal * normal.dot(Vector(direction)) - up * up.dot(Vector(direction))
-    side.normalize()
-    target = centre + up * (height * raise_by) + side * (width * side_by)
-    kit.pad(part, material, kit.Surface(eye_part), target, centre + normal * 0.4, size * 0.56, size / 2, 0.007,
-            u_hint=(0, 0, 1), rim=0.006, segments=GLINT_SEGMENTS, rings=(0.0, 0.7, 1.0), lift=(1.0, 0.75, None))
-
-
 def build(kit, party_style):
     objects = list(bpy.data.objects)
     space = kit.design_space(objects)
@@ -376,12 +363,10 @@ def build(kit, party_style):
 
     # eyes, glints (both on EyeGlint_L, the same world direction for both) and blush (both on EyeGlint_R)
     for side, sx in SIDES:
-        eye_part = parts[f"Sheep_Eye_{side}"]
-        centre, normal = kit.eye(eye_part, kit.Part("unused glint"), head, HEAD_C + Vector((sx * 0.05, 0.0, 0.0)),
-                                 Vector((sx * EYE_X, HEAD_C.y - 0.7, EYE_Z)), EYE_H, EYE_W, M["eye"], M["glint"],
-                                 glint_size=GLINT, dome=0.025, segments=14)
-        glint(kit, parts["Sheep_EyeGlint_L"], M["glint"], eye_part, centre, normal, EYE_H, EYE_W, GLINT,
-              GLINT_RAISE, GLINT_SIDE, (-1.0, 0.0, 0.0))
+        kit.eye(parts[f"Sheep_Eye_{side}"], parts["Sheep_EyeGlint_L"], head, HEAD_C + Vector((sx * 0.05, 0.0, 0.0)),
+                Vector((sx * EYE_X, HEAD_C.y - 0.7, EYE_Z)), EYE_H, EYE_W, M["eye"], M["glint"], glint_size=GLINT,
+                dome=0.025, segments=14, glint_segments=GLINT_SEGMENTS, glint_raise=GLINT_RAISE,
+                glint_side=GLINT_SIDE)
         kit.blush(parts["Sheep_EyeGlint_R"], M["pink"], head, HEAD_C,
                   HEAD_C + Vector((sx * 0.31, -0.5, -0.1)), 0.11, 0.16, segments=12)
 
