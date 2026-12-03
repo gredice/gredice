@@ -346,25 +346,90 @@ lips and verges now work the ground pattern out per vertex
 `entities/helpers/groundPatchMaterial.ts`); geometry, draws and triangles
 are unchanged.
 
-Method: production builds (`next build` and `next start`) of the
-pre-party-style commit `32f6305e9`, `main` at `13866196e` and the branch,
-served side by side and measured in alternation, round after round, in
-headless Chromium 151 on ANGLE Metal (Apple M4 Pro). The page is
-`/debug/profile/game?profile=high-target&legend=0&quality=low&staticSceneCache=legacy`
-(the terrain drawn live, as during camera moves and cache captures). Each
-run waits for the fixture's plants, then times 150 frames of the scene's own
-react-three-fiber loop back to back after 20 warm-up frames, each ended by
-a 1 × 1 `readPixels`. That is the fence of the profiler's fenced frame set
-(see "Repeatable profiling reports" below), run from a scratch script that
-differs from the set in three ways: 20 warm-up frames instead of 30, the
-`legend=0` page, and a run's figure is the median of its 10-frame batch
-means where the set takes the median frame. The table gives the median of
-the runs with their range.
+Measured again on a quiet machine on 2026-12-03; these figures replace the
+shared-machine ones first recorded here (summarised below). Method:
+production builds (`next build` and `next start`) of `main` at `edcf3303f`
+and of the branch at `2714e20e1` (`main` with #5922 and #5925 merged),
+served side by side from two scratch worktrees, and the branch's fenced
+frame scenarios of `profile-game-scene.mjs` (see "Repeatable profiling
+reports" below) run against each server in turn. Each run waits for the
+fixture's plants, takes the profiler's 5 s warm-up and 5 s sample, then
+times 150 frames of the scene's own react-three-fiber loop back to back
+after 30 warm-up frames, each ended by a 1 × 1 `readPixels`. A run's
+figure is its median frame. The page is
+`/debug/profile/game?mode=details&profile=high-target&controls=0&details=1&hud=0&debugHud=0&staticSceneCache=legacy`
+with the row's `quality` (the terrain drawn live, as during camera moves
+and cache captures). There were six rounds, `main` first in odd rounds and
+the branch first in even ones, with 3 runs per row and build in each, so
+18 runs per row and build. The table gives the median of the runs with
+their range. Chromium reports `performance.now()` in 0.1 ms steps here, so
+a median of an even count of runs can end in 5.
 
-"2x" is the low tier's settings with a DPR 2 backing store (2560 × 1440),
-since the low tier caps DPR at 1. No fenced-frames scenario reproduces it.
-It is a custom quality profile written before the page loads, with
-`quality` left out of the URL:
+Machine: a Mac mini with Apple M4 Pro (12 CPU cores, 16 GPU cores, 24 GB),
+macOS 27.2.1 on mains in High Power mode, with the display asleep;
+headless Chromium 151.0.7922.34 (Playwright 1.62.1) on ANGLE Metal. No
+other builds or tests ran. The 1-minute load average, sampled every 20 s
+through the six rounds, had a median of 1.6 and ranged from 0.6 to 6.1
+(the peak for about a minute while macOS background services ran). Most
+of the CPU in use was the profiler's own Chromium. GPU utilisation was 0%
+before the rounds started.
+
+| High-target garden, terrain drawn live | `main` | Branch | Branch vs `main` |
+| --- | ---: | ---: | ---: |
+| Low tier, 1280 × 720, DPR 1 | 8.00 ms (6.7–10.5) | 6.35 ms (5.2–8.1) | −21% |
+| Low tier settings at DPR 2 (2560 × 1440) | 15.80 ms (15.5–16.0) | 12.70 ms (12.0–14.4) | −20% |
+| High tier, DPR 2 (2560 × 1440) | 16.30 ms (16.1–16.8) | 13.55 ms (12.4–14.7) | −17% |
+| Emulated phone: low tier, 390 × 844, DPR 1, CPU 4× | 13.00 ms (12.8–13.2) | 10.65 ms (10.5–11.0) | −18% |
+
+Draws and triangles per frame match between the builds: about 371 and
+58,000 at the low tier, 370 and 58,264 in the DPR 2 low-tier row, 326 and
+66,800 at the high tier, and 256 and 43,000 on the phone. They move by a
+few percent between runs as the animals come and go (365 to 384 draws at
+the low tier). The low tier at 1280 × 720 is the noisiest row: the same
+build moved by up to 3.8 ms between runs there, against at most 2.4 ms in
+the other rows.
+
+On the branch the edge probe finds 95 edge meshes, of which 26 draw
+(23,040 triangles) at 1280 × 720 and 2560 × 1440 and 24 (20,828
+triangles) on the phone. It puts them over an empty frame at 0.15 ms
+(−0.1–0.7) at the low tier, 0.30 ms (0.1–0.5) in the DPR 2 low-tier row,
+0.30 ms (0.2–0.6) at the high tier and 0.60 ms (0.3–0.8) on the emulated
+phone. On `main` it finds no edge meshes and no edge draws, since no
+material there carries the tag, and empty frames draw nothing on either
+build. The probe's plain render of the whole scene, without the game's own
+passes, shows the same gap as the frames (`main` against the branch,
+medians): 6.10 against 4.40 ms at the low tier, 14.30 against 10.70 ms in
+the DPR 2 low-tier row, 15.20 against 11.40 ms at the high tier and 9.70
+against 7.40 ms on the phone.
+
+Four earlier rounds the same night, with the display on and more going on
+(1-minute load average median 3.1, from 1.0 to 7.6), agree: 9.85 against
+7.65 ms (−22%) at the low tier, 16.00 against 12.80 ms (−20%) in the DPR 2
+low-tier row, 16.55 against 13.90 ms (−16%) at the high tier and 14.65
+against 12.10 ms (−17%) on the phone. Two more rounds overlapped another
+project's .NET build and tests (load average up to 16.9) and were
+discarded.
+
+With the default static scene cache, which is what players get, the same
+four scenarios without `staticSceneCache=legacy` were run in two more
+rounds (`main`, branch, branch, `main`; 6 runs per row and build; load
+average median 1.5, from 0.8 to 4.4). They gave the same result: 8.10
+against 6.35 ms (−22%) at the low tier, 15.70 against 12.75 ms (−19%) in
+the DPR 2 low-tier row, 16.45 against 13.40 ms (−19%) at the high tier and
+13.15 against 10.60 ms (−19%) on the phone, with the draws and triangles
+of the legacy rows. On this garden the cache turns itself off: every run
+reports `staticOpaqueSceneCacheState` `bypass` with the reason
+`low-benefit`, with 53 to 58 frames drawn from the cache against 248 to
+298 bypassed by the end of the sample. So on a garden this full the cache does not hide the
+edges: players with it draw the terrain live too, at these costs. Where
+the cache holds, the terrain, edges included, is drawn live only on camera
+moves and cache captures.
+
+"DPR 2" in the low-tier row is the low tier's settings with a DPR 2 backing
+store (2560 × 1440), since the low tier caps DPR at 1. No fenced-frames
+scenario reproduces it: for these runs a scratch wrapper around the
+profiler added it as a fourth scenario. It is a custom quality profile
+written before the page loads, with `quality` left out of the URL:
 `localStorage['game-quality-setting'] = 'custom'` and
 `localStorage['game-quality-custom-profile']` set to
 `{"cloudShadowMode":"hard","dpr":2,"groundDecorationDensity":0,"modelDetailScale":0.6,"rainParticleMultiplier":0.35,"shadowMapSize":2048,"shadows":false,"snowOverlayMinCoverage":0.35,"snowParticleMultiplier":0.3}`.
@@ -381,26 +446,23 @@ DPR 1, mobile and touch, CPU throttled 4× through CDP
 `Emulation.setCPUThrottlingRate` while timing, on the same Mac GPU. No real
 phone or other low-end device was measured.
 
-Other agents ran Blender and browser tests on the same Mac throughout (GPU
-utilisation about 70% before any run started), so absolute times are
-inflated and noisy: the same build moved by up to 40% between rounds. Only
-the interleaved comparison is meaningful, and it should be repeated on a
-quiet machine.
+The first figures, from 2026-12-02, were measured on the same Mac while
+other agents ran Blender and browser tests (GPU utilisation about 70%
+before any run started; the same build moved by up to 40% between rounds).
+They point the same way with inflated times. A scratch script (20 warm-up
+frames, a `legend=0` page, a run's figure the median of its 10-frame batch
+means; 4 rounds) gave the low tier at 1280 × 720 9.25 ms (8.37–10.58) on
+the pre-party-style commit `32f6305e9`, 13.47 ms (12.80–15.67) on `main` at
+`13866196e` and 9.62 ms (8.97–9.96) on the branch, and 15.16, 17.20 and
+15.40 ms in the DPR 2 low-tier row. The pre-party-style commit drew 326
+draws and 34,603 triangles there, against 365 to 376 draws and about
+58,000 triangles since the party style. The fenced-frames set, in three
+interleaved rounds with the load average at 3 to 4, gave `main` 12.2 ms
+against the branch's 9.2 ms at the low tier, 16.9 against 14.1 ms at the
+high tier and 16.9 against 14.4 ms on the emulated phone. The pre-party-style commit was not measured again, so how
+far the branch is from it on a quiet machine is not known.
 
-| Low tier, high-target garden | Pre-party `32f6305e9` | `main` | Branch | Branch vs `main` |
-| --- | ---: | ---: | ---: | ---: |
-| 1280 × 720, 4 rounds | 9.25 ms (8.37–10.58) | 13.47 ms (12.80–15.67) | 9.62 ms (8.97–9.96) | −29% |
-| 2560 × 1440 (2x), 4 rounds | 15.16 ms (15.16–16.17) | 17.20 ms (17.02–17.69) | 15.40 ms (13.47–16.66) | −10% |
-| Draws / triangles per frame, 1x | 326 / 34,603 | 376 / 58,452 | 365 / 57,672 | unchanged |
-
-A second, two-way run (5 rounds, the same method) gave `main` 13.51 ms
-(12.68–15.46) against 10.33 ms (9.21–15.35) at 1x, 17.35 ms (17.13–19.31)
-against 14.81 ms (13.85–17.63) at 2x, and 20.32 ms (19.71–23.38) against
-18.30 ms (17.51–19.05) on the emulated phone (282 to 287 draws and about
-46,000 triangles on both). Draw and triangle counts move by a few percent
-between runs with the animals.
-
-What the edges cost, from an earlier run of the same page with the
+What the edges cost, from a shared-machine run of the same page with the
 experiment switched in one build (3 rounds, low tier 1x, medians): drawing
 the terrain without verges and lips took 7.16 ms against 10.61 ms with
 them; edges drawn with a flat material took 7.16 ms and with the pattern
@@ -408,44 +470,19 @@ per vertex 7.09 ms, so the per-vertex pattern costs about what no pattern
 does. Fewer rows on the lip's rounds (3 and 2 instead of 6 and 6) alone
 took 12.16 ms, no better than as is, and was not kept.
 
-The profiler catches the same difference. `profile-game-scene.mjs
---scenario game-high-target-low-fenced-desktop`, run twice on each build in
-turn (main, branch, main, branch; 3 runs each time), gave fenced frame
-medians of 11.6 to 14.8 ms on `main` (median 12.5) and 9.2 to 9.9 ms on the
-branch (median 9.75). The high tier at DPR 2 (2560 × 1440 with shadows,
-`game-high-target-high-fenced-desktop`, run the same way) gave 17.3 to
-17.8 ms on `main` (median 17.45) and 14.0 to 17.0 ms on the branch
-(median 14.6). In the same runs the sample window did not separate
-the builds: rendered FPS sat at the 30 FPS target and the frame intervals
-were 11.1 to 14.5 ms at p50 and 21.8 to 27.0 ms at p95 on both. The GPU
-timer's p95 did (17.9 to 19.4 ms on `main`, 11.4 to 12.9 ms on the
-branch), but its total over the window did not (1,632 to 1,799 ms on
-`main`, 1,600 to 1,833 ms on the branch, about 150 samples each).
-
-The edge probe of those runs also drew animals that arrived after it
-listed the scene, so its edge counts were too high (62 draws and 25,486
-triangles on the branch; 36 draws and 2,446 triangles on `main`, which
-has no edge meshes). With that fixed (measurement mode
-`r3f-advance-readpixels-fence-v2`), the whole `fenced-frames` set was run
-again on each build in three interleaved rounds (`main`, branch, branch,
-`main`, `main`, branch; 3 runs per scenario each time, so 9 per scenario
-and build) with the machine quieter (load average 3 to 4). Medians with
-the range of the 9 runs:
-
-| Fenced frame set, high-target garden | `main` | Branch | Branch vs `main` |
-| --- | ---: | ---: | ---: |
-| Low tier, 1280 × 720 | 12.2 ms (11.8–13.1) | 9.2 ms (8.3–12.9) | −25% |
-| High tier, 2560 × 1440 | 16.9 ms (16.7–17.1) | 14.1 ms (13.3–16.0) | −17% |
-| Emulated phone, low tier, 390 × 844, CPU 4× | 16.9 ms (16.5–17.4) | 14.4 ms (13.8–15.1) | −15% |
-
-Draws and triangles match between the builds (low tier about 370 and
-58,000, high tier 326 and 66,800, phone 256 and 42,900). On the branch the
-probe finds 95 edge meshes, of which 26 draw (23,040 triangles) at
-1280 × 720 and 2560 × 1440 and 24 (20,828 triangles) on the phone, and
-puts them at 0.5 ms (0.3–1.0) over an empty frame at the low tier, 0.4 ms
-(0.3–0.4) at the high tier and 0.7 ms (0.6–0.9) on the emulated phone. On
-`main` it finds no edge meshes and no edge draws, and empty frames draw
-nothing on either build.
+In the shared-machine profiler runs (low tier and high tier, two per
+build, 3 runs each) the sample window did not separate the builds:
+rendered FPS sat at the 30 FPS target and the frame intervals were 11.1 to
+14.5 ms at p50 and 21.8 to 27.0 ms at p95 on both. The GPU timer's p95 did
+(17.9 to 19.4 ms on `main`, 11.4 to 12.9 ms on the branch), but its total
+over the window did not (1,632 to 1,799 ms on `main`, 1,600 to 1,833 ms on
+the branch, about 150 samples each). On the quiet machine the frame
+intervals did not separate them either: in every row, on both builds, the
+median p50 was 10.5 to 10.8 ms and the median p95 25.8 to 27.1 ms. The
+first version of the edge probe also drew animals that arrived after it
+listed the scene, so its edge counts were too high; measurement mode
+`r3f-advance-readpixels-fence-v2` fixed that, and every probe figure above
+uses it.
 
 The look stays within GAME_ART.md ("Terrain") but is not identical: fine
 ground pattern no longer runs onto the lips. Captures of the branch

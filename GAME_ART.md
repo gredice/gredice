@@ -110,8 +110,8 @@ One tile is one unit. The default camera zoom is 100 pixels per unit.
   where the block tops work them out per pixel
   (`entities/terrainRim/terrainEdgeMaterial.ts`, #5925). With the pattern
   per pixel their thin triangles shaded an edge pixel about four times, and
-  on the high-target garden the edges took about a third of a low-tier
-  frame. A new thin piece that continues a ground top uses this edge
+  on the high-target garden that took about a fifth of a low-tier frame.
+  A new thin piece that continues a ground top uses this edge
   material. The cost is fine detail on the lip. A lip's vertices run across
   it, not along it, and a straight run of lip is merged into one strip, so
   along the run the lip shows one tone blended between its two ends. The
