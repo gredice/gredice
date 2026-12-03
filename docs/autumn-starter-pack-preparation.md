@@ -243,8 +243,13 @@ at full density in autumn reproduced all 75 committed images byte for byte,
 so the thinner autumn wildflowers of #6015 cause every difference, the
 early-autumn night images and the evening-seat preview included: the 22:30
 night capture draws at a flower density of 0.97, the day and dusk captures
-at 0.99 and 0.98. Only the model registry pins and the pilot selection pins
-are refreshed; the committed images, capture records and previews are kept.
+at 0.99 and 0.98. The final review then re-exported the cat, cow and horse
+(the cat's iris crescent, the cow's and horse's glints), which changed the
+same two inputs again; fresh captures from clean `758e565ce` and from
+`c63202233` were again byte-identical to each other and to the first
+captures in all 75 images. Only the model registry pins and the pilot
+selection pins are refreshed; the committed images, capture records and
+previews are kept.
 The [input check record](autumn-starter-pack-review-2026/animal-polish-input-check.json)
 lists every hash. **Refreshing the review images to main's current renders
 awaits the owner's visual review**, as does the review of the 24 late-autumn

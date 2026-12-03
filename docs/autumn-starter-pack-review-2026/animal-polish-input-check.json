@@ -1,43 +1,64 @@
 {
-  "recordedAt": "2026-12-03T19:32:36Z",
-  "scope": "Input check after the animal polish of #5921 changed two pinned renderer inputs, assets/game-assets.json and gameAssetModels.generated.ts (the model versions of 13 animals). The three arrangements place no animal. Fresh offline captures of all three arrangements, desktop/high and mobile/low-static, were made from the branch and from origin/main. All 72 scene images, 3 public previews and six capture records (except source identity) are byte-identical between the two, so the branch does not change the captures. Both differ from the committed review images in 53 files, the same 53 that snow-mesh-merge-input-check.json found on main. A third capture of origin/main with the grass wildflowers held at full density in autumn reproduced all 75 committed images byte for byte, so every difference comes from the thinner autumn wildflowers of #6015 (9bd7323de). Only the two model-version pins and the reviewed-manifest pin are refreshed; the committed images, capture records and previews are kept.",
+  "recordedAt": "2026-12-03T20:25:03Z",
+  "scope": "Input check after the animal polish of #5921 changed two pinned renderer inputs, assets/game-assets.json and gameAssetModels.generated.ts (the model versions of 13 animals). The three arrangements place no animal. Fresh offline captures of all three arrangements, desktop/high and mobile/low-static, were made from the branch and from origin/main. All 72 scene images, 3 public previews and six capture records (except source identity) are byte-identical between the two, so the branch does not change the captures. Both differ from the committed review images in 53 files, the same 53 that snow-mesh-merge-input-check.json found on main. A third capture of origin/main with the grass wildflowers held at full density in autumn reproduced all 75 committed images byte for byte, so every difference comes from the thinner autumn wildflowers of #6015 (9bd7323de). Only the two model-version pins and the reviewed-manifest pin are refreshed; the committed images, capture records and previews are kept. Rechecked after the final review re-exported Cat, Cow and Horse (the cat's iris crescent, the cow's and horse's glints), which changed the same two pinned inputs again: fresh captures of the final branch commit and of origin/main are byte-identical to each other and to the first check's in all 75 images.",
   "captureSource": {
-    "commit": "c7670564ccb7b177fd9745523b17af7c225a8661",
-    "tree": "09afa5545cb85b26662bcd9d999c27d3929b92fa",
+    "commit": "758e565cecb0070bc133b13cca7278dbf9722cd8",
+    "tree": "ff79352703840dcd35e546d223df98b902598939",
     "status": ""
   },
   "comparisonSource": {
     "commit": "c63202233236d8ea61f17fd6ee2e6178ead11e10",
     "tree": "0cfa507aa654985980d68e5337a9abfaa801fb61",
     "status": "",
-    "note": "origin/main, merged into the branch at the capture source."
+    "note": "origin/main, merged into the branch at the capture source; captured again for the recheck."
   },
   "causeCheckSource": {
     "commit": "8eb422c41993dd6ae2dd1b83df375d075cff5d74",
     "tree": "5e59cefba49106ce51fdbe616be6fd256f1b6ab4",
     "status": "",
     "parent": "c63202233236d8ea61f17fd6ee2e6178ead11e10",
-    "note": "A local scratch commit in the throwaway origin/main clone, never pushed: getGrassFlowerDensity in packages/game/src/entities/groundDecorations/groundDecorationConfig.ts returns 1 in autumn as well, the density every season had before #6015. It exists only to test the cause."
+    "note": "A local scratch commit in the throwaway origin/main clone, never pushed: getGrassFlowerDensity in packages/game/src/entities/groundDecorations/groundDecorationConfig.ts returns 1 in autumn as well, the density every season had before #6015. It exists only to test the cause. Made for the first check; origin/main and the committed images are unchanged since."
   },
   "commands": [
-    "GREDICE_GARDEN_CT_PORT=4001 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --grep desktop-high --update-snapshots=all --workers=1",
-    "GREDICE_GARDEN_CT_PORT=4001 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --grep mobile-low-static --update-snapshots=all --workers=1"
+    "GREDICE_GARDEN_CT_PORT=3961 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --grep desktop-high --update-snapshots=all --workers=1",
+    "GREDICE_GARDEN_CT_PORT=3961 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --grep mobile-low-static --update-snapshots=all --workers=1"
   ],
   "capturedAt": {
     "branch": {
-      "start": "2026-12-03T19:17:03Z",
-      "desktopEnd": "2026-12-03T19:18:53Z",
-      "mobileEnd": "2026-12-03T19:20:18Z"
+      "start": "2026-12-03T20:16:15Z",
+      "desktopEnd": "2026-12-03T20:18:10Z",
+      "mobileEnd": "2026-12-03T20:19:38Z"
     },
     "main": {
-      "start": "2026-12-03T19:21:15Z",
-      "desktopEnd": "2026-12-03T19:23:07Z",
-      "mobileEnd": "2026-12-03T19:24:28Z"
+      "start": "2026-12-03T20:20:09Z",
+      "desktopEnd": "2026-12-03T20:22:05Z",
+      "mobileEnd": "2026-12-03T20:23:29Z"
     },
     "causeCheck": {
       "desktopEnd": "2026-12-03T19:28:25Z",
       "mobileEnd": "2026-12-03T19:29:46Z"
     }
+  },
+  "previousCheck": {
+    "recordedAt": "2026-12-03T19:32:36Z",
+    "captureSource": {
+      "commit": "c7670564ccb7b177fd9745523b17af7c225a8661",
+      "tree": "09afa5545cb85b26662bcd9d999c27d3929b92fa",
+      "status": ""
+    },
+    "capturedAt": {
+      "branch": {
+        "start": "2026-12-03T19:17:03Z",
+        "desktopEnd": "2026-12-03T19:18:53Z",
+        "mobileEnd": "2026-12-03T19:20:18Z"
+      },
+      "main": {
+        "start": "2026-12-03T19:21:15Z",
+        "desktopEnd": "2026-12-03T19:23:07Z",
+        "mobileEnd": "2026-12-03T19:24:28Z"
+      }
+    },
+    "note": "The first check of this record, before the final review re-exported Cat, Cow and Horse. Its branch and main captures are byte-identical to this recheck's in all 75 images, and its capture records equal these except the branch source identity."
   },
   "browser": "Chromium 151.0.7922.34",
   "platform": "macOS arm64 local run, Chromium SwiftShader software WebGL. Each capture ran in its own fresh git clone --shared after pnpm install --frozen-lockfile --offline.",
@@ -49,12 +70,12 @@
   "sceneCaptures": 72,
   "publicPreviews": 3,
   "captureEnvironment": {
-    "checkout": "Git status, untracked files included, was empty in each clone before capture. After the branch and main runs only the 52 changed scene images, the evening-seat public preview and the six capture records showed changes in each clone; after the cause check only the six capture records did. Nothing was copied into the working tree.",
+    "checkout": "Git status, untracked files included, was empty in each clone before capture. After the branch and main runs only the 52 changed scene images, the evening-seat public preview and the six capture records showed changes in each clone; after the first check's cause check only the six capture records did. Nothing was copied into the working tree.",
     "componentTestCache": "apps/garden/playwright/.cache was absent before each desktop/high capture."
   },
   "documentedUnitTest": "pnpm --filter @gredice/game exec tsx --test src/arrangements/autumnArrangements.unit.ts passed all eight tests in the branch clone before capture.",
   "animalPolish": {
-    "models": "The branch re-exported Bat, BirdSmall, Cat, Chicken, Cow, Dog, Frog, Goat, Hedgehog, Horse, Sheep, Slug and Squirrel (triangle budget, glints, the cow's shoulder fill), which bumps their versions in assets/game-assets.json and gameAssetModels.generated.ts, both pinned inputs. No other pinned input changed.",
+    "models": "The branch re-exported Bat, BirdSmall, Cat, Chicken, Cow, Dog, Frog, Goat, Hedgehog, Horse, Sheep, Slug and Squirrel (triangle budget, glints, the cow's shoulder fill; after the final review also the cat's pupil and the cow's and horse's glints), which bumps their versions in assets/game-assets.json and gameAssetModels.generated.ts, both pinned inputs. No other pinned input changed.",
     "unpinned": "The farm animal runtime scales (farmAnimalModelScales.ts), the scale-coupled pose and home constants, the bubble and heart heights, the block covers, the party_animals build scripts and the docs are not pinned inputs.",
     "arrangements": "The three arrangements place no animal and no animal home. The Environment mounts the distant bird flocks, which bake their birds from BirdSmall, but at the capture's fixed scene time of 12 s no flock window is open (each opens 75 to 155 s into its 360 s slot). Contact sheets of all 75 branch images show no animal or bird, and every image matches main's byte for byte."
   },
@@ -97,7 +118,7 @@
     {
       "path": "packages/game/src/data/gameAssetModels.generated.ts",
       "previousSha256": "44b66be8736bc9e75e896c39ca13b6a8429b1ec9fbaa987bfea0e0ad3934ee70",
-      "currentSha256": "9770064b457d23ea5bc999b5cb20e90eb53caa08f764a66efa4624453fd09477"
+      "currentSha256": "3441ec1ba4b889403bc40e9a5b2a1b4ba0ace6fbfc89203be5b0df13a78e83b5"
     }
   ],
   "publicationSourcePinChanges": {
@@ -105,17 +126,17 @@
       {
         "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
         "previousSha256": "95ee8c92be49994158f7b7cc53f586693dfcb7089d6659d9ceeb9eb5e4e8d15c",
-        "currentSha256": "0f7899d607037d2c3b161d3842a583f7ae9f1d8b2ebd269d8d67a1aace735f3f"
+        "currentSha256": "6370ce4f0f85711a92b21f38e90e42f9d8cbe1d0a26c3b89667eb89e05a537f8"
       },
       {
         "path": "assets/game-assets.json",
         "previousSha256": "e6bdb99b621887241d6f7663f84cefb1765bcb581801590564369703050d8362",
-        "currentSha256": "22eedcc4edd27cffd85b84039b3518bdde86e4b7f915330925252ff3f1298897"
+        "currentSha256": "85a46a600faf6dea88003808a8b2e0267668e6d61c8b830e0f52096aab117e06"
       },
       {
         "path": "packages/game/src/data/gameAssetModels.generated.ts",
         "previousSha256": "44b66be8736bc9e75e896c39ca13b6a8429b1ec9fbaa987bfea0e0ad3934ee70",
-        "currentSha256": "9770064b457d23ea5bc999b5cb20e90eb53caa08f764a66efa4624453fd09477"
+        "currentSha256": "3441ec1ba4b889403bc40e9a5b2a1b4ba0ace6fbfc89203be5b0df13a78e83b5"
       }
     ]
   },
@@ -126,7 +147,7 @@
     {
       "path": "docs/autumn-arrangements-2026/harvest-corner.json",
       "committedSha256": "44aeb845ad1aae15c0fae6721bac86a1ca19282d94c3d0b814bab55627499af4",
-      "branchCaptureSha256": "cb0eff90589bf68a794701f40141fc9d51462458cd008f7f0812bbdcc1d8011b",
+      "branchCaptureSha256": "d1c3228b4ed7e9bc4c8789b5b6368ba65017eefc923eba18f64769cd0aa3495c",
       "mainCaptureSha256": "a1d7c62c333934969f7f3e9bbb6c3b0f1dd8a996066214c67d6ef50b58910b96",
       "causeCheckSha256": "cb2f4b9191ae45ff7dc321091b61d53687bf58dbc02a63838e82cb2d10e47c26",
       "branchEqualsMainExceptSource": true,
@@ -139,7 +160,7 @@
     {
       "path": "docs/autumn-arrangements-2026/harvest-corner-low-static.json",
       "committedSha256": "ccad89fd08dec9287333d1ea808c598685eb0fd47b557397c68407c21f6dd006",
-      "branchCaptureSha256": "c975eaa7147af76b7bca57a6dabbdee1cc14addc405b4c067c92830f610df31e",
+      "branchCaptureSha256": "eca49110a4239f6878d8d3b23f74138ab9a63ae0e253c28f570399973d2a85ac",
       "mainCaptureSha256": "4f6e6fd226c4fc0dd029da0f8b9c3ccc7eda20dc88032b4533bc4fa2f5868484",
       "causeCheckSha256": "707cf6112da4f7ed44e6b57786aeb5ba998d0d659cc946b267b07ed538e1b187",
       "branchEqualsMainExceptSource": true,
@@ -152,7 +173,7 @@
     {
       "path": "docs/autumn-arrangements-2026/woodland-path.json",
       "committedSha256": "c7f5a6ae18de15e5d843915c4813290b62ebc0c4c2258123d9c6054c717e18d4",
-      "branchCaptureSha256": "6a00ebe847271d0425f26f51b77eb95051cc18fc866973f27ded7aee80b0ee31",
+      "branchCaptureSha256": "f34e8c441d877dcac592327d3e879728399393786f8b89d17a1a17e6e5727800",
       "mainCaptureSha256": "ffd5805527fe25f87c88b9935cde8991d844dcd9eb35009879377090eef307c5",
       "causeCheckSha256": "775b8b751a93645083f717fbb2876798969f36001d1a6f51080d84150b2107b4",
       "branchEqualsMainExceptSource": true,
@@ -165,7 +186,7 @@
     {
       "path": "docs/autumn-arrangements-2026/woodland-path-low-static.json",
       "committedSha256": "7c23028271b14c102bbaf3f1053a73f0038e796ce1c29b8e1f920c2345c10783",
-      "branchCaptureSha256": "e73b5e2fe7d71179c54165da9403c1b69ab921cbeebf3984ff0e917db2a53f32",
+      "branchCaptureSha256": "0458b2502a237fd3ac6e2ba669adbe877a1ad0533072ee96bba8ac5879e20607",
       "mainCaptureSha256": "6f36288eb7d840ecd045a3fec36b0314c91199c9e1cb140aae5fdcbe3e17cc27",
       "causeCheckSha256": "349f74ddf1d85470ca3dec73ecc084ed2ec0b0a09b027fe441bf7ab4c14d9268",
       "branchEqualsMainExceptSource": true,
@@ -178,7 +199,7 @@
     {
       "path": "docs/autumn-arrangements-2026/evening-seat.json",
       "committedSha256": "48377663981ae9ff105ae73a4fce806ec2392da13a955fc00ca57513f8b496d2",
-      "branchCaptureSha256": "5b79b64f050767c5d3c915da9132b08d1ab62a8d9fc2a2da7e3ec53016bf2332",
+      "branchCaptureSha256": "54736128fb645600162ee93ac80e18afca41bd35e9926dcd941d1fdbf291a5c3",
       "mainCaptureSha256": "67eb7d1790c1f5c16a32e6dd92140460c8520ca2308e3be2923f55da93d95f9a",
       "causeCheckSha256": "06b03855096636290873c4b986dee2984e6853e28441117c875881d4909c7403",
       "branchEqualsMainExceptSource": true,
@@ -191,7 +212,7 @@
     {
       "path": "docs/autumn-arrangements-2026/evening-seat-low-static.json",
       "committedSha256": "eb0bc5f790dcd7937e4b964a55c27e60c14e90cbab7d504233902f4a8a8e4efb",
-      "branchCaptureSha256": "24fd74dbf91664068f9800f9cf8a9c51488d73675110ba38e54ec17cb2fe8a53",
+      "branchCaptureSha256": "d53c32539b160441a707bccdef457fde003037de3a36b30c290bf90aa679387c",
       "mainCaptureSha256": "731a50f4fdce7857417337f462b1db85db237cb35832861c467ae85c09677ff2",
       "causeCheckSha256": "6ba1e7063bdd44df5875e289c5b398175be5daa54a82563902e3a0ade28fac15",
       "branchEqualsMainExceptSource": true,
