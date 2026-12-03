@@ -1188,7 +1188,7 @@
             "name": "Cow",
             "source": "Cow.blend",
             "output": "Cow.glb",
-            "version": "24b6a9295a89",
+            "version": "a6fdf4c239d5",
             "preload": "lazy",
             "objects": [
                 "Cow_Root",
@@ -1419,7 +1419,7 @@
             "source": "Horse.blend",
             "output": "Horse.glb",
             "preload": "lazy",
-            "version": "e4d929a41350",
+            "version": "e991a043f9f2",
             "objects": [
                 "Horse_Root",
                 "Horse_BodyPivot",
