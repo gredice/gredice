@@ -913,7 +913,7 @@ first target's fat teardrops.
   (`grassSettleCm` in `snow/snowPresets.ts`, the same on every grass tile,
   rim lip and verge): green below about 1 cm, a light see-through dusting at
   2 cm (about 45% of the cover), about 80% at 3 cm and full from 3.5 cm,
-  well before the integrated ground snow takes the tile over at 5.4 cm.
+  well before the ground's full cover takes over at 5.4 cm.
   Melting runs the same way back. Grass snow lies flat while the dusting is
   see-through and grows its thickness between about 2.9 and 3.5 cm
   (`snowCoverRules.settleThicknessFrom`), so tile joints draw no light lines
@@ -929,6 +929,23 @@ first target's fat teardrops.
   They hold no render lease. They twinkle only on frames another lease
   renders (falling snow, fauna, plant sway) and hold still when nothing else
   renders, so lying snow on a clear, still day keeps no frame loop running.
+- **Ground depth**: the ground (blocks, rim lips, verges) draws all its
+  snow in its own material, from the first dusting the quality tier shows:
+  light snow as the see-through dusting above, then full cover from 5.4 cm
+  on grass. It takes no overlay shells (they remain a fallback where the
+  integrated surface is unavailable). Its snow lies at one even depth on
+  each face, the amount times `maxThickness`. Its soft patches are in the
+  shade only: world noise worked out per pixel (`noiseScale`,
+  `noiseInfluence`), with no bumps in the surface. A snowed field then
+  merges into a few large faces with one skirt along each straight edge of
+  their outline (`entities/greedyBlockGeometry.ts`), as bare ground does.
+  The zero-width strips that close a ramp's or corner's creases as the snow
+  lifts (`bridgeWeatherCreases`) stay only where a crease still shows, and
+  without snow, when they never open, the ground draws none
+  (`entities/greedyBlockStrips.ts`). Contact shadows on the flat cubes lie on its top
+  (`contactShadowCubeSnowCrest`). Local cover is deeper toward its patch, so
+  the 8×8 chunks it reaches keep their tiles; they still share their draw
+  with the rest of the ground.
 - **Local cover**: the magic snow block keeps snow lying on its patch
   whatever the weather (`snow/localSnowCover.ts`). The cover is full over
   the patch (the bounding rectangle of the snow blocks joined to the magic
@@ -937,10 +954,9 @@ first target's fat teardrops.
   never ends at a line. Every snow surface takes the larger of the weather's
   cover and the local cover, so on a snowy day the patch is part of one
   blanket. The ground (blocks, rim lips, verges) draws it in its own
-  material, per pixel, which is what makes the fade soft; in such a garden
-  it also draws light weather snow as a dusting itself, so the two never
-  hide each other, and only once the quality tier draws snow on that
-  ground. Props, trees and bushes wear a cap within about a tile of the
+  material, per pixel, which is what makes the fade soft, together with the
+  weather's (see "Ground depth"), so the two never hide each other. Props,
+  trees and bushes wear a cap within about a tile of the
   patch and a thinning dusting on their tops through the fade. A new patch grows its cover in about a
   second, a removed one melts away, and a patch that grows or moves a few
   tiles glides to its new place (`LocalSnowCoverField`); switching to

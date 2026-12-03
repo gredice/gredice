@@ -131,7 +131,6 @@ describe('transient stock packet fallback materials', () => {
                 color: '#f7f7ff',
                 lift: 0.003,
                 maxThickness: 0.18,
-                noiseAmplitude: 0.35,
                 noiseInfluence: 0.15,
                 noiseScale: 2.5,
                 slopeExponent: 2.4,

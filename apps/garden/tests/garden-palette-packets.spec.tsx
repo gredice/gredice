@@ -1601,7 +1601,8 @@ for (const [entityName, rain, sameChunk] of [
         mount,
         page,
     }, testInfo) => {
-        test.setTimeout(120_000);
+        // Each phase renders its springs to rest before it is captured.
+        test.setTimeout(180_000);
         const errors: string[] = [];
         page.on('pageerror', (error) => {
             errors.push(error.message);
@@ -1960,6 +1961,10 @@ for (const [entityName, rain, sameChunk] of [
                     await expect
                         .poll(async () => (await read())?.phase)
                         .toBe(phase);
+                    // Let the phase's springs come to rest (the garden box lid
+                    // opens and closes over about 0.8 s), so both renders
+                    // capture one pose however many polls their compile takes.
+                    await page.clock.runFor(1500);
                     await expect
                         .poll(async () => {
                             await page.clock.runFor(160);

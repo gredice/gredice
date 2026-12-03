@@ -358,14 +358,15 @@ export const noContactShadowReceiverSnow: ContactShadowReceiverSnow = {
 
 /**
  * The flat terrain cubes (`Block_Grass_1_2`, and `Block_Sand_1` for sand, dry
- * ground and snow) sample the overlay noise in block-local space at a
- * `noiseScale` of 0.2. Over a whole cube that stays close to the noise lattice
- * point at the local origin, whose value is -1, so the snow on these tops is
- * 0.65 to 0.69 of `maxThickness` everywhere (see the unit test). Rising to the
- * default crest would float a blob about 0.07 above full grass snow and
- * darken the bottom of whatever stands in it.
+ * ground and snow) draw their snow in their own material, at one even depth
+ * across a top (`weatherSurfaceMaterial.ts`): the amount times
+ * `maxThickness`, with no drifts. A blob at that crest lies on the snow.
+ * Rising to the default crest would float it about 0.035 above full grass
+ * snow and darken the bottom of whatever stands in it; a lower crest buries
+ * it. Only where the integrated surface is unavailable do these cubes take
+ * the snow overlay, about 0.69 of the depth, and the blob floats a little.
  */
-export const contactShadowCubeSnowCrest = 0.8;
+export const contactShadowCubeSnowCrest = 1;
 
 function receiverSnow(
     preset: { coverageMultiplier?: number; maxThickness: number },

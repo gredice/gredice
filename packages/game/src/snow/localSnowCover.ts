@@ -135,6 +135,29 @@ export function localSnowCoverReaches(
 }
 
 /**
+ * The keys of the chunks that local snow cover can show on: those with an
+ * instance it reaches (`localSnowCoverReaches`). The cover's depth changes
+ * from tile to tile, so the ground there keeps its authored tiles instead
+ * of being merged into larger faces (`greedyBlockGeometry.ts`).
+ */
+export function localSnowCoverChunkKeys(
+    rects: readonly LocalSnowCoverRect[],
+    chunks: readonly {
+        key: string;
+        instances: readonly { position: readonly [number, number, number] }[];
+    }[],
+) {
+    if (!rects.length) return [];
+    return chunks
+        .filter((chunk) =>
+            chunk.instances.some(({ position }) =>
+                localSnowCoverReaches(rects, position[0], position[2]),
+            ),
+        )
+        .map((chunk) => chunk.key);
+}
+
+/**
  * Whether something standing at a point can wear local snow: it is in an
  * area or within the tiles over which the cover fades out (plus half a tile
  * for its own size). Its snow does not move with it, so a plant that wears

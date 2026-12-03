@@ -90,6 +90,7 @@ import { resolveSnowSettleAmountRange } from '../snow/snowShader';
 import {
     LocalSnowCoverBoundary,
     useLocalSnowCoverCapsAny,
+    useLocalSnowCoverChunkKeys,
     useLocalSnowCoverPresent,
     useLocalSnowCoverReach,
     useLocalSnowCoverReachesAny,
@@ -638,8 +639,12 @@ function IntegratedWeatherEntityInstancesGeometry({
     // out per pixel past it, which an overlay cannot draw on flat ground.
     const localSnowCoverUniforms = useLocalSnowCoverUniforms();
     const localSnowCoverPresent = useLocalSnowCoverPresent();
+    // Weather snow too, from the first dusting the quality tier draws: while
+    // it is sparse this material draws it as the dusting the overlay would,
+    // then as full cover. The ground takes no overlay shells, and its tiles
+    // merge into larger faces (greedyBlockGeometry.ts).
     const integratesSnow =
-        integratesWeatherSnow ||
+        snowSurfaceActive ||
         Boolean(snow && renderSnow && localSnowCoverPresent);
     const integratesRain = rainSurfaceActive || frostActive;
     const hasIntegratedWeather = integratesRain || integratesSnow;
@@ -704,7 +709,6 @@ function IntegratedWeatherEntityInstancesGeometry({
                     uniforms: localSnowCoverUniforms,
                 },
                 maxThickness: snow?.maxThickness ?? 0.18,
-                noiseAmplitude: snow?.noiseAmplitude ?? 0.35,
                 noiseInfluence: snowNoiseInfluence,
                 noiseScale: snow?.noiseScale ?? 2.5,
                 slopeExponent: snow?.slopeExponent ?? 2.4,
@@ -963,18 +967,26 @@ function EntityInstancesGeometryRenderer(
     // below do.
     const integratesLocalSnowCover =
         integratedStableWeather?.integratesSnow === true;
-    // Snow the material draws displaces the surface, so it keeps the tiles
-    // it was authored with.
     const blockSurface =
         renderStableChunksAsMergedGeometry &&
         staticOpaqueCacheGroup === 'base-terrain' &&
-        !integratesLocalSnowCover &&
         canMeshBlockMaterial(stableMaterial) &&
         supportsStaticPacketVisibility(stableGeometry)
             ? instanceKey.startsWith('TerrainRim:')
                 ? 'rim'
                 : 'solid'
             : undefined;
+    // Snow the material draws lifts the surface. Weather snow lifts a face
+    // evenly, so its tiles still merge. The local cover (the magic snow
+    // block) is deeper toward its patch, so the chunks it reaches keep the
+    // tiles they were authored with.
+    const localSnowCoverChunkKeys = useLocalSnowCoverChunkKeys(
+        integratesLocalSnowCover && blockSurface
+            ? stableChunks
+            : noBlockInstanceChunks,
+    );
+    const chunkBlockSurface = (chunkKey: string) =>
+        localSnowCoverChunkKeys.has(chunkKey) ? undefined : blockSurface;
     const stableMaterialNode =
         integratedStableWeather || concreteMaterialNode
             ? undefined
@@ -982,6 +994,7 @@ function EntityInstancesGeometryRenderer(
     const staticOpaqueCacheContentKey = useMemo(
         () => ({
             castShadow,
+            localSnowCoverChunkKeys,
             localTransform,
             placementSignatureByChunkKey,
             receiveShadow,
@@ -995,6 +1008,7 @@ function EntityInstancesGeometryRenderer(
         }),
         [
             castShadow,
+            localSnowCoverChunkKeys,
             localTransform,
             placementSignatureByChunkKey,
             receiveShadow,
@@ -1027,6 +1041,9 @@ function EntityInstancesGeometryRenderer(
         renderStableChunksAsMergedGeometry || stockCompatible;
     let packetFallbackReason: StaticRenderPacketFallbackReason | undefined;
     if (packetRegistry && packetRequested) {
+        // A chunk under local cover keeps its tiles but still shares its
+        // packet; only a source whose material allows no merged surface
+        // draws its own chunks.
         if (
             renderStableChunksAsMergedGeometry &&
             weatherIntegrated &&
@@ -1102,11 +1119,14 @@ function EntityInstancesGeometryRenderer(
                     meshGeometryLayoutSignature(packetGeometry);
                 const placementSignature =
                     placementSignatureByChunkKey.get(chunk.key) ?? '';
+                const surface = localSnowCoverChunkKeys.has(chunk.key)
+                    ? undefined
+                    : blockSurface;
                 const old = previous.get(key);
                 const contribution: StaticRenderPacketContribution =
                     old &&
                     old.instances === chunk.instances &&
-                    old.blockSurface === blockSurface &&
+                    old.blockSurface === surface &&
                     old.geometry === packetGeometry &&
                     old.material === packetMaterial &&
                     old.fallbackGeometry === drawGeometry &&
@@ -1126,7 +1146,7 @@ function EntityInstancesGeometryRenderer(
                     old.placementSignature === placementSignature
                         ? old
                         : {
-                              blockSurface,
+                              blockSurface: surface,
                               cacheGroup: staticOpaqueCacheGroup,
                               castShadow,
                               chunkKey: chunk.key,
@@ -1164,6 +1184,7 @@ function EntityInstancesGeometryRenderer(
         castShadow,
         instanceKey,
         blockSurface,
+        localSnowCoverChunkKeys,
         localTransform,
         originalPacketGroup,
         originalVisibilityMode,
@@ -1432,7 +1453,7 @@ function EntityInstancesGeometryRenderer(
 
                             return renderStableChunksAsMergedGeometry ? (
                                 <ChunkedMergedMesh
-                                    blockSurface={blockSurface}
+                                    blockSurface={chunkBlockSurface(chunk.key)}
                                     key={key}
                                     castShadow={castShadow}
                                     chunk={chunk}
@@ -1491,10 +1512,10 @@ function EntityInstancesGeometryRenderer(
                     </HoverOutline>
                 ) : null,
             )}
-            {/* Overlays draw the snow the stable material does not: sparse
-                weather snow, and the local cover on what is not flat
-                ground. A material that draws the local cover draws sparse
-                weather snow too, so it takes no overlay. */}
+            {/* Overlays draw the snow the stable material does not: weather
+                snow and the local cover on what is not ground, and on ground
+                whose integrated surface is unavailable. A material that
+                draws snow draws all of it, so it takes no overlay. */}
             {!integratesLocalSnowCover && snow && renderSnow && (
                 <InstancedSnowOverlays
                     chunks={stableChunks}
@@ -1798,6 +1819,7 @@ const ChunkedMergedMesh = memo(function ChunkedMergedMesh({
 });
 
 const noBlockInstances: EntityBlockInstance[] = [];
+const noBlockInstanceChunks: MeshInstanceChunk<EntityBlockInstance>[] = [];
 // One object for every material, so equal ground materials still share.
 const noWeatherSnowAmountUniform = { value: 0 };
 
