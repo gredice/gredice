@@ -11,6 +11,7 @@ import type { BlockSurfaceDecorationPlacement } from './getBlockSurfaceDecoratio
 import { getBlockSurfaceDecorations } from './getBlockSurfaceDecorations';
 import {
     type GroundDecorationSurface,
+    getGrassFlowerDensity,
     groundDecorationAtlasBasePath,
     swampGroundDecorationTint,
 } from './groundDecorationConfig';
@@ -50,6 +51,9 @@ function ResolvedBlockSurfaceDecorationSprites({
     surface,
 }: DirectBlockSurfaceDecorationSpritesProps) {
     const { data: garden } = useCurrentGarden();
+    const flowerDensity = useGameState((state) =>
+        surface === 'grass' ? getGrassFlowerDensity(state.seasonState) : 1,
+    );
     const gameWeather = useGameState((state) => state.weather);
     const { data: weatherNow } = useWeatherNow(
         gameWeather == null,
@@ -60,10 +64,11 @@ function ResolvedBlockSurfaceDecorationSprites({
             getBlockSurfaceDecorations({
                 block,
                 density,
+                flowerDensity,
                 gardenId: garden?.id,
                 surface,
             }),
-        [block, density, garden?.id, surface],
+        [block, density, flowerDensity, garden?.id, surface],
     );
     const windSpeed =
         typeof gameWeather?.windSpeed === 'number'

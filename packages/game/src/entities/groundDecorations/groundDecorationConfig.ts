@@ -1,3 +1,7 @@
+import {
+    type SeasonState,
+    seasonPhaseThresholds,
+} from '../../scene/seasonState';
 import { swampGroundDecorationColor } from '../swampGroundPalette';
 
 export type GroundDecorationSurface = 'grass' | 'sand' | 'swamp';
@@ -35,6 +39,19 @@ const spriteNumbers = Array.from({ length: 8 }, (_, index) =>
 export const groundDecorationAtlasBasePath =
     '/assets/sprites/decorations/ground-cover-v2.atlas';
 export const swampGroundDecorationTint = swampGroundDecorationColor;
+
+export function getGrassFlowerDensity({ progress, season }: SeasonState) {
+    if (season === 'winter') {
+        return 0;
+    }
+    if (season !== 'autumn') {
+        return 1;
+    }
+
+    // Keep the density stable between percentage steps as the scene clock ticks.
+    const remaining = Math.max(0, 1 - progress / seasonPhaseThresholds.mid);
+    return Math.ceil(remaining * 100) / 100;
+}
 
 export const groundDecorationOptions: Record<
     GroundDecorationSurface,

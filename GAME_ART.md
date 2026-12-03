@@ -568,6 +568,8 @@ look. Nothing is a muted exception.
 - Seasons change hue, not brightness or saturation. Autumn is clear orange,
   red and gold. Winter is clean blue-white snow with warm accents. Spring is
   fresh light green with blossom pinks. Summer is the base palette.
+- Wildflower clusters on grass thin out during early autumn. They are gone by
+  the start of mid-autumn and return in spring.
 - In winter the round tree is bare: branches only, no crown ball, and lying
   snow settles as thin lines on the branches (see [Snow](#snow)).
 - The last leaves of a tree or bush sit on the limb or twig tips that carry

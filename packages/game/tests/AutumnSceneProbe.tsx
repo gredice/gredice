@@ -45,6 +45,7 @@ export function AutumnSceneProbe({
     onLeafHeights,
     onGustCount,
     onGroundCount,
+    onGroundDecorationCount,
     onEntityCount,
     onPartCount,
     onPartMismatchFrames,
@@ -63,6 +64,7 @@ export function AutumnSceneProbe({
     onPartMismatchDetail?: (detail: string) => void;
     focus?: readonly [number, number, number];
     onGroundCount?: (count: number) => void;
+    onGroundDecorationCount?: (count: number) => void;
     onLeafCount?: (count: number) => void;
     onLeafHeights?: (heights: string) => void;
     onGustCount?: (count: number) => void;
@@ -74,7 +76,10 @@ export function AutumnSceneProbe({
     const motionSamples = useRef(0);
     const dropMotionSamples = useRef(0);
     const previousPartPosition = useRef<Vector3 | null>(null);
-    useSceneTimeInvalidation('test:autumn-ready', frames.current < 5);
+    useSceneTimeInvalidation(
+        'test:autumn-ready',
+        frames.current < 5 || onGroundDecorationCount !== undefined,
+    );
     useLayoutEffect(() => {
         camera.lookAt(focus[0], focus[1], focus[2]);
         camera.updateProjectionMatrix();
@@ -97,11 +102,17 @@ export function AutumnSceneProbe({
         const bareBranches: string[] = [];
         const sprigs: string[] = [];
         let groundCount = 0;
+        let groundDecorationCount = 0;
         let entityCount = 0;
         let partCount = 0;
         const leafPositions: Vector3[] = [];
         const expectedPositions: Vector3[] = [];
         scene.traverse((object) => {
+            if (
+                object.name.startsWith('GroundDecorations:page:') &&
+                object instanceof InstancedMesh
+            )
+                groundDecorationCount += object.count;
             if (
                 object.name.startsWith('BlockInstances:Autumn:entity:') &&
                 object instanceof InstancedMesh
@@ -193,6 +204,7 @@ export function AutumnSceneProbe({
             }
         });
         onGroundCount?.(groundCount);
+        onGroundDecorationCount?.(groundDecorationCount);
         onEntityCount?.(entityCount);
         onPartCount?.(partCount);
         const mismatch = leafPositions.find(

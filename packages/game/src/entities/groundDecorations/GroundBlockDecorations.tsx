@@ -19,7 +19,10 @@ import {
 } from './GroundDecorationInstances';
 import { getBlockSurfaceDecorations } from './getBlockSurfaceDecorations';
 import { getGroundDecorationBlocks } from './groundDecorationBlocks';
-import { swampGroundDecorationTint } from './groundDecorationConfig';
+import {
+    getGrassFlowerDensity,
+    swampGroundDecorationTint,
+} from './groundDecorationConfig';
 
 const blockSurfaceYOffset = 0.2;
 type GroundBlockDecorationsProps = {
@@ -92,6 +95,9 @@ export function GroundBlockDecorations({
 }: GroundBlockDecorationsProps) {
     const { data: blockData } = useBlockData();
     const { data: garden } = useCurrentGarden();
+    const flowerDensity = useGameState((state) =>
+        getGrassFlowerDensity(state.seasonState),
+    );
     const decorationBlocks = useMemo(() => {
         if (!stacks || density <= 0) {
             return [];
@@ -102,6 +108,7 @@ export function GroundBlockDecorations({
                 const placements = getBlockSurfaceDecorations({
                     block,
                     density,
+                    flowerDensity,
                     gardenId: garden?.id,
                     surface,
                 });
@@ -121,7 +128,7 @@ export function GroundBlockDecorations({
                 ];
             },
         );
-    }, [density, garden?.id, stacks]);
+    }, [density, flowerDensity, garden?.id, stacks]);
     const decoratedBlockPreviewKeys = useMemo(
         () =>
             new Set(
