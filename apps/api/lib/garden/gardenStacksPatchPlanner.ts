@@ -1,10 +1,14 @@
-import type { GardenBlockDataLike } from '@gredice/js/gardenBlocks';
+import {
+    type GardenBlockDataLike,
+    getGardenBlockSpan,
+} from '@gredice/js/gardenBlocks';
 import {
     type GardenBlockRecycleRefundBasis,
     gardenBlockRecycleFallbackSunflowers,
     resolveGardenBlockRecycleRefund,
 } from './gardenBlockRecycleRefund';
 import {
+    createSequentialSpanningBlockIndex,
     validateSpanningBlockMove,
     validateStackPlacement,
 } from './stacksPatchValidation';
@@ -410,6 +414,7 @@ function validateOperationEnvelope(
             'Garden stack move and recycle operations cannot be mixed',
         );
     }
+    return moveCount;
 }
 
 function getRecycleDelta({
@@ -544,7 +549,7 @@ function createStackDeltas(
 function buildPlan(
     input: GardenStacksPatchPlannerInput,
 ): GardenStacksPatchPlan {
-    validateOperationEnvelope(input.operations);
+    const moveCount = validateOperationEnvelope(input.operations);
     if (typeof input.snapshot.garden.isSandbox !== 'boolean') {
         fail('INVALID_GARDEN_STATE', 409, 'Garden sandbox state is invalid');
     }
@@ -590,6 +595,10 @@ function buildPlan(
     const blockDataByName = new Map<string, GardenBlockDataLike>(
         input.blockData.map((block) => [block.information.name, block]),
     );
+    const geometry = { blockNameById, blockDataByName, blockRotationById };
+    let spanningIndex:
+        | ReturnType<typeof createSequentialSpanningBlockIndex>
+        | undefined;
     let recycle: GardenStacksPatchRecycleDelta | undefined;
 
     for (const operation of input.operations) {
@@ -624,29 +633,44 @@ function buildPlan(
             const { stack: sourceStack, value: movedBlockId } =
                 assertIndexedValue(sourcePath, workingStacks);
 
-            const spanningValidation = validateSpanningBlockMove({
-                blockDataByName,
-                blockNameById,
-                blockRotationById,
-                fromPath: operation.from,
-                movedBlockId,
-                parsePath: (path) =>
-                    path === operation.from
-                        ? {
-                              index: sourcePath.index,
-                              x: sourcePath.x,
-                              y: sourcePath.y,
-                          }
-                        : { x: destinationPath.x, y: destinationPath.y },
-                stacks: [...workingStacks.values()],
-                toPath: operation.path,
-            });
-            if (!spanningValidation.valid) {
-                fail(
-                    'INVALID_SPANNING_PLACEMENT',
-                    409,
-                    spanningValidation.error,
-                );
+            const movedBlockName = blockNameById.get(movedBlockId);
+            const span = getGardenBlockSpan(
+                movedBlockName
+                    ? blockDataByName.get(movedBlockName)
+                    : undefined,
+                blockRotationById.get(movedBlockId) ?? 0,
+            );
+            if (span.width > 1 || span.depth > 1) {
+                if (moveCount > 1 && spanningIndex === undefined) {
+                    spanningIndex = createSequentialSpanningBlockIndex(
+                        workingStacks.values(),
+                        geometry,
+                    );
+                }
+                const spanningValidation = spanningIndex
+                    ? spanningIndex.validate(
+                          movedBlockId,
+                          sourceStack,
+                          destinationPath,
+                      )
+                    : validateSpanningBlockMove({
+                          ...geometry,
+                          fromPath: operation.from,
+                          movedBlockId,
+                          parsePath: (path) =>
+                              path === operation.from
+                                  ? sourcePath
+                                  : destinationPath,
+                          stacks: [...workingStacks.values()],
+                          toPath: operation.path,
+                      });
+                if (!spanningValidation.valid) {
+                    fail(
+                        'INVALID_SPANNING_PLACEMENT',
+                        409,
+                        spanningValidation.error,
+                    );
+                }
             }
 
             sourceStack.blocks.splice(sourcePath.index, 1);
@@ -666,12 +690,14 @@ function buildPlan(
             destinationStack.blocks.push(movedBlockId);
 
             validateCurrentStack(sourceStack, blockNameById, blockDataByName);
+            spanningIndex?.update(sourceStack);
             if (destinationStack !== sourceStack) {
                 validateCurrentStack(
                     destinationStack,
                     blockNameById,
                     blockDataByName,
                 );
+                spanningIndex?.update(destinationStack);
             }
             continue;
         }

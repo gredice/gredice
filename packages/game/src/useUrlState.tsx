@@ -59,6 +59,8 @@ export function useRaisedBedCloseupParam() {
 
 const raisedBedCloseupParamParsers = {
     gredica: parseAsString,
+    'gredica-id': parseAsInteger,
+    'gredica-kartica': parseAsString,
     polje: parseAsInteger,
     'polje-kartica': parseAsString,
 };
@@ -112,6 +114,7 @@ export const urlStateSerializer = createSerializer({
     ruksak: parseAsBoolean,
     'ruksak-kartica': parseAsString,
     gredica: parseAsString,
+    'gredica-id': parseAsInteger,
     polje: parseAsInteger,
     'polje-kartica': parseAsString,
     'poklon-kutija': parseAsString,

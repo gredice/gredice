@@ -28,6 +28,7 @@ import {
     sql,
     storage,
     users,
+    withSunflowerAccountTransaction,
 } from '@gredice/storage';
 import { createTestAccount, ensureFarmId } from './helpers/testHelpers';
 import { createTestDb } from './testDb';
@@ -374,6 +375,36 @@ test('payment reward reuses an existing transaction without an inner commit', as
 
     await earnSunflowersForPayment(accountId, 2, source);
     assert.equal(await getSunflowers(accountId), 1020);
+});
+
+test('daily reward history is visible to claims serialized by the account lock', async () => {
+    createTestDb();
+    const accountId = await createTestAccount();
+    const claimReward = () =>
+        withSunflowerAccountTransaction(accountId, async (transaction) => {
+            const history = await getSunflowersHistory(
+                accountId,
+                0,
+                20,
+                transaction,
+            );
+            if (history.some((entry) => entry.reason === 'daily:1')) return;
+            await earnSunflowers(accountId, 5, 'daily:1', transaction);
+
+            const updated = await getSunflowersHistory(
+                accountId,
+                0,
+                20,
+                transaction,
+            );
+            assert.equal(
+                updated.filter((entry) => entry.reason === 'daily:1').length,
+                1,
+            );
+        });
+
+    await Promise.all([claimReward(), claimReward()]);
+    assert.equal(await getSunflowers(accountId), 1005);
 });
 
 test('legacy payment reward writes one hidden balance-neutral keyed checkpoint', async () => {

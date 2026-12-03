@@ -49,6 +49,34 @@ export function resolveRaisedBedNotificationHref({
         : null;
 }
 
+/** A close-up can be opened in either garden renderer, on the current plot. */
+export function getRaisedBedNotificationCloseup(
+    href: string,
+    currentOrigin: string,
+    raisedBedName: string,
+) {
+    try {
+        const target = new URL(href, currentOrigin);
+        const fieldNumber = Number(target.searchParams.get('polje'));
+        if (
+            target.origin !== currentOrigin ||
+            target.searchParams.get('gredica') !== raisedBedName
+        ) {
+            return null;
+        }
+        return {
+            gredica: raisedBedName,
+            polje:
+                Number.isSafeInteger(fieldNumber) && fieldNumber > 0
+                    ? fieldNumber
+                    : null,
+            'polje-kartica': target.searchParams.get('polje-kartica'),
+        };
+    } catch {
+        return null;
+    }
+}
+
 function addRaisedBedFieldTab(
     href: string,
     currentOrigin: string,

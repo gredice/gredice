@@ -1,17 +1,24 @@
 'use client';
 
+import { hasConfirmedPlanting } from '@gredice/js/plants';
 import { useState } from 'react';
+import {
+    normalizeRaisedBedFieldTab,
+    useRaisedBedCloseupParams,
+} from '../../useUrlState';
 import {
     type AdvancedSowingGardenPlantingVisual,
     groupAdvancedSowingGardenPlantingsByFootprint,
     indexAdvancedSowingPlantingsByPosition,
 } from './advancedSowingGardenVisuals';
+import { getRaisedBedFieldPlantingState } from './plantLifecycleMilestones';
 import {
     RaisedBedAdvancedSowingFieldItem,
     type RaisedBedAdvancedSowingFieldSegment,
 } from './RaisedBedAdvancedSowingFieldItem';
 import { RaisedBedFieldItemPlanted } from './RaisedBedFieldItemPlanted';
 import type { RaisedBedPlantTab } from './RaisedBedPlantTabsList';
+import { selectedPlantingField } from './selectedPlantingField';
 
 export type AdvancedSowingPlantSortVisual = {
     coverUrl: string | null;
@@ -21,6 +28,8 @@ export type AdvancedSowingPlantSortVisual = {
 
 export type AdvancedSowingStandardFieldVisual = {
     plantSortId: number;
+    plantStatus?: string | null;
+    plantingState: ReturnType<typeof getRaisedBedFieldPlantingState>;
     positionIndex: number;
 };
 
@@ -28,6 +37,11 @@ type SelectedFieldPlant = {
     groupKey: string;
     positionIndex: number;
     value: string;
+};
+
+type LocalFieldPlant = SelectedFieldPlant & {
+    linkedField: number | null;
+    linkedTab: string | null;
 };
 
 function advancedPlantTabValue(plantingId: number) {
@@ -55,8 +69,17 @@ export function RaisedBedAdvancedSowingOverlay({
     standardFields?: readonly AdvancedSowingStandardFieldVisual[];
     pendingPositionIndices?: readonly number[];
 }) {
-    const [selectedFieldPlant, setSelectedFieldPlant] =
-        useState<SelectedFieldPlant | null>(null);
+    const [fieldParams, setFieldParams] = useRaisedBedCloseupParams();
+    const [localPlant, setLocalPlant] = useState<LocalFieldPlant | null>(null);
+    const linkedField = fieldParams.polje;
+    const linkedTab = fieldParams['polje-kartica'];
+    const linkChanged =
+        localPlant &&
+        (localPlant.linkedField !== linkedField ||
+            localPlant.linkedTab !== linkedTab);
+    if (linkChanged) {
+        setLocalPlant(null);
+    }
     const groups = groupAdvancedSowingGardenPlantingsByFootprint(plantings);
     const plantSortById = new Map(
         plantSorts.map((plantSort) => [plantSort.id, plantSort]),
@@ -73,6 +96,45 @@ export function RaisedBedAdvancedSowingOverlay({
                 firstGroupByPosition.set(position, group.key);
         }
     const totalRows = bedFieldCount / 3;
+    const linkedPosition =
+        typeof linkedField === 'number' && linkedField > 0
+            ? linkedField - 1
+            : null;
+    const linkedGroup =
+        linkedPosition === null
+            ? undefined
+            : firstGroupByPosition.get(linkedPosition);
+    const linkedStandardField =
+        linkedPosition === null
+            ? undefined
+            : standardFieldByPosition.get(linkedPosition);
+    const linkedPlantings =
+        linkedPosition === null
+            ? undefined
+            : plantingsByPosition.get(linkedPosition);
+    const linkedAdvancedPlanting =
+        linkedPlantings?.find((planting) =>
+            hasConfirmedPlanting(planting.lifecycleStatus),
+        ) ?? linkedPlantings?.[0];
+    const linkedValue =
+        linkedPosition === null
+            ? null
+            : linkedStandardField &&
+                (hasConfirmedPlanting(linkedStandardField.plantStatus) ||
+                    !linkedAdvancedPlanting)
+              ? standardPlantTabValue(linkedPosition)
+              : linkedAdvancedPlanting
+                ? advancedPlantTabValue(linkedAdvancedPlanting.id)
+                : null;
+    const linkedPlant =
+        linkedGroup && linkedPosition !== null && linkedValue
+            ? {
+                  groupKey: linkedGroup,
+                  positionIndex: linkedPosition,
+                  value: linkedValue,
+              }
+            : null;
+    const selectedFieldPlant = (linkChanged ? null : localPlant) ?? linkedPlant;
 
     if (groups.length === 0 || !Number.isSafeInteger(totalRows)) {
         return null;
@@ -148,8 +210,10 @@ export function RaisedBedAdvancedSowingOverlay({
                       ]
                     : [];
                 const selectPlant = (value: string, positionIndex: number) => {
-                    setSelectedFieldPlant({
+                    setLocalPlant({
                         groupKey: group.key,
+                        linkedField,
+                        linkedTab,
                         positionIndex,
                         value,
                     });
@@ -204,6 +268,8 @@ export function RaisedBedAdvancedSowingOverlay({
                                                   label:
                                                       standardPlantSort?.name ??
                                                       'Nepoznata biljka',
+                                                  plantingState:
+                                                      standardField.plantingState,
                                                   value: standardPlantTabValue(
                                                       positionIndex,
                                                   ),
@@ -224,6 +290,13 @@ export function RaisedBedAdvancedSowingOverlay({
                                             label:
                                                 plantSort?.name ??
                                                 'Nepoznata biljka',
+                                            plantingState:
+                                                getRaisedBedFieldPlantingState(
+                                                    selectedPlantingField(
+                                                        planting,
+                                                        positionIndex,
+                                                    ),
+                                                ),
                                             value: advancedPlantTabValue(
                                                 planting.id,
                                             ),
@@ -295,14 +368,26 @@ export function RaisedBedAdvancedSowingOverlay({
                             selectedAdvancedPlanting) &&
                         activeSelection ? (
                             <RaisedBedFieldItemPlanted
-                                key={activeSelection.value}
+                                key={`${activeSelection.positionIndex}:${activeSelection.value}`}
                                 selectedPlanting={selectedAdvancedPlanting}
                                 onOpenChange={(open) => {
                                     if (!open) {
-                                        setSelectedFieldPlant(null);
+                                        setLocalPlant(null);
+                                        if (linkedPlant) {
+                                            void setFieldParams({
+                                                polje: null,
+                                                'polje-kartica': null,
+                                            });
+                                        }
                                     }
                                 }}
                                 open
+                                requestedTab={
+                                    activeSelection.positionIndex ===
+                                    linkedPosition
+                                        ? normalizeRaisedBedFieldTab(linkedTab)
+                                        : undefined
+                                }
                                 plantTabs={
                                     tabs.length > 1
                                         ? {

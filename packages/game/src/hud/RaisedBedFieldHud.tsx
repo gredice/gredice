@@ -18,8 +18,10 @@ import {
 } from '../shared-ui/game-pieces/GamePieces';
 import { useGameState } from '../useGameState';
 import { useRemoveRaisedBedCloseupParam } from '../useRaisedBedCloseup';
+import { useRaisedBedCloseupParams } from '../useUrlState';
 import {
     findRaisedBedByBlockId,
+    findRaisedBedByCloseupTarget,
     raisedBedFieldSectionCount,
 } from '../utils/raisedBedBlocks';
 import { RaisedBed2DPlaceholder } from './raisedBed/RaisedBed2DPlaceholder';
@@ -75,6 +77,15 @@ export function RaisedBedFieldHud({
     const showGardenBedDetails = !isSandbox || isLocalHudPreview;
     const { track } = useGameAnalytics();
     const [isInfoOpen, setIsInfoOpen] = useState(false);
+    const [
+        {
+            gredica,
+            'gredica-id': linkedBedId,
+            'gredica-kartica': bedTab,
+            polje,
+        },
+        setRaisedBedCloseup,
+    ] = useRaisedBedCloseupParams();
     const view = useGameState((state) => state.view);
     const { mutate: removeRaisedBedCloseupParam } =
         useRemoveRaisedBedCloseupParam();
@@ -82,6 +93,16 @@ export function RaisedBedFieldHud({
     const raisedBed = closeupBlock
         ? findRaisedBedByBlockId(currentGarden, closeupBlock.id)
         : null;
+    const showLinkedDiary =
+        bedTab === 'diary' &&
+        polje === null &&
+        currentGarden != null &&
+        raisedBed !== null &&
+        findRaisedBedByCloseupTarget(
+            currentGarden.raisedBeds,
+            gredica,
+            linkedBedId,
+        )?.id === raisedBed.id;
     const canUseRaisedBedActions = raisedBed
         ? raisedBed.isValid && !isRaisedBedAbandoned(raisedBed.status)
         : false;
@@ -208,6 +229,7 @@ export function RaisedBedFieldHud({
                     ),
             )}
             data-raised-bed-closeup-hud={compact ? 'compact' : 'wide'}
+            inert={view !== 'closeup'}
             style={hudStyles}
         >
             {/* Measured: the whole HUD, and the HUD inside its safe area. */}
@@ -254,7 +276,7 @@ export function RaisedBedFieldHud({
                                 />
                             )}
                             <GameModal
-                                open={isInfoOpen}
+                                open={isInfoOpen || showLinkedDiary}
                                 onOpenChange={(open) => {
                                     if (open) {
                                         track('game_raised_bed_info_opened', {
@@ -264,6 +286,11 @@ export function RaisedBedFieldHud({
                                         });
                                     }
                                     setIsInfoOpen(open);
+                                    if (!open && showLinkedDiary) {
+                                        void setRaisedBedCloseup({
+                                            'gredica-kartica': null,
+                                        });
+                                    }
                                 }}
                                 title="Informacije o gredici"
                                 modal={false}
@@ -303,6 +330,11 @@ export function RaisedBedFieldHud({
                                 }
                             >
                                 <RaisedBedInfo
+                                    key={
+                                        showLinkedDiary
+                                            ? 'linked-diary'
+                                            : raisedBed.id
+                                    }
                                     gardenId={currentGarden.id}
                                     raisedBed={raisedBed}
                                 />

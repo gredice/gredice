@@ -6,6 +6,7 @@ import { sunflowerMascotArtwork } from '@gredice/ui/SunflowerVisuals';
 import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
 import type { ReactNode } from 'react';
+import { useClaimDailyReward } from '../hooks/useClaimDailyReward';
 import { useCurrentAccount } from '../hooks/useCurrentAccount';
 import { useDailyReward } from '../hooks/useDailyReward';
 import { useShoppingCart } from '../hooks/useShoppingCart';
@@ -47,8 +48,9 @@ function SunflowerAmountChip({
     );
 }
 
-function DailyRewardInfo() {
+function DailyRewardInfo({ canOfferClaim }: { canOfferClaim: boolean }) {
     const { data } = useDailyReward();
+    const claimDailyReward = useClaimDailyReward();
     if (!data) return null;
     const currentDay = data.current.day >= 7 ? '7+' : data.current.day;
     return (
@@ -64,6 +66,27 @@ function DailyRewardInfo() {
                 <span className="text-xs font-semibold text-muted-foreground">{`Sutra te čeka`}</span>
                 <SunflowerAmountChip>+{data.next.amount}</SunflowerAmountChip>
             </div>
+            {canOfferClaim && data.canClaim && (
+                <GameCandyButton
+                    tone="grass"
+                    disabled={claimDailyReward.isPending}
+                    onClick={() => claimDailyReward.mutate()}
+                >
+                    {claimDailyReward.isPending
+                        ? 'Preuzimam…'
+                        : 'Preuzmi dnevnu nagradu'}
+                </GameCandyButton>
+            )}
+            {claimDailyReward.isError && (
+                <p className="text-sm text-destructive" role="alert">
+                    Nagradu trenutačno nije moguće preuzeti. Pokušaj ponovno.
+                </p>
+            )}
+            {claimDailyReward.isSuccess && !data.canClaim && (
+                <p className="text-sm font-bold" role="status">
+                    Dnevna nagrada je preuzeta.
+                </p>
+            )}
         </div>
     );
 }
@@ -144,11 +167,13 @@ function SunflowersCard({
     balance,
     pendingSunflowers,
     readOnly,
+    showDailyRewardShortcut,
 }: {
     /** The exact balance, shown when the HUD chip had to shorten it. */
     balance?: number;
     pendingSunflowers: number;
     readOnly: boolean;
+    showDailyRewardShortcut: boolean;
 }) {
     const [, setProfileModalOpen] = useSearchParam('pregled');
 
@@ -181,7 +206,9 @@ function SunflowersCard({
                     <SunflowersInfoTooltipContent />
                 </Popper>
             </div>
-            {!readOnly && <DailyRewardInfo />}
+            {!readOnly && (
+                <DailyRewardInfo canOfferClaim={showDailyRewardShortcut} />
+            )}
             <span
                 aria-hidden
                 className={cx(gameCardRuleClassName, 'mx-4 h-0.5')}
@@ -206,12 +233,19 @@ function SunflowersCard({
 function SunflowersAmount({
     compactOnPhones,
     readOnly,
+    showDailyRewardShortcut,
 }: {
     compactOnPhones: boolean;
     readOnly: boolean;
+    showDailyRewardShortcut: boolean;
 }) {
     const { data: account, isLoading } = useCurrentAccount();
     const { data: cart } = useShoppingCart();
+    const { data: dailyReward } = useDailyReward(showDailyRewardShortcut);
+    const dailyRewardAmount =
+        showDailyRewardShortcut && dailyReward?.canClaim
+            ? dailyReward.current.amount
+            : null;
     const sunflowerCount = account?.sunflowers.amount;
     const pendingSunflowers = cart?.totalSunflowers ?? 0;
     const displayedSunflowerCount =
@@ -282,6 +316,19 @@ function SunflowersAmount({
                             amount
                         )}
                     </span>
+                    {dailyRewardAmount !== null && (
+                        <span
+                            className={cx(
+                                gameChipClassName,
+                                'absolute bottom-[-0.625rem] left-1 whitespace-nowrap px-1.5 text-xs leading-4',
+                            )}
+                        >
+                            <span className="sr-only">
+                                Dnevna nagrada dostupna{' '}
+                            </span>
+                            +{dailyRewardAmount}
+                        </span>
+                    )}
                     {pendingSunflowers > 0 && (
                         <span
                             aria-hidden="true"
@@ -299,6 +346,7 @@ function SunflowersAmount({
                 balance={isShortened ? displayedSunflowerCount : undefined}
                 pendingSunflowers={pendingSunflowers}
                 readOnly={readOnly}
+                showDailyRewardShortcut={showDailyRewardShortcut}
             />
         </Popper>
     );
@@ -307,6 +355,7 @@ function SunflowersAmount({
 export function SunflowersHud({
     compactOnPhones = false,
     readOnly = false,
+    showDailyRewardShortcut = false,
 }: {
     /**
      * Shorten a balance of a million or more on phones ("1,2 M"), where
@@ -315,12 +364,14 @@ export function SunflowersHud({
      */
     compactOnPhones?: boolean;
     readOnly?: boolean;
+    showDailyRewardShortcut?: boolean;
 } = {}) {
     return (
         <div className="static z-[48]">
             <SunflowersAmount
                 compactOnPhones={compactOnPhones}
                 readOnly={readOnly}
+                showDailyRewardShortcut={showDailyRewardShortcut && !readOnly}
             />
         </div>
     );

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
+    getRaisedBedOnboardingCompanions,
     getRaisedBedOnboardingLayouts,
     type RaisedBedOnboardingPlantSortCandidate,
     resolveRaisedBedOnboardingCrops,
@@ -99,6 +100,70 @@ const availableSorts = [
 ];
 
 describe('raised bed onboarding layouts', () => {
+    test('offers two distinct available companions for an empty position and excludes antagonists', () => {
+        const crops = resolveRaisedBedOnboardingCrops(availableSorts);
+        const [layout] = getRaisedBedOnboardingLayouts({
+            care: 'balanced',
+            crops,
+            goal: 'salads',
+        });
+        assert.ok(layout);
+
+        const basil = plantSort({
+            id: 501,
+            plantId: 50,
+            plantName: 'Bosiljak',
+            sortName: 'Bosiljak zeleni',
+            companionPlantIds: [10_226],
+        });
+        const dill = plantSort({
+            id: 502,
+            plantName: 'Kopar',
+            sortName: 'Kopar vrtni',
+            companionPlantIds: [10_226],
+        });
+        const basilVariant = {
+            ...basil,
+            id: 503,
+            information: { ...basil.information, name: 'Bosiljak crveni' },
+        };
+        const unavailable = plantSort({
+            id: 504,
+            antagonistPlantIds: [],
+            availableInStore: false,
+            plantName: 'Celer',
+            sortName: 'Celer korjenaš',
+            companionPlantIds: [10_226],
+        });
+        const incompatible = plantSort({
+            id: 505,
+            antagonistPlantIds: [10_284, 10_206],
+            plantName: 'Blitva',
+            sortName: 'Blitva zelena',
+            companionPlantIds: [10_226],
+        });
+
+        const choices = getRaisedBedOnboardingCompanions(layout, [
+            basil,
+            dill,
+            basilVariant,
+            unavailable,
+            incompatible,
+        ]);
+        assert.equal(choices.length, 2);
+        assert.deepEqual(
+            choices.map((choice) => choice.cropDetails.label),
+            ['Bosiljak', 'Kopar'],
+        );
+        assert.ok(
+            layout.emptyPositionIndices.includes(choices[0].positionIndex),
+        );
+        assert.equal(choices[0].positionIndex, choices[1].positionIndex);
+        assert.deepEqual(choices[0].companionNames, ['Krastavac']);
+        assert.deepEqual(choices[1].companionNames, ['Krastavac']);
+        assert.equal(layout.placements.length, 12);
+    });
+
     test('resolves current store-available crop sorts before old unavailable ids', () => {
         const crops = resolveRaisedBedOnboardingCrops([
             plantSort({

@@ -50,6 +50,7 @@ type GardenOperationsScope = {
     raisedBedId?: number;
     raisedBedFieldId?: number;
     positionIndex?: number;
+    upcomingFrom?: string;
 };
 
 type GardenOperationsPage = {
@@ -151,6 +152,7 @@ async function getGardenOperationsPage(
             gardenId: input.gardenId.toString(),
         },
         query: {
+            upcomingFrom: input.upcomingFrom,
             ...(input.plantingId !== undefined
                 ? { plantingId: String(input.plantingId) }
                 : {}),
@@ -185,6 +187,7 @@ export function gardenOperationsQueryKey({
     raisedBedFieldId,
     positionIndex,
     plantingId,
+    upcomingFrom,
 }: {
     gardenId: number | undefined;
     includeCompleted: boolean;
@@ -201,6 +204,7 @@ export function gardenOperationsQueryKey({
         raisedBedFieldId ?? null,
         positionIndex ?? null,
         ...(plantingId !== undefined ? [plantingId] : []),
+        ...(upcomingFrom !== undefined ? [{ upcomingFrom }] : []),
     ] as const;
 }
 
@@ -300,6 +304,7 @@ export function useGardenOperations({
     raisedBedFieldId,
     positionIndex,
     plantingId,
+    upcomingFrom,
 }: {
     enabled?: boolean;
     includeCompleted: boolean;
@@ -329,6 +334,7 @@ export function useGardenOperations({
             raisedBedFieldId,
             positionIndex,
             plantingId,
+            upcomingFrom,
         }),
         queryFn: async ({ pageParam }) => {
             if (!currentGarden?.id) {
@@ -368,6 +374,7 @@ export function useGardenOperations({
                 positionIndex,
                 plantingId,
                 cursor: pageParam,
+                upcomingFrom,
             });
         },
         initialPageParam: 0,

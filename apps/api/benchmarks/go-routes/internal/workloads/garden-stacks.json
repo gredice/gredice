@@ -1,0 +1,186 @@
+{
+    "gridSize": 48,
+    "repeats": 6,
+    "blockData": {
+        "Block_Grass": { "attributes": { "stackable": true, "height": 1 } },
+        "Block_Grass_Angle": {
+            "attributes": { "stackable": true, "height": 1 }
+        },
+        "Block_Water": { "attributes": { "stackable": true, "height": 1 } },
+        "Block_Swamp": { "attributes": { "stackable": true, "height": 1 } },
+        "StoneWalkway": { "attributes": { "stackable": false, "height": 0.1 } },
+        "MulchWood": { "attributes": { "stackable": false, "height": 0.1 } },
+        "Tree": { "attributes": { "stackable": false, "height": 1 } },
+        "IceCreamCart": {
+            "attributes": {
+                "stackable": false,
+                "height": 1.9,
+                "spanWidth": 3,
+                "spanDepth": 2
+            }
+        },
+        "FishingBoat": {
+            "attributes": {
+                "stackable": false,
+                "height": 0.62,
+                "spanWidth": 1,
+                "spanDepth": 2
+            }
+        },
+        "Canopy": {
+            "attributes": {
+                "stackable": true,
+                "height": 1,
+                "spanWidth": 2,
+                "spanDepth": 1
+            }
+        }
+    },
+    "stacks": [
+        {
+            "x": 1,
+            "y": 1,
+            "blocks": [
+                { "id": "cart-floor", "name": "Block_Grass" },
+                { "id": "cart", "name": "IceCreamCart", "rotation": -1 }
+            ]
+        },
+        {
+            "x": 8,
+            "y": 8,
+            "blocks": [
+                { "id": "uneven-floor", "name": "Block_Grass" },
+                { "id": "uneven-upper", "name": "Block_Grass" }
+            ]
+        },
+        { "x": 12, "y": 12, "blocks": [{ "id": "tree", "name": "Tree" }] },
+        {
+            "x": -8,
+            "y": -3,
+            "blocks": [
+                { "id": "boat-floor", "name": "Block_Water" },
+                { "id": "boat", "name": "FishingBoat" }
+            ]
+        },
+        {
+            "x": 55,
+            "y": 5,
+            "blocks": [
+                { "id": "pond-angle", "name": "Block_Grass_Angle" },
+                { "id": "pond-water", "name": "Block_Water" }
+            ]
+        },
+        {
+            "x": 55,
+            "y": 6,
+            "blocks": [{ "id": "pond-swamp", "name": "Block_Swamp" }]
+        },
+        {
+            "x": 55,
+            "y": 9,
+            "blocks": [{ "id": "shallow-water", "name": "Block_Water" }]
+        },
+        {
+            "x": 55,
+            "y": 10,
+            "blocks": [{ "id": "shallow-grass", "name": "Block_Grass" }]
+        },
+        {
+            "x": -4,
+            "y": 2,
+            "blocks": [{ "id": "mulch-1", "name": "MulchWood" }]
+        },
+        {
+            "x": -4,
+            "y": 3,
+            "blocks": [{ "id": "walkway-1", "name": "StoneWalkway" }]
+        },
+        {
+            "x": -4,
+            "y": 4,
+            "blocks": [{ "id": "mulch-2", "name": "MulchWood" }]
+        },
+        {
+            "x": -3,
+            "y": 2,
+            "blocks": [{ "id": "walkway-2", "name": "StoneWalkway" }]
+        },
+        {
+            "x": -3,
+            "y": 3,
+            "blocks": [{ "id": "mulch-3", "name": "MulchWood" }]
+        },
+        {
+            "x": -3,
+            "y": 4,
+            "blocks": [{ "id": "walkway-3", "name": "StoneWalkway" }]
+        },
+        {
+            "x": 20,
+            "y": 20,
+            "blocks": [
+                { "id": "canopy-floor", "name": "Block_Grass" },
+                { "id": "canopy", "name": "Canopy" },
+                { "id": "canopy-upper", "name": "Block_Grass" }
+            ]
+        },
+        {
+            "x": 21,
+            "y": 20,
+            "blocks": [
+                { "id": "ridge-floor", "name": "Block_Grass" },
+                { "id": "ridge-upper", "name": "Block_Grass" }
+            ]
+        }
+    ],
+    "moves": [
+        {
+            "name": "rotated cart on level ground",
+            "blockId": "cart",
+            "from": { "x": 1, "y": 1 },
+            "to": { "x": 5, "y": 5 }
+        },
+        {
+            "name": "overlap previous footprint",
+            "blockId": "cart",
+            "from": { "x": 1, "y": 1 },
+            "to": { "x": 1, "y": 2 }
+        },
+        {
+            "name": "uneven terrain",
+            "blockId": "cart",
+            "from": { "x": 1, "y": 1 },
+            "to": { "x": 8, "y": 8 }
+        },
+        {
+            "name": "unstackable block",
+            "blockId": "cart",
+            "from": { "x": 1, "y": 1 },
+            "to": { "x": 12, "y": 12 }
+        },
+        {
+            "name": "mixed walkway and mulch",
+            "blockId": "cart",
+            "from": { "x": 1, "y": 1 },
+            "to": { "x": -4, "y": 2 }
+        },
+        {
+            "name": "level water and swamp",
+            "blockId": "boat",
+            "from": { "x": -8, "y": -3 },
+            "to": { "x": 55, "y": 5 }
+        },
+        {
+            "name": "boat partially over land",
+            "blockId": "boat",
+            "from": { "x": -8, "y": -3 },
+            "to": { "x": 55, "y": 9 }
+        },
+        {
+            "name": "lower blocks above moved support",
+            "blockId": "canopy",
+            "from": { "x": 20, "y": 20 },
+            "to": { "x": 20, "y": 20 }
+        }
+    ]
+}

@@ -7,7 +7,10 @@ import {
     groupAdvancedSowingGardenPlantingsByFootprint,
     indexAdvancedSowingPlantingsByPosition,
 } from './advancedSowingGardenVisuals';
-import { plantLifecycleMilestones } from './plantLifecycleMilestones';
+import {
+    getRaisedBedFieldPlantingState,
+    plantLifecycleMilestones,
+} from './plantLifecycleMilestones';
 import { selectedPlantingField } from './selectedPlantingField';
 
 function selectedPlanting(
@@ -171,6 +174,27 @@ describe('persisted Advanced Sowing Garden visuals', () => {
 });
 
 describe('selected planting in the existing field HUD', () => {
+    it('shows a blocked sowing task without changing the planting lifecycle', () => {
+        const [planting] = buildAdvancedSowingGardenPlantingVisuals(
+            [
+                selectedPlanting({
+                    selectedTask: {
+                        scheduledDate: '2026-08-12',
+                        sowingLocation: 'direct',
+                        status: 'blocked',
+                        verification: null,
+                    },
+                }),
+            ],
+            18,
+        );
+        assert.ok(planting);
+        assert.equal(planting.lifecycleStatus, 'planned');
+        const field = selectedPlantingField(planting, 17);
+        assert.equal(getRaisedBedFieldPlantingState(field), 'blocked');
+        assert.equal(plantLifecycleMilestones(field).sowed, false);
+    });
+
     it('does not turn lifecycle creation into a sowing date or a legacy mutation identity', () => {
         const [planting] = buildAdvancedSowingGardenPlantingVisuals(
             [selectedPlanting()],

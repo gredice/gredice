@@ -2,13 +2,19 @@ import {
     redisCacheKeyForEnvironment,
     redisFailFastClient,
 } from '@gredice/storage';
-import { fetchBjelovarForecast, isForecastIssueRecent } from './forecast';
+import {
+    fetchBjelovarForecastWithTransport,
+    getProductionWeatherVerificationToken,
+    isForecastIssueRecent,
+} from './forecast';
 import { findClosestForecastEntry } from './weatherNowContract';
 
 const BACKUP_TTL_SECONDS = 2 * 60 * 60;
 const MAX_ENTRY_DISTANCE_MS = 90 * 60 * 1000;
 
-type ForecastSnapshot = Awaited<ReturnType<typeof fetchBjelovarForecast>>;
+type ForecastSnapshot = Awaited<
+    ReturnType<typeof fetchBjelovarForecastWithTransport>
+>['snapshot'];
 type ForecastBackup = ForecastSnapshot & { fetchedAtMs: number };
 
 export async function getFarmWeatherForecastEntry(now: Date) {
@@ -17,7 +23,8 @@ export async function getFarmWeatherForecastEntry(now: Date) {
     const key = redisCacheKeyForEnvironment('farmWeatherForecastBackup:v1');
 
     try {
-        const snapshot = await fetchBjelovarForecast(now);
+        const { snapshot, transport } =
+            await fetchBjelovarForecastWithTransport(now);
         const entry = findClosestForecastEntry(
             snapshot.forecast,
             nowMs,
@@ -25,6 +32,13 @@ export async function getFarmWeatherForecastEntry(now: Date) {
         );
         if (!entry)
             throw new Error('DHMZ forecast has no entry near this hour');
+
+        if (getProductionWeatherVerificationToken()) {
+            console.info(
+                'Bjelovar forecast transport selected for farm weather cron',
+                { transport },
+            );
+        }
 
         if (
             cache &&

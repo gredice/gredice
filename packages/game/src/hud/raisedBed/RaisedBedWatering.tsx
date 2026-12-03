@@ -1,11 +1,22 @@
+import type { OperationData } from '@gredice/client';
 import { GameWaterIcon } from '@gredice/ui/GameIcons';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { useState } from 'react';
 import { GameModal } from '../../shared-ui/game-modal';
 import { GameCandyButton } from '../../shared-ui/game-pieces/GamePieces';
-import { RaisedBedWateringCalendar } from './RaisedBedWateringCalendar';
+import {
+    isWateringOperation,
+    RaisedBedWateringCalendar,
+} from './RaisedBedWateringCalendar';
 import { OperationsList } from './shared/OperationsList';
+
+export function isFullBedWateringOperation(operation: OperationData) {
+    return (
+        isWateringOperation(operation) &&
+        operation.attributes.application === 'raisedBedFull'
+    );
+}
 
 export function RaisedBedWatering({
     gardenId,
@@ -48,11 +59,7 @@ export function RaisedBedWatering({
                 <OperationsList
                     gardenId={gardenId}
                     raisedBedId={raisedBedId}
-                    filterFunc={(operation) =>
-                        operation.attributes.stage.information?.name ===
-                            'watering' &&
-                        operation.attributes.application === 'raisedBedFull'
-                    }
+                    filterFunc={isFullBedWateringOperation}
                 />
                 <RaisedBedWateringCalendar
                     gardenId={gardenId}

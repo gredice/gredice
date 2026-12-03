@@ -612,6 +612,9 @@ importers:
       '@vercel/firewall':
         specifier: 1.2.6
         version: 1.2.6
+      '@vercel/oidc':
+        specifier: 5.0.0
+        version: 5.0.0
       next:
         specifier: 16.5.0
         version: 16.5.0(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2)
@@ -1420,8 +1423,8 @@ importers:
         specifier: 1.14.1
         version: 1.14.1(supports-color@10.2.2)
       undici:
-        specifier: 8.13.1
-        version: 8.13.1
+        specifier: 8.14.0
+        version: 8.14.0
       xml-crypto:
         specifier: 6.4.0
         version: 6.4.0(patch_hash=1dbd9be50dfab917ec43d0cb5802eb73ca3672cc572824ff0f8a56d1ecd3e892)
@@ -1786,8 +1789,8 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
       undici:
-        specifier: 8.13.1
-        version: 8.13.1
+        specifier: 8.14.0
+        version: 8.14.0
       uuid:
         specifier: 14.0.3
         version: 14.0.3

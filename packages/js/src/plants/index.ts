@@ -2,6 +2,7 @@ export * from './advancedSowing';
 export * from './advancedSowingReadModel';
 export * from './fieldCalculations';
 export * from './harvestDisclaimer';
+export * from './hasConfirmedPlanting';
 export * from './isPlantRecommended';
 export * from './notSproutedRefund';
 export * from './plantFieldStatusEmoji';

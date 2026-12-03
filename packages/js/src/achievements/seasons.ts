@@ -9,6 +9,11 @@ export type GrowingSeason = {
 };
 
 const seasonKeyPattern = /^season_(\d{4})_(spring|summer|autumn)$/;
+const monthFormatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: gardenAchievementTimeZone,
+    year: 'numeric',
+    month: 'numeric',
+});
 
 export function seasonAchievementKey(season: GrowingSeason) {
     return `season_${season.year}_${season.name}`;
@@ -29,26 +34,26 @@ export function parseSeasonAchievementKey(
     };
 }
 
-function zonedDateParts(date: Date) {
-    const parts = new Intl.DateTimeFormat('en-US', {
-        timeZone: gardenAchievementTimeZone,
-        year: 'numeric',
-        month: 'numeric',
-        day: 'numeric',
-    }).formatToParts(date);
-    const values = Object.fromEntries(
-        parts.map((part) => [part.type, part.value]),
-    );
+function zonedMonth(date: Date) {
+    const utcDay = date.getUTCDate();
+    const utcYear = date.getUTCFullYear();
+
+    // Inside every month, converting UTC to Zagreb cannot change the month.
+    // Intl handles boundary dates and the displayed Gregorian year of BCE dates.
+    if (utcYear > 0 && utcDay > 1 && utcDay < 28) {
+        return { year: utcYear, month: date.getUTCMonth() + 1 };
+    }
+
+    const parts = monthFormatter.formatToParts(date);
     return {
-        year: Number(values.year),
-        month: Number(values.month),
-        day: Number(values.day),
+        year: Number(parts.find((part) => part.type === 'year')?.value),
+        month: Number(parts.find((part) => part.type === 'month')?.value),
     };
 }
 
 export function getGrowingSeasonForDate(date: Date): GrowingSeason | undefined {
     if (Number.isNaN(date.getTime())) return undefined;
-    const { year, month } = zonedDateParts(date);
+    const { year, month } = zonedMonth(date);
     if (month >= 3 && month <= 5) return { year, name: 'spring' };
     if (month >= 6 && month <= 8) return { year, name: 'summer' };
     if (month >= 9 && month <= 11) return { year, name: 'autumn' };

@@ -19,7 +19,10 @@ import { detailedRaisedBedInspectionReportsQueryKey } from '../../../packages/ga
 import { gardenAccountGroupsKeys } from '../../../packages/game/src/hooks/useGardenAccountGroups';
 import { useGardensKeys } from '../../../packages/game/src/hooks/useGardens';
 import { useShoppingCartQueryKey } from '../../../packages/game/src/hooks/useShoppingCart';
-import { tutorialChecklistKeys } from '../../../packages/game/src/hooks/useTutorialChecklist';
+import {
+    type TutorialChecklistState,
+    tutorialChecklistKeys,
+} from '../../../packages/game/src/hooks/useTutorialChecklist';
 import { useRaisedBedCloseupFrame } from '../../../packages/game/src/hud/raisedBed/raisedBedCloseupFrame';
 import {
     createGameState,
@@ -27,11 +30,11 @@ import {
     useDisposeGameStateStore,
     useGameState,
 } from '../../../packages/game/src/useGameState';
+import { useRaisedBedCloseup } from '../../../packages/game/src/useRaisedBedCloseup';
 import { createBlockOptionsFixtureBlockData } from '../../../packages/game/tests/blockOptionsFixtureData';
 import {
     type RaisedBedCloseupFixtureBed,
     raisedBedCloseupFixtureBedCenter,
-    raisedBedCloseupFixtureBlock,
     raisedBedCloseupFixtureCartItems,
     raisedBedCloseupFixtureDayTime,
     raisedBedCloseupFixtureGarden,
@@ -45,7 +48,12 @@ import {
 
 export type RaisedBedCloseupFixtureProps = {
     bed?: RaisedBedCloseupFixtureBed;
+    duplicateBedName?: boolean;
+    guest?: boolean;
     night?: boolean;
+    startAtOverview?: boolean;
+    startInBedDiary?: boolean;
+    tutorialState?: TutorialChecklistState;
     /** The account's sunflower balance. */
     sunflowers?: number;
 };
@@ -128,21 +136,21 @@ function CloseupFrameProbe() {
 }
 
 /** Opens the bed's close-up, as the scene does for a link to the bed. */
-function OpenCloseup() {
-    const setView = useGameState((state) => state.setView);
-
-    useEffect(() => {
-        setView({ view: 'closeup', block: raisedBedCloseupFixtureBlock });
-    }, [setView]);
-
+function ConnectCloseup() {
+    useRaisedBedCloseup();
     return null;
 }
 
 function RaisedBedCloseupFixtureProviders({
     bed = 'full',
     children,
+    duplicateBedName = false,
+    guest = false,
     night = false,
+    startAtOverview = false,
+    startInBedDiary = false,
     sunflowers = 1_212_281,
+    tutorialState,
 }: RaisedBedCloseupFixtureProps & { children: ReactNode }) {
     useState(() => {
         // A returning player: the controls help has been read and closed,
@@ -169,12 +177,26 @@ function RaisedBedCloseupFixtureProviders({
             },
         });
         const garden = raisedBedCloseupFixtureGarden(bed, time);
+        const targetBed = garden.raisedBeds[0];
+        if (duplicateBedName && targetBed) {
+            const blockId = 'raised-bed-with-the-same-name';
+            garden.raisedBeds.unshift({
+                ...targetBed,
+                id: targetBed.id + 1,
+                blockId,
+                fields: [],
+            });
+            garden.stacks.push({
+                position: { x: 7, y: 0, z: 7 },
+                blocks: [{ id: blockId, name: 'Raised_Bed', rotation: 0 }],
+            });
+        }
         const cartItems = raisedBedCloseupFixtureCartItems(bed);
         client.setQueryData(currentUserQueryKeys.currentUser, {
             id: 'closeup-user',
             userName: 'vrtlar@example.test',
             displayName: 'Vrtlar',
-            isTemporary: false,
+            isTemporary: guest,
             createdAt: new Date('2026-05-01T08:00:00Z'),
         });
         client.setQueryData(currentAccountKeys, {
@@ -227,10 +249,10 @@ function RaisedBedCloseupFixtureProviders({
         });
         client.setQueryData(
             tutorialChecklistKeys,
-            raisedBedCloseupFixtureTutorialChecklist(bed),
+            tutorialState ?? raisedBedCloseupFixtureTutorialChecklist(bed),
         );
         return client;
-    }, [bed, sunflowers, time]);
+    }, [bed, duplicateBedName, guest, sunflowers, time, tutorialState]);
     const store = useMemo(
         () =>
             createGameState({
@@ -253,9 +275,10 @@ function RaisedBedCloseupFixtureProviders({
     }, [night]);
 
     // The HUD's dialogs keep their open state in the URL.
-    const [destination, setDestination] = useState(
-        `/${raisedBedCloseupFixtureSearchParams}`,
-    );
+    const initialSearchParams = startAtOverview
+        ? ''
+        : `${raisedBedCloseupFixtureSearchParams}${startInBedDiary ? '&gredica-kartica=diary' : ''}`;
+    const [destination, setDestination] = useState(`/${initialSearchParams}`);
     const router = useMemo(
         () =>
             ({
@@ -280,7 +303,7 @@ function RaisedBedCloseupFixtureProviders({
                 <SearchParamsContext.Provider value={searchParams}>
                     <NuqsTestingAdapter
                         hasMemory
-                        searchParams={raisedBedCloseupFixtureSearchParams}
+                        searchParams={initialSearchParams}
                     >
                         <QueryClientProvider client={queryClient}>
                             <GameStateContext.Provider value={store}>
@@ -333,7 +356,7 @@ export function RaisedBedCloseupHudFixture(
 ) {
     return (
         <RaisedBedCloseupFixtureProviders {...props}>
-            <OpenCloseup />
+            <ConnectCloseup />
             <GameHud noWeather suppressOpeningHud />
         </RaisedBedCloseupFixtureProviders>
     );

@@ -9,6 +9,7 @@ import { RaisedBedFieldIconStack } from './RaisedBedFieldIconStack';
 import {
     RaisedBedFieldEmptyContent,
     RaisedBedFieldItemButton,
+    RaisedBedFieldPlantingLabel,
     raisedBedFieldArtClassName,
     raisedBedFieldBadgeArtClassName,
     raisedBedFieldBadgeClassName,
@@ -133,10 +134,12 @@ export function RaisedBedFieldItemEmpty({
             <PlantPicker
                 trigger={
                     <RaisedBedFieldItemButton
-                        aria-label={`Posij biljku na polju ${positionIndex + 1}`}
-                        appearance={
-                            !isLoading && cartPlantItem ? 'planted' : 'empty'
+                        aria-label={
+                            cartPlantItem
+                                ? `U košari: ${cartPlantItem.shopData.name ?? 'sadnja'} · Polje ${positionIndex + 1}`
+                                : `Posij biljku na polju ${positionIndex + 1}`
                         }
+                        appearance={cartPlantItem ? 'draft' : 'empty'}
                         isLoading={isLoading}
                         positionIndex={positionIndex}
                         data-dragging={isDragging ? 'true' : undefined}
@@ -162,8 +165,10 @@ export function RaisedBedFieldItemEmpty({
                                 {cartPlantOptions.scheduledDate && (
                                     <ScheduledSowingDateBadge
                                         date={cartPlantOptions.scheduledDate}
+                                        provisional
                                     />
                                 )}
+                                <RaisedBedFieldPlantingLabel state="draft" />
                             </>
                         )}
                     </RaisedBedFieldItemButton>

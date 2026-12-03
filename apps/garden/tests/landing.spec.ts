@@ -502,6 +502,9 @@ test('guest explicitly starts a temporary garden with separate login HUD and no 
     await expect(loginHud).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(loginButton).toBeVisible();
+    await expect(
+        page.getByRole('dialog', { name: 'Brzi plan gredice' }),
+    ).toBeVisible();
     await expectNoImmediateRuntimeFailures(page, failures);
 });
 

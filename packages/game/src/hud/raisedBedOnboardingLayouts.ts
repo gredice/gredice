@@ -39,13 +39,21 @@ export type RaisedBedOnboardingPlantSortCandidate = {
     image?: RaisedBedOnboardingImage;
     images?: RaisedBedOnboardingImage;
     relationships?: RaisedBedOnboardingPlantRelationships;
+    prices?: { perOperation?: number | null; perPlant?: number | null } | null;
     information: {
         name?: string | null;
         plant: {
+            calendar?: {
+                sowing?: { start: number; end: number }[] | null;
+            } | null;
             id?: number | null;
             image?: RaisedBedOnboardingImage;
             images?: RaisedBedOnboardingImage;
             relationships?: RaisedBedOnboardingPlantRelationships;
+            prices?: {
+                perOperation?: number | null;
+                perPlant?: number | null;
+            } | null;
             information?: {
                 name?: string | null;
             } | null;
@@ -74,6 +82,14 @@ export type RaisedBedOnboardingResolvedPlacement =
     RaisedBedOnboardingLayoutPlacement & {
         cropDetails: RaisedBedOnboardingCrop;
     };
+
+export type RaisedBedOnboardingPlanPlacement = {
+    positionIndex: number;
+    cropDetails: Pick<
+        RaisedBedOnboardingCrop,
+        'label' | 'sort' | 'sortId' | 'sortName'
+    >;
+};
 
 export type RaisedBedOnboardingLayout = {
     id: string;
@@ -391,33 +407,29 @@ function hasRelationshipReferences(
     );
 }
 
-function cropPlantId(crop: RaisedBedOnboardingCrop) {
-    return crop.sort.information.plant.id ?? null;
-}
-
-function cropRelationships(crop: RaisedBedOnboardingCrop) {
-    return hasRelationshipReferences(crop.sort.relationships)
-        ? crop.sort.relationships
-        : crop.sort.information.plant.relationships;
+function sortRelationships(sort: RaisedBedOnboardingPlantSortCandidate) {
+    return hasRelationshipReferences(sort.relationships)
+        ? sort.relationships
+        : sort.information.plant.relationships;
 }
 
 function hasAntagonistRelationship(
-    crop: RaisedBedOnboardingCrop,
-    neighborCrop: RaisedBedOnboardingCrop,
+    sort: RaisedBedOnboardingPlantSortCandidate,
+    neighborSort: RaisedBedOnboardingPlantSortCandidate,
 ) {
-    const cropId = cropPlantId(crop);
-    const neighborCropId = cropPlantId(neighborCrop);
-    if (cropId === null || neighborCropId === null) {
+    const cropId = sort.information.plant.id;
+    const neighborCropId = neighborSort.information.plant.id;
+    if (cropId == null || neighborCropId == null) {
         return false;
     }
 
     const cropAntagonistIds = new Set(
-        cropRelationships(crop)?.antagonists?.map(
+        sortRelationships(sort)?.antagonists?.map(
             (relationship) => relationship.id,
         ) ?? [],
     );
     const neighborCropAntagonistIds = new Set(
-        cropRelationships(neighborCrop)?.antagonists?.map(
+        sortRelationships(neighborSort)?.antagonists?.map(
             (relationship) => relationship.id,
         ) ?? [],
     );
@@ -429,22 +441,22 @@ function hasAntagonistRelationship(
 }
 
 function hasCompanionRelationship(
-    crop: RaisedBedOnboardingCrop,
-    neighborCrop: RaisedBedOnboardingCrop,
+    sort: RaisedBedOnboardingPlantSortCandidate,
+    neighborSort: RaisedBedOnboardingPlantSortCandidate,
 ) {
-    const cropId = cropPlantId(crop);
-    const neighborCropId = cropPlantId(neighborCrop);
-    if (cropId === null || neighborCropId === null) {
+    const cropId = sort.information.plant.id;
+    const neighborCropId = neighborSort.information.plant.id;
+    if (cropId == null || neighborCropId == null || cropId === neighborCropId) {
         return false;
     }
 
     const cropCompanionIds = new Set(
-        cropRelationships(crop)?.companions?.map(
+        sortRelationships(sort)?.companions?.map(
             (relationship) => relationship.id,
         ) ?? [],
     );
     const neighborCropCompanionIds = new Set(
-        cropRelationships(neighborCrop)?.companions?.map(
+        sortRelationships(neighborSort)?.companions?.map(
             (relationship) => relationship.id,
         ) ?? [],
     );
@@ -478,8 +490,8 @@ function layoutHasAntagonistNeighbors(
             if (
                 neighborPlacement &&
                 hasAntagonistRelationship(
-                    placement.cropDetails,
-                    neighborPlacement.cropDetails,
+                    placement.cropDetails.sort,
+                    neighborPlacement.cropDetails.sort,
                 )
             ) {
                 return true;
@@ -514,8 +526,8 @@ function layoutCompanionNeighborCount(
             if (
                 neighborPlacement &&
                 hasCompanionRelationship(
-                    placement.cropDetails,
-                    neighborPlacement.cropDetails,
+                    placement.cropDetails.sort,
+                    neighborPlacement.cropDetails.sort,
                 )
             ) {
                 count += 1;
@@ -524,6 +536,94 @@ function layoutCompanionNeighborCount(
     }
 
     return count;
+}
+
+export function getRaisedBedOnboardingCompanions(
+    layout: RaisedBedOnboardingLayout,
+    sorts: RaisedBedOnboardingPlantSortCandidate[],
+) {
+    const availableSorts = sorts.filter(
+        (sort) =>
+            sort.store?.availableInStore &&
+            sort.information.plant.id != null &&
+            sort.information.name?.trim(),
+    );
+    const optionsByPosition = layout.emptyPositionIndices.map(
+        (positionIndex) => {
+            const neighboringPositions = getRaisedBedNeighborPositionIndices({
+                positionIndex,
+            });
+            const neighbors = layout.placements.filter((placement) =>
+                neighboringPositions.includes(placement.positionIndex),
+            );
+            const options = availableSorts.flatMap((sort) => {
+                if (
+                    neighbors.some((neighbor) =>
+                        hasAntagonistRelationship(
+                            sort,
+                            neighbor.cropDetails.sort,
+                        ),
+                    )
+                ) {
+                    return [];
+                }
+                const companionNames = Array.from(
+                    new Set(
+                        neighbors
+                            .filter((neighbor) =>
+                                hasCompanionRelationship(
+                                    sort,
+                                    neighbor.cropDetails.sort,
+                                ),
+                            )
+                            .map((neighbor) => neighbor.cropDetails.label),
+                    ),
+                );
+                if (companionNames.length === 0 || !sort.information.name) {
+                    return [];
+                }
+                return [
+                    {
+                        positionIndex,
+                        cropDetails: {
+                            label:
+                                sort.information.plant.information?.name ??
+                                sort.information.name,
+                            sort,
+                            sortId: sort.id,
+                            sortName: sort.information.name,
+                        },
+                        companionNames,
+                    },
+                ];
+            });
+            options.sort(
+                (left, right) =>
+                    right.companionNames.length - left.companionNames.length ||
+                    left.cropDetails.sortName.localeCompare(
+                        right.cropDetails.sortName,
+                        'hr-HR',
+                    ),
+            );
+            const distinguishedPlants = new Set<number>();
+            return options
+                .filter(({ cropDetails }) => {
+                    const plantId = cropDetails.sort.information.plant.id;
+                    if (plantId == null || distinguishedPlants.has(plantId)) {
+                        return false;
+                    }
+                    distinguishedPlants.add(plantId);
+                    return true;
+                })
+                .slice(0, 2);
+        },
+    );
+
+    return (
+        optionsByPosition.find((options) => options.length === 2) ??
+        optionsByPosition.find((options) => options.length > 0) ??
+        []
+    );
 }
 
 export function getRaisedBedOnboardingLayouts({

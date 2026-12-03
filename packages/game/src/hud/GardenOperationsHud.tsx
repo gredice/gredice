@@ -1745,7 +1745,7 @@ function CartOperationCard({
                         secondary
                         className="dark:text-amber-100/80"
                     >
-                        Zakazano: {scheduledDateLabel}
+                        Predloženi termin: {scheduledDateLabel}
                     </Typography>
                 </Stack>
             </Row>
@@ -2168,8 +2168,15 @@ export function GardenOperationsHud({
     // Keep upcoming work compact by default while leaving today's work visible.
     const { isDayExpanded: isPendingDayExpanded, toggleDay: togglePendingDay } =
         useGardenOperationsDayExpansion((dayKey) => dayKey === todayKey);
-    const activeOperationCount =
-        pendingOperations.length + cartOperations.length;
+    const activeOperationCount = pendingOperations.length;
+    const draftOperationCount = cartOperations.length;
+    const operationStatusLabel = [
+        'Status radnji',
+        activeOperationCount > 0 ? `aktivnih: ${activeOperationCount}` : null,
+        draftOperationCount > 0 ? `u košari: ${draftOperationCount}` : null,
+    ]
+        .filter(Boolean)
+        .join(', ');
 
     return (
         <Popper
@@ -2184,11 +2191,7 @@ export function GardenOperationsHud({
             trigger={
                 <GameMedallionButton
                     active={isOpen}
-                    aria-label={
-                        activeOperationCount > 0
-                            ? `Status radnji, aktivnih: ${activeOperationCount}`
-                            : 'Status radnji'
-                    }
+                    aria-label={operationStatusLabel}
                     badge={
                         activeOperationCount > 0
                             ? activeOperationCount > 99
@@ -2223,7 +2226,8 @@ export function GardenOperationsHud({
                     viewportProps={{ 'data-infinite-scroll-root': 'true' }}
                 >
                     <Stack spacing={1.5}>
-                        {activeOperationCount === 0 ? (
+                        {activeOperationCount === 0 &&
+                        draftOperationCount === 0 ? (
                             <GameEmptyState
                                 // Evens out the list's py-2 pl-3 pr-1 padding.
                                 className="py-4 pr-6"
@@ -2239,7 +2243,8 @@ export function GardenOperationsHud({
                                             alignItems="center"
                                         >
                                             <Typography level="body3" semiBold>
-                                                Radnje u košari
+                                                Radnje u košari (
+                                                {draftOperationCount})
                                             </Typography>
                                             <Button
                                                 variant="link"

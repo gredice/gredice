@@ -1,7 +1,11 @@
 import { TZDate } from '@date-fns/tz';
 import { parseStringPromise } from 'xml2js';
+import {
+    fetchRawDhmzForecast,
+    getDhmzForecastUrl,
+    type WeatherForecastTransport,
+} from './forecastTransport';
 
-const DHMZ_BJELOVAR_FORECAST_URL = 'https://meteo.hr/7d_graf_i_simboli.xml';
 const FORECAST_TIME_ZONE = 'Europe/Zagreb';
 const MAX_SOURCE_AGE_MS = 36 * 60 * 60 * 1000;
 const EXPIRED_FORECAST_GRACE_MS = 3 * 60 * 60 * 1000;
@@ -302,24 +306,52 @@ export async function parseBjelovarForecastXml(
     return (await parseBjelovarForecastSnapshot(xml, now)).forecast;
 }
 
-export async function fetchBjelovarForecast(now = new Date()) {
-    console.info('Fetching forecast data for Bjelovar...', {
-        url: DHMZ_BJELOVAR_FORECAST_URL,
-    });
-    const response = await fetch(DHMZ_BJELOVAR_FORECAST_URL, {
-        cache: 'no-store',
-        signal: AbortSignal.timeout(5_000),
-    });
-    if (!response.ok) {
-        throw new Error(`DHMZ forecast request failed with ${response.status}`);
+export function getProductionWeatherVerificationToken(now = Date.now()) {
+    const token = process.env.GREDICE_WEATHER_PRODUCTION_VERIFY_TOKEN;
+    const deadlineValue = process.env.GREDICE_WEATHER_PRODUCTION_VERIFY_UNTIL;
+    if (
+        process.env.VERCEL_ENV !== 'production' ||
+        !token ||
+        token.length < 32 ||
+        token === process.env.GREDICE_WEATHER_GO_SECRET ||
+        !deadlineValue ||
+        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(
+            deadlineValue,
+        )
+    ) {
+        return;
     }
+    const deadline = Date.parse(deadlineValue);
+    if (deadline > now && deadline - now <= 2 * 60 * 60 * 1_000) return token;
+}
 
-    return parseBjelovarForecastSnapshot(await response.text(), now);
+export async function fetchBjelovarForecastWithTransport(
+    now = new Date(),
+    mode?: WeatherForecastTransport,
+) {
+    console.info('Fetching forecast data for Bjelovar...', {
+        url: getDhmzForecastUrl(),
+    });
+    const { xml, transport } = await fetchRawDhmzForecast(mode);
+    return {
+        snapshot: await parseBjelovarForecastSnapshot(xml, now),
+        transport,
+    };
 }
 
 export async function getBjelovarForecast(): Promise<DayForecast[]> {
     try {
-        return (await fetchBjelovarForecast()).forecast;
+        const { snapshot, transport } =
+            await fetchBjelovarForecastWithTransport();
+        if (getProductionWeatherVerificationToken()) {
+            console.info(
+                'Bjelovar forecast transport selected for public cache load',
+                {
+                    transport,
+                },
+            );
+        }
+        return snapshot.forecast;
     } catch (error) {
         console.error('Error fetching or parsing weather data:', error);
         throw error;

@@ -455,7 +455,7 @@ function compareCompletedStates(first: SearchState, second: SearchState) {
     );
 }
 
-function stateDominates(first: SearchState, second: SearchState) {
+function stateDominates(first: SearchStateCore, second: SearchStateCore) {
     return (
         first.availableAtMs <= second.availableAtMs &&
         first.totalDistanceMeters <= second.totalDistanceMeters &&
@@ -464,14 +464,14 @@ function stateDominates(first: SearchState, second: SearchState) {
     );
 }
 
-function paretoStates(states: readonly SearchState[]) {
-    const statesByPosition = new Map<string, SearchState[]>();
+function paretoStates(states: readonly SearchStateCore[]) {
+    const statesByPosition = new Map<string, SearchStateCore[]>();
 
     for (const candidate of states) {
         const key = `${candidate.visitedMask}:${candidate.currentIndex}`;
         const existingStates = statesByPosition.get(key) ?? [];
         let candidateIsDominated = false;
-        const survivors: SearchState[] = [];
+        const survivors: SearchStateCore[] = [];
 
         for (const existing of existingStates) {
             if (
@@ -535,29 +535,37 @@ function firstMissedNode(
     })[0];
 }
 
+function deadlineError(node: DeliveryRouteGraphNode, origin = false) {
+    return new DeliveryRouteGraphPlanningError(
+        origin
+            ? 'Rutu nije moguće započeti unutar vremenskog prozora preuzimanja.'
+            : 'Rutu nije moguće završiti unutar vremenskog prozora odabrane stanice.',
+        'route-time-window-infeasible',
+        node.key,
+        deliveryRequestId(node),
+    );
+}
+
+function disconnectedError(node: DeliveryRouteGraphNode | undefined) {
+    return new DeliveryRouteGraphPlanningError(
+        'Nije moguće povezati sve odabrane stanice u jednu rutu.',
+        'route-infeasible',
+        node?.key,
+        deliveryRequestId(node),
+    );
+}
+
 function throwInfeasibleRoute(
     missedNodes: ReadonlyMap<string, DeliveryRouteGraphNode>,
     blockedNodes: ReadonlyMap<string, DeliveryRouteGraphNode>,
 ): never {
     const missedNode = firstMissedNode(missedNodes);
-    if (missedNode) {
-        throw new DeliveryRouteGraphPlanningError(
-            'Rutu nije moguće završiti unutar vremenskog prozora odabrane stanice.',
-            'route-time-window-infeasible',
-            missedNode.key,
-            deliveryRequestId(missedNode),
-        );
-    }
+    if (missedNode) throw deadlineError(missedNode);
 
     const blockedNode = Array.from(blockedNodes.values()).sort(
         (first, second) => first.key.localeCompare(second.key),
     )[0];
-    throw new DeliveryRouteGraphPlanningError(
-        'Nije moguće povezati sve odabrane stanice u jednu rutu.',
-        'route-infeasible',
-        blockedNode?.key,
-        deliveryRequestId(blockedNode),
-    );
+    throw disconnectedError(blockedNode);
 }
 
 function recordAlreadyMissedNodes(
@@ -585,7 +593,7 @@ function expandState(
     missedNodes: Map<string, DeliveryRouteGraphNode>,
     blockedNodes: Map<string, DeliveryRouteGraphNode>,
 ) {
-    const expanded: SearchState[] = [];
+    const expanded: SearchStateCore[] = [];
     const row = graph.legsByFromIndex[state.currentIndex];
 
     for (const [nextIndex, node] of graph.nodes.entries()) {
@@ -628,7 +636,7 @@ function expandState(
         if (recordAlreadyMissedNodes(nextCore, graph, missedNodes)) {
             continue;
         }
-        expanded.push(scoreState(nextCore, graph));
+        expanded.push(nextCore);
     }
 
     return expanded;
@@ -827,6 +835,85 @@ export function evaluateFixedDeliveryRouteGraph(
 }
 
 /**
+ * Builds the compact, indexed search input from the same validated graph used
+ * by the TypeScript solver. The worker only receives metrics and indexes.
+ */
+export function prepareDeliveryRouteGraphSearch(
+    input: SolveDeliveryRouteGraphInput,
+) {
+    const departureAt = new Date(
+        Math.ceil(input.departureAt.getTime() / 1_000) * 1_000,
+    );
+    const graph = validateGraph({ ...input, departureAt });
+    // The native diagnostic breaks equal deadlines by index. Keep the
+    // TypeScript path if ICU treats two different keys as equivalent.
+    const distinctSortKeys = graph.nodes.every((node, index) => {
+        const previous = graph.nodes[index - 1];
+        return previous?.key.localeCompare(node.key) !== 0;
+    });
+    if (!distinctSortKeys) return null;
+    return {
+        search: {
+            departureAt: departureAt.getTime(),
+            originIndex: graph.originIndex,
+            nodes: graph.nodes.map((node, index) => ({
+                pickup:
+                    graph.requiredPickupIndexByCustomerIndex.get(index) ?? -1,
+                serviceSeconds: node.serviceSeconds,
+                windowStartAt: node.windowStartAt?.getTime(),
+                windowEndAt: node.windowEndAt?.getTime(),
+            })),
+            legs: graph.legsByFromIndex.flatMap((legs, from) =>
+                Array.from(legs, ([to, leg]) => ({
+                    from,
+                    to,
+                    travelSeconds: leg.travelSeconds,
+                    distanceMeters: leg.distanceMeters,
+                })),
+            ),
+        },
+        diagnostic(status: unknown, nodeIndex: unknown) {
+            if (status === 'disconnected' && nodeIndex === undefined) {
+                return disconnectedError(undefined);
+            }
+            if (typeof nodeIndex !== 'number' || !Number.isInteger(nodeIndex)) {
+                return null;
+            }
+            const node = graph.nodes[nodeIndex];
+            if (!node) return null;
+            if (status === 'disconnected') return disconnectedError(node);
+            if (status === 'deadline' && node.windowEndAt)
+                return deadlineError(node);
+            if (
+                status === 'origin-deadline' &&
+                nodeIndex === graph.originIndex &&
+                node.windowEndAt
+            ) {
+                return deadlineError(node, true);
+            }
+            return null;
+        },
+        replay(order: readonly unknown[]): DeliveryRouteGraphPlan | null {
+            if (order.length !== graph.nodes.length) return null;
+            const nodes: DeliveryRouteGraphNode[] = [];
+            for (const index of order) {
+                if (typeof index !== 'number' || !Number.isInteger(index)) {
+                    return null;
+                }
+                const node = graph.nodes[index];
+                if (!node) return null;
+                nodes.push(node);
+            }
+            return evaluateFixedDeliveryRouteGraph({
+                ...input,
+                nodes,
+                departureAt,
+            });
+        },
+    };
+}
+
+/**
  * Plans a precedence-safe path through a sparse directed route matrix.
  *
  * The fixed pickup origin is serviced first. Each search depth keeps a bounded,
@@ -850,11 +937,7 @@ export function solveDeliveryRouteGraph(
         origin,
     );
     if (missesWindow(originServiceStartedAtMs, origin)) {
-        throw new DeliveryRouteGraphPlanningError(
-            'Rutu nije moguće započeti unutar vremenskog prozora preuzimanja.',
-            'route-time-window-infeasible',
-            origin.key,
-        );
+        throw deadlineError(origin, true);
     }
 
     const originWaitingSeconds =
@@ -884,6 +967,7 @@ export function solveDeliveryRouteGraph(
             throwInfeasibleRoute(missedNodes, blockedNodes);
         }
         states = paretoStates(expanded)
+            .map((state) => scoreState(state, graph))
             .sort(compareSearchStates)
             .slice(0, deliveryRouteGraphBeamWidth);
     }

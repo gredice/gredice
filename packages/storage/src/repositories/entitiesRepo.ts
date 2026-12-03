@@ -496,14 +496,19 @@ export async function getEntitiesCount(entityTypeName: string, state?: string) {
     return result[0]?.count ?? 0;
 }
 
-// Add a type for the cache, ensuring attributes and entityType are included
 interface EntityWithAttributesAndType extends SelectEntity {
     attributes: EntityAttribute[];
     entityType: SelectEntityType;
 }
-interface EntityTypeCache {
-    [key: string]: Promise<EntityWithAttributesAndType[]>;
-}
+type EntityTypeCache = Map<
+    string,
+    Promise<
+        ReadonlyMap<
+            number,
+            Pick<EntityWithAttributesAndType, 'id' | 'attributes'>
+        >
+    >
+>;
 
 export type IncomingEntityLinkGroup = {
     entityTypeName: string;
@@ -518,10 +523,9 @@ export type IncomingEntityLinkGroup = {
     }[];
 };
 
-// Update expandEntity to accept a cache
 async function expandEntity(
     entityRaw: EntityWithAttributesAndType | undefined,
-    cache: EntityTypeCache = {},
+    cache: EntityTypeCache = new Map(),
 ) {
     if (!entityRaw) {
         return null;
@@ -551,13 +555,12 @@ async function expandEntity(
     return await expandEntityAttributes(entity, entityRaw.attributes, cache);
 }
 
-// Update expandEntityAttributes to accept a cache
 async function expandEntityAttributes<T extends Record<string, unknown>>(
     entity: T,
     attributes: (SelectAttributeValue & {
         attributeDefinition: SelectAttributeDefinition;
     })[],
-    cache: EntityTypeCache = {},
+    cache: EntityTypeCache = new Map(),
 ) {
     const expandedEntity = { ...entity };
     // Prepare all attribute expansion promises
@@ -612,11 +615,10 @@ async function expandEntityAttributes<T extends Record<string, unknown>>(
     return expandedEntity;
 }
 
-// Update expandValue to accept a cache
 async function expandValue(
     value: string | null | undefined,
     attributeDefinition: SelectAttributeDefinition,
-    cache: EntityTypeCache = {},
+    cache: EntityTypeCache = new Map(),
 ) {
     if (value === null || value === undefined) {
         return null;
@@ -670,7 +672,7 @@ async function expandValue(
 async function resolveRef(
     value: string | null,
     attributeDefinition: SelectAttributeDefinition,
-    cache: EntityTypeCache = {},
+    cache: EntityTypeCache = new Map(),
 ) {
     const refId = parseEntityRefId(value);
     if (refId === null) {
@@ -678,15 +680,15 @@ async function resolveRef(
     }
 
     const refEntityTypeName = attributeDefinition.dataType.split(':')[1];
-    const cacheKey = `${refEntityTypeName}:published`;
-    if (!cache[cacheKey]) {
-        cache[cacheKey] = getEntitiesRaw(
-            refEntityTypeName,
-            'published',
-        ) as Promise<EntityWithAttributesAndType[]>;
+    let entitiesById = cache.get(refEntityTypeName);
+    if (!entitiesById) {
+        entitiesById = getEntitiesRaw(refEntityTypeName, 'published').then(
+            (entities) =>
+                new Map(entities.map((entity) => [entity.id, entity])),
+        );
+        cache.set(refEntityTypeName, entitiesById);
     }
-    const refEntitiesByType = await cache[cacheKey];
-    const refEntity = refEntitiesByType.find((e) => e.id === refId);
+    const refEntity = (await entitiesById).get(refId);
     if (!refEntity) {
         return null;
     }
@@ -922,7 +924,7 @@ export async function getEntitiesFormatted<T>(entityTypeName: string) {
     return directoriesCached(
         cacheKeys.entityTypeName(entityTypeName),
         async () => {
-            const cache: EntityTypeCache = {};
+            const cache: EntityTypeCache = new Map();
             const entities = (await getEntitiesRaw(
                 entityTypeName,
                 'published',
@@ -962,7 +964,7 @@ export async function getEntityFormatted<T>(id: number) {
     return directoriesCached(
         cacheKeys.entity(id),
         async () => {
-            const cache: EntityTypeCache = {};
+            const cache: EntityTypeCache = new Map();
             const entity = (await getEntityRaw(id)) as
                 | EntityWithAttributesAndType
                 | undefined;
