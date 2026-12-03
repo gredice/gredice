@@ -1242,7 +1242,7 @@
             "name": "Goat",
             "source": "Goat.blend",
             "output": "Goat.glb",
-            "version": "95f20564953f",
+            "version": "5cbf95c81e51",
             "preload": "lazy",
             "objects": [
                 "Goat_Root",
