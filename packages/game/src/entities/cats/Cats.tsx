@@ -148,10 +148,10 @@ const clearCatWeather = {
     windSpeed: 0,
 } satisfies CatWeather;
 
-// Keeps the party-toy cat no taller than the dog and within about 10% of the
-// cat's height before the redesign (GAME_ART.md, "Animals"). The heart and
-// speech-bubble heights, swim depth, gait cycle and walk bob are in world
-// units and scale with it.
+// Keeps the party-toy cat no taller than the dog. Its compact body is shorter
+// than the cat before the redesign, a recorded exception to the 10% size
+// rule (GAME_ART.md, "Animals"). The heart and speech-bubble heights, swim
+// depth, gait cycle and walk bob are in world units and scale with it.
 const catScale = 0.33;
 const catPetHeartsOffsetY = 0.566;
 const catSpeechBubbleOffsetY = 0.723;
