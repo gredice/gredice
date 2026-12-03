@@ -41,6 +41,7 @@ export const excludedSitemapRoutes = [
     // Endpoints, including CMS draft/preview plumbing.
     '/api/**',
     // Internal tooling.
+    '/debug/flags',
     '/development',
     '/development/**',
     // Personalised tracking links and sign-in round trips.
