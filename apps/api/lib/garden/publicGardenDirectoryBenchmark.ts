@@ -52,12 +52,14 @@ type DirectoryInput = {
 };
 
 export function useNarrowDirectoryBenchmark(headers: Headers) {
-    if (
-        process.env.TEST_ENV !== '1' ||
-        headers.get('x-gredice-garden-directory-mode') !== 'typescript'
-    ) {
-        return false;
-    }
+    return (
+        process.env.TEST_ENV === '1' &&
+        headers.get('x-gredice-garden-directory-mode') === 'typescript' &&
+        hasDirectoryBenchmarkToken(headers)
+    );
+}
+
+export function hasDirectoryBenchmarkToken(headers: Headers) {
     const secret = process.env.GREDICE_GARDEN_DIRECTORY_BENCHMARK_SECRET;
     const token = headers.get('x-gredice-garden-directory-token');
     if (!secret || secret.length < 32 || !token) return false;

@@ -57,24 +57,25 @@ type forecastLoad struct {
 // ForecastCache shares the Redis key and envelope used by grediceCached.
 // Each instance also coalesces in-flight requests for the same key.
 type ForecastCache struct {
-	endpoint   string
-	token      string
-	keyPrefix  string
-	ttlSeconds int
-	syncToken  atomic.Pointer[string]
-	inFlightMu sync.Mutex
-	inFlight   map[string]*forecastLoad
+	endpoint    string
+	token       string
+	keyPrefix   string
+	ttlSeconds  int
+	loadTimeout time.Duration
+	syncToken   atomic.Pointer[string]
+	inFlightMu  sync.Mutex
+	inFlight    map[string]*forecastLoad
 }
 
 // NewForecastCacheFromEnvironment configures the shared Gredice cache.
 // An unconfigured cache still coalesces concurrent loads in the native worker.
 func NewForecastCacheFromEnvironment() *ForecastCache {
-	return NewArrayCacheFromEnvironment(forecastCacheTTLSeconds)
+	return NewArrayCacheFromEnvironment(forecastCacheTTLSeconds, forecastLoadTimeout)
 }
 
 // NewArrayCacheFromEnvironment shares the grediceCached array representation
 // and expiration jitter with TypeScript readers of the same key.
-func NewArrayCacheFromEnvironment(ttlSeconds int) *ForecastCache {
+func NewArrayCacheFromEnvironment(ttlSeconds int, loadTimeout time.Duration) *ForecastCache {
 	environment := os.Getenv("VERCEL_ENV")
 	projectPrefix := strings.TrimRight(strings.TrimFunc(
 		os.Getenv("GREDICE_DIRECTORY_CACHE_PREFIX"),
@@ -89,7 +90,9 @@ func NewArrayCacheFromEnvironment(ttlSeconds int) *ForecastCache {
 	if environment != "" && environment != "production" {
 		segments = append(segments, environment)
 	}
-	cache := &ForecastCache{keyPrefix: strings.Join(append(segments, ""), ":"), ttlSeconds: ttlSeconds}
+	cache := &ForecastCache{
+		keyPrefix: strings.Join(append(segments, ""), ":"), ttlSeconds: ttlSeconds, loadTimeout: loadTimeout,
+	}
 
 	endpoint, err := url.Parse(os.Getenv("GREDICE_SILO_KV_REST_API_URL"))
 	token := os.Getenv("GREDICE_SILO_KV_REST_API_TOKEN")
@@ -199,7 +202,7 @@ func (c *ForecastCache) Load(
 	}()
 
 	// A disconnected initiating request should not cancel the shared load.
-	loadContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), forecastLoadTimeout)
+	loadContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.loadTimeout)
 	defer cancel()
 	if forecast, hit := c.Get(loadContext, key); hit {
 		pending.json, pending.hit, pending.err = forecast, true, nil

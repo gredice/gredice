@@ -1,6 +1,17 @@
 {
     "$schema": "https://openapi.vercel.sh/vercel.json",
     "installCommand": "pnpm install --frozen-lockfile",
+    "routes": [
+        {
+            "src": "^/api/internal/garden/native-directory/?$",
+            "status": 404
+        },
+        {
+            "src": "^/api/gardens/public/?$",
+            "methods": ["GET", "HEAD"],
+            "dest": "/api/internal/garden/native-directory"
+        }
+    ],
     "schedules": {
         "stripe-reconciliation": {
             "path": "/api/stripe/cron",
