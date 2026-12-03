@@ -44,8 +44,10 @@ triangles went to smoother silhouettes.
 
 Triangles go where the camera sees an outline at the closest zoom (500 CSS
 px per game unit): head res 8, body (7, 9, 7), a 24-segment neck and a
-28-segment muzzle keep the 95th percentile outline error within about 1.5
-px on head and muzzle and 2.5 px on body and neck against a res-32 model.
+28-segment muzzle. Against a res-32 model the 95th percentile outline
+error, worst of eight views, is 1.5 px on the head silhouette, 1.8 where
+the head crosses the body or meets the neck, 0.5 on the muzzle, 0.9 on
+the neck and 2.3 on the body (4,240 triangles).
 
 Known exception, from the clip: Horse_Trot lifts all four hooves up to 0.06
 at the top of its bounce (the clip raises the body pivot 0.04).

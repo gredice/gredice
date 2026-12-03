@@ -23,9 +23,10 @@ ends in a soft cream puff at hock height (a dark tuft near the ground read
 as a fifth hoof).
 
 Triangles go where the camera sees an outline at the closest zoom (500 CSS
-px per game unit): head res 8, body (7, 9, 7) and muzzle 6 keep the 95th
-percentile outline error within about 1.5 px on head and muzzle and 2.5 px
-on the body against a res-32 model, at scale 0.59.
+px per game unit, scale 0.59): head res 8, body (7, 9, 7) and muzzle 6.
+Against a res-32 model the 95th percentile outline error, worst of eight
+views, is 1.4 px on the head, 1.7 on the muzzle (front view), 2.0 on the
+body and 2.3 on the coat patches (4,338 rendered triangles).
 """
 
 import math
