@@ -1,42 +1,55 @@
 """Slug: a soft little garden slug figurine.
 
-The slug is posed in code (entities/slugs/Slugs.tsx, updateRig): the rear,
-middle and mantle pivots swing about the vertical axis against each other
-(the body wave), the middle and foot pivots stretch, the head dips while
-feeding and the four feeler pivots wobble. Every pivot sits at the model
-origin on the ground, so each part turns about the slug's centre, not about
-its own joint. Design space is the stored pose: Blender world, +Z up, the
-slug faces -Y, its L nodes are on +X. Runtime scale 0.21 (slugActorScale in
-entities/slugs/slugBehavior.ts), so 0.03 game units is 0.143 model units.
+The slug is posed in code (entities/slugs/slugRig.ts, poseSlugRig, driven
+by updateRig in Slugs.tsx). Its body is four segments on four pivots along
+the centre line, front to back: Slug_Head, Slug_MiddleBody (under the
+mantle), Slug_RearBody and Slug_Foot (the tail end of the slug's foot).
+Each pivot sits on the ground at a joint: the head turns at the joint
+behind it (J1), the rear at the joint in front of it (J2), the foot at J3.
+The middle turns about its own centre and is the anchor of the chain: the
+code yaws it, stretches it along its length (the glide) and carries the
+head and rear pivots on its two ends, and the foot pivot on the rear's back
+end, so every joint stays closed. A lateral wave runs from the head to the
+tail, the middle and the foot stretch and contract, the head dips while
+feeding and the feelers wobble about their bases. The mantle rides on the
+middle (its pivot above the middle's), the eye stalks and the lower feelers
+turn at their roots in the head. Design space is the stored pose: Blender
+world, +Z up, the slug faces -Y, its L nodes are on +X. Runtime scale 0.21
+(slugActorScale in entities/slugs/slugBehavior.ts), so 0.03 game units is
+0.143 model units.
 
 One smooth tapered body from a single loft profile: a round face at the
-front, a soft rounded tail tip that curls up a little at the back. Because
-every pivot is at the origin, a ring of the body at y = 0 only slides along
-the body when the parts turn, so the body is cut there: the head node is
-the whole front half and the rear node the back half, starting just inside
-the head's back, where the head's steep end cap crosses it on a clean ring.
-The middle node, which swings hardest against everything, is a hidden nub.
+front, a soft rounded tail tip that curls up a little at the back. The
+segments are cut from it on shared rings at the joints. Past its joint
+each segment carries a dome into the next: the neighbour's own section
+shrunk toward its widest line, like a ball centred on the pivot, so
+whichever way the joint bends, the dome fills the inside of the bend and
+no gap opens. The vertices on the body take the normals of the uncut loft,
+so the cuts do not show at rest.
 
 The mantle is a shell-like pad built in the body's own surface coordinates
 (along the body, around its section): a plateau a set height above the
 body, a rolled rim, and an undercut that dives into the body. The rim's
-lip stays clear of the body by more than the parts move against the mantle
-(head yaw and feeding dip, rear yaw and roll), so the body never cuts
-through it, and the only place the mantle meets the body is hidden under
-the lip. Three big cream spots lie on its plateau. Chunky eye stalks splay
-in a soft V to big ink eye balls with a round glint, the cheeks blush (on
-the Mouth node). The Foot and lower feeler nodes are hidden nubs: a sole
-read as a thin noisy line at this size, and short lower feelers as legs.
+lip stays clear of the body by more than the segments move under it (the
+head and the rear bending at the joints under its ends, the feeding dip),
+so the body never cuts through it, and the only place the mantle meets the
+body is hidden under the lip. Three big cream spots lie on its plateau.
+Chunky eye stalks splay in a soft V to big ink eye balls with a round
+glint, two short club-tipped lower feelers stick out forward at the front
+corners of the face (pointing out and a little up, so they never read as
+legs), and the cheeks blush (on the Mouth node).
 """
 
 import math
 
 import bpy
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 PREFIX = "Slug_"
 SCALE = 0.21  # slugActorScale in entities/slugs/slugBehavior.ts
-BUDGET = 1800
+BUDGET = 2000  # a small critter (GAME_ART "Budget and detail")
 # The model this design replaced, at rest: width x, length y, height z.
 REFERENCE = (0.628, 2.013, 0.666)
 
@@ -59,7 +72,7 @@ COLOURS = {
     M["body2"]: ("#f2a64a", 0.42),
     M["mantle"]: ("#c8703c", 0.45),
     M["spot"]: ("#f6dcae", 0.45),
-    M["foot"]: ("#f7a99a", 0.5),  # the blush on the cheeks (the sole node is a hidden nub)
+    M["foot"]: ("#f7a99a", 0.5),  # the blush on the cheeks (the Foot node is body-coloured)
     M["eye"]: ("#5c4590", 0.35),
     M["glint"]: ("#fff4dc", 0.35),
 }
@@ -76,14 +89,60 @@ TAIL_Y, TAIL_CAP = CORE[-1][0], 0.25  # the tail rounds off over TAIL_CAP behind
 TAIL_CURL = 0.045  # the tail tip lifts this much off the ground
 SECTION = (0.88, 0.9, 0.6)  # superellipse exponents: sides, top, belly
 SEGMENTS = 18  # around the body: the outline is the silhouette at every zoom
-CUT = 0.0  # the head and the rear meet on this ring, where the parts only slide
+
+# ------------------------------------------------------------------ segments and pivots
+# The joints along the body: head|middle, middle|rear, rear|foot. J1 and J2
+# lie under the mantle's ends, so the top of each of those seams is hidden
+# even where the head dips; the middle's pivot is halfway between them.
+J1, J2, J3 = -0.34, 0.22, 0.50
+MID = 0.5 * (J1 + J2)
+HEAD_CORE = (FACE_Y, -0.56, J1)  # the head's rings behind the face
+# Past its joint a segment carries a dome into its neighbour: one ring at
+# w sin(JOINT_DOME) past the joint (w is the half width there), shrunk to
+# cos(JOINT_DOME), then a pole at w. Shrunk by more than the joint bends
+# (tan(JOINT_DOME / 2) = 0.25 against at most 0.19 rad, between the rear
+# and the foot), the ring stays inside the neighbour.
+JOINT_DOME = math.radians(28)
+MANTLE_PIVOT_Z = 0.14  # the mantle turns with the middle about the middle's long axis
+STALK = [(0.08, -0.74, 0.18), (0.145, -0.79, 0.36)]  # eye stalk root (its pivot) and bend; L side
+# Lower feelers: a short stalk from deep in the face out through its front
+# corner, forward, out and a little up, ending in a round knob. Root (the
+# pivot), where it leaves the face, knob centre; L side.
+LOWER = [(0.07, -0.83, 0.2), (0.16, -0.95, 0.28), (0.24, -1.03, 0.35)]
+LOWER_R = (0.072, 0.086)  # stalk and knob radius, >= 0.0715 (0.03 game units across)
+BODY = ("Slug_Head", "Slug_MiddleBody", "Slug_RearBody", "Slug_Foot")
+JOINTS = (("Slug_Head", "Slug_MiddleBody", J1), ("Slug_MiddleBody", "Slug_RearBody", J2),
+          ("Slug_RearBody", "Slug_Foot", J3))
+
+
+def pivot_targets():
+    """Design-space position of every pivot, parents before children."""
+    out = [("Slug_HeadPivot", (0.0, J1, 0.0)), ("Slug_MiddlePivot", (0.0, MID, 0.0)),
+           ("Slug_RearPivot", (0.0, J2, 0.0)), ("Slug_FootPivot", (0.0, J3, 0.0)),
+           ("Slug_MantlePivot", (0.0, MID, MANTLE_PIVOT_Z))]
+    for side, sx in SIDES:
+        out.append((f"Slug_UpperFeelerPivot_{side}", (sx * STALK[0][0], STALK[0][1], STALK[0][2])))
+        out.append((f"Slug_LowerFeelerPivot_{side}", (sx * LOWER[0][0], LOWER[0][1], LOWER[0][2])))
+    return out
+
+
+# ------------------------------------------------------------------ motion
+# Mirrors poseSlugRig in entities/slugs/slugRig.ts, for the pose checks.
+WAVE_SPEED = 3.2  # radians of wave phase per second
+WAVE_LAG = 0.9  # phase from one segment to the next, head to tail
+YAW = (0.14, 0.05, 0.14, 0.24)  # head, middle, rear, foot: yaw at the top of the wave
+GLIDE = (0.12, 0.16)  # middle, foot: lengthwise stretch at the top of the glide
+FEED_DIP = 0.06  # the head pitches face down by up to this while feeding
+FEED_LEAN = 0.14  # and the eye stalks lean forward by up to this
+FEELER = 0.16  # feeler wobble
+UPPER_PITCH, LOWER_PITCH, LOWER_SWEEP = 0.48, 0.9, 1.8  # times the wobble
 
 # ------------------------------------------------------------------ mantle
 MANTLE_Y = (-0.43, 0.30)  # front and back edge along the body
 MANTLE_SIDE = 0.86  # how far down the side the rim reaches (1 = the widest line)
 MANTLE_ROUND = 2.2  # superellipse exponent of the outline (2 = oval)
 LIP = 0.028  # the lip's clearance over the body: more than the parts turn against the mantle
-FRONT_LIP = 0.016  # more over the head's top at the front edge, where the feeding dip lifts it
+FRONT_LIP = 0.016  # more over the head's top at the front edge, where the head bends under it
 SHELL = 0.056  # the rim's thickness; the plateau sits lip + SHELL above the body
 DOME = 0.12  # and rises by this much more toward the middle
 MANTLE_SEGMENTS = 26
@@ -94,10 +153,10 @@ SPOTS = {  # node: [(along y, around s, radius)] on the plateau, >= 0.06 game un
 
 # ------------------------------------------------------------------ face
 EYE_R = (0.122, 0.118, 0.158)  # eye ball radii x, y, z: a tall oval 0.24 wide, 0.32 tall
-# Eye centres: the feeler wobble rolls each stalk up to 0.16 rad about the
-# slug's long axis at the ground, which swings an eye 0.16 x its height
-# sideways, and the two stalks swing independently, so at times both swing
-# inward. The eyes sit low enough and far enough apart that they never touch.
+# Eye centres: the feeler wobble rolls each stalk up to 0.16 rad about its
+# root, which swings an eye 0.16 x its height above the root sideways, and
+# the two stalks swing independently, so at times both swing inward. The
+# eyes sit far enough apart that they never touch.
 EYE_X, EYE_Y, EYE_Z = 0.222, -0.84, 0.53
 STALK_R = (0.086, 0.076)  # base, top: >= 0.0715 everywhere
 GLINT = 0.21  # round glint, nominal: it wraps the ball and measures about 0.15 across
@@ -199,6 +258,92 @@ def tail_rings():
         t = math.sin(f)
         out.append((TAIL_Y + TAIL_CAP * t, w, top, math.cos(f), TAIL_CURL * t * t))
     return out, (TAIL_Y + TAIL_CAP, _middle(top) + TAIL_CURL)
+
+
+def joint_dome(joint, direction):
+    """The dome a segment carries past `joint` into its neighbour
+    (`direction` +1 toward the tail, -1 toward the face): one ring of the
+    neighbour's section shrunk toward its widest line, and a pole. Returns
+    (rings in loft order, pole)."""
+    w, _ = body_section(joint)
+    ring = core_ring(joint + direction * w * math.sin(JOINT_DOME), math.cos(JOINT_DOME))
+    end = joint + direction * w
+    return [ring], (end, _middle(body_section(end)[1]))
+
+
+def build_body(parts):
+    """The four body segments, cut from one loft on shared rings at the
+    joints, each with a dome into its neighbours. Returns the uncut loft,
+    whose normals the segments take."""
+    face, face_pole = face_rings()
+    tail, tail_pole = tail_rings()
+    head_back, head_pole = joint_dome(J1, 1)
+    loft(parts["Slug_Head"], M["body2"], face + [core_ring(y) for y in HEAD_CORE] + head_back, face_pole,
+         head_pole)
+    segments = (("Slug_MiddleBody", M["body2"], J1, J2), ("Slug_RearBody", M["body"], J2, J3))
+    for name, material, front, back in segments:
+        before, front_pole = joint_dome(front, -1)
+        after, back_pole = joint_dome(back, 1)
+        loft(parts[name], material, before + [core_ring(front), core_ring(back)] + after, front_pole, back_pole)
+    before, front_pole = joint_dome(J3, -1)
+    loft(parts["Slug_Foot"], M["body"], before + [core_ring(J3), core_ring(TAIL_Y)] + tail, front_pole, tail_pole)
+
+    from party_animals.kit import Part
+    uncut = Part("uncut")
+    stations = HEAD_CORE + (J2, J3, TAIL_Y)
+    loft(uncut, M["body"], face + [core_ring(y) for y in stations] + tail, face_pole, tail_pole)
+    return uncut
+
+
+def place_pivots():
+    """Put every pivot on its joint. Children keep their place in the world,
+    so the rest pose and the meshes' design space do not change. Pivots
+    carry no rotation or scale, so a child's location moves by the pivot's
+    move. Locations are rounded to 1e-6, so the result does not depend on
+    where the pivots were before: rerunning, or running on the rig with
+    every pivot at the origin, gives the same file."""
+    def rounded(v):
+        return Vector(tuple(round(c, 6) + 0.0 for c in v))
+
+    O = bpy.data.objects
+    for name, target in pivot_targets():
+        pivot = O[name]
+        if pivot.rotation_euler.to_matrix() != pivot.rotation_euler.to_matrix().Identity(3) \
+                or tuple(pivot.scale) != (1.0, 1.0, 1.0):
+            raise RuntimeError(f"{name}: a pivot must carry no rotation or scale")
+        local = rounded(pivot.parent.matrix_world.inverted() @ Vector(target))
+        delta = local - pivot.location
+        for child in pivot.children:
+            child.location = rounded(child.location - delta)
+        pivot.location = local
+        bpy.context.view_layer.update()
+
+
+def _design_verts(obj, space):
+    matrix = space[obj.name]
+    return [matrix @ v.co for v in obj.data.vertices]
+
+
+def uncut_normals(objs, uncut, space, tolerance=1e-5):
+    """Every vertex of a segment that lies on the uncut loft takes its
+    smooth normal (as horse.py's `shared_normals`), so a joint ring shades
+    like the body around it instead of leaning into the dome behind it.
+    Dome vertices keep their own normals."""
+    from party_animals.kit import Surface
+    surface = Surface(uncut)
+    tree = KDTree(len(surface.verts))
+    for i, v in enumerate(surface.verts):
+        tree.insert(v, i)
+    tree.balance()
+    for obj in objs:
+        to_design = space[obj.name].to_3x3().inverted().transposed()
+        to_local = space[obj.name].to_3x3().transposed()
+        normals = []
+        for p, v in zip(_design_verts(obj, space), obj.data.vertices):
+            _, index, dist = tree.find(p)
+            n = surface.normals[index] if dist < tolerance else (to_design @ v.normal).normalized()
+            normals.append((to_local @ n).normalized())
+        obj.data.normals_split_custom_set_from_vertices(normals)
 
 
 # ------------------------------------------------------------------ body-surface coordinates
@@ -353,41 +498,24 @@ def build_spot(part, material, body, y0, s0, radius, segments=16):
 
 
 def build(kit, party_style):
+    place_pivots()
     objects = list(bpy.data.objects)
     space = kit.design_space(objects)
     parts = {o.name: kit.Part(o.name) for o in objects if o.type == "MESH"}
     body = BodyMap()
 
-    # head: the whole front of the body, from the round face to the cut,
-    # ending in a steep cap just behind it (inside the rear)
-    face, face_pole = face_rings()
-    core = [core_ring(y) for y in (FACE_Y, -0.62, -0.42, -0.2, CUT)]
-    cap = [(CUT + 0.026, *body_section(CUT + 0.026), 0.9, 0.0)]
-    loft(parts["Slug_Head"], M["body2"], face + core + cap, face_pole, (CUT + 0.05, _middle(body_section(CUT)[1])))
-
-    # rear: starts inside the head's back (shrunk under it, so no surface is
-    # shared), reaches full size where the head's cap has dived in, and
-    # tapers to the tail
-    tail, tail_pole = tail_rings()
-    rear = [core_ring(CUT, 0.975), core_ring(CUT + 0.045)] + [core_ring(y) for y in (0.17, 0.32, 0.47, TAIL_Y)]
-    loft(parts["Slug_RearBody"], M["body"], rear + tail, (CUT - 0.05, _middle(body_section(CUT)[1])), tail_pole)
-
-    # the middle swings hardest against every other part: a hidden nub
-    kit.hidden_nub(parts["Slug_MiddleBody"], M["body2"], Vector((0.0, 0.0, 0.15)), 0.05)
-    # sole: the body rests on the ground, so the foot node is a hidden nub
-    kit.hidden_nub(parts["Slug_Foot"], M["foot"], Vector((0.0, -0.2, 0.15)), 0.04)
+    uncut = build_body(parts)
 
     build_mantle(kit, parts["Slug_Mantle"], M["mantle"], body)
     for name, items in SPOTS.items():
         for y0, s0, radius in items:
             build_spot(parts[name], M["spot"], body, y0, s0, radius)
 
-    # eye stalks: one chunky stalk per side from deep in the head, splayed
-    # in a soft V, to a big ink eye ball; the tip slice is the top of the
-    # same stalk
+    # eye stalks: one chunky stalk per side from deep in the head (its root
+    # on the stalk's pivot), splayed in a soft V, to a big ink eye ball; the
+    # tip slice is the top of the same stalk
     for side, sx in SIDES:
-        base = Vector((sx * 0.08, -0.74, 0.18))
-        mid = Vector((sx * 0.145, -0.79, 0.36))
+        base, mid = (Vector((sx * p[0], p[1], p[2])) for p in STALK)
         eye_c = Vector((sx * EYE_X, EYE_Y, EYE_Z))
         kit.sliced_tail([base, mid, eye_c], lambda t: STALK_R[0] + (STALK_R[1] - STALK_R[0]) * t,
                         [(parts[f"Slug_UpperFeeler_{side}"], M["body2"]),
@@ -401,45 +529,175 @@ def build(kit, party_style):
         kit.pad(parts[f"Slug_EyeGlint_{side}"], M["glint"], ball, target, eye_c, GLINT * 0.5, GLINT * 0.5, 0.012,
                 u_hint=(0, 0, 1), rim=0.008, segments=16, rings=(0.0, 0.8, 1.0), lift=(1.0, 0.75, None))
 
-    # lower feelers: hidden deep in the head (stubs read as legs at this size)
-    head_c = Vector((0.0, -0.66, 0.17))
+    # lower feelers: a stalk from its root (the pivot) deep in the face out
+    # through the face's front corner, its end inside a round knob
     for side, sx in SIDES:
-        kit.hidden_nub(parts[f"Slug_LowerFeeler_{side}"], M["body2"], head_c + Vector((sx * 0.06, -0.05, 0.0)), 0.04)
-        kit.hidden_nub(parts[f"Slug_LowerFeelerTip_{side}"], M["body2"], head_c + Vector((sx * 0.06, 0.02, 0.02)),
-                       0.03)
+        root, out, knob = (Vector((sx * p[0], p[1], p[2])) for p in LOWER)
+        kit.tube(parts[f"Slug_LowerFeeler_{side}"], M["body2"], [root, out, knob],
+                 [LOWER_R[0], LOWER_R[0], LOWER_R[0]], segments=kit.LEG_SEGMENTS, cap_rings=1)
+        r = LOWER_R[1]
+        kit.lathe(parts[f"Slug_LowerFeelerTip_{side}"], M["body2"], kit.frame_from(knob, knob - out),
+                  [(r * math.sin(math.radians(a)), -r * math.cos(math.radians(a))) for a in (0, 50, 90, 130, 180)],
+                  segments=kit.LEG_SEGMENTS)
 
     # blush: one soft pink oval on each cheek (the Mouth node carries both),
     # lifted more than on big animals: the slug renders at 0.21
+    head_c = Vector((0.0, -0.66, 0.17))
     head = kit.Surface(parts["Slug_Head"])
     for side, sx in SIDES:
         kit.pad(parts["Slug_Mouth"], M["foot"], head, head_c + Vector((sx * 0.2, -0.3, -0.01)), head_c, 0.085, 0.11,
                 0.014, u_hint=(0, 0, 1), rim=0.01, segments=12, rings=(0.0, 0.6, 1.0), lift=(1.0, 0.8, None))
 
     kit.rebuild_all(parts, space)
+    uncut_normals([bpy.data.objects[name] for name in BODY], uncut, space)
     kit.apply_colours(party_style, COLOURS)
 
 
-def creep(w, glide):
-    """updateRig offsets at wave phase w while creeping (blend 1)."""
-    b = math.sin(w) * 0.1
-    t = math.sin(w - 1.25) * 0.09
+# ------------------------------------------------------------------ code poses
+def _yaw(v, angle):
+    """Rotate a three.js vector about +Y (Euler y), as Object3D.rotation.y."""
+    c, s = math.cos(angle), math.sin(angle)
+    return Vector((v.x * c + v.z * s, v.y, -v.x * s + v.z * c))
+
+
+def body_pose(kit, w, glide=0.0, tail_glide=0.0, wave=1.0, feeding=0.0, dip=0.0):
+    """What poseSlugRig writes on the body pivots at wave phase `w`, with
+    the body-wave blend `wave`, the glide and tail glide (0 to 1) and the
+    feeding dip (0 to 1), as kit.apply_pose offsets. The middle turns and
+    stretches about its own pivot, which stays put; the head and rear pivots
+    ride on its two ends, the foot pivot on the rear's back end, the mantle
+    on the middle."""
+    O = bpy.data.objects
+    rest = {name: kit.three_local(O[name])[0] for name in
+            ("Slug_HeadPivot", "Slug_MiddlePivot", "Slug_RearPivot", "Slug_FootPivot", "Slug_MantlePivot")}
+    yaw = [a * wave * math.sin(w - k * WAVE_LAG) for k, a in enumerate(YAW)]
+    stretch = 1.0 + GLIDE[0] * glide * wave
+    foot_stretch = 1.0 + GLIDE[1] * tail_glide * wave
+    mid = rest["Slug_MiddlePivot"]
+
+    def carry(anchor, posed, angle, k, point):
+        v = point - anchor
+        return posed + _yaw(Vector((v.x, v.y, v.z * k)), angle)
+
+    rear = carry(mid, mid, yaw[1], stretch, rest["Slug_RearPivot"])
+    foot = carry(rest["Slug_RearPivot"], rear, yaw[2], 1.0, rest["Slug_FootPivot"])
+    head = carry(mid, mid, yaw[1], stretch, rest["Slug_HeadPivot"])
+    mantle = carry(mid, mid, yaw[1], stretch, rest["Slug_MantlePivot"])
     return {
-        "Slug_RearPivot": (0.0, -t, b * 0.45),
-        "Slug_MiddlePivot": {"rot": (0.0, b, 0.0), "scale": (1 - glide * 0.18, 1 + glide, 1.0)},
-        "Slug_MantlePivot": (0.0, -b * 0.7, -t * 0.35),
-        "Slug_FootPivot": {"scale": (1 + glide * 0.2, 1 + glide * 0.8, 1 - glide * 0.22)},
-        "Slug_HeadPivot": (0.0, t * 0.34, 0.0),
+        "Slug_MiddlePivot": {"rot": (0.0, yaw[1], 0.0), "scale": (1.0, 1.0, stretch)},
+        "Slug_HeadPivot": {"pos": head - rest["Slug_HeadPivot"], "rot": (-FEED_DIP * feeding * dip, yaw[0], 0.0)},
+        "Slug_RearPivot": {"pos": rear - rest["Slug_RearPivot"], "rot": (0.0, yaw[2], 0.0)},
+        "Slug_FootPivot": {"pos": foot - rest["Slug_FootPivot"], "rot": (0.0, yaw[3], 0.0),
+                           "scale": (1.0, 1.0, foot_stretch)},
+        "Slug_MantlePivot": {"pos": mantle - rest["Slug_MantlePivot"], "rot": (0.0, yaw[1], 0.0)},
     }
 
 
-def feelers(sign_x, sign_z, extra=None):
-    """Feeler wobble extremes: rot.x +-0.077, rot.z +-0.16 (left negative)."""
+def feelers(waves, feeding=0.0, extra=None):
+    """Feeler offsets for wobbles `waves` (upper L, upper R, lower L, lower
+    R; each -1 to 1 of FEELER): the eye stalks pitch and roll about their
+    roots and lean forward while feeding, the lower feelers pitch and sweep
+    side to side."""
     out = dict(extra or {})
-    for k, name in enumerate(("Upper", "Upper", "Lower", "Lower")):
-        side = "L" if k % 2 == 0 else "R"
+    for k, (name, side) in enumerate((("Upper", "L"), ("Upper", "R"), ("Lower", "L"), ("Lower", "R"))):
+        f = FEELER * waves[k]
         flip = -1.0 if k % 2 == 0 else 1.0
-        out[f"Slug_{name}FeelerPivot_{side}"] = (0.077 * sign_x, 0.0, 0.16 * sign_z * flip)
+        if name == "Upper":
+            rot = (f * UPPER_PITCH - FEED_LEAN * feeding, 0.0, f * flip)
+        else:
+            rot = (f * LOWER_PITCH, f * LOWER_SWEEP * flip, 0.0)
+        out[f"Slug_{name}FeelerPivot_{side}"] = rot
     return out
+
+
+def pose_table(kit):
+    """Extremes of poseSlugRig: creep at sixteen wave phases with the glide
+    at both ends, feeler wobbles, and feeding (the body wave runs at 0.18)
+    at the deepest dip."""
+    poses = {"rest": {}}
+    for k in range(16):
+        w = k * math.pi / 8
+        for g in (0.0, 1.0):
+            poses[f"creep {k * 22.5:5.1f} deg glide {g:.0f}"] = body_pose(kit, w, g, g)
+    for k, waves in enumerate(((1, 1, 1, 1), (-1, -1, -1, -1), (1, -1, 1, -1), (-1, 1, -1, 1))):
+        poses[f"feelers {k}"] = feelers(waves, 0.0, body_pose(kit, math.pi / 2, 1.0, 1.0))
+    for k in range(4):
+        w = k * math.pi / 2
+        waves = (1, -1, -1, 1) if k % 2 else (-1, 1, 1, -1)
+        poses[f"feed w{k * 90}"] = feelers(waves, 1.0, body_pose(kit, w, 1.0, 1.0, wave=0.18, feeding=1.0, dip=1.0))
+    return poses
+
+
+def _rest_pose(rest):
+    O = bpy.data.objects
+    for o in O:
+        o.matrix_basis = rest[o.name]
+    bpy.context.view_layer.update()
+
+
+def seam_report(kit, poses):
+    """Every joint in every pose: how far either segment's joint ring
+    stands out of the other segment's closed surface (the step a seam
+    shows; at rest 0, in a bend the other's dome fills the gap), and how
+    far the two rings part (the dome showing on the inside of the bend)."""
+    O = bpy.data.objects
+    rest = {o.name: o.matrix_basis.copy() for o in O}
+    rings = {}
+    for a, b, y in JOINTS:
+        for name in (a, b):
+            m = O[name].matrix_world
+            rings[(name, y)] = [i for i, v in enumerate(O[name].data.vertices) if abs((m @ v.co).y - y) < 1e-4]
+            if len(rings[(name, y)]) != SEGMENTS:
+                raise RuntimeError(f"{name}: {len(rings[(name, y)])} vertices on the joint ring at y = {y}")
+    worst = {y: (0.0, 0.0, "") for _, _, y in JOINTS}
+    for label, offsets in poses.items():
+        _rest_pose(rest)
+        kit.apply_pose(offsets)
+        dg = bpy.context.evaluated_depsgraph_get()
+        meshes = {name: kit._world_mesh(O[name], dg) for name in BODY}
+        trees = {name: BVHTree.FromPolygons(*meshes[name]) for name in BODY}
+        for a, b, y in JOINTS:
+            step = 0.0
+            for one, other in ((a, b), (b, a)):
+                for i in rings[(one, y)]:
+                    p = meshes[one][0][i]
+                    loc, normal, _, dist = trees[other].find_nearest(p)
+                    if (p - loc).dot(normal) > 0:
+                        step = max(step, dist)
+            ra = [meshes[a][0][i] for i in rings[(a, y)]]
+            rb = [meshes[b][0][i] for i in rings[(b, y)]]
+            opening = max(min((p - q).length for q in rb) for p in ra)
+            if step > worst[y][0]:
+                worst[y] = (step, max(opening, worst[y][1]), label)
+            else:
+                worst[y] = (worst[y][0], max(opening, worst[y][1]), worst[y][2])
+    _rest_pose(rest)
+    print("CHECK seams (model units; ring standing out of its neighbour, worst pose; widest opening): " + ", ".join(
+        f"y {y:+.2f} step {s:.4f} ({label.strip()}) opening {o:.3f}" + (" <-- STEP" if s > 0.012 else "")
+        for y, (s, o, label) in worst.items()))
+
+
+def sole_report(kit, poses):
+    """The lowest point of every body segment in every pose: the sole stays
+    within 0.03 of the ground (GAME_ART "Rig contract")."""
+    O = bpy.data.objects
+    rest = {o.name: o.matrix_basis.copy() for o in O}
+    lows, highs = {}, {}
+    for label, offsets in poses.items():
+        _rest_pose(rest)
+        kit.apply_pose(offsets)
+        dg = bpy.context.evaluated_depsgraph_get()
+        for name in BODY:
+            z = min(v.z for v in kit._world_mesh(O[name], dg)[0])
+            if z < lows.get(name, (1e9, ""))[0]:
+                lows[name] = (z, label)
+            if z > highs.get(name, (-1e9, ""))[0]:
+                highs[name] = (z, label)
+    _rest_pose(rest)
+    bad = any(abs(v) > 0.03 for v, _ in list(lows.values()) + list(highs.values()))
+    print("CHECK sole (lowest point of each segment, lowest and highest over the poses): " + ", ".join(
+        f"{name[5:]} {lows[name][0]:+.3f} ({lows[name][1].strip()}) / {highs[name][0]:+.3f}" for name in BODY)
+          + (" <-- OFF THE GROUND" if bad else ""))
 
 
 def island_report(names, scale, minimum):
@@ -479,35 +737,11 @@ def island_report(names, scale, minimum):
     print(f"CHECK across (game units, at least {minimum}): " + ", ".join(out))
 
 
-def pose_table():
-    """Extremes of updateRig in entities/slugs/Slugs.tsx (three.js node-local
-    offsets; see kit.apply_pose): creep at sixteen wave phases with the glide
-    stretch at both ends, feeler wobble, and the feeding head dip (the body
-    wave runs at 0.18 while feeding)."""
-    poses = {"rest": {}}
-    for k in range(16):
-        w = k * math.pi / 8
-        poses[f"creep {k * 22.5:5.1f} deg"] = creep(w, 0.07 if k % 2 == 0 else 0.0)
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            poses[f"feelers x{sx:+d} z{sz:+d}"] = feelers(sx, sz, creep(math.pi / 2, 0.07))
-    for dip in (-0.09, 0.09):
-        for k in (0, 2):
-            feed = {name: tuple(v * 0.18 for v in spec) if isinstance(spec, tuple)
-                    else {**spec, "rot": tuple(v * 0.18 for v in spec.get("rot", (0.0, 0.0, 0.0)))}
-                    for name, spec in creep(k * math.pi / 2, 0.0).items()}
-            head = feed["Slug_HeadPivot"]
-            feed["Slug_HeadPivot"] = (dip, head[1], head[2])
-            poses[f"feed dip {dip:+.2f} w{k * 90}"] = feelers(1 if k else -1, 1 if k else -1, feed)
-    return poses
-
-
 def lip_report(kit, poses):
     """How far the body reaches through the visible mantle (lip, rim and
-    plateau) in each pose: the vertices outside the head and rear at rest
-    must stay outside (positive clearance), and the undercut's open edge,
-    inside them at rest, must stay inside (negative)."""
-    from mathutils.bvhtree import BVHTree
+    plateau) in each pose: the vertices outside the body segments under it
+    at rest must stay outside (positive clearance), and the undercut's open
+    edge, inside them at rest, must stay inside (negative)."""
     O = bpy.data.objects
     rest = {o.name: o.matrix_basis.copy() for o in O}
     mantle = O["Slug_Mantle"]
@@ -519,7 +753,7 @@ def lip_report(kit, poses):
         kit.apply_pose(offsets)
         dg = bpy.context.evaluated_depsgraph_get()
         trees = []
-        for name in ("Slug_Head", "Slug_RearBody"):
+        for name in ("Slug_Head", "Slug_MiddleBody", "Slug_RearBody"):
             verts, polys = kit._world_mesh(O[name], dg)
             trees.append(BVHTree.FromPolygons(verts, polys))
         pts = [mantle.matrix_world @ v.co for v in mantle.data.vertices]
@@ -556,35 +790,37 @@ def check(kit):
     kit.size_report(PREFIX, REFERENCE)
     island_report(["Slug_MantleSpot_L", "Slug_MantleSpot_R"], SCALE, 0.06)
     island_report(["Slug_EyeGlint_L", "Slug_EyeGlint_R", "Slug_Mouth"], SCALE, 0.03)
-    kit.proportion_report("Slug_RearBody", ["Slug_Head"])
+    kit.proportion_report("Slug_MiddleBody", ["Slug_Head"])
     kit.triangle_report(PREFIX, BUDGET)
     kit.thickness_report(PREFIX, SCALE)
     # The slug has no legs: "legs" is how deep the rear reaches into the
-    # head, "head" how deep the head reaches into the rear, "foot" the
-    # lowest point of the head, "tail" the mantle in the rear.
-    poses = pose_table()
-    joints = [("Slug_UpperFeeler_L", "Slug_Head"), ("Slug_UpperFeeler_R", "Slug_Head"),
-              ("Slug_RearBody", "Slug_Head"), ("Slug_MiddleBody", "Slug_Head")]
-    kit.procedural_report("Slug_RearBody", "Slug_Head", ["Slug_Head"], ["Slug_Head"], ["Slug_Mantle"], poses,
+    # middle, "head" how deep the head reaches into it, "foot" the lowest
+    # point of the body, "tail" the mantle in the middle; the joints are the
+    # stalks and lower feelers in the head and the foot in the rear.
+    poses = pose_table(kit)
+    joints = [(f"Slug_{kind}_{side}", "Slug_Head") for kind in ("UpperFeeler", "LowerFeeler") for side in "LR"]
+    joints += [("Slug_LowerFeeler_L", "Slug_LowerFeelerTip_L"), ("Slug_Foot", "Slug_RearBody")]
+    kit.procedural_report("Slug_MiddleBody", "Slug_Head", ["Slug_RearBody"], list(BODY), ["Slug_Mantle"], poses,
                           joints=joints)
+    seam_report(kit, poses)
+    sole_report(kit, poses)
     lip_report(kit, poses)
     eye_gap_report(kit)
 
 
 def eye_gap_report(kit):
-    """Closest approach of the two eyes when both feelers swing inward
-    (and outward), as the independent feeler wobbles can line up."""
+    """Closest approach of the two eyes when both stalks swing inward (and
+    outward), as the independent feeler wobbles can line up, with the
+    feeding lean and without."""
     O = bpy.data.objects
     rest = {o.name: o.matrix_basis.copy() for o in O}
     out = []
     for label, sign in (("inward", 1), ("outward", -1)):
-        for sx in (-1, 1):
-            kit.apply_pose(feelers(sx, sign))
+        for feeding in (0.0, 1.0):
+            kit.apply_pose(feelers((sign, sign, sign, sign), feeding))
             m = kit.pose_metrics("Slug_Head", None, ["Slug_RearBody"], ["Slug_Head"],
                                  joints=[("Slug_Eye_L", "Slug_Eye_R")])
             gap = -m["joints"][0]  # pose_metrics: positive = reaching inside
-            out.append(f"{label} x{sx:+d} {gap:+.3f}" + (" <-- EYES TOUCH" if gap < 0.01 else ""))
-            for o in O:
-                o.matrix_basis = rest[o.name]
-            bpy.context.view_layer.update()
+            out.append(f"{label} feeding {feeding:.0f} {gap:+.3f}" + (" <-- EYES TOUCH" if gap < 0.01 else ""))
+            _rest_pose(rest)
     print("CHECK eye gap (model units): " + ", ".join(out))

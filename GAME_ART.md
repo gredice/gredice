@@ -105,6 +105,21 @@ One tile is one unit. The default camera zoom is 100 pixels per unit.
   high) that rolls onto the path along an edge that wanders instead of
   following the grid.
 - Ground textures are projected in world space so they line up across blocks.
+- Rim lips and grass banks are a few pixels across, so they work the
+  ground's tonal patches out at their vertices and blend them in between,
+  where the block tops work them out per pixel
+  (`entities/terrainRim/terrainEdgeMaterial.ts`, #5925). With the pattern
+  per pixel their thin triangles shaded an edge pixel about four times, and
+  on the high-target garden that took nearly a quarter of a low-tier frame.
+  A new thin piece that continues a ground top uses this edge
+  material. The cost is fine detail on the lip. A lip's vertices run across
+  it, not along it, and a straight run of lip is merged into one strip, so
+  along the run the lip shows one tone blended between its two ends. The
+  lawn's broad patches still meet the top without a seam, but fine pattern
+  stops where the lip begins: sand ripples, soil and moss specks and snow
+  islands do not run onto it. Against per-pixel lips that differs by up to
+  about 18 of 255 on sand and swamp lips, 10 on grass lips and 3 on banks.
+  Frost, snow and the wet look stay per pixel on both.
 
 ## Mulch
 
@@ -1206,7 +1221,26 @@ afterwards: each must give a byte-identical GLB.
 
 - Node names, transforms, parents, animations and material names never
   change, and `glbdiff` stays `ok`. Only mesh data changes, and which of the
-  asset's existing materials a node uses.
+  asset's existing materials a node uses. Three exceptions were decided on
+  2026-12-02 (#5922):
+  - A clip that, by decision, cannot show on the new model: its module may
+    write that clip on existing nodes, with the same name, frames and frame
+    rate, keyed on every frame and starting and ending on the rest
+    transforms, so the code that plays it and every node transform stay as
+    they were and `glbdiff` differs only in that clip. `frog.py` writes
+    `Frog_Blink` this way (see below).
+  - Moving a pivot to its joint (the slug, below): the pivot's translation
+    changes and each of its children's changes back by the same amount, so
+    every node keeps its rest-pose world transform, and names, parents,
+    rotations, scales, mesh names, clips and materials stay. The entity code
+    that poses the pivots changes with it.
+  - The bat's folding wing: `bat.py` moves `Bat_WingElbowPivot_*` onto the
+    elbow and `Bat_WingHandPivot_*` onto the wrist (only their translations
+    change; the rest rotations stay identity) and writes the keys of those
+    four pivots in `Bat_Flap` and `Bat_Roost` (`set_wing_joints`,
+    `set_wing_clips`), so a rebuild reproduces them. A rig diff of the bat
+    against the branch point shows exactly those four translations and
+    eight channels, and no other change.
 - Keep one material per node. three.js loads a node with several materials
   as a `Group` holding one mesh per material, named after the mesh data, not
   the node. The generated `GameAssets.tsx` types each mesh node as a
@@ -1221,17 +1255,28 @@ afterwards: each must give a byte-identical GLB.
 - A node the design does not need keeps a hidden 12-triangle nub inside a
   neighbour (`hidden_nub`). Never make a nub of the only mesh under a pivot
   that a clip or the code moves: the motion disappears. The sheep's chewing
-  moved nothing until `Sheep_Jaw` became a chin roll. Current exceptions,
-  waiting for a decision: `Frog_Eyelid_*`, the slug's `Slug_MiddleBody`,
-  `Slug_Foot` and lower feelers, and the bat's elbow and hand wing nodes
-  (all below).
+  moved nothing until `Sheep_Jaw` became a chin roll. The last exceptions,
+  the frog's lids, the slug's `Slug_MiddleBody`, `Slug_Foot` and lower
+  feelers and the bat's elbow and hand wing nodes, were settled on
+  2026-12-02 (#5922): the frog's lids stay hidden but nothing moves them,
+  and the others are real meshes on pivots at their joints.
 - A node a clip animates keeps its role. Only nodes nothing animates may
   take another job: `Cat_Eyelid_*` hold the cat's glints because no clip
-  moves them; a blink clip would need the glints moved first. `Frog_Blink`
-  only slides `Frog_Eyelid_*` 0.07 down, which cannot cover an eye big
-  enough for the glint rule, so the frog's lids are hidden nubs and its
-  blink does not show. A visible blink needs a clip or code change, for
-  example scaling `Frog_Eye_*` vertically.
+  moves them; a blink clip would need the glints moved first.
+- The frog blinks with its eyes, not lids: a lid sliding 0.07 down, as the
+  old `Frog_Blink` did, cannot cover an eye big enough for the glint rule.
+  `Frog_Blink` (12 frames at 24 fps, shut from frame 5 to 8, as before)
+  squashes each `Frog_Eye_*` along the head's up axis toward the height of
+  its eye dome's centre, down to 0.1 of its height: every point moves
+  closer to the dome's centre, so the top of the eye sinks under the green
+  dome like a lid coming down, nothing stands off the dome, and a thin ink
+  line is left. Each `Frog_EyeGlint_*` shrinks onto its own centre and
+  takes the same squash, gone from frame 4 to 9 while the eye is a quarter
+  of its height or less, so it never reaches further past its eye than at
+  rest and never sits on the green. `Frog_Eyelid_*` stay hidden nubs and
+  nothing moves them. `frog.py` writes the clip on every rebuild, and its
+  check prints how much eye shows in each frame from the game camera's
+  height and any glint off its eye (`BLINK`).
 - Design in the pose players see: the stored pose for animals that code
   poses (cow), the idle clip's first frame for clip-animated animals (cat).
   A .blend with clips on NLA tracks opens with a clip evaluated into the
@@ -1240,15 +1285,64 @@ afterwards: each must give a byte-identical GLB.
   pose checks on animals that have both clips and code poses.
 - Author legs, feet, wings and tail slices in their own pivot frames, so
   every clip and procedural rotation moves them cleanly.
-- Some rigs keep their pivots at the model origin: every slug pivot,
-  feelers included, and the bat's wing pivots. A joint there cannot
-  hide inside a sphere on the pivot. Cut where the relative motion only
-  slides along the surface (the slug cuts at y = 0), let an overlapping pad
-  stand clear of the body by more than the parts move, and check the gap
-  between the eyes at the code's independent feeler wobbles. Panels on the
-  bat's elbow and hand pivots fan out as spikes at the top of a flap, so
-  each bat wing is one panel on its root pivot. A folding wing needs those
-  pivots moved to the elbow and wrist, which is a rig change.
+- Some rigs keep pivots at the model origin: the bat's wing root pivots.
+  A joint there cannot hide inside a sphere on the pivot. Cut where the
+  relative motion only slides along the surface and let an overlapping pad
+  stand clear of the body by more than the parts move. A panel on a pivot
+  that turns about the model origin, away from its joint, fans out as a
+  spike (the bat's first wings did at the top of every flap), so a segment
+  that folds needs its pivot on its joint.
+- The slug's pivots sit at its joints (moved there from the model origin
+  for #5922). Its body is four segments cut on shared rings from one loft:
+  `Slug_Head`, `Slug_MiddleBody` under the mantle, `Slug_RearBody` and
+  `Slug_Foot`, the tail end of its foot. Each body pivot is on the ground
+  on the centre line: the head's at the joint behind it, the rear's and the
+  foot's at the joint in front of them, the middle's halfway between its
+  two joints, and the mantle's above the middle's, so the mantle turns with
+  it. The eye stalks and the lower feelers (a stalk with a round knob,
+  forward, out and up from the face's front corners, so they never read as
+  legs) turn about their roots in the head. Past each joint a segment
+  carries a dome into its neighbour: one ring of the neighbour's section
+  shrunk toward its widest line (`JOINT_DOME`, 28°) and a pole, like a ball
+  on the pivot, shrunk by more than the joint bends, so a bend never opens
+  a gap. The segments take the uncut loft's normals, so the cuts do not
+  show at rest. The pivots are siblings, so `slugRig.ts` carries the head
+  and rear pivots on the middle's two ends and the foot pivot on the rear's
+  back end, and the joints stay closed while the middle and foot stretch.
+  The module moves the pivots on every build (`place_pivots`) and rounds
+  the locations, so it gives the same GLB from this rig or from the old one
+  with every pivot at the origin. Its checks print, for every code pose,
+  the seam step at each joint (how far a joint ring stands out of its
+  neighbour, at most 0.012), each segment's lowest point (the feeding dip
+  sinks the face 0.026; nothing lifts), the mantle's clearance and the gap
+  between the eyes at the independent feeler wobbles. A slug arriving or
+  leaving fades with an ordered dither on the pixel (`slugFade.ts`), never
+  by blending: blended, the domes inside each joint show through as bands.
+- The bat's wing folds at the elbow and the wrist. Each wing is three
+  membrane panels, one per segment on the pivot that turns it: the arm on
+  the root pivot, the forearm on the elbow pivot, the hand on the hand
+  pivot. Bones run along the leading edge and fan from the wrist to the
+  three finger tips; the joints are on the bone axis, and every joint is a
+  ball centred on its pivot (the upper arm's and forearm's end caps at the
+  elbow, the cream thumb knob at the wrist that holds the open bone ends),
+  so it stays closed at any angle. The elbow seam runs straight back from
+  the elbow. The hand seam runs from the wrist diagonally back to the
+  trailing edge next to the arm panel, so the hand panel holds the membrane
+  behind the forearm out to the fifth finger and takes it along when it
+  folds. A forearm panel that reached back to the fifth finger stayed
+  behind as a bare, pointed corner once the hand swept back. The arm
+  panel's back corner is cut the same way (the forearm and hand panels fill
+  it while the wing is spread), and the forearm panel's back edge stays
+  inside the arm panel's when the elbow folds. Each outer panel reaches
+  0.06 under the inner one. The clips only turn the forearm and hand back
+  over the inner panel, never forward off it, and the hinge about the long
+  axis lifts a seam by less than half the membrane's thickness, so no gap
+  opens. `Bat_Flap` keeps the wing spread through the downstroke and folds
+  it on the upstroke, the hand trailing down, which brings the wing tip
+  about a quarter closer to the root; `Bat_Glide` leaves the joints at
+  rest. The R wing is an exact mirror of the L wing. `batAsset.unit.ts`
+  checks the pivots, the fold, the seams in every clip, that the forearm
+  panel never trails the folded wing, and the mirror.
 - Feet stand on the ground at rest, within 0.03 model units in clip poses.
   Facing does not change. Width, length and height stay within 10% of the
   model the redesign replaced (the GLB at the branch point, not the in-place
@@ -1338,9 +1432,20 @@ from that camera.
   bird, bat) size the eye to the glint. The glint's 0.03 game units are 0.1
   to 0.15 model units there, so the eyes are about half the head height
   (the small bird's about 60%) and the glint about half the eye's width.
-- Where a behaviour pitches the head down (the cow grazes at 64 degrees),
-  the camera sees the crown: eyes high on the face and big ears standing out
-  level from the upper head, lining up, keep eyes, pink and gold in view.
+- Where a behaviour pitches the head down, the camera sees the crown: eyes
+  high on the face and big ears standing out level from the upper head, lining
+  up, keep eyes, pink and gold in view. Seen from the game camera, about 35
+  degrees above the ground, a forward-facing face has lost about half its view
+  by 40 degrees down and turns edge-on near 55 to 65 degrees (at 64 degrees
+  the cow showed mostly its crown, horns and ears, with little eye). Keep a
+  lowered face at 40 degrees or less. Where the muzzle must still reach the
+  ground, lower the head by moving its pivot in code as well as pitching it:
+  the cow's graze (`cowGrazePose` in `entities/cows/cowPose.ts`) pitches
+  `Cow_NeckPivot` 45 degrees down, drops it 0.25 and moves it 0.1 forward, and
+  tips the head 5 degrees back up, so the face looks 40 degrees down and the
+  muzzle rests 0.036 model units above the hoof soles (0.012 at the top of a
+  breath), clear of the front legs. `procedural_report` applies the position
+  offsets as well as the rotations, so check such a pose there.
 - Glint: `#fff4dc` at the upper left, the same world direction for both
   eyes, at least 0.03 game units across where it shows, and fully inside the
   eye. `eye` places its glint 0.24 of the eye height up and 0.2 of its width
@@ -1414,8 +1519,9 @@ from that camera.
   a stance.
 - Wings (`wing_panel`): one rounded teardrop panel per wing node, rooted at
   the wing pivot just inside the body, the flat face toward the camera.
-  Butterfly wings are a fore and a hind panel per side. Each bat wing is one
-  `membrane` panel on its root pivot (see [Rig contract](#rig-contract)).
+  Butterfly wings are a fore and a hind panel per side. Each bat wing is
+  three rounded pillow panels with bones, one per segment, on the root,
+  elbow and hand pivots (see [Rig contract](#rig-contract)).
 - Tails (`sliced_tail`): one Catmull-Rom curve through the tail pivots, cut
   into one tube per pivot node on shared rings, buried in the body at the
   root. Joints are spheres centred on the pivots. A colour tip meets its
@@ -1499,7 +1605,7 @@ it keeps the face kit's gloss on ink, glints and muzzles (`Bees.tsx`,
   more than 15% over (3,450), and about 2,000 per small critter, small bird
   or insect, never more than 15% over (2,300). The farm animals and pets
   render 3,216 to 3,444 (the cow 3,442, 3,886 in the file with both coats),
-  the critters and insects 1,938 to 2,294.
+  the critters and insects 1,950 to 2,294.
 - Spend triangles where the camera sees an outline: head and body
   silhouettes, ear and lining rims, hoof and paw rims. Save them on hidden
   parts: buried leg tops (`arc=1`), soles, decal interiors.

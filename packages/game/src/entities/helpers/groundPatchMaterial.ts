@@ -36,12 +36,24 @@ export type GroundPatchWetPatch = {
     strength?: number;
 };
 
+export type GroundPatchPattern = 'pixel' | 'vertex';
+
 export type GroundPatchOptions = {
     /**
      * Cold-condition frost for ground that is not on the integrated weather
      * material (the raised-bed soil). The integrated ground brings its own.
      */
     frost?: FrostSurfaceUniforms;
+    /**
+     * Where the patch pattern is worked out. `pixel` (the default) runs it
+     * for every pixel. `vertex` runs it once per vertex and blends it across
+     * each triangle: for thin pieces that continue a ground top (terrain rim
+     * lips and grass verges), whose triangles cover a few pixels each, so
+     * the per-pixel pattern cost them several times what it costs the top
+     * they continue (GAME_ART.md, "Terrain"). Wet patches need the
+     * per-pixel pattern and keep it.
+     */
+    pattern?: GroundPatchPattern;
     wetColor?: string;
     wetPatches?: readonly GroundPatchWetPatch[];
     wetStrength?: number;
@@ -187,17 +199,8 @@ uniform vec3 uGroundPatchWetColor;
 uniform float uGroundPatchWetStrength;
 `;
 
-function groundPatchFragmentParameters(hasWetPatches: boolean) {
-    return `
-varying vec3 vGroundPatchWorldPosition;
-
-uniform float uGroundPatchMode;
-uniform vec3 uGroundPatchLightColor;
-uniform vec3 uGroundPatchDarkColor;
-uniform float uGroundPatchLightStrength;
-uniform float uGroundPatchDarkStrength;
-${hasWetPatches ? groundPatchWetUniforms : ''}
-
+/** Value noise shared by the patch pattern and the wet patches. */
+const groundPatchNoiseFunctions = `
 float groundPatchHash(vec3 p) {
     return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453123);
 }
@@ -255,8 +258,11 @@ float groundPatchLayeredNoiseMask(vec3 p, float scale, float threshold, float ed
 
     return smoothstep(threshold, threshold + edge, field);
 }
+`;
 
-${hasWetPatches ? groundPatchWetMaskFunction : ''}
+/** The light and dark patch masks at a world position, in either stage. */
+const groundPatchMasksFunction = `
+uniform float uGroundPatchMode;
 
 vec2 groundPatchMasks(vec3 worldPosition) {
     vec3 p = worldPosition;
@@ -343,17 +349,60 @@ vec2 groundPatchMasks(vec3 worldPosition) {
 
     return vec2(brightMask * (1.0 - shadowMask * 0.45), shadowMask);
 }
+`;
 
-vec3 applyGroundPatches(vec3 baseColor, vec3 worldPosition) {
-    vec2 masks = groundPatchMasks(worldPosition);
+const groundPatchColorUniforms = `
+uniform vec3 uGroundPatchLightColor;
+uniform vec3 uGroundPatchDarkColor;
+uniform float uGroundPatchLightStrength;
+uniform float uGroundPatchDarkStrength;
+`;
+
+const groundPatchApplyMasksFunction = `
+vec3 applyGroundPatchMasks(vec3 baseColor, vec2 masks) {
     vec3 patchedColor = mix(baseColor, uGroundPatchLightColor, masks.x * uGroundPatchLightStrength);
-    patchedColor = mix(patchedColor, uGroundPatchDarkColor, masks.y * uGroundPatchDarkStrength);
+    return mix(patchedColor, uGroundPatchDarkColor, masks.y * uGroundPatchDarkStrength);
+}
+`;
+
+function groundPatchFragmentParameters(hasWetPatches: boolean) {
+    return `
+varying vec3 vGroundPatchWorldPosition;
+${groundPatchColorUniforms}${hasWetPatches ? groundPatchWetUniforms : ''}${groundPatchNoiseFunctions}${groundPatchMasksFunction}${hasWetPatches ? groundPatchWetMaskFunction : ''}${groundPatchApplyMasksFunction}
+vec3 applyGroundPatches(vec3 baseColor, vec3 worldPosition) {
+    vec3 patchedColor = applyGroundPatchMasks(baseColor, groundPatchMasks(worldPosition));
     ${hasWetPatches ? 'patchedColor = mix(patchedColor, uGroundPatchWetColor, groundPatchWetMask(worldPosition));' : ''}
 
     return patchedColor;
 }
 `;
 }
+
+/** The vertex stage of `pattern: 'vertex'`: masks per vertex. */
+const groundPatchVertexPatternParameters = `
+varying vec2 vGroundPatchMasks;
+${groundPatchNoiseFunctions}${groundPatchMasksFunction}`;
+
+const groundPatchVertexPattern = `
+vec4 groundPatchMaskPosition = vec4(transformed, 1.0);
+#ifdef USE_BATCHING
+    groundPatchMaskPosition = batchingMatrix * groundPatchMaskPosition;
+#endif
+#ifdef USE_INSTANCING
+    groundPatchMaskPosition = instanceMatrix * groundPatchMaskPosition;
+#endif
+vGroundPatchMasks = groundPatchMasks((modelMatrix * groundPatchMaskPosition).xyz);
+`;
+
+/** The fragment stage of `pattern: 'vertex'`: no noise at all. */
+const groundPatchFragmentVertexPatternParameters = `
+varying vec3 vGroundPatchWorldPosition;
+varying vec2 vGroundPatchMasks;
+${groundPatchColorUniforms}${groundPatchApplyMasksFunction}`;
+
+const groundPatchVertexPatternColorFragment = `
+diffuseColor.rgb = applyGroundPatchMasks(diffuseColor.rgb, vGroundPatchMasks);
+`;
 
 const groundPatchWetMaskFunction = `
 float groundPatchWetMask(vec3 worldPosition) {
@@ -490,6 +539,8 @@ export function applyGroundPatchMaterial(
     const preset: GroundPatchPreset = groundPatchPresets[surface];
     const wetPatches = options.wetPatches ?? emptyWetPatches;
     const hasWetPatches = wetPatches.length > 0;
+    // The wet patches are mottled per pixel, so they keep the pixel pattern.
+    const vertexPattern = options.pattern === 'vertex' && !hasWetPatches;
     if (preset.baseColor) {
         material.color.set(preset.baseColor);
     }
@@ -514,8 +565,10 @@ export function applyGroundPatchMaterial(
         const worldPositionVarying = weatherWorldPositionAvailable
             ? 'vGrediceWeatherWorldPosition'
             : 'vGroundPatchWorldPosition';
-        const resolvedFragmentParameters = groundPatchFragmentParameters(
-            hasWetPatches,
+        const resolvedFragmentParameters = (
+            vertexPattern
+                ? groundPatchFragmentVertexPatternParameters
+                : groundPatchFragmentParameters(hasWetPatches)
         ).replaceAll('vGroundPatchWorldPosition', worldPositionVarying);
         const fragmentParameters = weatherWorldPositionAvailable
             ? resolvedFragmentParameters.replace(
@@ -531,9 +584,14 @@ export function applyGroundPatchMaterial(
             )
                 ? options.frost
                 : undefined;
-        const colorFragment = `${groundPatchColorFragment}${
-            frost ? groundPatchFrostFragment(hasWetPatches) : ''
-        }`.replaceAll('vGroundPatchWorldPosition', worldPositionVarying);
+        const colorFragment = `${
+            vertexPattern
+                ? groundPatchVertexPatternColorFragment
+                : groundPatchColorFragment
+        }${frost ? groundPatchFrostFragment(hasWetPatches) : ''}`.replaceAll(
+            'vGroundPatchWorldPosition',
+            worldPositionVarying,
+        );
 
         shader.uniforms.uGroundPatchMode = { value: preset.mode };
         shader.uniforms.uGroundPatchLightColor = {
@@ -568,6 +626,17 @@ export function applyGroundPatchMaterial(
                     `#include <worldpos_vertex>\n${groundPatchWorldPosition}`,
                 );
         }
+        if (vertexPattern) {
+            shader.vertexShader = shader.vertexShader
+                .replace(
+                    '#include <common>',
+                    `#include <common>\n${groundPatchVertexPatternParameters}`,
+                )
+                .replace(
+                    '#include <worldpos_vertex>',
+                    `#include <worldpos_vertex>\n${groundPatchVertexPattern}`,
+                );
+        }
         const allFragmentParameters = frost
             ? `${fragmentParameters}${hasWetPatches ? groundPatchWetCoverageFunction : ''}${frostSurfaceFragmentPars}`
             : fragmentParameters;
@@ -600,7 +669,7 @@ export function applyGroundPatchMaterial(
     const customProgramCacheKey: Material['customProgramCacheKey'] = () =>
         `${originalCustomProgramCacheKey()}:ground-patch:${surface}${hasWetPatches ? ':wet-patches' : ''}${
             options.frost ? ':frost' : ''
-        }`;
+        }${vertexPattern ? ':vertex-pattern' : ''}`;
     material.onBeforeCompile = onBeforeCompile;
     material.customProgramCacheKey = customProgramCacheKey;
     staticGroundPatchShaderHookPairs.set(
@@ -612,7 +681,7 @@ export function applyGroundPatchMaterial(
         // materials can share one instance and one static render packet.
         registerGardenMaterialShaderHooks(
             { customProgramCacheKey, onBeforeCompile },
-            `${baseHookSignature}>ground-patch:${surface}:${wetPatchKey(wetPatches)}:${options.wetColor ?? ''}:${options.wetStrength ?? ''}:${frostKey(options.frost)}`,
+            `${baseHookSignature}>ground-patch:${surface}:${wetPatchKey(wetPatches)}:${options.wetColor ?? ''}:${options.wetStrength ?? ''}:${frostKey(options.frost)}${vertexPattern ? ':vertex-pattern' : ''}`,
         );
     }
     material.needsUpdate = true;
@@ -684,6 +753,7 @@ export function useGroundPatchMaterial(
         key,
         material,
         options.frost,
+        options.pattern,
         options.wetColor,
         options.wetStrength,
         surface,

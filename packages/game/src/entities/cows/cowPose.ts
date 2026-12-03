@@ -5,6 +5,24 @@ import {
 } from '../../scene/idleBreathing';
 import type { CowBehavior } from './cowBehavior';
 
+/**
+ * Node-local offsets of the grazing pose (GAME_ART.md, "Face kit"). The neck
+ * pitches 0.78 rad (45°) down and the head tips 0.08 rad back up on it, so
+ * the face looks 40° down: the game camera, about 35° above the ground, sees
+ * the eyes and the muzzle, not only the crown. The short loaf body cannot
+ * bring the muzzle to the grass by pitch alone, so the neck pivot also drops
+ * 0.25 and moves 0.1 forward (model units, in the body pivot's frame; the
+ * cow faces -Z under `Cow_Root`). The muzzle then rests about 0.04 above the
+ * hoof soles, the head stays clear of the front legs and overlaps the body
+ * as at rest, and `Cow_Neck` fills the joint.
+ */
+export const cowGrazePose = {
+    headRotationX: 0.08,
+    neckPositionY: -0.25,
+    neckPositionZ: -0.1,
+    neckRotationX: -0.78,
+};
+
 export function getCowPoseTargets({
     behavior,
     breathAmplitude = idleBreathingAmplitudes.animal,
@@ -47,7 +65,7 @@ export function getCowPoseTargets({
         bodyScaleZ: breath.side,
         earRotationZ: Math.sin(now * 3.1) * 0.12,
         headRotationX:
-            grazing * -0.62 +
+            grazing * cowGrazePose.headRotationX +
             (behavior === 'idle' ? Math.sin(now * 0.72) * 0.035 : 0),
         headRotationZ:
             behavior === 'observe-avatar'
@@ -60,7 +78,9 @@ export function getCowPoseTargets({
             -diagonalStep,
             diagonalStep,
         ],
-        neckRotationX: grazing * -0.5,
+        neckPositionY: grazing * cowGrazePose.neckPositionY,
+        neckPositionZ: grazing * cowGrazePose.neckPositionZ,
+        neckRotationX: grazing * cowGrazePose.neckRotationX,
         tailBaseRotationY: tailPulse * 0.56,
         tailTipRotationY: tailPulse * 0.72,
     };

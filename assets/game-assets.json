@@ -745,7 +745,7 @@
             "name": "Bat",
             "source": "Bat.blend",
             "output": "Bat.glb",
-            "version": "ffe3c2cef9dc",
+            "version": "51aa4c5b8b71",
             "preload": "lazy",
             "objects": [
                 "Bat_Root",
@@ -890,7 +890,7 @@
             "name": "Slug",
             "source": "Slug.blend",
             "output": "Slug.glb",
-            "version": "db1fa432dc31",
+            "version": "289cec459b3e",
             "preload": "lazy",
             "objects": [
                 "Slug_Root",
@@ -1379,7 +1379,7 @@
             "name": "Frog",
             "source": "Frog.blend",
             "output": "Frog.glb",
-            "version": "31455baa58dd",
+            "version": "e9ddfc24450f",
             "preload": "lazy",
             "objects": [
                 "Frog_Root",

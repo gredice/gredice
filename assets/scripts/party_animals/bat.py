@@ -2,28 +2,38 @@
 
 The bat is animated only by GLB clips (Bat_Flap and Bat_Glide in flight,
 Bat_Roost while it hides; entities/bats/Bats.tsx moves and banks the whole
-group). Every pivot of this rig sits at the model origin with an identity
-rest: the body, head and tail pivots, and the root, elbow and hand pivots of
-both wings. The .blend opens with Bat_Roost evaluated into those pivots, so
-the bat is designed in the GLB rest (`rest_space`: every animated pivot at
-identity), which is how it glides: Blender world, +Z up, facing -Y, its L
-nodes on +X. Runtime scale 0.25 (batScale), so 0.03 game units is 0.12
+group). The body, head and tail pivots and both wing root pivots sit at the
+model origin with an identity rest. The elbow and hand pivots of each wing
+sit on the elbow and the wrist (`set_wing_joints`, a rig change this module
+owns; GAME_ART.md, "Rig contract"), with an identity rest rotation. The
+.blend opens with Bat_Roost evaluated into the pivots, so the bat is
+designed in the GLB rest (`rest_space`: every animated pivot unturned, at
+its location), which is how it glides: Blender world, +Z up, facing -Y, its
+L nodes on +X. Runtime scale 0.25 (batScale), so 0.03 game units is 0.12
 model units: the membranes are 0.13 thick and every visible part is at
 least 0.12 across.
 
-The wing clips turn all three wing pivots about axes through that origin
-(Bat_Flap lifts a wing root from -0.66 to +1.01 rad about the body's long
-axis; the elbow and hand add up to 0.8 rad more and sweep back 0.45). The
-old body sat 0.62 above the origin, so its wings swung off the body in every
-flap. The body is centred on the wing axis instead, and each wing is one
-rounded membrane on the root pivot, rooted along that axis inside the body:
-however far the clips turn it, it stays rooted in the round body and its
-exit slot only slides round it. A membrane on the elbow or hand pivot would
-turn about the same origin and fan out of the wing as a spike at the top of
-every flap, so those nodes are hidden nubs. Deep violet arm and finger
-bones lie on the membrane (on the root pivot's arm node), so the wing reads
-as a bat's. The bat centre sits on the flight path point (0.44 under the
-flight clearance).
+Bat_Flap lifts a wing root from -0.66 to +1.01 rad about the body's long
+axis through the origin. The old body sat 0.62 above the origin, so its
+wings swung off the body in every flap; the body is centred on the wing
+axis instead, and the arm panel is rooted along that axis inside the body,
+so however far the clips turn it, its exit slot only slides round the round
+body. Each wing is three membrane panels, one per segment: the arm panel on
+the root pivot, the forearm panel on the elbow pivot and the hand panel on
+the hand pivot. Deep violet bones run along the leading edge (upper arm,
+forearm) and fan from the wrist to the three finger tips, and every joint is
+a ball centred on its pivot (the bone caps), so the joints never open. The
+elbow seam runs straight back from the elbow; the hand seam runs from the
+wrist diagonally back to the trailing edge near the elbow, so the hand panel
+holds the membrane behind the forearm out to the fifth finger and takes it
+along when it folds: the swept hand leaves no bare forearm corner behind it.
+Each seam overlaps by `LIP`, and the fold only turns the outer panel back
+over the inner one, so no gap opens. `set_wing_clips` writes the elbow and
+hand keys of Bat_Flap and Bat_Roost: the wing stays spread through the
+downstroke and folds back at the elbow and the wrist on the upstroke, the
+hand trailing down, which shortens the span by about a quarter; Bat_Glide
+leaves the joints at rest, spread. The bat centre sits on the flight path
+point (0.44 under the flight clearance).
 
 Head and body are one soft egg (a smooth union of a big round head and a
 smaller rump, so there is no waist, crease or seam from any side), and the
@@ -49,8 +59,6 @@ SCALE = 0.25  # batScale in entities/bats/Bats.tsx
 BUDGET = 2000  # a small critter (GAME_ART "Budget and detail")
 # The model this design replaced, in the GLB rest pose: width x, length y, height z.
 REFERENCE = (2.8605, 1.5148, 1.3184)
-# The repo GLB carries the rest pose three.js starts from (checks only).
-REPO_GLB = "/Users/aleks/.t3/worktrees/gredice/t3-6a9f5637-6aced7a0ab10b50a/apps/garden/public/assets/models/Bat.glb"
 
 M = {
     "fur": "Material.Bat.WarmCharcoal",
@@ -93,22 +101,65 @@ GLINT = 0.136  # round, about 55% of the eye width like the cat's; >= 0.12 model
 GLINT_OFFSET = (0.05, 0.025)  # up, and toward the viewer's left: ink shows all round it
 
 MEMBRANE = 0.13  # thickness, >= 0.12 model units
-WING_SEGMENTS = 32
 WING_TOP_RINGS = (0.55, 0.88)  # the top stays flat to 0.55 and rolls over a band to the rim
-WING_BOTTOM_RINGS = (0.8,)
+WING_BOTTOM_RINGS = ()  # the bottom, seen only on a raised far wing, closes in one fan
 WING_CAP = 5.0
-# Outline of the L wing in the wing plane (x out, y back): the root runs
-# along the wing axis inside the body, the leading edge out through the
-# wrist to the tip, the trailing edge scalloped between the finger tips
-# back to the flank.
-WING_BACK = 0.06  # the whole wing sits this far behind the builder's first layout, clear of the ears
-WRIST = Vector((0.84, -0.32 + WING_BACK))
-TIPS = [Vector((1.42, -0.18 + WING_BACK)), Vector((1.26, 0.30 + WING_BACK)), Vector((0.84, 0.54 + WING_BACK))]
-WING = [(0.16, 0.04 + WING_BACK), (0.40, -0.12 + WING_BACK), (0.86, -0.36 + WING_BACK), tuple(TIPS[0]),
-        ("scallop", 0.15), tuple(TIPS[1]), ("scallop", 0.14), tuple(TIPS[2]), ("scallop", 0.12),
-        (0.36, 0.48), (0.16, 0.28)]  # root 0.16 off the axis: raised wings never meet over the back
-WING_ORIGIN = Vector((0.64, 0.10 + WING_BACK))
 BONE_R = 0.066  # the stripe seen from above stays >= 0.12 model units (0.03 game units)
+BONE_Z = 0.03  # bones stand this far above the membrane's mid-plane
+BONE_SEGMENTS = 6
+THUMB_R = 0.09  # the wrist knob: holds the bones' open ends (0.95 BONE_R) at any hand angle
+# The L wing in its plane (x out, y back; the plane holds the wing axis).
+# The joints are on the bone axis, BONE_Z above the plane, and the elbow and
+# hand pivots sit on them.
+SHOULDER = Vector((0.26, -0.02))  # the upper arm bone starts here, inside the body
+ELBOW = Vector((0.56, -0.13))
+WRIST = Vector((0.90, -0.29))
+TIPS = [Vector((1.42, -0.12)), Vector((1.26, 0.36)), Vector((0.86, 0.60))]  # fingers 3, 4 and 5
+FINGER_REACH = (0.86, 0.86, 0.94)  # how far each finger bone runs toward its tip
+LIP = 0.06  # each seam overlaps this much
+# Panel outlines, with ("scallop", bow) between finger tips bowing toward
+# the panel's centre. Leading edges run 0.03 ahead of the bone axis, under
+# the bone. The elbow seam runs straight back from the elbow (x = 0.56); the
+# hand seam runs straight from the wrist to HAND_SEAM, just inside the
+# trailing edge, so the forearm panel narrows toward the wrist and the hand
+# panel holds the membrane behind it, its trailing edge running from the
+# fifth finger to the arm panel. The outer panel reaches LIP under the inner
+# one. Corners a fold uncovers are tucked in: the arm panel's back corner is
+# cut (the forearm and hand panels fill it while the wing is spread), and
+# the forearm panel's back edge sits inside the arm panel's once the elbow
+# folds. Points along the forearm's straight edges keep the rounding from
+# bulging its short back edge. The arm panel's root runs along the wing axis
+# inside the body, 0.14 off it, so raised wings never meet over the back.
+HAND_SEAM = Vector((0.66, 0.42))
+_SEAM = (Vector((0.93, -0.29)), HAND_SEAM)
+ARM_PANEL = (Vector((0.38, 0.16)), [(0.14, 0.02), (0.25, -0.048), (0.55, -0.158), (0.565, 0.10), (0.56, 0.38),
+                                     (0.52, 0.45), ("scallop", 0.10), (0.30, 0.44), (0.16, 0.28)], 10, (0.7,))
+FOREARM_PANEL = (Vector((0.66, 0.12)), [(0.50, -0.13), (0.547, -0.157), (0.887, -0.317), tuple(_SEAM[0]),
+                                         tuple(_SEAM[0].lerp(_SEAM[1], 0.5)), tuple(_SEAM[0].lerp(_SEAM[1], 0.85)),
+                                         tuple(HAND_SEAM), (0.58, 0.44), (0.56 - LIP, 0.46), (0.56 - LIP, 0.36),
+                                         (0.56 - LIP, 0.10)], 12, WING_TOP_RINGS)
+# The hand's inner edge runs from (0.87, -0.29) to (0.565, 0.485), LIP inboard
+# of the forearm's; its trailing edge curves from the fifth finger to the arm.
+HAND_PANEL = (Vector((1.02, 0.16)), [(0.87, -0.29), (0.909, -0.319), (1.20, -0.225), (1.429, -0.149),
+                                      ("scallop", 0.15), tuple(TIPS[1]), ("scallop", 0.14), tuple(TIPS[2]),
+                                      (0.78, 0.54), (0.69, 0.50), (0.61, 0.485), (0.565, 0.485)], 22,
+                                     WING_TOP_RINGS)
+
+# Bat_Flap folds the wing on the upstroke. The root's keys (left as they
+# are) put the top of the stroke at frame 7 and the bottom at frame 13, so
+# the downstroke is frames 7 to 13 and the upstroke 13 to 25 and 1 to 7.
+# FLAP_FOLD is the share of the full fold at each key; ELBOW_FOLD and
+# HAND_FOLD are the full fold of the L pivots as (rotation about the long
+# axis, which lowers the outer segment when negative; rotation about the
+# vertical, which sweeps it back when positive). The R pivots mirror them.
+FLAP_FOLD = ((1, 0.55), (4, 0.3), (7, 0.1), (10, 0.0), (13, 0.05), (16, 0.75), (19, 1.0), (22, 0.85), (25, 0.55))
+ELBOW_FOLD = (-0.12, 0.34)
+HAND_FOLD = (-0.22, 0.80)
+# Bat_Roost (the bat is hidden while it plays, but it shows through the
+# fade into Bat_Flap as the bat emerges): the raised wings fold back.
+ROOST_FOLD = ((1, 1.0), (24, 1.08), (48, 1.0))
+ROOST_ELBOW = (0.0, 0.45)
+ROOST_HAND = (-0.15, 0.9)
 
 # Ears: rounded triangles, wide at the base, with a round tip.
 EAR_R0, EAR_R1, EAR_LEN, EAR_FLAT = 0.24, 0.12, 0.42, 0.7
@@ -116,25 +167,108 @@ EAR_TILT = 0.58  # radians out from vertical
 EAR_SEGMENTS = 12
 
 
+def _animated(o):
+    return bool(o.animation_data and o.animation_data.nla_tracks)
+
+
 def rest_space(objects):
-    """World matrices in the GLB rest: every animated pivot at identity.
+    """World matrices in the GLB rest: every animated pivot unturned.
 
     The .blend opens with Bat_Roost evaluated into the pivots, so their
-    stored transforms are not the rest three.js starts from; the GLB gives
-    every pivot of this rig no translation, rotation or scale.
+    stored rotations are not the rest three.js starts from. The GLB gives
+    every pivot its stored location (the elbow and hand pivots sit on their
+    joints, the others at the origin) with no rotation or scale. Only
+    Bat_BodyPivot has a location key (in Bat_Flap and Bat_Glide), and its
+    stored location and first key are both zero, so its stored location is
+    still its rest.
     """
     out = {}
 
     def world(o):
         if o.name not in out:
-            animated = bool(o.animation_data and o.animation_data.nla_tracks)
-            local = Matrix.Identity(4) if animated else o.matrix_parent_inverse @ o.matrix_basis
+            if _animated(o):
+                local = o.matrix_parent_inverse @ Matrix.Translation(o.location)
+            else:
+                local = o.matrix_parent_inverse @ o.matrix_basis
             out[o.name] = world(o.parent) @ local if o.parent else local
         return out[o.name]
 
     for o in objects:
         world(o)
     return out
+
+
+def rest_pose():
+    """Set every animated pivot to the GLB rest (unturned, at its location),
+    as `kit.glb_rest_pose` would from the exported GLB, which is stale
+    until the rebuilt .blend is exported."""
+    for o in bpy.data.objects:
+        if _animated(o):
+            o.rotation_euler = (0.0, 0.0, 0.0)
+            o.scale = (1.0, 1.0, 1.0)
+    bpy.context.view_layer.update()
+
+
+# ------------------------------------------------------------------ rig
+def _wing_point(v, sx, z=0.0):
+    return Vector((sx * v[0], v[1], z))
+
+
+def set_wing_joints():
+    """Put each wing's elbow and hand pivots on the elbow and the wrist.
+
+    The pivots keep their names, parents and (animated) rotations; only
+    their location changes, so the clips turn the forearm about the elbow
+    and the hand about the wrist instead of about the model origin.
+    """
+    for side, sx in SIDES:
+        root = bpy.data.objects[f"Bat_WingRootPivot_{side}"]
+        elbow = bpy.data.objects[f"Bat_WingElbowPivot_{side}"]
+        hand = bpy.data.objects[f"Bat_WingHandPivot_{side}"]
+        for pivot, parent in ((elbow, root), (hand, elbow)):
+            if pivot.parent is not parent or pivot.matrix_parent_inverse != Matrix.Identity(4):
+                raise RuntimeError(f"{pivot.name}: unexpected parent or parent inverse")
+        elbow.location = (0.0, 0.0, 0.0)
+        hand.location = (0.0, 0.0, 0.0)
+        space = rest_space([root, elbow, hand])
+        elbow.location = space[root.name].inverted() @ _wing_point(ELBOW, sx, BONE_Z)
+        space = rest_space([root, elbow, hand])
+        hand.location = space[elbow.name].inverted() @ _wing_point(WRIST, sx, BONE_Z)
+    bpy.context.view_layer.update()
+
+
+def _channel_fcurves(action):
+    return [fc for layer in action.layers for strip in layer.strips for bag in strip.channelbags
+            for fc in bag.fcurves]
+
+
+def _write_keys(action_name, keys):
+    """Replace the rotation keys of one pivot's clip action: `keys` is a
+    list of (frame, (x, y, z)) radians, Bezier with auto-clamped handles
+    like the rest of the clip."""
+    action = bpy.data.actions[action_name]
+    curves = {fc.array_index: fc for fc in _channel_fcurves(action) if fc.data_path == "rotation_euler"}
+    if sorted(curves) != [0, 1, 2]:
+        raise RuntimeError(f"{action_name}: expected rotation_euler X, Y and Z curves")
+    for index, fc in curves.items():
+        fc.keyframe_points.clear()
+        for frame, value in keys:
+            key = fc.keyframe_points.insert(frame, value[index], options={"FAST"})
+            key.interpolation = "BEZIER"
+            key.handle_left_type = "AUTO_CLAMPED"
+            key.handle_right_type = "AUTO_CLAMPED"
+        fc.update()
+
+
+def set_wing_clips():
+    """Write the elbow and hand keys of Bat_Flap and Bat_Roost (see
+    FLAP_FOLD); the wing roots, the body, head and tail keep their keys."""
+    for side, sx in SIDES:
+        for track, schedule, elbow, hand in (("Bat_Flap", FLAP_FOLD, ELBOW_FOLD, HAND_FOLD),
+                                             ("Bat_Roost", ROOST_FOLD, ROOST_ELBOW, ROOST_HAND)):
+            for pivot, (hinge, sweep) in (("Elbow", elbow), ("Hand", hand)):
+                keys = [(frame, (0.0, sx * hinge * share, sx * sweep * share)) for frame, share in schedule]
+                _write_keys(f"{track}_Bat_Wing{pivot}Pivot_{side}", keys)
 
 
 # ------------------------------------------------------------------ one egg
@@ -250,37 +384,36 @@ def pillow(kit, part, material, frame, outline, thickness, segments, top_rings, 
     chain = top + [rim] + bottom
     for lower, upper in zip(chain, chain[1:]):
         faces.extend([lower[j], upper[j], upper[(j + 1) % n], lower[(j + 1) % n]] for j in range(n))
-    faces.extend([bottom[-1][j], bottom_pole, bottom[-1][(j + 1) % n]] for j in range(n))
+    faces.extend([chain[-1][j], bottom_pole, chain[-1][(j + 1) % n]] for j in range(n))
     a, b, c = (verts[i] for i in faces[0])
     if (b - a).cross(c - a).dot(frame.to_3x3() @ Vector((0.0, 0.0, 1.0))) < 0:
         faces = [list(reversed(f)) for f in faces]
     return part.add(verts, faces, material)
 
 
-def wing(kit, part, material, sx):
-    """The whole wing as one rounded pillow in the plane through the wing
-    axis, rooted along the axis inside the body."""
-    outline = outline_points(WING, WING_ORIGIN)
-    frame = Matrix.Translation((sx * WING_ORIGIN.x, WING_ORIGIN.y, 0.0))
-    local = [(sx * (p.x - WING_ORIGIN.x), p.y - WING_ORIGIN.y) for p in outline]
+def panel(kit, part, material, spec, sx):
+    """One wing segment's membrane: a rounded pillow in the wing plane,
+    from an L-wing (centre, outline, segments, top rings) spec, mirrored
+    for R. The R outline runs backwards from the same first point, so the
+    pillow resamples it at the mirrored points and R is an exact mirror."""
+    centre, points, segments, top_rings = spec
+    outline = outline_points(points, centre)
+    frame = Matrix.Translation((sx * centre.x, centre.y, 0.0))
+    local = [(sx * (p.x - centre.x), p.y - centre.y) for p in outline]
     if sx < 0:
-        local.reverse()
-    pillow(kit, part, material, frame, local, MEMBRANE, WING_SEGMENTS, WING_TOP_RINGS, WING_BOTTOM_RINGS, WING_CAP)
+        local = local[:1] + local[:0:-1]
+    pillow(kit, part, material, frame, local, MEMBRANE, segments, top_rings, WING_BOTTOM_RINGS, WING_CAP)
 
 
-def bones(kit, part, material, sx):
-    """Arm along the leading edge to the wrist and fingers to the tips,
-    standing a little proud of the membrane's top."""
-    z = 0.03
-
-    def P(v):
-        return Vector((sx * v[0], v[1], z))
-
-    arm = [P((0.24, -0.043 + WING_BACK)), P((0.44, -0.12 + WING_BACK)), P(WRIST)]
-    kit.tube(part, material, arm, [BONE_R * 1.15, BONE_R * 1.05, BONE_R], segments=6, cap_start=False)
-    for tip in TIPS[:2]:
-        end = WRIST.lerp(tip, 0.86)
-        kit.tube(part, material, [P(WRIST), P(end)], [BONE_R, BONE_R * 0.97], segments=6, cap_start=False)
+def bone(kit, part, material, sx, start, end, radii, cap_start, cap_end):
+    """A bone from `start` to `end` (L-wing plane points), BONE_Z above
+    the plane, standing proud of the membrane's top. Round end caps are
+    centred on the joints: the upper arm's tube and end cap fill a ball
+    round the elbow pivot, so the forearm's start cap stays inside it
+    however the elbow turns. Open ends sit inside the body or the wrist
+    knob."""
+    kit.tube(part, material, [_wing_point(start, sx, BONE_Z), _wing_point(end, sx, BONE_Z)], radii,
+             segments=BONE_SEGMENTS, cap_start=cap_start, cap_end=cap_end)
 
 
 # ------------------------------------------------------------------ ears
@@ -358,6 +491,8 @@ def glint(kit, part, eye_part, centre, normal):
 
 # ------------------------------------------------------------------ build
 def build(kit, party_style):
+    set_wing_joints()
+    set_wing_clips()
     objects = list(bpy.data.objects)
     space = rest_space(objects)
     parts = {o.name: kit.Part(o.name) for o in objects if o.type == "MESH"}
@@ -369,16 +504,22 @@ def build(kit, party_style):
     kit.hidden_nub(parts["Bat_Body"], M["fur"], RUMP_C)
     kit.hidden_nub(parts["Bat_Chest"], M["light"], RUMP_C + Vector((0.0, -0.08, 0.0)))
 
-    # wings: the whole wing on the root pivot; the elbow and hand pivots
-    # turn about the same origin, so a panel on them would fan out of the
-    # wing as a spike at the top of every flap (their nodes are nubs)
+    # wings: one membrane panel and its bones per segment, each on the
+    # pivot that turns it (arm: root, forearm: elbow, hand: wrist)
     for side, sx in SIDES:
-        wing(kit, parts[f"Bat_InnerMembrane_{side}"], M["wing2"], sx)
-        bones(kit, parts[f"Bat_UpperArm_{side}"], M["wing"], sx)
-        nubs = (("OuterMembrane", M["wing"]), ("HandMembrane", M["wing2"]), ("Forearm", M["fur"]),
-                ("FingerFront", M["fur"]), ("FingerMid", M["fur"]), ("FingerBack", M["fur"]), ("ThumbClaw", M["claw"]))
-        for name, mat in nubs:
-            kit.hidden_nub(parts[f"Bat_{name}_{side}"], mat, RUMP_C + Vector((sx * 0.1, 0.0, 0.0)))
+        panel(kit, parts[f"Bat_InnerMembrane_{side}"], M["wing2"], ARM_PANEL, sx)
+        panel(kit, parts[f"Bat_OuterMembrane_{side}"], M["wing2"], FOREARM_PANEL, sx)
+        panel(kit, parts[f"Bat_HandMembrane_{side}"], M["wing2"], HAND_PANEL, sx)
+        bone(kit, parts[f"Bat_UpperArm_{side}"], M["wing"], sx, SHOULDER, ELBOW, [BONE_R * 1.1, BONE_R], False, True)
+        bone(kit, parts[f"Bat_Forearm_{side}"], M["wing"], sx, ELBOW, WRIST, [BONE_R, BONE_R], True, False)
+        for name, tip, reach in zip(("FingerFront", "FingerMid", "FingerBack"), TIPS, FINGER_REACH):
+            bone(kit, parts[f"Bat_{name}_{side}"], M["wing"], sx, WRIST, WRIST.lerp(tip, reach),
+                 [BONE_R * 0.95, BONE_R * 0.92], False, True)
+        # the wrist: a cream thumb knob centred on the hand pivot, poking a
+        # little forward, that holds the open ends of the forearm and fingers
+        thumb = _wing_point(WRIST, sx, BONE_Z)
+        kit.blob(parts[f"Bat_ThumbClaw_{side}"], M["claw"], thumb, THUMB_R, (THUMB_R * 1.25, THUMB_R), THUMB_R,
+                 res=2)
 
     # tail membrane and feet, rooted in the rump under the tail pivot
     tail = [(-0.10, 0.16), (0.10, 0.16), (0.19, 0.40), (0.17, 0.56), (0.07, 0.62), (0.0, 0.58), (-0.07, 0.62),
@@ -451,22 +592,99 @@ def _clip_frames(samples=8):
 
 
 def _mesh(name, dg):
-    ev = bpy.data.objects[name].evaluated_get(dg)
-    me = ev.to_mesh()
-    verts = [ev.matrix_world @ v.co for v in me.vertices]
-    tris = []
-    for p in me.polygons:
-        for i in range(1, len(p.vertices) - 1):
-            tris.append((p.vertices[0], p.vertices[i], p.vertices[i + 1]))
-    ev.to_mesh_clear()
+    """World vertices, triangles and BVH of one node, or of a group of
+    nodes given as a tuple of names (a whole wing)."""
+    verts, tris = [], []
+    for node in name if isinstance(name, tuple) else (name,):
+        ev = bpy.data.objects[node].evaluated_get(dg)
+        me = ev.to_mesh()
+        base = len(verts)
+        verts.extend(ev.matrix_world @ v.co for v in me.vertices)
+        for p in me.polygons:
+            for i in range(1, len(p.vertices) - 1):
+                tris.append((base + p.vertices[0], base + p.vertices[i], base + p.vertices[i + 1]))
+        ev.to_mesh_clear()
     return verts, tris, BVHTree.FromPolygons(verts, tris)
+
+
+WING_NODES = ("InnerMembrane", "UpperArm", "OuterMembrane", "Forearm", "HandMembrane", "FingerFront", "FingerMid",
+              "FingerBack", "ThumbClaw")
+
+
+def wing_nodes(side):
+    return tuple(f"Bat_{name}_{side}" for name in WING_NODES)
+
+
+def fold_report():
+    """The L wing through Bat_Flap, frame by frame: the root pivot's
+    distance to the farthest hand point (tip span), the wing's reach out
+    from the wing axis, and how far each seam still overlaps (the outer
+    panel or bone reaching into the inner one; below 0.01 it is a gap)."""
+    scene = bpy.context.scene
+    objs = list(bpy.data.objects)
+    rest = {o.name: (o.location.copy(), o.rotation_euler.copy(), o.scale.copy()) for o in objs}
+    mutes = {(o.name, t.name): t.mute for o in objs if o.animation_data for t in o.animation_data.nla_tracks}
+    for o in objs:
+        if o.animation_data:
+            for t in o.animation_data.nla_tracks:
+                t.mute = t.name != "Bat_Flap"
+    # (a, b): how deep a reaches into b. Panels overlap their neighbour, the
+    # forearm's elbow cap sits in the upper arm's, and the open ends of the
+    # forearm and finger bones (every vertex within 1.05 BONE_R of the
+    # wrist) must stay inside the wrist knob.
+    seams = (("OuterMembrane", "InnerMembrane"), ("HandMembrane", "OuterMembrane"), ("Forearm", "UpperArm"),
+             ("Forearm", "ThumbClaw"), ("FingerFront", "ThumbClaw"), ("FingerMid", "ThumbClaw"),
+             ("FingerBack", "ThumbClaw"))
+    spans = {}
+    worst = 1e9
+    for f in range(1, 26):
+        for o in objs:
+            o.location, o.rotation_euler, o.scale = rest[o.name]
+        scene.frame_set(f)
+        dg = bpy.context.evaluated_depsgraph_get()
+        root = bpy.data.objects["Bat_WingRootPivot_L"].evaluated_get(dg).matrix_world.translation
+        wrist = bpy.data.objects["Bat_WingHandPivot_L"].evaluated_get(dg).matrix_world.translation
+        hand, _, _ = _mesh("Bat_HandMembrane_L", dg)
+        span = max((v - root).length for v in hand)
+        wing, _, _ = _mesh(wing_nodes("L"), dg)
+        reach = max(math.hypot(v.x, v.z) for v in wing)
+        depths = []
+        for a, b in seams:
+            av, _, _ = _mesh(f"Bat_{a}_L", dg)
+            _, _, bvh = _mesh(f"Bat_{b}_L", dg)
+            signed = [d if (v - loc).dot(n) < 0 else -d for v in av for loc, n, _, d in [bvh.find_nearest(v)]]
+            if b == "ThumbClaw":
+                ends = [s for v, s in zip(av, signed) if (v - wrist).length < BONE_R * 1.05]
+                depths.append(min(ends))
+            else:
+                depths.append(max(signed))
+        worst = min(worst, min(depths))
+        spans[f] = span
+        flag = "  <-- SEAM GAP" if min(depths) < 0.01 else ""
+        print(f"FOLD Bat_Flap f={f:3d} tip span {span:.3f} reach {reach:.3f} seams-in "
+              + "/".join(f"{d:+.3f}" for d in depths) + flag)
+    for o in objs:
+        if o.animation_data:
+            for t in o.animation_data.nla_tracks:
+                t.mute = mutes[(o.name, t.name)]
+        o.location, o.rotation_euler, o.scale = rest[o.name]
+    scene.frame_set(1)
+    for o in objs:
+        o.location, o.rotation_euler, o.scale = rest[o.name]
+    bpy.context.view_layer.update()
+    down = min(spans[f] for f in range(7, 14))
+    up = min(spans.values())
+    print(f"CHECK fold: tip span {max(spans.values()):.3f} spread, at least {down:.3f} through the downstroke, "
+          f"{up:.3f} folded ({1 - up / max(spans.values()):.0%} shorter); seams overlap at least {worst:.3f}"
+          + ("  <-- SEAM GAP" if worst < 0.01 else ""))
 
 
 def clash_report(pairs, hide_in="Bat_Head", samples=8):
     """Triangles of part a that cut through part b in every clip frame,
     counting only crossings outside `hide_in` (the egg hides the rest),
     with how far outside the egg the worst one lies. For parts that must
-    never meet, such as a raised wing and the ears."""
+    never meet, such as a raised wing and the ears. A part may be a tuple
+    of node names (a whole wing)."""
     worst = {}
     for track, f in _clip_frames(samples):
         dg = bpy.context.evaluated_depsgraph_get()
@@ -490,9 +708,12 @@ def clash_report(pairs, hide_in="Bat_Head", samples=8):
                 h, d = worst.get((a, b), (0, 0.0))
                 worst[(a, b)] = (max(h, hits), max(d, far))
         print(f"CLASH {track:10s} f={f:3d} " + " ".join(line))
+    def label(n):
+        return f"wing {n[0][-1]}" if isinstance(n, tuple) else n
+
     for (a, b), (h, d) in worst.items():
         flag = "  <-- CUTS THROUGH" if h else ""
-        print(f"CLASH worst in flight {a} x {b}: {h} triangles, up to {d:.2f} outside the egg{flag}")
+        print(f"CLASH worst in flight {label(a)} x {label(b)}: {h} triangles, up to {d:.2f} outside the egg{flag}")
 
 
 def buried_report(nodes, egg="Bat_Head", samples=8):
@@ -527,20 +748,28 @@ def check(kit):
     kit.thickness_report(PREFIX, SCALE)
     # the .blend opens with Bat_Roost evaluated into the pivots; three.js
     # starts from the GLB rest (the runner has saved already)
-    print(f"CHECK rest pose from GLB: {kit.glb_rest_pose(REPO_GLB)} nodes")
+    rest_pose()
+    for side, _ in SIDES:
+        elbow = bpy.data.objects[f"Bat_WingElbowPivot_{side}"].matrix_world.translation
+        wrist = bpy.data.objects[f"Bat_WingHandPivot_{side}"].matrix_world.translation
+        print(f"CHECK {side} pivots at rest: elbow ({elbow.x:+.3f}, {elbow.y:+.3f}, {elbow.z:+.3f}), "
+              f"wrist ({wrist.x:+.3f}, {wrist.y:+.3f}, {wrist.z:+.3f})")
     egg = "Bat_Head"  # the whole head-and-body egg
     joints = [("Bat_InnerMembrane_L", egg), ("Bat_InnerMembrane_R", egg), ("Bat_UpperArm_L", egg),
               ("Bat_UpperArm_R", egg), ("Bat_TailMembrane", egg), ("Bat_Foot_L", "Bat_TailMembrane"),
-              ("Bat_Foot_R", "Bat_TailMembrane")]
+              ("Bat_Foot_R", "Bat_TailMembrane"), ("Bat_OuterMembrane_L", "Bat_InnerMembrane_L"),
+              ("Bat_HandMembrane_L", "Bat_OuterMembrane_L"), ("Bat_OuterMembrane_R", "Bat_InnerMembrane_R"),
+              ("Bat_HandMembrane_R", "Bat_OuterMembrane_R")]
     kit.clip_report(egg, None, ["Bat_Leg_L", "Bat_Leg_R"], ["Bat_Foot_L", "Bat_Foot_R"], ["Bat_TailMembrane"],
                     joints=joints)
+    fold_report()
     nubs = [o.name for o in kit.mesh_objects(PREFIX) if o.name in kit.HIDDEN]
     buried_report(nubs, egg)
     # parts that must never cut through each other in flight (Roost is
     # printed but not counted: the bat is hidden while it roosts)
     print("CLASH columns (triangles/outside egg): wing L x R, L x ear L, L x lining L, L x ear R, L x eye L, "
           "L x tail, L x foot L, L x muzzle")
-    clash_report([("Bat_InnerMembrane_L", "Bat_InnerMembrane_R"), ("Bat_InnerMembrane_L", "Bat_Ear_L"),
-                  ("Bat_InnerMembrane_L", "Bat_InnerEar_L"), ("Bat_InnerMembrane_L", "Bat_Ear_R"),
-                  ("Bat_InnerMembrane_L", "Bat_Eye_L"), ("Bat_InnerMembrane_L", "Bat_TailMembrane"),
-                  ("Bat_InnerMembrane_L", "Bat_Foot_L"), ("Bat_InnerMembrane_L", "Bat_Muzzle")], hide_in=egg)
+    wing = wing_nodes("L")
+    clash_report([(wing, wing_nodes("R")), (wing, "Bat_Ear_L"), (wing, "Bat_InnerEar_L"), (wing, "Bat_Ear_R"),
+                  (wing, "Bat_Eye_L"), (wing, "Bat_TailMembrane"), (wing, "Bat_Foot_L"), (wing, "Bat_Muzzle")],
+                 hide_in=egg)

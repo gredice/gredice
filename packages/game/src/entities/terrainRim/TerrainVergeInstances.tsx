@@ -8,11 +8,11 @@ import {
     type EntityBlockInstance,
     EntityInstancesGeometry,
 } from '../EntityInstancesBlock';
-import { useGroundPatchMaterial } from '../helpers/groundPatchMaterial';
 import {
     type TerrainRimWeatherProps,
     useTerrainDragPreview,
 } from './TerrainRimInstances';
+import { useTerrainEdgeMaterial } from './terrainEdgeMaterial';
 import { removeLiftedTerrainBlocks } from './terrainRimDragPlacements';
 import {
     createTerrainVergeCornerGeometry,
@@ -80,8 +80,9 @@ function LoadedTerrainVergeInstances({
     ...weather
 }: { placements: readonly VergePlacement[] } & TerrainRimWeatherProps) {
     const { nodes } = useGameGLTF('BlockGrass');
-    // The lawn's own material, so the bank continues it.
-    const material = useGroundPatchMaterial(
+    // The lawn's own material and patches, worked out per vertex like the
+    // rim lip's (`terrainEdgeMaterial.ts`), so the bank continues the lawn.
+    const material = useTerrainEdgeMaterial(
         nodes.Block_Grass_1_2.material,
         'grass',
     );
@@ -129,7 +130,7 @@ function LoadedTerrainVergeInstances({
         return pieces.filter((piece) => piece.instances.length > 0);
     }, [geometries, placements]);
 
-    if (Array.isArray(material)) return null;
+    if (!material) return null;
     return groups.map((piece) => (
         <EntityInstancesGeometry
             // About 0.03 high: its shadow is a pixel or two, not worth a

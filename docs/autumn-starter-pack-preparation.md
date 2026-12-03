@@ -193,6 +193,21 @@ replaces the hedgehog branch's earlier record and lists the refreshed
 evidence and pilot selection pins. It records no new review; owner review of
 the 24 late-autumn images remains pending.
 
+The rig gaps of #5922 (the frog's blink, the slug's joint rig, the bat's
+folding wings and the cow's lower graze) and the cheaper grass verges and
+rim lips of #5925 were combined on one branch on 2026-12-02. The frog, slug
+and bat bump their model versions in `assets/game-assets.json` and the
+generated registry, both pinned inputs; the cow pose, the slug rig and fade,
+the per-vertex ground pattern of the verges and rim lips and the
+fenced-frames profiler touch no pinned input. The three arrangements place
+no animal, and their fixture draws no terrain rim lip or grass verge. A
+fresh offline recapture from clean `de18c2a70` (both changes with main
+merged in) reproduced all 72 scene images and the three public previews
+byte for byte. Only source identity changed in the six capture records. The
+[recapture record](autumn-starter-pack-review-2026/rig-gaps-verge-cost-recapture.json)
+lists the refreshed evidence and pilot selection pins. It records no new
+review; owner review of the 24 late-autumn images remains pending.
+
 The read-only public export observed **2026-10-02T18:28:09Z**, SHA256 `8c4fff1ebe0a5ac9f90f9ba52436d263c70b16f9cb5a85f1cc018b4674c88cde`, contained 144 rows. It was a CDN-cached public response (`X-Vercel-Cache: HIT`, `Age: 108`, `Cache-Control: public, max-age=3600`), not a direct database audit. Among the twelve included models, only StoneMedium (140, 5 sunflowers) and EnamelGardenLamp (758, 80 sunflowers) were present. Preparation is blocked for all three products by the other ten missing models. These observations are dated evidence, not configured production prices or IDs.
 
 Tests use an explicitly synthetic directory and published fixture versions solely inside isolated PGlite service/repository tests and browser mocks. They cover all three derived products: four-unit grants, partial exact placement, readback, independent repeat purchases, placement after catalogue withdrawal without extra charge and original-value idempotent refund. Three actual storefront card reviews cover mobile/keyboard input, precise pieces, excluded scenery, individual prices without invented savings and no automatic purchase/placement.

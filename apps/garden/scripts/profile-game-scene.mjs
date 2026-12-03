@@ -5,6 +5,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
 import sharp from 'sharp';
 import { createGameProfileCheckpoint } from './game-profile-checkpoint.mjs';
+import {
+    buildFencedFrameMarkdown,
+    evaluateFencedFrameAcceptance,
+    fencedFrameScenarios,
+    installFencedFrameRootTracker,
+    measureFencedFrames,
+    resolveFencedFrameRequest,
+} from './game-profile-fenced-frames.mjs';
 import { assertSafeGameProfileOutputDirectory } from './game-profile-output.mjs';
 import {
     allowMissingStaticCacheShadowPopulation,
@@ -1384,6 +1392,7 @@ const scenarioSets = {
     dense: denseScenarios,
     'dense-mobile': denseMobileScenarios,
     fauna: faunaHeavyScenarios,
+    'fenced-frames': fencedFrameScenarios,
     'garden-switch': gardenSwitchScenarios,
     lifecycle: lifecycleScenarios,
     'lifecycle-live': lifecycleLiveScenarios,
@@ -1549,6 +1558,7 @@ function parseArgs(argv) {
             process.env.GAME_PROFILE_CLOSEUP_TIMEOUT_MS ?? 30000,
         ),
         failOnBudget: process.env.GAME_PROFILE_FAIL_ON_BUDGET === '1',
+        fencedFrames: Number(process.env.GAME_PROFILE_FENCED_FRAMES ?? 0),
         graphicsBackend: process.env.GAME_PROFILE_GRAPHICS_BACKEND ?? 'auto',
         lifecycleRendererStatsMode:
             process.env.GAME_PROFILE_LIFECYCLE_RENDERER_STATS_MODE ??
@@ -1597,6 +1607,10 @@ function parseArgs(argv) {
                 break;
             case '--fail-on-budget':
                 options.failOnBudget = true;
+                break;
+            case '--fenced-frames':
+                options.fencedFrames = Number(next);
+                index += 1;
                 break;
             case '--graphics-backend':
                 options.graphicsBackend = next;
@@ -1654,6 +1668,11 @@ function parseArgs(argv) {
 
     if (!Number.isFinite(options.sampleMs) || options.sampleMs <= 0) {
         throw new Error('Sample duration must be a positive number.');
+    }
+    if (!Number.isInteger(options.fencedFrames) || options.fencedFrames < 0) {
+        throw new Error(
+            'Fenced frame count must be zero or a positive integer.',
+        );
     }
     if (!chromiumGraphicsBackends.includes(options.graphicsBackend)) {
         throw new Error(
@@ -1944,10 +1963,11 @@ function printHelp(options) {
             '  --warmup-ms <ms>       Warmup wait after canvas appears. Default: 5000',
             '  --soak-ms <ms>         Run the scene before sampling. Default: 0',
             '  --sample-ms <ms>       requestAnimationFrame sample window. Default: 5000',
-            `  --scenario-set <set>    core, cross-tier, dense, dense-mobile, fauna, garden-switch, lifecycle, lifecycle-live, runtime-owners, static-idle, static-cache-clearance, static-cache-visuals, static-cache-depth, static-cache-lifecycle, static-cache-soak, static-cache-layers, high-target, high-target-foliage-budget, high-target-operation-visuals, high-target-static-scene-cache, high-target-weather-materials, high-target-weather-onset, adaptive-high, outline, placement, plant-closeup, auto-quality, rewards, weather-transitions, all, or comma-separated names. autumn-launch, autumn, rain-ripples, morning-mist. Current: ${options.scenarioSet}`,
+            `  --scenario-set <set>    core, cross-tier, dense, dense-mobile, fauna, fenced-frames, garden-switch, lifecycle, lifecycle-live, runtime-owners, static-idle, static-cache-clearance, static-cache-visuals, static-cache-depth, static-cache-lifecycle, static-cache-soak, static-cache-layers, high-target, high-target-foliage-budget, high-target-operation-visuals, high-target-static-scene-cache, high-target-weather-materials, high-target-weather-onset, adaptive-high, outline, placement, plant-closeup, auto-quality, rewards, weather-transitions, all, or comma-separated names. autumn-launch, autumn, rain-ripples, morning-mist. Current: ${options.scenarioSet}`,
             '  --scenario <name>       Profile exact scenario name(s). Repeat or use commas.',
             '  --screenshots           Save a PNG screenshot for each scenario.',
             '  --fail-on-budget       Exit non-zero when a budget or report-comparability check fails.',
+            `  --fenced-frames <n>    After each sample, time n back-to-back frames that each wait for the GPU (a 1x1 readPixels), plus the terrain edge probe. The fenced-frames set always does. Current: ${options.fencedFrames}`,
             '  --help                 Show this help.',
             '',
             'Environment aliases:',
@@ -1961,7 +1981,7 @@ function printHelp(options) {
             '  GAME_PROFILE_WARMUP_MS, GAME_PROFILE_SOAK_MS,',
             '  GAME_PROFILE_SAMPLE_MS, GAME_PROFILE_OUT_DIR,',
             '  GAME_PROFILE_SCENARIO_SET, GAME_PROFILE_SCENARIOS,',
-            '  GAME_PROFILE_SCREENSHOTS=1,',
+            '  GAME_PROFILE_SCREENSHOTS=1, GAME_PROFILE_FENCED_FRAMES,',
             '  GAME_PROFILE_FAIL_ON_BUDGET=1',
             '',
         ].join('\n'),
@@ -1976,6 +1996,7 @@ function allScenarios() {
         ...denseScenarios,
         ...denseMobileScenarios,
         ...faunaHeavyScenarios,
+        ...fencedFrameScenarios,
         ...gardenSwitchScenarios,
         ...lifecycleScenarios,
         ...lifecycleLiveScenarios,
@@ -2024,7 +2045,7 @@ function resolveScenarios(scenarioSet, scenarioNames = []) {
 
         if (!candidates.length) {
             throw new Error(
-                `Unknown scenario set or scenario: ${token}. Use core, cross-tier, dense, dense-mobile, fauna, garden-switch, lifecycle, lifecycle-live, runtime-owners, static-idle, static-cache-clearance, static-cache-visuals, static-cache-depth, static-cache-lifecycle, static-cache-soak, static-cache-layers, high-target, high-target-foliage-budget, high-target-operation-visuals, high-target-static-scene-cache, high-target-weather-materials, high-target-weather-onset, adaptive-high, outline, placement, plant-closeup, auto-quality, rewards, weather-transitions, all, or one of: ${knownScenarios.map((scenario) => scenario.name).join(', ')}.`,
+                `Unknown scenario set or scenario: ${token}. Use core, cross-tier, dense, dense-mobile, fauna, fenced-frames, garden-switch, lifecycle, lifecycle-live, runtime-owners, static-idle, static-cache-clearance, static-cache-visuals, static-cache-depth, static-cache-lifecycle, static-cache-soak, static-cache-layers, high-target, high-target-foliage-budget, high-target-operation-visuals, high-target-static-scene-cache, high-target-weather-materials, high-target-weather-onset, adaptive-high, outline, placement, plant-closeup, auto-quality, rewards, weather-transitions, all, or one of: ${knownScenarios.map((scenario) => scenario.name).join(', ')}.`,
             );
         }
 
@@ -9187,6 +9208,13 @@ async function measureScenario(browser, baseUrl, scenario, options) {
         displayCadenceControl: scenario.displayCadenceControl ?? null,
         externalGpuTimer: scenario.externalGpuTimer !== false,
     });
+    const fencedFrameRequest = resolveFencedFrameRequest(
+        scenario,
+        options.fencedFrames,
+    );
+    if (fencedFrameRequest) {
+        await page.addInitScript(installFencedFrameRootTracker);
+    }
 
     page.on('console', (message) => {
         if (message.type() === 'error' || message.type() === 'warning') {
@@ -9278,6 +9306,7 @@ async function measureScenario(browser, baseUrl, scenario, options) {
                 expectedQualityTier,
                 allowLegacyOperationVisuals,
                 operationVisuals,
+                requireVisible,
             }) => {
                 const profile = globalThis.__grediceGameProfile;
                 return Boolean(
@@ -9288,10 +9317,11 @@ async function measureScenario(browser, baseUrl, scenario, options) {
                             expectedInstanceCount &&
                         profile.generatedPlantInstanceCount ===
                             profile.generatedPlantExpectedInstanceCount &&
-                        profile.generatedPlantVisibleFieldCount ===
-                            expectedFieldCount &&
-                        profile.generatedPlantVisibleInstanceCount ===
-                            expectedInstanceCount &&
+                        (!requireVisible ||
+                            (profile.generatedPlantVisibleFieldCount ===
+                                expectedFieldCount &&
+                                profile.generatedPlantVisibleInstanceCount ===
+                                    expectedInstanceCount)) &&
                         (!operationVisuals ||
                             allowLegacyOperationVisuals ||
                             (profile.raisedBedFieldVisualInstanceCount ===
@@ -9317,6 +9347,9 @@ async function measureScenario(browser, baseUrl, scenario, options) {
                 allowLegacyOperationVisuals:
                     options.allowLegacyOperationVisuals,
                 operationVisuals: request.operationVisuals === '1',
+                // A phone view shows only part of the garden.
+                requireVisible:
+                    scenario.highTargetFixtureVisibility !== 'loaded',
             },
             { timeout: 60000 },
         );
@@ -12128,6 +12161,10 @@ async function measureScenario(browser, baseUrl, scenario, options) {
     }
     assertAutumnLaunchVisibleGeometry(scenario, sample);
     const memory = await collectScenarioMemoryEvidence(cdp);
+    // Last, so its extra frames touch no other evidence.
+    const fencedFrames = fencedFrameRequest
+        ? await measureFencedFrames(page, cdp, fencedFrameRequest)
+        : null;
     await context.close();
 
     const roundedSample = roundSample(sample);
@@ -12235,21 +12272,31 @@ async function measureScenario(browser, baseUrl, scenario, options) {
         budgets[scenario.budget],
         memory,
     );
-    const acceptance = evaluateHighTargetAcceptance({
-        apiErrors,
-        apiRequests,
-        consoleMessages,
-        crossTierCold,
-        crossTierResourceSnapshot,
-        environment,
-        pageErrors,
-        requested,
-        runtime,
-        sample: roundedSample,
-        screenshotWitness,
-        staticIdle,
-        staticCacheEvidence,
-    });
+    const acceptance = scenario.fencedFrames
+        ? evaluateFencedFrameAcceptance({
+              consoleMessages: consoleMessages.filter(
+                  (message) => !isIgnoredLocalProfilerConsoleError(message),
+              ),
+              expectedQualityTier: scenario.expectedQualityTier,
+              fencedFrames,
+              pageErrors,
+              runtime,
+          })
+        : evaluateHighTargetAcceptance({
+              apiErrors,
+              apiRequests,
+              consoleMessages,
+              crossTierCold,
+              crossTierResourceSnapshot,
+              environment,
+              pageErrors,
+              requested,
+              runtime,
+              sample: roundedSample,
+              screenshotWitness,
+              staticIdle,
+              staticCacheEvidence,
+          });
     return {
         acceptance,
         ...(staticCacheEvidence ? { staticCacheEvidence } : {}),
@@ -12267,6 +12314,7 @@ async function measureScenario(browser, baseUrl, scenario, options) {
         domContentLoadedMs,
         environment,
         canvasReadyMs,
+        ...(fencedFrames ? { fencedFrames } : {}),
         memory,
         pageErrors,
         path: scenario.path,
@@ -19113,6 +19161,11 @@ function buildMarkdown(report) {
         lines.push(
             `| ${scenario.name} | ${scenario.requested.mode} | ${scenario.requested.gardenProfile} | ${scenario.requested.details} | ${scenario.requested.controls} | ${scenario.requested.hud} | ${scenario.requested.debugHud} | ${scenario.requested.motion} | ${quality} | ${canvas} | ${shadow} | ${weather} | ${rainUnmount} | ${detailCounts} | ${scenario.sample.fps} | ${scenario.sample.renderedFps} | ${scenario.sample.p95FrameMs} ms | ${scenario.sample.maxFrameMs} ms | ${scenario.sample.drawCallsPerFrame} | ${scenario.sample.drawCallsPerRenderedFrame} | ${scenario.sample.trianglesPerFrame} | ${scenario.sample.trianglesPerRenderedFrame} | ${scenario.sample.longTaskCount} | ${scenario.sample.jsHeapMb ?? 'n/a'} MB | ${scenario.budget.pass ? 'pass' : 'fail'} | ${screenshot} |`,
         );
+    }
+
+    const fencedFrameLines = buildFencedFrameMarkdown(report.scenarios);
+    if (fencedFrameLines.length > 0) {
+        lines.push('', ...fencedFrameLines);
     }
 
     const staticIdleProfiles = report.scenarios.filter(

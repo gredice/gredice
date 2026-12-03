@@ -267,7 +267,11 @@ What changed in the renderer:
   wandering edge, with rounded outer corners and filled inner ones. The bank
   casts no shadow, and its row where it meets the lawn has its normals
   pointed straight up to soften the line there. The default mock garden has a
-  soil trail so this shows.
+  soil trail so this shows. Since #5925 the bank and the rim lips work the
+  ground's patches out per vertex (`terrainRim/terrainEdgeMaterial.ts`):
+  per pixel their thin triangles cost nearly a quarter of a low-tier frame
+  on the high-target garden (see "Terrain edges" in
+  [game-scene-performance.md](game-scene-performance.md#terrain-edges-5925-2026-12-02)).
 - **Bounce.** Placing a block drops it in stretched and lands it with a
   squash. Picking a block up, dropping a moved block, clicking one and
   harvesting each play their own squash or hop, with volume kept. The values
@@ -450,7 +454,7 @@ colour, with metalness 0.
 | Farm animals | cow, horse, goat, sheep, piglet | Long faceted bodies on stick legs, small heads, black or grey accents | A plush loaf with a big head, a wide glossy muzzle, chunky hooves in one mauve role, bold patches. The horse keeps a thick neck under its mane; the sheep's fleece is one cloud with a scalloped hem; the piglet has a snout disc and a corkscrew tail; the goat has golden horns, a beard and a collar with a charm. |
 | Pets | cat, dog, rabbit | Low-poly heads, whiskers, separate blocky paws | A round bean with a head about as big as the body, cream socks, cone or slab ears with linings where the rig has a node for one. The dog's legs swing about their own middle (`mid_pivot_leg`). |
 | Birds | chicken, small bird | Faceted bodies, thin legs and toes | One egg with a big head, wing panels, a curled beak and chunky feet. |
-| Small critters | squirrel, frog, slug, bat, hedgehog | Lumpy clusters, thin feelers and membranes, a faceted spiky lump | One bean each. The squirrel's tail is one smooth plume; the frog is a squat body with a wide head and two eye domes; the slug is one tapered loft; the bat is one fuzzy bean with big lined ears and soft violet wings; the hedgehog is a big cream face with round lined ears in a domed coat of soft, round-tipped spine tufts that radiate from it. |
+| Small critters | squirrel, frog, slug, bat, hedgehog | Lumpy clusters, thin feelers and membranes, a faceted spiky lump | One bean each. The squirrel's tail is one smooth plume; the frog is a squat body with a wide head and two eye domes; the slug is one tapered loft, cut into four segments that bend at their joints; the bat is one fuzzy bean with big lined ears and soft violet wings; the hedgehog is a big cream face with round lined ears in a domed coat of soft, round-tipped spine tufts that radiate from it. |
 | Insects | bee, butterfly, ladybug | Faceted bodies, hair-thin legs and antennae | Round bodies read by silhouette and colour blocks: wrap-round bee stripes, cushion butterfly wings, a glossy ladybug dome with six big spots, and a face on each. |
 
 Triangles in the file, before and after, from `glbdiff`:
@@ -459,33 +463,43 @@ Triangles in the file, before and after, from `glbdiff`:
 | --- | --- | --- | --- | --- | --- |
 | Cow | 2,248 | 3,886 (3,442 drawn) | Squirrel | 1,232 | 2,284 |
 | Horse | 2,256 | 3,428 | Frog | 2,060 | 2,294 |
-| Goat | 1,772 | 3,402 | Slug | 844 | 1,938 |
+| Goat | 1,772 | 3,402 | Slug | 844 | 2,214 |
 | Sheep | 1,792 | 3,440 | Bat | 793 | 2,280 |
 | Piglet | 1,200 | 3,408 | Small bird | 712 | 2,220 |
 | Chicken | 1,318 | 3,216 | Bee | 1,594 | 1,950 |
 | Dog | 3,620 | 3,438 | Butterfly | 964 | 2,232 |
 | Cat | 1,826 | 3,436 | Ladybug | 1,344 | 2,444 (2,276 drawn) |
 | Rabbit | 1,500 | 3,444 | Hedgehog | 444 | 2,208 |
-| | | | **All 18** | 27,519 | 50,948 |
+| | | | **All 18** | 27,519 | 51,224 |
 
 The cow draws one of its two coat nodes and the ladybug hides its
 underwings at rest. The hedgehog's before is the branch point; the in-place
-pass had given it 1,876. The first 17 GLBs shrank from 2,769,560 to
-1,392,312 bytes; the hedgehog's grew from 70,104 to 72,964. In
-the `fauna-heavy` profile the frame has about 25% more triangles (117,700
-against 93,900), the same draw calls, and no measurable change in GPU or CPU
-frame time, measured in the set audit before the polish pass, which kept the
-counts within a few percent.
+pass had given it 1,876. The slug's after includes the real middle, foot
+and lower feelers of decision 4 (1,938 when they were nubs). The first 17
+GLBs shrank from 2,769,560 to 1,398,536 bytes (1,392,312 before decisions 3
+and 4 rebuilt the frog, slug and bat); the hedgehog's grew from 70,104 to
+72,964. In the `fauna-heavy` profile the frame has about 25% more
+triangles (117,700 against 93,900), the same draw calls, and no measurable
+change in GPU or CPU frame time, measured in the set audit before the
+polish pass, which kept the counts within a few percent.
 
-Rigs are unchanged: `rigcmp` finds the same nodes, transforms, parents,
-keyframes and material names as at the branch point for all 17, `glbdiff` is
-`ok`, and each node keeps one material (only `Dog_Body` and `Dog_Head` had
-several before and keep them). The hedgehog's `glbdiff` is `ok` against
-both the branch point and the in-place pass. In the set audit, sampling every
-`/debug/animals` scene with triggered behaviours found no visible part
-detached by more than 0.002 game units; the old frog front feet and cat paws
-were detached by 0.007 to 0.009. The frog rebuilt after that passes the same
-checks in Blender for every clip.
+Rigs are unchanged apart from what decisions 3 and 4 changed on purpose, as
+GAME_ART.md, "Rig contract", allows. For the other 14 of the first 17,
+`rigcmp` finds the same nodes, transforms, parents, keyframes and material
+names as at the branch point and `glbdiff` is `ok`. In the frog,
+`Frog_Blink` keys the eyes and glints instead of the lids (decision 3). In
+the slug, each pivot has moved to its joint and its children moved back by
+the same amount; in the bat, the four elbow and hand pivots have moved to
+the elbow and wrist and their eight channels in `Bat_Flap` and `Bat_Roost`
+changed (decision 4). The three add or remove no node, mesh, clip or
+material name; `Slug_Foot` and ten bat wing nodes now use another of their
+animal's existing materials. Each node keeps one material (only `Dog_Body`
+and `Dog_Head` had several before and keep them). The hedgehog's
+`glbdiff` is `ok` against both the branch point and the in-place pass. In
+the set audit, sampling every `/debug/animals` scene with triggered
+behaviours found no visible part detached by more than 0.002 game units;
+the old frog front feet and cat paws were detached by 0.007 to 0.009. The
+frog rebuilt after that passes the same checks in Blender for every clip.
 
 Runtime code changed with the models:
 
@@ -519,7 +533,8 @@ The improvements below are follow-ups under #5933:
 
 - triangle budget, size, critter glints, insects, back view and pairs (1, 2,
   5, 6, 7): #5921;
-- frog blink, slug and bat pivots, cow graze pitch (3, 4, 9): #5922;
+- frog blink, slug and bat pivots, cow graze pitch (3, 4, 9): #5922,
+  settled (see 3, 4 and 9);
 - hedgehog redesign (8): #5923, settled (see 8);
 - ladybug cover (10): #5924, settled (see 10).
 
@@ -539,16 +554,75 @@ The improvements below are follow-ups under #5933:
    hidden in the game). The coop, pen and goat shelter fit as before, and
    the dog's head shows more out of the dog house. Accept, or shrink the
    farm animals?
-3. **Frog blink.** `Frog_Blink` only slides the lids 0.07 down, which
+3. ~~**Frog blink.** `Frog_Blink` only slides the lids 0.07 down, which
    cannot cover an eye big enough for the glint rule, so the lids are
    hidden and the frog no longer visibly blinks. Accept, give the frog a
    heavy brow for a partial squint, or change the code or clip (for example
-   scale `Frog_Eye_*` vertically)?
-4. **Motion with nothing to move.** The slug's body wave and glide stretch
+   scale `Frog_Eye_*` vertically)?~~ Decided 2026-12-02 (#5922): the clip
+   changes, the code does not. `party_animals/frog.py` now writes
+   `Frog_Blink`, as the rig contract allows for a clip that cannot show on
+   the new model (GAME_ART.md, "Rig contract"): over the same 12 frames,
+   each eye squashes to 0.1 of its height toward its dome's equator and
+   sinks under the green dome from the top like a lid, leaving a thin ink
+   line from frame 5 to 8, and each glint shrinks onto its centre under the
+   same squash, gone from frame 4 to 9.
+   A brow was not enough: at the default zoom the eye is about 5 pixels
+   tall, so hiding its top third does not read, while the whole eye and
+   its glint going green does. `Frogs.tsx` plays the clip as before, once
+   every 2.8 to 7 seconds while the frog sits and does not croak. The lids
+   no longer move and stay hidden nubs; node transforms, meshes and the
+   other clips are unchanged. `frogAsset.unit.ts` checks that each eye
+   shuts to 15% of its height or less, that its glint is gone while it is
+   shut, and that the glint never reaches further past its eye than at
+   rest.
+4. ~~**Motion with nothing to move.** The slug's body wave and glide stretch
    (`Slug_MiddlePivot`, `Slug_FootPivot`) and its lower feelers drive hidden
    nubs, and the bat's elbow and hand wing nodes are nubs, because those
    pivots sit at the model origin. Move the pivots to the joints (a rig and
-   code change), or accept?
+   code change), or accept?~~
+   - Slug: decided 2026-12-02 (#5922), the pivots moved to the joints, as
+     GAME_ART.md, "Rig contract", describes. Only node translations
+     changed: each pivot moved and its children moved back, so the rest
+     pose, names, parents, rotations, scales and materials are unchanged
+     (`Slug_Foot` now uses the existing `Material.Slug.Body`). The body is
+     four real segments, head, middle (under the mantle), rear and foot
+     (the tail end of the foot), each with a dome into its neighbours, and
+     the lower feelers are short knobbed stalks at the face's front
+     corners, 2,214 triangles (1,938 before). `entities/slugs/slugRig.ts`
+     poses it: a lateral wave runs from the head to the tail (yaw 0.14,
+     0.05, 0.14 and 0.24 from head to foot, each 0.9 rad behind the one in
+     front), the middle and foot stretch up to 12% and 16% along their
+     length (the glide), the head and rear ride on the middle's ends and
+     the foot on the rear's, the head dips face down only while feeding
+     (up to 0.06 rad, the eye stalks leaning in by 0.14), and the lower
+     feelers pitch and sweep about their roots. In every checked pose the
+     joint rings stand at most 0.012 model units out of their neighbours,
+     the sole stays within 0.026 of the ground (the old feeding dip sank
+     the face 0.07) and the mantle stays 0.023 clear of the body.
+     `updateRig` in `Slugs.tsx` now calls `poseSlugRig`, so the frozen pose
+     oracle's slug replay (`faunaPoseOraclePlugin.mjs`) no longer matches
+     its reference; it was not run. The arrival and departure fade blended
+     every material, which showed the joint domes through the body as
+     bands; it is now an ordered dither on the pixel (`slugFade.ts`), so
+     only the nearest surface shows.
+   - Bat: decided 2026-12-02 (#5922): the pivots move. `party_animals/bat.py`
+     puts `Bat_WingElbowPivot_*` on the elbow and `Bat_WingHandPivot_*` on the
+     wrist and builds each wing as three panels, arm, forearm and hand, each on
+     the pivot that turns it, with bones along the leading edge and three
+     fingers fanning from a cream thumb knob at the wrist. The hand seam runs
+     from the wrist diagonally back to the arm panel, so the hand panel carries
+     the membrane behind the forearm when it folds and no bare forearm corner
+     trails the folded wing. It also writes the elbow and hand keys of
+     `Bat_Flap` and `Bat_Roost`: the wing stays spread through the downstroke
+     and folds back at the elbow (0.34 rad) and the wrist (0.8 rad, the hand
+     trailing 0.22 rad down) on the upstroke, so the tip comes about a quarter
+     closer to the wing root (1.44 to 1.07 model units); the roost pose folds
+     the raised wings back instead of curling the hands over the back. No other
+     key, node or material name changes, the bat stays at 2,280 triangles, and
+     `Bats.tsx` needs no change: it already plays the clips. GAME_ART.md, "Rig
+     contract", records the exception; `batAsset.unit.ts` checks the pivots,
+     the fold, that no seam opens in any clip and that the forearm panel never
+     trails the folded wing.
 5. **Critter glints.** At a runtime scale of 0.25 or less (squirrel, frog,
    slug, small bird, bat), the 0.03 game unit glint is about half the eye's
    width and reads a little googly next to the farm animals' small glints.
@@ -576,9 +650,23 @@ The improvements below are follow-ups under #5933:
    clips and visit lifecycle are unchanged; the three
    `hedgehog-lifecycle.spec.tsx` close-up baselines were regenerated for
    the new model in the Linux Playwright image.
-9. **Cow graze pitch.** A grazing cow pitches its head 64° down
+9. ~~**Cow graze pitch.** A grazing cow pitches its head 64° down
    (`cowPose.ts`), so the camera mostly sees the crown. A smaller pitch
-   would show more face; that is a code change.
+   would show more face; that is a code change.~~ Decided 2026-12-02
+   (#5922): the face now looks 40° down. `cowGrazePose` in `cowPose.ts`
+   pitches the neck pivot 45° down and tips the head 5° back up; since
+   pitch alone left the muzzle 0.25 model units above the grass even at
+   64°, the neck pivot also drops 0.25 and moves 0.1 forward, so the muzzle
+   rests 0.036 above the hoof soles (0.012 at the top of a breath). From a
+   game camera the cow looks straight at, the eyes face it about half as
+   squarely as at rest (the cosine to the camera is 0.44 against 0.88 at
+   rest and 0.06 at 64°), and the muzzle, nostrils and smile show. The head
+   overlaps the body by 0.111 (0.154 before), stays 0.064 clear of the front
+   legs and `Cow_Neck` fills the joint; the feet do not move. The model and
+   rig are unchanged; `Cow.tsx` now also damps the neck pivot's position,
+   and `cowPose.unit.ts` poses the exported GLB to pin the muzzle height and
+   the eye facing. Horse, sheep and goat grazing has its own code and is
+   unchanged.
 10. ~~**Ladybug cover.** `apps/www/public/assets/environment-animals/Ladybug.webp`,
     the ladybug's picture in the environment animal directory, is an old
     Blender render of the original low-poly ladybug, and no script in the
@@ -611,10 +699,11 @@ Known limitations:
 - `docs/game-fauna-world.md`: the frozen pose oracle replays manual pose
   functions, and this branch changes three of them on purpose (the
   butterfly's wing axis, the cow and rabbit breathing). The reference
-  replay was not run.
-- Everything is exported with Blender 5.2.2 (see below), the hedgehog
-  with 5.3.0; the kit uses no geometry nodes or modifiers, so mesh names
-  match 5.1.
+  replay was not run. #5922 changes a fourth, the slug's `updateRig`
+  (decision 4).
+- Everything is exported with Blender 5.2.2 (see below), the hedgehog,
+  frog, slug and bat with 5.3.0; the kit uses no geometry nodes or
+  modifiers, so mesh names match 5.1.
 
 ## Not done yet
 
@@ -658,8 +747,13 @@ Renderer:
 - Performance was not profiled with the `profile:game` scenarios. In the
   dense garden on the high tier the live scene has about 100,000 triangles,
   against about 20,000 before, mostly from the grass bank; draw calls are
-  unchanged. Weather was measured on the farm (draws and triangles only; see
-  "Weather restyle" in
+  unchanged. The per-pixel cost of the bank and rim lips was won back in
+  #5925 (low tier, high-target garden at 1280 × 720 with the terrain drawn
+  live, measured on a quiet Mac: 7.10 ms on `main` and 5.40 ms after; in
+  three more rounds the build before the party style took 5.30 ms against
+  6.80 ms on `main` and 5.50 ms after, and on the emulated phone 6.80 ms
+  against 9.80 and 7.80 ms); their triangles stay. Weather was measured on
+  the farm (draws and triangles only; see "Weather restyle" in
   [game-scene-performance.md](game-scene-performance.md#weather-restyle-2026-11-24)):
   heavy rain is 510 draws and about 108,000 triangles against a budget of
   600 and about 110,000, now that the instanced block wet overlays are
@@ -1044,7 +1138,8 @@ improvements below to follow-ups under #5933.
 - 7 and 8, night grade, night water and day shadow hue: #5918.
 - 9, spring blossom: #5916.
 - 10, advent pine snow: done in #5917.
-- Performance: verges and rim lips #5925; low-tier mulch done in #5926.
+- Performance: verges and rim lips done in #5925; low-tier mulch done in
+  #5926.
 
 1. How far to go: the full party style, or stop at "Renderer only" plus bevels
    on the core set? The branch implements the full style.
