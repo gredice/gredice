@@ -1,4 +1,5 @@
 import { RainRippleFixture } from '../../../packages/game/tests/RainRippleFixture';
+import { settledSample } from './rippleSamples';
 import { expect as baseExpect, test } from './webglComponentTest';
 
 const expect = baseExpect.configure({ timeout: 15_000 });
@@ -36,7 +37,7 @@ for (const tier of ['low', 'high'] as const) {
         await page.locator('canvas').screenshot({
             path: test.info().outputPath(`squirrel-carry-${tier}.png`),
         });
-        active = await sample();
+        active = await settledSample(page, sample);
         await fixture.update(
             <RainRippleFixture
                 squirrels
@@ -49,7 +50,7 @@ for (const tier of ['low', 'high'] as const) {
         await expect
             .poll(async () => (await sample()).squirrel?.nut?.visible)
             .toBe(false);
-        const baseline = await sample();
+        const baseline = await settledSample(page, sample);
         expect(active.calls - baseline.calls).toBe(1);
         expect(active.triangles - baseline.triangles).toBe(180);
         await fixture.update(

@@ -92,8 +92,16 @@ export type WeatherSurfaceMaterialOptions = {
          * dusting. None settles at once.
          */
         settleRange?: readonly [number, number];
+        /**
+         * Depth of full cover. Weather snow lies at one even depth across a
+         * face, so tiles merged into one face (`greedyBlockGeometry.ts`)
+         * lift together and open no crack where they meet.
+         */
         maxThickness: number;
-        noiseAmplitude: number;
+        /**
+         * How much the world-space noise (`noiseScale`) changes the cover's
+         * shade. It is worked out per pixel, so merged faces keep it.
+         */
         noiseInfluence: number;
         noiseScale: number;
         slopeExponent: number;
@@ -132,6 +140,13 @@ function modeIncludesSnow(mode: WeatherSurfacePluginMode) {
     return mode === 'snow-only' || mode === 'combined';
 }
 
+/**
+ * The coverage over which snow goes from none to its full colour. Below the
+ * start and past the end the cover's noise cannot change the shade, so the
+ * fragment shader skips it there.
+ */
+export const weatherSnowStrengthRamp = [0.05, 0.85] as const;
+
 const weatherWorldPositionVertexPars = `
 varying vec3 vGrediceWeatherWorldPosition;
 `;
@@ -155,42 +170,14 @@ uniform float uGrediceSnowLocalMultiplier;
 uniform float uGrediceSnowWeather;
 uniform vec2 uGrediceSnowSettle;
 uniform float uGrediceSnowMaxThickness;
-uniform float uGrediceSnowNoiseAmplitude;
-uniform float uGrediceSnowNoiseScale;
 uniform float uGrediceSnowSlopeExponent;
 
-varying float vGrediceSnowNoise;
 varying float vGrediceSnowShape;
 varying float vGrediceSnowSideDepth;
 varying float vGrediceSnowSideFactor;
 varying float vGrediceSnowSurface;
 varying float vGrediceSnowThickness;
 ${localSnowCoverShaderPars}
-float grediceWeatherHash(vec3 p) {
-    return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-}
-
-float grediceWeatherNoise(vec3 p) {
-    vec3 i = floor(p);
-    vec3 f = fract(p);
-    vec3 u = f * f * (3.0 - 2.0 * f);
-
-    float n000 = grediceWeatherHash(i);
-    float n100 = grediceWeatherHash(i + vec3(1.0, 0.0, 0.0));
-    float n010 = grediceWeatherHash(i + vec3(0.0, 1.0, 0.0));
-    float n110 = grediceWeatherHash(i + vec3(1.0, 1.0, 0.0));
-    float n001 = grediceWeatherHash(i + vec3(0.0, 0.0, 1.0));
-    float n101 = grediceWeatherHash(i + vec3(1.0, 0.0, 1.0));
-    float n011 = grediceWeatherHash(i + vec3(0.0, 1.0, 1.0));
-    float n111 = grediceWeatherHash(i + vec3(1.0, 1.0, 1.0));
-
-    float nx00 = mix(n000, n100, u.x);
-    float nx10 = mix(n010, n110, u.x);
-    float nx01 = mix(n001, n101, u.x);
-    float nx11 = mix(n011, n111, u.x);
-
-    return mix(mix(nx00, nx10, u.y), mix(nx01, nx11, u.y), u.z) * 2.0 - 1.0;
-}
 `;
 
 const weatherWorldNormalVertex = `
@@ -233,7 +220,6 @@ mat4 grediceWeatherObjectMatrix = modelMatrix;
 ${worldNormalSetup}
 float grediceSnowCoverage = 0.0;
 float grediceSnowDistanceForSide = 0.0;
-float grediceSnowNoise = 0.0;
 float grediceSnowShape = 0.0;
 float grediceSnowSideFactor = 0.0;
 float grediceSnowThickness = 0.0;
@@ -289,21 +275,12 @@ if (grediceSnowAmount > 0.001) {
         grediceSnowSlopeAlignment,
         uGrediceSnowSlopeExponent
     );
-    // The snow blanket varies in world space, so neighbouring terrain blocks
-    // agree on its thickness where they meet and the cover shows no joint
-    // between blocks at the same height (GAME_ART.md terrain). Merged base
-    // chunks bake the instance matrix into position; both paths reach the
-    // same world position here.
-    grediceSnowNoise = grediceWeatherNoise(
-        (grediceWeatherObjectMatrix * vec4(transformed, 1.0)).xyz *
-            uGrediceSnowNoiseScale
-    );
-    float grediceSnowBaseThickness =
-        uGrediceSnowMaxThickness *
-        (
-            1.0 +
-            grediceSnowNoise * uGrediceSnowNoiseAmplitude
-        );
+    // Weather snow lies at one even depth on a face, so every vertex of a
+    // plane lifts the same way: neighbouring terrain blocks meet without a
+    // joint, and tiles merged into one face (greedyBlockGeometry.ts) open
+    // no crack where a merged face meets a smaller one. The cover's world
+    // noise only shades it (grediceWeatherResolveSnowCoverage).
+    float grediceSnowBaseThickness = uGrediceSnowMaxThickness;
     float grediceSnowSafeThickness = max(
         grediceSnowBaseThickness,
         0.0001
@@ -364,7 +341,6 @@ if (grediceSnowAmount > 0.001) {
         grediceSnowDisplacementAmount;
 }
 
-vGrediceSnowNoise = grediceSnowNoise;
 vGrediceSnowShape = grediceSnowShape;
 vGrediceSnowSideDepth = grediceSnowDistanceForSide;
 vGrediceSnowSideFactor = grediceSnowSideFactor;
@@ -418,31 +394,68 @@ uniform float uGrediceSnowAmount;
 uniform vec3 uGrediceSnowColor;
 uniform float uGrediceSnowLocalMultiplier;
 uniform float uGrediceSnowNoiseInfluence;
+uniform float uGrediceSnowNoiseScale;
 uniform vec2 uGrediceSnowSettle;
 uniform float uGrediceSnowWeather;
 
-varying float vGrediceSnowNoise;
 varying float vGrediceSnowShape;
 varying float vGrediceSnowSideDepth;
 varying float vGrediceSnowSideFactor;
 varying float vGrediceSnowSurface;
 varying float vGrediceSnowThickness;
 ${localSnowCoverShaderPars}
+float grediceSnowShadeHash(vec2 p) {
+    return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+// Value noise from -1 to 1 over the ground plane.
+float grediceSnowShadeNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+        mix(
+            grediceSnowShadeHash(i),
+            grediceSnowShadeHash(i + vec2(1.0, 0.0)),
+            u.x
+        ),
+        mix(
+            grediceSnowShadeHash(i + vec2(0.0, 1.0)),
+            grediceSnowShadeHash(i + vec2(1.0, 1.0)),
+            u.x
+        ),
+        u.y
+    ) * 2.0 - 1.0;
+}
+
 // \`cover\` is the snow that lies here times the face's share of it.
 float grediceWeatherResolveSnowCoverage(float cover) {
-    float coverage = clamp(
+    bool grediceSnowOnSide =
+        vGrediceSnowSideFactor > 0.001 &&
+        vGrediceSnowThickness > 0.0001;
+    // The cover's soft patches follow world-space noise worked out per
+    // pixel, not per vertex, so a face merged from many tiles keeps them.
+    // On the ground plane, so the snow's own depth never shifts them. Where
+    // they cannot change the shade (no snow, or deep snow on a top) the
+    // noise is skipped.
+    float grediceSnowShadeOffset = 0.0;
+    if (
+        cover + uGrediceSnowNoiseInfluence > ${weatherSnowStrengthRamp[0].toFixed(2)} &&
         (
-            cover +
-                vGrediceSnowNoise *
-                    uGrediceSnowNoiseInfluence
-        ),
+            grediceSnowOnSide ||
+            cover - uGrediceSnowNoiseInfluence < ${weatherSnowStrengthRamp[1].toFixed(2)}
+        )
+    ) {
+        grediceSnowShadeOffset = grediceSnowShadeNoise(
+            vGrediceWeatherWorldPosition.xz * uGrediceSnowNoiseScale
+        ) * uGrediceSnowNoiseInfluence;
+    }
+    float coverage = clamp(
+        cover + grediceSnowShadeOffset,
         0.0,
         1.0
     );
-    if (
-        vGrediceSnowSideFactor > 0.001 &&
-        vGrediceSnowThickness > 0.0001
-    ) {
+    if (grediceSnowOnSide) {
         float normalizedSide = clamp(
             (
                 vGrediceSnowThickness -
@@ -516,8 +529,8 @@ float grediceWeatherSnowCover = clamp(
 float grediceWeatherEarlySnowCoverage =
     grediceWeatherResolveSnowCoverage(grediceWeatherSnowCover);
 float grediceWeatherEarlySnowStrength = smoothstep(
-    0.05,
-    0.85,
+    ${weatherSnowStrengthRamp[0].toFixed(2)},
+    ${weatherSnowStrengthRamp[1].toFixed(2)},
     grediceWeatherEarlySnowCoverage
 );
 // Where only a little local cover lies it is a dusting, like weather snow
@@ -678,8 +691,8 @@ const weatherSnowColorFragment = `
 float grediceWeatherSnowCoverage =
     grediceWeatherEarlySnowCoverage;
 float grediceWeatherSnowStrength = smoothstep(
-    0.05,
-    0.85,
+    ${weatherSnowStrengthRamp[0].toFixed(2)},
+    ${weatherSnowStrengthRamp[1].toFixed(2)},
     grediceWeatherSnowCoverage
 );
 vec3 grediceWeatherSnowColor = mix(
@@ -788,6 +801,15 @@ function replaceShaderChunk(
     return source.replace(chunk, replacement);
 }
 
+/**
+ * Whether a material lifts its vertices with snow: an integrated weather
+ * surface that draws snow. No other ground material moves a vertex.
+ */
+export function liftsSnowSurface(material: Material) {
+    const mode: unknown = material.userData.grediceWeatherSurfacePluginMode;
+    return mode === 'snow-only' || mode === 'combined';
+}
+
 export function supportsIntegratedWeatherSurfaceMaterial(
     material: Material,
 ): material is MeshStandardMaterial {
@@ -847,9 +869,6 @@ function injectWeatherSurfaceShader(
         );
         shader.uniforms.uGrediceSnowMaxThickness = {
             value: options.snow.maxThickness,
-        };
-        shader.uniforms.uGrediceSnowNoiseAmplitude = {
-            value: options.snow.noiseAmplitude,
         };
         shader.uniforms.uGrediceSnowNoiseInfluence = {
             value: options.snow.noiseInfluence,

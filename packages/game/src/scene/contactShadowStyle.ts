@@ -45,7 +45,7 @@ export function resolveStaticContactShadowEdgeFade(spread: number) {
 
 /**
  * How high a snow overlay can rise, as a multiple of its `maxThickness`. Its
- * noise adds up to 35% (`noiseAmplitude` in `EntityInstancesBlock`), so by
+ * noise adds up to 35% (`noiseAmplitude` in `SnowOverlay`), so by
  * default a blob rises to the highest drift, not the average, and is never
  * buried in a bump. Surfaces whose drifts are known to stay lower set their
  * own crest (`getContactShadowReceiverSnow`).
