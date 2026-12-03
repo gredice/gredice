@@ -1,5 +1,6 @@
 import { and, asc, eq, gt, inArray, lte, ne, or } from 'drizzle-orm';
 import { advent2026OutletCouponDiscountPercent } from '../adventCampaignContract';
+import { bustPublicOutletOffersCache } from '../cache/grediceCached';
 import {
     type InsertOutletOffer,
     type OutletOfferReservationStatus,
@@ -214,13 +215,16 @@ export async function createOutletOffer(
         InsertOutletOffer,
         'id' | 'createdAt' | 'updatedAt' | 'isDeleted'
     >,
-    db: DatabaseClient = storage(),
+    db?: DatabaseClient,
 ) {
-    const [created] = await db
+    const [created] = await (db ?? storage())
         .insert(outletOffers)
         .values(data)
         .returning({ id: outletOffers.id });
 
+    if (!db && data.status === 'published') {
+        await bustPublicOutletOffersCache();
+    }
     return created.id;
 }
 
@@ -258,6 +262,7 @@ export async function updateOutletOffer(
         }
         await db.update(outletOffers).set(data).where(eq(outletOffers.id, id));
     });
+    await bustPublicOutletOffersCache();
 }
 
 export async function getOutletOffer(

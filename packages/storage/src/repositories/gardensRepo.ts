@@ -3,6 +3,7 @@ import 'server-only';
 import { userIdToPublicId } from '@gredice/js/publicId';
 import { safeUserDisplayName } from '@gredice/js/userDisplayName';
 import { and, asc, count, desc, eq, inArray, max, sql } from 'drizzle-orm';
+import { alias, QueryBuilder } from 'drizzle-orm/pg-core';
 import { v4 as uuidV4 } from 'uuid';
 import { storage } from '..';
 import {
@@ -268,44 +269,6 @@ async function getPublicGardenMembersByAccountIds(accountIds: string[]) {
     return membersByAccountId;
 }
 
-async function getPublicGardenOwnersByAccountIds(accountIds: string[]) {
-    const owners = await storage()
-        .selectDistinctOn([accountUsers.accountId], {
-            accountId: accountUsers.accountId,
-            userId: users.id,
-            avatarUrl: users.avatarUrl,
-            achievementCount: userAchievementCount(users.id),
-            displayName: users.displayName,
-        })
-        .from(accountUsers)
-        .innerJoin(users, eq(accountUsers.userId, users.id))
-        .where(
-            and(
-                inArray(accountUsers.accountId, [...new Set(accountIds)]),
-                eq(users.isTemporary, false),
-            ),
-        )
-        .orderBy(
-            asc(accountUsers.accountId),
-            asc(accountUsers.createdAt),
-            asc(accountUsers.id),
-        );
-    return new Map(
-        owners.map((owner) => [
-            owner.accountId,
-            {
-                publicId: userIdToPublicId(owner.userId),
-                avatarUrl: owner.avatarUrl,
-                achievementCount: owner.achievementCount,
-                displayName: safeUserDisplayName(
-                    owner.displayName,
-                    'Korisnik Gredica',
-                ),
-            },
-        ]),
-    );
-}
-
 async function rankFeaturedPublicGardens(
     loadPlantCounts = getGardenActivePlantCounts,
 ) {
@@ -391,14 +354,57 @@ export async function getFeaturedPublicGardenSummaries() {
 
     // Never put this visibility gate behind Redis or HTTP caches. A stale
     // ranking, failed invalidation or in-flight cache fill must not disclose a
-    // garden after it is unpublished/deleted. Read current preview rows only.
+    // garden after it is unpublished/deleted. Read the owner and previews in
+    // the same statement so the response uses one current database snapshot.
+    const owner = new QueryBuilder()
+        .select({
+            userId: users.id,
+            avatarUrl: users.avatarUrl,
+            achievementCount: userAchievementCount(users.id).as(
+                'achievement_count',
+            ),
+            displayName: users.displayName,
+        })
+        .from(accountUsers)
+        .innerJoin(users, eq(accountUsers.userId, users.id))
+        .where(
+            and(
+                eq(accountUsers.accountId, gardens.accountId),
+                eq(users.isTemporary, false),
+            ),
+        )
+        .orderBy(asc(accountUsers.createdAt), asc(accountUsers.id))
+        .limit(1)
+        .as('featured_owner');
+    const dayPreview = alias(gardenPreviews, 'featured_day_preview');
+    const nightPreview = alias(gardenPreviews, 'featured_night_preview');
     const publicGardens = await storage()
         .select({
             id: gardens.id,
             name: gardens.name,
-            accountId: gardens.accountId,
+            userId: owner.userId,
+            displayName: owner.displayName,
+            avatarUrl: owner.avatarUrl,
+            achievementCount: owner.achievementCount,
+            dayPreviewImageUrl: dayPreview.imageUrl,
+            nightPreviewImageUrl: nightPreview.imageUrl,
         })
         .from(gardens)
+        .leftJoinLateral(owner, sql`true`)
+        .leftJoin(
+            dayPreview,
+            and(
+                eq(dayPreview.gardenId, gardens.id),
+                eq(dayPreview.phase, 'day'),
+            ),
+        )
+        .leftJoin(
+            nightPreview,
+            and(
+                eq(nightPreview.gardenId, gardens.id),
+                eq(nightPreview.phase, 'night'),
+            ),
+        )
         .where(
             and(
                 inArray(gardens.id, gardenIds),
@@ -406,39 +412,24 @@ export async function getFeaturedPublicGardenSummaries() {
                 eq(gardens.isPublic, true),
             ),
         );
-    const visibleIds = publicGardens.map(({ id }) => id);
-    if (visibleIds.length === 0) return [];
-    const [members, previews] = await Promise.all([
-        getPublicGardenOwnersByAccountIds(
-            publicGardens.map(({ accountId }) => accountId),
-        ),
-        storage()
-            .select({
-                gardenId: gardenPreviews.gardenId,
-                phase: gardenPreviews.phase,
-                url: gardenPreviews.imageUrl,
-            })
-            .from(gardenPreviews)
-            .where(inArray(gardenPreviews.gardenId, visibleIds)),
-    ]);
     const summaries = new Map(
         publicGardens.map((garden) => [
             garden.id,
             {
                 garden: { id: garden.id, name: garden.name },
-                owner: members.get(garden.accountId) ?? null,
-                dayPreviewImageUrl:
-                    previews.find(
-                        (preview) =>
-                            preview.gardenId === garden.id &&
-                            preview.phase === 'day',
-                    )?.url ?? null,
-                nightPreviewImageUrl:
-                    previews.find(
-                        (preview) =>
-                            preview.gardenId === garden.id &&
-                            preview.phase === 'night',
-                    )?.url ?? null,
+                owner: garden.userId
+                    ? {
+                          publicId: userIdToPublicId(garden.userId),
+                          displayName: safeUserDisplayName(
+                              garden.displayName,
+                              'Korisnik Gredica',
+                          ),
+                          avatarUrl: garden.avatarUrl,
+                          achievementCount: garden.achievementCount ?? 0,
+                      }
+                    : null,
+                dayPreviewImageUrl: garden.dayPreviewImageUrl,
+                nightPreviewImageUrl: garden.nightPreviewImageUrl,
             },
         ]),
     );
