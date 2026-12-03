@@ -130,8 +130,9 @@ function getFlowerCount(
     flowerOptions: NonNullable<
         (typeof groundDecorationOptions)[GroundDecorationSurface]['flowers']
     >,
+    density: number,
 ) {
-    if (rng.nextFloat() > flowerOptions.spawnChance) {
+    if (rng.nextFloat() > flowerOptions.spawnChance * density) {
         return 0;
     }
 
@@ -160,6 +161,7 @@ function getFlowerPlacements({
     block,
     decorationIndex,
     decorationOptions,
+    flowerDensity,
     rng,
     x,
     z,
@@ -167,16 +169,17 @@ function getFlowerPlacements({
     block: Block;
     decorationIndex: number;
     decorationOptions: (typeof groundDecorationOptions)[GroundDecorationSurface];
+    flowerDensity: number;
     rng: SeededRNG;
     x: number;
     z: number;
 }): BlockSurfaceFlowerDecorationPlacement[] {
     const flowerOptions = decorationOptions.flowers;
-    if (!flowerOptions) {
+    if (!flowerOptions || flowerDensity <= 0) {
         return [];
     }
 
-    const count = getFlowerCount(rng, flowerOptions);
+    const count = getFlowerCount(rng, flowerOptions, flowerDensity);
     if (count < 1) {
         return [];
     }
@@ -249,10 +252,17 @@ function getFlowerPlacements({
 export function getBlockSurfaceDecorations(options: {
     block: Block;
     density?: number;
+    flowerDensity?: number;
     gardenId: number | string | null | undefined;
     surface: GroundDecorationSurface;
 }) {
-    const { block, density = 1, gardenId, surface } = options;
+    const {
+        block,
+        density = 1,
+        flowerDensity = 1,
+        gardenId,
+        surface,
+    } = options;
     if (density <= 0) {
         return [] as BlockSurfaceDecorationPlacement[];
     }
@@ -308,6 +318,7 @@ export function getBlockSurfaceDecorations(options: {
                 block,
                 decorationIndex: index,
                 decorationOptions,
+                flowerDensity,
                 rng: flowerRng,
                 x,
                 z,

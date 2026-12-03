@@ -62,6 +62,7 @@ export function AutumnVisualFixture({
     rain = 0,
     tier = 'high',
     ground = false,
+    groundDecorations = false,
     entities = false,
     partEntities = false,
     partRotation = 0,
@@ -87,6 +88,7 @@ export function AutumnVisualFixture({
     tier?: GameQualityTier;
     instanced?: boolean;
     ground?: boolean;
+    groundDecorations?: boolean;
     entities?: boolean;
     partEntities?: boolean;
     partRotation?: number;
@@ -103,6 +105,7 @@ export function AutumnVisualFixture({
     const [leafHeights, setLeafHeights] = useState('');
     const [gustCount, setGustCount] = useState(0);
     const [groundCount, setGroundCount] = useState(0);
+    const [groundDecorationCount, setGroundDecorationCount] = useState(0);
     const [entityCount, setEntityCount] = useState(0);
     const [partCount, setPartCount] = useState(0);
     const [partMismatchFrames, setPartMismatchFrames] = useState(0);
@@ -237,6 +240,7 @@ export function AutumnVisualFixture({
                     data-leaf-heights={leafHeights}
                     data-gust-leaves={gustCount}
                     data-ground-leaves={groundCount}
+                    data-ground-decorations={groundDecorationCount}
                     data-entity-leaves={entityCount}
                     data-part-leaves={partCount}
                     data-part-mismatch-frames={partMismatchFrames}
@@ -352,7 +356,9 @@ export function AutumnVisualFixture({
                                                 windSpeed: 0,
                                                 windDirection: 0,
                                             }}
-                                            renderGroundDecorations={false}
+                                            renderGroundDecorations={
+                                                groundDecorations
+                                            }
                                         />
                                         {partEntities &&
                                             stacks.map((stack) => {
@@ -451,6 +457,11 @@ export function AutumnVisualFixture({
                                     onLeafHeights={setLeafHeights}
                                     onGustCount={setGustCount}
                                     onGroundCount={setGroundCount}
+                                    onGroundDecorationCount={
+                                        groundDecorations
+                                            ? setGroundDecorationCount
+                                            : undefined
+                                    }
                                     onEntityCount={setEntityCount}
                                     onPartCount={setPartCount}
                                     onPartMismatchFrames={setPartMismatchFrames}

@@ -37,6 +37,7 @@ import {
     useFaunaRenderFrame,
 } from '../animals/FaunaRuntimeProvider';
 import { useFaunaActorCulling } from '../animals/useFaunaActorCulling';
+import { getGrassFlowerDensity } from '../groundDecorations/groundDecorationConfig';
 import {
     computePollinatorHabitatCenter,
     createPollinatorInteractionFlowerTargets,
@@ -219,6 +220,7 @@ function createBeeHabitats(
     garden: PollinatorGarden | null | undefined,
     blockData: BlockData[] | null | undefined,
     groundDecorationDensity: number,
+    grassFlowerDensity: number,
 ) {
     if (!garden) {
         return [];
@@ -238,6 +240,7 @@ function createBeeHabitats(
             blockData,
             garden,
             groundDecorationDensity,
+            grassFlowerDensity,
         }),
     });
     if (targetGroups.length <= 0) {
@@ -1244,6 +1247,9 @@ export function Bees({
     weatherDisabled?: boolean;
 }) {
     const { data: blockData } = useBlockData();
+    const grassFlowerDensity = useGameState((state) =>
+        getGrassFlowerDensity(state.seasonState),
+    );
     const timeOfDay = useGameState((state) => state.timeOfDay);
     const gameWeather = useGameState((state) => state.weather);
     const { data: weatherNow } = useWeatherNow(
@@ -1257,8 +1263,14 @@ export function Bees({
         weatherOverride: weather,
     });
     const habitats = useMemo(
-        () => createBeeHabitats(garden, blockData, groundDecorationDensity),
-        [blockData, garden, groundDecorationDensity],
+        () =>
+            createBeeHabitats(
+                garden,
+                blockData,
+                groundDecorationDensity,
+                grassFlowerDensity,
+            ),
+        [blockData, garden, groundDecorationDensity, grassFlowerDensity],
     );
     const active = habitats.length > 0 && isBeeActive(timeOfDay, beeWeather);
     useSceneTimeInvalidation('fauna:bees', active, sceneFrameRates.ambient);
