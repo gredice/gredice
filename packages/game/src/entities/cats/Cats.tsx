@@ -148,17 +148,22 @@ const clearCatWeather = {
     windSpeed: 0,
 } satisfies CatWeather;
 
-const catScale = 0.42;
-const catSpeechBubbleOffsetY = 0.92;
+// Keeps the party-toy cat no taller than the dog and within about 10% of the
+// cat's height before the redesign (GAME_ART.md, "Animals"). The heart and
+// speech-bubble heights, swim depth, gait cycle and walk bob are in world
+// units and scale with it.
+const catScale = 0.33;
+const catPetHeartsOffsetY = 0.566;
+const catSpeechBubbleOffsetY = 0.723;
 const catGroundLift = 0.02;
 const catPillowSurfaceYOffset = 0.24;
-const catSwimDepth = 0.12;
+const catSwimDepth = 0.094;
 const catWalkSpeedBlocksPerSecond = 0.75;
-const catWalkCycleDistance = 0.9;
+const catWalkCycleDistance = 0.71;
 const catWalkAnimationFallbackDuration = 4 / 3;
 const catWalkAnimationMinTimeScale = 0.25;
 const catWalkAnimationMaxTimeScale = 1.45;
-const catWalkBodyBobHeight = 0.012;
+const catWalkBodyBobHeight = 0.0094;
 const catWalkTurnDamping = 7.5;
 const catIdleTurnDamping = 8.5;
 const catWalkLookAheadProgress = 0.05;
@@ -1800,7 +1805,7 @@ function Cat({
             </group>
             <AnimalPetHearts
                 actorRef={groupRef}
-                offsetY={0.72}
+                offsetY={catPetHeartsOffsetY}
                 targetId={habitat.id}
             />
             {speechMessage ? (

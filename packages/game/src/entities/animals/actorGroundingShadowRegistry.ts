@@ -101,6 +101,9 @@ export const actorGroundingShadowCapacity = 128;
 export const actorGroundingShadowSurfaceLift = 0.006;
 export const actorGroundingShadowSnowLift = 0.012;
 
+// Lengths and heights are world units sized to each actor at its runtime
+// scale; when an actor's scale changes, its half sizes and cutoff height scale
+// with it (opacity and the footprint growth factor do not).
 export const actorGroundingShadowProfiles = {
     avatar: {
         baseHalfLength: 0.24,
@@ -138,24 +141,24 @@ export const actorGroundingShadowProfiles = {
         maxFootprintScale: 2,
     },
     cat: {
-        baseHalfLength: 0.38,
-        baseHalfWidth: 0.23,
+        baseHalfLength: 0.299,
+        baseHalfWidth: 0.181,
         baseOpacity: 0.34,
-        cutoffHeight: 1.2,
+        cutoffHeight: 0.943,
         maxFootprintScale: 1.65,
     },
     chicken: {
-        baseHalfLength: 0.24,
-        baseHalfWidth: 0.17,
+        baseHalfLength: 0.212,
+        baseHalfWidth: 0.15,
         baseOpacity: 0.3,
-        cutoffHeight: 0.8,
+        cutoffHeight: 0.706,
         maxFootprintScale: 1.55,
     },
     cow: {
-        baseHalfLength: 0.98,
-        baseHalfWidth: 0.43,
+        baseHalfLength: 0.876,
+        baseHalfWidth: 0.384,
         baseOpacity: 0.4,
-        cutoffHeight: 1.8,
+        cutoffHeight: 1.609,
         maxFootprintScale: 1.45,
     },
     dog: {
@@ -166,10 +169,10 @@ export const actorGroundingShadowProfiles = {
         maxFootprintScale: 1.7,
     },
     goat: {
-        baseHalfLength: 0.42,
-        baseHalfWidth: 0.25,
+        baseHalfLength: 0.391,
+        baseHalfWidth: 0.233,
         baseOpacity: 0.35,
-        cutoffHeight: 1.3,
+        cutoffHeight: 1.21,
         maxFootprintScale: 1.65,
     },
     frog: {
@@ -201,17 +204,17 @@ export const actorGroundingShadowProfiles = {
         maxFootprintScale: 1.6,
     },
     rabbit: {
-        baseHalfLength: 0.204,
-        baseHalfWidth: 0.132,
+        baseHalfLength: 0.198,
+        baseHalfWidth: 0.128,
         baseOpacity: 0.32,
-        cutoffHeight: 0.54,
+        cutoffHeight: 0.524,
         maxFootprintScale: 1.6,
     },
     sheep: {
-        baseHalfLength: 0.47,
-        baseHalfWidth: 0.29,
+        baseHalfLength: 0.45,
+        baseHalfWidth: 0.277,
         baseOpacity: 0.35,
-        cutoffHeight: 1.2,
+        cutoffHeight: 1.148,
         maxFootprintScale: 1.65,
     },
     slug: {
