@@ -1111,7 +1111,7 @@
             "name": "Chicken",
             "source": "Chicken.blend",
             "output": "Chicken.glb",
-            "version": "6b71bb7d4ad7",
+            "version": "01d1ccf86f5d",
             "preload": "lazy",
             "objects": [
                 "Chicken_Root",
