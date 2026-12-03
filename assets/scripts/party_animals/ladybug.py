@@ -40,8 +40,11 @@ from mathutils import Vector
 PREFIX = "Ladybug_"
 SCALE = 0.085  # ladybugScale = 0.17 * 0.5 in entities/ladybugs/Ladybugs.tsx
 BUDGET = 2000
-# The model this design replaced, at rest: width x, length y, height z.
-REFERENCE = (1.184, 1.457, 0.637)
+# The branch-point model (32f6305e9, before #5874) at its runtime scale 0.085, at rest without the underwings:
+# width x, length y, height z in game units (size_report compares at SCALE).
+REFERENCE = (0.1003, 0.1202, 0.0541)
+# The runtime hides the underwings at rest (they reach back behind the shell).
+UNDERWINGS = ("Ladybug_Underwing_L", "Ladybug_Underwing_R")
 
 M = {
     "red": "Material.Ladybug.ShellRed",
@@ -278,31 +281,14 @@ def wing_offsets(amount, flutter=0.0):
             "Ladybug_ElytraPivot_R": (-0.16 * amount, 0.0, 0.82 * amount)}
 
 
-def size_report(kit):
-    """`kit.size_report` without the underwings, which the runtime hides
-    at rest (they reach back behind the shell)."""
-    lo = Vector((1e9, 1e9, 1e9))
-    hi = -lo
-    for o in kit.mesh_objects(PREFIX):
-        if "Underwing" in o.name:
-            continue
-        for v in o.data.vertices:
-            p = o.matrix_world @ v.co
-            lo = Vector(map(min, lo, p))
-            hi = Vector(map(max, hi, p))
-    size = hi - lo
-    parts = [f"{label} {now:.2f} ({now / ref - 1:+.0%}){'' if abs(now / ref - 1) <= 0.1 else ' <--'}"
-             for label, now, ref in zip(("width", "length", "height"), size, REFERENCE)]
-    print(f"CHECK size vs {REFERENCE} (underwings hidden at rest): " + ", ".join(parts)
-          + f"; lowest point z {lo.z:+.3f}")
-
-
 def check(kit):
-    size_report(kit)
+    kit.size_report(PREFIX, REFERENCE, scale=SCALE, exclude=UNDERWINGS)
     O = bpy.data.objects
     shell = sum(kit._mesh_volume(O[f"Ladybug_Elytra_{s}"]) for s in ("L", "R"))
     print(f"CHECK proportions: head / shell volume {kit._mesh_volume(O['Ladybug_Head']) / shell:.2f}")
-    kit.triangle_report(PREFIX, BUDGET, hidden={"Ladybug_Underwing_L", "Ladybug_Underwing_R"})
+    kit.triangle_report(PREFIX, BUDGET, hidden=set(UNDERWINGS))
+    # insect exception (GAME_ART "Budget and detail"): legs, antennae and
+    # face parts, glints included, may stay under the floors and print UNDER
     kit.thickness_report(PREFIX, SCALE)
     legs = [f"Ladybug_Leg_{s}{i}" for s in ("L", "R") for i in (1, 2, 3)]
     joints = [("Ladybug_Antenna_L", "Ladybug_Head"), ("Ladybug_Antenna_R", "Ladybug_Head")]

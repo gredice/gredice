@@ -38,8 +38,12 @@ from mathutils import Matrix, Vector
 PREFIX = "Piglet_"
 SCALE = 0.44  # pigletConfig.scale in entities/farmAnimals/FarmAnimals.tsx
 BUDGET = 3000
-# The model this design replaced, at rest: width x, length y, height z.
-REFERENCE = (1.01, 1.84, 1.21)
+# The branch-point model (32f6305e9, before #5874) at its runtime scale 0.44, at rest:
+# width x, length y, height z in game units (size_report compares at SCALE).
+REFERENCE = (0.3599, 0.7758, 0.5013)
+# Mesh nodes that hold the eye glints: their thickness floor is
+# kit.GLINT_MINIMUM game units, not 0.03.
+GLINT_NODES = ("Piglet_EyeGlint_L", "Piglet_EyeGlint_R")
 
 M = {
     "skin": "Material.Piglet.Pink",
@@ -333,10 +337,10 @@ def build(kit, party_style):
 
 
 def check(kit):
-    kit.size_report(PREFIX, REFERENCE)
+    kit.size_report(PREFIX, REFERENCE, scale=SCALE)
     kit.proportion_report("Piglet_Body", ["Piglet_Head", "Piglet_Snout"])
     kit.triangle_report(PREFIX, BUDGET)
-    kit.thickness_report(PREFIX, SCALE)
+    kit.thickness_report(PREFIX, SCALE, floors=dict.fromkeys(GLINT_NODES, kit.GLINT_MINIMUM))
     legs = [f"Piglet_Leg_{s}" for s in ("FL", "FR", "RL", "RR")]
     feet = [f"Piglet_Hoof_{s}" for s in ("FL", "FR", "RL", "RR")]
 

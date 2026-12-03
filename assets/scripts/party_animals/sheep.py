@@ -2,8 +2,8 @@
 
 Design space is the stored pose (`entities/farmAnimals/FarmAnimals.tsx`,
 `updateSheepPose`, poses the rig in code): Blender world, +Z up, the sheep
-faces -Y, its L nodes are on +X. Runtime scale 0.46, so 0.03 game units is
-0.065 model units.
+faces -Y, its L nodes are on +X. Runtime scale 0.44, so 0.03 game units is
+0.068 model units.
 
 The fleece is one smooth loaf: a clean dome over the back and the lit
 sides, and round the hem a ring of eight soft scallops built into the same
@@ -36,10 +36,14 @@ import bpy
 from mathutils import Vector
 
 PREFIX = "Sheep_"
-SCALE = 0.46  # sheepModelScale in entities/Sheep.tsx, sheepConfig.scale in FarmAnimals.tsx
+SCALE = 0.44  # sheepModelScale in entities/Sheep.tsx, sheepConfig.scale in FarmAnimals.tsx
 BUDGET = 3000
-# The model this design replaced, at rest: width x, length y, height z.
-REFERENCE = (1.25, 2.36, 1.43)
+# The branch-point model (32f6305e9, before #5874) at its runtime scale 0.46, at rest:
+# width x, length y, height z in game units (size_report compares at SCALE).
+REFERENCE = (0.5753, 1.0335, 0.6440)
+# Mesh nodes that hold the eye glints (Sheep_EyeGlint_L holds both): their thickness floor is
+# kit.GLINT_MINIMUM game units, not 0.03.
+GLINT_NODES = ("Sheep_EyeGlint_L",)
 
 M = {
     "face": "Material.Sheep.Face",
@@ -93,7 +97,7 @@ TUFT_LIFT, TUFT_DOME = 0.05, 0.07
 TUFT_LOBES = 6
 EYE_X, EYE_Z = 0.22, HEAD_C.z + 0.14  # high, so the eyes still show when grazing
 EYE_H, EYE_W = 0.29, 0.21  # 29% of the head height, 21% of its width
-GLINT = 0.09  # >= 0.065 model units (0.03 game units)
+GLINT = 0.09  # >= 0.045 model units (0.02 game units, kit.GLINT_MINIMUM)
 LEG_SEGMENTS = 12  # leg and hoof rims are silhouettes at close zoom
 # hoof wall and rim at 16 (its outline), sole 8, stepping down to the leg
 HOOF_RINGS = (1, 8, 16, 16, LEG_SEGMENTS, LEG_SEGMENTS)
@@ -366,11 +370,11 @@ def build(kit, party_style):
 
 
 def check(kit):
-    kit.size_report(PREFIX, REFERENCE)
+    kit.size_report(PREFIX, REFERENCE, scale=SCALE)
     # the tuft is an open shell, so the head volume is the head alone
     kit.proportion_report("Sheep_WoolBody", ["Sheep_Head"])
     kit.triangle_report(PREFIX, BUDGET)
-    kit.thickness_report(PREFIX, SCALE)
+    kit.thickness_report(PREFIX, SCALE, floors=dict.fromkeys(GLINT_NODES, kit.GLINT_MINIMUM))
     legs = [f"Sheep_Leg_{s}" for s in ("FL", "FR", "RL", "RR")]
     feet = [f"Sheep_Hoof_{s}" for s in ("FL", "FR", "RL", "RR")]
 

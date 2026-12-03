@@ -2,9 +2,10 @@
 
 The chicken is posed by code only (entities/farmAnimals/FarmAnimals.tsx,
 updateChickenPose), so it is designed in its stored pose: Blender world, +Z
-up, facing -Y, its L nodes on +X. Runtime scale 0.34 (chickenConfig), so
-0.03 game units is 0.088 model units: every visible part, the toes, comb
-lobes, beak tip and glints included, is at least that across.
+up, facing -Y, its L nodes on +X. Runtime scale 0.30 (chickenConfig), so
+0.03 game units is 0.1 model units: every visible part, the toes, comb
+lobes and beak tip included, must be at least that across (a glint at
+least 0.02 game units, 0.067 model units, where it shows).
 
 One egg body and one big round head that sinks into its front top (no neck),
 both golden. The body is the wider mass and its back sweeps up into the
@@ -32,10 +33,14 @@ import bpy
 from mathutils import Matrix, Vector
 
 PREFIX = "Chicken_"
-SCALE = 0.34  # chickenConfig.scale in entities/farmAnimals/FarmAnimals.tsx
+SCALE = 0.30  # chickenConfig.scale in entities/farmAnimals/FarmAnimals.tsx
 BUDGET = 3000  # GAME_ART: about 3,000 per farm animal, spent on the outlines (wings, tail, comb, feet)
-# The model this design replaced, at rest: width x, length y, height z.
-REFERENCE = (0.947, 1.5, 1.291)
+# The branch-point model (32f6305e9, before #5874) at its runtime scale 0.34, at rest:
+# width x, length y, height z in game units (size_report compares at SCALE).
+REFERENCE = (0.3221, 0.4983, 0.3964)
+# Mesh nodes that hold the eye glints: their thickness floor is
+# kit.GLINT_MINIMUM game units, not 0.03.
+GLINT_NODES = ("Chicken_EyeGlint_L", "Chicken_EyeGlint_R")
 
 M = {
     "body": "Material.Chicken.Cream",
@@ -71,7 +76,7 @@ HEAD = dict(rx=0.34, ry=(0.35, 0.35), rz=(0.32, 0.33), ex=0.93, ey=0.95, ez=0.93
             taper={"z": ("x", -0.05)})
 EYE_H, EYE_W = 0.22, 0.17  # 34% of the head height
 EYE_SIDE, EYE_UP = 0.46, 0.13  # direction of the eye centre from the head centre
-GLINT = 0.125  # >= 0.088 model units (0.03 game units) where it shows
+GLINT = 0.125  # >= 0.067 model units (0.02 game units, kit.GLINT_MINIMUM) where it shows
 LEG_R = 0.062
 LEG_INWARD = 0.0
 FOOT_TOP = 0.08  # the leg's bottom sphere sits here, inside the foot
@@ -271,10 +276,10 @@ def build(kit, party_style):
 
 
 def check(kit):
-    kit.size_report(PREFIX, REFERENCE)
+    kit.size_report(PREFIX, REFERENCE, scale=SCALE)
     kit.proportion_report("Chicken_Body", ["Chicken_Head"])
     kit.triangle_report(PREFIX, BUDGET)
-    kit.thickness_report(PREFIX, SCALE)
+    kit.thickness_report(PREFIX, SCALE, floors=dict.fromkeys(GLINT_NODES, kit.GLINT_MINIMUM))
     legs = ["Chicken_Leg_L", "Chicken_Leg_R"]
     feet = ["Chicken_Foot_L", "Chicken_Foot_R"]
 

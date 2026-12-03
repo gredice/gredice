@@ -50,8 +50,12 @@ from mathutils.kdtree import KDTree
 PREFIX = "Slug_"
 SCALE = 0.21  # slugActorScale in entities/slugs/slugBehavior.ts
 BUDGET = 2000  # a small critter (GAME_ART "Budget and detail")
-# The model this design replaced, at rest: width x, length y, height z.
-REFERENCE = (0.628, 2.013, 0.666)
+# The branch-point model (32f6305e9, before #5874) at its runtime scale 0.21, at rest:
+# width x, length y, height z in game units (size_report compares at SCALE).
+REFERENCE = (0.1318, 0.4002, 0.1271)
+# Mesh nodes that hold the eye glints: their thickness floor is
+# kit.GLINT_MINIMUM game units, not 0.03.
+GLINT_NODES = ("Slug_EyeGlint_L", "Slug_EyeGlint_R")
 
 M = {
     "body": "Material.Slug.Body",
@@ -787,12 +791,13 @@ def lip_report(kit, poses):
 
 
 def check(kit):
-    kit.size_report(PREFIX, REFERENCE)
+    kit.size_report(PREFIX, REFERENCE, scale=SCALE)
     island_report(["Slug_MantleSpot_L", "Slug_MantleSpot_R"], SCALE, 0.06)
-    island_report(["Slug_EyeGlint_L", "Slug_EyeGlint_R", "Slug_Mouth"], SCALE, 0.03)
+    island_report(list(GLINT_NODES), SCALE, kit.GLINT_MINIMUM)
+    island_report(["Slug_Mouth"], SCALE, kit.THICKNESS_MINIMUM)
     kit.proportion_report("Slug_MiddleBody", ["Slug_Head"])
     kit.triangle_report(PREFIX, BUDGET)
-    kit.thickness_report(PREFIX, SCALE)
+    kit.thickness_report(PREFIX, SCALE, floors=dict.fromkeys(GLINT_NODES, kit.GLINT_MINIMUM))
     # The slug has no legs: "legs" is how deep the rear reaches into the
     # middle, "head" how deep the head reaches into it, "foot" the lowest
     # point of the body, "tail" the mantle in the middle; the joints are the

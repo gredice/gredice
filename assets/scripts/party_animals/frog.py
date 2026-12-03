@@ -43,8 +43,12 @@ from mathutils.bvhtree import BVHTree
 PREFIX = "Frog_"
 SCALE = 0.21  # frogScale in entities/frogs/Frogs.tsx
 BUDGET = 2000  # small critter: 1,500 to 2,000 (frogAsset.unit.ts allows 1,000 to 2,500)
-# The model this design replaced, in Frog_Idle: width x, length y, height z.
-REFERENCE = (1.08, 1.23, 0.67)
+# The branch-point model (32f6305e9, before #5874) at its runtime scale 0.21, in Frog_Idle frame 1:
+# width x, length y, height z in game units (size_report compares at SCALE).
+REFERENCE = (0.2261, 0.2520, 0.1292)
+# Mesh nodes that hold the eye glints: their thickness floor is
+# kit.GLINT_MINIMUM game units, not 0.03.
+GLINT_NODES = ("Frog_EyeGlint_L", "Frog_EyeGlint_R")
 
 M = {
     "skin": "Material.Frog.MossGreen",
@@ -469,10 +473,10 @@ def build(kit, party_style):
 def check(kit):
     objects = list(bpy.data.objects)
     idle = kit.clip_pose_space(objects, "Frog_Idle", 1)
-    kit.size_report(PREFIX, REFERENCE, space=idle)
+    kit.size_report(PREFIX, REFERENCE, space=idle, scale=SCALE)
     kit.proportion_report("Frog_Body", ["Frog_Head"], space=idle)
     kit.triangle_report(PREFIX, BUDGET)
-    kit.thickness_report(PREFIX, SCALE)
+    kit.thickness_report(PREFIX, SCALE, floors=dict.fromkeys(GLINT_NODES, kit.GLINT_MINIMUM))
     legs = [f"Frog_RearThigh_{s}" for s in ("L", "R")]
     feet = [f"Frog_FrontFoot_{s}" for s in ("L", "R")] + [f"Frog_RearFoot_{s}" for s in ("L", "R")]
     # the arms hang from the chest under the head, the hands and feet from

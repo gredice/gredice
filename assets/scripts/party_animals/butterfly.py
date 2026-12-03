@@ -48,8 +48,9 @@ from mathutils.bvhtree import BVHTree
 PREFIX = "Butterfly_"
 SCALE = 0.10771717247127598  # butterflyActorScale in entities/butterflies/Butterflies.tsx
 BUDGET = 2000  # small critter: 1,500 to 2,000
-# The model this design replaced, at rest: width x, length y, height z.
-REFERENCE = (1.98, 1.55, 0.379)
+# The branch-point model (32f6305e9, before #5874) at its runtime scale 0.1077, at rest:
+# width x, length y, height z in game units (size_report compares at SCALE).
+REFERENCE = (0.2133, 0.1670, 0.0372)
 # Butterflies.unit.ts pins the rendered span at exactly 40% of the legacy
 # butterfly, which is a model span of exactly 1.98.
 HALF_SPAN = 0.99
@@ -456,11 +457,13 @@ SEAM = []
 
 
 def check(kit):
-    kit.size_report(PREFIX, REFERENCE)
+    kit.size_report(PREFIX, REFERENCE, scale=SCALE)
     if SEAM:
         print(f"CHECK wing seam: hind reaches {SEAM[0]:.3f} into the fore wing, fore {SEAM[1]:.3f} into the hind")
     kit.proportion_report("Butterfly_Thorax", ["Butterfly_Head"])
     kit.triangle_report(PREFIX, BUDGET)
+    # insect exception (GAME_ART "Budget and detail"): face parts, glints
+    # included, may stay under the floors and print UNDER
     kit.thickness_report(PREFIX, SCALE)
 
     wings = [f"Butterfly_Wing{k}_{s}" for s in ("L", "R") for k in ("Fore", "Hind")]

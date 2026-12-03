@@ -52,8 +52,12 @@ from mathutils import Vector
 PREFIX = "Dog_"
 SCALE = 0.46  # dogScale in entities/dogs/Dogs.tsx
 BUDGET = 3000
-# The model this design replaced, in Dog_Idle: width x, length y, height z.
-REFERENCE = (0.815, 1.649, 0.878)
+# The branch-point model (32f6305e9, before #5874) at its runtime scale 0.46, in Dog_Idle frame 1:
+# width x, length y, height z in game units (size_report compares at SCALE).
+REFERENCE = (0.3206, 0.7283, 0.4072)
+# Mesh nodes that hold the eye glints (Dog_Tag holds both): their thickness floor is
+# kit.GLINT_MINIMUM game units, not 0.03.
+GLINT_NODES = ("Dog_Tag",)
 # The exported GLB carries the rest pose three.js starts from (`check`).
 GLB = Path(__file__).resolve().parents[3] / "apps" / "garden" / "public" / "assets" / "models" / "Dog.glb"
 
@@ -434,10 +438,10 @@ def walk_report(kit, body, head, legs, feet, tails, joints, samples=8):
 def check(kit):
     objects = list(bpy.data.objects)
     idle = kit.clip_pose_space(objects, "Dog_Idle", 1)
-    kit.size_report(PREFIX, REFERENCE, space=idle)
+    kit.size_report(PREFIX, REFERENCE, space=idle, scale=SCALE)
     kit.proportion_report("Dog_Body", ["Dog_Head", "Dog_Muzzle"], space=idle)
     kit.triangle_report(PREFIX, BUDGET)
-    kit.thickness_report(PREFIX, SCALE)
+    kit.thickness_report(PREFIX, SCALE, floors=dict.fromkeys(GLINT_NODES, kit.GLINT_MINIMUM))
     legs = [f"Dog_Leg_{s}" for s in LEGS]
     feet = [f"Dog_Paw_{s}" for s in LEGS]
     joints = list(zip(legs, feet))

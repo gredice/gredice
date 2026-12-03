@@ -53,8 +53,12 @@ from mathutils import Matrix, Vector
 PREFIX = "BirdSmall_"
 SCALE = 0.28  # birdScale in entities/birds/Birds.tsx
 BUDGET = 2000  # a small critter on screen (0.19 game units tall)
-# The model this design replaced, in BirdSmall_Idle frame 1: width x, length y, height z.
-REFERENCE = (0.713, 1.2655, 0.6807)
+# The branch-point model (32f6305e9, before #5874) at its runtime scale 0.28, in BirdSmall_Idle frame 1:
+# width x, length y, height z in game units (size_report compares at SCALE).
+REFERENCE = (0.1975, 0.3388, 0.1872)
+# Mesh nodes that hold the eye glints (Pupil_L holds both): their thickness floor is
+# kit.GLINT_MINIMUM game units, not 0.03.
+GLINT_NODES = ("BirdSmall_Pupil_L",)
 # The repo GLB carries the rest pose three.js starts from.
 REPO_GLB = Path(__file__).resolve().parents[3] / "apps/garden/public/assets/models/BirdSmall.glb"
 
@@ -296,10 +300,10 @@ def build(kit, party_style):
 def check(kit):
     objects = list(bpy.data.objects)
     idle = kit.clip_pose_space(objects, "BirdSmall_Idle", 1)
-    kit.size_report(PREFIX, REFERENCE, space=idle)
+    kit.size_report(PREFIX, REFERENCE, space=idle, scale=SCALE)
     kit.proportion_report("BirdSmall_Body", ["BirdSmall_Head"], space=idle)
     kit.triangle_report(PREFIX, BUDGET)
-    kit.thickness_report(PREFIX, SCALE)
+    kit.thickness_report(PREFIX, SCALE, floors=dict.fromkeys(GLINT_NODES, kit.GLINT_MINIMUM))
     # the .blend opens with the Idle clip evaluated into the pivots; three.js
     # starts from the GLB rest (the runner has saved already)
     print(f"CHECK rest pose from GLB: {kit.glb_rest_pose(REPO_GLB)} nodes")

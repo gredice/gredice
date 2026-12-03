@@ -46,8 +46,12 @@ from mathutils import Matrix, Vector
 PREFIX = "Squirrel_"
 SCALE = 0.2  # squirrelActorScale in entities/squirrels/Squirrel.tsx
 BUDGET = 2000  # small critter; the tail is most of it
-# The model this design replaced, in Squirrel_Pause frame 1: width x, length y, height z.
-REFERENCE = (0.76, 1.607, 1.495)
+# The branch-point model (32f6305e9, before #5874) at its runtime scale 0.2, in Squirrel_Pause frame 1:
+# width x, length y, height z in game units (size_report compares at SCALE).
+REFERENCE = (0.1520, 0.3079, 0.3006)
+# Mesh nodes that hold the eye glints: their thickness floor is
+# kit.GLINT_MINIMUM game units, not 0.03.
+GLINT_NODES = ("Squirrel_EyeGlint_L", "Squirrel_EyeGlint_R")
 
 M = {
     "rust": "Material.Squirrel.RustFur",
@@ -546,10 +550,10 @@ def ground_report(kit, feet, samples=8):
 def check(kit):
     objects = list(bpy.data.objects)
     pause = kit.clip_pose_space(objects, "Squirrel_Pause", 1)
-    kit.size_report(PREFIX, REFERENCE, space=pause)
+    kit.size_report(PREFIX, REFERENCE, space=pause, scale=SCALE)
     kit.proportion_report("Squirrel_Body", ["Squirrel_Head", "Squirrel_Muzzle"], space=pause)
     kit.triangle_report(PREFIX, BUDGET)
-    kit.thickness_report(PREFIX, SCALE)
+    kit.thickness_report(PREFIX, SCALE, floors=dict.fromkeys(GLINT_NODES, kit.GLINT_MINIMUM))
     legs = [f"Squirrel_Leg_{s}" for s in ("FL", "FR", "RL", "RR")]
     feet = [f"Squirrel_Paw_{s}" for s in ("FL", "FR", "RL", "RR")]
     kit.clip_report("Squirrel_Body", "Squirrel_Head", legs, feet, ["Squirrel_Tail_Base"])

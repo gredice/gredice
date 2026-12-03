@@ -81,11 +81,11 @@ from mathutils import Vector
 PREFIX = "Hedgehog_"
 SCALE = 1.0  # Hedgehog.tsx draws the GLB at its own size
 BUDGET = 2000  # small critter (GAME_ART "Budget and detail")
-# The GLB at the party-style branch point (cf7ea9c9f^), in HedgehogIdle
-# frame 1: width x, length y, height z. GAME_ART measures against the model
-# before the in-place pass.
+# The branch-point model (32f6305e9, before #5874) at its runtime scale 1, in HedgehogIdle frame 1:
+# width x, length y, height z in game units (size_report compares at SCALE).
 REFERENCE = (0.2283, 0.4312, 0.2391)
-# The GLB this design replaces (the in-place party pass, cf7ea9c9f).
+# The GLB this design replaces (the in-place party pass, cf7ea9c9f), in
+# model units (game units too, at scale 1).
 REPLACED = (0.2237, 0.4336, 0.2596)
 
 PALETTE = "Material.Hedgehog.Palette"
@@ -528,9 +528,13 @@ def bounds_report(kit):
 def check(kit):
     objects = list(bpy.data.objects)
     idle = kit.clip_pose_space(objects, "HedgehogIdle", 1)
-    kit.size_report(PREFIX, REFERENCE, space=idle)
+    kit.size_report(PREFIX, REFERENCE, space=idle, scale=SCALE)
     kit.size_report(PREFIX, REPLACED, space=idle)
     kit.triangle_report(PREFIX, BUDGET)
+    # no glint floor: the glints are islands of Hedgehog_Head (one palette
+    # node with the head and its face parts), and a floor for the node
+    # would loosen them all; a Hedgehog_Head island under 0.03 that is a
+    # glint only needs kit.GLINT_MINIMUM
     kit.thickness_report(PREFIX, SCALE)
     bounds_report(kit)
     # attachment and proportions on the closed core forms (see the module

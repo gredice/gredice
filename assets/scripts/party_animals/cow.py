@@ -2,7 +2,7 @@
 
 Design space is the stored pose (`entities/Cow.tsx` and `entities/cows/`
 pose the rig in code): Blender world, +Z up, the cow faces -Y, its L nodes
-are on +X. Runtime scale 0.66, so 0.03 game units is 0.045 model units.
+are on +X. Runtime scale 0.59, so 0.03 game units is 0.051 model units.
 
 One soft loaf body and one big round head that overlaps it (no neck lump),
 a wide pink muzzle with an ink smile, tall ink eyes with a glint, blush,
@@ -28,10 +28,14 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 PREFIX = "Cow_"
-SCALE = 0.66  # cowModelScale in entities/Cow.tsx
+SCALE = 0.59  # cowModelScale in entities/Cow.tsx
 BUDGET = 3000
-# The model this design replaced, at rest: width x, length y, height z.
-REFERENCE = (1.68, 3.27, 2.03)
+# The branch-point model (32f6305e9, before #5874) at its runtime scale 0.66, at rest:
+# width x, length y, height z in game units (size_report compares at SCALE).
+REFERENCE = (0.9223, 2.0530, 1.2475)
+# Mesh nodes that hold the eye glints: their thickness floor is
+# kit.GLINT_MINIMUM game units, not 0.03.
+GLINT_NODES = ("Cow_EyeGlint_L", "Cow_EyeGlint_R")
 
 M = {
     "fur": "Material.Cow.CreamLight",
@@ -187,10 +191,10 @@ def build(kit, party_style):
 
 
 def check(kit):
-    kit.size_report(PREFIX, REFERENCE)
+    kit.size_report(PREFIX, REFERENCE, scale=SCALE)
     kit.proportion_report("Cow_Body", ["Cow_Head", "Cow_Muzzle"])
     kit.triangle_report(PREFIX, BUDGET, hidden={"Cow_Coat_BlackPatches"})
-    kit.thickness_report(PREFIX, SCALE)
+    kit.thickness_report(PREFIX, SCALE, floors=dict.fromkeys(GLINT_NODES, kit.GLINT_MINIMUM))
     xs = [v.co.x for v in bpy.data.objects["Cow_Body"].data.vertices]
     print(f"CHECK Cow_Body width {max(xs) - min(xs):.3f} (cowAsset test: <= 1.04)")
     legs = [f"Cow_Leg_{s}" for s in ("FL", "FR", "RL", "RR")]

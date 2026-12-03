@@ -2,8 +2,8 @@
 
 Design space is the stored pose (`entities/farmAnimals/FarmAnimals.tsx`
 poses the rig in code, updateGoatPose): Blender world, +Z up, the goat faces
--Y, its L nodes are on +X. Runtime scale 0.392 (goatConfig.scale), so 0.03
-game units is 0.077 model units.
+-Y, its L nodes are on +X. Runtime scale 0.365 (goatConfig.scale), so 0.03
+game units is 0.082 model units.
 
 One soft loaf body with high withers and a low, flat belly on short chunky
 legs (visible leg under 15% of the height), and one rounded long-faced head
@@ -42,10 +42,14 @@ import bpy
 from mathutils import Vector
 
 PREFIX = "Goat_"
-SCALE = 0.392  # goatConfig.scale in entities/farmAnimals/FarmAnimals.tsx
+SCALE = 0.365  # goatConfig.scale in entities/farmAnimals/FarmAnimals.tsx
 BUDGET = 3000
-# The model this design replaced, at rest: width x, length y, height z.
-REFERENCE = (1.297, 2.267, 1.836)
+# The branch-point model (32f6305e9, before #5874) at its runtime scale 0.392, at rest:
+# width x, length y, height z in game units (size_report compares at SCALE).
+REFERENCE = (0.4235, 0.8979, 0.6716)
+# Mesh nodes that hold the eye glints: their thickness floor is
+# kit.GLINT_MINIMUM game units, not 0.03.
+GLINT_NODES = ("Goat_EyeGlint_L", "Goat_EyeGlint_R")
 
 M = {
     "fur": "Material.Goat.CreamLight",
@@ -82,7 +86,7 @@ HEAD = dict(rx=0.37, ry=(0.46, 0.42), rz=(0.4, 0.41), ex=0.9, ey=0.92, ez=0.9, r
             taper={"z": ("x", -0.05)})
 EYE_X, EYE_Z = 0.185, HEAD_C.z + 0.08
 EYE_H, EYE_W = 0.24, 0.18  # 30% of the head height
-GLINT = 0.115  # visible part >= 0.077 model units (0.03 game units)
+GLINT = 0.115  # visible part >= 0.055 model units (0.02 game units, kit.GLINT_MINIMUM)
 LEG_INWARD = 0.05
 LEG_R, LEG_TOP_R = 0.12, 0.11
 HOOF_R, HOOF_H = 0.15, 0.12
@@ -300,10 +304,10 @@ def clearance_report(kit, part, others, poses):
 
 
 def check(kit):
-    kit.size_report(PREFIX, REFERENCE)
+    kit.size_report(PREFIX, REFERENCE, scale=SCALE)
     kit.proportion_report("Goat_Body", ["Goat_Head", "Goat_Jaw"])
     kit.triangle_report(PREFIX, BUDGET)
-    kit.thickness_report(PREFIX, SCALE)
+    kit.thickness_report(PREFIX, SCALE, floors=dict.fromkeys(GLINT_NODES, kit.GLINT_MINIMUM))
     legs = [f"Goat_Leg_{s}" for s in ("FL", "FR", "RL", "RR")]
     feet = [f"Goat_Hoof_{s}" for s in ("FL", "FR", "RL", "RR")]
 

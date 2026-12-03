@@ -56,8 +56,12 @@ from mathutils.kdtree import KDTree
 PREFIX = "Horse_"
 SCALE = 1.0  # Horse.tsx draws the GLB unscaled; Horse_Root carries the rig's scale
 BUDGET = 3000
-# The model this design replaced, in Horse_Idle: width x, length y, height z.
-REFERENCE = (0.746, 1.989, 1.478)
+# The branch-point model (32f6305e9, before #5874) at its runtime scale 1, in Horse_Idle frame 1:
+# width x, length y, height z in game units (size_report compares at SCALE).
+REFERENCE = (0.7465, 1.9069, 1.4364)
+# Mesh nodes that hold the eye glints: their thickness floor is
+# kit.GLINT_MINIMUM game units, not 0.03.
+GLINT_NODES = ("Horse_EyeGlint_L", "Horse_EyeGlint_R")
 
 M = {
     "coat": "Material.Horse.Coat",
@@ -698,10 +702,10 @@ def exposure_report(rest_knee, samples=12):
 def check(kit):
     objects = list(bpy.data.objects)
     idle = kit.clip_pose_space(objects, "Horse_Idle", 1)
-    kit.size_report(PREFIX, REFERENCE, space=idle)
+    kit.size_report(PREFIX, REFERENCE, space=idle, scale=SCALE)
     kit.proportion_report("Horse_Body", ["Horse_Head", "Horse_Muzzle"], space=idle)
     kit.triangle_report(PREFIX, BUDGET)
-    kit.thickness_report(PREFIX, SCALE)
+    kit.thickness_report(PREFIX, SCALE, floors=dict.fromkeys(GLINT_NODES, kit.GLINT_MINIMUM))
     legs = [f"Horse_UpperLeg_{s}" for s in LEGS]
     feet = [f"Horse_Hoof_{s}" for s in LEGS]
     # the neck joins head and body: "head-in" is the neck in the body, and
