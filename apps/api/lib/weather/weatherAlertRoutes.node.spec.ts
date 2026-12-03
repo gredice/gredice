@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as storage from '@gredice/storage';
+import { apiTestApp } from '../http/apiRouteTestUtils';
 
 const warningXml = `<alert>
   <identifier>test-warning</identifier>
@@ -60,9 +61,10 @@ test('weather routes serve no-store during an alert outage and revalidate before
         );
     });
 
-    const { default: weatherRoutes } = await import(
-        '../../app/api/[...route]/data/weatherRoutes'
+    const { default: routeDefinitions } = await import(
+        '../../app/api/_handlers/data/weatherRoutes'
     );
+    const weatherRoutes = apiTestApp(routeDefinitions);
     for (const path of ['/alerts', '/now']) {
         const response = await weatherRoutes.request(path);
         assert.equal(response.status, 200);

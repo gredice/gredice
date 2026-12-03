@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { createAdventReminderRoutes } from '../../app/api/[...route]/adventReminderRoutes';
+import { createAdventReminderRoutes } from '../../app/api/_handlers/adventReminderRoutes';
+import { apiTestApp } from '../http/apiRouteTestUtils';
 import { notificationPreferenceUpdateSchema } from '../notifications/notificationPreferences';
 import sampleManifest from './advent2026.rewardSchedule.json';
 import {
@@ -28,38 +29,40 @@ type RouteDependencies = NonNullable<
     Parameters<typeof createAdventReminderRoutes>[0]
 >;
 function route(overrides: Partial<RouteDependencies> = {}) {
-    return createAdventReminderRoutes({
-        authValidator: () => async (context, next) => {
-            context.set('authContext', {
-                accountId,
-                userId,
-                user: {
-                    id: userId,
-                    accountIds: [accountId],
-                    isTemporary: false,
-                    role: 'user',
-                },
-            });
-            await next();
-        },
-        getCampaign: () => campaign,
-        getSettings: async (resolvedAccountId, resolvedCampaignId) => {
-            assert.equal(resolvedAccountId, accountId);
-            assert.equal(resolvedCampaignId, campaignId);
-            return { ...preferences, enabled: false };
-        },
-        hasPush: async (target) => {
-            assert.deepEqual(target, { accountId, userId });
-            return false;
-        },
-        saveSettings: async (target, settings, clockTime) => {
-            assert.deepEqual(target, { accountId, userId, campaignId });
-            assert.deepEqual(clockTime, now);
-            return { ok: true, settings };
-        },
-        clock: () => now,
-        ...overrides,
-    });
+    return apiTestApp(
+        createAdventReminderRoutes({
+            authValidator: () => async (context, next) => {
+                context.set('authContext', {
+                    accountId,
+                    userId,
+                    user: {
+                        id: userId,
+                        accountIds: [accountId],
+                        isTemporary: false,
+                        role: 'user',
+                    },
+                });
+                await next();
+            },
+            getCampaign: () => campaign,
+            getSettings: async (resolvedAccountId, resolvedCampaignId) => {
+                assert.equal(resolvedAccountId, accountId);
+                assert.equal(resolvedCampaignId, campaignId);
+                return { ...preferences, enabled: false };
+            },
+            hasPush: async (target) => {
+                assert.deepEqual(target, { accountId, userId });
+                return false;
+            },
+            saveSettings: async (target, settings, clockTime) => {
+                assert.deepEqual(target, { accountId, userId, campaignId });
+                assert.deepEqual(clockTime, now);
+                return { ok: true, settings };
+            },
+            clock: () => now,
+            ...overrides,
+        }),
+    );
 }
 
 function put(app: ReturnType<typeof route>, request: unknown) {

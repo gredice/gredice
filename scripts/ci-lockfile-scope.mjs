@@ -44,7 +44,7 @@ function buildGraph(lockfile) {
                 if (workspace && reference.startsWith('link:')) {
                     const target = posix.normalize(posix.join(consumer, reference.slice(5)));
                     if (!Object.hasOwn(lockfile.importers, target)) throw new Error(`Unknown workspace ${target}`);
-                    // This edge is the type-only import of AppType in packages/client/src/hono.ts.
+                    // This edge is the type-only API contract import in @gredice/client.
                     if (target === 'apps/api' && consumer === 'packages/client' && field === 'devDependencies') continue;
                     addEdge(target, consumer);
                 } else {

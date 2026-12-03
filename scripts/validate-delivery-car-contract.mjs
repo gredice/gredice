@@ -48,7 +48,7 @@ const nativeApiClient = read(
     "apps/delivery-android/app/src/main/java/com/gredice/dostava/auth/DeliveryNativeApiClient.java",
 );
 const mobileRoutes = read(
-    "apps/api/app/api/[...route]/deliveryMobileRoutes.ts",
+    "apps/api/app/api/_handlers/deliveryMobileRoutes.ts",
 );
 const androidAutoFlag = read(
     "apps/api/lib/delivery/deliveryAndroidAutoFlag.ts",

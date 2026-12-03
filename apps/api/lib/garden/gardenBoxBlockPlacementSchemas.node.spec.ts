@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { Hono } from 'hono';
-import { validator as zValidator } from 'hono-openapi';
+import { defineApiRoute, validator as zValidator } from '../http/apiRoute';
 import {
     gardenBoxBlockPlacementBodySchema,
     resolveGardenBoxBlockPlacementOperationId,
@@ -9,7 +8,7 @@ import {
 
 describe('garden box block placement route schema', () => {
     it('accepts an old client request without a JSON body', async () => {
-        const app = new Hono().post(
+        const app = defineApiRoute()(
             '/',
             zValidator('json', gardenBoxBlockPlacementBodySchema),
             (context) => context.json(context.req.valid('json')),

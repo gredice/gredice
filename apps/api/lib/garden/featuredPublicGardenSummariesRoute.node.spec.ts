@@ -32,7 +32,8 @@ test('public summaries keep privacy-sensitive responses out of HTTP caches and s
     );
 });
 
-test('an empty summary list succeeds and repository failures remain failures', async () => {
+test('an empty summary list succeeds and repository failures remain failures', async (t) => {
+    t.mock.method(console, 'error', () => {});
     const empty = await featuredPublicGardenSummariesRoute(
         async () => [],
     ).request('/public/featured/summaries');
@@ -40,12 +41,9 @@ test('an empty summary list succeeds and repository failures remain failures', a
     const unavailable = featuredPublicGardenSummariesRoute(async () => {
         throw new Error('Unavailable');
     });
-    unavailable.onError((_error, context) =>
-        context.json({ error: 'Unavailable' }, 503),
-    );
     assert.equal(
         (await unavailable.request('/public/featured/summaries')).status,
-        503,
+        500,
     );
 });
 
@@ -98,14 +96,10 @@ test('a traced summary failure preserves the HTTP error without logging storage 
     const app = featuredPublicGardenSummariesRoute(async () => {
         throw failure;
     });
-    app.onError((error, context) => {
-        assert.equal(error, failure);
-        return context.json({ error: 'Unavailable' }, 503);
-    });
     const response = await app.request('/public/featured/summaries', {
         headers: { 'x-gredice-featured-trace': traceId },
     });
-    assert.equal(response.status, 503);
+    assert.equal(response.status, 500);
     assert.equal(response.headers.get('x-gredice-featured-trace'), traceId);
     assert.equal(info.mock.callCount(), 1);
     assert.equal(errors.mock.callCount(), 1);

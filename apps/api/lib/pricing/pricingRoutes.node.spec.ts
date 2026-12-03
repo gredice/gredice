@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createPricingRoutes } from '../../app/api/[...route]/pricingRoutes';
+import { createPricingRoutes } from '../../app/api/_handlers/pricingRoutes';
 import { GET as publish } from '../../app/api/internal/cron/publish-price-list/route';
+import { apiTestApp } from '../http/apiRouteTestUtils';
 
 test('public pricing responds without authentication and preserves unknown reference prices', async () => {
     const entries = [
@@ -18,20 +19,25 @@ test('public pricing responds without authentication and preserves unknown refer
             anchorPrice: null,
         },
     ];
-    const response = await createPricingRoutes(async () => entries).request(
-        '/',
-    );
+    const response = await apiTestApp(
+        createPricingRoutes(async () => entries),
+    ).request('/');
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), entries);
 });
 
-test('failed pricing loads do not become a successful empty catalog', async () => {
-    const route = createPricingRoutes(async () => {
-        throw new Error('unavailable');
-    });
-    route.onError(() => new Response('Unavailable', { status: 503 }));
+test('failed pricing loads do not become a successful empty catalog', async (t) => {
+    const failure = new Error('unavailable');
+    const logError = t.mock.method(console, 'error', () => {});
+    const route = apiTestApp(
+        createPricingRoutes(async () => {
+            throw failure;
+        }),
+    );
     const response = await route.request('/');
-    assert.equal(response.status, 503);
+    assert.equal(response.status, 500);
+    assert.equal(response.headers.get('Cache-Control'), null);
+    assert.deepEqual(logError.mock.calls[0]?.arguments, [failure]);
 });
 
 test('price-list publication rejects unauthenticated requests even without a configured secret', async () => {

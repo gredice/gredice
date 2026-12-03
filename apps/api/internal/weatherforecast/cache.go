@@ -20,6 +20,8 @@ import (
 	"github.com/andybalholm/brotli"
 )
 
+const WeatherShortTermCacheControl = "public, max-age=300, s-maxage=300, stale-while-revalidate=60"
+
 // ForecastCacheKey is the logical key used by the TypeScript forecast consumers.
 const ForecastCacheKey = "forecastBjelovar"
 

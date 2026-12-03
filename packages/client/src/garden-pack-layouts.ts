@@ -3,8 +3,8 @@ import {
     gardenPackGroupPlacementPublicResponseSchema,
     gardenPackLayoutsResponseSchema,
 } from '@gredice/storage/gardenPackGroupPlacementContract';
-import type { InferRequestType, InferResponseType } from 'hono';
-import { clientAuthenticated } from './hono';
+import type { InferRequestType, InferResponseType } from './api-client';
+import { clientAuthenticated } from './api-client';
 
 export { gardenPackGroupPlacementBodySchema };
 export function parseGardenPackGroupPlacementBody(

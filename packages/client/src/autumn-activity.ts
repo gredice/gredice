@@ -3,8 +3,8 @@ import {
     autumnActivityResponseSchema,
     autumnActivityStateSchema,
 } from '@gredice/storage/autumnActivityContract';
-import type { InferRequestType, InferResponseType } from 'hono';
-import { clientAuthenticated } from './hono';
+import type { InferRequestType, InferResponseType } from './api-client';
+import { clientAuthenticated } from './api-client';
 
 const endpoint = () =>
     clientAuthenticated().api.accounts.current['autumn-activity'];

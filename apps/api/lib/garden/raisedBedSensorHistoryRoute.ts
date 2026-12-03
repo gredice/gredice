@@ -1,9 +1,9 @@
 import { getRaisedBed, getRaisedBedSensors } from '@gredice/storage';
-import { Hono, type MiddlewareHandler } from 'hono';
-import { describeRoute, validator as zValidator } from 'hono-openapi';
 import { z } from 'zod';
 import { authSecurity } from '../docs/security';
-import { type AuthVariables, authValidator } from '../hono/authValidator';
+import { describeRoute, validator as zValidator } from '../http/apiOpenApi';
+import { defineApiRoute, type MiddlewareHandler } from '../http/apiRoute';
+import { type AuthVariables, authValidator } from '../http/authValidator';
 import { readRaisedBedSensorHistory } from './readRaisedBedSensorHistory';
 
 export function raisedBedSensorHistoryRoute(
@@ -27,7 +27,7 @@ export function raisedBedSensorHistoryRoute(
         >;
     } = { auth: authValidator, getRaisedBed, getRaisedBedSensors },
 ) {
-    return new Hono<{ Variables: AuthVariables }>().get(
+    return defineApiRoute<{ Variables: AuthVariables }>()(
         '/:gardenId/raised-beds/:raisedBedId/sensors/:sensorId/:type',
         describeRoute({
             description:

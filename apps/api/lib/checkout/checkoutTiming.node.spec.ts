@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Hono } from 'hono';
+import { defineApiRoute } from '../http/apiRoute';
 import {
     CheckoutTiming,
     type CheckoutTimingVariables,
@@ -137,31 +137,21 @@ test('checkout item count and response status use bounded categories', () => {
 test('checkout timing middleware emits one record for every response path', async () => {
     let currentTime = 0;
     const records: Array<Record<string, unknown>> = [];
-    const app = new Hono<{ Variables: CheckoutTimingVariables }>();
-    app.use(
-        checkoutTimingMiddleware({
-            now: () => currentTime,
-            write: (level, event, attributes) => {
-                records.push({ level, event, ...attributes });
-            },
-        }),
-    );
-    app.get('/auth-rejection', (context) => context.json({}, 401));
-    app.get('/schema-rejection', (context) => context.json({}, 400));
-    app.get('/success', (context) => context.json({ ok: true }));
-    app.get('/unexpected', () => {
-        throw new Error('private failure details');
+    type TimingEnv = { Variables: CheckoutTimingVariables };
+    const defineTimingRoute = defineApiRoute<TimingEnv>();
+    const timing = checkoutTimingMiddleware<TimingEnv>({
+        now: () => currentTime,
+        write: (level, event, attributes) => {
+            records.push({ level, event, ...attributes });
+        },
     });
-    app.onError((_error, context) => context.json({}, 500));
-
-    for (const path of [
-        '/auth-rejection',
-        '/schema-rejection',
-        '/success',
-        '/unexpected',
-    ]) {
+    for (const status of [401, 400, 200, 500]) {
         currentTime += 5;
-        await app.request(path);
+        const route = defineTimingRoute('/', timing, (context) => {
+            if (status === 500) throw new Error('private failure details');
+            return context.json({}, status);
+        });
+        await route.request('/');
     }
 
     assert.equal(records.length, 4);

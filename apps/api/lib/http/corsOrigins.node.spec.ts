@@ -21,7 +21,7 @@ describe('CORS origins', () => {
     it('allows known Gredice Vercel preview project origins', () => {
         assert.equal(
             isAllowedCorsOrigin(
-                'https://app-git-renovate-hono-4x-gredice.vercel.app',
+                'https://app-git-update-routes-gredice.vercel.app',
             ),
             true,
         );

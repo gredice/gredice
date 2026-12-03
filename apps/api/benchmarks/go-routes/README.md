@@ -144,12 +144,16 @@ each run.
 
 ## Route selection
 
-Forecast loading now has an opt-in Go path. The native worker fetches and
-validates the full DHMZ XML, then forwards the original issue metadata and
-Bjelovar XML to the existing TypeScript forecast and freshness rules.
-`GET /api/data/weather`, `GET /api/data/weather/now`, and the farm-weather
-cron share this transport. Forecast cache hits still use the existing
-TypeScript response path.
+`GET /api/data/weather` is a native Next.js Go route. It validates the DHMZ XML,
+applies forecast freshness rules, reads and writes the shared Redis forecast
+cache, and returns the existing JSON and CDN cache headers. The protected
+transport comparison is served by `/api/internal/weather/verify`. The weather
+history range is also a Go route, using the existing PostgreSQL history table.
+
+`GET /api/data/weather/now` and the farm-weather schedule use TypeScript to
+resolve farm and alert data. For forecast cache misses they can call the
+opt-in Go worker, which extracts the Bjelovar XML and the issue timestamp.
+The TypeScript caller applies the forecast and freshness rules for that path.
 
 Build API with Turbopack and Go 1.26 or newer. The runtime can use either
 transport from the same build. Set `GREDICE_WEATHER_GO=1` at runtime,

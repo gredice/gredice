@@ -4,7 +4,8 @@ import type {
     EntityStandardized,
     OutletOfferWithAvailability,
 } from '@gredice/storage';
-import { createOutletRoutes } from '../../app/api/[...route]/outletRoutes';
+import { createOutletRoutes } from '../../app/api/_handlers/outletRoutes';
+import { apiTestApp } from '../http/apiRouteTestUtils';
 
 function offer(): OutletOfferWithAvailability {
     return {
@@ -31,15 +32,17 @@ function offer(): OutletOfferWithAvailability {
 
 test('empty offer variants skip catalogue work while checking current availability each time', async () => {
     const includes: boolean[] = [];
-    const route = createOutletRoutes({
-        listOffers: async ({ includeSoldOut = false } = {}) => {
-            includes.push(includeSoldOut);
-            return [];
-        },
-        loadPlantSorts: async () => {
-            throw new Error('Empty offers must not load catalogue');
-        },
-    });
+    const route = apiTestApp(
+        createOutletRoutes({
+            listOffers: async ({ includeSoldOut = false } = {}) => {
+                includes.push(includeSoldOut);
+                return [];
+            },
+            loadPlantSorts: async () => {
+                throw new Error('Empty offers must not load catalogue');
+            },
+        }),
+    );
     for (const query of ['', '?includeSoldOut=true']) {
         const response = await route.request(`/offers${query}`);
         assert.equal(response.status, 200);
@@ -60,12 +63,16 @@ test('missing, expired and sold-out details do not load the catalogue', async ()
         { ...offer(), remainingQuantity: 0 },
         { ...offer(), endAt: new Date(0) },
     ]) {
-        const route = createOutletRoutes({
-            findOffer: async () => item,
-            loadPlantSorts: async () => {
-                throw new Error('Unavailable offer must not load catalogue');
-            },
-        });
+        const route = apiTestApp(
+            createOutletRoutes({
+                findOffer: async () => item,
+                loadPlantSorts: async () => {
+                    throw new Error(
+                        'Unavailable offer must not load catalogue',
+                    );
+                },
+            }),
+        );
         assert.equal((await route.request('/offers/1')).status, 404);
     }
 });
@@ -77,14 +84,16 @@ test('nonempty offers load the catalogue once and preserve live quantity and pri
         information: { name: 'Sadnica' },
     };
     let loads = 0;
-    const route = createOutletRoutes({
-        listOffers: async () => [item, { ...item, id: 2 }],
-        findOffer: async () => item,
-        loadPlantSorts: async () => {
-            loads++;
-            return new Map([[101, plantSort]]);
-        },
-    });
+    const route = apiTestApp(
+        createOutletRoutes({
+            listOffers: async () => [item, { ...item, id: 2 }],
+            findOffer: async () => item,
+            loadPlantSorts: async () => {
+                loads++;
+                return new Map([[101, plantSort]]);
+            },
+        }),
+    );
     const list = await route.request('/offers');
     assert.equal(list.status, 200);
     const body = await list.json();
@@ -96,12 +105,18 @@ test('nonempty offers load the catalogue once and preserve live quantity and pri
     assert.equal(loads, 2);
 });
 
-test('availability failures remain failures rather than cached empty offers', async () => {
-    const route = createOutletRoutes({
-        listOffers: async () => {
-            throw new Error('Unavailable');
-        },
-    });
-    route.onError(() => new Response('Unavailable', { status: 503 }));
-    assert.equal((await route.request('/offers')).status, 503);
+test('availability failures remain failures rather than cached empty offers', async (t) => {
+    const failure = new Error('Unavailable');
+    const logError = t.mock.method(console, 'error', () => {});
+    const route = apiTestApp(
+        createOutletRoutes({
+            listOffers: async () => {
+                throw failure;
+            },
+        }),
+    );
+    const response = await route.request('/offers');
+    assert.equal(response.status, 500);
+    assert.equal(response.headers.get('Cache-Control'), null);
+    assert.deepEqual(logError.mock.calls[0]?.arguments, [failure]);
 });
