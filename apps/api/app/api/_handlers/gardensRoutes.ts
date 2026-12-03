@@ -748,6 +748,11 @@ function serializePublicGardenPreviewImages(
 }
 
 type GardenDetail = NonNullable<Awaited<ReturnType<typeof getGarden>>>;
+type PrivateGardenSceneFields = {
+    fields:
+        | GardenDetail['raisedBeds'][number]['fields']
+        | PublicGardenRaisedBed['fields'];
+} & ReturnType<typeof serializeRaisedBedPlantingsForGardenView>;
 type GardenSceneDetail<TRaisedBed extends PublicGardenRaisedBed> = Omit<
     GardenDetail,
     'raisedBeds'
@@ -977,7 +982,7 @@ async function getAuthorizedGardenPreviewSource(
         garden,
         blocks,
         operations,
-        (raisedBed) => ({
+        (raisedBed): PrivateGardenSceneFields => ({
             fields: raisedBed.fields,
             ...serializeRaisedBedPlantingsForGardenView(raisedBed.plantings),
         }),
