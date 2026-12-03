@@ -1487,7 +1487,7 @@ export async function getRaisedBedFieldPlantCycles(raisedBedId: number) {
     });
 }
 
-function reduceRaisedBedFieldWithEvents(
+export function reduceRaisedBedFieldWithEvents(
     field: SelectRaisedBedField,
     eventsForAggregate: RaisedBedFieldPlantCycleEvent[],
 ) {

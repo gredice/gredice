@@ -57,12 +57,15 @@ import {
     type RaisedBedWeedStateSource,
 } from './eventsRepo';
 import { getOperationsByIds } from './operationsRepo';
+import { publicGardenRaisedBedsQuery } from './publicGardenRaisedBedsQuery';
 import {
     getRaisedBedFieldsWithEvents,
     getRaisedBedFieldsWithEventsForBeds,
     normalizeRaisedBedFieldsForMerge,
+    type RaisedBedFieldPlantCycle,
     type RaisedBedFieldWithEvents,
     type RaisedBedWeedState,
+    reduceRaisedBedFieldWithEvents,
 } from './raisedBedFieldsRepo';
 import {
     getRaisedBedPlantingsForRaisedBeds,
@@ -92,6 +95,74 @@ type RaisedBedWithFields = typeof raisedBeds.$inferSelect & {
     plantings: RaisedBedPlantingWithFields[];
     weedState: RaisedBedWeedState | null;
 };
+
+type PrivateAssignmentField =
+    | 'assignedAt'
+    | 'assignedBy'
+    | 'assignedUserId'
+    | 'assignedUserIds';
+
+type PublicGardenRaisedBedField = Omit<
+    RaisedBedFieldWithEvents,
+    PrivateAssignmentField | 'plantCycles'
+> & {
+    plantCycles: Omit<RaisedBedFieldPlantCycle, PrivateAssignmentField>[];
+};
+
+export type PublicGardenRaisedBed = Pick<
+    typeof raisedBeds.$inferSelect,
+    | 'id'
+    | 'name'
+    | 'physicalId'
+    | 'blockId'
+    | 'status'
+    | 'orientation'
+    | 'createdAt'
+    | 'updatedAt'
+> & {
+    fields: PublicGardenRaisedBedField[];
+    weedState: RaisedBedWeedState | null;
+};
+
+type WithDatabaseDateStrings<T extends { createdAt: Date; updatedAt: Date }> =
+    Omit<T, 'createdAt' | 'updatedAt'> & {
+        createdAt: string;
+        updatedAt: string;
+    };
+
+type PublicGardenRaisedBedEventRow = Omit<
+    RaisedBedFieldPlantCycleEvent,
+    'createdAt'
+> & { createdAt: string };
+
+type PublicGardenRaisedBedRow = WithDatabaseDateStrings<
+    Omit<PublicGardenRaisedBed, 'fields' | 'weedState'>
+> & {
+    weedEvent: PublicGardenRaisedBedEventRow | null;
+    fields: (WithDatabaseDateStrings<typeof raisedBedFields.$inferSelect> & {
+        events: PublicGardenRaisedBedEventRow[];
+    })[];
+};
+
+function publicGardenRaisedBedRows(
+    result: unknown,
+): PublicGardenRaisedBedRow[] {
+    if (
+        !result ||
+        typeof result !== 'object' ||
+        !('rows' in result) ||
+        !Array.isArray(result.rows)
+    ) {
+        throw new Error(
+            'Public Garden raised-bed query returned no rows array.',
+        );
+    }
+
+    return result.rows;
+}
+
+const [publicRaisedBedsQueryBeforeId, publicRaisedBedsQueryAfterId] =
+    publicGardenRaisedBedsQuery.split('$1');
 
 function parseWeedStateLevel(value: unknown): RaisedBedWeedStateLevel | null {
     switch (value) {
@@ -498,6 +569,40 @@ export async function getRaisedBeds(
 ) {
     return (
         (await getRaisedBedsForGardens([gardenId], filters)).get(gardenId) ?? []
+    );
+}
+
+/** Read the bed and field inputs used by the public Garden scene in one query. */
+export async function getPublicGardenRaisedBeds(gardenId: number) {
+    const result = await storage().execute(
+        sql`${sql.raw(publicRaisedBedsQueryBeforeId)}${gardenId}${sql.raw(publicRaisedBedsQueryAfterId)}`,
+    );
+
+    return publicGardenRaisedBedRows(result).map(
+        ({ fields, weedEvent, ...bed }) => ({
+            ...bed,
+            createdAt: new Date(bed.createdAt),
+            updatedAt: new Date(bed.updatedAt),
+            weedState: weedEvent
+                ? weedStateFromEvent({
+                      ...weedEvent,
+                      createdAt: new Date(weedEvent.createdAt),
+                  })
+                : null,
+            fields: fields.map(({ events, ...field }) =>
+                reduceRaisedBedFieldWithEvents(
+                    {
+                        ...field,
+                        createdAt: new Date(field.createdAt),
+                        updatedAt: new Date(field.updatedAt),
+                    },
+                    events.map((event) => ({
+                        ...event,
+                        createdAt: new Date(event.createdAt),
+                    })),
+                ),
+            ),
+        }),
     );
 }
 
