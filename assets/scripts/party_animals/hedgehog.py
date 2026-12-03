@@ -69,7 +69,10 @@ hold the front leg tops.
 bean, the head ball and the snout), on objects it makes and never saves:
 the tufts' buried, open bases inside the body node would otherwise count as
 surfaces. It also reports, at every frame of each clip, the bounds
-hedgehogModel.unit.ts takes (each mesh's box turned with its node).
+hedgehogModel.unit.ts takes (each mesh's box turned with its node), and
+holds the glints, islands of Hedgehog_Head picked by their colour, to
+kit.GLINT_MINIMUM and the node's other islands to 0.03
+(`head_island_report`).
 """
 
 import math
@@ -150,10 +153,11 @@ HEAD_ROWS = [  # on the crown and the back of the head, standing on the cap
 
 # eyes: the squirrel's construction, about the size the critters show in the
 # game (squirrel 0.068 tall, rabbit 0.079); the glint pad's rim tucks under
-# the eye, so about 0.03 of it shows
+# the eye, so about 0.02 of it shows (kit.GLINT_MINIMUM), 0.38 of the eye's
+# width
 EYE_AT = Vector((0.046, 0.09, 0.016))  # from the head centre, x mirrored
 EYE_H, EYE_W = 0.08, 0.064  # 45% of the head height (critters: about half)
-GLINT = 0.036
+GLINT = 0.0235
 GLINT_UP, GLINT_SIDE = 0.18, 0.08
 BLUSH_AT = Vector((0.07, 0.068, -0.03))
 BLUSH_H, BLUSH_W = 0.037, 0.052
@@ -484,6 +488,60 @@ def core_object(name, part, parent, space):
     return obj
 
 
+def head_island_report(kit):
+    """The glint check for Hedgehog_Head, whose islands include the eye
+    glints: each island's narrowest width across at the runtime scale, as
+    kit.thickness_report measures it. The glints are the islands whose
+    every face carries the glint colour (COLOURS["glint"] as the vertex
+    colour `rebuild_coloured` writes) and need kit.GLINT_MINIMUM; every
+    other island of the node needs kit.THICKNESS_MINIMUM."""
+    import party_style
+
+    glint = Vector(party_style.screen_to_albedo(COLOURS["glint"]))
+    dirs = []
+    for i in range(300):
+        z = 1 - (i + 0.5) / 300
+        r = math.sqrt(1 - z * z)
+        a = i * 2.399963
+        dirs.append(Vector((r * math.cos(a), r * math.sin(a), z)))
+    obj = bpy.data.objects["Hedgehog_Head"]
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.transform(obj.matrix_world)
+    bm.faces.ensure_lookup_table()
+    colour = bm.loops.layers.float_color["Color"]
+    glints, others = [], []
+    seen = set()
+    for f in bm.faces:
+        if f.index in seen:
+            continue
+        stack, island = [f], []
+        while stack:
+            g = stack.pop()
+            if g.index in seen:
+                continue
+            seen.add(g.index)
+            island.append(g)
+            stack.extend(h for e in g.edges for h in e.link_faces if h.index not in seen)
+        pts = list({v.co.copy().freeze() for g in island for v in g.verts})
+        widths = [(max(p.dot(d) for p in pts) - min(p.dot(d) for p in pts), d) for d in dirs]
+        thin, dmin = min(widths, key=lambda w: w[0])
+        across = min(w for w, d in widths if abs(d.dot(dmin)) < 0.1) * SCALE
+        is_glint = all((Vector(loop[colour][:3]) - glint).length < 1e-3 for g in island for loop in g.loops)
+        (glints if is_glint else others).append((across, thin * SCALE))
+    bm.free()
+    glint_text = ", ".join(f"{a:.4f}" + (" <--" if a < kit.GLINT_MINIMUM else "") for a, _ in sorted(glints))
+    if len(glints) != 2:
+        glint_text += f"  <-- {len(glints)} GLINT ISLANDS, 2 EXPECTED"
+    under = [a for a, thin in others if a < kit.THICKNESS_MINIMUM and thin < 0.2]
+    narrowest = min(a for a, _ in others)
+    other_text = f"{len(others)} other islands, narrowest {narrowest:.3f}"
+    if under:
+        other_text += " <-- UNDER: " + ", ".join(f"{a:.3f}" for a in sorted(under))
+    print(f"CHECK Hedgehog_Head islands across (game units): glints (at least {kit.GLINT_MINIMUM}) {glint_text}; "
+          f"{other_text} (at least {kit.THICKNESS_MINIMUM})")
+
+
 def bounds_report(kit):
     """Per clip, at every frame, the bounds hedgehogModel.unit.ts takes:
     three.js `Box3.setFromObject`, which turns each mesh's own bounding box
@@ -531,11 +589,11 @@ def check(kit):
     kit.size_report(PREFIX, REFERENCE, space=idle, scale=SCALE)
     kit.size_report(PREFIX, REPLACED, space=idle)
     kit.triangle_report(PREFIX, BUDGET)
-    # no glint floor: the glints are islands of Hedgehog_Head (one palette
-    # node with the head and its face parts), and a floor for the node
-    # would loosen them all; a Hedgehog_Head island under 0.03 that is a
-    # glint only needs kit.GLINT_MINIMUM
-    kit.thickness_report(PREFIX, SCALE)
+    # The glints are islands of Hedgehog_Head (one palette node with the
+    # head and its face parts), so the node takes the glint floor here and
+    # head_island_report holds every other island of it to 0.03.
+    kit.thickness_report(PREFIX, SCALE, floors={"Hedgehog_Head": kit.GLINT_MINIMUM})
+    head_island_report(kit)
     bounds_report(kit)
     # attachment and proportions on the closed core forms (see the module
     # docstring); the feet are measured as they are

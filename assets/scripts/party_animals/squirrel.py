@@ -12,8 +12,9 @@ are short stubs and the paws gather under the body, so the tuck reads as a
 crouch. Legs, paws, ears and tail slices are authored in their own pivot
 frames, so every clip moves them cleanly. Runtime scale 0.2
 (squirrelActorScale in entities/squirrels/Squirrel.tsx), so 0.03 game units
-is 0.15 model units: every visible part, glints included, is at least that
-across. No runtime colour overrides.
+is 0.15 model units: every visible part is at least that across, and the
+eye glints at least kit.GLINT_MINIMUM (0.02 game units, 0.1 model units).
+No runtime colour overrides.
 
 A small bean body, a big round head that sits on the
 chest, big ink eyes with a glint at the upper left, pink blush, a cream
@@ -30,9 +31,11 @@ bend, rings of twice the segments at every cut so a twist cannot saw-tooth
 them through each other, and exact normals written as custom normals, so
 the two sides of a cut shade as one surface.
 
-The eyes are about half the head's height, more than GAME_ART's pets: at
-this scale a glint 0.03 game units across is 0.15 model units, and on a
-smaller eye it covered the eye like a fried egg. Squirrel_Forage lowers the
+The eyes are about half the head's height, more than GAME_ART's pets: they
+were sized when a glint had to be 0.03 game units (0.15 model units)
+across, which covered a smaller eye like a fried egg. The glint is now 0.02
+game units across, about 0.42 of the eye's width, with ink all round it.
+Squirrel_Forage lowers the
 body 0.05 and pitches it 10 degrees down while the front legs dig, so the
 front paws reach 0.06 to 0.11 into the ground there (the old model 0.065);
 every other clip keeps the paws within 0.03 of the ground.
@@ -86,10 +89,11 @@ PAW_R, PAW_H = 0.1, 0.17
 HIND_R, HIND_H = 0.11, 0.17
 HIND_TOE = 0.0  # no forward reach: the hind legs tilt 38 degrees forward in Pause, which lifted a toe
 EYE_H, EYE_W = 0.34, 0.28
-# The glint pad's full width; its rim tucks under the eye, so about 0.15
-# (0.03 game units) of it shows. Its centre sits up and to the viewer's
-# left of the eye centre, by these fractions of the eye's height and width.
-GLINT = 0.18
+# The glint pad's full width; its rim tucks under the eye, so about 0.1
+# (0.02 game units, kit.GLINT_MINIMUM) of it shows. Its centre sits up and
+# to the viewer's left of the eye centre, by these fractions of the eye's
+# height and width.
+GLINT = 0.110
 GLINT_UP, GLINT_SIDE = 0.18, 0.13
 TAIL_SEGMENTS = 10
 TAIL = "warm"  # a lighter plume reads apart from the body
@@ -184,14 +188,14 @@ def ear(kit, ear_part, inner_part, tuft_part, frame, base, tip, face, lean=math.
 
 
 def eye(kit, eye_part, glint_part, surface, core, target, height, width, glint):
-    """kit.eye with a round glint that keeps 0.03 game units across.
+    """kit.eye with a round glint that keeps kit.GLINT_MINIMUM across.
 
-    At the runtime scale of 0.2 a glint 0.03 game units across is 0.15
-    model units, about half the eye's width even on these big eyes; it sits
-    up and to the viewer's left by GLINT_UP and GLINT_SIDE, as far as it
-    can go before the eye's rim would fold it, so the eye reads as a dark
-    eye with a highlight and not as a white eye with a violet rim. Its rim
-    rolls down over the outer fifth only, so most of the pad shows."""
+    At the runtime scale of 0.2 a glint 0.02 game units across is 0.1
+    model units, about 0.42 of the eye's width; it sits up and to the
+    viewer's left by GLINT_UP and GLINT_SIDE with ink all round it, so the
+    eye reads as a dark eye with a highlight and not as a white eye with a
+    violet rim. Its rim rolls down over the outer fifth only, so most of
+    the pad shows."""
     centre, normal = kit.pad(eye_part, M["ink"], surface, target, core, height / 2, width / 2, 0.01,
                              u_hint=(0, 0, 1), rim=0.012, dome=0.02, segments=12, rings=(0.0, 0.6, 0.9, 1.0),
                              lift=(1.0, 0.85, 0.35, None))

@@ -16,7 +16,8 @@ middle (its pivot above the middle's), the eye stalks and the lower feelers
 turn at their roots in the head. Design space is the stored pose: Blender
 world, +Z up, the slug faces -Y, its L nodes are on +X. Runtime scale 0.21
 (slugActorScale in entities/slugs/slugBehavior.ts), so 0.03 game units is
-0.143 model units.
+0.143 model units, and the eye glints' kit.GLINT_MINIMUM (0.02 game units)
+is 0.095.
 
 One smooth tapered body from a single loft profile: a round face at the
 front, a soft rounded tail tip that curls up a little at the back. The
@@ -35,9 +36,9 @@ head and the rear bending at the joints under its ends, the feeding dip),
 so the body never cuts through it, and the only place the mantle meets the
 body is hidden under the lip. Three big cream spots lie on its plateau.
 Chunky eye stalks splay in a soft V to big ink eye balls with a round
-glint, two short club-tipped lower feelers stick out forward at the front
-corners of the face (pointing out and a little up, so they never read as
-legs), and the cheeks blush (on the Mouth node).
+glint 0.4 of the eye's width, two short club-tipped lower feelers stick out
+forward at the front corners of the face (pointing out and a little up, so
+they never read as legs), and the cheeks blush (on the Mouth node).
 """
 
 import math
@@ -163,7 +164,7 @@ EYE_R = (0.122, 0.118, 0.158)  # eye ball radii x, y, z: a tall oval 0.24 wide, 
 # eyes sit far enough apart that they never touch.
 EYE_X, EYE_Y, EYE_Z = 0.222, -0.84, 0.53
 STALK_R = (0.086, 0.076)  # base, top: >= 0.0715 everywhere
-GLINT = 0.21  # round glint, nominal: it wraps the ball and measures about 0.15 across
+GLINT = 0.123  # round glint, nominal: it wraps the ball and shows about 0.098 across (0.0205 game units)
 
 
 def _catmull(values, ys, y):

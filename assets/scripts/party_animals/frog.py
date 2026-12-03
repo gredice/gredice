@@ -29,7 +29,8 @@ dome sinks into it when it moves down, and one in front of the eye would
 float. So the blink closes the eye itself: Frog_Eye_* squash toward the
 dome's equator and sink under the green dome from the top, like a lid coming
 down, and Frog_EyeGlint_* ride the same squash while they shrink onto their
-centre, gone before the eye is mostly shut. Nothing animates the lids any
+centre, gone from frame 3 to frame 10, while the eye is half shut or more.
+Nothing animates the lids any
 more; they, Frog_Pupil_* and Frog_Belly are hidden nubs (the eye is one ink
 pad, and the belly faces the ground).
 """
@@ -100,9 +101,10 @@ EYE_DIR = Vector((0.42, 1.0, 0.4))  # out, forward, up (x mirrored)
 EYE_ANG = (0.8, 0.74)
 EYE_RINGS, EYE_LIFT = (0.0, 0.7, 0.92, 1.0), (0.024, 0.022, 0.015, -0.012)
 # glint: up and toward the viewer's left (+X for a frog facing +Y), as
-# fractions of the eye's half angles, its angular half sizes (0.148 model
-# units, 0.03 game units, across) and heights
-GLINT_AT, GLINT_ANG = (0.34, 0.26), (0.5, 0.46)
+# fractions of the eye's half angles; its angular half sizes up and across
+# (it shows kit.GLINT_MINIMUM, 0.02 game units, across and a little taller,
+# about 0.46 of the eye's width) and heights
+GLINT_AT, GLINT_ANG = (0.34, 0.26), (0.346, 0.323)
 GLINT_LIFT = (0.031, 0.029, 0.014)
 # lower face: a cream pad whose top edge is the smile (in the pad's plane:
 # u up, v across; the smile rises SMILE_K * v^2 to the corners)
@@ -223,11 +225,11 @@ def blink_shut(kit, frame):
 
 
 def glint_size(kit, frame):
-    """The glints' scale at `frame`: they shrink away by frame 4 and grow
-    back from frame 9, so they are gone while the eyes are a quarter of
-    their height or less (`blink_shut` 0.84 or more) and never sit on a
-    sliver of eye or on the dome's green."""
-    return max(1.0 - kit.smoothstep(1, 4, frame), kit.smoothstep(BLINK_FRAMES - 3, BLINK_FRAMES, frame))
+    """The glints' scale at `frame`: half size at frame 2, gone from frame 3
+    to frame 10 and half size again at frame 11, so they are gone while the
+    eyes are 55% of their height or less (`blink_shut` 0.5 or more) and
+    never sit on a sliver of eye or on the dome's green."""
+    return max(1.0 - kit.smoothstep(1, 3, frame), kit.smoothstep(BLINK_FRAMES - 2, BLINK_FRAMES, frame))
 
 
 def set_clip_track(obj, track_name, keys):
