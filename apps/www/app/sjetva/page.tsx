@@ -113,7 +113,7 @@ export default async function SowingPage() {
                         biljke možeš pronaći na stranici{' '}
                         <a href={KnownPages.Plants}>biljaka</a>.
                     </p>
-                    <h2>
+                    <h2 id="zakazivanje">
                         <GameJournalIcon
                             aria-hidden
                             className="mr-2 inline-block size-7 align-text-bottom"
@@ -121,11 +121,12 @@ export default async function SowingPage() {
                         Zakazivanje
                     </h2>
                     <p>
-                        Kao i ostale radnje u Gredicama, sjetvu možeš zakazati
-                        unaprijed. Odaberi datum koji ti odgovara, a naš će tim
-                        pripremiti gredicu točno kada želiš. Sve potvrđene i
-                        nadolazeće radnje pregledavaš na istom mjestu u
-                        aplikaciji.
+                        Sjetvu možeš zakazati najranije za sutra. Od 1. prosinca
+                        do kraja veljače možeš odabrati termin do{' '}
+                        <strong>180 dana unaprijed</strong>. Od ožujka do kraja
+                        studenoga najkasniji termin je tri kalendarska mjeseca
+                        od sutra. Potvrđene i nadolazeće radnje možeš pregledati
+                        u aplikaciji.
                     </p>
                     <h2 id="kalendar-sjetve">
                         <GameCalendarIcon
@@ -187,10 +188,9 @@ export default async function SowingPage() {
                     <p>
                         Imaj na umu da je kalendar sjetve orijentacijski i da se
                         može prilagoditi ovisno o vremenskim uvjetima i
-                        dostupnosti te tvojim željama i radoznalosti. Nema
-                        nikakvih ograničenja u broju sjetvi, kombinacijama i
-                        vremenu sjetve, pa slobodno eksperimentiraj i istražuj
-                        nove biljke!
+                        dostupnosti te tvojim željama i radoznalosti. Isprobaj
+                        različite kombinacije biljaka i odaberi među dostupnim
+                        terminima za sjetvu.
                     </p>
                     <h2 id="kalendar-rasta">
                         <GameLeafIcon

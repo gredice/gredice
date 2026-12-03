@@ -42,6 +42,10 @@ not a warning and must not be inferred from today's catalogue.
   field HUD; legacy plant cycles retain the status menu below.
 - Collision/capacity validation remains in the sowing picker. Removing a legacy
   information notice does not relax those checks.
+- The Garden sowing picker offers dates starting tomorrow. From December 1
+  through the last day of February, it offers dates up to 180 calendar days
+  ahead of today. From March through November, the last date is three calendar
+  months from tomorrow.
 
 ## Customer plant status menu
 

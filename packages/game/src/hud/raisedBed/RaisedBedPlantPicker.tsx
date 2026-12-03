@@ -332,18 +332,21 @@ export function PlantPicker({
         currentStep = 1;
     }
 
-    // Plant options use local time for tomorrow and 3 months from now.
     const today = new Date();
+    const currentMonth = today.getMonth();
+    const isWinterSowingPeriod = currentMonth === 11 || currentMonth < 2;
     const tomorrow = new Date(
         today.getFullYear(),
-        today.getMonth(),
+        currentMonth,
         today.getDate() + 1,
     );
-    const threeMonthsFromTomorrow = new Date(
-        tomorrow.getFullYear(),
-        tomorrow.getMonth() + 3,
-        tomorrow.getDate(),
-    );
+    const maximumSowingDate = isWinterSowingPeriod
+        ? new Date(today.getFullYear(), currentMonth, today.getDate() + 180)
+        : new Date(
+              tomorrow.getFullYear(),
+              tomorrow.getMonth() + 3,
+              tomorrow.getDate(),
+          );
 
     useLayoutEffect(() => {
         if (
@@ -727,7 +730,7 @@ export function PlantPicker({
     }
 
     const min = formatLocalDate(tomorrow);
-    const max = formatLocalDate(threeMonthsFromTomorrow);
+    const max = formatLocalDate(maximumSowingDate);
 
     const inventoryAvailabilityBySortId = useMemo(() => {
         const availabilityBySortId = new Map<number, number>();

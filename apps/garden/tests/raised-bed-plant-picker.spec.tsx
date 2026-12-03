@@ -1197,6 +1197,62 @@ test('an offered sort using inventory cannot be confirmed after inventory is dep
     expect(posts).toHaveLength(0);
 });
 
+for (const { today, lastDate, nextDate, monthOffset } of [
+    {
+        today: '2026-11-30',
+        lastDate: '2027-03-01',
+        nextDate: '2027-03-02',
+        monthOffset: 3,
+    },
+    {
+        today: '2026-12-01',
+        lastDate: '2027-05-30',
+        nextDate: '2027-05-31',
+        monthOffset: 5,
+    },
+    {
+        today: '2028-02-29',
+        lastDate: '2028-08-27',
+        nextDate: '2028-08-28',
+        monthOffset: 5,
+    },
+    {
+        today: '2028-03-01',
+        lastDate: '2028-06-02',
+        nextDate: '2028-06-03',
+        monthOffset: 3,
+    },
+]) {
+    test(`planned sowing respects the date limit on ${today}`, async ({
+        mount,
+        page,
+    }) => {
+        await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
+        await mount(<PlantPickerTestStory />);
+
+        await page.getByRole('button', { name: 'Sijanje' }).click();
+        await page.getByRole('button', { name: /Rajčica/ }).click();
+        await page.getByRole('button', { name: /Cherry rajčica/ }).click();
+        await page.getByRole('button', { name: /Datum sijanja/u }).click();
+
+        const calendar = page.getByRole('group', { name: 'Kalendar' });
+        const nextMonth = calendar.getByRole('button', {
+            name: 'Sljedeći mjesec',
+        });
+        for (let month = 0; month < monthOffset; month += 1) {
+            await nextMonth.click();
+        }
+
+        await expect(
+            calendar.locator(`[data-calendar-date="${nextDate}"]`),
+        ).toBeDisabled();
+        await calendar.locator(`[data-calendar-date="${lastDate}"]`).click();
+        await expect(page.locator('input[name="plantDate"]')).toHaveValue(
+            lastDate,
+        );
+    });
+}
+
 test('scheduled greenhouse sowing sends date and sowing location together', async ({
     mount,
     page,
