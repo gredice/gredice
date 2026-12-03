@@ -1025,7 +1025,7 @@
             "name": "Dog",
             "source": "Dog.blend",
             "output": "Dog.glb",
-            "version": "1663c5ac39e2",
+            "version": "12b3bbc0acdb",
             "preload": "lazy",
             "objects": [
                 "Dog_Root",
