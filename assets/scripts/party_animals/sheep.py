@@ -36,7 +36,7 @@ import bpy
 from mathutils import Vector
 
 PREFIX = "Sheep_"
-SCALE = 0.44  # sheepModelScale in entities/Sheep.tsx, sheepConfig.scale in FarmAnimals.tsx
+SCALE = 0.44  # sheepModelScale in entities/farmAnimals/farmAnimalModelScales.ts
 BUDGET = 3000
 # The branch-point model (32f6305e9, before #5874) at its runtime scale 0.46, at rest:
 # width x, length y, height z in game units (size_report compares at SCALE).

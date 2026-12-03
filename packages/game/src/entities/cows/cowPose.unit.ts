@@ -171,7 +171,7 @@ describe('cow procedural pose targets', () => {
         applyCowPose(grazing, grazeTargets());
         const muzzleHeight = lowestPoint(grazing, muzzle) - ground;
 
-        // Model units; the cow is drawn at 0.66, so this is 0.007 to 0.04
+        // Model units; the cow is drawn at 0.59, so this is 0.006 to 0.035
         // game units above the grass the hoof soles stand on.
         assert.ok(
             muzzleHeight > 0.01 && muzzleHeight < 0.06,
