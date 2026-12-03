@@ -1403,19 +1403,21 @@ afterwards: each must give a byte-identical GLB.
   - horse height +11% (a taller head);
   - goat length −10.7%, and its horn tips stand 10.5% higher (+9.2% by
     extent);
-  - cat length −22.9% and height −18.7% by extent: its head and ear tops
+  - cat length −22.4% and height −18.7% by extent: its head and ear tops
     (0.40) are where they were, but the old cat's raised tail stood 0.10
-    above its ears, and the cat may be no taller than the dog;
-  - piglet width +21%, dog width +16% and cow width +15%.
+    above its ears, and the cat may be no taller than the dog; its width
+    falls with them (−11.0%);
+  - piglet width +21%, dog width +16% and cow width +15%;
+  - slug, bee and butterfly height (+13.7%, +15.1% and +36.1%, which is
+    0.017, 0.010 and 0.013 game units): the decision keeps the critter and
+    insect scales, and the question it answered listed these heights.
 
-  At unchanged scales the check still flags the slug's, bee's and
-  butterfly's height (+13.7%, +15.1% and +36.1%). Pairs by height, top
-  above ground: horse/cow 1.24, piglet/chicken 1.25 and dog/cat 1.00, in the
-  order horse > cow > goat ≥ sheep > piglet > chicken (the goat is taller
-  than the sheep only by its horn tips).
+  Pairs by height, top above ground: horse/cow 1.24, piglet/chicken 1.25
+  and dog/cat 1.00, in the order horse > cow > goat ≥ sheep > piglet >
+  chicken (the goat is taller than the sheep only by its horn tips).
 - A world-unit constant that follows a model moves with its scale by the
-  same ratio: gait cycle distances, swim depths, walk bobs, hop stride and
-  heights, the grounding-shadow half sizes and cutoff height
+  same ratio: gait cycle distances, swim depths, walk and resting bobs, hop
+  stride and heights, the grounding-shadow half sizes and cutoff height
   (`actorGroundingShadowRegistry.ts`) and a walk clip's playback ceiling set
   against a gait cycle (the cat's `catWalkAnimationMaxTimeScale`, 1.45 →
   1.84). Opacity and the footprint growth factor do not move. Speech-bubble
@@ -1514,14 +1516,20 @@ from that camera.
   inside the eye. `eye` places its glint `glint_raise` of the eye height up
   and `glint_side` of its width out. At the defaults, 0.24 and 0.2, a glint
   about half the eye's width hangs over the rim and is clipped thinner, so
-  pass smaller values: cat 0.17 and 0.12, chicken 0.18 and 0.12, goat 0.18
-  and 0.11, sheep 0.2 and 0.15, dog 0.23 and 0.12. Modules that build their
-  own eye (`rabbit_eye`, the squirrel, hedgehog, small bird, frog, slug and
-  bat) place it the same way. Check it straight down the eye's normal: no
-  glint pixel may touch anything but the eye.
+  pass smaller values: cat 0.17 and 0.12, chicken, cow and horse 0.18 and
+  0.12, goat 0.18 and 0.11, sheep 0.2 and 0.15, dog 0.23 and 0.12. At the
+  defaults the horse's left glint touched the rim, and the cow's was 0.34 of
+  the eye's width and could not grow there. Modules that build their own eye
+  (`rabbit_eye`, the piglet's `glossy_eye`, the squirrel, hedgehog, small
+  bird, frog and slug) or their own glint (the bat's `glint`) place it the
+  same way. Check it straight down the eye's normal: no glint pixel may
+  touch anything but the eye.
 - Iris only where the species needs colour to read, such as the cat's green.
   Raise the ink pupil so the iris shows as a crescent at least 0.03 game
-  units tall below it. A thin ring all round vanishes.
+  units tall below it, at the runtime scale. A thin ring all round vanishes.
+  The cat's pupil (`PUPIL` in `cat.py`) is half the eye's height, raised 0.2
+  of it, and leaves 0.031 to 0.032 straight down each eye; its old 0.6
+  raised 0.18 left only 0.027 once the scale went from 0.42 to 0.33.
 - Blush (`blush`): a pink oval below and outside each eye, about 0.4 of the
   eye height and 0.8 of its width. On pink skin it uses the stronger blush
   role, or it disappears (piglet). An asset with no pink material uses a
@@ -1719,7 +1727,13 @@ it keeps the face kit's gloss on ink, glints and muzzles (`Bees.tsx`,
   glints lost about half their area at the far tier and the dog's 88%. A node
   with two glints takes 9 segments, 27 triangles each (`GLINT_SEGMENTS` in
   `dog.py`, `sheep.py` and `birdsmall.py`): `Dog_Tag`, `Sheep_EyeGlint_L`
-  and `BirdSmall_Pupil_L` hold 54.
+  and `BirdSmall_Pupil_L` hold 54. The insects fall outside this:
+  `Bee_BodyHighlight` (both bee glints) and `Ladybug_Eye_L` and `_R` (eye
+  white and glint) hold exactly 60, so the model LOD simplifies them, the
+  bee's to 44 and 16 triangles at the medium and far tiers and the
+  ladybug's eyes to 40 and 42 at the far tier. The hedgehog's glints are
+  islands of `Hedgehog_Head`, which the game keeps at its authored detail
+  (`keepAuthoredModelDetail` in `hedgehogModel.ts`).
 - No visible part thinner than 0.03 game units at the runtime scale (cow
   0.59, cat 0.33, chicken 0.30; the scales are in the entity code and
   `farmAnimals/farmAnimalModelScales.ts`), glints 0.02 (see
@@ -1734,14 +1748,15 @@ it keeps the face kit's gloss on ink, glints and muzzles (`Bees.tsx`,
   bee's 0.095, the ladybug's 0.085 and the butterfly's 0.108 runtime scale,
   0.03 game units are 0.28 to 0.35 model units, a third of a ladybug's
   shell. Body, head and wing masses meet the 0.03 floor. The rest, as the
-  kit's thickness check measures it in game units: eyes 0.013 to 0.017
-  wide, antenna stalks 0.009 to 0.012 with 0.011 to 0.015 tips, legs 0.008
-  (bee) to 0.013 (ladybug; the butterfly's are hidden), mouth and blush
-  0.008 to 0.009 (the bee's smile tube is 0.004 at its narrowest), pupils
-  0.009, glints 0.005 (ladybug) to 0.007 (bee, butterfly) and spots 0.011
-  (the butterfly's outer spots) to 0.029 (the ladybug's). 0.01 game units
-  is 5 CSS px at zoom 500 and 1 px at zoom 100, so these read as colour
-  blocks at the default zoom.
+  kit's thickness check measures it in game units: eyes 0.014 to 0.017
+  wide, antenna stalks 0.009 to 0.012 with 0.011 to 0.014 tips, legs 0.008
+  (bee) to 0.014 (ladybug; the butterfly's are hidden), the bee's stinger
+  0.014, mouth and blush 0.008 to 0.009 (the bee's smile tube is 0.004 at
+  its narrowest), pupils 0.009, glints 0.004 (ladybug) to 0.007 (bee,
+  butterfly), spots 0.011 (the butterfly's outer spots) to 0.029 (the
+  ladybug's) and the butterfly's wing bands and abdomen stripes 0.022 to
+  0.028. 0.01 game units is 5 CSS px at zoom 500 and 1 px at zoom 100, so
+  these read as colour blocks at the default zoom.
 - Smooth shading, no modifiers, no geometry nodes. Shapes that meet do so
   on purpose: overlapping, tucked under, or on a shared circle.
 

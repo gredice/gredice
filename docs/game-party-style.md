@@ -485,7 +485,7 @@ and lower feelers of decision 4 (1,938 when they were nubs). The first 17
 GLBs shrank from 2,769,560 to 1,398,536 bytes (1,392,312 before decisions 3
 and 4 rebuilt the frog, slug and bat); the hedgehog's grew from 70,104 to
 72,964. #5921 took all 18 from 1,471,500 to 1,503,952 bytes (cow 91,784 to
-107,920, horse 119,328 to 134,060, sheep 80,556 to 83,236). In the
+107,924, horse 119,328 to 134,056, sheep 80,556 to 83,236). In the
 `fauna-heavy` profile the frame has about 25% more triangles (117,700
 against 93,900), the same draw calls, and no measurable change in GPU or
 CPU frame time, measured in the set audit before the polish pass, which
@@ -593,14 +593,17 @@ The improvements below are follow-ups under #5933:
    0.42 → 0.33 and rabbit 0.33 → 0.32. The farm animal scales now live in
    `entities/farmAnimals/farmAnimalModelScales.ts`. Recorded exceptions:
    horse height +11%, goat length −10.7% (its horn tips stand 10.5%
-   higher), cat length −22.9% and height −18.7% (its head and ear tops,
-   0.40, are where they were), piglet width +21%, dog width +16% and cow
-   width +15%. Each animal's gait cycles, swim depth, hop stride and
-   heights and grounding shadow moved with its scale, and the cat's walk
-   clip ceiling with its gait cycle (1.45 → 1.84). The speech-bubble and
-   heart heights moved too, but the cow's, goat's and chicken's then sank
-   into their bigger heads, so they are set over the model's top instead
-   (cow 1.4 and 1.32, goat 0.82 and 0.76, chicken 0.47 and 0.41). Every
+   higher), cat length −22.4%, height −18.7% and width −11.0% (its head and
+   ear tops, 0.40, are where they were), piglet width +21%, dog width +16%
+   and cow width +15%. The slug's, bee's and butterfly's heights (+13.7%,
+   +15.1% and +36.1%, 0.017, 0.010 and 0.013 game units) were in the
+   question and keep their scales. Each animal's gait cycles, swim depth,
+   hop stride and heights and grounding shadow moved with its scale, as did
+   the cat's walk and resting bobs, and the cat's walk clip ceiling moved
+   with its gait cycle (1.45 → 1.84). The speech-bubble and heart heights
+   moved too, but the cow's, goat's and chicken's then sank into their
+   bigger heads, so they are set over the model's top instead (cow 1.4 and
+   1.32, goat 0.82 and 0.76, chicken 0.47 and 0.41). Every
    home was checked at the runtime transforms, in Blender and in the game
    in four rotations: nothing crosses a wall or roof, the coop, pen, goat
    shelter and dog house still fit their animals, and the cat now fits on
@@ -690,29 +693,36 @@ The improvements below are follow-ups under #5933:
    and hedgehog 0.036 → 0.0235. Straight down each eye they show 0.0200 to
    0.0205 game units across, 0.38 to 0.46 of the eye's width (0.56 to 0.69
    before), and none touches the rim, where the squirrel's, frog's, small
-   bird's and hedgehog's did. The cat's, chicken's, dog's, goat's and
-   sheep's glints moved inside their eyes, placed through `kit.eye`'s new
-   `glint_raise` and `glint_side` (0.42 to 0.48 of the eye's width; the
-   chicken's was 0.58 and ran over the rim). Every node that holds a glint
-   stays under the model LOD's 60-triangle floor, so no tier simplifies it:
-   `BirdSmall_Pupil_L` goes from 120 to 54 triangles and `Dog_Tag` and
-   `Sheep_EyeGlint_L` from 60 to 54; at the far tier their glints had kept
-   only 12% (dog) to about half of their area. The frog's glints leave
-   faster in `Frog_Blink` (decision 3), and the three
-   `hedgehog-lifecycle.spec.tsx` close-ups change by about 101 pixels each
-   at the eyes.
+   bird's and hedgehog's did. The cat's, chicken's, dog's, goat's, sheep's,
+   cow's and horse's glints sit inside their eyes, placed through
+   `kit.eye`'s new `glint_raise` and `glint_side` (0.41 to 0.48 of the eye's
+   width; the chicken's was 0.58 and ran over the rim, the horse's left
+   glint touched the rim, and the cow's was 0.34 and grew from 0.095 to
+   0.115 model units). Every node that holds a glint, outside the insect
+   exception, stays under the model LOD's 60-triangle floor, so no tier
+   simplifies it: `BirdSmall_Pupil_L` goes from 120 to 54 triangles and
+   `Dog_Tag` and `Sheep_EyeGlint_L` from 60 to 54; at the far tier their
+   glints had kept only 12% (dog) to about half of their area. The bee's
+   `Bee_BodyHighlight` and the ladybug's `Ladybug_Eye_L` and `_R` hold
+   exactly 60 and are simplified (the bee's to 44 and 16, the ladybug's eyes
+   to 40 and 42 at the far tier); the hedgehog keeps its authored geometry
+   (decision 8). The frog's glints leave faster in `Frog_Blink` (decision
+   3), and the three `hedgehog-lifecycle.spec.tsx` close-ups change only at
+   the eyes, by 110 to 116 pixels in the Linux Playwright image that
+   regenerated them (101 to 102 on macOS).
 6. ~~**Insects.** GAME_ART now records the insect exception: bee, ladybug and
    butterfly faces, antennae, legs and spots go down to about 0.01 game
    units. Confirm it, or drop the insect faces?~~ Decided 2026-12-03
    (#5921): the exception is confirmed and the faces stay. Measured by the
-   kit's thickness check, eyes are 0.013 to 0.017 game units wide, antenna
-   stalks 0.009 to 0.012 with 0.011 to 0.015 tips, legs 0.008 (bee) to
-   0.013 (ladybug; the butterfly's are hidden), mouth and blush 0.008 to
-   0.009, pupils 0.009, glints 0.005 (ladybug) to 0.007 (bee, butterfly)
-   and spots 0.011 (the butterfly's outer spots) to 0.029 (the ladybug's);
-   body, head and wing masses are 0.03 or more. 0.01 game units is 5 CSS px
-   at zoom 500 and 1 px at zoom 100. GAME_ART.md records them under
-   "Budget and detail" and "Markings".
+   kit's thickness check, eyes are 0.014 to 0.017 game units wide, antenna
+   stalks 0.009 to 0.012 with 0.011 to 0.014 tips, legs 0.008 (bee) to
+   0.014 (ladybug; the butterfly's are hidden), the bee's stinger 0.014,
+   mouth and blush 0.008 to 0.009, pupils 0.009, glints 0.004 (ladybug) to
+   0.007 (bee, butterfly), spots 0.011 (the butterfly's outer spots) to
+   0.029 (the ladybug's) and the butterfly's wing bands and abdomen stripes
+   0.022 to 0.028; body, head and wing masses are 0.03 or more. 0.01 game
+   units is 5 CSS px at zoom 500 and 1 px at zoom 100. GAME_ART.md records
+   them under "Budget and detail" and "Markings".
 7. ~~**Back view and pairs.** From behind, most big-head animals read as a
    head ball on a body ball. At runtime scale the chicken (0.44 game units
    tall) is almost as tall as the piglet (0.48), the cat (0.53) is taller
@@ -726,7 +736,7 @@ The improvements below are follow-ups under #5933:
    it shows a body under the head. The pairs are retuned through the
    scales of decision 2. At runtime scale, in the stance pose and measured
    as top above ground, the horse is 1.59 game units, the cow 1.28
-   (horse/cow 1.24), the goat 0.73, the sheep 0.67, the piglet 0.49, the
+   (horse/cow 1.24), the goat 0.73, the sheep 0.66, the piglet 0.49, the
    chicken 0.39 (piglet/chicken 1.25), the dog 0.41, the cat 0.41 (dog/cat
    1.00) and the rabbit 0.47.
 8. ~~**Hedgehog.** The hedgehog is a live actor (hedgehog shelter visits) but
