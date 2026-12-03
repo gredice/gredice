@@ -451,7 +451,7 @@ export async function getFeaturedPublicGardenSummaries() {
 export async function getPublicGardens() {
     const publicGardens = await storage().query.gardens.findMany({
         where: and(eq(gardens.isDeleted, false), eq(gardens.isPublic, true)),
-        orderBy: desc(gardens.updatedAt),
+        orderBy: [desc(gardens.updatedAt), asc(gardens.id)],
     });
     const [previews, membersByAccountId, activePlantCounts] = await Promise.all(
         [

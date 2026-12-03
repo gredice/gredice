@@ -4,6 +4,7 @@
     "routes": [
         {
             "src": "^/api/internal/garden/native-directory/?$",
+            "dest": "/404",
             "status": 404
         },
         {
