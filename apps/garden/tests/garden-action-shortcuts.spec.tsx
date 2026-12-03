@@ -14,15 +14,22 @@ test('plant link focuses the first available field and opens variety selection',
     await expect(
         page.getByRole('heading', { name: 'Odabir sorte', exact: true }),
     ).toBeVisible();
-    await expect(page.getByTestId('garden-action-target')).toContainText(
-        '"gredica":"Mock gredica","polje":null',
-    );
+    const target = page.getByTestId('garden-action-target');
+    await expect
+        .poll(async () => {
+            const state: unknown = JSON.parse(
+                (await target.textContent()) ?? '{}',
+            );
+            return state;
+        })
+        .toMatchObject({
+            gredica: 'Mock gredica',
+            polje: null,
+            view: 'closeup',
+        });
     await expect(
         page.getByText('Mock gredica · Polje 2', { exact: true }),
     ).toBeVisible();
-    await expect(page.getByTestId('garden-action-target')).toContainText(
-        '"view":"closeup"',
-    );
     expect(mutations).toEqual([]);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);

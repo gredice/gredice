@@ -6,18 +6,28 @@ import {
     type GameTone,
     gameToneClassName,
 } from '../../shared-ui/game-pieces/GamePieces';
+import {
+    type RaisedBedFieldPlantingState,
+    raisedBedFieldPlantingLabels,
+} from './plantLifecycleMilestones';
 import styles from './RaisedBedFieldTile.module.css';
 import { raisedBedFieldGrowthLabel } from './raisedBedFieldGrowth';
 
 /**
- * How a field tile looks: `planted` is the grass candy tile, `ready` its
- * sunflower variant for a plant ready to harvest, and `empty` the dashed
- * cream outline on the soil.
+ * A field's appearance shows whether its crop is a draft, awaits farm
+ * work, is growing or is ready. An empty field shows the soil.
  */
-export type RaisedBedFieldTileAppearance = 'empty' | 'planted' | 'ready';
+export type RaisedBedFieldTileAppearance =
+    | 'empty'
+    | 'draft'
+    | 'ordered'
+    | 'planted'
+    | 'ready';
 
 const appearanceTones: Record<RaisedBedFieldTileAppearance, GameTone | null> = {
     empty: null,
+    draft: 'cream',
+    ordered: 'cream',
     planted: 'grass',
     ready: 'sunflower',
 };
@@ -136,6 +146,21 @@ export function RaisedBedFieldReadyPill() {
     return (
         <span className={styles.readyPill} data-field-ready-pill>
             Spremno
+        </span>
+    );
+}
+
+export function RaisedBedFieldPlantingLabel({
+    state,
+}: {
+    state: RaisedBedFieldPlantingState;
+}) {
+    return (
+        <span
+            className={styles.plantingLabel}
+            data-field-planting-state={state}
+        >
+            {raisedBedFieldPlantingLabels[state]}
         </span>
     );
 }

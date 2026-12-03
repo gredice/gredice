@@ -52,6 +52,26 @@ async function mountCloseup(
     return grid;
 }
 
+test('a linked farm update opens the bed diary immediately', async ({
+    mount,
+    page,
+}) => {
+    await mountCloseup(
+        { mount, page },
+        { width: 390, height: 844 },
+        { startInBedDiary: true },
+    );
+
+    const diary = page.getByRole('dialog', { name: 'Informacije o gredici' });
+    await expect(diary).toBeVisible();
+    await expect(diary.getByRole('tab', { name: 'Dnevnik' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+    );
+    await page.keyboard.press('Escape');
+    await expect(diary).not.toBeVisible();
+});
+
 for (const phone of phones) {
     for (const bed of ['full', 'crowded'] as const) {
         test(`every field and control is clear on a ${phone.width} × ${phone.height} phone with a ${bed} bed${phone.night ? ' at night' : ''}`, async ({
@@ -134,6 +154,30 @@ for (const phone of phones) {
             }
         });
     }
+}
+
+for (const viewport of [
+    { height: 844, width: 390 },
+    { height: 568, width: 320 },
+    { height: 800, width: 1280 },
+]) {
+    test(`a guest can finish bed editing at ${viewport.width} × ${viewport.height}`, async ({
+        mount,
+        page,
+    }) => {
+        await mountCloseup({ mount, page }, viewport, { guest: true });
+
+        const signIn = page.getByRole('button', {
+            name: 'Prijava ili registracija',
+        });
+        const finish = page.getByRole('button', { name: 'Završi uređivanje' });
+        await expect(signIn).toBeHidden();
+        await finish.click();
+        const closeup = page.locator('[data-raised-bed-closeup-hud]');
+        await expect(closeup).toHaveAttribute('inert', '');
+        await expect(closeup).toHaveCSS('opacity', '0');
+        await expect(signIn).toBeVisible();
+    });
 }
 
 test('a phone gives the top row to the bed title and shortens a large balance', async ({

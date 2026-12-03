@@ -1,4 +1,5 @@
 'use client';
+import { timeZoneDayKey } from '@gredice/js/dates';
 import { croatianPlural } from '@gredice/js/i18n';
 import { Close } from '@gredice/ui/icons';
 import { cx } from '@gredice/ui/utils';
@@ -14,12 +15,29 @@ import {
     type CurrentGarden,
     useCurrentGarden,
 } from '../hooks/useCurrentGarden';
+import { useDismissRaisedBedNotification } from '../hooks/useDismissRaisedBedNotification';
+import { useGardenOperations } from '../hooks/useGardenOperations';
+import { useLiveTime } from '../hooks/useLiveTime';
 import { useAllSorts } from '../hooks/usePlantSorts';
+import { useRaisedBedGardenNotifications } from '../hooks/useRaisedBedGardenNotifications';
+import {
+    raisedBedNotificationDisplayContent,
+    selectRaisedBedGardenNotifications,
+} from '../raisedBedNotifications';
 import { gameCardClassName } from '../shared-ui/game-pieces/GamePieces';
 import { useGameState } from '../useGameState';
-import { useOverviewSectionParam } from '../useUrlState';
+import {
+    useOverviewSectionParam,
+    useRaisedBedCloseupParams,
+} from '../useUrlState';
 import { findRaisedBedByBlockId } from '../utils/raisedBedBlocks';
 import { isRaisedBedFieldOccupied } from '../utils/raisedBedFields';
+import { gardenOperationsTimeZone } from './gardenOperationsDayGrouping';
+import { selectGardenReturnUpdate } from './gardenReturnUpdate';
+import {
+    getRaisedBedNotificationCloseup,
+    resolveRaisedBedNotificationHref,
+} from './notificationNavigation';
 import styles from './SuncokretChat.module.css';
 import { SuncokretChatPanel } from './SuncokretChatPanel';
 import { SuncokretChatPositioner } from './SuncokretChatPositioner';
@@ -42,6 +60,7 @@ type SuncokretGreeting = {
     text: string;
     /** The phone bubble, kept short so it stays clear of the item tray. */
     shortText: string;
+    action?: { label: string; open: () => void };
 };
 
 const defaultGreeting: SuncokretGreeting = {
@@ -110,6 +129,135 @@ function useSuncokretGreeting(garden: CurrentGarden | null | undefined) {
             : sorts?.find((sort) => sort.id === singleSortId)?.information.name;
 
     return suncokretGreeting({ readyCount, readyPlantName });
+}
+
+const farmVisitDateFormat = new Intl.DateTimeFormat('hr-HR', {
+    timeZone: gardenOperationsTimeZone,
+    day: 'numeric',
+    month: 'long',
+});
+
+function useGardenReturnGreeting(garden: CurrentGarden | null | undefined) {
+    const now = useLiveTime();
+    const today = timeZoneDayKey(now, gardenOperationsTimeZone);
+    const notificationQuery = useRaisedBedGardenNotifications(garden?.id);
+    const hasActiveBed = Boolean(
+        garden?.raisedBeds.some(
+            (bed) => bed.status === 'active' && bed.blockId,
+        ),
+    );
+    const operationsQuery = useGardenOperations({
+        enabled: hasActiveBed,
+        includeCompleted: false,
+        pageSize: 1,
+        upcomingFrom: today,
+    });
+    const [, setCloseup] = useRaisedBedCloseupParams();
+    const dismissNotification = useDismissRaisedBedNotification();
+    if (!garden) return null;
+
+    const notifications = selectRaisedBedGardenNotifications({
+        gardenId: garden.id,
+        raisedBedIds: garden.raisedBeds.map((bed) => bed.id),
+        notifications: notificationQuery.data ?? [],
+    });
+    const update = selectGardenReturnUpdate({
+        beds: garden.raisedBeds,
+        notifications,
+        operation: operationsQuery.data?.pages[0]?.items[0],
+        today,
+    });
+    if (!update) {
+        return !hasActiveBed ||
+            (notificationQuery.isSuccess && operationsQuery.isSuccess)
+            ? {
+                  key: `quiet-${garden.id}-${today}`,
+                  shortText: 'U vrtu je mirno. Uredi ga po svom!',
+                  text: 'U vrtu je mirno. Imaš vremena urediti ga po svom!',
+              }
+            : null;
+    }
+
+    const bedLabel = update.bed.name;
+    if (update.kind === 'change') {
+        const notice = update.notification;
+        const text = `${raisedBedNotificationDisplayContent(notice.header)} · ${bedLabel}`;
+        return {
+            key: `notice-${notice.id}`,
+            text,
+            shortText: text,
+            action: {
+                label: 'Pogledaj gredicu',
+                open: () => {
+                    const currentOrigin = window.location.origin;
+                    const href = resolveRaisedBedNotificationHref({
+                        currentOrigin,
+                        fieldTab: 'diary',
+                        linkUrl: notice.linkUrl,
+                        raisedBedName: bedLabel,
+                    });
+                    const closeup = href
+                        ? getRaisedBedNotificationCloseup(
+                              href,
+                              currentOrigin,
+                              bedLabel,
+                          )
+                        : null;
+                    const targetField = update.bed.fields.find(
+                        (field) =>
+                            field.id === notice.metadata.raisedBedFieldId ||
+                            field.positionIndex ===
+                                notice.metadata.positionIndex,
+                    );
+                    const fieldNumber =
+                        closeup?.polje ??
+                        (targetField ? targetField.positionIndex + 1 : null);
+                    void setCloseup({
+                        gredica: bedLabel,
+                        'gredica-id': update.bed.id,
+                        'gredica-kartica':
+                            fieldNumber === null ? 'diary' : null,
+                        polje: fieldNumber,
+                        'polje-kartica': fieldNumber === null ? null : 'diary',
+                    }).then(() => {
+                        dismissNotification.mutate({
+                            gardenId: garden.id,
+                            notificationId: notice.id,
+                            scope: 'selected',
+                        });
+                    });
+                },
+            },
+        };
+    }
+
+    const isHarvest = update.kind === 'harvest';
+    const positionIndex = isHarvest
+        ? update.field.positionIndex
+        : update.positionIndex;
+    const text = isHarvest
+        ? `${bedLabel} · Spremno za berbu`
+        : `${bedLabel} · Planirani posjet ${farmVisitDateFormat.format(new Date(update.date))}`;
+    return {
+        key: isHarvest
+            ? `harvest-${garden.id}-${update.bed.id}-${update.field.id}`
+            : `visit-${garden.id}-${update.bed.id}-${update.date}`,
+        text,
+        shortText: text,
+        action: {
+            label: isHarvest ? 'Otvori polje' : 'Pogledaj gredicu',
+            open: () => {
+                void setCloseup({
+                    gredica: bedLabel,
+                    'gredica-id': update.bed.id,
+                    'gredica-kartica': null,
+                    polje:
+                        positionIndex === undefined ? null : positionIndex + 1,
+                    'polje-kartica': null,
+                });
+            },
+        },
+    };
 }
 
 // The greeting is dismissed for the browser session: by its close button or
@@ -202,7 +350,11 @@ function useItemTrayClearance(triggerArea: HTMLElement | null) {
     return clearance;
 }
 
-export function SuncokretChatHud() {
+export function SuncokretChatHud({
+    showGardenUpdates = false,
+}: {
+    showGardenUpdates?: boolean;
+} = {}) {
     const chat = useSuncokretChat();
     const { data: currentGarden } = useCurrentGarden();
     const [settingsSection] = useOverviewSectionParam();
@@ -210,7 +362,12 @@ export function SuncokretChatHud() {
     const closeupBlock = useGameState((state) => state.closeupBlock);
     const [medallion, setMedallion] = useState<HTMLButtonElement | null>(null);
     const [triggerArea, setTriggerArea] = useState<HTMLDivElement | null>(null);
-    const greeting = useSuncokretGreeting(currentGarden);
+    const returnGreeting = useGardenReturnGreeting(
+        showGardenUpdates && view !== 'closeup' ? currentGarden : null,
+    );
+    const defaultSuncokretGreeting = useSuncokretGreeting(currentGarden);
+    const greeting: SuncokretGreeting =
+        returnGreeting ?? defaultSuncokretGreeting;
     const hydrated = useSyncExternalStore(
         subscribeToNothing,
         () => true,
@@ -289,12 +446,18 @@ export function SuncokretChatHud() {
                         >
                             <button
                                 type="button"
-                                aria-haspopup="dialog"
+                                aria-haspopup={
+                                    greeting.action ? undefined : 'dialog'
+                                }
                                 className={cx(
                                     gameCardClassName,
                                     styles.greetingBubble,
                                 )}
                                 onClick={(event) => {
+                                    if (greeting.action) {
+                                        greeting.action.open();
+                                        return;
+                                    }
                                     // The panel anchors to the medallion,
                                     // which stays once the bubble is gone.
                                     chat.toggleDefaultChat(
@@ -314,6 +477,11 @@ export function SuncokretChatHud() {
                                         {greeting.text}
                                     </span>
                                 </span>
+                                {greeting.action && (
+                                    <span className="text-xs font-bold text-primary underline underline-offset-2">
+                                        {greeting.action.label}
+                                    </span>
+                                )}
                                 <span
                                     aria-hidden="true"
                                     className={styles.greetingTail}

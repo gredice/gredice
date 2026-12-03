@@ -1397,6 +1397,26 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
         ).toHaveAttribute('aria-selected', 'true');
     });
 
+    test('opens the bed diary from a link with a normalized bed name', async ({
+        mount,
+        page,
+    }) => {
+        await mount(
+            <RaisedBedCloseupHudStory
+                scenario={plantedGrowingScenario()}
+                searchParams="gredica=%20raised%20bed%201%20&gredica-kartica=diary"
+            />,
+        );
+
+        const dialog = page.getByRole('dialog', {
+            name: 'Informacije o gredici',
+        });
+        await expect(dialog).toBeVisible();
+        await expect(
+            dialog.getByRole('tab', { name: /Dnevnik/ }),
+        ).toHaveAttribute('aria-selected', 'true');
+    });
+
     test('empty field keeps sowing as the primary action and exposes field operations', async ({
         mount,
         page,
@@ -1431,11 +1451,11 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
         await expect(dialog.getByText('Njega određene biljke')).toHaveCount(0);
     });
 
-    test('cart item shows cart indicator and scheduled date badge', async ({
+    test('an unpaid crop shows its draft state and clears with the cart', async ({
         mount,
         page,
     }) => {
-        await mount(
+        const component = await mount(
             <RaisedBedFieldHudStory
                 scenario={cartScenario()}
                 positionIndex={0}
@@ -1450,7 +1470,31 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
         await expect(stack).toHaveCount(1);
         await expect(stack).toHaveAttribute('data-touch-expanded', 'false');
         const fieldButton = page.getByRole('button').first();
-        await expect(fieldButton).toContainText('20');
+        await expect(fieldButton).toHaveAttribute(
+            'data-field-appearance',
+            'draft',
+        );
+        await expect(
+            fieldButton.getByText('U košari', { exact: true }),
+        ).toBeVisible();
+        const dateBadge = fieldButton.locator('[data-scheduled-sowing-badge]');
+        await expect(dateBadge).toHaveAttribute(
+            'title',
+            /^Predloženi termin:/u,
+        );
+        await expect(dateBadge).toContainText('20');
+
+        await component.update(
+            <RaisedBedFieldHudStory
+                scenario={{ fields: [] }}
+                positionIndex={0}
+            />,
+        );
+        await expect(fieldButton).toHaveAttribute(
+            'data-field-appearance',
+            'empty',
+        );
+        await expect(cartButton).toBeHidden();
     });
 
     test('full raised-bed HUD preserves controls for a pending cart planting', async ({
@@ -1478,11 +1522,11 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
         ).toContainText('20');
     });
 
-    test('checked out scheduled field shows scheduled date badge until sown', async ({
+    test('an ordered crop waits for sowing and changes when the farm has sown it', async ({
         mount,
         page,
     }) => {
-        await mount(
+        const component = await mount(
             <RaisedBedFieldHudStory
                 scenario={checkedOutScheduledScenario()}
                 positionIndex={0}
@@ -1493,8 +1537,46 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
         const scheduledBadge = fieldButton.locator(
             '[data-scheduled-sowing-badge]',
         );
+        await expect(fieldButton).toHaveAttribute(
+            'data-field-appearance',
+            'ordered',
+        );
+        await expect(fieldButton.getByText('Čeka sijanje')).toBeVisible();
         await expect(scheduledBadge).toBeVisible();
+        await expect(scheduledBadge).toHaveAttribute('title', /^Zakazano za /u);
         await expect(scheduledBadge).toContainText('20');
+
+        await component.update(
+            <RaisedBedFieldHudStory
+                key="blocked"
+                scenario={{
+                    fields: [
+                        {
+                            positionIndex: 0,
+                            plantSortId: testSorts.tomato.id,
+                            plantStatus: 'blocked',
+                            plantScheduledDate: '2026-05-20T00:00:00.000Z',
+                        },
+                    ],
+                }}
+                positionIndex={0}
+            />,
+        );
+        await expect(fieldButton.getByText('Blokirano')).toBeVisible();
+        await expect(scheduledBadge).toHaveCount(0);
+
+        await component.update(
+            <RaisedBedFieldHudStory
+                key="sown"
+                scenario={plantedSownWithScheduledScenario()}
+                positionIndex={0}
+            />,
+        );
+        await expect(fieldButton).toHaveAttribute(
+            'data-field-appearance',
+            'planted',
+        );
+        await expect(scheduledBadge).toHaveCount(0);
     });
 
     test('sown scheduled field does not show scheduled date badge', async ({

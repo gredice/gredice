@@ -1,5 +1,6 @@
 import {
     getActivePlantCycleStatusChanges,
+    hasConfirmedPlanting,
     plantFieldStatusLabel,
     userAllowedPlantStatusTransitions,
 } from '@gredice/js/plants';
@@ -46,13 +47,18 @@ import {
     isGreenhouseSeedlingField,
     useGreenhouseSeedlingProgressData,
 } from './greenhouseSeedlings';
-import { plantLifecycleMilestones } from './plantLifecycleMilestones';
+import {
+    getRaisedBedFieldPlantingState,
+    plantLifecycleMilestones,
+    raisedBedFieldPlantingLabels,
+} from './plantLifecycleMilestones';
 import { RaisedBedAdvancedSowingPlantingDetails } from './RaisedBedAdvancedSowingPlantingDetails';
 import { RaisedBedDetailsTabsList } from './RaisedBedDetailsTabsList';
 import { RaisedBedFieldIconStack } from './RaisedBedFieldIconStack';
 import {
     RaisedBedFieldGrowthBar,
     RaisedBedFieldItemButton,
+    RaisedBedFieldPlantingLabel,
     RaisedBedFieldReadyPill,
     raisedBedFieldArtClassName,
     raisedBedFieldBadgeArtClassName,
@@ -259,15 +265,19 @@ export function RaisedBedFieldItemPlanted({
         : field.toBeRemoved
           ? 'Biljka čeka uklanjanje'
           : undefined;
+    const { sowed } = plantLifecycleMilestones(field);
+    const plantingState = isHistorical
+        ? null
+        : getRaisedBedFieldPlantingState(field);
     const isReadyToHarvest =
         !isHistorical &&
         !isGreenhouseSeedling &&
         !isGrowthStopped &&
+        !plantingState &&
         Boolean(harvestValue) &&
         !isHarvested;
     const showGrowthBar =
-        !isReadyToHarvest &&
-        (isGrowthStopped || plantLifecycleMilestones(field).sowed);
+        !isReadyToHarvest && !plantingState && (isGrowthStopped || sowed);
 
     const plantDetailsUrl = KnownPages.GredicePlantSort(
         plantSort.information.plant.information?.name ??
@@ -323,8 +333,8 @@ export function RaisedBedFieldItemPlanted({
     );
     const shouldShowScheduledSowingDate =
         triggerVariant === 'field' &&
-        Boolean(scheduledSowingDate) &&
-        !field.plantSowDate;
+        plantingState === 'ordered' &&
+        Boolean(scheduledSowingDate);
     const visiblePlantHistory =
         triggerVariant === 'field' ? plantHistory.slice(-2) : [];
     const shouldShowAllPlantHistory =
@@ -403,7 +413,13 @@ export function RaisedBedFieldItemPlanted({
     );
     const fieldTrigger = (
         <RaisedBedFieldItemButton
-            appearance={isReadyToHarvest ? 'ready' : 'planted'}
+            appearance={
+                plantingState
+                    ? 'ordered'
+                    : isReadyToHarvest
+                      ? 'ready'
+                      : 'planted'
+            }
             positionIndex={positionIndex}
             disabled={interactionDisabled}
             className={
@@ -413,7 +429,7 @@ export function RaisedBedFieldItemPlanted({
             }
             aria-label={
                 selectedPlanting
-                    ? `Otvori detalje biljke ${plantSort.information.name} na polju ${positionIndex + 1}`
+                    ? `Otvori detalje biljke ${plantSort.information.name} na polju ${positionIndex + 1}${plantingState ? ` · ${raisedBedFieldPlantingLabels[plantingState]}` : ''}`
                     : undefined
             }
             data-advanced-sowing-details-trigger={
@@ -448,6 +464,9 @@ export function RaisedBedFieldItemPlanted({
             ) : null}
             {shouldShowScheduledSowingDate && scheduledSowingDate && (
                 <ScheduledSowingDateBadge date={scheduledSowingDate} />
+            )}
+            {plantingState && (
+                <RaisedBedFieldPlantingLabel state={plantingState} />
             )}
         </RaisedBedFieldItemButton>
     );
@@ -667,7 +686,16 @@ export function RaisedBedFieldItemPlanted({
                                 ) : null}
                             </TabsContent>
                         )}
-                        <TabsContent value="diary">
+                        <TabsContent
+                            data-plant-details-bed={raisedBedId}
+                            data-plant-details-confirmed={hasConfirmedPlanting(
+                                field.plantStatus,
+                            )}
+                            data-plant-details-garden={garden?.id}
+                            data-plant-details-position={positionIndex}
+                            data-plant-details-tab="diary"
+                            value="diary"
+                        >
                             {garden && (
                                 <ScrollArea
                                     className="-mx-4 md:-mx-6"
@@ -690,7 +718,16 @@ export function RaisedBedFieldItemPlanted({
                                 </ScrollArea>
                             )}
                         </TabsContent>
-                        <TabsContent value="lifecycle">
+                        <TabsContent
+                            data-plant-details-bed={raisedBedId}
+                            data-plant-details-confirmed={hasConfirmedPlanting(
+                                field.plantStatus,
+                            )}
+                            data-plant-details-garden={garden?.id}
+                            data-plant-details-position={positionIndex}
+                            data-plant-details-tab="lifecycle"
+                            value="lifecycle"
+                        >
                             <Stack spacing={4}>
                                 {isGreenhouseSeedling ? (
                                     <GreenhouseSeedlingProgress

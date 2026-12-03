@@ -197,9 +197,16 @@ These layouts were agreed in the 2026-11-29 review.
   inventory follow it.
 - Round buttons have no text labels under them. Counts show as red badges and
   stay in the accessible name, for example "Zadaci, 3 od 5".
+- The operations badge counts active farm work. The panel lists unpaid
+  drafts in a separate "Radnje u košari" section.
 - Top right: the sunflower balance on a sunflower chip, then the weather
   button. The forecast opens from it as a card under it, with a "Pitaj
   Suncokreta o prognozi" button. There is no separate in-game clock.
+- When a daily reward is available, the sunflower card offers it as an
+  optional action. The garden opens without a reward dialog.
+- The guest sign-in banner is on the island. It clears the top row while
+  the bed editor is open. The first-bed plan stays open behind the sign-in
+  dialog so a guest can return to it.
 
 ### Bottom HUD
 
@@ -212,15 +219,30 @@ These layouts were agreed in the 2026-11-29 review.
 - Camera rotate and sound are cream medallion buttons with game artwork.
 - Suncokret is a speech bubble whose tail points at the sunflower. It has a
   small "Suncokret" name line and one short opening message drawn from the
-  garden, for example "Bok! Jagode su spremne za berbu. Trebaš li pomoć?".
-  The whole bubble is the tap target and opens the chat.
+  garden. For returning growers, a harvest, recorded change or next visit
+  takes them directly to its bed or diary. The sunflower opens the chat.
+
+### First garden tasks
+
+- The starter plan shows an estimated price and proposed dates before it is
+  added to the basket. Players can choose a companion crop for one empty
+  field. The plan preview and editable bed use the same field order.
+- A plant visit earns credit after the requested field or diary tab opens
+  for a farm-confirmed planting. The first care task shows the forecast
+  and bed moisture before the player chooses to water or wait. Both
+  choices earn the same reward. Ordering watering uses the priced
+  scheduling flow.
 
 ### Raised bed
 
 - Always show the whole bed on one screen: all 18 fields in a 3 × 6 grid,
   phones included. Never half a bed.
-- Fields are raised tiles in four states:
-  - In the basket: the plant with a small basket badge.
+- Fields show the state of the planting at a glance:
+  - In the basket: a dashed tile with a small basket badge and “U košari.”
+    Dates on draft planting and operation cards are proposed.
+  - Ordered: a cream tile that says “Čeka sijanje” until farm work is
+    recorded, “Provjera” while farm verification is pending, or
+    “Blokirano” when the farm has recorded an obstacle.
   - Growing: a green progress bar along the bottom of the tile, which
     replaces the "Raste" pill and the old progress ring. Screen readers hear
     the percentage. It turns red when the plant has died or waits for removal.

@@ -234,6 +234,71 @@ test('production chat hides developer controls and shows visual usage', async ({
     ).toBeVisible();
 });
 
+test.describe('returning growers', () => {
+    for (const { returnVisit, greeting, destination } of [
+        {
+            returnVisit: 'completed',
+            greeting:
+                /Zalijevanje je završeno · Sunčano Sunce.*Pogledaj gredicu/u,
+            destination: 'Sunčano Sunce / 11 / 2 / diary',
+        },
+        {
+            returnVisit: 'completed-bed',
+            greeting:
+                /Zalijevanje je završeno · Sunčano Sunce.*Pogledaj gredicu/u,
+            destination: 'Sunčano Sunce / 11 / diary',
+        },
+        {
+            returnVisit: 'harvest',
+            greeting: /Sunčano Sunce · Spremno za berbu.*Otvori polje/u,
+            destination: 'Sunčano Sunce / 11 / 2',
+        },
+        {
+            returnVisit: 'scheduled',
+            greeting:
+                /Sunčano Sunce · Planirani posjet 3\. srpnja.*Pogledaj gredicu/u,
+            destination: 'Sunčano Sunce / 11',
+        },
+    ] as const) {
+        test(`opens the garden destination from the ${returnVisit} greeting`, async ({
+            mount,
+            page,
+        }) => {
+            await page.setViewportSize(MOBILE_VIEWPORT);
+            await mockSuncokretRoutes(page);
+            await page.route(
+                '**/raised-bed-notifications/operation-done/dismiss',
+                (route) => route.fulfill({ json: {} }),
+            );
+            await page.route('**/raised-bed-notifications', (route) =>
+                route.fulfill({ json: { notifications: [] } }),
+            );
+            await mount(<SuncokretChatHudStory returnVisit={returnVisit} />);
+
+            const button = page.getByRole('button', { name: greeting });
+            await expect(button).toBeVisible();
+            await button.click();
+            await expect(page.getByLabel('Odredište posjeta')).toHaveText(
+                destination,
+            );
+            await expect(page.getByRole('dialog')).toHaveCount(0);
+        });
+    }
+
+    test('a quiet return keeps the garden open for play', async ({
+        mount,
+        page,
+    }) => {
+        await mockSuncokretRoutes(page);
+        await mount(<SuncokretChatHudStory returnVisit="quiet" />);
+        await expect(
+            page.getByRole('button', { name: /U vrtu je mirno/u }),
+        ).toBeVisible();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(page.getByLabel('Odredište posjeta')).toBeEmpty();
+    });
+});
+
 for (const { layout, viewport } of [
     { layout: 'stacked above', viewport: MOBILE_VIEWPORT },
     { layout: 'beside', viewport: { width: 1440, height: 900 } },

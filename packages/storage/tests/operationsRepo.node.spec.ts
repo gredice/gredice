@@ -376,6 +376,14 @@ test('getOperationsPage returns active operations by newest scheduled date first
             scheduledDate: '2026-06-10T08:00:00.000Z',
         }),
     );
+    const assignedUserId = randomUUID();
+    await acceptOperation(soonerOperationId);
+    await createEvent(
+        knownEvents.operations.assignedV1(soonerOperationId.toString(), {
+            assignedUserId,
+            assignedBy: randomUUID(),
+        }),
+    );
     await createEvent(
         knownEvents.operations.scheduledV1(laterOperationId.toString(), {
             scheduledDate: '2026-06-12T08:00:00.000Z',
@@ -405,6 +413,24 @@ test('getOperationsPage returns active operations by newest scheduled date first
         [laterOperationId, soonerOperationId],
     );
     assert.strictEqual(page.total, 2);
+
+    const upcoming = await getOperationsPage({
+        accountId,
+        gardenId,
+        includeCompleted: false,
+        limit: 1,
+        upcoming: {
+            from: new Date('2026-06-10T00:00:00Z'),
+            raisedBedIds: [raisedBedId],
+        },
+    });
+    assert.deepEqual(
+        upcoming.items.map((operation) => operation.id),
+        [soonerOperationId],
+    );
+    assert.equal(upcoming.total, 2);
+    assert.equal(upcoming.items[0]?.isAccepted, true);
+    assert.deepEqual(upcoming.items[0]?.assignedUserIds, [assignedUserId]);
 });
 
 test('completed operations expose completion notes and image URLs', async () => {
