@@ -101,7 +101,10 @@ TUFT_LIFT, TUFT_DOME = 0.05, 0.07
 TUFT_LOBES = 6
 EYE_X, EYE_Z = 0.22, HEAD_C.z + 0.14  # high, so the eyes still show when grazing
 EYE_H, EYE_W = 0.29, 0.21  # 29% of the head height, 21% of its width
-GLINT = 0.09  # >= 0.045 model units (0.02 game units, kit.GLINT_MINIMUM)
+# glint: about 0.42 of the eye's width and fully inside it, at least 0.02 game units across
+# (kit.GLINT_MINIMUM). At the kit's place (0.24 of the eye height up, 0.2 of its width out) a
+# glint over 0.09 touched the rim of this egg-shaped eye, and 0.09 was only 0.37 of its width
+GLINT, GLINT_RAISE, GLINT_SIDE = 0.1, 0.2, 0.15
 # 9 segments: both glints share Sheep_EyeGlint_L, 27 triangles each, so the node stays under the 60
 # triangles from which the model LOD simplifies a mesh (modelLodGeometries.ts) and keeps both glints whole
 GLINT_SEGMENTS = 9
@@ -294,6 +297,19 @@ def pillow_ear(kit, ear_part, inner_part, ear_material, inner_material, root, ax
              segments=inner_segments, rings=(0.7,))
 
 
+def glint(kit, part, material, eye_part, centre, normal, height, width, size, raise_by, side_by, direction):
+    """The eye's glint, like `kit.eye`'s but set `raise_by` of the eye
+    height above its centre and `side_by` of its width toward `direction`
+    (the kit uses 0.24 and 0.2)."""
+    up = Vector((0.0, 0.0, 1.0)) - normal * normal.z
+    up.normalize()
+    side = Vector(direction) - normal * normal.dot(Vector(direction)) - up * up.dot(Vector(direction))
+    side.normalize()
+    target = centre + up * (height * raise_by) + side * (width * side_by)
+    kit.pad(part, material, kit.Surface(eye_part), target, centre + normal * 0.4, size * 0.56, size / 2, 0.007,
+            u_hint=(0, 0, 1), rim=0.006, segments=GLINT_SEGMENTS, rings=(0.0, 0.7, 1.0), lift=(1.0, 0.75, None))
+
+
 def build(kit, party_style):
     objects = list(bpy.data.objects)
     space = kit.design_space(objects)
@@ -358,11 +374,14 @@ def build(kit, party_style):
     smile = [snout + Vector((x, -0.08, -0.045 + 2.4 * x * x)) for x in (-0.09, 0.0, 0.09)]
     kit.smile(parts["Sheep_Nose"], M["eye"], muzzle, smile, SMILE_R, segments=SMILE_SEGMENTS)
 
-    # eyes, glints (both on EyeGlint_L) and blush (both on EyeGlint_R)
+    # eyes, glints (both on EyeGlint_L, the same world direction for both) and blush (both on EyeGlint_R)
     for side, sx in SIDES:
-        kit.eye(parts[f"Sheep_Eye_{side}"], parts["Sheep_EyeGlint_L"], head,
-                HEAD_C + Vector((sx * 0.05, 0.0, 0.0)), Vector((sx * EYE_X, HEAD_C.y - 0.7, EYE_Z)), EYE_H, EYE_W,
-                M["eye"], M["glint"], glint_size=GLINT, dome=0.025, segments=14, glint_segments=GLINT_SEGMENTS)
+        eye_part = parts[f"Sheep_Eye_{side}"]
+        centre, normal = kit.eye(eye_part, kit.Part("unused glint"), head, HEAD_C + Vector((sx * 0.05, 0.0, 0.0)),
+                                 Vector((sx * EYE_X, HEAD_C.y - 0.7, EYE_Z)), EYE_H, EYE_W, M["eye"], M["glint"],
+                                 glint_size=GLINT, dome=0.025, segments=14)
+        glint(kit, parts["Sheep_EyeGlint_L"], M["glint"], eye_part, centre, normal, EYE_H, EYE_W, GLINT,
+              GLINT_RAISE, GLINT_SIDE, (-1.0, 0.0, 0.0))
         kit.blush(parts["Sheep_EyeGlint_R"], M["pink"], head, HEAD_C,
                   HEAD_C + Vector((sx * 0.31, -0.5, -0.1)), 0.11, 0.16, segments=12)
 
