@@ -41,7 +41,7 @@ from mathutils import Matrix, Vector
 
 PREFIX = "Rabbit_"
 SCALE = 0.32  # rabbitScale in entities/rabbits/Rabbit.tsx
-BUDGET = 3000
+BUDGET = 3800
 # The branch-point model (32f6305e9, before #5874) at its runtime scale 0.33, at rest:
 # width x, length y, height z in game units (size_report compares at SCALE).
 REFERENCE = (0.2896, 0.5307, 0.4469)
@@ -242,6 +242,8 @@ def build(kit, party_style):
         rabbit_eye(kit, parts[f"Rabbit_Eye_{side}"], parts[f"Rabbit_EyeGlint_{side}"], head,
                    HEAD_C + Vector((sx * 0.03, 0.0, 0.0)), HEAD_C + Vector((sx * 0.2, -0.3, 0.05)), EYE_H, EYE_W,
                    GLINT)
+        # each pad is 0.0302 game units across in its own plane at scale 0.32;
+        # thickness_report's 300 sampled directions read the R one as 0.02996
         kit.blush(parts["Rabbit_Muzzle"], M["pink"], head, HEAD_C, HEAD_C + Vector((sx * 0.27, -0.24, -0.11)),
                   0.1, 0.15, segments=12)
 
