@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { getSeasonState } from '../../scene/seasonState';
 import type { Block } from '../../types/Block';
 import { getBlockSurfaceDecorations } from './getBlockSurfaceDecorations';
-import { groundDecorationOptions } from './groundDecorationConfig';
+import {
+    getGrassFlowerDensity,
+    groundDecorationOptions,
+} from './groundDecorationConfig';
 
 function round(value: number) {
     return Number(value.toFixed(6));
@@ -119,6 +123,69 @@ test('adds larger colored flower clusters to grass decorations', () => {
     assert.ok(flowerCount > 0);
     assert.ok(flowerColors.size >= 3);
     assert.ok(flowerSprites.size >= 3);
+});
+
+test('grass flowers thin out in place and disappear by the start of mid-autumn', () => {
+    const grassBlocks = [
+        'Block_Grass',
+        'Block_Grass_Angle',
+        'Block_Grass_Corner',
+        'Block_Grass_Reverse_Corner',
+    ];
+    const blocks = Array.from({ length: 64 }, (_, index) => ({
+        id: `seasonal-grass-${index}`,
+        name: grassBlocks[index % grassBlocks.length],
+        rotation: 0,
+    }));
+    const placementsAt = (date: Date) => {
+        const flowerDensity = getGrassFlowerDensity(getSeasonState(date));
+        return blocks.flatMap((block) =>
+            getBlockSurfaceDecorations({
+                block,
+                flowerDensity,
+                gardenId: 42,
+                surface: 'grass',
+            }).map((placement) => ({ blockId: block.id, ...placement })),
+        );
+    };
+    const summer = placementsAt(new Date(2026, 8, 21));
+    const autumnStart = placementsAt(new Date(2026, 8, 22));
+    const earlyAutumn = placementsAt(new Date(2026, 9, 2));
+    const laterAutumn = placementsAt(new Date(2026, 9, 12));
+    const midAutumn = placementsAt(new Date(2026, 9, 22));
+    const winter = placementsAt(new Date(2026, 11, 21));
+    const spring = placementsAt(new Date(2027, 2, 20));
+
+    assert.deepEqual(autumnStart, summer);
+    assert.ok(earlyAutumn.length < autumnStart.length);
+    assert.ok(laterAutumn.length < earlyAutumn.length);
+    assert.ok(midAutumn.length < laterAutumn.length);
+    assert.deepEqual(
+        midAutumn,
+        summer.filter(({ kind }) => kind === 'sprite'),
+    );
+    assert.deepEqual(winter, midAutumn);
+    assert.deepEqual(spring, summer);
+
+    // At each step surviving placements keep their positions and variants.
+    for (const [before, after] of [
+        [autumnStart, earlyAutumn],
+        [earlyAutumn, laterAutumn],
+    ]) {
+        const survivors = new Set(
+            after.map((placement) => JSON.stringify(placement)),
+        );
+        assert.deepEqual(
+            before.filter((placement) =>
+                survivors.has(JSON.stringify(placement)),
+            ),
+            after,
+        );
+        assert.deepEqual(
+            after.filter(({ kind }) => kind === 'sprite'),
+            midAutumn,
+        );
+    }
 });
 
 test('does not add flower clusters to sand decorations', () => {

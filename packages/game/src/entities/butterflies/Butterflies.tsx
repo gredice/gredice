@@ -45,6 +45,7 @@ import {
 } from '../animals/FaunaRuntimeProvider';
 import { useFaunaActorCulling } from '../animals/useFaunaActorCulling';
 import { getBeeHabitatGroups } from '../bees/beeBehavior';
+import { getGrassFlowerDensity } from '../groundDecorations/groundDecorationConfig';
 import {
     computePollinatorHabitatCenter,
     createAllPollinatorFlowerTargets,
@@ -181,10 +182,12 @@ export function createButterflyHabitats({
     blockData,
     garden,
     groundDecorationDensity,
+    grassFlowerDensity,
 }: {
     blockData: BlockData[] | null | undefined;
     garden: PollinatorGarden | null | undefined;
     groundDecorationDensity: number;
+    grassFlowerDensity?: number;
 }) {
     if (!garden) {
         return [];
@@ -211,6 +214,7 @@ export function createButterflyHabitats({
         blockData,
         garden,
         groundDecorationDensity,
+        grassFlowerDensity,
     }).filter((target) => {
         const hostStack = target.blockIds
             ?.map((blockId) => targetStackByBlockId.get(blockId))
@@ -1258,6 +1262,9 @@ export function Butterflies({
     weatherDisabled?: boolean;
 }) {
     const { data: blockData } = useBlockData();
+    const grassFlowerDensity = useGameState((state) =>
+        getGrassFlowerDensity(state.seasonState),
+    );
     const timeOfDay = useGameState((state) => state.timeOfDay);
     const gameWeather = useGameState((state) => state.weather);
     const { data: weatherNow } = useWeatherNow(
@@ -1277,8 +1284,9 @@ export function Butterflies({
                 blockData,
                 garden,
                 groundDecorationDensity,
+                grassFlowerDensity,
             }),
-        [blockData, garden, groundDecorationDensity],
+        [blockData, garden, groundDecorationDensity, grassFlowerDensity],
     );
     const habitatIds = useMemo(
         () => new Set(habitats.map((habitat) => habitat.id)),

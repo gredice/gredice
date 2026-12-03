@@ -30,6 +30,54 @@ test('disabled seasonal weather keeps summer color', async ({ mount }) => {
     await expect(fixture).toHaveAttribute('data-sprigs', summerSprigs ?? '');
 });
 
+test('grass blocks render fewer wildflowers as autumn progresses', async ({
+    mount,
+}) => {
+    const fixture = await mount(
+        <AutumnVisualFixture
+            instanced
+            ground
+            groundDecorations
+            stage="summer"
+        />,
+    );
+    const decorationCount = async () =>
+        Number(await fixture.getAttribute('data-ground-decorations'));
+    await expect.poll(decorationCount).toBeGreaterThan(0);
+    const summerCount = await decorationCount();
+
+    await fixture.update(
+        <AutumnVisualFixture
+            instanced
+            ground
+            groundDecorations
+            calendarDate={[2024, 10, 7]}
+        />,
+    );
+    await expect
+        .poll(async () => {
+            const count = await decorationCount();
+            return count > 0 && count < summerCount;
+        })
+        .toBe(true);
+    const earlyAutumnCount = await decorationCount();
+
+    await fixture.update(
+        <AutumnVisualFixture
+            instanced
+            ground
+            groundDecorations
+            stage="midAutumn"
+        />,
+    );
+    await expect
+        .poll(async () => {
+            const count = await decorationCount();
+            return count > 0 && count < earlyAutumnCount;
+        })
+        .toBe(true);
+});
+
 for (const instanced of [false, true]) {
     test(`yellowing starts in August with a downward gradient when instanced=${instanced}`, async ({
         mount,
