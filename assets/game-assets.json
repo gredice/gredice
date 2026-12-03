@@ -973,7 +973,7 @@
             "name": "Cat",
             "source": "Cat.blend",
             "output": "Cat.glb",
-            "version": "6a2cb5ddaa62",
+            "version": "da19fe807667",
             "preload": "lazy",
             "objects": [
                 "Cat_Root",
