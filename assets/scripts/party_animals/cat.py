@@ -78,7 +78,20 @@ PAW_R, PAW_H = 0.11, 0.2  # tall white socks
 LEG_SEGMENTS = 12
 PAW_RINGS = (1, 8, 16, 16, 16, 14, LEG_SEGMENTS)
 EYE_H, EYE_W = 0.22, 0.18  # 36% of the head height: big from the game camera
-GLINT = 0.095  # visible part >= 0.061 model units (0.02 game units, kit.GLINT_MINIMUM)
+# glint: about 0.48 of the eye's width, its visible part >= 0.061 model units
+# (0.02 game units, kit.GLINT_MINIMUM), set GLINT_RAISE of the eye height up
+# and GLINT_SIDE of its width toward the viewer's left (kit.eye's glint_raise
+# and glint_side). The kit's default 0.24 and 0.2 ran it over the eye's rim
+# at the upper left.
+GLINT, GLINT_RAISE, GLINT_SIDE = 0.095, 0.17, 0.12
+# nose and blush: at scale 0.33 the 0.03 game unit floor is 0.091 model
+# units, so the nose's height and depth and the blush's height must reach it.
+# The nose grew about 1.24 times in height and depth but only 1.09 in width, with a
+# stronger taper, so it stays a small inverted triangle, not a round button;
+# the blush (Whisker_1) grew 1.15 times and keeps its oval.
+NOSE = (0.063, 0.05, (0.045, 0.052))  # rx, ry, (rz below, rz above)
+NOSE_TAPER = 0.42  # the nose widens toward its top
+BLUSH_H, BLUSH_W = 0.098, 0.132
 
 
 def build(kit, party_style):
@@ -152,7 +165,7 @@ def build(kit, party_style):
              deform=two_puffs)
     muzzle = kit.Surface(parts["Cat_Muzzle"])
     nose_c, _ = muzzle.project(muzzle_c, muzzle_c + Vector((0.0, -1.0, 0.75)))
-    kit.blob(parts["Cat_Nose"], M["pink"], nose_c, 0.058, 0.04, (0.036, 0.042), res=2, taper={"z": ("x", 0.35)})
+    kit.blob(parts["Cat_Nose"], M["pink"], nose_c, *NOSE, res=2, taper={"z": ("x", NOSE_TAPER)})
 
     # ears: tall rounded triangles with a pink lining that follows them
     for side, sx in SIDES:
@@ -166,9 +179,10 @@ def build(kit, party_style):
     for side, sx in SIDES:
         kit.eye(parts[f"Cat_Eye_{side}"], parts[f"Cat_Eyelid_{side}"], head, head_c + Vector((sx * 0.03, 0.0, 0.0)),
                 head_c + Vector((sx * 0.155, -0.5, 0.065)), EYE_H, EYE_W, M["iris"], M["glint"], glint_size=GLINT,
-                dome=0.014, segments=12, pupil=(parts[f"Cat_Pupil_{side}"], M["pupil"], 0.6, 0.62, 0.18))
+                dome=0.014, segments=12, pupil=(parts[f"Cat_Pupil_{side}"], M["pupil"], 0.6, 0.62, 0.18),
+                glint_raise=GLINT_RAISE, glint_side=GLINT_SIDE)
         kit.blush(parts[f"Cat_Whisker_{side}_1"], M["pink"], head, head_c,
-                  head_c + Vector((sx * 0.26, -0.24, -0.08)), 0.085, 0.115, segments=12)
+                  head_c + Vector((sx * 0.26, -0.24, -0.08)), BLUSH_H, BLUSH_W, segments=12)
         for k in (2, 3):
             kit.hidden_nub(parts[f"Cat_Whisker_{side}_{k}"], M["glint"], head_c + Vector((sx * 0.08, 0.0, -0.02 * k)))
 

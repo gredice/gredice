@@ -973,7 +973,7 @@
             "name": "Cat",
             "source": "Cat.blend",
             "output": "Cat.glb",
-            "version": "6a2cb5ddaa62",
+            "version": "da19fe807667",
             "preload": "lazy",
             "objects": [
                 "Cat_Root",
@@ -1111,7 +1111,7 @@
             "name": "Chicken",
             "source": "Chicken.blend",
             "output": "Chicken.glb",
-            "version": "6b71bb7d4ad7",
+            "version": "01d1ccf86f5d",
             "preload": "lazy",
             "objects": [
                 "Chicken_Root",

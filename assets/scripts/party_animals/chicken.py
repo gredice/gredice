@@ -76,7 +76,13 @@ HEAD = dict(rx=0.34, ry=(0.35, 0.35), rz=(0.32, 0.33), ex=0.93, ey=0.95, ez=0.93
             taper={"z": ("x", -0.05)})
 EYE_H, EYE_W = 0.22, 0.17  # 34% of the head height
 EYE_SIDE, EYE_UP = 0.46, 0.13  # direction of the eye centre from the head centre
-GLINT = 0.125  # >= 0.067 model units (0.02 game units, kit.GLINT_MINIMUM) where it shows
+# glint: about 0.45 of the eye's width, its visible part >= 0.067 model units
+# (0.02 game units, kit.GLINT_MINIMUM), set GLINT_RAISE of the eye height up
+# and GLINT_SIDE of its width toward the viewer's left (kit.eye's glint_raise
+# and glint_side). A 0.125 glint at the kit's default 0.24 and 0.2 was 0.58
+# of the eye's width and ran over its rim.
+GLINT, GLINT_RAISE, GLINT_SIDE = 0.086, 0.18, 0.12
+BLUSH_H, BLUSH_W = 0.109, 0.142  # Chicken_Wattle: 0.03 game units across at scale 0.30
 LEG_R = 0.062
 LEG_INWARD = 0.0
 FOOT_TOP = 0.08  # the leg's bottom sphere sits here, inside the foot
@@ -243,9 +249,9 @@ def build(kit, party_style):
         d = Vector((sx * EYE_SIDE, -1.0, EYE_UP)).normalized()
         kit.eye(parts[f"Chicken_Eye_{side}"], parts[f"Chicken_EyeGlint_{side}"], head,
                 HEAD_C + Vector((sx * 0.04, 0.0, 0.0)), HEAD_C + d * 0.6, EYE_H, EYE_W, M["eye"], M["glint"],
-                glint_size=GLINT, dome=0.02, segments=14)
+                glint_size=GLINT, dome=0.02, segments=14, glint_raise=GLINT_RAISE, glint_side=GLINT_SIDE)
         c = Vector((sx * 0.85, -1.0, -0.42)).normalized()
-        kit.blush(parts["Chicken_Wattle"], M["light"], head, HEAD_C, HEAD_C + c * 0.6, 0.1, 0.13, segments=12)
+        kit.blush(parts["Chicken_Wattle"], M["light"], head, HEAD_C, HEAD_C + c * 0.6, BLUSH_H, BLUSH_W, segments=12)
 
     # wings: soft rust teardrops pressed into the flanks, tips back and down
     for side, sx in SIDES:
