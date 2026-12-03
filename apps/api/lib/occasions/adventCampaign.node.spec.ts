@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { isAdventGiftBoxEntityId } from '@gredice/js/adventGiftBoxes';
-import { createOccasionsRoutes } from '../../app/api/[...route]/occasionsRoutes';
+import { createOccasionsRoutes } from '../../app/api/_handlers/occasionsRoutes';
+import { apiTestApp } from '../http/apiRouteTestUtils';
 import sampleManifest from './advent2026.rewardSchedule.json';
 import {
     ADVENT_2026_CALENDAR_ID,
@@ -249,29 +250,31 @@ test('only the preceding door overlaps today and the last door stays open on Chr
 
 type Dependencies = NonNullable<Parameters<typeof createOccasionsRoutes>[0]>;
 function makeApp(overrides: Partial<Dependencies> = {}, isTemporary = false) {
-    return createOccasionsRoutes({
-        getEnabledAdventCampaign: () => campaign,
-        getAdventCalendar2025Status: async () =>
-            assert.fail('Unexpected historical read'),
-        getAdventCampaignProgress: async () =>
-            assert.fail('Unexpected receipt read'),
-        openAdventCampaignDay: async () => assert.fail('Unexpected grant'),
-        authValidator: () => async (context, next) => {
-            context.set('authContext', {
-                accountId,
-                userId: 'fixture',
-                user: {
-                    id: 'fixture',
-                    accountIds: [accountId],
-                    isTemporary,
-                    role: 'user',
-                },
-            });
-            await next();
-        },
-        now: () => new Date(secondMidnight),
-        ...overrides,
-    });
+    return apiTestApp(
+        createOccasionsRoutes({
+            getEnabledAdventCampaign: () => campaign,
+            getAdventCalendar2025Status: async () =>
+                assert.fail('Unexpected historical read'),
+            getAdventCampaignProgress: async () =>
+                assert.fail('Unexpected receipt read'),
+            openAdventCampaignDay: async () => assert.fail('Unexpected grant'),
+            authValidator: () => async (context, next) => {
+                context.set('authContext', {
+                    accountId,
+                    userId: 'fixture',
+                    user: {
+                        id: 'fixture',
+                        accountIds: [accountId],
+                        isTemporary,
+                        role: 'user',
+                    },
+                });
+                await next();
+            },
+            now: () => new Date(secondMidnight),
+            ...overrides,
+        }),
+    );
 }
 function post(body: unknown) {
     return {

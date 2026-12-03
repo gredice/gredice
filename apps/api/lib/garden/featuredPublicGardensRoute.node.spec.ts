@@ -53,13 +53,11 @@ test('untrusted trace text is ignored', async (t) => {
     assert.equal(started.mock.callCount(), 0);
 });
 
-test('storage failures remain failures instead of successful empty lists', async () => {
+test('storage failures remain HTTP errors', async (t) => {
+    t.mock.method(console, 'error', () => {});
     const app = featuredPublicGardensRoute(async () => {
         throw new Error('Unavailable');
     });
-    app.onError((_error, context) =>
-        context.json({ error: 'Unavailable' }, 503),
-    );
     const response = await app.request('/public/featured');
-    assert.equal(response.status, 503);
+    assert.equal(response.status, 500);
 });

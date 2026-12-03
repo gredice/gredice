@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { MiddlewareHandler } from 'hono';
 import {
     createWallpaperRoutes,
     type WallpaperRouteDeps,
-} from '../../app/api/[...route]/wallpaperRoutes';
-import type { AuthVariables } from '../hono/authValidator';
+} from '../../app/api/_handlers/wallpaperRoutes';
+import type { MiddlewareHandler } from '../http/apiRoute';
+import { apiTestApp } from '../http/apiRouteTestUtils';
+import type { AuthVariables } from '../http/authValidator';
 import { macOSDynamicWallpaperFramePathnames } from './macOSDynamicWallpaperBlobs';
 import {
     decryptMacOSDynamicWallpaperBytes,
@@ -111,14 +112,16 @@ function deps(overrides: Partial<WallpaperRouteDeps> = {}): WallpaperRouteDeps {
 
 test('macOS wallpaper upload authenticates before issuing a Blob token', async () => {
     let uploadCalls = 0;
-    const app = createWallpaperRoutes(
-        deps({
-            authValidator: () => unauthorizedAuth(),
-            createUpload: async () => {
-                uploadCalls += 1;
-                return {};
-            },
-        }),
+    const app = apiTestApp(
+        createWallpaperRoutes(
+            deps({
+                authValidator: () => unauthorizedAuth(),
+                createUpload: async () => {
+                    uploadCalls += 1;
+                    return {};
+                },
+            }),
+        ),
     );
 
     const response = await app.request('/macos-dynamic/uploads', {
@@ -133,13 +136,15 @@ test('macOS wallpaper upload authenticates before issuing a Blob token', async (
 
 test('macOS wallpaper upload authorizes an owned garden and rate limits tokens', async () => {
     const accounts: string[] = [];
-    const app = createWallpaperRoutes(
-        deps({
-            uploadRateLimitAllows: async (accountId) => {
-                accounts.push(accountId);
-                return true;
-            },
-        }),
+    const app = apiTestApp(
+        createWallpaperRoutes(
+            deps({
+                uploadRateLimitAllows: async (accountId) => {
+                    accounts.push(accountId);
+                    return true;
+                },
+            }),
+        ),
     );
 
     const response = await app.request('/macos-dynamic/uploads', {
@@ -157,25 +162,27 @@ test('macOS wallpaper route returns an encrypted HEIC download and deletes input
     const deleted: string[][] = [];
     let storedBytes: Uint8Array<ArrayBufferLike> = new Uint8Array();
     let storedPathname = '';
-    const app = createWallpaperRoutes(
-        deps({
-            deleteBlobs: async (pathnames) => {
-                deleted.push([...pathnames]);
-            },
-            encodeMacOSDynamicWallpaper: async ({ frames }) => {
-                capturedPhases.push(...frames.keys());
-                return new TextEncoder().encode('heic');
-            },
-            storeBlob: async ({ bytes, pathname }) => {
-                storedBytes = bytes;
-                storedPathname = pathname;
-                return {
-                    downloadUrl:
-                        'https://store.public.blob.vercel-storage.com/output.heic.bin',
-                    pathname,
-                };
-            },
-        }),
+    const app = apiTestApp(
+        createWallpaperRoutes(
+            deps({
+                deleteBlobs: async (pathnames) => {
+                    deleted.push([...pathnames]);
+                },
+                encodeMacOSDynamicWallpaper: async ({ frames }) => {
+                    capturedPhases.push(...frames.keys());
+                    return new TextEncoder().encode('heic');
+                },
+                storeBlob: async ({ bytes, pathname }) => {
+                    storedBytes = bytes;
+                    storedPathname = pathname;
+                    return {
+                        downloadUrl:
+                            'https://store.public.blob.vercel-storage.com/output.heic.bin',
+                        pathname,
+                    };
+                },
+            }),
+        ),
     );
 
     const response = await app.request('/macos-dynamic', requestInit());
@@ -210,22 +217,24 @@ test('macOS wallpaper route returns an encrypted HEIC download and deletes input
 });
 
 test('macOS wallpaper route accepts all four native 5K frames', async () => {
-    const app = createWallpaperRoutes(
-        deps({
-            encodeMacOSDynamicWallpaper: async ({ dimensions, frames }) => {
-                assert.deepEqual(dimensions, { height: 2880, width: 5120 });
-                assert.equal(frames.size, 4);
-                return new TextEncoder().encode('heic');
-            },
-            readBlob: async (pathname) => {
-                const bytes = encryptedPng(pathname, 5120, 2880);
-                return {
-                    bytes,
-                    contentType: 'application/octet-stream',
-                    size: bytes.byteLength,
-                };
-            },
-        }),
+    const app = apiTestApp(
+        createWallpaperRoutes(
+            deps({
+                encodeMacOSDynamicWallpaper: async ({ dimensions, frames }) => {
+                    assert.deepEqual(dimensions, { height: 2880, width: 5120 });
+                    assert.equal(frames.size, 4);
+                    return new TextEncoder().encode('heic');
+                },
+                readBlob: async (pathname) => {
+                    const bytes = encryptedPng(pathname, 5120, 2880);
+                    return {
+                        bytes,
+                        contentType: 'application/octet-stream',
+                        size: bytes.byteLength,
+                    };
+                },
+            }),
+        ),
     );
 
     const response = await app.request(
@@ -239,40 +248,44 @@ test('macOS wallpaper route accepts all four native 5K frames', async () => {
 test('macOS wallpaper route rejects missing frames and wrong dimensions', async () => {
     let conversions = 0;
     const paths = macOSDynamicWallpaperFramePathnames(wallpaperRequest());
-    const missing = createWallpaperRoutes(
-        deps({
-            encodeMacOSDynamicWallpaper: async () => {
-                conversions += 1;
-                return new Uint8Array();
-            },
-            readBlob: async (pathname) => {
-                if (pathname === paths.get('night')) {
-                    return null;
-                }
-                const bytes = encryptedPng(pathname);
-                return {
-                    bytes,
-                    contentType: 'application/octet-stream',
-                    size: bytes.byteLength,
-                };
-            },
-        }),
+    const missing = apiTestApp(
+        createWallpaperRoutes(
+            deps({
+                encodeMacOSDynamicWallpaper: async () => {
+                    conversions += 1;
+                    return new Uint8Array();
+                },
+                readBlob: async (pathname) => {
+                    if (pathname === paths.get('night')) {
+                        return null;
+                    }
+                    const bytes = encryptedPng(pathname);
+                    return {
+                        bytes,
+                        contentType: 'application/octet-stream',
+                        size: bytes.byteLength,
+                    };
+                },
+            }),
+        ),
     );
-    const wrongDimensions = createWallpaperRoutes(
-        deps({
-            encodeMacOSDynamicWallpaper: async () => {
-                conversions += 1;
-                return new Uint8Array();
-            },
-            readBlob: async (pathname) => {
-                const bytes = encryptedPng(pathname, 1200);
-                return {
-                    bytes,
-                    contentType: 'application/octet-stream',
-                    size: bytes.byteLength,
-                };
-            },
-        }),
+    const wrongDimensions = apiTestApp(
+        createWallpaperRoutes(
+            deps({
+                encodeMacOSDynamicWallpaper: async () => {
+                    conversions += 1;
+                    return new Uint8Array();
+                },
+                readBlob: async (pathname) => {
+                    const bytes = encryptedPng(pathname, 1200);
+                    return {
+                        bytes,
+                        contentType: 'application/octet-stream',
+                        size: bytes.byteLength,
+                    };
+                },
+            }),
+        ),
     );
 
     const missingResponse = await missing.request(
@@ -291,14 +304,16 @@ test('macOS wallpaper route rejects missing frames and wrong dimensions', async 
 
 test('macOS wallpaper route hides cross-account gardens', async () => {
     let blobReads = 0;
-    const app = createWallpaperRoutes(
-        deps({
-            getGarden: async () => ({ accountId: 'account-2' }),
-            readBlob: async () => {
-                blobReads += 1;
-                return null;
-            },
-        }),
+    const app = apiTestApp(
+        createWallpaperRoutes(
+            deps({
+                getGarden: async () => ({ accountId: 'account-2' }),
+                readBlob: async () => {
+                    blobReads += 1;
+                    return null;
+                },
+            }),
+        ),
     );
 
     const response = await app.request('/macos-dynamic', requestInit());
@@ -309,13 +324,15 @@ test('macOS wallpaper route hides cross-account gardens', async () => {
 
 test('macOS wallpaper route rate limits conversion and cleans up encoder failure', async (t) => {
     const limitedDeletes: string[][] = [];
-    const limited = createWallpaperRoutes(
-        deps({
-            deleteBlobs: async (pathnames) => {
-                limitedDeletes.push([...pathnames]);
-            },
-            rateLimitAllows: async () => false,
-        }),
+    const limited = apiTestApp(
+        createWallpaperRoutes(
+            deps({
+                deleteBlobs: async (pathnames) => {
+                    limitedDeletes.push([...pathnames]);
+                },
+                rateLimitAllows: async () => false,
+            }),
+        ),
     );
     const limitedResponse = await limited.request(
         '/macos-dynamic',
@@ -327,15 +344,17 @@ test('macOS wallpaper route rate limits conversion and cleans up encoder failure
 
     t.mock.method(console, 'error', () => undefined);
     const failedDeletes: string[][] = [];
-    const failing = createWallpaperRoutes(
-        deps({
-            deleteBlobs: async (pathnames) => {
-                failedDeletes.push([...pathnames]);
-            },
-            encodeMacOSDynamicWallpaper: async () => {
-                throw new Error('sandbox failed');
-            },
-        }),
+    const failing = apiTestApp(
+        createWallpaperRoutes(
+            deps({
+                deleteBlobs: async (pathnames) => {
+                    failedDeletes.push([...pathnames]);
+                },
+                encodeMacOSDynamicWallpaper: async () => {
+                    throw new Error('sandbox failed');
+                },
+            }),
+        ),
     );
     const failedResponse = await failing.request(
         '/macos-dynamic',
@@ -347,12 +366,14 @@ test('macOS wallpaper route rate limits conversion and cleans up encoder failure
 
 test('macOS wallpaper cleanup deletes only the authenticated conversion paths', async () => {
     const deleted: string[][] = [];
-    const app = createWallpaperRoutes(
-        deps({
-            deleteBlobs: async (pathnames) => {
-                deleted.push([...pathnames]);
-            },
-        }),
+    const app = apiTestApp(
+        createWallpaperRoutes(
+            deps({
+                deleteBlobs: async (pathnames) => {
+                    deleted.push([...pathnames]);
+                },
+            }),
+        ),
     );
 
     const response = await app.request('/macos-dynamic', requestInit('DELETE'));

@@ -29,7 +29,7 @@ and existing unmarked state tokens while rejecting deletion tokens.
 ## Input validation
 
 - Validate request bodies, query params, route params, webhook metadata, and Server Action input at the server boundary.
-- Use existing Zod, Valibot, Hono validator, or local validation patterns.
+- Use existing Zod, Valibot, or route-specific validation patterns.
 - Treat external service metadata as untrusted.
 - Prefer allowlists for enum-like values, entity types, statuses, and sort/filter keys.
 

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const inventoryRoutesSource = readFileSync(
     fileURLToPath(
-        new URL('../../app/api/[...route]/inventoryRoutes.ts', import.meta.url),
+        new URL('../../app/api/_handlers/inventoryRoutes.ts', import.meta.url),
     ),
     'utf8',
 );
@@ -13,13 +13,15 @@ const inventoryRoutesSource = readFileSync(
 test('legacy GardenBox replacement cannot mint inventory from a request payload', () => {
     assert.doesNotMatch(inventoryRoutesSource, /\bsetGardenBoxInventory\b/u);
 
-    const putStart = inventoryRoutesSource.indexOf(
-        ".put(\n        '/garden-boxes/:gardenId/:blockId'",
+    const putStart = inventoryRoutesSource.search(
+        /putGardenBoxesByGardenIdByBlockId:\s*route\(\s*'\/garden-boxes\/:gardenId\/:blockId'/u,
     );
-    const nextRoute = inventoryRoutesSource.indexOf('\n    .post(', putStart);
-    assert.ok(putStart >= 0 && nextRoute > putStart);
+    assert.ok(putStart >= 0);
+    const remaining = inventoryRoutesSource.slice(putStart);
+    const nextRoute = remaining.search(/\n\s*post\w+:\s*route\(/u);
+    assert.ok(nextRoute > 0);
 
-    const putRoute = inventoryRoutesSource.slice(putStart, nextRoute);
+    const putRoute = remaining.slice(0, nextRoute);
     assert.match(putRoute, /GARDEN_BOX_INVENTORY_REPLACEMENT_DISABLED/u);
     assert.match(putRoute, /context\.header\('Allow', 'GET'\)/u);
     assert.match(putRoute, /405/u);

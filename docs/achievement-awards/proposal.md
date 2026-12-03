@@ -201,7 +201,7 @@ Acceptance checks should cover all 68 unique key-to-image mappings, decoded asse
 - Definitions, thresholds, rewards: [definitions.ts](../../packages/js/src/achievements/definitions.ts).
 - Current garden presentation: [AchievementsOverview.tsx](../../packages/game/src/shared-ui/achievements/AchievementsOverview.tsx).
 - Account query: [useAccountAchievements.ts](../../packages/game/src/hooks/useAccountAchievements.ts).
-- Current account response: [accountsRoutes.ts](../../apps/api/app/api/[...route]/accountsRoutes.ts).
+- Current account response: [accountsRoutes.ts](../../apps/api/app/api/_handlers/accountsRoutes.ts).
 - Evaluation, approval and crediting: [achievementsRepo.ts](../../packages/storage/src/repositories/achievementsRepo.ts).
 - Account/key uniqueness and stored states: [achievementsSchema.ts](../../packages/storage/src/schema/achievementsSchema.ts).
 - Evaluation entry point: [achievement cron](../../apps/api/app/api/internal/cron/achievements/route.ts) and [schedule](../../apps/api/vercel.json).

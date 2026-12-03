@@ -1,25 +1,8 @@
-const allowedProductionOrigins = new Set([
-    'https://api.gredice.com',
-    'https://app.gredice.com',
-    'https://dostava.gredice.com',
-    'https://farma.gredice.com',
-    'https://gredice.com',
-    'https://status.gredice.com',
-    'https://vrt.gredice.com',
-    'https://www.gredice.com',
-]);
+import corsPolicy from '../../internal/weatherforecast/corsPolicy.json';
 
-const vercelPreviewProjectPrefixes = [
-    'api',
-    'app',
-    'delivery',
-    'farm',
-    'garden',
-    'news',
-    'status',
-    'storybook',
-    'www',
-];
+const allowedProductionOrigins = new Set(corsPolicy.productionOrigins);
+export const corsAllowHeaders = corsPolicy.allowHeaders;
+export const corsAllowMethods = corsPolicy.allowMethods;
 
 function isLoopbackHostname(hostname: string) {
     return (
@@ -34,7 +17,7 @@ function isLocalGrediceHostname(hostname: string) {
 }
 
 function isGrediceVercelPreviewHostname(hostname: string) {
-    return vercelPreviewProjectPrefixes.some(
+    return corsPolicy.previewProjectPrefixes.some(
         (prefix) =>
             hostname === `${prefix}-gredice.vercel.app` ||
             (hostname.startsWith(`${prefix}-`) &&

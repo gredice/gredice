@@ -238,7 +238,7 @@ Prije/poslije usporedbu pratiti kroz broj dolazaka koji završe otvaranjem dana�
 - [Drvce i napredak](../packages/game/src/entities/PineAdvent.tsx)
 - [Izvor vremena igre](../packages/game/src/useGameState.ts), [mapiranje izlaska i zalaska sunca](../packages/game/src/utils/timeOfDay.ts) i [vizualni prijelazi dana/noći](../packages/game/src/scene/visualDayNight.ts)
 - [Izvorni starfield javnog www prikaza](../packages/ui/src/PublicChrome/PublicSkyBackdrop.tsx)
-- [Povijesna kampanja i nagrade](../apps/api/lib/occasions/advent2025.ts), [API rute](../apps/api/app/api/[...route]/occasionsRoutes.ts) i [pohrana otvaranja](../packages/storage/src/repositories/occasionsRepo.ts)
+- [Povijesna kampanja i nagrade](../apps/api/lib/occasions/advent2025.ts), [API rute](../apps/api/app/api/_handlers/occasionsRoutes.ts) i [pohrana otvaranja](../packages/storage/src/repositories/occasionsRepo.ts)
 
 ## Provjera isporuke
 

@@ -157,6 +157,19 @@ gh workflow run ci.yml --ref main
 Record the dispatched commit SHA and final job results. A successful aggregate
 from a filtered docs/dependency run does not replace a full release run.
 
+### API routes
+
+Next.js resolves the URL and method from `apps/api/app/api`. Native Go endpoints
+use `route.go` with the Go toolchain declared in `apps/api/go.mod`. Endpoints that
+use shared TypeScript domain packages use `route.ts` with the reusable handlers
+in `apps/api/app/api/_handlers`.
+
+For documented and typed API endpoints, update
+[`routeManifest.ts`](./apps/api/app/api/_handlers/routeManifest.ts) alongside the
+route. It supplies the OpenAPI group definitions and the types exported from
+`api/routes`. Directory and CMS schemas come from the existing database-backed
+OpenAPI generator.
+
 ### Directory type generation
 
 `packages/directory-types` contains generated public directory API and CMS entity type helpers. Run this after CMS entity types or attribute definitions change:

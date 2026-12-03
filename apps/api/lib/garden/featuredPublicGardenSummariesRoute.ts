@@ -1,13 +1,13 @@
 import type { getFeaturedPublicGardenSummaries } from '@gredice/storage';
-import { Hono } from 'hono';
-import { describeRoute } from 'hono-openapi';
 import { publicSecurity } from '../docs/security';
+import { describeRoute } from '../http/apiOpenApi';
+import { defineApiRoute } from '../http/apiRoute';
 import { parseFeaturedGardenTraceId } from './featuredGardenTrace';
 
 export function featuredPublicGardenSummariesRoute(
     getSummaries: typeof getFeaturedPublicGardenSummaries,
 ) {
-    return new Hono().get(
+    return defineApiRoute()(
         '/public/featured/summaries',
         describeRoute({
             description:
@@ -46,15 +46,12 @@ export function featuredPublicGardenSummariesRoute(
                 );
                 return context.json({ items });
             } catch (error) {
-                if (traceId) {
-                    console.error('Featured garden summaries request failed', {
-                        traceId,
-                        durationMs: performance.now() - startedAt,
-                        errorName:
-                            error instanceof Error ? error.name : 'Unknown',
-                    });
-                }
-                throw error;
+                console.error('Featured garden summaries request failed', {
+                    traceId,
+                    durationMs: performance.now() - startedAt,
+                    errorName: error instanceof Error ? error.name : 'Unknown',
+                });
+                return context.text('Internal Server Error', 500);
             }
         },
     );

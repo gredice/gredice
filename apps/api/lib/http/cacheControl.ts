@@ -1,4 +1,4 @@
-import type { Context } from 'hono';
+import type { ApiContext } from './apiRoute';
 
 export type CacheControlOptions = {
     maxAgeSeconds: number;
@@ -63,7 +63,7 @@ export function buildCacheControlValue(options: CacheControlOptions): string {
 }
 
 export function setCacheControl(
-    context: Context,
+    context: ApiContext,
     options: CacheControlOptions,
 ): void {
     context.header('Cache-Control', buildCacheControlValue(options));

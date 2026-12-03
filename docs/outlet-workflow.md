@@ -27,9 +27,9 @@ Outlet sells discounted leftover greenhouse seedlings as limited-time, limited-s
 ## Entry points
 
 - Storage: `packages/storage/src/schema/outletSchema.ts` and `packages/storage/src/repositories/outletOffersRepo.ts`.
-- Public API: `apps/api/app/api/[...route]/outletRoutes.ts`.
-- Cart reservation: `apps/api/app/api/[...route]/shoppingCartRoutes.ts`.
-- Checkout validation: `apps/api/app/api/[...route]/checkoutRoutes.ts` and `apps/api/lib/checkout/cartInfo.ts`.
+- Public API: `apps/api/app/api/_handlers/outletRoutes.ts`.
+- Cart reservation: `apps/api/app/api/_handlers/shoppingCartRoutes.ts`.
+- Checkout validation: `apps/api/app/api/_handlers/checkoutRoutes.ts` and `apps/api/lib/checkout/cartInfo.ts`.
 - Payment conversion: `apps/api/lib/stripe/processCheckoutSession.ts`.
 - Lifecycle cron: `apps/api/app/api/internal/cron/outlet-lifecycle/route.ts` and `apps/api/vercel.json`.
 - Public site: `apps/www/app/outlet` and `apps/www/app/outlet/OutletLandingSection.tsx`.

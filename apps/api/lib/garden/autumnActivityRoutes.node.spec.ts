@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { createAutumnActivityRoutes } from '../../app/api/[...route]/autumnActivityRoutes';
+import { createAutumnActivityRoutes } from '../../app/api/_handlers/autumnActivityRoutes';
+import { apiTestApp } from '../http/apiRouteTestUtils';
 import { autumnActivityFixtureCampaign } from './autumnActivityFixtures';
 
 type Dependencies = NonNullable<
@@ -59,15 +60,17 @@ function request(json: unknown) {
     };
 }
 test('activity authentication precedes all private reads and mutations; responses no-store', async () => {
-    const app = createAutumnActivityRoutes(
-        dependencies({
-            authValidator: () => async (context) =>
-                context.json({ error: 'Unauthorized' }, 401),
-            service: {
-                getState: async () => assert.fail('Unauthorized read'),
-                act: async () => assert.fail('Unauthorized mutation'),
-            },
-        }),
+    const app = apiTestApp(
+        createAutumnActivityRoutes(
+            dependencies({
+                authValidator: () => async (context) =>
+                    context.json({ error: 'Unauthorized' }, 401),
+                service: {
+                    getState: async () => assert.fail('Unauthorized read'),
+                    act: async () => assert.fail('Unauthorized mutation'),
+                },
+            }),
+        ),
     );
     for (const response of [
         await app.request('/'),
@@ -81,21 +84,23 @@ test('activity authentication precedes all private reads and mutations; response
     }
 });
 test('state reads use session owner, never a request owner', async () => {
-    const app = createAutumnActivityRoutes(dependencies());
+    const app = apiTestApp(createAutumnActivityRoutes(dependencies()));
     const response = await app.request(`/?accountId=${randomUUID()}`);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
     assert.equal((await response.json()).accountId, accountId);
 });
 test('strict activity body rejects substitutions and expected-owner mismatch before service', async () => {
-    const app = createAutumnActivityRoutes(
-        dependencies({
-            service: {
-                getState: async () => assert.fail('Unexpected read'),
-                act: async () =>
-                    assert.fail('Invalid mutation reached service'),
-            },
-        }),
+    const app = apiTestApp(
+        createAutumnActivityRoutes(
+            dependencies({
+                service: {
+                    getState: async () => assert.fail('Unexpected read'),
+                    act: async () =>
+                        assert.fail('Invalid mutation reached service'),
+                },
+            }),
+        ),
     );
     assert.equal(
         (await app.request('/actions', request({ ...command(), accountId })))
@@ -123,23 +128,25 @@ test('strict activity body rejects substitutions and expected-owner mismatch bef
 });
 test('validated action passes authenticated owner and exposes actual retryable failure status', async () => {
     let calls = 0;
-    const app = createAutumnActivityRoutes(
-        dependencies({
-            service: {
-                ...dependencies().service,
-                act: async (owner, input) => {
-                    calls++;
-                    assert.equal(owner, accountId);
-                    assert.equal(input.expectedAccountId, accountId);
-                    return {
-                        ok: false,
-                        code: 'ACTIVITY_DISABLED',
-                        error: 'Disabled',
-                        status: 503,
-                    };
+    const app = apiTestApp(
+        createAutumnActivityRoutes(
+            dependencies({
+                service: {
+                    ...dependencies().service,
+                    act: async (owner, input) => {
+                        calls++;
+                        assert.equal(owner, accountId);
+                        assert.equal(input.expectedAccountId, accountId);
+                        return {
+                            ok: false,
+                            code: 'ACTIVITY_DISABLED',
+                            error: 'Disabled',
+                            status: 503,
+                        };
+                    },
                 },
-            },
-        }),
+            }),
+        ),
     );
     const response = await app.request('/actions', request(command()));
     assert.equal(response.status, 503);

@@ -42,7 +42,7 @@ lifecycle changes:
 
 Implementation spans the admin actions in
 `apps/app/app/admin/delivery/requests/actions.ts` and the public API routes in
-`apps/api/app/api/[...route]/deliveryRoutes.ts` as well as checkout automation in
+`apps/api/app/api/_handlers/deliveryRoutes.ts` as well as checkout automation in
 `apps/api/lib/stripe/processCheckoutSession.ts`.
 
 Customer-facing run progress uses the separate, preference-aware contract in
@@ -56,7 +56,7 @@ Whenever a new account is created—either through the email/password registrati
 flow or OAuth providers—a message is sent to the Slack channel configured in
 `notification_settings` (`slack.new_users.channel`). This is handled in the
 authentication routes inside
-`apps/api/app/api/[...route]/authRoutes.ts`.
+`apps/api/app/api/_handlers/authRoutes.ts`.
 
 ## Shopping checkout
 

@@ -1,12 +1,12 @@
-import { Hono } from 'hono';
-import { describeRoute } from 'hono-openapi';
 import { publicSecurity } from '../docs/security';
+import { describeRoute } from '../http/apiOpenApi';
+import { defineApiRoute } from '../http/apiRoute';
 import { parseFeaturedGardenTraceId } from './featuredGardenTrace';
 
 export function featuredPublicGardensRoute(
     getGardens: () => Promise<{ id: number }[]>,
 ) {
-    return new Hono().get(
+    return defineApiRoute()(
         '/public/featured',
         describeRoute({
             description:
@@ -40,15 +40,12 @@ export function featuredPublicGardensRoute(
                 );
                 return context.json({ items });
             } catch (error) {
-                if (traceId) {
-                    console.error('Featured garden list request failed', {
-                        traceId,
-                        durationMs: performance.now() - startedAt,
-                        errorName:
-                            error instanceof Error ? error.name : 'Unknown',
-                    });
-                }
-                throw error;
+                console.error('Featured garden list request failed', {
+                    traceId,
+                    durationMs: performance.now() - startedAt,
+                    errorName: error instanceof Error ? error.name : 'Unknown',
+                });
+                return context.text('Internal Server Error', 500);
             }
         },
     );

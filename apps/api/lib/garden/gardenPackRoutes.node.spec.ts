@@ -4,7 +4,8 @@ import test from 'node:test';
 import {
     createGardenPacksRoutes,
     type GardenPacksRouteDependencies,
-} from '../../app/api/[...route]/gardenPacksRoutes';
+} from '../../app/api/_handlers/gardenPacksRoutes';
+import { apiTestApp } from '../http/apiRouteTestUtils';
 
 function deps(
     overrides: Partial<GardenPacksRouteDependencies> = {},
@@ -43,15 +44,17 @@ function deps(
 
 test('owned reads and purchase always authenticate before disabled readiness or storage', async () => {
     let accessed = false;
-    const app = createGardenPacksRoutes(
-        deps({
-            authValidator: () => async (context) =>
-                context.json({ error: 'Unauthorized' }, 401),
-            isStorageReady: async () => {
-                accessed = true;
-                return true;
-            },
-        }),
+    const app = apiTestApp(
+        createGardenPacksRoutes(
+            deps({
+                authValidator: () => async (context) =>
+                    context.json({ error: 'Unauthorized' }, 401),
+                isStorageReady: async () => {
+                    accessed = true;
+                    return true;
+                },
+            }),
+        ),
     );
     for (const [path, method] of [
         ['/', 'GET'],
@@ -75,7 +78,7 @@ test('default-off and missing guards return hidden inventory without pack-table 
             throw new Error('Pack table touched');
         },
     });
-    const app = createGardenPacksRoutes(dependencies);
+    const app = apiTestApp(createGardenPacksRoutes(dependencies));
     const disabled = await app.request('/');
     assert.equal(disabled.status, 200);
     assert.equal(disabled.headers.get('Cache-Control'), 'private, no-store');
@@ -95,18 +98,20 @@ test('default-off and missing guards return hidden inventory without pack-table 
 
 test('route owner derives from session, foreign detail is 404, pagination validates and no account input can override ownership', async () => {
     const owners: string[] = [];
-    const app = createGardenPacksRoutes(
-        deps({
-            isStorageEnabled: () => true,
-            getPage: async (accountId) => {
-                owners.push(accountId);
-                return { purchases: [], hasMore: false, nextCursor: null };
-            },
-            getPurchase: async (accountId) => {
-                owners.push(accountId);
-                return undefined;
-            },
-        }),
+    const app = apiTestApp(
+        createGardenPacksRoutes(
+            deps({
+                isStorageEnabled: () => true,
+                getPage: async (accountId) => {
+                    owners.push(accountId);
+                    return { purchases: [], hasMore: false, nextCursor: null };
+                },
+                getPurchase: async (accountId) => {
+                    owners.push(accountId);
+                    return undefined;
+                },
+            }),
+        ),
     );
     const list = await app.request('/?accountId=foreign');
     assert.equal(list.status, 200);
@@ -135,26 +140,31 @@ test('purchase validator rejects owner and money overrides, matches authenticate
             currency: 'sunflower',
         },
     };
-    const app = createGardenPacksRoutes(
-        deps({
-            purchase: async (accountId, body) => {
-                assert.equal(accountId, '00000000-0000-4000-8000-000000000010');
-                assert.deepEqual(body, command);
-                return {
-                    ok: true,
-                    replayed: true,
-                    receipt: {
-                        purchaseId,
-                        productId: 'test-pack',
-                        productVersionId: 'test:v1',
-                        chargedSunflowers: 11,
-                        currency: 'sunflower',
-                        purchasedAt: '2026-10-02T00:00:00Z',
-                        totalQuantity: 2,
-                    },
-                };
-            },
-        }),
+    const app = apiTestApp(
+        createGardenPacksRoutes(
+            deps({
+                purchase: async (accountId, body) => {
+                    assert.equal(
+                        accountId,
+                        '00000000-0000-4000-8000-000000000010',
+                    );
+                    assert.deepEqual(body, command);
+                    return {
+                        ok: true,
+                        replayed: true,
+                        receipt: {
+                            purchaseId,
+                            productId: 'test-pack',
+                            productVersionId: 'test:v1',
+                            chargedSunflowers: 11,
+                            currency: 'sunflower',
+                            purchasedAt: '2026-10-02T00:00:00Z',
+                            totalQuantity: 2,
+                        },
+                    };
+                },
+            }),
+        ),
     );
     const request = (body: unknown) =>
         app.request('/purchase', {
@@ -179,7 +189,7 @@ test('purchase validator rejects owner and money overrides, matches authenticate
         400,
     );
     assert.equal((await request({ ...command, contents: [] })).status, 400);
-    const failed = createGardenPacksRoutes(deps());
+    const failed = apiTestApp(createGardenPacksRoutes(deps()));
     assert.equal(
         (
             await failed.request('/purchase', {
@@ -207,31 +217,33 @@ test('required expected owner fences a shared account-cookie switch before purch
             currency: 'sunflower',
         },
     };
-    const app = createGardenPacksRoutes(
-        deps({
-            authValidator: () => async (context, next) => {
-                context.set('authContext', {
-                    accountId: authenticatedOwner,
-                    userId: 'test-user',
-                    user: {
-                        id: 'test-user',
-                        accountIds: [ownerA, ownerB],
-                        isTemporary: false,
-                        role: 'user',
-                    },
-                });
-                await next();
-            },
-            purchase: async (accountId) => {
-                owners.push(accountId);
-                return {
-                    ok: false,
-                    code: 'PACKS_DISABLED',
-                    error: 'Unavailable',
-                    status: 503,
-                };
-            },
-        }),
+    const app = apiTestApp(
+        createGardenPacksRoutes(
+            deps({
+                authValidator: () => async (context, next) => {
+                    context.set('authContext', {
+                        accountId: authenticatedOwner,
+                        userId: 'test-user',
+                        user: {
+                            id: 'test-user',
+                            accountIds: [ownerA, ownerB],
+                            isTemporary: false,
+                            role: 'user',
+                        },
+                    });
+                    await next();
+                },
+                purchase: async (accountId) => {
+                    owners.push(accountId);
+                    return {
+                        ok: false,
+                        code: 'PACKS_DISABLED',
+                        error: 'Unavailable',
+                        status: 503,
+                    };
+                },
+            }),
+        ),
     );
     const request = (body: unknown) =>
         app.request('/purchase', {

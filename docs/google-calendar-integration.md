@@ -2,7 +2,7 @@
 
 The Google Calendar integration mirrors selected delivery request lifecycle
 events to an operations calendar. It is implemented by `@gredice/google` and is
-currently wired from `apps/api/app/api/[...route]/deliveryRoutes.ts` through
+currently wired from `apps/api/app/api/_handlers/deliveryRoutes.ts` through
 `apps/api/lib/delivery/calendarSync.ts`.
 
 ## Configuration

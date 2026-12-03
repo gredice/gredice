@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { MiddlewareHandler } from 'hono';
 import {
     type AccountBillingRouteDeps,
     createAccountBillingRoutes,
     createTestAuthMiddleware,
-} from '../../app/api/[...route]/accountBillingRoutes';
-import type { AuthVariables } from '../hono/authValidator';
+} from '../../app/api/_handlers/accountBillingRoutes';
+import type { MiddlewareHandler } from '../http/apiRoute';
+import { apiTestApp } from '../http/apiRouteTestUtils';
+import type { AuthVariables } from '../http/authValidator';
 
 const date = new Date('2026-07-05T10:15:00.000Z');
 
@@ -113,14 +114,16 @@ function deps(
 
 test('account billing routes reject unauthenticated requests before storage reads', async () => {
     let readCount = 0;
-    const app = createAccountBillingRoutes(
-        deps({
-            authValidator: () => unauthorizedAuth(),
-            getAccountBillingInvoices: async () => {
-                readCount += 1;
-                return [] as never;
-            },
-        }),
+    const app = apiTestApp(
+        createAccountBillingRoutes(
+            deps({
+                authValidator: () => unauthorizedAuth(),
+                getAccountBillingInvoices: async () => {
+                    readCount += 1;
+                    return [] as never;
+                },
+            }),
+        ),
     );
 
     const response = await app.request('/invoices');
@@ -131,14 +134,16 @@ test('account billing routes reject unauthenticated requests before storage read
 
 test('account billing document routes authenticate before validating params', async () => {
     let readCount = 0;
-    const app = createAccountBillingRoutes(
-        deps({
-            authValidator: () => unauthorizedAuth(),
-            getAccountBillingInvoice: async () => {
-                readCount += 1;
-                return undefined;
-            },
-        }),
+    const app = apiTestApp(
+        createAccountBillingRoutes(
+            deps({
+                authValidator: () => unauthorizedAuth(),
+                getAccountBillingInvoice: async () => {
+                    readCount += 1;
+                    return undefined;
+                },
+            }),
+        ),
     );
 
     const response = await app.request('/invoices/not-a-number/document');
@@ -149,13 +154,15 @@ test('account billing document routes authenticate before validating params', as
 
 test('account billing list serializes current-account invoice summaries', async () => {
     const seenAccountIds: string[] = [];
-    const app = createAccountBillingRoutes(
-        deps({
-            getAccountBillingInvoices: async (accountId) => {
-                seenAccountIds.push(accountId);
-                return [invoice()] as never;
-            },
-        }),
+    const app = apiTestApp(
+        createAccountBillingRoutes(
+            deps({
+                getAccountBillingInvoices: async (accountId) => {
+                    seenAccountIds.push(accountId);
+                    return [invoice()] as never;
+                },
+            }),
+        ),
     );
 
     const response = await app.request('/invoices');
@@ -175,13 +182,15 @@ test('account billing list serializes current-account invoice summaries', async 
 
 test('account billing detail denies guessed cross-account invoice IDs', async () => {
     const calls: Array<{ accountId: string; invoiceId: number }> = [];
-    const app = createAccountBillingRoutes(
-        deps({
-            getAccountBillingInvoice: async (accountId, invoiceId) => {
-                calls.push({ accountId, invoiceId });
-                return undefined;
-            },
-        }),
+    const app = apiTestApp(
+        createAccountBillingRoutes(
+            deps({
+                getAccountBillingInvoice: async (accountId, invoiceId) => {
+                    calls.push({ accountId, invoiceId });
+                    return undefined;
+                },
+            }),
+        ),
     );
 
     const response = await app.request('/invoices/999');
@@ -191,7 +200,7 @@ test('account billing detail denies guessed cross-account invoice IDs', async ()
 });
 
 test('account billing document routes render customer-safe html', async () => {
-    const app = createAccountBillingRoutes(deps());
+    const app = apiTestApp(createAccountBillingRoutes(deps()));
 
     const invoiceResponse = await app.request('/invoices/10/document');
     const invoiceHtml = await invoiceResponse.text();

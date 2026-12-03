@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { Hono } from 'hono';
-import { type AuthVariables, authValidator } from '../hono/authValidator';
+import { authValidator } from '../http/authValidator';
 import { raisedBedSensorHistoryRoute } from './raisedBedSensorHistoryRoute';
 import { readRaisedBedSensorHistory } from './readRaisedBedSensorHistory';
 
-const basePath = '/api/gardens/85/raised-beds/188/sensors';
+const basePath = '/85/raised-beds/188/sensors';
 const moisturePath = `${basePath}/31/soil_moisture`;
 const upstreamValues = [
     { timeStamp: '2026-11-17T09:42:00Z', valueSerialized: '0' },
@@ -31,34 +30,31 @@ function appWithHistory(
         NonNullable<Parameters<typeof raisedBedSensorHistoryRoute>[0]>
     > = {},
 ) {
-    return new Hono<{ Variables: AuthVariables }>().route(
-        '/api/gardens',
-        raisedBedSensorHistoryRoute({
-            auth: (roles) => async (context, next) => {
-                assert.deepEqual(roles, ['user', 'admin']);
-                context.set('authContext', {
-                    accountId: 'account-1',
-                    userId: 'user-1',
-                    user: {
-                        id: 'user-1',
-                        accountIds: ['account-1'],
-                        isTemporary: false,
-                        role: 'user',
-                    },
-                });
-                await next();
-            },
-            getRaisedBed: async () => ({
-                gardenId: 85,
+    return raisedBedSensorHistoryRoute({
+        auth: (roles) => async (context, next) => {
+            assert.deepEqual(roles, ['user', 'admin']);
+            context.set('authContext', {
                 accountId: 'account-1',
-            }),
-            getRaisedBedSensors: async () => [
-                { id: 31, sensorSignalcoId: 'owned-sensor' },
-                { id: 32, sensorSignalcoId: null },
-            ],
-            ...overrides,
+                userId: 'user-1',
+                user: {
+                    id: 'user-1',
+                    accountIds: ['account-1'],
+                    isTemporary: false,
+                    role: 'user',
+                },
+            });
+            await next();
+        },
+        getRaisedBed: async () => ({
+            gardenId: 85,
+            accountId: 'account-1',
         }),
-    );
+        getRaisedBedSensors: async () => [
+            { id: 31, sensorSignalcoId: 'owned-sensor' },
+            { id: 32, sensorSignalcoId: null },
+        ],
+        ...overrides,
+    });
 }
 
 function connectionReset() {

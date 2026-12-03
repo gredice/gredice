@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createAiOperationNotesRoutes } from '../../app/api/[...route]/aiOperationNotesRoutes';
+import { createAiOperationNotesRoutes } from '../../app/api/_handlers/aiOperationNotesRoutes';
+import { apiTestApp } from '../http/apiRouteTestUtils';
 import {
     buildOperationNoteContext,
     type NoteSuggestionOperation,
@@ -49,32 +50,34 @@ function setup({
 } = {}) {
     const calls: string[] = [];
     let currentVersion = version;
-    const routes = createAiOperationNotesRoutes({
-        authValidator: (roles) => {
-            assert.deepEqual(roles, ['admin']);
-            return async (c, next) =>
-                authorized ? next() : c.text('Unauthorized', 401);
-        },
-        getOperation: async () => {
-            calls.push('operation');
-            return {
-                ...operation,
-                status,
-                completionNotesEdited: edited,
-                taskVersionEventId: currentVersion,
-            };
-        },
-        loadContext: async () => {
-            calls.push('context');
-            return context;
-        },
-        generate: async (notes, suppliedContext) => {
-            calls.push('generate');
-            assert.equal(notes, operation.completionNotes);
-            assert.equal(suppliedContext, context);
-            return result;
-        },
-    });
+    const routes = apiTestApp(
+        createAiOperationNotesRoutes({
+            authValidator: (roles) => {
+                assert.deepEqual(roles, ['admin']);
+                return async (c, next) =>
+                    authorized ? next() : c.text('Unauthorized', 401);
+            },
+            getOperation: async () => {
+                calls.push('operation');
+                return {
+                    ...operation,
+                    status,
+                    completionNotesEdited: edited,
+                    taskVersionEventId: currentVersion,
+                };
+            },
+            loadContext: async () => {
+                calls.push('context');
+                return context;
+            },
+            generate: async (notes, suppliedContext) => {
+                calls.push('generate');
+                assert.equal(notes, operation.completionNotes);
+                assert.equal(suppliedContext, context);
+                return result;
+            },
+        }),
+    );
     return {
         calls,
         routes,
@@ -196,17 +199,19 @@ test('empty and oversized model output cannot replace a note', async () => {
 test('generation failures return a safe retryable error and sanitized diagnostics', async (t) => {
     const warnings: unknown[][] = [];
     t.mock.method(console, 'warn', (...args: unknown[]) => warnings.push(args));
-    const routes = createAiOperationNotesRoutes({
-        authValidator: () => async (_c, next) => next(),
-        getOperation: async () => operation,
-        loadContext: async () => context,
-        generate: async () => {
-            throw Object.assign(new Error('private provider details'), {
-                statusCode: 429,
-                requestBodyValues: { notes: 'private note' },
-            });
-        },
-    });
+    const routes = apiTestApp(
+        createAiOperationNotesRoutes({
+            authValidator: () => async (_c, next) => next(),
+            getOperation: async () => operation,
+            loadContext: async () => context,
+            generate: async () => {
+                throw Object.assign(new Error('private provider details'), {
+                    statusCode: 429,
+                    requestBodyValues: { notes: 'private note' },
+                });
+            },
+        }),
+    );
     const response = await routes.request('/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -229,18 +234,20 @@ test('generation failures return a safe retryable error and sanitized diagnostic
 
 test('a changed version during generation discards the result', async () => {
     let version = 20;
-    const routes = createAiOperationNotesRoutes({
-        authValidator: () => async (_c, next) => next(),
-        getOperation: async () => ({
-            ...operation,
-            taskVersionEventId: version,
+    const routes = apiTestApp(
+        createAiOperationNotesRoutes({
+            authValidator: () => async (_c, next) => next(),
+            getOperation: async () => ({
+                ...operation,
+                taskVersionEventId: version,
+            }),
+            loadContext: async () => context,
+            generate: async () => {
+                version++;
+                return 'Prijedlog';
+            },
         }),
-        loadContext: async () => context,
-        generate: async () => {
-            version++;
-            return 'Prijedlog';
-        },
-    });
+    );
     const response = await routes.request('/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

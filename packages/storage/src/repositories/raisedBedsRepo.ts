@@ -682,6 +682,35 @@ export async function setRaisedBedWeedState({
     );
 }
 
+export async function renameRaisedBedInGarden({
+    accountId,
+    gardenId,
+    raisedBedId,
+    name,
+}: {
+    accountId: string;
+    gardenId: number;
+    raisedBedId: number;
+    name: string | undefined;
+}) {
+    const [updated] = await storage()
+        .update(raisedBeds)
+        .set({ name: name || sql`${raisedBeds.name}` })
+        .where(
+            and(
+                eq(raisedBeds.id, raisedBedId),
+                eq(raisedBeds.gardenId, gardenId),
+                eq(raisedBeds.accountId, accountId),
+                eq(raisedBeds.isDeleted, false),
+            ),
+        )
+        .returning({ id: raisedBeds.id });
+    if (!updated) return false;
+
+    await bustScheduleCache();
+    return true;
+}
+
 export async function updateRaisedBed(raisedBed: UpdateRaisedBed) {
     const previousRaisedBed =
         raisedBed.status === 'active'
