@@ -71,8 +71,8 @@ import {
     getOperationsPage,
     getOwnedGardenOperationTargets,
     getPreviousPlantStatusChangedAtForUpdate,
-    getPublicGarden,
     getPublicGardens,
+    getPublicGardenWithRaisedBeds,
     getRaisedBed,
     getRaisedBedAiHistoryEntries,
     getRaisedBedDiaryEntries,
@@ -92,6 +92,7 @@ import {
     knownEventTypes,
     maxNotificationReadBatchSize,
     PublicGardenLikeTargetNotFoundError,
+    type PublicGardenRaisedBed,
     queueGardenPreviewBlobDeletion,
     recordGardenPreviewBlobDeletionFailures,
     releaseGardenPreviewCaptureLease,
@@ -151,6 +152,7 @@ import {
     processGardenPreviewBlobDeletions,
 } from '../../../lib/garden/gardenPreviewBlobDeletion';
 import { patchGardenStacksForAccount } from '../../../lib/garden/gardenStacksPatchService';
+import { createPublicGardenRaisedBedRead } from '../../../lib/garden/publicGardenRaisedBedRead';
 import {
     serializePublicRaisedBedField,
     serializeRaisedBedPlantingsForGardenView,
@@ -746,12 +748,21 @@ function serializePublicGardenPreviewImages(
 }
 
 type GardenDetail = NonNullable<Awaited<ReturnType<typeof getGarden>>>;
+type GardenSceneDetail<TRaisedBed extends PublicGardenRaisedBed> = Omit<
+    GardenDetail,
+    'raisedBeds'
+> & {
+    raisedBeds: TRaisedBed[];
+};
 type GardenBlocks = Awaited<ReturnType<typeof getGardenBlocks>>;
 type AppliedGardenOperations = Awaited<
     ReturnType<typeof getAppliedRaisedBedOperationSummariesForGarden>
 >;
 
-function serializeGardenStacks(garden: GardenDetail, blocks: GardenBlocks) {
+function serializeGardenStacks(
+    garden: Pick<GardenDetail, 'stacks'>,
+    blocks: GardenBlocks,
+) {
     const blocksById = new Map(blocks.map((block) => [block.id, block]));
 
     return garden.stacks.reduce(
@@ -820,11 +831,14 @@ function createGardenOperationTargetMaps(
     };
 }
 
-async function serializeGardenDetails(
-    garden: GardenDetail,
+async function serializeGardenDetails<
+    TRaisedBed extends PublicGardenRaisedBed,
+    TFields extends { fields: unknown },
+>(
+    garden: GardenSceneDetail<TRaisedBed>,
     blocks: GardenBlocks,
     operations: AppliedGardenOperations,
-    options: { publicView?: boolean } = {},
+    serializeFields: (raisedBed: TRaisedBed) => TFields,
 ) {
     const blockNameById = new Map(
         blocks.map((block) => [block.id, block.name] as const),
@@ -911,13 +925,7 @@ async function serializeGardenDetails(
             weedState: raisedBed.weedState,
             abandonReason: abandonReasonByRaisedBedId.get(raisedBed.id) ?? null,
             orientation: raisedBed.orientation,
-            fields: options.publicView
-                ? raisedBed.fields.map(serializePublicRaisedBedField)
-                : raisedBed.fields,
-            ...serializeRaisedBedPlantingsForGardenView(
-                raisedBed.plantings,
-                options,
-            ),
+            ...serializeFields(raisedBed),
             appliedOperations:
                 appliedOperationsByRaisedBedId.get(raisedBed.id) ?? [],
             createdAt: raisedBed.createdAt,
@@ -965,7 +973,15 @@ async function getAuthorizedGardenPreviewSource(
         ),
     ]);
 
-    const details = await serializeGardenDetails(garden, blocks, operations);
+    const details = await serializeGardenDetails(
+        garden,
+        blocks,
+        operations,
+        (raisedBed) => ({
+            fields: raisedBed.fields,
+            ...serializeRaisedBedPlantingsForGardenView(raisedBed.plantings),
+        }),
+    );
     return {
         blocks,
         details,
@@ -1067,7 +1083,12 @@ async function deleteGardenPreviewBlobs({
     }
 }
 
-async function getGardenQueuedTasks(garden: GardenDetail) {
+async function getGardenQueuedTasks(
+    garden: Pick<
+        GardenSceneDetail<PublicGardenRaisedBed>,
+        'accountId' | 'id' | 'raisedBeds'
+    >,
+) {
     const operationsPage = await getOperationsPage({
         accountId: garden.accountId,
         gardenId: garden.id,
@@ -2195,8 +2216,14 @@ const app = {
                 return context.json({ error: 'Invalid garden ID' }, 400);
             }
 
+            const raisedBeds = createPublicGardenRaisedBedRead(
+                context.req.raw.headers,
+            );
             const [garden, blocks] = await Promise.all([
-                getPublicGarden(gardenIdNumber),
+                getPublicGardenWithRaisedBeds(
+                    gardenIdNumber,
+                    raisedBeds.readRaisedBeds,
+                ),
                 getGardenBlocks(gardenIdNumber),
             ]);
             if (!garden) {
@@ -2214,7 +2241,9 @@ const app = {
                 garden,
                 blocks,
                 operations.items,
-                { publicView: true },
+                (raisedBed) => ({
+                    fields: raisedBed.fields.map(serializePublicRaisedBedField),
+                }),
             );
             const {
                 previewImage: ownerPreviewImage,
@@ -2226,6 +2255,11 @@ const app = {
             context.header('Server-Timing', operations.serverTiming, {
                 append: true,
             });
+            if (raisedBeds.serverTiming) {
+                context.header('Server-Timing', raisedBeds.serverTiming, {
+                    append: true,
+                });
+            }
             return context.json({
                 ...publicGardenDetails,
                 members: garden.members,

@@ -41,6 +41,7 @@ import {
     getGardenActivePlantCounts,
     getRaisedBeds,
     getRaisedBedsForGardens,
+    type PublicGardenRaisedBed,
 } from './raisedBedsRepo';
 import { userAchievementCount } from './userAchievementProgress';
 
@@ -782,7 +783,16 @@ export function getOwnedGardenOperationTargets({
     });
 }
 
-export async function getPublicGarden(gardenId: number) {
+export function getPublicGarden(gardenId: number) {
+    return getPublicGardenWithRaisedBeds(gardenId, getRaisedBeds);
+}
+
+export async function getPublicGardenWithRaisedBeds<
+    TRaisedBed extends PublicGardenRaisedBed,
+>(
+    gardenId: number,
+    readRaisedBeds: (gardenId: number) => Promise<TRaisedBed[]>,
+) {
     const [garden, raisedBeds, previews] = await Promise.all([
         storage().query.gardens.findFirst({
             where: and(
@@ -797,7 +807,7 @@ export async function getPublicGarden(gardenId: number) {
                 },
             },
         }),
-        getRaisedBeds(gardenId),
+        readRaisedBeds(gardenId),
         getGardenPreviewsForGardenIds([gardenId]),
     ]);
     if (!garden) {
