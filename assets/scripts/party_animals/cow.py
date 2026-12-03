@@ -7,10 +7,9 @@ are on +X. Runtime scale 0.59, so 0.03 game units is 0.051 model units.
 One soft loaf body and one big round head that overlaps it (no neck lump),
 the loaf's top filled out over the shoulders (`shoulders`) so the back view
 reads as a body, not a ridge behind the head, a wide pink muzzle with an ink
-smile, tall ink eyes with a glint, blush,
-leaf ears with a lining, chunky horns, round legs standing in hoof pucks
-and three bold patches that wrap over the back so the top-down camera sees
-them.
+smile, tall ink eyes with a glint, blush, leaf ears with a lining, chunky
+horns, round legs standing in hoof pucks and three bold patches that wrap
+over the back so the top-down camera sees them.
 Both coat nodes share one patch geometry (the runtime shows one of them).
 
 The face is tuned to the game camera, not a front view: grazing turns the
@@ -100,7 +99,7 @@ PATCHES = [
 SIDES = (("L", 1.0), ("R", -1.0))  # the cow's L nodes are on +X
 # Shoulder fill: the front of the loaf's upper half widens up to 25% and its
 # top rises up to 0.06, so from behind and three-quarter behind the body
-# shows shoulders under the head instead of narrowing to a ridge. It moves
+# shows shoulders under the head instead of narrowing to a ridge. It costs
 # no triangles and leaves the widest point (the rump) where it was.
 SHOULDER_WIDEN, SHOULDER_RISE = 0.25, 0.06
 
