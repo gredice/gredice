@@ -51,7 +51,7 @@ from mathutils import Vector
 
 PREFIX = "Dog_"
 SCALE = 0.46  # dogScale in entities/dogs/Dogs.tsx
-BUDGET = 3000
+BUDGET = 3800
 # The branch-point model (32f6305e9, before #5874) at its runtime scale 0.46, in Dog_Idle frame 1:
 # width x, length y, height z in game units (size_report compares at SCALE).
 REFERENCE = (0.3206, 0.7283, 0.4072)
@@ -121,10 +121,15 @@ LEG_SEGMENTS = 10
 EYE_H, EYE_W = 0.22, 0.165  # 39% of the head height, 24% of its width
 EYE_X, EYE_Z = 0.155, 0.06  # from the head centre
 # glint: kept whole on the eye (the kit's 0.095 at 0.24 and 0.2 ran over the
-# eye's rim and was squeezed), set high so a side view, which foreshortens
-# the eye, still shows ink below it, and big enough that thickness_report
-# measures it 0.03 game units across (0.074 measured 0.027)
-GLINT, GLINT_RAISE, GLINT_SIDE = 0.085, 0.27, 0.15
+# eye's rim and was squeezed, and 0.27 and 0.15 still flattened its top on
+# the rim), set high so a side view, which foreshortens the eye, still shows
+# ink below it, about 0.46 of the eye's width and at least 0.02 game units
+# across (kit.GLINT_MINIMUM; thickness_report measures 0.033)
+GLINT, GLINT_RAISE, GLINT_SIDE = 0.085, 0.23, 0.12
+# 9 segments: both glints share Dog_Tag, 27 triangles each, so the node stays under the 60
+# triangles from which the model LOD simplifies a mesh (modelLodGeometries.ts); at 30 each the
+# far tier cut each glint to 10 triangles and lost about 88% of it
+GLINT_SEGMENTS = 9
 COLLAR_R, COLLAR_POINTS = 0.04, 12
 SADDLE_SEGMENTS = 16
 
@@ -250,7 +255,7 @@ def glint(kit, part, material, eye_part, centre, normal, height, width, size, ra
     side.normalize()
     target = centre + up * (height * raise_by) + side * (width * side_by)
     kit.pad(part, material, kit.Surface(eye_part), target, centre + normal * 0.4, size * 0.56, size / 2, 0.007,
-            u_hint=(0, 0, 1), rim=0.006, segments=10, rings=(0.0, 0.7, 1.0), lift=(1.0, 0.75, None))
+            u_hint=(0, 0, 1), rim=0.006, segments=GLINT_SEGMENTS, rings=(0.0, 0.7, 1.0), lift=(1.0, 0.75, None))
 
 
 def build(kit, party_style):

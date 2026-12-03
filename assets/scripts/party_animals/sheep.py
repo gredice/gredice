@@ -37,7 +37,7 @@ from mathutils import Vector
 
 PREFIX = "Sheep_"
 SCALE = 0.44  # sheepModelScale in entities/Sheep.tsx, sheepConfig.scale in FarmAnimals.tsx
-BUDGET = 3000
+BUDGET = 3800
 # The branch-point model (32f6305e9, before #5874) at its runtime scale 0.46, at rest:
 # width x, length y, height z in game units (size_report compares at SCALE).
 REFERENCE = (0.5753, 1.0335, 0.6440)
@@ -80,7 +80,9 @@ FLEECE_C = Vector((0.0, 0.05, 0.85))
 FLEECE = dict(rx=(0.53, 0.53), ry=(0.72, 0.76), rz=(0.53, 0.52), ex=(0.9, 0.9), ey=(0.84, 0.84),
               ez=(0.66, 0.88), taper=0.06)
 LOBES = 8  # scallops round the girth (even, so the pattern is mirror symmetric)
-LOBE_VERTS = 6  # ring vertices per scallop; the crease falls on a vertex
+# ring vertices per scallop; the crease falls on a vertex. 48 round the girth keep the fleece
+# outline within 1.8 CSS px (95th percentile) of a smooth one at scale 0.44 and zoom 500
+LOBE_VERTS = 6
 LOBE_AMP = 0.14  # scallop depth, a fraction of the radius
 LOBE_SHARP = 0.9  # |cos|^p: below 1 rounds the lobes and narrows the creases
 LOBE_IN = (-84.0, -60.0)  # latitude (degrees) where the scallops grow in under the hem
@@ -90,21 +92,31 @@ TOP_LATS = (58.0, 73.0)  # rings at half the count over the smooth dome
 BOTTOM_LATS = (-76.0,)  # and under the belly
 
 HEAD_C = Vector((0.0, -0.97, 0.91))
-HEAD = dict(rx=0.49, ry=(0.54, 0.5), rz=(0.52, 0.49), ex=0.92, ey=0.92, ez=0.9, res=6,
-            taper={"z": ("x", 0.08)})  # a soft pear: wide at the eyes, narrower at the snout
+# a soft pear: wide at the eyes, narrower at the snout. Resolution 7 keeps its outline within
+# 1.1 CSS px (95th percentile) of a smooth head at scale 0.44 and zoom 500 (6 was 1.75)
+HEAD = dict(rx=0.49, ry=(0.54, 0.5), rz=(0.52, 0.49), ex=0.92, ey=0.92, ez=0.9, res=7,
+            taper={"z": ("x", 0.08)})
 TUFT_UP = Vector((0.0, 0.05, 1.0))  # the crown, between the ears
 TUFT_LIFT, TUFT_DOME = 0.05, 0.07
 TUFT_LOBES = 6
 EYE_X, EYE_Z = 0.22, HEAD_C.z + 0.14  # high, so the eyes still show when grazing
 EYE_H, EYE_W = 0.29, 0.21  # 29% of the head height, 21% of its width
-GLINT = 0.09  # >= 0.045 model units (0.02 game units, kit.GLINT_MINIMUM)
+# glint: about 0.42 of the eye's width and fully inside it, at least 0.02 game units across
+# (kit.GLINT_MINIMUM). At the kit's place (0.24 of the eye height up, 0.2 of its width out) a
+# glint over 0.09 touched the rim of this egg-shaped eye, and 0.09 was only 0.37 of its width
+GLINT, GLINT_RAISE, GLINT_SIDE = 0.1, 0.2, 0.15
+# 9 segments: both glints share Sheep_EyeGlint_L, 27 triangles each, so the node stays under the 60
+# triangles from which the model LOD simplifies a mesh (modelLodGeometries.ts) and keeps both glints whole
+GLINT_SEGMENTS = 9
 LEG_SEGMENTS = 12  # leg and hoof rims are silhouettes at close zoom
 # hoof wall and rim at 16 (its outline), sole 8, stepping down to the leg
 HOOF_RINGS = (1, 8, 16, 16, LEG_SEGMENTS, LEG_SEGMENTS)
 CHIN_R, CHIN_HALF, CHIN_SINK = 0.065, 0.1, 0.0  # the chin roll on Sheep_Jaw
 LEG_R, LEG_TOP_R = 0.1, 0.092
 HOOF_R, HOOF_H = 0.135, 0.12
-SMILE_R = 0.033  # 0.03 game units thick at scale 0.46
+# the smile is a 5-sided tube, at its narrowest 1.81 x its radius across (not 2 x), so 0.038 keeps
+# it 0.030 game units across at scale 0.44 (0.0345 was 0.0275)
+SMILE_R, SMILE_SEGMENTS = 0.038, 5
 
 SIDES = (("L", 1.0), ("R", -1.0))  # the sheep's L nodes are on +X
 
@@ -285,6 +297,19 @@ def pillow_ear(kit, ear_part, inner_part, ear_material, inner_material, root, ax
              segments=inner_segments, rings=(0.7,))
 
 
+def glint(kit, part, material, eye_part, centre, normal, height, width, size, raise_by, side_by, direction):
+    """The eye's glint, like `kit.eye`'s but set `raise_by` of the eye
+    height above its centre and `side_by` of its width toward `direction`
+    (the kit uses 0.24 and 0.2)."""
+    up = Vector((0.0, 0.0, 1.0)) - normal * normal.z
+    up.normalize()
+    side = Vector(direction) - normal * normal.dot(Vector(direction)) - up * up.dot(Vector(direction))
+    side.normalize()
+    target = centre + up * (height * raise_by) + side * (width * side_by)
+    kit.pad(part, material, kit.Surface(eye_part), target, centre + normal * 0.4, size * 0.56, size / 2, 0.007,
+            u_hint=(0, 0, 1), rim=0.006, segments=GLINT_SEGMENTS, rings=(0.0, 0.7, 1.0), lift=(1.0, 0.75, None))
+
+
 def build(kit, party_style):
     objects = list(bpy.data.objects)
     space = kit.design_space(objects)
@@ -347,13 +372,16 @@ def build(kit, party_style):
             0.055, 0.075, 0.01, u_hint=(0, 0, 1), rim=0.008, segments=12, rings=(0.0, 0.7, 1.0),
             lift=(1.0, 0.8, None), dome=0.008, outline=lambda a: 1.0 - 0.14 * math.cos(3 * a))
     smile = [snout + Vector((x, -0.08, -0.045 + 2.4 * x * x)) for x in (-0.09, 0.0, 0.09)]
-    kit.smile(parts["Sheep_Nose"], M["eye"], muzzle, smile, SMILE_R, segments=5)
+    kit.smile(parts["Sheep_Nose"], M["eye"], muzzle, smile, SMILE_R, segments=SMILE_SEGMENTS)
 
-    # eyes, glints (both on EyeGlint_L) and blush (both on EyeGlint_R)
+    # eyes, glints (both on EyeGlint_L, the same world direction for both) and blush (both on EyeGlint_R)
     for side, sx in SIDES:
-        kit.eye(parts[f"Sheep_Eye_{side}"], parts["Sheep_EyeGlint_L"], head,
-                HEAD_C + Vector((sx * 0.05, 0.0, 0.0)), Vector((sx * EYE_X, HEAD_C.y - 0.7, EYE_Z)), EYE_H, EYE_W,
-                M["eye"], M["glint"], glint_size=GLINT, dome=0.025, segments=14)
+        eye_part = parts[f"Sheep_Eye_{side}"]
+        centre, normal = kit.eye(eye_part, kit.Part("unused glint"), head, HEAD_C + Vector((sx * 0.05, 0.0, 0.0)),
+                                 Vector((sx * EYE_X, HEAD_C.y - 0.7, EYE_Z)), EYE_H, EYE_W, M["eye"], M["glint"],
+                                 glint_size=GLINT, dome=0.025, segments=14)
+        glint(kit, parts["Sheep_EyeGlint_L"], M["glint"], eye_part, centre, normal, EYE_H, EYE_W, GLINT,
+              GLINT_RAISE, GLINT_SIDE, (-1.0, 0.0, 0.0))
         kit.blush(parts["Sheep_EyeGlint_R"], M["pink"], head, HEAD_C,
                   HEAD_C + Vector((sx * 0.31, -0.5, -0.1)), 0.11, 0.16, segments=12)
 
