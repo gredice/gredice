@@ -171,8 +171,9 @@ type FarmAnimalConfig = {
         | 'Sheep'
         | 'SheepFold';
     homeDoorOffset: number;
-    // The heart and speech-bubble heights, swim depth and gait cycle are in
-    // world units and follow `scale`: changing one means scaling the others.
+    // The swim depth and gait cycle are in world units and follow `scale`:
+    // changing one means scaling the others. The heart and speech-bubble
+    // heights are in world units too and stay above the model's top.
     petHeartsOffsetY: number;
     scale: number;
     shadowSpecies: 'chicken' | 'goat' | 'piglet' | 'sheep';
@@ -223,10 +224,12 @@ const chickenConfig = {
     groundLift: 0.018,
     homeBlockName: 'ChickenCoop',
     homeDoorOffset: 0.47,
-    petHeartsOffsetY: 0.379,
+    // The comb stands 0.389 high: the hearts start 0.021 and the bubble
+    // 0.081 above it, as at the branch point.
+    petHeartsOffsetY: 0.41,
     scale: chickenModelScale,
     shadowSpecies: 'chicken',
-    speechBubbleOffsetY: 0.432,
+    speechBubbleOffsetY: 0.47,
     speechMessages: chickenSpeechMessages,
     species: 'Chicken',
     swimDepth: 0.071,
@@ -257,10 +260,12 @@ const goatConfig = {
     groundLift: 0.024,
     homeBlockName: 'GoatShelter',
     homeDoorOffset: 0.48,
-    petHeartsOffsetY: 0.67,
+    // The horn tips stand 0.733 high: the hearts start 0.027 above them, so
+    // the horns never hide them, and the bubble 0.087 above them.
+    petHeartsOffsetY: 0.76,
     scale: goatModelScale,
     shadowSpecies: 'goat',
-    speechBubbleOffsetY: 0.745,
+    speechBubbleOffsetY: 0.82,
     speechMessages: goatSpeechMessages,
     species: 'Goat',
     swimDepth: 0.13,

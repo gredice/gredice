@@ -86,11 +86,14 @@ type CowRig = {
 
 const fullTurn = Math.PI * 2;
 // Keeps the party-toy cow within about 10% of the height and length of the
-// cow before the redesign (GAME_ART.md, "Animals"). The world-unit offsets
-// and gait distances below scale with it.
+// cow before the redesign (GAME_ART.md, "Animals"). The gait distances below
+// scale with it.
 const cowModelScale = 0.59;
-const cowPetHeartsOffsetY = 1.144;
-const cowSpeechBubbleOffsetY = 1.216;
+// Set over the bigger head, not by the scale: the horn tips stand 1.285
+// high, so the hearts start 0.035 and the bubble 0.115 above them, as at the
+// branch point (0.032 and 0.112). Side-on the bubble clears the ears.
+const cowPetHeartsOffsetY = 1.32;
+const cowSpeechBubbleOffsetY = 1.4;
 const cowWalkCycleDistance = 0.822;
 const cowTrotCycleDistance = 0.697;
 const cowAvatarResponseSeconds = 7;
