@@ -148,17 +148,28 @@ const clearCatWeather = {
     windSpeed: 0,
 } satisfies CatWeather;
 
-const catScale = 0.42;
-const catSpeechBubbleOffsetY = 0.92;
+// Keeps the party-toy cat no taller than the dog. Its head and ear top (0.40
+// game units) matches the cat before the redesign, whose raised tail stood
+// 0.10 above its ears, so by extent it is 19% lower; with its compact body it
+// is also 23% shorter. Both are recorded exceptions to the 10% size rule
+// (GAME_ART.md, "Animals"). The heart and speech-bubble heights, swim depth,
+// gait cycle and walk bob are in world units and scale with it, and so does
+// the walk clip's playback ceiling, which is set against the gait cycle.
+const catScale = 0.33;
+const catPetHeartsOffsetY = 0.566;
+const catSpeechBubbleOffsetY = 0.723;
 const catGroundLift = 0.02;
 const catPillowSurfaceYOffset = 0.24;
-const catSwimDepth = 0.12;
+const catSwimDepth = 0.094;
 const catWalkSpeedBlocksPerSecond = 0.75;
-const catWalkCycleDistance = 0.9;
+const catWalkCycleDistance = 0.71;
 const catWalkAnimationFallbackDuration = 4 / 3;
 const catWalkAnimationMinTimeScale = 0.25;
-const catWalkAnimationMaxTimeScale = 1.45;
-const catWalkBodyBobHeight = 0.012;
+// 1.45 x 0.9 / 0.71: the walk clip keeps up with the cat up to the same speed
+// (0.98 blocks per second, trips up to 8.3 blocks) as before the gait cycle
+// shrank with the scale; past it the clip clamps and the walk bob runs ahead.
+const catWalkAnimationMaxTimeScale = 1.84;
+const catWalkBodyBobHeight = 0.0094;
 const catWalkTurnDamping = 7.5;
 const catIdleTurnDamping = 8.5;
 const catWalkLookAheadProgress = 0.05;
@@ -1800,7 +1811,7 @@ function Cat({
             </group>
             <AnimalPetHearts
                 actorRef={groupRef}
-                offsetY={0.72}
+                offsetY={catPetHeartsOffsetY}
                 targetId={habitat.id}
             />
             {speechMessage ? (

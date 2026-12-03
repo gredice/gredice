@@ -96,9 +96,12 @@ describe('actor grounding-shadow projection', () => {
             rabbit.halfLength,
             actorGroundingShadowProfiles.rabbit.baseHalfLength,
         );
-        assert.equal(rabbit.halfLength, 0.204);
-        assert.equal(rabbit.halfWidth, 0.132);
-        assert.equal(actorGroundingShadowProfiles.rabbit.cutoffHeight, 0.54);
+        // The rabbit's footprint follows its runtime scale: 0.34 x 0.22 x 0.9
+        // at scale 0.55, then x 0.6 (scale 0.33), then x 0.32 / 0.33 when the
+        // party-toy rabbit moved to scale 0.32.
+        assert.equal(rabbit.halfLength, 0.198);
+        assert.equal(rabbit.halfWidth, 0.128);
+        assert.equal(actorGroundingShadowProfiles.rabbit.cutoffHeight, 0.524);
         assert.ok(rabbit.halfLength < piglet.halfLength);
         assert.equal(
             squirrel.halfLength,

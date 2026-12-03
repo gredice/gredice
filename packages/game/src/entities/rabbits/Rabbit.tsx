@@ -100,9 +100,14 @@ type RabbitRig = {
     tail: RabbitRigPart;
 };
 
-const rabbitScale = 0.55 * 0.6;
+// Keeps the party-toy rabbit within about 10% of its height and length before
+// the redesign (GAME_ART.md, "Animals"). The hop stride and heights are in
+// world units and scale with it.
+const rabbitScale = 0.32;
 const rabbitGroundLift = 0.015;
-const rabbitHopStride = 0.42;
+const rabbitHopStride = 0.407;
+const rabbitHopHeight = 0.126;
+const rabbitFleeHopHeight = 0.184;
 const rabbitRoamCandidateCount = 10;
 const rabbitTurnDamping = 10;
 const rabbitPoseDamping = 10;
@@ -683,7 +688,10 @@ export function Rabbit({
                 } else {
                     const hopPhase =
                         (runtime.distanceTravelled / rabbitHopStride) * Math.PI;
-                    const hopHeight = runtime.behavior === 'flee' ? 0.19 : 0.13;
+                    const hopHeight =
+                        runtime.behavior === 'flee'
+                            ? rabbitFleeHopHeight
+                            : rabbitHopHeight;
                     group.position.y =
                         surface.y + Math.abs(Math.sin(hopPhase)) * hopHeight;
                     if (distance <= step + 0.001) {
