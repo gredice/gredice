@@ -1188,7 +1188,7 @@
             "name": "Cow",
             "source": "Cow.blend",
             "output": "Cow.glb",
-            "version": "a6fdf4c239d5",
+            "version": "1d9505538229",
             "preload": "lazy",
             "objects": [
                 "Cow_Root",

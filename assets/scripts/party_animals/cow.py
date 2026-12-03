@@ -84,6 +84,9 @@ MUZZLE_C = HEAD_C + Vector((0.0, -0.46, -0.33))
 MUZZLE = dict(rx=0.46, ry=(0.28, 0.20), rz=(0.25, 0.23), ex=0.85, ey=0.9, ez=0.85, res=6)
 EYE_X, EYE_Z = 0.34, HEAD_C.z + 0.2  # high, so the eyes still show when grazing
 EYE_H, EYE_W = 0.31, 0.24  # 29% of the head height
+# the smile is a 5-sided tube, at its narrowest 1.81 x its radius across (not 2 x), so 0.0285 keeps
+# it 0.030 game units across at scale 0.59 (0.026 was 0.028)
+SMILE_R, SMILE_SEGMENTS = 0.0285, 5
 LEG_INWARD = 0.12  # legs sit under the loaf; moved only along the swing axis
 LEG_R, LEG_TOP_R = 0.145, 0.125  # a little wider at the hoof, like a toy
 HOOF_R, HOOF_H = 0.19, 0.15
@@ -171,7 +174,7 @@ def build(kit, party_style):
                 lift=(1.0, 0.8, None))
     front = MUZZLE_C.y - 0.39
     smile = [Vector((x, front, MUZZLE_C.z - 0.12 + 1.6 * x * x)) for x in (-0.14, 0.0, 0.14)]
-    kit.smile(parts["Cow_Nostrils"], M["eye"], muzzle, smile, 0.026, segments=5)
+    kit.smile(parts["Cow_Nostrils"], M["eye"], muzzle, smile, SMILE_R, segments=SMILE_SEGMENTS)
 
     # eyes, glints and blush (the Forehead node carries both cheeks)
     for side, sx in SIDES:

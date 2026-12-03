@@ -173,7 +173,7 @@ describe('cow procedural pose targets', () => {
 
         // Model units; the cow is drawn at 0.59, so this is 0.006 to 0.035
         // game units above the grass the hoof soles stand on (the model
-        // rests its muzzle 0.045 above the soles, 0.026 game units).
+        // rests its muzzle 0.043 above the soles, 0.025 game units).
         assert.ok(
             muzzleHeight > 0.01 && muzzleHeight < 0.06,
             `muzzle ${muzzleHeight} above the soles`,
