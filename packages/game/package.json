@@ -93,9 +93,9 @@
         "tailwindcss-animate": ">=1"
     },
     "dependencies": {
-        "@ai-sdk/react": "4.0.188",
+        "@ai-sdk/react": "4.0.189",
         "@vvo/tzdb": "6.208.0",
-        "ai": "7.0.183",
+        "ai": "7.0.184",
         "nuqs": "2.10.3"
     }
 }
