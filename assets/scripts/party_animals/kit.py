@@ -923,14 +923,18 @@ def membrane(part, material, points, normal, thickness, scallop=None, segments=2
 
 # ------------------------------------------------------------------ face kit
 def eye(eye_part, glint_part, surface, core, target, height, width, eye_material, glint_material,
-        glint_size=0.09, glint_dir=(-1.0, 0.0, 0.0), dome=0.03, segments=16, pupil=None, glint_segments=10):
+        glint_size=0.09, glint_dir=(-1.0, 0.0, 0.0), dome=0.03, segments=16, pupil=None, glint_segments=10,
+        glint_raise=0.24, glint_side=0.2):
     """A tall glossy eye pad with a white glint, hugging a head surface.
 
     `height` and `width` are the full eye size (aim for 28 to 32% of the head
-    height). The glint sits up and toward `glint_dir` (the same world
-    direction for both eyes, the viewer's upper left) and is `glint_size`
-    across: at least GLINT_MINIMUM game units at the runtime scale where it
-    shows, about 0.4 to 0.5 of the eye's width and fully inside it. `pupil` =
+    height). The glint sits `glint_raise` of the eye height up and
+    `glint_side` of its width toward `glint_dir` (the same world direction
+    for both eyes, the viewer's upper left) and is `glint_size` across: at
+    least GLINT_MINIMUM game units at the runtime scale where it shows, about
+    0.4 to 0.5 of the eye's width and fully inside it. A glint about half the
+    eye's width hangs over the rim at the default 0.24 and 0.2, so set it
+    closer to the centre (the cat's 0.17 and 0.12). `pupil` =
     (part, material, height fraction, width fraction, raise fraction) puts an
     ink pupil on a coloured iris; raise it so the iris shows as a crescent
     below. Returns the eye centre and normal.
@@ -953,7 +957,7 @@ def eye(eye_part, glint_part, surface, core, target, height, width, eye_material
             lift=(1.0, 0.95, 0.5, None))
         layers.extend(pupil_part)
     # cast from the front so the glint lies on whichever layer is on top
-    glint_centre = centre + up * (height * 0.24) + side * (width * 0.2)
+    glint_centre = centre + up * (height * glint_raise) + side * (width * glint_side)
     pad(glint_part, glint_material, Surface(layers), glint_centre, centre + normal * 0.4, glint_size * 0.56,
         glint_size / 2, 0.007, u_hint=(0, 0, 1), rim=0.006, segments=glint_segments, rings=(0.0, 0.7, 1.0),
         lift=(1.0, 0.75, None))
