@@ -269,8 +269,8 @@ What changed in the renderer:
   pointed straight up to soften the line there. The default mock garden has a
   soil trail so this shows. Since #5925 the bank and the rim lips work the
   ground's patches out per vertex (`terrainRim/terrainEdgeMaterial.ts`):
-  per pixel their thin triangles cost about a fifth of a low-tier frame on
-  the high-target garden (see "Terrain edges" in
+  per pixel their thin triangles cost nearly a quarter of a low-tier frame
+  on the high-target garden (see "Terrain edges" in
   [game-scene-performance.md](game-scene-performance.md#terrain-edges-5925-2026-12-02)).
 - **Bounce.** Placing a block drops it in stretched and lands it with a
   squash. Picking a block up, dropping a moved block, clicking one and
@@ -749,11 +749,11 @@ Renderer:
   against about 20,000 before, mostly from the grass bank; draw calls are
   unchanged. The per-pixel cost of the bank and rim lips was won back in
   #5925 (low tier, high-target garden at 1280 × 720 with the terrain drawn
-  live, measured on a quiet Mac: 8.00 ms on `main` and 6.35 ms after; the
-  build before the party style was measured only on a shared Mac, at
-  9.25 ms against 13.47 ms on `main` and 9.62 ms after); their triangles
-  stay. Weather was measured on the farm (draws and triangles only; see
-  "Weather restyle" in
+  live, measured on a quiet Mac: 7.10 ms on `main` and 5.40 ms after; in
+  three more rounds the build before the party style took 5.30 ms against
+  6.80 ms on `main` and 5.50 ms after, and on the emulated phone 6.80 ms
+  against 9.80 and 7.80 ms); their triangles stay. Weather was measured on
+  the farm (draws and triangles only; see "Weather restyle" in
   [game-scene-performance.md](game-scene-performance.md#weather-restyle-2026-11-24)):
   heavy rain is 510 draws and about 108,000 triangles against a budget of
   600 and about 110,000, now that the instanced block wet overlays are
