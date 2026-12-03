@@ -30,11 +30,11 @@ but public metadata never relies on that cache.
 
 ## Visibility and previews
 
-Every response uses three bounded SQL reads: current nondeleted public garden
-metadata, at most one nontemporary public owner per selected account, and
-current preview URLs. The owner query uses the same membership ordering and
-public-field formatting as public garden details. It returns no email, raw
-user ID, account ID or other members. Preview removal/replacement and owner
+Every response with ranked gardens uses one bounded SQL read for current
+nondeleted public garden metadata, at most one nontemporary public owner per
+selected account, and current preview URLs. The read uses the same membership
+ordering and public-field formatting as public garden details. It returns no
+email, raw user ID, account ID or other members. Preview removal/replacement and owner
 changes are visible without waiting for cache expiry.
 
 The API and homepage summary fetch use `no-store`; do not add a browser/CDN or
@@ -51,10 +51,9 @@ Weather's existing cache is unchanged.
 ## Evidence and rollout checks
 
 Focused real-PostgreSQL tests assert canonical ranking parity, lifecycle
-invalidation, a warm read with two metadata SELECTs plus one owner
-SELECT DISTINCT ON, and zero field/event-history reads. They also simulate a
-missed invalidation and check immediate visibility removal, removed previews
-and temporary-owner exclusion. API fixtures assert a ten-garden response below
+invalidation, one metadata SELECT on a warm read, and zero field/event-history
+reads. They also simulate a missed invalidation and check immediate visibility
+removal, removed previews and temporary-owner exclusion. API fixtures assert a ten-garden response below
 10 KB; WWW tests assert exactly one summary request and bounded failure/timeout
 behavior. These are local source/test measurements, not live cost savings.
 
