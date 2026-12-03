@@ -107,7 +107,11 @@ export function AutumnSceneProbe({
         let partCount = 0;
         const leafPositions: Vector3[] = [];
         const expectedPositions: Vector3[] = [];
+        // A model LOD crossfade draws a fading chunk twice, once per level,
+        // for a moment after mount or a change (`FadingInstanceChunks`).
+        let lodFading = false;
         scene.traverse((object) => {
+            if (object.name.endsWith(':lod-fade')) lodFading = true;
             if (
                 object.name.startsWith('GroundDecorations:page:') &&
                 object instanceof InstancedMesh
@@ -242,6 +246,9 @@ export function AutumnSceneProbe({
         );
         if (drop && drop.position.y > 0.005) dropMotionSamples.current++;
         onDropMotionSamples?.(dropMotionSamples.current);
+        // Foliage is reported once it settles, so a value read as soon as it
+        // appears is the one the scene keeps.
+        if (lodFading) return;
         if (canopies.length >= 3) onReady(canopies.join(','));
         else if (canopies.length === 0 && bareBranches.length >= 3)
             onReady(bareBranches.join(','));

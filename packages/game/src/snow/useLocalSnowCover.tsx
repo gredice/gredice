@@ -18,6 +18,7 @@ import {
     type LocalSnowCoverArea,
     type LocalSnowCoverRect,
     localSnowCoverCaps,
+    localSnowCoverChunkKeys,
     localSnowCoverReaches,
 } from './localSnowCover';
 
@@ -140,6 +141,43 @@ export function useLocalSnowCoverReachesAny(
         field?.subscribe ?? subscribeToNothing,
         getSnapshot,
         () => false,
+    );
+}
+
+const chunkKeySeparator = '\n';
+
+/**
+ * The keys of the chunks local snow cover can show on
+ * (`localSnowCoverChunkKeys`). The set changes only when that list does.
+ */
+export function useLocalSnowCoverChunkKeys(
+    chunks: Parameters<typeof localSnowCoverChunkKeys>[1],
+): ReadonlySet<string> {
+    const field = useOptionalWeatherSurfaceUniformRegistry()?.localSnowCover;
+    // The reach is a new list only when it changes, so the chunks are
+    // walked once per change, not on every render.
+    const getSnapshot = useMemo(() => {
+        let reach: readonly LocalSnowCoverRect[] | undefined;
+        let keys = '';
+        return () => {
+            const next = field?.getReach() ?? noReach;
+            if (next !== reach) {
+                reach = next;
+                keys = localSnowCoverChunkKeys(next, chunks).join(
+                    chunkKeySeparator,
+                );
+            }
+            return keys;
+        };
+    }, [field, chunks]);
+    const keys = useSyncExternalStore(
+        field?.subscribe ?? subscribeToNothing,
+        getSnapshot,
+        () => '',
+    );
+    return useMemo(
+        () => new Set(keys ? keys.split(chunkKeySeparator) : []),
+        [keys],
     );
 }
 

@@ -1,10 +1,25 @@
+import { useProgress } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect } from 'react';
-import { InstancedMesh, Mesh, ShaderMaterial, Vector3 } from 'three';
+import {
+    InstancedMesh,
+    Mesh,
+    type Object3D,
+    ShaderMaterial,
+    Vector3,
+} from 'three';
 import {
     useSceneAfterRenderSubscription,
     useSceneTimeInvalidation,
 } from '../src/scene/SceneTime';
+
+function hasLodFade(scene: Object3D) {
+    let fading = false;
+    scene.traverse((object) => {
+        if (object.name.endsWith(':lod-fade')) fading = true;
+    });
+    return fading;
+}
 
 export function RainRippleProbe({
     onSample,
@@ -63,6 +78,13 @@ export function RainRippleProbe({
                     geometries: gl.info.memory.geometries,
                     calls: gl.info.render.calls,
                     triangles: gl.info.render.triangles,
+                    // Whether a model is still loading, and which frame this
+                    // is, so a test can wait for a whole, steady scene before
+                    // it compares draw counts.
+                    loading: useProgress.getState().active,
+                    // A model LOD crossfade draws a fading chunk twice.
+                    lodFading: hasLodFade(scene),
+                    frame: gl.info.render.frame,
                 };
                 if (
                     !(mesh instanceof InstancedMesh) ||

@@ -27,6 +27,7 @@ import {
     supportsIntegratedWeatherSurfaceMaterial,
     weatherSnowLightFloor,
     weatherSnowLightTint,
+    weatherSnowStrengthRamp,
 } from './weatherSurfaceMaterial';
 
 const options = {
@@ -48,7 +49,6 @@ const options = {
         enabled: true,
         lift: 0.01,
         maxThickness: 0.1,
-        noiseAmplitude: 0.35,
         noiseInfluence: 0.15,
         noiseScale: 0.2,
         slopeExponent: 2.4,
@@ -152,7 +152,7 @@ float grediceGroundPatchApplied = 1.0;`,
         shader.vertexShader,
         // Pin moved: the snow work used to run on the weather amount
         // alone; it now also runs where only local cover lies.
-        /grediceSnowAmount > 0\.001[\s\S]*grediceWeatherNoise/,
+        /grediceSnowAmount > 0\.001[\s\S]*grediceSnowBaseThickness/,
     );
     assert.match(
         shader.vertexShader,
@@ -162,9 +162,17 @@ float grediceGroundPatchApplied = 1.0;`,
         shader.fragmentShader,
         /mat3\(viewMatrix\) \*[\s\S]*normalize\(vGrediceWeatherWorldNormal\)/,
     );
+    // Weather snow lies at one even depth, so tiles merged into one face
+    // lift together (greedyBlockGeometry.ts). Its noise only shades the
+    // cover, per pixel on the ground plane, so merged faces keep it.
     assert.match(
         shader.vertexShader,
-        /grediceWeatherNoise\(\s*\(grediceWeatherObjectMatrix \* vec4\(transformed, 1\.0\)\)\.xyz \*\s*uGrediceSnowNoiseScale/,
+        /float grediceSnowBaseThickness = uGrediceSnowMaxThickness;/,
+    );
+    assert.doesNotMatch(shader.vertexShader, /Noise/);
+    assert.match(
+        shader.fragmentShader,
+        /grediceSnowShadeNoise\(\s*vGrediceWeatherWorldPosition\.xz \* uGrediceSnowNoiseScale\s*\) \* uGrediceSnowNoiseInfluence/,
     );
     assert.match(
         shader.vertexShader,
@@ -223,6 +231,27 @@ float grediceGroundPatchApplied = 1.0;`,
     assert.match(
         shader.fragmentShader,
         /uGrediceSnowNoiseInfluence[\s\S]*\),\s*0\.0,\s*1\.0/,
+    );
+    // The noise is skipped only where it cannot change the shade: below the
+    // ramp that sets the snow's strength, and past it on a top. Both
+    // strengths use that same ramp.
+    const [rampStart, rampEnd] = weatherSnowStrengthRamp.map((value) =>
+        value.toFixed(2),
+    );
+    assert.match(
+        shader.fragmentShader,
+        new RegExp(
+            `cover \\+ uGrediceSnowNoiseInfluence > ${rampStart} &&\\s*\\(\\s*grediceSnowOnSide \\|\\|\\s*cover - uGrediceSnowNoiseInfluence < ${rampEnd}`,
+        ),
+    );
+    assert.equal(
+        shader.fragmentShader.match(
+            new RegExp(
+                `smoothstep\\(\\s*${rampStart},\\s*${rampEnd},\\s*grediceWeather(Early)?SnowCoverage`,
+                'g',
+            ),
+        )?.length,
+        2,
     );
     assert.match(
         shader.fragmentShader,
@@ -479,7 +508,7 @@ test('snow-only specialization omits every rain shader input and operation', () 
     Reflect.apply(material.onBeforeCompile, material, [shader, undefined]);
 
     assert.match(shader.vertexShader, /aSnowTopDistance/);
-    assert.match(shader.vertexShader, /grediceWeatherNoise/);
+    assert.match(shader.fragmentShader, /grediceSnowShadeNoise/);
     assert.doesNotMatch(shader.vertexShader, /vGrediceWeatherWorldNormal/);
     assert.doesNotMatch(shader.fragmentShader, /vGrediceWeatherWorldNormal/);
     assert.doesNotMatch(

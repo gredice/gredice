@@ -3,7 +3,10 @@ import { describe, it } from 'node:test';
 import { getGardenBlockSpan } from '@gredice/js/gardenBlocks';
 import { Vector3 } from 'three';
 import { getLocalSandboxBlockData } from '../../localSandboxBlockData';
-import { contactShadowSnowCrest } from '../../scene/contactShadowStyle';
+import {
+    contactShadowSnowCrest,
+    resolveContactShadowLift,
+} from '../../scene/contactShadowStyle';
 import { snowPresets } from '../../snow/snowPresets';
 import { isFenceTopologyBlockName } from '../fenceConnections';
 import {
@@ -180,54 +183,12 @@ describe('static contact shadow profiles', () => {
         );
     });
 
-    it('rises only as high as the drifts on a terrain cube reach', () => {
-        // The snow overlay's value noise (snowShader.ts and
-        // weatherSurfaceMaterial.ts), sampled in block-local space.
-        const fract = (value: number) => value - Math.floor(value);
-        const hash = (x: number, y: number, z: number) =>
-            fract(Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453);
-        const smooth = (value: number) => value * value * (3 - 2 * value);
-        const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-        const noise = (px: number, py: number, pz: number) => {
-            const [ix, iy, iz] = [px, py, pz].map(Math.floor);
-            const at = (dx: number, dy: number, dz: number) =>
-                hash((ix ?? 0) + dx, (iy ?? 0) + dy, (iz ?? 0) + dz);
-            const ux = smooth(px - (ix ?? 0));
-            const uy = smooth(py - (iy ?? 0));
-            const uz = smooth(pz - (iz ?? 0));
-            const layer = (dz: number) =>
-                mix(
-                    mix(at(0, 0, dz), at(1, 0, dz), ux),
-                    mix(at(0, 1, dz), at(1, 1, dz), ux),
-                    uy,
-                );
-            return mix(layer(0), layer(1), uz) * 2 - 1;
-        };
-        const noiseAmplitude = 0.35;
-
-        // Grass, sand, dry ground and snow cubes span +-0.5 locally and use a
-        // noise scale of 0.2. Search the whole cube, not just its top face.
-        for (const preset of [
-            snowPresets.grassFlat,
-            snowPresets.sand,
-            snowPresets.snow,
-        ]) {
-            assert.equal(preset.noiseScale, 0.2);
-        }
-        let highest = Number.NEGATIVE_INFINITY;
-        for (let x = -0.5; x <= 0.5; x += 0.05) {
-            for (let y = -0.5; y <= 0.5; y += 0.05) {
-                for (let z = -0.5; z <= 0.5; z += 0.05) {
-                    highest = Math.max(
-                        highest,
-                        1 + noise(x * 0.2, y * 0.2, z * 0.2) * noiseAmplitude,
-                    );
-                }
-            }
-        }
-
-        assert.ok(highest < 0.75, highest.toString());
-        assert.ok(contactShadowCubeSnowCrest >= highest + 0.04);
+    it('rises to the top of the even snow the ground cubes draw', () => {
+        // The cubes draw their snow in their own material, at one even depth
+        // across a top (weatherSurfaceMaterial.ts): the snow's amount times
+        // its maxThickness, with no drifts. A blob at that crest lies on the
+        // snow, neither buried in it nor floating over it.
+        assert.equal(contactShadowCubeSnowCrest, 1);
         for (const name of [
             'Block_Grass',
             'Block_Sand',
@@ -235,11 +196,19 @@ describe('static contact shadow profiles', () => {
             'Block_Snow',
             'Block_Snow_Falling',
         ]) {
-            assert.equal(
-                getContactShadowReceiverSnow(name).crest,
-                contactShadowCubeSnowCrest,
-                name,
-            );
+            const receiver = getContactShadowReceiverSnow(name);
+            assert.equal(receiver.crest, contactShadowCubeSnowCrest, name);
+            for (const coverage of [0.3, 0.6, 1]) {
+                const amount = Math.min(
+                    1,
+                    coverage * receiver.coverageMultiplier,
+                );
+                assert.ok(
+                    resolveContactShadowLift(coverage, receiver) >=
+                        receiver.lift + amount * receiver.maxThickness,
+                    name,
+                );
+            }
         }
     });
 

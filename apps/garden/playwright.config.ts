@@ -185,9 +185,17 @@ export const config: PlaywrightTestConfig = {
  * project timeout would override those.
  */
 const webglProjectTimeouts: Partial<Record<string, number>> = {
-    'chromium-webgl': 30_000,
-    'chromium-webgl-block-options': 30_000,
+    'chromium-webgl': 60_000,
+    'chromium-webgl-block-options': 60_000,
 };
+
+/**
+ * How long a WebGL assertion waits. Fixtures report the scene from rendered
+ * frames, and software WebGL that renders a frame in tens of milliseconds
+ * alone can take seconds a frame beside other WebGL tests (local runs are
+ * fully parallel), so a wait allows for several frames.
+ */
+const webglExpectTimeout = 30_000;
 
 export default defineConfig({
     ...config,
@@ -195,6 +203,12 @@ export default defineConfig({
         const timeout = project.name
             ? webglProjectTimeouts[project.name]
             : undefined;
-        return timeout ? { ...project, timeout } : project;
+        return timeout
+            ? {
+                  ...project,
+                  timeout,
+                  expect: { ...project.expect, timeout: webglExpectTimeout },
+              }
+            : project;
     }),
 });

@@ -17,29 +17,48 @@ const settleTimeoutMs = 45_000;
 
 /**
  * Waits until the profiled scene root (a fixture `Scene` with
- * `profileStats`) holds no render lease and has no frame pending, so it
- * renders nothing more until something changes.
+ * `profileStats`) holds no render lease, has no frame pending and compiles
+ * no geometry, so it renders nothing more until something changes. A chunk
+ * or packet draws a stand-in while its geometry compiles in the worker, and
+ * the compile holds no render lease: without waiting for it, a capture (and
+ * the draw counts read beside it) could show the stand-in. The compiler's
+ * job count is live (`sceneGeometryPending` is published only with throttled
+ * renderer stats), and the scene must read idle twice in a row, since a
+ * finished compile asks for its frame only once React commits the result.
  */
 export async function waitForIdleScene(page: Page, timeout = settleTimeoutMs) {
+    let idleReads = 0;
     await expect
         .poll(
-            () =>
-                page.evaluate(() => {
-                    const loop = window.__grediceGameProfile?.runtimeFrameLoop;
+            async () => {
+                const state = await page.evaluate(() => {
+                    const profile = window.__grediceGameProfile;
+                    const loop = profile?.runtimeFrameLoop;
                     return loop
                         ? {
                               leases: loop.renderLeaseOwners,
                               pending: loop.pendingCallbackKind,
                               awaitingFrame: loop.awaitingFrameReceipt,
+                              compiling:
+                                  profile.chunkCompiler?.pendingJobs ?? 0,
                           }
                         : null;
-                }),
+                });
+                const idle =
+                    state !== null &&
+                    state.leases.length === 0 &&
+                    state.pending === 'none' &&
+                    !state.awaitingFrame &&
+                    state.compiling === 0;
+                idleReads = idle ? idleReads + 1 : 0;
+                return idleReads >= 2 ? 'idle' : state;
+            },
             {
                 message: 'The scene should stop rendering before a capture',
                 timeout,
             },
         )
-        .toEqual({ leases: [], pending: 'none', awaitingFrame: false });
+        .toBe('idle');
 }
 
 /**
