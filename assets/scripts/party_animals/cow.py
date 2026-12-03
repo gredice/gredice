@@ -5,7 +5,9 @@ pose the rig in code): Blender world, +Z up, the cow faces -Y, its L nodes
 are on +X. Runtime scale 0.59, so 0.03 game units is 0.051 model units.
 
 One soft loaf body and one big round head that overlaps it (no neck lump),
-a wide pink muzzle with an ink smile, tall ink eyes with a glint, blush,
+the loaf's top filled out over the shoulders (`shoulders`) so the back view
+reads as a body, not a ridge behind the head, a wide pink muzzle with an ink
+smile, tall ink eyes with a glint, blush,
 leaf ears with a lining, chunky horns, round legs standing in hoof pucks
 and three bold patches that wrap over the back so the top-down camera sees
 them.
@@ -19,6 +21,11 @@ ears stand out level from the crown with their pink lining facing up, so a
 grazing cow still shows eyes, muzzle, pink and gold from above. The tail
 ends in a soft cream puff at hock height (a dark tuft near the ground read
 as a fifth hoof).
+
+Triangles go where the camera sees an outline at the closest zoom (500 CSS
+px per game unit): head res 8, body (7, 9, 7) and muzzle 6 keep the 95th
+percentile outline error within about 1.5 px on head and muzzle and 2.5 px
+on the body against a res-32 model, at scale 0.59.
 """
 
 import math
@@ -29,7 +36,7 @@ from mathutils.bvhtree import BVHTree
 
 PREFIX = "Cow_"
 SCALE = 0.59  # cowModelScale in entities/Cow.tsx
-BUDGET = 3000
+BUDGET = 3800
 # The branch-point model (32f6305e9, before #5874) at its runtime scale 0.66, at rest:
 # width x, length y, height z in game units (size_report compares at SCALE).
 REFERENCE = (0.9223, 2.0530, 1.2475)
@@ -68,13 +75,13 @@ COLOURS = {
 }
 
 BODY_C = Vector((0.0, 0.07, 0.87))
-BODY = dict(rx=0.49, ry=(0.88, 0.86), rz=(0.63, 0.58), ex=0.86, ey=(0.74, 0.8), ez=(0.56, 0.85), res=(5, 7, 5),
+BODY = dict(rx=0.49, ry=(0.88, 0.86), rz=(0.63, 0.58), ex=0.86, ey=(0.74, 0.8), ez=(0.56, 0.85), res=(7, 9, 7),
             taper={"y": ("x", 0.04)})
 HEAD_C = Vector((0.0, -1.05, 1.44))
-HEAD = dict(rx=0.62, ry=(0.52, 0.50), rz=(0.55, 0.53), ex=0.9, ey=0.92, ez=0.9, res=6,
+HEAD = dict(rx=0.62, ry=(0.52, 0.50), rz=(0.55, 0.53), ex=0.9, ey=0.92, ez=0.9, res=8,
             taper={"z": ("x", -0.06)})
 MUZZLE_C = HEAD_C + Vector((0.0, -0.46, -0.33))
-MUZZLE = dict(rx=0.46, ry=(0.28, 0.20), rz=(0.25, 0.23), ex=0.85, ey=0.9, ez=0.85, res=4)
+MUZZLE = dict(rx=0.46, ry=(0.28, 0.20), rz=(0.25, 0.23), ex=0.85, ey=0.9, ez=0.85, res=6)
 EYE_X, EYE_Z = 0.34, HEAD_C.z + 0.2  # high, so the eyes still show when grazing
 EYE_H, EYE_W = 0.31, 0.24  # 29% of the head height
 LEG_INWARD = 0.12  # legs sit under the loaf; moved only along the swing axis
@@ -90,6 +97,22 @@ PATCHES = [
 ]
 
 SIDES = (("L", 1.0), ("R", -1.0))  # the cow's L nodes are on +X
+# Shoulder fill: the front of the loaf's upper half widens up to 25% and its
+# top rises up to 0.06, so from behind and three-quarter behind the body
+# shows shoulders under the head instead of narrowing to a ridge. It moves
+# no triangles and leaves the widest point (the rump) where it was.
+SHOULDER_WIDEN, SHOULDER_RISE = 0.25, 0.06
+
+
+def shoulders(kit):
+    """`blob` deform for the body: fill the shoulders out and up."""
+    def deform(p, d):
+        front = kit.smoothstep(0.0, 0.9, -d.y)  # the cow faces -Y
+        up = kit.smoothstep(-0.2, 0.6, d.z)
+        p.x *= 1.0 + SHOULDER_WIDEN * front * up
+        p.z += SHOULDER_RISE * front * max(0.0, d.z)
+        return p
+    return deform
 
 
 def build(kit, party_style):
@@ -101,8 +124,9 @@ def build(kit, party_style):
 
     parts = {o.name: kit.Part(o.name) for o in objects if o.type == "MESH"}
 
-    # body: one soft loaf, belly low and flat, rump a little fuller
-    kit.blob(parts["Cow_Body"], M["fur"], BODY_C, **BODY)
+    # body: one soft loaf, belly low and flat, rump a little fuller, the
+    # shoulders filled out under the head
+    kit.blob(parts["Cow_Body"], M["fur"], BODY_C, **BODY, deform=shoulders(kit))
     body = kit.Surface(parts["Cow_Body"])
     kit.hidden_nub(parts["Cow_Chest"], M["fur"], BODY_C + Vector((0, -0.3, 0)), 0.05)
     kit.hidden_nub(parts["Cow_Shoulders"], M["fur2"], BODY_C + Vector((0, -0.2, 0.05)), 0.05)
