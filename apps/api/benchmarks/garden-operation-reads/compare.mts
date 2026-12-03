@@ -1,7 +1,4 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
-import { createInterface } from 'node:readline';
 import {
     closeStorage,
     createAccount,
@@ -18,13 +15,11 @@ import {
 import { sql } from 'drizzle-orm';
 import { assertDisposableStorageTestDatabase } from '../../../../packages/storage/tests/testDatabaseGuard';
 import { readPublicGardenOperationSummaries } from '../../lib/garden/gardenOperationSummaries';
-import { startBenchmarkServer } from './http.mts';
 
-const [, , executable, sampleArgument = '30', ...options] = process.argv;
-assert(executable, 'Pass the compiled Go benchmark adapter.');
+const [, , sampleArgument = '30', ...options] = process.argv;
 const samples = Number(sampleArgument);
 assert(Number.isInteger(samples) && samples >= 10 && samples <= 200);
-assert(options.every((option) => ['--http', '--explain'].includes(option)));
+assert.equal(options.length, 0, 'Pass only the desired sample count.');
 assertDisposableStorageTestDatabase();
 const database = new URL(process.env.POSTGRES_URL ?? '');
 assert(['127.0.0.1', 'localhost', '[::1]'].includes(database.hostname));
@@ -37,24 +32,6 @@ const correctionDate = new Date(Date.UTC(2027, 0, 1)).toISOString();
 const eventBuilders = knownEvents.operations;
 
 type Scope = { accountId: string; gardenId: number };
-type Summary = Awaited<
-    ReturnType<typeof getAppliedRaisedBedOperationSummariesForGarden>
->[number];
-type WireSummary = Omit<
-    Summary,
-    'createdAt' | 'scheduledDate' | 'completedAt'
-> & {
-    createdAt: string;
-    scheduledDate?: string;
-    completedAt?: string;
-};
-type GoResponse = {
-    elapsedMs: number;
-    summaries: WireSummary[] | null;
-    unsupported?: true;
-    error?: string;
-};
-
 async function createFixture(
     name: string,
     accountId: string,
@@ -171,22 +148,7 @@ async function createFixture(
     };
 }
 
-const go = spawn(executable, { stdio: ['pipe', 'pipe', 'inherit'] });
-const closed = once(go, 'close');
-await once(go, 'spawn');
-const output = createInterface({ input: go.stdout })[Symbol.asyncIterator]();
-
-async function readGo(scope: Scope, explain = false) {
-    const start = performance.now();
-    go.stdin.write(`${JSON.stringify({ ...scope, explain })}\n`);
-    const reply = await output.next();
-    assert.equal(reply.done, false, 'The Go worker exited without a response.');
-    const response: GoResponse = JSON.parse(reply.value);
-    assert.equal(response.error, undefined);
-    return { ...response, roundTripMs: performance.now() - start };
-}
-
-async function readHttp({ accountId, gardenId }: Scope) {
+async function readScene({ accountId, gardenId }: Scope) {
     const start = performance.now();
     const result = await readPublicGardenOperationSummaries(
         accountId,
@@ -195,26 +157,13 @@ async function readHttp({ accountId, gardenId }: Scope) {
     return { ...result, elapsedMs: performance.now() - start };
 }
 
-async function readTypeScript({ accountId, gardenId }: Scope) {
+async function readCanonical({ accountId, gardenId }: Scope) {
     const start = performance.now();
     const summaries = await getAppliedRaisedBedOperationSummariesForGarden(
         accountId,
         gardenId,
     );
     return { summaries, elapsedMs: performance.now() - start };
-}
-
-function wire(summaries: Summary[]): WireSummary[] {
-    return summaries.map(
-        ({ createdAt, scheduledDate, completedAt, ...operation }) => ({
-            ...operation,
-            createdAt: createdAt.toISOString(),
-            ...(scheduledDate
-                ? { scheduledDate: scheduledDate.toISOString() }
-                : {}),
-            ...(completedAt ? { completedAt: completedAt.toISOString() } : {}),
-        }),
-    );
 }
 
 function summarize(times: number[]) {
@@ -225,37 +174,26 @@ function summarize(times: number[]) {
 }
 
 async function benchmark(name: string, scope: Scope, eventCount: number) {
-    const tsTimes: number[] = [];
-    const goTimes: number[] = [];
-    const goRoundTripTimes: number[] = [];
-    const goHttpTimes: number[] = [];
+    const canonicalTimes: number[] = [];
+    const compactTimes: number[] = [];
     let summaryCount = 0;
     for (let attempt = -4; attempt < samples; attempt++) {
-        // Alternate runtimes so neither consistently benefits from having run second.
-        let ts: Awaited<ReturnType<typeof readTypeScript>>;
-        let native: Awaited<ReturnType<typeof readGo>>;
-        let http: Awaited<ReturnType<typeof readHttp>> | undefined;
+        // Alternate the reads so neither consistently benefits from having run second.
+        let canonical: Awaited<ReturnType<typeof readCanonical>>;
+        let compact: Awaited<ReturnType<typeof readScene>>;
         if (attempt % 2 === 0) {
-            ts = await readTypeScript(scope);
-            native = await readGo(scope);
-            if (server) http = await readHttp(scope);
+            canonical = await readCanonical(scope);
+            compact = await readScene(scope);
         } else {
-            if (server) http = await readHttp(scope);
-            native = await readGo(scope);
-            ts = await readTypeScript(scope);
+            compact = await readScene(scope);
+            canonical = await readCanonical(scope);
         }
-        assert.equal(native.unsupported, undefined);
-        assert.deepEqual(native.summaries ?? [], wire(ts.summaries));
-        if (http) {
-            assert.match(http.serverTiming, /;desc=Go$/);
-            assert.deepEqual(wire(http.items), wire(ts.summaries));
-        }
-        summaryCount = ts.summaries.length;
+        assert.match(compact.serverTiming, /;desc=SQL$/);
+        assert.deepEqual(compact.items, canonical.summaries);
+        summaryCount = canonical.summaries.length;
         if (attempt < 0) continue;
-        tsTimes.push(ts.elapsedMs);
-        goTimes.push(native.elapsedMs);
-        goRoundTripTimes.push(native.roundTripMs);
-        if (http) goHttpTimes.push(http.elapsedMs);
+        canonicalTimes.push(canonical.elapsedMs);
+        compactTimes.push(compact.elapsedMs);
     }
     assert(summaryCount > 0);
     console.log(
@@ -265,10 +203,8 @@ async function benchmark(name: string, scope: Scope, eventCount: number) {
                 samples,
                 inputEvents: eventCount,
                 returnedSummaries: summaryCount,
-                typeScriptMs: summarize(tsTimes),
-                goMs: summarize(goTimes),
-                goWithLocalPipeMs: summarize(goRoundTripTimes),
-                ...(server ? { goWithNextHttpMs: summarize(goHttpTimes) } : {}),
+                canonicalMs: summarize(canonicalTimes),
+                compactMs: summarize(compactTimes),
             },
             null,
             2,
@@ -276,13 +212,7 @@ async function benchmark(name: string, scope: Scope, eventCount: number) {
     );
 }
 
-let server: Awaited<ReturnType<typeof startBenchmarkServer>> | undefined;
 try {
-    if (options.includes('--http')) {
-        server = await startBenchmarkServer();
-        process.env.GREDICE_GARDEN_OPERATIONS_GO_ORIGIN = server.origin;
-        process.env.GREDICE_GARDEN_OPERATIONS_GO_SECRET = server.secret;
-    }
     const [accountId, otherAccountId] = await Promise.all([
         createAccount(),
         createAccount(),
@@ -309,21 +239,12 @@ try {
     // make the fixture representative of a maintained PostgreSQL database.
     await storage().execute(sql`ANALYZE operations`);
     await storage().execute(sql`ANALYZE events`);
-    const empty = await readGo({
+    const empty = await readScene({
         ...ordinary.scope,
         accountId: otherAccountId,
     });
-    assert.equal(empty.unsupported, undefined);
-    assert.deepEqual(empty.summaries ?? [], []);
-    assert.deepEqual(
-        (await readTypeScript({ ...ordinary.scope, accountId: otherAccountId }))
-            .summaries,
-        [],
-    );
-    if (options.includes('--explain')) {
-        console.log('PostgreSQL EXPLAIN for the event-heavy Go read:');
-        await readGo(longLived.scope, true);
-    }
+    assert.match(empty.serverTiming, /;desc=SQL$/);
+    assert.deepEqual(empty.items, []);
     await benchmark('ordinary', ordinary.scope, ordinary.events);
     await benchmark('event-heavy', longLived.scope, longLived.events);
 
@@ -364,19 +285,16 @@ try {
     await storage()
         .insert(events)
         .values({ ...revised, createdAt: new Date(correctionDate) });
-    const corrected = await readTypeScript(ordinary.scope);
+    const corrected = await readCanonical(ordinary.scope);
     assert.equal(
         corrected.summaries
             .find(({ id }) => id === ordinary.operation.id)
             ?.completedAt?.toISOString(),
         correctionDate,
     );
-    assert.equal((await readGo(ordinary.scope)).unsupported, true);
-    if (server) {
-        const fallback = await readHttp(ordinary.scope);
-        assert.match(fallback.serverTiming, /;desc=TypeScript$/);
-        assert.deepEqual(wire(fallback.items), wire(corrected.summaries));
-    }
+    const correctedScene = await readScene(ordinary.scope);
+    assert.match(correctedScene.serverTiming, /;desc=TypeScript$/);
+    assert.deepEqual(correctedScene.items, corrected.summaries);
 
     await storage()
         .insert(events)
@@ -385,11 +303,9 @@ try {
             createdAt: new Date(Date.UTC(2027, 0, 2)),
             data: { task: { status: 'completed', completedAt: 'bad-date' } },
         });
-    assert.deepEqual(
-        (await readTypeScript(ordinary.scope)).summaries,
-        corrected.summaries,
-    );
-    assert.equal((await readGo(ordinary.scope)).unsupported, true);
+    const malformedScene = await readScene(ordinary.scope);
+    assert.match(malformedScene.serverTiming, /;desc=TypeScript$/);
+    assert.deepEqual(malformedScene.items, corrected.summaries);
     console.log(
         'Valid and malformed admin corrections both required the canonical TypeScript read.',
     );
@@ -411,26 +327,19 @@ try {
                 createdAt: new Date(Date.UTC(2027, 0, 4)),
             },
         ]);
-    const legacy = await readTypeScript(longLived.scope);
+    const legacy = await readCanonical(longLived.scope);
     assert.equal(
         legacy.summaries
             .find(({ id }) => id === longLived.operation.id)
             ?.scheduledDate?.toISOString(),
         '2027-01-03T11:00:00.000Z',
     );
-    assert.equal((await readGo(longLived.scope)).unsupported, true);
-    if (server) {
-        const fallback = await readHttp(longLived.scope);
-        assert.match(fallback.serverTiming, /;desc=TypeScript$/);
-        assert.deepEqual(wire(fallback.items), wire(legacy.summaries));
-    }
+    const legacyScene = await readScene(longLived.scope);
+    assert.match(legacyScene.serverTiming, /;desc=TypeScript$/);
+    assert.deepEqual(legacyScene.items, legacy.summaries);
     console.log(
         'Legacy local schedule timestamps required the canonical TypeScript read.',
     );
 } finally {
-    go.stdin.end();
-    const [code] = await closed;
-    await server?.stop();
     await closeStorage();
-    assert.equal(code, 0);
 }
