@@ -276,14 +276,23 @@ function createFakeGarden() {
         setRenderTarget() {},
     };
     let advances = 0;
+    const advanceCalls = [];
+    // R3F's manual clock: a timestamp in seconds sets the elapsed time.
+    const clock = { elapsedTime: 12.5 };
     const state = {
-        advance() {
+        advance(timestamp, runGlobalEffects) {
+            advanceCalls.push({
+                delta: timestamp - clock.elapsedTime,
+                runGlobalEffects,
+            });
+            clock.elapsedTime = timestamp;
             advances += 1;
             // An animal arrives after the scene was first seen.
             if (advances === 2) add(createObject('Butterfly'));
             gl.render(scene);
         },
         camera: {},
+        clock,
         gl,
         invalidate() {},
         scene,
@@ -294,8 +303,30 @@ function createFakeGarden() {
     add(createObject('Verge', 'Material.Grass:TerrainEdge'));
     const hiddenStone = add(createObject('Stone'));
     hiddenStone.visible = false;
-    return { drawn, scene };
+    return { advanceCalls, drawn, scene };
 }
+
+test('fenced frames step the manual clock by 1/60 s without global effects', async () => {
+    const { advanceCalls, scene } = createFakeGarden();
+    const previousScenes = globalThis.__gameProfileFencedFrameScenes;
+    globalThis.__gameProfileFencedFrameScenes = [new WeakRef(scene)];
+    try {
+        await measureFencedFramesInPage({
+            edgeMaterialTag: terrainEdgeMaterialTag,
+            edgeProbeFrames: 0,
+            frames: 3,
+            warmupFrames: 2,
+        });
+        assert.equal(advanceCalls.length, 5);
+        for (const call of advanceCalls) {
+            // Seconds, as R3F's frameloop "never" clock takes them.
+            assert.ok(Math.abs(call.delta - 1 / 60) < 1e-9, `${call.delta}`);
+            assert.equal(call.runGlobalEffects, false);
+        }
+    } finally {
+        globalThis.__gameProfileFencedFrameScenes = previousScenes;
+    }
+});
 
 test('the edge probe hides objects that arrive after the fenced frames', async () => {
     const { drawn, scene } = createFakeGarden();

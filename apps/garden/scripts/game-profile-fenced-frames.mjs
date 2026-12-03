@@ -26,7 +26,10 @@
  */
 // v2: the edge probe hides objects added after the fenced frames and
 // subtracts what an empty frame draws from the edge counts.
-export const fencedFrameMeasurementMode = 'r3f-advance-readpixels-fence-v2';
+// v3: the fenced frames step R3F's manual clock in seconds (v2 passed
+// milliseconds, so every frame's `useFrame` delta was about 16.7 s) and run
+// no global effects, as the game's own loop does.
+export const fencedFrameMeasurementMode = 'r3f-advance-readpixels-fence-v3';
 export const terrainEdgeMaterialTag = ':TerrainEdge';
 export const defaultFencedFrameCount = 150;
 export const defaultFencedFrameWarmupCount = 30;
@@ -280,15 +283,18 @@ export async function measureFencedFramesInPage({
         return { draws, times, triangles };
     };
 
-    let timestamp = performance.now();
     const renderPlain = () => {
         gl.setRenderTarget(null);
         gl.render(state.scene, state.camera);
     };
     try {
+        // The garden's canvas runs R3F's manual clock (frameloop "never"),
+        // which takes seconds. Step it 1/60 s from wherever it stands, since
+        // the game's own loop also moves it between batches, and leave the
+        // global effects alone, as the game's loop does
+        // (`scene/sceneRootRuntime.ts`).
         const frame = await timeFrames(frames, warmupFrames, () => {
-            timestamp += 1000 / 60;
-            state.advance(timestamp, true);
+            state.advance(state.clock.elapsedTime + 1 / 60, false);
         });
         let edgeProbe = null;
         if (edgeProbeFrames > 0) {
