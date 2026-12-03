@@ -2,8 +2,11 @@ import 'server-only';
 import { createHmac } from 'node:crypto';
 import { initAuth, initRbac, isAccessTokenPayload } from '@gredice/auth';
 import { getUser as storageGetUser } from '@gredice/storage';
-import type { Context } from 'hono';
-import { deleteCookie, setCookie as honoSetCookie } from 'hono/cookie';
+import {
+    deleteCookie,
+    setCookie as setResponseCookie,
+} from '../http/apiCookies';
+import type { ApiContext } from '../http/apiRoute';
 import {
     accessTokenExpiryMs,
     cookieDomain,
@@ -46,12 +49,11 @@ async function getUser(id: string): Promise<User | null> {
     };
 }
 
-// TODO: Move to signalco/auth-server/hono
 export async function setCookie(
-    context: Context,
+    context: ApiContext,
     value: Promise<string> | string,
 ) {
-    honoSetCookie(context, sessionCookieName, await value, {
+    setResponseCookie(context, sessionCookieName, await value, {
         secure: true,
         httpOnly: true,
         sameSite: 'Lax',
@@ -60,8 +62,7 @@ export async function setCookie(
     });
 }
 
-// TODO: Move to signalco/auth-server/hono
-export async function clearCookie(context: Context) {
+export async function clearCookie(context: ApiContext) {
     deleteCookie(context, sessionCookieName, {
         domain: cookieDomain,
     });

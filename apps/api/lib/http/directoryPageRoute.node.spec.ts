@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as storage from '@gredice/storage';
-import { Hono } from 'hono';
+import { apiTestApp } from './apiRouteTestUtils';
 
 test('directory page lookup distinguishes a missing page from a storage timeout', async (t) => {
     let readFailure: DOMException | undefined;
@@ -16,9 +16,9 @@ test('directory page lookup distinguishes a missing page from a storage timeout'
         },
     });
     const { default: directoriesRoutes } = await import(
-        '../../app/api/[...route]/directoriesRoutes'
+        '../../app/api/_handlers/directoriesRoutes'
     );
-    const app = new Hono().route('/api/directories', directoriesRoutes);
+    const app = apiTestApp(directoriesRoutes, '/api/directories');
     const path = '/api/directories/pages/admin';
 
     const missing = await app.request(path);

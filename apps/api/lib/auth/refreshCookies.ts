@@ -1,10 +1,12 @@
-import type { Context } from 'hono';
-import { deleteCookie, setCookie } from 'hono/cookie';
-import { cookieDomain, refreshTokenCookieName } from './sessionConfig';
+import { deleteCookie, setCookie } from '../http/apiCookies';
+import type { ApiContext } from '../http/apiRoute';
+import {
+    cookieDomain,
+    refreshTokenCookieName,
+    refreshTokenExpiryMs,
+} from './sessionConfig';
 
-const refreshTokenExpiryMs = 30 * 24 * 60 * 60 * 1000;
-
-export function setRefreshCookie(context: Context, token: string) {
+export function setRefreshCookie(context: ApiContext, token: string) {
     setCookie(context, refreshTokenCookieName, token, {
         secure: true,
         httpOnly: true,
@@ -14,7 +16,7 @@ export function setRefreshCookie(context: Context, token: string) {
     });
 }
 
-export function clearRefreshCookie(context: Context) {
+export function clearRefreshCookie(context: ApiContext) {
     deleteCookie(context, refreshTokenCookieName, {
         domain: cookieDomain,
     });

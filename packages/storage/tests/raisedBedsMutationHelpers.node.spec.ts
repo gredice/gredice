@@ -6,6 +6,7 @@ import {
     createRaisedBed,
     listGardenRaisedBedMetadataForUpdate,
     raisedBeds,
+    renameRaisedBedInGarden,
     softDeleteNewRaisedBedOnce,
     storage,
     updateRaisedBed,
@@ -159,4 +160,52 @@ test('raised-bed placement helper mutations roll back with the caller transactio
     });
     assert.equal(raisedBed?.isDeleted, false);
     assert.equal(raisedBed?.orientation, 'vertical');
+});
+
+test('a garden rename updates only its owned, active raised bed', async () => {
+    createTestDb();
+    const owner = await createGardenWithAccount();
+    const other = await createGardenWithAccount();
+    const { raisedBedId } = await createGardenRaisedBed(
+        owner.gardenId,
+        owner.accountId,
+    );
+    const deleted = await createGardenRaisedBed(
+        owner.gardenId,
+        owner.accountId,
+    );
+    await withGardenPlacementTransaction(owner.gardenId, (transaction) =>
+        softDeleteNewRaisedBedOnce(deleted.raisedBedId, transaction),
+    );
+
+    const rename = { ...owner, raisedBedId, name: 'Owned raised bed' };
+    assert.equal(
+        await renameRaisedBedInGarden({
+            ...rename,
+            accountId: other.accountId,
+        }),
+        false,
+    );
+    assert.equal(
+        await renameRaisedBedInGarden({ ...rename, gardenId: other.gardenId }),
+        false,
+    );
+    assert.equal(
+        await renameRaisedBedInGarden({
+            ...rename,
+            raisedBedId: deleted.raisedBedId,
+        }),
+        false,
+    );
+    assert.equal(await renameRaisedBedInGarden(rename), true);
+    assert.equal(
+        await renameRaisedBedInGarden({ ...rename, name: undefined }),
+        true,
+    );
+
+    const row = await storage().query.raisedBeds.findFirst({
+        where: eq(raisedBeds.id, raisedBedId),
+        columns: { name: true },
+    });
+    assert.equal(row?.name, rename.name);
 });

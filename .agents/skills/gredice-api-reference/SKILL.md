@@ -1,6 +1,6 @@
 ---
 name: gredice-api-reference
-description: "Use for Gredice API docs/contracts: Hono routes, OpenAPI/Scalar, auth/security, validation schemas, generated directory types, and client helpers."
+description: "Use for Gredice API docs/contracts: Next.js Go and TypeScript routes, OpenAPI/Scalar, auth/security, validation schemas, generated directory types, and client helpers."
 ---
 
 # Gredice API Reference
@@ -13,8 +13,10 @@ Keep API reference behavior aligned with route implementation, validation, auth,
 
 Primary files and ownership:
 
-- Route composition: `apps/api/app/api/[...route]/route.ts`.
-- Hono route modules: `apps/api/app/api/[...route]/*Routes.ts` and nested `data/*Routes.ts`.
+- Next.js route entry points: `apps/api/app/api/**/route.ts` and `apps/api/app/api/**/route.go`.
+- Shared TypeScript handler definitions and route manifest: `apps/api/app/api/_handlers/`.
+- HTTP request validation and OpenAPI generation: `apps/api/lib/http/apiRoute.ts` and `apps/api/lib/http/apiOpenApi.ts`.
+- API client types: `api/routes` exports `AppType` inferred from the route manifest. The typed fetch client is `packages/client/src/api-client.ts`.
 - Scalar page: `apps/api/app/docs/[slug]/page.tsx`.
 - OpenAPI helper for directory/CMS docs: `apps/api/lib/docs/openApiDocs.ts`.
 - API docs tests: `apps/api/lib/docs/openApiDocs.node.spec.ts`.
@@ -22,7 +24,7 @@ Primary files and ownership:
 - Public directory type package: `packages/directory-types`.
 - Client helper: `packages/client/src/directories-api.ts`.
 
-The API app uses Hono, `hono-openapi`, Zod validators, and Next.js App Router route handlers. The reference UI reads `/api/docs/{slug}` specs through Scalar.
+The API app uses native Next.js App Router handlers in TypeScript and Go. Register exposed TypeScript handlers and Go HTTP contracts in the route manifest for client and OpenAPI generation. The reference UI reads `/api/docs/{slug}` specs through Scalar.
 
 ## Route Documentation Workflow
 
@@ -35,7 +37,7 @@ When adding or changing an API endpoint:
    - Use `publicSecurity` for intentionally public endpoints.
    - Use explicit mixed security only when the route supports both public and authenticated access.
 4. Keep `tags` consistent within the route group when tags are already used.
-5. Add request validators with `zValidator` before relying on values from params, query, or JSON bodies.
+5. Add Zod request validators before relying on params, query, or JSON body values in TypeScript. Validate the corresponding inputs in the Go handler when Go owns the route.
 6. Document status codes only when the route really returns them.
 7. For auth, account, payment, delivery, inventory, and private data endpoints, verify the server-side authorization path, not just the documented security scheme.
 

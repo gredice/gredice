@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { questionSettingsSchema } from '../../app/api/[...route]/surveysRoutes';
+import { questionSettingsSchema } from '../../app/api/_handlers/surveysRoutes';
 
 test('survey API accepts opinion scale steps that evenly divide the range', () => {
     const result = questionSettingsSchema.safeParse({

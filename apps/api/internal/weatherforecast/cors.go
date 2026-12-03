@@ -77,3 +77,13 @@ func SetCORSHeaders(header http.Header, request *http.Request) {
 		header.Add("Vary", "Access-Control-Request-Headers")
 	}
 }
+
+// WriteNotFound preserves the API response for methods with no handler.
+func WriteNotFound(w http.ResponseWriter, r *http.Request) {
+	SetCORSHeaders(w.Header(), r)
+	w.Header().Set("Content-Type", "text/plain; charset=UTF-8")
+	w.WriteHeader(http.StatusNotFound)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write([]byte("404 Not Found"))
+	}
+}

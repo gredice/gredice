@@ -8,7 +8,8 @@ import {
     createFavoritesRoutes,
     createTestAuthMiddleware,
     type FavoriteRouteDeps,
-} from '../../app/api/[...route]/favoritesRoutes';
+} from '../../app/api/_handlers/favoritesRoutes';
+import { apiTestApp } from '../http/apiRouteTestUtils';
 
 function favorite({
     entityId,
@@ -63,7 +64,7 @@ test('favorites route lists current-user favorites with optional entity type fil
                 : null,
         }),
     };
-    const app = createFavoritesRoutes(deps);
+    const app = apiTestApp(createFavoritesRoutes(deps));
 
     const response = await app.request('/?entityType=operation');
     assert.equal(response.status, 200);
@@ -104,7 +105,7 @@ test('favorites route sets and unsets favorite state for the current user', asyn
             };
         },
     };
-    const app = createFavoritesRoutes(deps);
+    const app = apiTestApp(createFavoritesRoutes(deps));
 
     const added = await app.request(
         '/',
@@ -163,7 +164,7 @@ test('favorites route rejects invalid entity types and maps missing targets to 4
             throw new FavoriteEntityNotFoundError('plant', 999);
         },
     };
-    const app = createFavoritesRoutes(deps);
+    const app = apiTestApp(createFavoritesRoutes(deps));
 
     const invalidType = await app.request(
         '/',

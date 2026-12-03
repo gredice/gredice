@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Hono } from 'hono';
-import { openAPIRouteHandler } from 'hono-openapi';
 import {
     createDeliveryMobileRoutes,
     createTestDeliveryMobileAuthMiddleware,
     type DeliveryMobileRouteDeps,
-} from '../../app/api/[...route]/deliveryMobileRoutes';
+} from '../../app/api/_handlers/deliveryMobileRoutes';
+import { generateApiDocument } from '../http/apiOpenApi';
+import { apiTestApp, documentedTestRoutes } from '../http/apiRouteTestUtils';
 import type { DeliveryMobileProjectionResult } from './mobileActiveRoute';
 
 function noRouteResult(): DeliveryMobileProjectionResult {
@@ -77,14 +77,16 @@ function routeDeps({
 
 test('disabled Android Auto route fails closed before reading driver data', async () => {
     let readCount = 0;
-    const app = createDeliveryMobileRoutes(
-        routeDeps({
-            enabled: false,
-            readActiveRoute: async () => {
-                readCount += 1;
-                return activeRouteResult();
-            },
-        }),
+    const app = apiTestApp(
+        createDeliveryMobileRoutes(
+            routeDeps({
+                enabled: false,
+                readActiveRoute: async () => {
+                    readCount += 1;
+                    return activeRouteResult();
+                },
+            }),
+        ),
     );
 
     const response = await app.request('/active-route');
@@ -100,13 +102,15 @@ test('disabled Android Auto route fails closed before reading driver data', asyn
 
 test('active-route derives its driver exclusively from native auth context', async () => {
     const inputs: Array<{ userId: string; generatedAt: Date }> = [];
-    const app = createDeliveryMobileRoutes(
-        routeDeps({
-            readActiveRoute: async (input) => {
-                inputs.push(input);
-                return noRouteResult();
-            },
-        }),
+    const app = apiTestApp(
+        createDeliveryMobileRoutes(
+            routeDeps({
+                readActiveRoute: async (input) => {
+                    inputs.push(input);
+                    return noRouteResult();
+                },
+            }),
+        ),
     );
 
     const response = await app.request(
@@ -125,8 +129,8 @@ test('active-route derives its driver exclusively from native auth context', asy
 });
 
 test('active-route returns 304 only for the same subject-bound visible projection', async () => {
-    const app = createDeliveryMobileRoutes(
-        routeDeps({ result: activeRouteResult() }),
+    const app = apiTestApp(
+        createDeliveryMobileRoutes(routeDeps({ result: activeRouteResult() })),
     );
     const first = await app.request('/active-route');
     assert.equal(first.status, 200);
@@ -144,11 +148,13 @@ test('active-route returns 304 only for the same subject-bound visible projectio
 
 test('active-route emits privacy-safe read events', async () => {
     const events: unknown[] = [];
-    const app = createDeliveryMobileRoutes(
-        routeDeps({
-            result: activeRouteResult(),
-            recordRead: (event) => events.push(event),
-        }),
+    const app = apiTestApp(
+        createDeliveryMobileRoutes(
+            routeDeps({
+                result: activeRouteResult(),
+                recordRead: (event) => events.push(event),
+            }),
+        ),
     );
 
     const response = await app.request('/active-route');
@@ -171,14 +177,16 @@ test('active-route emits privacy-safe read events', async () => {
 test('active-route maps projection failures to a stable private 503', async () => {
     const failures: unknown[] = [];
     const events: unknown[] = [];
-    const app = createDeliveryMobileRoutes(
-        routeDeps({
-            readActiveRoute: async () => {
-                throw new Error('private storage detail');
-            },
-            recordRead: (event) => events.push(event),
-            onUnexpectedError: () => failures.push('reported'),
-        }),
+    const app = apiTestApp(
+        createDeliveryMobileRoutes(
+            routeDeps({
+                readActiveRoute: async () => {
+                    throw new Error('private storage detail');
+                },
+                recordRead: (event) => events.push(event),
+                onUnexpectedError: () => failures.push('reported'),
+            }),
+        ),
     );
 
     const response = await app.request('/active-route');
@@ -195,28 +203,36 @@ test('active-route maps projection failures to a stable private 503', async () =
 
 test('active-route OpenAPI declares the versioned response and stable errors', async () => {
     const routes = createDeliveryMobileRoutes(routeDeps());
-    const docs = new Hono().get(
-        '/docs',
-        openAPIRouteHandler(routes, {
-            documentation: {
-                info: { title: 'Delivery Mobile API', version: '1.0.0' },
+    const specification = await generateApiDocument(
+        'Delivery Mobile API',
+        'delivery/mobile',
+        documentedTestRoutes(routes),
+    );
+    const operation = specification.paths['/active-route'].get;
+    assert.ok(
+        typeof operation === 'object' &&
+            operation &&
+            'responses' in operation &&
+            'security' in operation,
+    );
+    assert.ok(typeof operation.responses === 'object' && operation.responses);
+    assert.partialDeepStrictEqual(operation, {
+        responses: {
+            '200': {
+                content: {
+                    'application/json': {
+                        schema: { properties: { schemaVersion: { const: 1 } } },
+                    },
+                },
             },
-        }),
-    );
-    const response = await docs.request('/docs');
-    assert.equal(response.status, 200);
-    const specification = await response.json();
-    assert.equal(
-        specification.paths['/active-route'].get.responses['200'].content[
-            'application/json'
-        ].schema.properties.schemaVersion.const,
-        1,
-    );
-    assert.deepEqual(
-        Object.keys(specification.paths['/active-route'].get.responses).sort(),
-        ['200', '304', '401', '403', '503'],
-    );
-    assert.deepEqual(specification.paths['/active-route'].get.security, [
-        { bearerAuth: [] },
+        },
+    });
+    assert.deepEqual(Object.keys(operation.responses).sort(), [
+        '200',
+        '304',
+        '401',
+        '403',
+        '503',
     ]);
+    assert.deepEqual(operation.security, [{ bearerAuth: [] }]);
 });

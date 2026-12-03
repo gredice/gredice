@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DeliveryNativeAuthError } from '@gredice/storage';
-import { Hono } from 'hono';
-import { openAPIRouteHandler } from 'hono-openapi';
 import {
     createDeliveryMobileRoutes,
     createTestDeliveryMobileAuthMiddleware,
     type DeliveryMobileRouteDeps,
     type DeliveryNativeAuthRouteDeps,
-} from '../../app/api/[...route]/deliveryMobileRoutes';
+} from '../../app/api/_handlers/deliveryMobileRoutes';
+import { generateApiDocument } from '../http/apiOpenApi';
+import { apiTestApp, documentedTestRoutes } from '../http/apiRouteTestUtils';
 
 const expiresAt = new Date('2026-09-27T10:00:00.000Z');
 const tokenRequest = {
@@ -46,7 +46,7 @@ function nativeAuth(
     };
 }
 
-function routes(native: DeliveryNativeAuthRouteDeps, enabled = true) {
+function routeDefinitions(native: DeliveryNativeAuthRouteDeps, enabled = true) {
     return createDeliveryMobileRoutes({
         enabled: () => enabled,
         authValidator: createTestDeliveryMobileAuthMiddleware(),
@@ -63,6 +63,10 @@ function routes(native: DeliveryNativeAuthRouteDeps, enabled = true) {
         onUnexpectedError: () => undefined,
         nativeAuth: native,
     } satisfies DeliveryMobileRouteDeps);
+}
+
+function routes(native: DeliveryNativeAuthRouteDeps, enabled = true) {
+    return apiTestApp(routeDefinitions(native, enabled));
 }
 
 test('disabled native auth fails closed before exchanging or rotating credentials', async () => {
@@ -289,18 +293,11 @@ test('native revoke is idempotent and never returns credential material', async 
 });
 
 test('native auth OpenAPI exposes versioned token lifecycle routes', async () => {
-    const app = new Hono().get(
-        '/docs',
-        openAPIRouteHandler(routes(nativeAuth()), {
-            documentation: {
-                info: { title: 'Delivery Mobile API', version: '1.0.0' },
-            },
-        }),
+    const specification = await generateApiDocument(
+        'Delivery Mobile API',
+        'delivery/mobile',
+        documentedTestRoutes(routeDefinitions(nativeAuth())),
     );
-    const response = await app.request('/docs');
-    const specification = await response.json();
-
-    assert.equal(response.status, 200);
     assert.ok(specification.paths['/auth/token'].post);
     assert.ok(specification.paths['/auth/refresh'].post);
     assert.ok(specification.paths['/auth/revoke'].post);

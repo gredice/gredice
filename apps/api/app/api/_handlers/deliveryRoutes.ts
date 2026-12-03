@@ -1,0 +1,428 @@
+import {
+    createDeliveryAddress,
+    createDeliveryRequest,
+    DeliveryAddressMutationError,
+    DeliveryRunAssignmentError,
+    deleteDeliveryAddress,
+    getDeliveryAddress,
+    getDeliveryAddresses,
+    getDeliveryRequestsWithEvents,
+    getPickupLocations,
+    getTimeSlotEffectiveClosesAt,
+    getTimeSlots,
+    type InsertDeliveryAddress,
+    type TimeSlotStatus,
+    TimeSlotStatuses,
+    type UpdateDeliveryAddress,
+    updateDeliveryAddress,
+    validateDeliveryAddress,
+} from '@gredice/storage';
+import { z } from 'zod';
+import { createDeliveryRequestCalendarEvent } from '../../../lib/delivery/calendarSync';
+import { cancelDeliveryRequestForCurrentAccount } from '../../../lib/delivery/cancelDeliveryRequestForAccount';
+import { customerDeliveryRequest } from '../../../lib/delivery/customerDeliveryRequest';
+import { authSecurity, publicSecurity } from '../../../lib/docs/security';
+import {
+    describeRoute,
+    validator as zValidator,
+} from '../../../lib/http/apiOpenApi';
+import { defineApiRoute } from '../../../lib/http/apiRoute';
+import {
+    type AuthVariables,
+    authValidator,
+} from '../../../lib/http/authValidator';
+import { getPostHogClient } from '../../../lib/posthog-server';
+
+const route = defineApiRoute<{ Variables: AuthVariables }>();
+
+// Validation schemas
+const createAddressSchema = z.object({
+    label: z.string().min(1).max(100),
+    contactName: z.string().min(1).max(100),
+    phone: z.string().min(1).max(20),
+    street1: z.string().min(1).max(200),
+    street2: z.string().max(200).optional(),
+    city: z.string().min(1).max(100),
+    postalCode: z.string().min(3).max(10),
+    countryCode: z.string().length(2).default('HR'),
+    isDefault: z.boolean().default(false),
+});
+
+const updateAddressSchema = z.object({
+    label: z.string().min(1).max(100).optional(),
+    contactName: z.string().min(1).max(100).optional(),
+    phone: z.string().min(1).max(20).optional(),
+    street1: z.string().min(1).max(200).optional(),
+    street2: z.string().max(200).optional(),
+    city: z.string().min(1).max(100).optional(),
+    postalCode: z.string().min(3).max(10).optional(),
+    countryCode: z.string().length(2).optional(),
+    isDefault: z.boolean().optional(),
+});
+
+const slotsQuerySchema = z.object({
+    type: z.enum(['delivery', 'pickup']).optional(),
+    from: z.iso.datetime().optional(),
+    to: z.iso.datetime().optional(),
+    locationId: z.coerce.number().optional(),
+    includeClosed: z.literal('true').optional(),
+    includeArchived: z.literal('true').optional(),
+});
+
+const createRequestSchema = z.object({
+    operationId: z.number(),
+    slotId: z.number(),
+    mode: z.enum(['delivery', 'pickup']),
+    addressId: z.number().optional(),
+    locationId: z.number().optional(),
+    notes: z.string().max(500).optional(),
+});
+
+const cancelRequestSchema = z.object({
+    cancelReason: z.string().min(1).max(50),
+    note: z.string().max(500).optional(),
+});
+
+const app = {
+    getAddresses: route(
+        '/addresses',
+        describeRoute({
+            description: 'Get all delivery addresses for the current user',
+            security: authSecurity,
+            tags: ['Delivery'],
+        }),
+        authValidator(['user', 'admin']),
+        async (context) => {
+            const { accountId } = context.get('authContext');
+            const addresses = await getDeliveryAddresses(accountId);
+            return context.json(addresses);
+        },
+    ),
+    postAddresses: route(
+        '/addresses',
+        describeRoute({
+            description: 'Create a new delivery address',
+            security: authSecurity,
+            tags: ['Delivery'],
+        }),
+        authValidator(['user', 'admin']),
+        zValidator('json', createAddressSchema),
+        async (context) => {
+            const { accountId } = context.get('authContext');
+            const data = context.req.valid('json');
+
+            // Validate the address data
+            const validationErrors = validateDeliveryAddress(data);
+            if (validationErrors.length > 0) {
+                return context.json(
+                    {
+                        error: 'Validation failed',
+                        details: validationErrors,
+                    },
+                    400,
+                );
+            }
+
+            const insertData: InsertDeliveryAddress = {
+                ...data,
+                accountId,
+            };
+
+            const addressId = await createDeliveryAddress(insertData);
+            const newAddress = await getDeliveryAddress(addressId, accountId);
+            (await getPostHogClient()).capture({
+                distinctId: accountId,
+                event: 'delivery_address_created',
+                properties: {
+                    city: data.city,
+                    country_code: data.countryCode,
+                    is_default: data.isDefault,
+                },
+            });
+            return context.json(newAddress, 201);
+        },
+    ),
+    patchAddressesById: route(
+        '/addresses/:id',
+        describeRoute({
+            description: 'Update a delivery address',
+            security: authSecurity,
+            tags: ['Delivery'],
+        }),
+        authValidator(['user', 'admin']),
+        zValidator('param', z.object({ id: z.coerce.number() })),
+        zValidator('json', updateAddressSchema),
+        async (context) => {
+            const { accountId } = context.get('authContext');
+            const { id } = context.req.valid('param');
+            const data = context.req.valid('json');
+
+            // Validate the address data
+            const validationErrors = validateDeliveryAddress(data);
+            if (validationErrors.length > 0) {
+                return context.json(
+                    {
+                        error: 'Validation failed',
+                        details: validationErrors,
+                    },
+                    400,
+                );
+            }
+
+            const updateData: UpdateDeliveryAddress = {
+                id,
+                ...data,
+            };
+
+            try {
+                await updateDeliveryAddress(updateData, accountId);
+            } catch (error) {
+                if (error instanceof DeliveryAddressMutationError) {
+                    return context.json(
+                        {
+                            error: 'Adresa nije pronađena.',
+                            code: error.code,
+                        },
+                        404,
+                    );
+                }
+                if (error instanceof DeliveryRunAssignmentError) {
+                    return context.json(
+                        {
+                            error: 'Adresa je dio aktivne dostavne rute. Najprije dovrši ili napusti rutu.',
+                            code: error.code,
+                        },
+                        409,
+                    );
+                }
+                throw error;
+            }
+            const updatedAddress = await getDeliveryAddress(id, accountId);
+            return context.json(updatedAddress);
+        },
+    ),
+    deleteAddressesById: route(
+        '/addresses/:id',
+        describeRoute({
+            description: 'Delete a delivery address',
+            security: authSecurity,
+            tags: ['Delivery'],
+        }),
+        authValidator(['user', 'admin']),
+        zValidator('param', z.object({ id: z.coerce.number() })),
+        async (context) => {
+            const { accountId } = context.get('authContext');
+            const { id } = context.req.valid('param');
+
+            try {
+                await deleteDeliveryAddress(id, accountId);
+            } catch (error) {
+                if (error instanceof DeliveryAddressMutationError) {
+                    return context.json(
+                        {
+                            error: 'Adresa nije pronađena.',
+                            code: error.code,
+                        },
+                        404,
+                    );
+                }
+                if (error instanceof DeliveryRunAssignmentError) {
+                    return context.json(
+                        {
+                            error: 'Adresa je dio aktivne dostavne rute. Najprije dovrši ili napusti rutu.',
+                            code: error.code,
+                        },
+                        409,
+                    );
+                }
+                throw error;
+            }
+            return context.json({ success: true });
+        },
+    ),
+    getPickupLocations: route(
+        '/pickup-locations',
+        describeRoute({
+            description: 'Get all active pickup locations',
+            security: publicSecurity,
+            tags: ['Delivery'],
+        }),
+        async (context) => {
+            const locations = await getPickupLocations();
+            return context.json(locations);
+        },
+    ),
+    getSlots: route(
+        '/slots',
+        describeRoute({
+            description:
+                'Get time slots for delivery or pickup, with optional closed and archived slots',
+            security: publicSecurity,
+            tags: ['Delivery'],
+        }),
+        zValidator('query', slotsQuerySchema),
+        async (context) => {
+            const {
+                type,
+                from,
+                to,
+                locationId,
+                includeClosed,
+                includeArchived,
+            } = context.req.valid('query');
+
+            // Default to next 14 days if no date range provided
+            const fromDate = from ? new Date(from) : new Date();
+            const toDate = to
+                ? new Date(to)
+                : new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+            const statuses: TimeSlotStatus[] = [TimeSlotStatuses.SCHEDULED];
+
+            if (includeClosed) {
+                statuses.push(TimeSlotStatuses.CLOSED);
+            }
+
+            if (includeArchived) {
+                statuses.push(TimeSlotStatuses.ARCHIVED);
+            }
+
+            const slots = await getTimeSlots({
+                type,
+                locationId,
+                fromDate,
+                toDate,
+                status: statuses,
+            });
+            return context.json(
+                slots.map((slot) => ({
+                    ...slot,
+                    effectiveClosesAt: getTimeSlotEffectiveClosesAt(slot),
+                })),
+            );
+        },
+    ),
+    getRequests: route(
+        '/requests',
+        describeRoute({
+            description: 'Get delivery requests for the current user',
+            security: authSecurity,
+            tags: ['Delivery'],
+        }),
+        authValidator(['user', 'admin']),
+        async (context) => {
+            const { accountId } = context.get('authContext');
+            const requests = await getDeliveryRequestsWithEvents(accountId);
+            return context.json(
+                requests.flatMap((request) => {
+                    const customerRequest = customerDeliveryRequest(request);
+                    return customerRequest ? [customerRequest] : [];
+                }),
+            );
+        },
+    ),
+    postRequests: route(
+        '/requests',
+        describeRoute({
+            description: 'Create a new delivery request',
+            security: authSecurity,
+            tags: ['Delivery'],
+        }),
+        authValidator(['user', 'admin']),
+        zValidator('json', createRequestSchema),
+        async (context) => {
+            const { accountId } = context.get('authContext');
+            const data = context.req.valid('json');
+
+            try {
+                const requestId = await createDeliveryRequest({
+                    ...data,
+                    accountId,
+                });
+
+                void createDeliveryRequestCalendarEvent(requestId);
+
+                return context.json({ id: requestId }, 201);
+            } catch (error) {
+                console.error('Failed to create delivery request:', error);
+                const errorMessage =
+                    error instanceof Error ? error.message : 'Unknown error';
+
+                if (errorMessage.endsWith('or access denied')) {
+                    return context.json(
+                        { error: 'Delivery resource not found' },
+                        404,
+                    );
+                }
+
+                return context.json(
+                    {
+                        error: 'Failed to create delivery request',
+                        details: errorMessage,
+                    },
+                    500,
+                );
+            }
+        },
+    ),
+    patchRequestsByIdCancel: route(
+        '/requests/:id/cancel',
+        describeRoute({
+            description: 'Cancel a delivery request',
+            security: authSecurity,
+            tags: ['Delivery'],
+        }),
+        authValidator(['user', 'admin']),
+        zValidator('param', z.object({ id: z.string().uuid() })),
+        zValidator('json', cancelRequestSchema),
+        async (context) => {
+            const { accountId, userId } = context.get('authContext');
+            const { id } = context.req.valid('param');
+            const { cancelReason, note } = context.req.valid('json');
+
+            try {
+                // TODO: Move to service
+                // TODO: Add email notification for delivery cancellation
+                await cancelDeliveryRequestForCurrentAccount({
+                    requestId: id,
+                    accountId,
+                    actorUserId: userId,
+                    cancelReason,
+                    note,
+                });
+                return context.json({ success: true });
+            } catch (error) {
+                console.error('Failed to cancel delivery request:', error);
+                const errorMessage =
+                    error instanceof Error ? error.message : 'Unknown error';
+
+                // Handle specific error cases
+                if (errorMessage.includes('cutoff time has passed')) {
+                    return context.json(
+                        {
+                            error: 'CUTOFF_EXPIRED',
+                            message: errorMessage,
+                        },
+                        400,
+                    );
+                }
+
+                if (errorMessage === 'Delivery request not found') {
+                    return context.json(
+                        { error: 'Delivery request not found' },
+                        404,
+                    );
+                }
+
+                return context.json(
+                    {
+                        error: 'Failed to cancel delivery request',
+                        details: errorMessage,
+                    },
+                    500,
+                );
+            }
+        },
+    ),
+};
+
+export default app;

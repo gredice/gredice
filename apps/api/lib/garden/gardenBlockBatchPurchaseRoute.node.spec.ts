@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { gardenBlockBatchPurchaseResponseSchema } from '@gredice/storage/gardenBlockBatchPurchaseContract';
-import { createGardenBlockBatchPurchaseRoutes } from '../../app/api/[...route]/gardenBlockBatchPurchaseRoutes';
+import { createGardenBlockBatchPurchaseRoutes } from '../../app/api/_handlers/gardenBlockBatchPurchaseRoutes';
+import { apiTestApp } from '../http/apiRouteTestUtils';
 import type { GardenBlockBatchPurchaseCommand } from './gardenBlockBatchPurchaseService';
 
 type Dependencies = NonNullable<
@@ -70,14 +71,16 @@ function request(json: unknown) {
 const path = '/12/blocks/batch';
 
 test('401 authentication precedes validation, rate limiting and the purchase', async () => {
-    const app = createGardenBlockBatchPurchaseRoutes(
-        dependencies({
-            authValidator: () => async (context) =>
-                context.json({ error: 'Unauthorized' }, 401),
-            isReplay: async () => assert.fail('Replay check reached'),
-            rateLimit: async () => assert.fail('Rate limit consumed'),
-            purchase: async () => assert.fail('Purchase reached'),
-        }),
+    const app = apiTestApp(
+        createGardenBlockBatchPurchaseRoutes(
+            dependencies({
+                authValidator: () => async (context) =>
+                    context.json({ error: 'Unauthorized' }, 401),
+                isReplay: async () => assert.fail('Replay check reached'),
+                rateLimit: async () => assert.fail('Rate limit consumed'),
+                purchase: async () => assert.fail('Purchase reached'),
+            }),
+        ),
     );
     assert.equal((await app.request(path, request(body()))).status, 401);
     assert.equal(
@@ -87,12 +90,14 @@ test('401 authentication precedes validation, rate limiting and the purchase', a
 });
 
 test('invalid garden IDs and bodies are 400 INVALID_REQUEST without consuming the rate limit', async () => {
-    const app = createGardenBlockBatchPurchaseRoutes(
-        dependencies({
-            isReplay: async () => assert.fail('Replay check reached'),
-            rateLimit: async () => assert.fail('Rate limit consumed'),
-            purchase: async () => assert.fail('Invalid command accepted'),
-        }),
+    const app = apiTestApp(
+        createGardenBlockBatchPurchaseRoutes(
+            dependencies({
+                isReplay: async () => assert.fail('Replay check reached'),
+                rateLimit: async () => assert.fail('Rate limit consumed'),
+                purchase: async () => assert.fail('Invalid command accepted'),
+            }),
+        ),
     );
     const tooMany = Array.from({ length: 101 }, (_, x) => ({
         position: { x, y: 0 },
@@ -153,15 +158,17 @@ test('invalid garden IDs and bodies are 400 INVALID_REQUEST without consuming th
 
 test('rotation 5 and null are accepted and passed to the service with the server-owned account and garden', async () => {
     const commands: GardenBlockBatchPurchaseCommand[] = [];
-    const app = createGardenBlockBatchPurchaseRoutes(
-        dependencies({
-            // An allowed request never needs the replay check.
-            isReplay: async () => assert.fail('Replay check reached'),
-            purchase: async (command) => {
-                commands.push(command);
-                return dependencies().purchase(command);
-            },
-        }),
+    const app = apiTestApp(
+        createGardenBlockBatchPurchaseRoutes(
+            dependencies({
+                // An allowed request never needs the replay check.
+                isReplay: async () => assert.fail('Replay check reached'),
+                purchase: async (command) => {
+                    commands.push(command);
+                    return dependencies().purchase(command);
+                },
+            }),
+        ),
     );
     for (const rotation of [5, null]) {
         const response = await app.request(path, request(body({ rotation })));
@@ -191,18 +198,20 @@ test('rotation 5 and null are accepted and passed to the service with the server
 test('a denied rate limit returns 429 RATE_LIMITED with Retry-After before the purchase', async () => {
     const limited: string[] = [];
     const replayChecks: Parameters<Dependencies['isReplay']>[0][] = [];
-    const app = createGardenBlockBatchPurchaseRoutes(
-        dependencies({
-            isReplay: async (input) => {
-                replayChecks.push(input);
-                return false;
-            },
-            rateLimit: async (limitedAccountId) => {
-                limited.push(limitedAccountId);
-                return { allowed: false, retryAfterSeconds: 321 };
-            },
-            purchase: async () => assert.fail('Purchase reached'),
-        }),
+    const app = apiTestApp(
+        createGardenBlockBatchPurchaseRoutes(
+            dependencies({
+                isReplay: async (input) => {
+                    replayChecks.push(input);
+                    return false;
+                },
+                rateLimit: async (limitedAccountId) => {
+                    limited.push(limitedAccountId);
+                    return { allowed: false, retryAfterSeconds: 321 };
+                },
+                purchase: async () => assert.fail('Purchase reached'),
+            }),
+        ),
     );
     const json = body();
     const response = await app.request(path, request(json));
@@ -219,16 +228,21 @@ test('a denied rate limit returns 429 RATE_LIMITED with Retry-After before the p
 
 test('an exact retry of a committed batch passes a denied rate limit and gets its receipt', async () => {
     const commands: GardenBlockBatchPurchaseCommand[] = [];
-    const app = createGardenBlockBatchPurchaseRoutes(
-        dependencies({
-            isReplay: async () => true,
-            rateLimit: async () => ({ allowed: false, retryAfterSeconds: 60 }),
-            purchase: async (command) => {
-                commands.push(command);
-                const result = await dependencies().purchase(command);
-                return result.ok ? { ...result, replayed: true } : result;
-            },
-        }),
+    const app = apiTestApp(
+        createGardenBlockBatchPurchaseRoutes(
+            dependencies({
+                isReplay: async () => true,
+                rateLimit: async () => ({
+                    allowed: false,
+                    retryAfterSeconds: 60,
+                }),
+                purchase: async (command) => {
+                    commands.push(command);
+                    const result = await dependencies().purchase(command);
+                    return result.ok ? { ...result, replayed: true } : result;
+                },
+            }),
+        ),
     );
     const json = body();
     const response = await app.request(path, request(json));
@@ -246,18 +260,20 @@ test('an exact retry of a committed batch passes a denied rate limit and gets it
 });
 
 test('service failures keep their status, code and details', async () => {
-    const app = createGardenBlockBatchPurchaseRoutes(
-        dependencies({
-            purchase: async () => ({
-                ok: false,
-                code: 'GARDEN_STATE_CHANGED',
-                details: {
-                    conflicts: [{ index: 1, reason: 'stack-changed' }],
-                },
-                error: 'Garden changed since the expansion was planned',
-                status: 409,
+    const app = apiTestApp(
+        createGardenBlockBatchPurchaseRoutes(
+            dependencies({
+                purchase: async () => ({
+                    ok: false,
+                    code: 'GARDEN_STATE_CHANGED',
+                    details: {
+                        conflicts: [{ index: 1, reason: 'stack-changed' }],
+                    },
+                    error: 'Garden changed since the expansion was planned',
+                    status: 409,
+                }),
             }),
-        }),
+        ),
     );
     const response = await app.request(path, request(body()));
     assert.equal(response.status, 409);
@@ -267,20 +283,22 @@ test('service failures keep their status, code and details', async () => {
         error: 'Garden changed since the expansion was planned',
     });
 
-    const insufficient = createGardenBlockBatchPurchaseRoutes(
-        dependencies({
-            purchase: async () => ({
-                ok: false,
-                code: 'INSUFFICIENT_SUNFLOWERS',
-                details: {
-                    affordableCount: 3,
-                    availableAmount: 35,
-                    requiredAmount: 100,
-                },
-                error: 'Insufficient sunflowers',
-                status: 400,
+    const insufficient = apiTestApp(
+        createGardenBlockBatchPurchaseRoutes(
+            dependencies({
+                purchase: async () => ({
+                    ok: false,
+                    code: 'INSUFFICIENT_SUNFLOWERS',
+                    details: {
+                        affordableCount: 3,
+                        availableAmount: 35,
+                        requiredAmount: 100,
+                    },
+                    error: 'Insufficient sunflowers',
+                    status: 400,
+                }),
             }),
-        }),
+        ),
     );
     const poor = await insufficient.request(path, request(body()));
     assert.equal(poor.status, 400);

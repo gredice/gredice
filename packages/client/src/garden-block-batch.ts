@@ -7,7 +7,7 @@ import {
     gardenBlockBatchPurchaseResponseSchema,
     normalizeGardenBlockRotation,
 } from '@gredice/storage/gardenBlockBatchPurchaseContract';
-import { clientAuthenticated } from './hono';
+import { clientAuthenticated } from './api-client';
 
 export {
     type GardenBlockBatchPurchaseBody,

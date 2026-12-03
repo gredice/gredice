@@ -1,4 +1,4 @@
-import { clientAuthenticated } from './hono';
+import { clientAuthenticated } from './api-client';
 
 export class GardenPackPlacementRequestError extends Error {
     constructor(

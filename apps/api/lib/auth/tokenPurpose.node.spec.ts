@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import test from 'node:test';
 import { initAuth } from '@gredice/auth';
-import { Hono } from 'hono';
-import { authValidator } from '../hono/authValidator';
+import { defineApiRoute } from '../http/apiRoute';
+import { type AuthVariables, authValidator } from '../http/authValidator';
 import {
     createJwt,
     createMcpAccessJwt,
@@ -74,9 +74,11 @@ test('API deletion tokens are rejected by shared access verification, API bearer
             '72h',
         );
         const legacy = legacyToken({ accountId: 'account-1' });
-        const app = new Hono();
-        app.use('*', authValidator(['user']));
-        app.get('/', (context) => context.text('authorized'));
+        const route = defineApiRoute<{ Variables: AuthVariables }>()(
+            '/',
+            authValidator(['user']),
+            (context) => context.text('authorized'),
+        );
 
         for (const token of [apiToken, legacy]) {
             const verified = await verifyJwt(token);
@@ -99,7 +101,10 @@ test('API deletion tokens are rejected by shared access verification, API bearer
                 new Headers({ Authorization: `Bearer ${token}` }),
                 new Headers({ Cookie: `gredice_session=${token}` }),
             ]) {
-                assert.equal((await app.request('/', { headers })).status, 401);
+                assert.equal(
+                    (await route.request('/', { headers })).status,
+                    401,
+                );
             }
         }
     } finally {

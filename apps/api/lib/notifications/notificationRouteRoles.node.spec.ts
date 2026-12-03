@@ -4,22 +4,22 @@ import test from 'node:test';
 import { notificationCenterRoles } from './notificationRouteRoles';
 
 const notificationRoutesSource = readFileSync(
-    new URL('../../app/api/[...route]/notificationsRoutes.ts', import.meta.url),
+    new URL('../../app/api/_handlers/notificationsRoutes.ts', import.meta.url),
     'utf8',
 );
 
 function routeBlock(method: string, path: string) {
-    const marker = `.${method}(\n        '${path}',`;
-    const start = notificationRoutesSource.indexOf(marker);
-    assert.notEqual(start, -1, `Missing ${method.toUpperCase()} ${path}`);
-    const next = notificationRoutesSource.indexOf(
-        '\n    .',
-        start + marker.length,
+    const marker = new RegExp(
+        `^\\s*${method}\\w+:\\s*route\\(\\s*'${path}',`,
+        'mu',
     );
-    return notificationRoutesSource.slice(
-        start,
-        next === -1 ? undefined : next,
-    );
+    const found = marker.exec(notificationRoutesSource);
+    assert.ok(found, `Missing ${method.toUpperCase()} ${path}`);
+    const block = notificationRoutesSource.slice(found.index);
+    const next = block
+        .slice(found[0].length)
+        .search(/\n\s*(get|post|put|patch|delete)\w+:\s*route\(/u);
+    return block.slice(0, next === -1 ? undefined : found[0].length + next);
 }
 
 test('notification center routes allow Farm farmer users', () => {

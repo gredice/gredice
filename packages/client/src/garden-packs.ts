@@ -1,5 +1,5 @@
-import type { InferRequestType, InferResponseType } from 'hono/client';
-import { clientAuthenticated } from './hono';
+import type { InferRequestType, InferResponseType } from './api-client';
+import { clientAuthenticated } from './api-client';
 
 type GardenPacksClient = ReturnType<
     typeof clientAuthenticated

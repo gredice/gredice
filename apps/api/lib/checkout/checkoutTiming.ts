@@ -1,4 +1,4 @@
-import type { Env, MiddlewareHandler } from 'hono';
+import type { MiddlewareHandler } from '../http/apiRoute';
 
 export type CheckoutTimingPhase =
     | 'account_cart_load'
@@ -243,7 +243,7 @@ export class CheckoutTiming {
 }
 
 export function checkoutTimingMiddleware<
-    E extends Env & { Variables: CheckoutTimingVariables },
+    E extends { Variables: CheckoutTimingVariables },
 >(options?: CheckoutTimingOptions): MiddlewareHandler<E> {
     return async (context, next) => {
         const checkoutTiming = new CheckoutTiming(options);
@@ -251,14 +251,6 @@ export function checkoutTimingMiddleware<
 
         try {
             await next();
-            if (context.error) {
-                checkoutTiming.setErrorCategoryIfUnset('unexpected');
-                checkoutTiming.finish({
-                    outcome: 'unexpected_failure',
-                    status: context.res.status,
-                });
-                return;
-            }
             checkoutTiming.finish({ status: context.res.status });
         } catch (error) {
             checkoutTiming.setErrorCategoryIfUnset('unexpected');
