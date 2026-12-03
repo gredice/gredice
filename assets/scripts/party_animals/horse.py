@@ -42,6 +42,13 @@ pinto patches show in the coat colour on every coat but the pinto, so they
 carry the body's normals and vanish into it. There is no smile: the
 triangles went to smoother silhouettes.
 
+Triangles go where the camera sees an outline at the closest zoom (500 CSS
+px per game unit): head res 8, body (7, 9, 7), a 24-segment neck and a
+28-segment muzzle. Against a res-32 model the 95th percentile outline
+error, worst of eight views, is 1.5 px on the head silhouette, 1.8 where
+the head crosses the body or meets the neck, 0.5 on the muzzle, 0.9 on
+the neck and 2.3 on the body (4,240 triangles).
+
 Known exception, from the clip: Horse_Trot lifts all four hooves up to 0.06
 at the top of its bounce (the clip raises the body pivot 0.04).
 """
@@ -55,9 +62,13 @@ from mathutils.kdtree import KDTree
 
 PREFIX = "Horse_"
 SCALE = 1.0  # Horse.tsx draws the GLB unscaled; Horse_Root carries the rig's scale
-BUDGET = 3000
-# The model this design replaced, in Horse_Idle: width x, length y, height z.
-REFERENCE = (0.746, 1.989, 1.478)
+BUDGET = 3800
+# The branch-point model (32f6305e9, before #5874) at its runtime scale 1, in Horse_Idle frame 1:
+# width x, length y, height z in game units (size_report compares at SCALE).
+REFERENCE = (0.7465, 1.9069, 1.4364)
+# Mesh nodes that hold the eye glints: their thickness floor is
+# kit.GLINT_MINIMUM game units, not 0.03.
+GLINT_NODES = ("Horse_EyeGlint_L", "Horse_EyeGlint_R")
 
 M = {
     "coat": "Material.Horse.Coat",
@@ -91,22 +102,25 @@ LEGS = ("FL", "FR", "RL", "RR")
 
 # body: a short round barrel; its low belly hides the knee pivots (z 0.387)
 BODY_C = Vector((0.0, 0.0, 0.64))
-BODY = dict(rx=0.355, ry=(0.49, 0.51), rz=(0.39, 0.33), ex=0.9, ey=(0.78, 0.8), ez=(0.62, 0.9), res=(5, 7, 5),
+BODY = dict(rx=0.355, ry=(0.49, 0.51), rz=(0.39, 0.33), ex=0.9, ey=(0.78, 0.8), ez=(0.62, 0.9), res=(7, 9, 7),
             taper={"y": ("x", 0.06)})
 # head: one long soft form from the round cranium down to the snout
 CRANIUM = Vector((0.0, -0.72, 1.15))
 SNOUT = Vector((0.0, -1.05, 0.9))
-HEAD = dict(rx=0.32, rz=(0.315, 0.325), ex=0.92, ey=0.9, ez=0.92, res=6)
+HEAD = dict(rx=0.32, rz=(0.315, 0.325), ex=0.92, ey=0.9, ez=0.92, res=8)
 HEAD_BACK = 0.25  # behind the cranium centre; the neck fills the rest
-MUZZLE = dict(rx=0.228, rz=0.18, ry=(0.2, 0.165), power=0.95)  # 72% of the head width
+MUZZLE = dict(rx=0.228, rz=0.18, ry=(0.2, 0.165), power=0.95, segments=28)  # 72% of the head width
 EYE_X, EYE_UP = 0.175, 0.075  # from the cranium centre
 EYE_H, EYE_W = 0.19, 0.135  # about 31% of the head height
-GLINT = 0.06
+# glint: about 0.41 of the eye's width straight down its normal, set GLINT_RAISE of the eye height up
+# and GLINT_SIDE of its width toward the viewer's left (kit.eye). At the kit's 0.24 and 0.2 the
+# left eye's glint touched the rim.
+GLINT, GLINT_RAISE, GLINT_SIDE = 0.062, 0.18, 0.12
 # neck: control points (y, z) from inside the withers into the back of the
 # head, with (side, depth) radii
 NECK = [((-0.373, 0.972), (0.235, 0.25)), ((-0.47, 1.06), (0.24, 0.255)), ((-0.55, 1.12), (0.26, 0.255)),
         ((-0.61, 1.17), (0.285, 0.26))]
-NECK_SEGMENTS = 18
+NECK_SEGMENTS = 24
 # legs: a thigh from the hip into the knee dome, a round lower leg on the
 # knee pivot standing in a hoof puck
 LEG_INWARD = 0.07
@@ -405,7 +419,8 @@ def bean(kit, part, material, origin, axis, up, rx, rz, ry, power=0.95, segments
     (toward `up`), `ry` (back, front) along the axis, a superellipse profile
     (`power`). It starts open at the first latitude, buried in the head, so
     every ring goes to the visible front and its outline: 20 segments round
-    the snout for fewer triangles than a cube sphere's 16."""
+    the snout cost fewer triangles than a cube sphere's 16 (the horse's
+    muzzle takes 28, for a smooth outline at the closest zoom)."""
     frame = kit.frame_from(origin, axis, up)
     profile = []
     for lat in lats:
@@ -549,7 +564,8 @@ def build(kit, party_style):
     for side, sx in SIDES:
         kit.eye(parts[f"Horse_Eye_{side}"], parts[f"Horse_EyeGlint_{side}"], head,
                 CRANIUM + Vector((sx * 0.05, 0.0, 0.0)), CRANIUM + Vector((sx * EYE_X, -0.6, EYE_UP)),
-                EYE_H, EYE_W, M["eye"], M["glint"], glint_size=GLINT, dome=0.02, segments=14)
+                EYE_H, EYE_W, M["eye"], M["glint"], glint_size=GLINT, dome=0.02, segments=14,
+                glint_raise=GLINT_RAISE, glint_side=GLINT_SIDE)
 
     # blaze: a broad cream stripe down the nose, from under the forelock to
     # the muzzle
@@ -698,10 +714,10 @@ def exposure_report(rest_knee, samples=12):
 def check(kit):
     objects = list(bpy.data.objects)
     idle = kit.clip_pose_space(objects, "Horse_Idle", 1)
-    kit.size_report(PREFIX, REFERENCE, space=idle)
+    kit.size_report(PREFIX, REFERENCE, space=idle, scale=SCALE)
     kit.proportion_report("Horse_Body", ["Horse_Head", "Horse_Muzzle"], space=idle)
     kit.triangle_report(PREFIX, BUDGET)
-    kit.thickness_report(PREFIX, SCALE)
+    kit.thickness_report(PREFIX, SCALE, floors=dict.fromkeys(GLINT_NODES, kit.GLINT_MINIMUM))
     legs = [f"Horse_UpperLeg_{s}" for s in LEGS]
     feet = [f"Horse_Hoof_{s}" for s in LEGS]
     # the neck joins head and body: "head-in" is the neck in the body, and

@@ -10,8 +10,9 @@ owns; GAME_ART.md, "Rig contract"), with an identity rest rotation. The
 designed in the GLB rest (`rest_space`: every animated pivot unturned, at
 its location), which is how it glides: Blender world, +Z up, facing -Y, its
 L nodes on +X. Runtime scale 0.25 (batScale), so 0.03 game units is 0.12
-model units: the membranes are 0.13 thick and every visible part is at
-least 0.12 across.
+model units: the membranes are 0.13 thick and every visible part but the
+eye glints is at least 0.12 across; the glints need kit.GLINT_MINIMUM (0.02
+game units, 0.08 model units).
 
 Bat_Flap lifts a wing root from -0.66 to +1.01 rad about the body's long
 axis through the origin. The old body sat 0.62 above the origin, so its
@@ -57,8 +58,12 @@ from mathutils.bvhtree import BVHTree
 PREFIX = "Bat_"
 SCALE = 0.25  # batScale in entities/bats/Bats.tsx
 BUDGET = 2000  # a small critter (GAME_ART "Budget and detail")
-# The model this design replaced, in the GLB rest pose: width x, length y, height z.
-REFERENCE = (2.8605, 1.5148, 1.3184)
+# The branch-point model (32f6305e9, before #5874) at its runtime scale 0.25, in the GLB rest pose:
+# width x, length y, height z in game units (size_report compares at SCALE).
+REFERENCE = (0.7181, 0.3508, 0.2853)
+# Mesh nodes that hold the eye glints: their thickness floor is
+# kit.GLINT_MINIMUM game units, not 0.03.
+GLINT_NODES = ("Bat_EyeGlint_L", "Bat_EyeGlint_R")
 
 M = {
     "fur": "Material.Bat.WarmCharcoal",
@@ -97,7 +102,7 @@ EGG_GUIDE = dict(rx=0.42, ry=(0.54, 0.55), rz=(0.40, 0.48))  # vertex spacing fo
 EGG_RES = 6
 
 EYE_H, EYE_W = 0.30, 0.235  # about 40% of the head height: big from the game camera
-GLINT = 0.136  # round, about 55% of the eye width like the cat's; >= 0.12 model units (0.03 game units)
+GLINT = 0.093  # round: shows 0.02 game units (kit.GLINT_MINIMUM) across, 0.38 of the eye's width
 GLINT_OFFSET = (0.05, 0.025)  # up, and toward the viewer's left: ink shows all round it
 
 MEMBRANE = 0.13  # thickness, >= 0.12 model units
@@ -738,14 +743,14 @@ def buried_report(nodes, egg="Bat_Head", samples=8):
 def check(kit):
     objects = list(bpy.data.objects)
     rest = rest_space(objects)
-    kit.size_report(PREFIX, REFERENCE, space=rest)
+    kit.size_report(PREFIX, REFERENCE, space=rest, scale=SCALE)
     egg_obj = bpy.data.objects["Bat_Head"]
     pts = [rest["Bat_Head"] @ v.co for v in egg_obj.data.vertices]
     ext = [max(p[i] for p in pts) - min(p[i] for p in pts) for i in range(3)]
     print(f"CHECK egg (head and body): width {ext[0]:.3f}, length {ext[1]:.3f}, height {ext[2]:.3f}, "
           f"length / height {ext[1] / ext[2]:.2f}")
     kit.triangle_report(PREFIX, BUDGET)
-    kit.thickness_report(PREFIX, SCALE)
+    kit.thickness_report(PREFIX, SCALE, floors=dict.fromkeys(GLINT_NODES, kit.GLINT_MINIMUM))
     # the .blend opens with Bat_Roost evaluated into the pivots; three.js
     # starts from the GLB rest (the runner has saved already)
     rest_pose()

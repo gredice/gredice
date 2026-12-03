@@ -320,7 +320,12 @@ stretch from `scene/idleBreathing.ts`. The cow's graze pose changed on
 purpose again in #5922: `updateCowPose` pitches the neck and head less and
 also moves the neck pivot down and forward (`cowGrazePose`). A reference
 replay against the commit above should flag those poses; it has not been
-run on either change. World transforms come from each authoritative
+run on either change. #5921 changes the actor scales of the cow, chicken,
+goat, sheep, cat and rabbit, so the recorded actor and `@visual` world
+matrices change; their gait cycle distances, so the walking poses per
+distance travelled change; the cat's walk clip ceiling; and the dog's night
+rest, 0.07 nearer the door. A reference replay would flag these too. It was
+not run; the ordinary mode skips all six captures. World transforms come from each authoritative
 actor group, with fixed wrappers recorded separately as `@visual` and all GLTF
 roots as `@model`.
 It does not alter canonical profiler thresholds or report production FPS.

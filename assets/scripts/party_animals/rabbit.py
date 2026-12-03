@@ -3,9 +3,9 @@
 Design space is the stored pose: `entities/rabbits/Rabbit.tsx` poses the rig
 in code and the file has no clips. Blender world, +Z up, the rabbit faces
 -Y, its L nodes are on +X (Rabbit_Root is turned 180 degrees, so the leg
-pivots' local +Y points backward). Runtime scale 0.55 * 0.6 = 0.33
-(rabbitScale), so 0.03 game units is 0.091 model units: the rabbit is small
-on screen, so every part is chunky.
+pivots' local +Y points backward). Runtime scale 0.32 (rabbitScale), so
+0.03 game units is 0.094 model units: the rabbit is small on screen, so
+every part is chunky.
 
 One soft body whose back rises in one arc to a high round rump, one big
 round head that overlaps the chest, two tall leaf ears splayed into a V
@@ -23,7 +23,7 @@ side is rounded too, because the bottom shows under the belly. The foot's
 heel sits inside it, so a kick never opens a gap.
 
 Node jobs: Rabbit_Whiskers carries the two cheek puffs (whiskers 0.03 game
-units thick would be 0.091 model units, thicker than the nose), so they
+units thick would be 0.094 model units, thicker than the nose), so they
 twitch with the nose; Rabbit_Muzzle carries the blush. Rabbit_Haunch_* and
 Rabbit_Chest are hidden nubs: the haunch is the hind leg node, and the head
 hides the chest from the game camera.
@@ -40,10 +40,14 @@ import bpy
 from mathutils import Matrix, Vector
 
 PREFIX = "Rabbit_"
-SCALE = 0.33  # rabbitScale in entities/rabbits/Rabbit.tsx (0.55 * 0.6)
-BUDGET = 3000
-# The model this design replaced, at rest: width x, length y, height z.
-REFERENCE = (0.88, 1.67, 1.475)
+SCALE = 0.32  # rabbitScale in entities/rabbits/Rabbit.tsx
+BUDGET = 3800
+# The branch-point model (32f6305e9, before #5874) at its runtime scale 0.33, at rest:
+# width x, length y, height z in game units (size_report compares at SCALE).
+REFERENCE = (0.2896, 0.5307, 0.4469)
+# Mesh nodes that hold the eye glints: their thickness floor is
+# kit.GLINT_MINIMUM game units, not 0.03.
+GLINT_NODES = ("Rabbit_EyeGlint_L", "Rabbit_EyeGlint_R")
 
 M = {
     "fur": "Material.Rabbit.FurPrimary",
@@ -70,7 +74,7 @@ PUFF_C = Vector((0.0, -0.77, 0.575))
 TAIL_C = Vector((0.0, 0.595, 0.50))
 
 EYE_H, EYE_W = 0.24, 0.19  # about 37% of the head height: big from the game camera
-GLINT = 0.105  # its 12-gon is >= 0.091 model units (0.03 game units) across
+GLINT = 0.105  # its 12-gon is >= 0.063 model units (0.02 game units, kit.GLINT_MINIMUM) across
 
 LEG_R = 0.066
 PAW_R, PAW_H = 0.092, 0.14  # tall cream socks
@@ -144,9 +148,9 @@ def bunny_ear(kit, ear_part, lining_part, base, axis, face, length, width, thick
 
 def rabbit_eye(kit, eye_part, glint_part, surface, core, target, height, width, glint_size, glint_up=0.19,
                glint_side=0.13, dome=0.016, segments=16):
-    """`kit.eye` with the glint closer to the eye's centre: at the rabbit's
-    scale the glint must be 0.091 model units across, half the eye's width,
-    and `kit.eye`'s placement would push it over the eye's rim."""
+    """`kit.eye` with the glint closer to the eye's centre: the rabbit's
+    glint is about half the eye's width, and `kit.eye`'s placement would
+    push it over the eye's rim."""
     centre, normal = kit.pad(eye_part, M["ink"], surface, target, core, height / 2, width / 2, 0.01,
                              u_hint=(0, 0, 1), rim=0.012, dome=dome, segments=segments,
                              rings=(0.0, 0.6, 0.9, 1.0), lift=(1.0, 0.85, 0.35, None))
@@ -238,6 +242,8 @@ def build(kit, party_style):
         rabbit_eye(kit, parts[f"Rabbit_Eye_{side}"], parts[f"Rabbit_EyeGlint_{side}"], head,
                    HEAD_C + Vector((sx * 0.03, 0.0, 0.0)), HEAD_C + Vector((sx * 0.2, -0.3, 0.05)), EYE_H, EYE_W,
                    GLINT)
+        # each pad is 0.0302 game units across in its own plane at scale 0.32;
+        # thickness_report's 300 sampled directions read the R one as 0.02996
         kit.blush(parts["Rabbit_Muzzle"], M["pink"], head, HEAD_C, HEAD_C + Vector((sx * 0.27, -0.24, -0.11)),
                   0.1, 0.15, segments=12)
 
@@ -302,8 +308,8 @@ def check(kit):
     # no clips, but pose from the rest the GLB carries (ROLLOUT notes)
     glb = Path(__file__).resolve().parents[3] / "apps/garden/public/assets/models/Rabbit.glb"
     print(f"CHECK rest pose: {kit.glb_rest_pose(glb)} nodes set from {glb.name}")
-    kit.size_report(PREFIX, REFERENCE)
+    kit.size_report(PREFIX, REFERENCE, scale=SCALE)
     kit.proportion_report("Rabbit_Body", ["Rabbit_Head", "Rabbit_Whiskers"])
     kit.triangle_report(PREFIX, BUDGET)
-    kit.thickness_report(PREFIX, SCALE)
+    kit.thickness_report(PREFIX, SCALE, floors=dict.fromkeys(GLINT_NODES, kit.GLINT_MINIMUM))
     kit.procedural_report("Rabbit_Body", "Rabbit_Head", LEGS, FEET, ["Rabbit_Tail"], poses(), joints=JOINTS)

@@ -173,7 +173,9 @@ const dogScale = 0.46;
 const dogSpeechBubbleOffsetY = 1.13;
 const dogGroundLift = 0.02;
 const dogHouseDoorOffset = 0.46;
-const dogHouseNightRestInset = 0.42;
+// At night the dog lies 0.11 in front of the house centre: any deeper and its
+// tail tip pokes out through the round vent in the back wall.
+const dogHouseNightRestInset = 0.35;
 const dogSwimDepth = 0.16;
 const dogWalkSpeedBlocksPerSecond = 0.9;
 const dogWalkCycleDistance = 0.82;

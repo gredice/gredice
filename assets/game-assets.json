@@ -6,7 +6,7 @@
             "name": "Hedgehog",
             "source": "Hedgehog.blend",
             "output": "Hedgehog.glb",
-            "version": "de186ecc71ce",
+            "version": "39f2a7ec00ac",
             "preload": "lazy",
             "objects": [
                 "Hedgehog_Root",
@@ -713,7 +713,7 @@
             "name": "BirdSmall",
             "source": "BirdSmall.blend",
             "output": "BirdSmall.glb",
-            "version": "b2a632df5741",
+            "version": "abf62a196a10",
             "preload": "lazy",
             "objects": [
                 "BirdSmall_Root",
@@ -745,7 +745,7 @@
             "name": "Bat",
             "source": "Bat.blend",
             "output": "Bat.glb",
-            "version": "51aa4c5b8b71",
+            "version": "d1819439d225",
             "preload": "lazy",
             "objects": [
                 "Bat_Root",
@@ -890,7 +890,7 @@
             "name": "Slug",
             "source": "Slug.blend",
             "output": "Slug.glb",
-            "version": "289cec459b3e",
+            "version": "3b63197bf02f",
             "preload": "lazy",
             "objects": [
                 "Slug_Root",
@@ -973,7 +973,7 @@
             "name": "Cat",
             "source": "Cat.blend",
             "output": "Cat.glb",
-            "version": "6a2cb5ddaa62",
+            "version": "d7f5283375fd",
             "preload": "lazy",
             "objects": [
                 "Cat_Root",
@@ -1025,7 +1025,7 @@
             "name": "Dog",
             "source": "Dog.blend",
             "output": "Dog.glb",
-            "version": "1663c5ac39e2",
+            "version": "12b3bbc0acdb",
             "preload": "lazy",
             "objects": [
                 "Dog_Root",
@@ -1059,7 +1059,7 @@
             "name": "Squirrel",
             "source": "Squirrel.blend",
             "output": "Squirrel.glb",
-            "version": "86422e704fee",
+            "version": "b7b5c330fc48",
             "preload": "lazy",
             "objects": [
                 "Squirrel_Root",
@@ -1111,7 +1111,7 @@
             "name": "Chicken",
             "source": "Chicken.blend",
             "output": "Chicken.glb",
-            "version": "6b71bb7d4ad7",
+            "version": "01d1ccf86f5d",
             "preload": "lazy",
             "objects": [
                 "Chicken_Root",
@@ -1188,7 +1188,7 @@
             "name": "Cow",
             "source": "Cow.blend",
             "output": "Cow.glb",
-            "version": "24b6a9295a89",
+            "version": "dfbeced76c25",
             "preload": "lazy",
             "objects": [
                 "Cow_Root",
@@ -1242,7 +1242,7 @@
             "name": "Goat",
             "source": "Goat.blend",
             "output": "Goat.glb",
-            "version": "95f20564953f",
+            "version": "5cbf95c81e51",
             "preload": "lazy",
             "objects": [
                 "Goat_Root",
@@ -1335,7 +1335,7 @@
             "name": "Sheep",
             "source": "Sheep.blend",
             "output": "Sheep.glb",
-            "version": "408de69c9a72",
+            "version": "ce556d1e3c95",
             "preload": "lazy",
             "objects": [
                 "Sheep_Root",
@@ -1379,7 +1379,7 @@
             "name": "Frog",
             "source": "Frog.blend",
             "output": "Frog.glb",
-            "version": "e9ddfc24450f",
+            "version": "6d405d97086b",
             "preload": "lazy",
             "objects": [
                 "Frog_Root",
@@ -1419,7 +1419,7 @@
             "source": "Horse.blend",
             "output": "Horse.glb",
             "preload": "lazy",
-            "version": "e4d929a41350",
+            "version": "410bc4e97cbd",
             "objects": [
                 "Horse_Root",
                 "Horse_BodyPivot",

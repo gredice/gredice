@@ -28,7 +28,10 @@ Workflow
    `party_style.screen_to_albedo` (metalness 0).
 5. The checks (`triangle_report`, `thickness_report`, `world_size`,
    `pose_metrics`, `clip_report`, `procedural_report`) print what
-   GAME_ART.md asks to verify. `procedural_report` applies the rotation,
+   GAME_ART.md asks to verify. `size_report(..., scale=SCALE)` compares the
+   size in game units with the branch-point model (`REFERENCE`, game units);
+   `thickness_report(..., floors=...)` gives glint nodes the glint floor
+   (`GLINT_MINIMUM`). `procedural_report` applies the rotation,
    position and scale offsets the entity code writes, with three.js
    semantics (`apply_pose`), and `joints` checks parts that move apart, such
    as a paw the code translates away from its leg.
@@ -55,6 +58,13 @@ from mathutils.bvhtree import BVHTree
 # default zoom; 10 segments with smooth shading read round there.
 LEG_SEGMENTS = 10
 TUBE_SEGMENTS = 8
+
+# Smallest visible width in game units at the runtime scale: every visible
+# part is at least THICKNESS_MINIMUM across; an eye glint (a light dot on
+# dark ink, fully inside the eye) at least GLINT_MINIMUM where it shows.
+# Modules pass the glint floor to `thickness_report` per node (`floors`).
+THICKNESS_MINIMUM = 0.03
+GLINT_MINIMUM = 0.02
 
 # Mesh nodes rebuilt in this session, so the runner can refuse to save an
 # animal with a node that still carries its old mesh.
@@ -913,13 +923,18 @@ def membrane(part, material, points, normal, thickness, scallop=None, segments=2
 
 # ------------------------------------------------------------------ face kit
 def eye(eye_part, glint_part, surface, core, target, height, width, eye_material, glint_material,
-        glint_size=0.09, glint_dir=(-1.0, 0.0, 0.0), dome=0.03, segments=16, pupil=None, glint_segments=10):
+        glint_size=0.09, glint_dir=(-1.0, 0.0, 0.0), dome=0.03, segments=16, pupil=None, glint_segments=10,
+        glint_raise=0.24, glint_side=0.2):
     """A tall glossy eye pad with a white glint, hugging a head surface.
 
     `height` and `width` are the full eye size (aim for 28 to 32% of the head
-    height). The glint sits up and toward `glint_dir` (the same world
-    direction for both eyes, the viewer's upper left) and is `glint_size`
-    across, at least 0.03 game units at the runtime scale. `pupil` =
+    height). The glint sits `glint_raise` of the eye height up and
+    `glint_side` of its width toward `glint_dir` (the same world direction
+    for both eyes, the viewer's upper left) and is `glint_size` across: at
+    least GLINT_MINIMUM game units at the runtime scale where it shows, about
+    0.4 to 0.5 of the eye's width and fully inside it. A glint about half the
+    eye's width hangs over the rim at the default 0.24 and 0.2, so set it
+    closer to the centre (the cat's 0.17 and 0.12). `pupil` =
     (part, material, height fraction, width fraction, raise fraction) puts an
     ink pupil on a coloured iris; raise it so the iris shows as a crescent
     below. Returns the eye centre and normal.
@@ -942,7 +957,7 @@ def eye(eye_part, glint_part, surface, core, target, height, width, eye_material
             lift=(1.0, 0.95, 0.5, None))
         layers.extend(pupil_part)
     # cast from the front so the glint lies on whichever layer is on top
-    glint_centre = centre + up * (height * 0.24) + side * (width * 0.2)
+    glint_centre = centre + up * (height * glint_raise) + side * (width * glint_side)
     pad(glint_part, glint_material, Surface(layers), glint_centre, centre + normal * 0.4, glint_size * 0.56,
         glint_size / 2, 0.007, u_hint=(0, 0, 1), rim=0.006, segments=glint_segments, rings=(0.0, 0.7, 1.0),
         lift=(1.0, 0.75, None))
@@ -1496,11 +1511,14 @@ def triangle_report(prefix, budget, hidden=()):
     return rendered
 
 
-def world_size(prefix, space=None):
-    """(width x, length y, height z) of all mesh nodes in a pose."""
+def world_size(prefix, space=None, exclude=()):
+    """(width x, length y, height z) of all mesh nodes in a pose, without
+    the nodes named in `exclude` (such as parts the runtime hides)."""
     lo = Vector((1e9, 1e9, 1e9))
     hi = -lo
     for o in mesh_objects(prefix):
+        if o.name in exclude:
+            continue
         m = space[o.name] if space else o.matrix_world
         for v in o.data.vertices:
             p = m @ v.co
@@ -1536,23 +1554,54 @@ def proportion_report(body, heads, space=None):
     return length / height, ratio
 
 
-def size_report(prefix, reference, space=None, tolerance=0.1):
-    """Compare the pose's bounding box with the replaced model's (w, l, h)."""
-    size, lo, _ = world_size(prefix, space)
+def size_report(prefix, reference, space=None, tolerance=0.1, scale=None, exclude=()):
+    """Compare the pose's bounding box with a reference (w, l, h).
+
+    Without `scale`, `reference` is in model units and every axis beyond
+    `tolerance` is flagged. With `scale` (the runtime scale), the box is
+    measured in game units and `reference` is in game units too (the
+    branch-point model at its own runtime scale, in the same pose): length
+    and height beyond `tolerance` are flagged, width is printed without a
+    flag (it may grow with a bigger head). `exclude` leaves out nodes the
+    runtime hides in that pose.
+    """
+    size, lo, _ = world_size(prefix, space, exclude)
+    without = f" without {', '.join(sorted(exclude))}" if exclude else ""
+    if scale is None:
+        parts = []
+        for label, now, ref in zip(("width", "length", "height"), size, reference):
+            change = now / ref - 1
+            flag = "" if abs(change) <= tolerance else " <--"
+            parts.append(f"{label} {now:.2f} ({change:+.0%}){flag}")
+        print(f"CHECK size vs {tuple(reference)}{without}: " + ", ".join(parts) + f"; lowest point z {lo.z:+.3f}")
+        return size
+    size = size * scale
     parts = []
     for label, now, ref in zip(("width", "length", "height"), size, reference):
         change = now / ref - 1
-        flag = "" if abs(change) <= tolerance else " <--"
-        parts.append(f"{label} {now:.2f} ({change:+.0%}){flag}")
-    print(f"CHECK size vs {tuple(reference)}: " + ", ".join(parts) + f"; lowest point z {lo.z:+.3f}")
+        if label == "width":
+            parts.append(f"width {now:.4f} ({change:+.1%}, may grow)")
+        else:
+            parts.append(f"{label} {now:.4f} ({change:+.1%})" + ("" if abs(change) <= tolerance else " <--"))
+    print(f"CHECK size in game units at scale {scale} vs branch point {tuple(reference)}{without}: "
+          + ", ".join(parts) + f"; lowest point z {lo.z * scale:+.4f}")
+    return size
 
 
-def thickness_report(prefix, scale, minimum=0.03):
+def thickness_report(prefix, scale, minimum=THICKNESS_MINIMUM, floors=None):
     """Thinnest visible extent of every mesh island at the runtime scale.
 
     Pads and decals are thin on purpose (they lie on a surface), so the
     number that matters is `across`: the narrowest width in the pad's plane.
+    Every island must be at least `minimum` game units across; `floors`
+    maps a mesh node name to its own minimum (GLINT_MINIMUM for the nodes
+    that hold eye glints), and the report names the nodes each floor
+    applied to with their narrowest island.
     """
+    floors = floors or {}
+    unknown = sorted(set(floors) - {o.name for o in mesh_objects(prefix)})
+    if unknown:
+        raise RuntimeError(f"thickness_report floors name no mesh node: {', '.join(unknown)}")
     dirs = []
     for i in range(300):
         z = 1 - (i + 0.5) / 300
@@ -1560,9 +1609,12 @@ def thickness_report(prefix, scale, minimum=0.03):
         a = i * 2.399963
         dirs.append(Vector((r * math.cos(a), r * math.sin(a), z)))
     flagged = []
+    under = {}  # floor -> flagged islands
+    narrowest = {}  # node with its own floor -> narrowest island across
     for o in mesh_objects(prefix):
         if o.name in HIDDEN:
             continue
+        floor = floors.get(o.name, minimum)
         bm = bmesh.new()
         bm.from_mesh(o.data)
         bm.transform(o.matrix_world)
@@ -1583,11 +1635,23 @@ def thickness_report(prefix, scale, minimum=0.03):
             widths = [(max(p.dot(d) for p in pts) - min(p.dot(d) for p in pts), d) for d in dirs]
             thin, dmin = min(widths, key=lambda w: w[0])
             across = min(w for w, d in widths if abs(d.dot(dmin)) < 0.1) * scale
-            if across < minimum and thin * scale < 0.2:
-                flagged.append(f"{o.name} across {across:.3f}")
+            if o.name in floors:
+                narrowest[o.name] = min(across, narrowest.get(o.name, across))
+            if across < floor and thin * scale < 0.2:
+                entry = f"{o.name} across {across:.3f}"
+                flagged.append(entry)
+                under.setdefault(floor, []).append(entry)
         bm.free()
-    print(f"CHECK thickness at scale {scale}: " + ("all parts at least 0.03 game units across" if not flagged
-                                                   else "UNDER 0.03: " + ", ".join(flagged)))
+    if not flagged:
+        text = f"all parts at least {minimum} game units across"
+    else:
+        text = "; ".join(f"UNDER {floor}: " + ", ".join(under[floor]) for floor in sorted(under, reverse=True))
+    own = {}
+    for name in sorted(narrowest):
+        own.setdefault(floors[name], []).append(f"{name} {narrowest[name]:.3f}")
+    for floor in sorted(own, reverse=True):
+        text += f"; own floor {floor}: " + ", ".join(own[floor])
+    print(f"CHECK thickness at scale {scale}: {text}")
     return flagged
 
 

@@ -2,8 +2,8 @@
 
 Design space is the stored pose (`entities/farmAnimals/FarmAnimals.tsx`
 poses the rig in code, updateGoatPose): Blender world, +Z up, the goat faces
--Y, its L nodes are on +X. Runtime scale 0.392 (goatConfig.scale), so 0.03
-game units is 0.077 model units.
+-Y, its L nodes are on +X. Runtime scale 0.365 (goatConfig.scale), so 0.03
+game units is 0.082 model units.
 
 One soft loaf body with high withers and a low, flat belly on short chunky
 legs (visible leg under 15% of the height), and one rounded long-faced head
@@ -31,9 +31,11 @@ into both head and body). The charm sits in the gap the chin, beard and head
 leave in front of the chest at every neck and head angle the code reaches,
 so nothing cuts through it (check(): "charm clearance").
 
-Triangles go to outlines: head and body at cube-sphere resolution 7, the
-saddle outline at 22 segments; the leg and neck caps, which hide in the
-hooves, body and head, use one ring (arc=1).
+Triangles go to outlines: the head at cube-sphere resolution 7 and the body
+at (6, 8, 6), which keep their outlines within 1.5 and 1.35 CSS px (95th
+percentile) of smooth ones at scale 0.365 and zoom 500, the saddle outline
+at 22 segments; the leg and neck caps, which hide in the hooves, body and
+head, use one ring (arc=1).
 """
 
 import math
@@ -42,10 +44,14 @@ import bpy
 from mathutils import Vector
 
 PREFIX = "Goat_"
-SCALE = 0.392  # goatConfig.scale in entities/farmAnimals/FarmAnimals.tsx
-BUDGET = 3000
-# The model this design replaced, at rest: width x, length y, height z.
-REFERENCE = (1.297, 2.267, 1.836)
+SCALE = 0.365  # goatConfig.scale in entities/farmAnimals/FarmAnimals.tsx
+BUDGET = 3800
+# The branch-point model (32f6305e9, before #5874) at its runtime scale 0.392, at rest:
+# width x, length y, height z in game units (size_report compares at SCALE).
+REFERENCE = (0.4235, 0.8979, 0.6716)
+# Mesh nodes that hold the eye glints: their thickness floor is
+# kit.GLINT_MINIMUM game units, not 0.03.
+GLINT_NODES = ("Goat_EyeGlint_L", "Goat_EyeGlint_R")
 
 M = {
     "fur": "Material.Goat.CreamLight",
@@ -82,18 +88,25 @@ HEAD = dict(rx=0.37, ry=(0.46, 0.42), rz=(0.4, 0.41), ex=0.9, ey=0.92, ez=0.9, r
             taper={"z": ("x", -0.05)})
 EYE_X, EYE_Z = 0.185, HEAD_C.z + 0.08
 EYE_H, EYE_W = 0.24, 0.18  # 30% of the head height
-GLINT = 0.115  # visible part >= 0.077 model units (0.03 game units)
+# glint: about 0.45 of the eye's width and fully inside it, at least 0.055 model units (0.02 game
+# units, kit.GLINT_MINIMUM) across. The kit's place, 0.24 of the eye height up and 0.2 of its width
+# out, ran a glint this size over the narrow top of the egg-shaped eye (0.115 touched the rim on
+# both eyes and covered 0.52 to 0.57 of the eye's width), so `kit.eye` sets it lower and further in.
+GLINT, GLINT_RAISE, GLINT_SIDE = 0.09, 0.18, 0.11
 LEG_INWARD = 0.05
 LEG_R, LEG_TOP_R = 0.12, 0.11
 HOOF_R, HOOF_H = 0.15, 0.12
 
 # Coat patches: (core y, direction from the core, angular radius, harmonics,
-# squash, orientation hint, outline segments). A saddle over the back and a
-# rump patch; the saddle's long outline gets more segments, so no corner
-# shows at close zoom.
+# squash, orientation hint, outline segments, inner ring segments). A saddle
+# over the back and a rump patch; the saddle's long outline gets more
+# segments, so no corner shows at close zoom. The saddle's inner rings have
+# 16 points: with 12, its flat inner triangles cut under the high withers and
+# a body vertex stood 0.0025 above the saddle, a cream speck at close zoom
+# while the goat browses.
 PATCHES = [
-    (0.0, (0.35, -0.1, 1.0), 0.64, ((2, 0.12, 0.6), (3, 0.06, 1.7)), (1.0, 1.3), (0, 1, 0), 22),
-    (0.25, (-0.3, 0.75, 0.85), 0.4, ((2, 0.12, 1.4), (3, 0.06, 0.4)), (1.0, 1.15), (1, 0, 0), 18),
+    (0.0, (0.35, -0.1, 1.0), 0.64, ((2, 0.12, 0.6), (3, 0.06, 1.7)), (1.0, 1.3), (0, 1, 0), 22, 16),
+    (0.25, (-0.3, 0.75, 0.85), 0.4, ((2, 0.12, 1.4), (3, 0.06, 0.4)), (1.0, 1.15), (1, 0, 0), 18, 12),
 ]
 
 # Horn centre line from the buried root to the tip, about HEAD_C (x for the L
@@ -168,10 +181,10 @@ def build(kit, party_style):
     kit.hidden_nub(parts["Goat_Chest"], M["fur"], BODY_C + Vector((0.0, -0.3, 0.0)), 0.05)
 
     coat = parts["Goat_CoatPatches"]
-    for core_y, direction, radius, harmonics, squash, up, segments in PATCHES:
+    for core_y, direction, radius, harmonics, squash, up, segments, inner in PATCHES:
         kit.decal(coat, M["dark"], body, Vector((0.0, core_y, BODY_C.z - 0.1)), direction, radius,
-                  harmonics=harmonics, squash=squash, up=up, rings=3, segments=segments, inner_segments=12, lift=0.02,
-                  tuck=0.014)
+                  harmonics=harmonics, squash=squash, up=up, rings=3, segments=segments, inner_segments=inner,
+                  lift=0.02, tuck=0.014)
 
     # legs: round legs on the hip pivots, standing in hoof pucks that meet
     # them on one clean circle
@@ -217,11 +230,13 @@ def build(kit, party_style):
             u_hint=(0, 0, 1), rim=0.012, segments=14, rings=(0.0, 0.55, 0.85, 1.0), lift=(1.0, 0.9, 0.5, None),
             dome=0.014, wobble=((3, 0.1, -math.pi / 2),))
 
-    # eyes, glints and blush (the blush is on the Muzzle node with the nose)
+    # eyes, glints (in the same world direction for both eyes) and blush (the
+    # blush is on the Muzzle node with the nose)
     for side, sx in SIDES:
         kit.eye(parts[f"Goat_Eye_{side}"], parts[f"Goat_EyeGlint_{side}"], head,
                 HEAD_C + Vector((sx * 0.04, 0.0, 0.0)), Vector((sx * EYE_X, HEAD_C.y - 0.7, EYE_Z)), EYE_H, EYE_W,
-                M["eye"], M["glint"], glint_size=GLINT, dome=0.025, segments=14)
+                M["eye"], M["glint"], glint_size=GLINT, dome=0.025, segments=14, glint_raise=GLINT_RAISE,
+                glint_side=GLINT_SIDE)
         kit.blush(parts["Goat_Muzzle"], M["pink"], head, HEAD_C,
                   HEAD_C + Vector((sx * 0.32, -0.44, -0.09)), 0.095, 0.14, segments=10)
 
@@ -300,10 +315,10 @@ def clearance_report(kit, part, others, poses):
 
 
 def check(kit):
-    kit.size_report(PREFIX, REFERENCE)
+    kit.size_report(PREFIX, REFERENCE, scale=SCALE)
     kit.proportion_report("Goat_Body", ["Goat_Head", "Goat_Jaw"])
     kit.triangle_report(PREFIX, BUDGET)
-    kit.thickness_report(PREFIX, SCALE)
+    kit.thickness_report(PREFIX, SCALE, floors=dict.fromkeys(GLINT_NODES, kit.GLINT_MINIMUM))
     legs = [f"Goat_Leg_{s}" for s in ("FL", "FR", "RL", "RR")]
     feet = [f"Goat_Hoof_{s}" for s in ("FL", "FR", "RL", "RR")]
 

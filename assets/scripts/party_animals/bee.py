@@ -45,8 +45,9 @@ from mathutils import Vector
 PREFIX = "Bee_"
 SCALE = 0.095  # beeScale in entities/bees/Bees.tsx
 BUDGET = 1900  # small critter: 1,500 to 2,000
-# The model this design replaced, at rest: width x, length y, height z.
-REFERENCE = (0.789, 1.487, 0.755)
+# The branch-point model (32f6305e9, before #5874) at its runtime scale 0.095, at rest:
+# width x, length y, height z in game units (size_report compares at SCALE).
+REFERENCE = (0.0750, 0.1378, 0.0676)
 
 M = {
     "yellow": "Material.Bee.Yellow",
@@ -193,11 +194,13 @@ def flap(lift, pitch, bob=0.0, rock=(0.0, 0.0)):
 
 
 def check(kit):
-    kit.size_report(PREFIX, REFERENCE)
+    kit.size_report(PREFIX, REFERENCE, scale=SCALE)
     kit.proportion_report("Bee_Body", ["Bee_Head"])
     kit.triangle_report(PREFIX, BUDGET)
     print("      per node: " + ", ".join(f"{o.name[4:]} {sum(len(p.vertices) - 2 for p in o.data.polygons)}"
                                          for o in kit.mesh_objects(PREFIX)))
+    # insect exception (GAME_ART "Budget and detail"): face parts, glints
+    # included, may stay under the floors and print UNDER
     kit.thickness_report(PREFIX, SCALE)
     legs = [f"Bee_Leg_{s}{k}" for s in "LR" for k in (1, 2, 3)]
     poses = {

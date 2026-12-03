@@ -430,9 +430,11 @@ rebuild, regenerate it with
   `pivot_foot` and `pivot_foot_rings` with `HOOF_RINGS`, `sliced_tail` (with
   a ring collar for colour tips), `wing_panel`, `membrane`, `hidden_nub`;
 - the design spaces (`clip_pose_space`, `glb_rest_pose`, `apply_pose`) and
-  the checks: size, proportions, triangles, thickness, and every clip and
-  procedural pose extreme for feet on the ground, legs, head and tail in the
-  body, and joints.
+  the checks: size (in game units at the runtime scale against the branch
+  point since #5921), proportions, triangles, thickness (with a 0.02 floor
+  for the nodes that hold glints), and every clip and procedural pose
+  extreme for feet on the ground, legs, head and tail in the body, and
+  joints.
 
 Helpers only one animal needs live in its module, for example the horse's
 normal blending (`adopt_normals`, `blend_normals`, `shared_normals`), the
@@ -461,27 +463,35 @@ Triangles in the file, before and after, from `glbdiff`:
 
 | Animal | Before | After | Animal | Before | After |
 | --- | --- | --- | --- | --- | --- |
-| Cow | 2,248 | 3,886 (3,442 drawn) | Squirrel | 1,232 | 2,284 |
-| Horse | 2,256 | 3,428 | Frog | 2,060 | 2,294 |
-| Goat | 1,772 | 3,402 | Slug | 844 | 2,214 |
-| Sheep | 1,792 | 3,440 | Bat | 793 | 2,280 |
-| Piglet | 1,200 | 3,408 | Small bird | 712 | 2,220 |
+| Cow | 2,248 | 4,782 (4,338 drawn) | Squirrel | 1,232 | 2,284 |
+| Horse | 2,256 | 4,240 | Frog | 2,060 | 2,294 |
+| Goat | 1,772 | 3,418 | Slug | 844 | 2,214 |
+| Sheep | 1,792 | 3,590 | Bat | 793 | 2,280 |
+| Piglet | 1,200 | 3,408 | Small bird | 712 | 2,154 |
 | Chicken | 1,318 | 3,216 | Bee | 1,594 | 1,950 |
-| Dog | 3,620 | 3,438 | Butterfly | 964 | 2,232 |
+| Dog | 3,620 | 3,432 | Butterfly | 964 | 2,232 |
 | Cat | 1,826 | 3,436 | Ladybug | 1,344 | 2,444 (2,276 drawn) |
 | Rabbit | 1,500 | 3,444 | Hedgehog | 444 | 2,208 |
-| | | | **All 18** | 27,519 | 51,224 |
+| | | | **All 18** | 27,519 | 53,026 |
 
-The cow draws one of its two coat nodes and the ladybug hides its
-underwings at rest. The hedgehog's before is the branch point; the in-place
-pass had given it 1,876. The slug's after includes the real middle, foot
+The after column is as of #5921 (2026-12-03), which gave the cow, horse
+and sheep finer outlines, the goat's saddle more inner points and the small
+bird's, dog's and sheep's glint nodes fewer triangles; the redesign itself
+ended at 51,224 (cow 3,886 with 3,442 drawn, horse 3,428, goat 3,402,
+sheep 3,440, dog 3,438, small bird 2,220). The cow draws one of its two
+coat nodes and the ladybug hides its underwings at rest. The hedgehog's
+before is the branch point; the in-place pass had given it 1,876. The slug's after includes the real middle, foot
 and lower feelers of decision 4 (1,938 when they were nubs). The first 17
 GLBs shrank from 2,769,560 to 1,398,536 bytes (1,392,312 before decisions 3
 and 4 rebuilt the frog, slug and bat); the hedgehog's grew from 70,104 to
-72,964. In the `fauna-heavy` profile the frame has about 25% more
-triangles (117,700 against 93,900), the same draw calls, and no measurable
-change in GPU or CPU frame time, measured in the set audit before the
-polish pass, which kept the counts within a few percent.
+72,964. #5921 took all 18 from 1,471,500 to 1,503,952 bytes (cow 91,784 to
+107,924, horse 119,328 to 134,056, sheep 80,556 to 83,236). In the
+`fauna-heavy` profile the frame has about 25% more triangles (117,700
+against 93,900), the same draw calls, and no measurable change in GPU or
+CPU frame time, measured in the set audit before the polish pass, which
+kept the counts within a few percent. #5921 adds about 1.9% more triangles
+per rendered frame and no draws in the daytime fauna scenario (see
+[game-scene-performance.md](./game-scene-performance.md), "Animal polish").
 
 Rigs are unchanged apart from what decisions 3 and 4 changed on purpose, as
 GAME_ART.md, "Rig contract", allows. For the other 14 of the first 17,
@@ -522,7 +532,8 @@ Runtime code changed with the models:
 Images: the www block covers of the five animals that are blocks (cow, goat,
 horse, rabbit and sheep, 25 files) and the rabbit's four top-down images
 were regenerated from the new models with `generate-playwright:blocks` and
-`:blocks:top-down`. The public block directory does not list these five, so
+`:blocks:top-down`, and again for the new scales and outlines of #5921.
+The public block directory does not list these five, so
 their test cases came from `getLocalSandboxBlockData()`. No release manifest
 covers an animal.
 
@@ -532,19 +543,40 @@ Decided on 2026-12-01: the owner accepted the animals as they are for launch.
 The improvements below are follow-ups under #5933:
 
 - triangle budget, size, critter glints, insects, back view and pairs (1, 2,
-  5, 6, 7): #5921;
+  5, 6, 7): #5921, settled (see 1, 2, 5, 6 and 7);
 - frog blink, slug and bat pivots, cow graze pitch (3, 4, 9): #5922,
   settled (see 3, 4 and 9);
 - hedgehog redesign (8): #5923, settled (see 8);
 - ladybug cover (10): #5924, settled (see 10).
 
-1. **Triangle budget.** The farm animals and pets sit at 3,402 to 3,444 of
+1. ~~**Triangle budget.** The farm animals and pets sit at 3,402 to 3,444 of
    the 3,450 cap. The finer hoof, ear and patch rims were paid for by
    hidden geometry. Big head and body outlines are still about 24 segments
    round and show faint steps at the closest zoom (500). Removing them needs
    about resolution 8, roughly 500 to 700 more triangles each, so a cap near
-   4,000. Raise it, or accept the steps?
-2. **Size.** GAME_ART allows 10% against the replaced model, but the
+   4,000. Raise it, or accept the steps?~~ Decided 2026-12-03 (#5921): about
+   3,800 rendered triangles per farm animal, pet or chicken, never more than
+   4,370, spent above about 3,450 only where an outline is large on screen;
+   critters and insects stay at about 2,000 (2,300). The bar: at the new
+   runtime scales, zoom 500 and DPR 1, the 95th percentile outline error
+   against a resolution-32 build is about 1.5 CSS px or less on heads and
+   muzzles and 2.5 on long bodies.
+   - The cow takes head resolution 8, body (7, 9, 7) and muzzle 6 (4,338
+     drawn). Its error fell from 3.0 to 1.4 px on the head, 3.7 to 1.7 on
+     the muzzle and 5.8 to 2.0 on the body, and the finer body removed a
+     cream dot that showed through the rump patch. Its muzzle misses the
+     bar only in the front view (1.7 px; 1.1 to 1.5 in the others), and
+     resolution 7 would cost 4,494, over the cap.
+   - The horse takes head resolution 8, body (7, 9, 7), a 24-segment neck
+     and a 28-segment muzzle (4,240): 2.8 to 1.5 px on the head, 3.3 to 1.8
+     where the head crosses the body, 3.2 to 1.8 where it meets the neck,
+     5.2 to 1.0 where it meets the muzzle and 4.8 to 2.3 on the body.
+   - The sheep's head goes to resolution 7 (1.75 to 1.1 px; 3,590).
+   - The other animals measured under the bar and keep their resolutions.
+
+   The cow's medium and far model LOD tiers have 2,892 and 1,530 triangles
+   (2,574 and 1,324 before), the horse's 2,978 and 1,746 (2,630 and 1,564).
+2. ~~**Size.** GAME_ART allows 10% against the replaced model, but the
    modules measured against the in-place pass, which had already grown
    heads. Against the branch point, in the GLB rest pose: cow width +28% and
    height +15%, goat width +21% and height +17%, piglet width +21%, cat
@@ -553,7 +585,32 @@ The improvements below are follow-ups under #5933:
    +15%, butterfly height +36%, and ladybug length +29% (its underwings,
    hidden in the game). The coop, pen and goat shelter fit as before, and
    the dog's head shows more out of the dog house. Accept, or shrink the
-   farm animals?
+   farm animals?~~ Decided 2026-12-03 (#5921): at its runtime scale an
+   animal's height and length stay within about 10% of the branch point
+   (`32f6305e9`) in game units, and width may grow with the bigger heads.
+   The models are not shrunk; the entity scales are retuned: cow 0.66 →
+   0.59, sheep 0.46 → 0.44, goat 0.392 → 0.365, chicken 0.34 → 0.30, cat
+   0.42 → 0.33 and rabbit 0.33 → 0.32. The farm animal scales now live in
+   `entities/farmAnimals/farmAnimalModelScales.ts`. Recorded exceptions:
+   horse height +11%, goat length −10.7% (its horn tips stand 10.5%
+   higher), cat length −22.4%, height −18.7% and width −11.0% (its head and
+   ear tops, 0.40, are where they were), piglet width +21%, dog width +16%
+   and cow width +15%. The slug's, bee's and butterfly's heights (+13.7%,
+   +15.1% and +36.1%, 0.017, 0.010 and 0.013 game units) were in the
+   question and keep their scales. Each animal's gait cycles, swim depth,
+   hop stride and heights and grounding shadow moved with its scale, as did
+   the cat's walk and resting bobs, and the cat's walk clip ceiling moved
+   with its gait cycle (1.45 → 1.84). The speech-bubble and heart heights
+   moved too, but the cow's, goat's and chicken's then sank into their
+   bigger heads, so they are set over the model's top instead (cow 1.4 and
+   1.32, goat 0.82 and 0.76, chicken 0.47 and 0.41). Every
+   home was checked at the runtime transforms, in Blender and in the game
+   in four rotations: nothing crosses a wall or roof, the coop, pen, goat
+   shelter and dog house still fit their animals, and the cat now fits on
+   its pillow (it hung 0.03 over the edge before). At night the dog lies
+   0.07 nearer the door (`dogHouseNightRestInset` 0.42 → 0.35), so its tail
+   tip no longer pokes out of the round back vent. The contacts that remain
+   were all there at the branch point (GAME_ART.md, "Known exceptions").
 3. ~~**Frog blink.** `Frog_Blink` only slides the lids 0.07 down, which
    cannot cover an eye big enough for the glint rule, so the lids are
    hidden and the frog no longer visibly blinks. Accept, give the frog a
@@ -565,7 +622,8 @@ The improvements below are follow-ups under #5933:
    each eye squashes to 0.1 of its height toward its dome's equator and
    sinks under the green dome from the top like a lid, leaving a thin ink
    line from frame 5 to 8, and each glint shrinks onto its centre under the
-   same squash, gone from frame 4 to 9.
+   same squash, gone from frame 3 to 10 (frame 4 to 9 before the smaller
+   glints of #5921).
    A brow was not enough: at the default zoom the eye is about 5 pixels
    tall, so hiding its top third does not read, while the whole eye and
    its glint going green does. `Frogs.tsx` plays the clip as before, once
@@ -623,18 +681,64 @@ The improvements below are follow-ups under #5933:
      contract", records the exception; `batAsset.unit.ts` checks the pivots,
      the fold, that no seam opens in any clip and that the forearm panel never
      trails the folded wing.
-5. **Critter glints.** At a runtime scale of 0.25 or less (squirrel, frog,
+5. ~~**Critter glints.** At a runtime scale of 0.25 or less (squirrel, frog,
    slug, small bird, bat), the 0.03 game unit glint is about half the eye's
    width and reads a little googly next to the farm animals' small glints.
-   Allow critter glints down to about 0.02?
-6. **Insects.** GAME_ART now records the insect exception: bee, ladybug and
+   Allow critter glints down to about 0.02?~~ Decided 2026-12-03 (#5921):
+   the glint floor is 0.02 game units for every animal (every other visible
+   part keeps 0.03), and a glint is about 0.4 to 0.5 of the eye's width and
+   fully inside it. The critters keep their eyes and shrink their glints:
+   squirrel `GLINT` 0.18 → 0.110, frog `GLINT_ANG` (0.5, 0.46) → (0.346,
+   0.323), slug 0.21 → 0.123, small bird 0.122 → 0.083, bat 0.136 → 0.093
+   and hedgehog 0.036 → 0.0235. Straight down each eye they show 0.0200 to
+   0.0205 game units across, 0.38 to 0.46 of the eye's width (0.56 to 0.69
+   before), and none touches the rim, where the squirrel's, frog's, small
+   bird's and hedgehog's did. The cat's, chicken's, dog's, goat's, sheep's,
+   cow's and horse's glints sit inside their eyes, placed through
+   `kit.eye`'s new `glint_raise` and `glint_side` (0.41 to 0.48 of the eye's
+   width; the chicken's was 0.58 and ran over the rim, the horse's left
+   glint touched the rim, and the cow's was 0.34 and grew from 0.095 to
+   0.115 model units). Every node that holds a glint, outside the insect
+   exception, stays under the model LOD's 60-triangle floor, so no tier
+   simplifies it: `BirdSmall_Pupil_L` goes from 120 to 54 triangles and
+   `Dog_Tag` and `Sheep_EyeGlint_L` from 60 to 54; at the far tier their
+   glints had kept only 12% (dog) to about half of their area. The bee's
+   `Bee_BodyHighlight` and the ladybug's `Ladybug_Eye_L` and `_R` hold
+   exactly 60 and are simplified (the bee's to 44 and 16, the ladybug's eyes
+   to 40 and 42 at the far tier); the hedgehog keeps its authored geometry
+   (decision 8). The frog's glints leave faster in `Frog_Blink` (decision
+   3), and the three `hedgehog-lifecycle.spec.tsx` close-ups change only at
+   the eyes, by 110 to 116 pixels in the Linux Playwright image that
+   regenerated them (101 to 102 on macOS).
+6. ~~**Insects.** GAME_ART now records the insect exception: bee, ladybug and
    butterfly faces, antennae, legs and spots go down to about 0.01 game
-   units. Confirm it, or drop the insect faces?
-7. **Back view and pairs.** From behind, most big-head animals read as a
+   units. Confirm it, or drop the insect faces?~~ Decided 2026-12-03
+   (#5921): the exception is confirmed and the faces stay. Measured by the
+   kit's thickness check, eyes are 0.014 to 0.017 game units wide, antenna
+   stalks 0.009 to 0.012 with 0.011 to 0.014 tips, legs 0.008 (bee) to
+   0.014 (ladybug; the butterfly's are hidden), the bee's stinger 0.014,
+   mouth and blush 0.008 to 0.009, pupils 0.009, glints 0.004 (ladybug) to
+   0.007 (bee, butterfly), spots 0.011 (the butterfly's outer spots) to
+   0.029 (the ladybug's) and the butterfly's wing bands and abdomen stripes
+   0.022 to 0.028; body, head and wing masses are 0.03 or more. 0.01 game
+   units is 5 CSS px at zoom 500 and 1 px at zoom 100. GAME_ART.md records
+   them under "Budget and detail" and "Markings".
+7. ~~**Back view and pairs.** From behind, most big-head animals read as a
    head ball on a body ball. At runtime scale the chicken (0.44 game units
    tall) is almost as tall as the piglet (0.48), the cat (0.53) is taller
    than the dog (0.42), and the horse (1.59) is only a little taller than
-   the cow (1.44). Retune the entity scales, or accept?
+   the cow (1.44). Retune the entity scales, or accept?~~ Decided 2026-12-03
+   (#5921): the back view is accepted as the toy style. A big-head animal
+   reads from behind as a head on a body, and ears, horns, tails, manes and
+   back markings tell the animals apart; head normals are not blended into
+   the body. The one exception is the cow: its loaf fills out over its
+   shoulders at no triangle cost (`shoulders` in `cow.py`), so from behind
+   it shows a body under the head. The pairs are retuned through the
+   scales of decision 2. At runtime scale, in the stance pose and measured
+   as top above ground, the horse is 1.59 game units, the cow 1.28
+   (horse/cow 1.24), the goat 0.73, the sheep 0.66, the piglet 0.49, the
+   chicken 0.39 (piglet/chicken 1.25), the dog 0.41, the cat 0.41 (dog/cat
+   1.00) and the rabbit 0.47.
 8. ~~**Hedgehog.** The hedgehog is a live actor (hedgehog shelter visits) but
    not part of the redesign: it is still a faceted spiky lump from the
    generic restyle. Redesign it the same way?~~ Decided 2026-12-02 (#5923):
@@ -657,12 +761,13 @@ The improvements below are follow-ups under #5933:
    pitches the neck pivot 45° down and tips the head 5° back up; since
    pitch alone left the muzzle 0.25 model units above the grass even at
    64°, the neck pivot also drops 0.25 and moves 0.1 forward, so the muzzle
-   rests 0.036 above the hoof soles (0.012 at the top of a breath). From a
+   rests 0.043 above the hoof soles (0.018 at the top of a breath; 0.036 and
+   0.012 before #5921 gave the cow a finer muzzle and a thicker smile). From a
    game camera the cow looks straight at, the eyes face it about half as
    squarely as at rest (the cosine to the camera is 0.44 against 0.88 at
    rest and 0.06 at 64°), and the muzzle, nostrils and smile show. The head
-   overlaps the body by 0.111 (0.154 before), stays 0.064 clear of the front
-   legs and `Cow_Neck` fills the joint; the feet do not move. The model and
+   overlaps the body by 0.119 while grazing (0.154 at the old pitch), stays
+   0.073 clear of the front legs and `Cow_Neck` fills the joint; the feet do not move. The model and
    rig are unchanged; `Cow.tsx` now also damps the neck pivot's position,
    and `cowPose.unit.ts` poses the exported GLB to pin the muzzle height and
    the eye facing. Horse, sheep and goat grazing has its own code and is
@@ -692,18 +797,20 @@ Known limitations:
 - `Dogs.tsx` `getDogMaterialTint` looks for `Material.Dog.BlackFur`, which
   the dog GLB has never had, so the tint never applies. This is older than
   the branch.
-- In the `doghouse` behaviour the set audit saw the dog's head through the
-  back of the dog house at two rotations, which the dog at the branch point
-  also does; the polish pass found nothing passing through the wall or roof
-  in three rotations. It needs one more look.
+- What showed through the back of the dog house was the dog's tail tip at
+  the round back vent while it lay there at night, 0.064 out, as at the
+  branch point. Fixed in #5921: the dog lies 0.07 nearer the door
+  (`dogHouseNightRestInset` 0.42 → 0.35), so the tip stays 0.006 behind
+  the vent at the lying clip's farthest frame.
 - `docs/game-fauna-world.md`: the frozen pose oracle replays manual pose
   functions, and this branch changes three of them on purpose (the
   butterfly's wing axis, the cow and rabbit breathing). The reference
   replay was not run. #5922 changes a fourth, the slug's `updateRig`
-  (decision 4).
-- Everything is exported with Blender 5.2.2 (see below), the hedgehog,
-  frog, slug and bat with 5.3.0; the kit uses no geometry nodes or
-  modifiers, so mesh names match 5.1.
+  (decision 4), and #5921 changes the actor scales, gait cycles, the cat's
+  walk clip ceiling and the dog's night rest (decisions 2 and 7).
+- The bee, butterfly, ladybug, piglet and rabbit are exported with Blender
+  5.2.2 (see below), the other 13 with 5.3.0; the kit uses no geometry
+  nodes or modifiers, so mesh names match 5.1.
 
 ## Not done yet
 

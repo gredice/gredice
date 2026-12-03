@@ -97,6 +97,12 @@ import {
     pickFarmAnimalBehavior,
 } from './farmAnimalBehavior';
 import {
+    chickenModelScale,
+    goatModelScale,
+    pigletModelScale,
+    sheepModelScale,
+} from './farmAnimalModelScales';
+import {
     adjustSheepTargetForFlock,
     getSheepSeparationOffset,
     pickSheepLocomotion,
@@ -165,6 +171,9 @@ type FarmAnimalConfig = {
         | 'Sheep'
         | 'SheepFold';
     homeDoorOffset: number;
+    // The swim depth and gait cycle are in world units and follow `scale`:
+    // changing one means scaling the others. The heart and speech-bubble
+    // heights are in world units too and stay above the model's top.
     petHeartsOffsetY: number;
     scale: number;
     shadowSpecies: 'chicken' | 'goat' | 'piglet' | 'sheep';
@@ -215,14 +224,16 @@ const chickenConfig = {
     groundLift: 0.018,
     homeBlockName: 'ChickenCoop',
     homeDoorOffset: 0.47,
-    petHeartsOffsetY: 0.43,
-    scale: 0.34,
+    // The comb stands 0.389 high: the hearts start 0.021 and the bubble
+    // 0.081 above it, as at the branch point.
+    petHeartsOffsetY: 0.41,
+    scale: chickenModelScale,
     shadowSpecies: 'chicken',
-    speechBubbleOffsetY: 0.49,
+    speechBubbleOffsetY: 0.47,
     speechMessages: chickenSpeechMessages,
     species: 'Chicken',
-    swimDepth: 0.08,
-    walkCycleDistance: 0.48,
+    swimDepth: 0.071,
+    walkCycleDistance: 0.424,
     walkSpeed: 0.7,
 } satisfies FarmAnimalConfig;
 
@@ -233,7 +244,7 @@ const pigletConfig = {
     homeBlockName: 'PigletPen',
     homeDoorOffset: 0.42,
     petHeartsOffsetY: 0.5,
-    scale: 0.44,
+    scale: pigletModelScale,
     shadowSpecies: 'piglet',
     speechBubbleOffsetY: 0.57,
     speechMessages: pigletSpeechMessages,
@@ -249,14 +260,16 @@ const goatConfig = {
     groundLift: 0.024,
     homeBlockName: 'GoatShelter',
     homeDoorOffset: 0.48,
-    petHeartsOffsetY: 0.72,
-    scale: 0.392,
+    // The horn tips stand 0.733 high: the hearts start 0.027 above them, so
+    // the horns never hide them, and the bubble 0.087 above them.
+    petHeartsOffsetY: 0.76,
+    scale: goatModelScale,
     shadowSpecies: 'goat',
-    speechBubbleOffsetY: 0.8,
+    speechBubbleOffsetY: 0.82,
     speechMessages: goatSpeechMessages,
     species: 'Goat',
-    swimDepth: 0.14,
-    walkCycleDistance: 0.82,
+    swimDepth: 0.13,
+    walkCycleDistance: 0.764,
     walkSpeed: 0.86,
 } satisfies FarmAnimalConfig;
 
@@ -272,15 +285,15 @@ const sheepConfig = {
     groundLift: 0.025,
     homeBlockName: 'SheepFold',
     homeDoorOffset: 0.7,
-    petHeartsOffsetY: 0.72,
-    scale: 0.46,
+    petHeartsOffsetY: 0.689,
+    scale: sheepModelScale,
     shadowSpecies: 'sheep',
-    speechBubbleOffsetY: 0.82,
+    speechBubbleOffsetY: 0.784,
     speechMessages: sheepSpeechMessages,
     species: 'Sheep',
     swimDepth: 0,
     trotSpeed: 1.16,
-    walkCycleDistance: 0.74,
+    walkCycleDistance: 0.708,
     walkSpeed: 0.58,
 } satisfies FarmAnimalConfig;
 

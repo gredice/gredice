@@ -16,7 +16,8 @@ middle (its pivot above the middle's), the eye stalks and the lower feelers
 turn at their roots in the head. Design space is the stored pose: Blender
 world, +Z up, the slug faces -Y, its L nodes are on +X. Runtime scale 0.21
 (slugActorScale in entities/slugs/slugBehavior.ts), so 0.03 game units is
-0.143 model units.
+0.143 model units, and the eye glints' kit.GLINT_MINIMUM (0.02 game units)
+is 0.095.
 
 One smooth tapered body from a single loft profile: a round face at the
 front, a soft rounded tail tip that curls up a little at the back. The
@@ -35,9 +36,9 @@ head and the rear bending at the joints under its ends, the feeding dip),
 so the body never cuts through it, and the only place the mantle meets the
 body is hidden under the lip. Three big cream spots lie on its plateau.
 Chunky eye stalks splay in a soft V to big ink eye balls with a round
-glint, two short club-tipped lower feelers stick out forward at the front
-corners of the face (pointing out and a little up, so they never read as
-legs), and the cheeks blush (on the Mouth node).
+glint 0.4 of the eye's width, two short club-tipped lower feelers stick out
+forward at the front corners of the face (pointing out and a little up, so
+they never read as legs), and the cheeks blush (on the Mouth node).
 """
 
 import math
@@ -50,8 +51,12 @@ from mathutils.kdtree import KDTree
 PREFIX = "Slug_"
 SCALE = 0.21  # slugActorScale in entities/slugs/slugBehavior.ts
 BUDGET = 2000  # a small critter (GAME_ART "Budget and detail")
-# The model this design replaced, at rest: width x, length y, height z.
-REFERENCE = (0.628, 2.013, 0.666)
+# The branch-point model (32f6305e9, before #5874) at its runtime scale 0.21, at rest:
+# width x, length y, height z in game units (size_report compares at SCALE).
+REFERENCE = (0.1318, 0.4002, 0.1271)
+# Mesh nodes that hold the eye glints: their thickness floor is
+# kit.GLINT_MINIMUM game units, not 0.03.
+GLINT_NODES = ("Slug_EyeGlint_L", "Slug_EyeGlint_R")
 
 M = {
     "body": "Material.Slug.Body",
@@ -159,7 +164,7 @@ EYE_R = (0.122, 0.118, 0.158)  # eye ball radii x, y, z: a tall oval 0.24 wide, 
 # eyes sit far enough apart that they never touch.
 EYE_X, EYE_Y, EYE_Z = 0.222, -0.84, 0.53
 STALK_R = (0.086, 0.076)  # base, top: >= 0.0715 everywhere
-GLINT = 0.21  # round glint, nominal: it wraps the ball and measures about 0.15 across
+GLINT = 0.123  # round glint, nominal: it wraps the ball and shows about 0.098 across (0.0205 game units)
 
 
 def _catmull(values, ys, y):
@@ -787,12 +792,13 @@ def lip_report(kit, poses):
 
 
 def check(kit):
-    kit.size_report(PREFIX, REFERENCE)
+    kit.size_report(PREFIX, REFERENCE, scale=SCALE)
     island_report(["Slug_MantleSpot_L", "Slug_MantleSpot_R"], SCALE, 0.06)
-    island_report(["Slug_EyeGlint_L", "Slug_EyeGlint_R", "Slug_Mouth"], SCALE, 0.03)
+    island_report(list(GLINT_NODES), SCALE, kit.GLINT_MINIMUM)
+    island_report(["Slug_Mouth"], SCALE, kit.THICKNESS_MINIMUM)
     kit.proportion_report("Slug_MiddleBody", ["Slug_Head"])
     kit.triangle_report(PREFIX, BUDGET)
-    kit.thickness_report(PREFIX, SCALE)
+    kit.thickness_report(PREFIX, SCALE, floors=dict.fromkeys(GLINT_NODES, kit.GLINT_MINIMUM))
     # The slug has no legs: "legs" is how deep the rear reaches into the
     # middle, "head" how deep the head reaches into it, "foot" the lowest
     # point of the body, "tail" the mantle in the middle; the joints are the

@@ -1,4 +1,8 @@
 import { useMemo } from 'react';
+import {
+    goatModelScale,
+    sheepModelScale,
+} from '../src/entities/farmAnimals/farmAnimalModelScales';
 import { useBreathSource } from '../src/scene/cold/BreathSources';
 import { useGameGLTF } from '../src/utils/useGameGLTF';
 
@@ -14,7 +18,8 @@ export function ColdWeatherActor({ index }: { index: number }) {
     return (
         <group
             position={[(index % 5) - 2, 0.25, Math.floor(index / 5) * 1.5 - 1]}
-            scale={0.46}
+            // The game's own scales, so the breath sits where it does in play.
+            scale={species === 'Goat' ? goatModelScale : sheepModelScale}
         >
             <primitive object={model} />
         </group>

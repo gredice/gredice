@@ -228,6 +228,33 @@ lists every hash. **Refreshing the review images to main's current renders
 awaits the owner's visual review**, as does the review of the 24 late-autumn
 images.
 
+The animal polish (#5921) changed two pinned renderer inputs on 2026-12-03:
+`assets/game-assets.json` and the generated registry, with new model
+versions for the bat, small bird, cat, chicken, cow, dog, frog, goat,
+hedgehog, horse, sheep, slug and squirrel. The farm animal scales and the
+other animal changes touch no pinned input, and the three arrangements place
+no animal. Fresh offline captures from clean `c7670564c` (the branch with
+main merged in) and from main, `c63202233`, were byte-identical in all 72
+scene images, the three public previews and every capture record field
+except source identity, so this change does not alter the captures. Both
+differ from the committed review images in the same 53 files that the
+snowed ground check found. A capture of main with the grass wildflowers held
+at full density in autumn reproduced all 75 committed images byte for byte,
+so the thinner autumn wildflowers of #6015 cause every difference, the
+early-autumn night images and the evening-seat preview included: the 22:30
+night capture draws at a flower density of 0.97, the day and dusk captures
+at 0.99 and 0.98. The final review then re-exported the cat, cow and horse
+(the cat's iris crescent, the cow's and horse's glints), which changed the
+same two inputs again; fresh captures from clean `758e565ce` and from
+`c63202233` were again byte-identical to each other and to the first
+captures in all 75 images. Only the model registry pins and the pilot
+selection pins are refreshed; the committed images, capture records and
+previews are kept.
+The [input check record](autumn-starter-pack-review-2026/animal-polish-input-check.json)
+lists every hash. **Refreshing the review images to main's current renders
+awaits the owner's visual review**, as does the review of the 24 late-autumn
+images.
+
 The read-only public export observed **2026-10-02T18:28:09Z**, SHA256 `8c4fff1ebe0a5ac9f90f9ba52436d263c70b16f9cb5a85f1cc018b4674c88cde`, contained 144 rows. It was a CDN-cached public response (`X-Vercel-Cache: HIT`, `Age: 108`, `Cache-Control: public, max-age=3600`), not a direct database audit. Among the twelve included models, only StoneMedium (140, 5 sunflowers) and EnamelGardenLamp (758, 80 sunflowers) were present. Preparation is blocked for all three products by the other ten missing models. These observations are dated evidence, not configured production prices or IDs.
 
 Tests use an explicitly synthetic directory and published fixture versions solely inside isolated PGlite service/repository tests and browser mocks. They cover all three derived products: four-unit grants, partial exact placement, readback, independent repeat purchases, placement after catalogue withdrawal without extra charge and original-value idempotent refund. Three actual storefront card reviews cover mobile/keyboard input, precise pieces, excluded scenery, individual prices without invented savings and no automatic purchase/placement.

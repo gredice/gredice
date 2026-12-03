@@ -4,9 +4,8 @@ import { animated } from '../scene/sceneSpring';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
+import { sheepModelScale } from './farmAnimals/farmAnimalModelScales';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
-
-export const sheepModelScale = 0.46;
 
 export function Sheep({ stack, block, rotation }: EntityInstanceProps) {
     const gltf = useGameGLTF('Sheep');

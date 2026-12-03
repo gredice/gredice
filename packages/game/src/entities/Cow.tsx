@@ -85,9 +85,17 @@ type CowRig = {
 };
 
 const fullTurn = Math.PI * 2;
-const cowModelScale = 0.66;
-const cowPetHeartsOffsetY = 1.28;
-const cowSpeechBubbleOffsetY = 1.36;
+// Keeps the party-toy cow within about 10% of the height and length of the
+// cow before the redesign (GAME_ART.md, "Animals"). The gait distances below
+// scale with it.
+const cowModelScale = 0.59;
+// Set over the bigger head, not by the scale: the horn tips stand 1.285
+// high, so the hearts start 0.035 and the bubble 0.115 above them, as at the
+// branch point (0.032 and 0.112). Side-on the bubble clears the ears.
+const cowPetHeartsOffsetY = 1.32;
+const cowSpeechBubbleOffsetY = 1.4;
+const cowWalkCycleDistance = 0.822;
+const cowTrotCycleDistance = 0.697;
 const cowAvatarResponseSeconds = 7;
 
 function getRigNode(root: Object3D, name: string): CowRigNode {
@@ -222,7 +230,10 @@ function updateCowPose({
         delta,
     );
     if (moving) {
-        rig.walkPhase = (walkDistance / (trot ? 0.78 : 0.92)) * fullTurn;
+        rig.walkPhase =
+            (walkDistance /
+                (trot ? cowTrotCycleDistance : cowWalkCycleDistance)) *
+            fullTurn;
     }
     const targets = getCowPoseTargets({
         behavior,
@@ -743,8 +754,8 @@ export function Cow({ block, rotation, stack, stacks }: EntityInstanceProps) {
                 walkDistance: poseWalkDistance.get(
                     presentation.value.behavior === 'trot' &&
                         presentation.value.moving
-                        ? 0.78
-                        : 0.92,
+                        ? cowTrotCycleDistance
+                        : cowWalkCycleDistance,
                 ),
             });
         }

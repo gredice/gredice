@@ -51,9 +51,13 @@ from mathutils import Vector
 
 PREFIX = "Dog_"
 SCALE = 0.46  # dogScale in entities/dogs/Dogs.tsx
-BUDGET = 3000
-# The model this design replaced, in Dog_Idle: width x, length y, height z.
-REFERENCE = (0.815, 1.649, 0.878)
+BUDGET = 3800
+# The branch-point model (32f6305e9, before #5874) at its runtime scale 0.46, in Dog_Idle frame 1:
+# width x, length y, height z in game units (size_report compares at SCALE).
+REFERENCE = (0.3206, 0.7283, 0.4072)
+# Mesh nodes that hold the eye glints (Dog_Tag holds both): their thickness floor is
+# kit.GLINT_MINIMUM game units, not 0.03.
+GLINT_NODES = ("Dog_Tag",)
 # The exported GLB carries the rest pose three.js starts from (`check`).
 GLB = Path(__file__).resolve().parents[3] / "apps" / "garden" / "public" / "assets" / "models" / "Dog.glb"
 
@@ -117,10 +121,15 @@ LEG_SEGMENTS = 10
 EYE_H, EYE_W = 0.22, 0.165  # 39% of the head height, 24% of its width
 EYE_X, EYE_Z = 0.155, 0.06  # from the head centre
 # glint: kept whole on the eye (the kit's 0.095 at 0.24 and 0.2 ran over the
-# eye's rim and was squeezed), set high so a side view, which foreshortens
-# the eye, still shows ink below it, and big enough that thickness_report
-# measures it 0.03 game units across (0.074 measured 0.027)
-GLINT, GLINT_RAISE, GLINT_SIDE = 0.085, 0.27, 0.15
+# eye's rim and was squeezed, and 0.27 and 0.15 still flattened its top on
+# the rim), set high so a side view, which foreshortens the eye, still shows
+# ink below it, about 0.46 of the eye's width and at least 0.02 game units
+# across (kit.GLINT_MINIMUM; thickness_report measures 0.033)
+GLINT, GLINT_RAISE, GLINT_SIDE = 0.085, 0.23, 0.12
+# 9 segments: both glints share Dog_Tag, 27 triangles each, so the node stays under the 60
+# triangles from which the model LOD simplifies a mesh (modelLodGeometries.ts); at 30 each the
+# far tier cut each glint to 10 triangles and lost about 88% of it
+GLINT_SEGMENTS = 9
 COLLAR_R, COLLAR_POINTS = 0.04, 12
 SADDLE_SEGMENTS = 16
 
@@ -236,19 +245,6 @@ def static_tail(kit, fur_part, tip_part, fur, tip, points, lead_in, radius, tip_
     return curve
 
 
-def glint(kit, part, material, eye_part, centre, normal, height, width, size, raise_by, side_by, direction):
-    """The eye's glint, like `kit.eye`'s but set `raise_by` of the eye
-    height above its centre and `side_by` of its width toward `direction`
-    (the kit uses 0.24 and 0.2)."""
-    up = Vector((0.0, 0.0, 1.0)) - normal * normal.z
-    up.normalize()
-    side = Vector(direction) - normal * normal.dot(Vector(direction)) - up * up.dot(Vector(direction))
-    side.normalize()
-    target = centre + up * (height * raise_by) + side * (width * side_by)
-    kit.pad(part, material, kit.Surface(eye_part), target, centre + normal * 0.4, size * 0.56, size / 2, 0.007,
-            u_hint=(0, 0, 1), rim=0.006, segments=10, rings=(0.0, 0.7, 1.0), lift=(1.0, 0.75, None))
-
-
 def build(kit, party_style):
     objects = list(bpy.data.objects)
     space = kit.clip_pose_space(objects, "Dog_Idle", 1)
@@ -304,12 +300,9 @@ def build(kit, party_style):
     # eyes (ink), glints on Dog_Tag in the same world direction for both
     for side, sx in SIDES:
         target, _ = front_point(head, sx * EYE_X, HEAD_C.z + EYE_Z, HEAD_C.y)
-        eye_part = parts[f"Dog_Eye_{side}"]
-        centre, normal = kit.eye(eye_part, kit.Part("unused glint"), head, HEAD_C + Vector((sx * 0.03, 0.0, 0.0)),
-                                 target, EYE_H, EYE_W, M["ink"], M["glint"], glint_size=GLINT, dome=0.018,
-                                 segments=12)
-        glint(kit, parts["Dog_Tag"], M["glint"], eye_part, centre, normal, EYE_H, EYE_W, GLINT, GLINT_RAISE,
-              GLINT_SIDE, (1.0, 0.0, 0.0))
+        kit.eye(parts[f"Dog_Eye_{side}"], parts["Dog_Tag"], head, HEAD_C + Vector((sx * 0.03, 0.0, 0.0)), target,
+                EYE_H, EYE_W, M["ink"], M["glint"], glint_size=GLINT, glint_dir=(1.0, 0.0, 0.0), dome=0.018,
+                segments=12, glint_segments=GLINT_SEGMENTS, glint_raise=GLINT_RAISE, glint_side=GLINT_SIDE)
 
     # muzzle: two soft cream cheek puffs under a button nose, the tongue
     # peeking out between them. No smile: a tube 0.03 game units thick is a
@@ -434,10 +427,10 @@ def walk_report(kit, body, head, legs, feet, tails, joints, samples=8):
 def check(kit):
     objects = list(bpy.data.objects)
     idle = kit.clip_pose_space(objects, "Dog_Idle", 1)
-    kit.size_report(PREFIX, REFERENCE, space=idle)
+    kit.size_report(PREFIX, REFERENCE, space=idle, scale=SCALE)
     kit.proportion_report("Dog_Body", ["Dog_Head", "Dog_Muzzle"], space=idle)
     kit.triangle_report(PREFIX, BUDGET)
-    kit.thickness_report(PREFIX, SCALE)
+    kit.thickness_report(PREFIX, SCALE, floors=dict.fromkeys(GLINT_NODES, kit.GLINT_MINIMUM))
     legs = [f"Dog_Leg_{s}" for s in LEGS]
     feet = [f"Dog_Paw_{s}" for s in LEGS]
     joints = list(zip(legs, feet))

@@ -8,8 +8,8 @@ animate the legs, so they keep their stored tuck of 0.663 rad; the legs are
 short and the white socks sit under the body, so the tuck reads as a stance.
 Legs,
 paws and tail slices are authored in their own pivot frames, so every clip
-moves them cleanly. Runtime scale 0.42 (entities/cats/Cats.tsx), so 0.03
-game units is 0.071 model units. The runtime tints BlackFur and BlackFurSoft
+moves them cleanly. Runtime scale 0.33 (entities/cats/Cats.tsx), so 0.03
+game units is 0.091 model units. The runtime tints BlackFur and BlackFurSoft
 to #454a59 and #4e5363; the file authors the same albedo.
 
 A short round bean body (length about 1.35 times its height, high full
@@ -33,10 +33,14 @@ import bpy
 from mathutils import Vector
 
 PREFIX = "Cat_"
-SCALE = 0.42  # catScale in entities/cats/Cats.tsx
-BUDGET = 3000
-# The model this design replaced, in Cat_Idle: width x, length y, height z.
-REFERENCE = (0.72, 1.71, 1.28)
+SCALE = 0.33  # catScale in entities/cats/Cats.tsx
+BUDGET = 3800
+# The branch-point model (32f6305e9, before #5874) at its runtime scale 0.42, in Cat_Idle frame 1:
+# width x, length y, height z in game units (size_report compares at SCALE).
+REFERENCE = (0.2780, 0.6686, 0.5154)
+# Mesh nodes that hold the eye glints (the Eyelid nodes): their thickness floor is
+# kit.GLINT_MINIMUM game units, not 0.03.
+GLINT_NODES = ("Cat_Eyelid_L", "Cat_Eyelid_R")
 
 M = {
     "fur": "Material.Cat.BlackFur",
@@ -74,7 +78,28 @@ PAW_R, PAW_H = 0.11, 0.2  # tall white socks
 LEG_SEGMENTS = 12
 PAW_RINGS = (1, 8, 16, 16, 16, 14, LEG_SEGMENTS)
 EYE_H, EYE_W = 0.22, 0.18  # 36% of the head height: big from the game camera
-GLINT = 0.095  # visible part >= 0.071 model units (0.03 game units)
+# glint: about 0.48 of the eye's width, its visible part >= 0.061 model units
+# (0.02 game units, kit.GLINT_MINIMUM), set GLINT_RAISE of the eye height up
+# and GLINT_SIDE of its width toward the viewer's left (kit.eye's glint_raise
+# and glint_side). The kit's default 0.24 and 0.2 ran it over the eye's rim
+# at the upper left.
+GLINT, GLINT_RAISE, GLINT_SIDE = 0.095, 0.17, 0.12
+# pupil: (height, width, raise) as fractions of the eye (kit.eye's `pupil`).
+# The iris crescent below it must stand 0.03 game units tall, 0.091 model
+# units at scale 0.33: here (1 - 0.5) x 0.11 + 0.2 x 0.22 = 0.099 on the
+# eye's axis, 0.031 to 0.032 game units straight down each eye's normal.
+# The old pupil, 0.6 x 0.62 raised 0.18, left 0.084 (0.026 to 0.028 game
+# units) once the scale went from 0.42 to 0.33. It is shorter and a little
+# wider now, so the ink still shows round the glint.
+PUPIL = (0.5, 0.66, 0.2)
+# nose and blush: at scale 0.33 the 0.03 game unit floor is 0.091 model
+# units, so the nose's height and depth and the blush's height must reach it.
+# The nose grew about 1.24 times in height and depth but only 1.09 in width, with a
+# stronger taper, so it stays a small inverted triangle, not a round button;
+# the blush (Whisker_1) grew 1.15 times and keeps its oval.
+NOSE = (0.063, 0.05, (0.045, 0.052))  # rx, ry, (rz below, rz above)
+NOSE_TAPER = 0.42  # the nose widens toward its top
+BLUSH_H, BLUSH_W = 0.098, 0.132
 
 
 def build(kit, party_style):
@@ -148,7 +173,7 @@ def build(kit, party_style):
              deform=two_puffs)
     muzzle = kit.Surface(parts["Cat_Muzzle"])
     nose_c, _ = muzzle.project(muzzle_c, muzzle_c + Vector((0.0, -1.0, 0.75)))
-    kit.blob(parts["Cat_Nose"], M["pink"], nose_c, 0.058, 0.04, (0.036, 0.042), res=2, taper={"z": ("x", 0.35)})
+    kit.blob(parts["Cat_Nose"], M["pink"], nose_c, *NOSE, res=2, taper={"z": ("x", NOSE_TAPER)})
 
     # ears: tall rounded triangles with a pink lining that follows them
     for side, sx in SIDES:
@@ -162,9 +187,10 @@ def build(kit, party_style):
     for side, sx in SIDES:
         kit.eye(parts[f"Cat_Eye_{side}"], parts[f"Cat_Eyelid_{side}"], head, head_c + Vector((sx * 0.03, 0.0, 0.0)),
                 head_c + Vector((sx * 0.155, -0.5, 0.065)), EYE_H, EYE_W, M["iris"], M["glint"], glint_size=GLINT,
-                dome=0.014, segments=12, pupil=(parts[f"Cat_Pupil_{side}"], M["pupil"], 0.6, 0.62, 0.18))
+                dome=0.014, segments=12, pupil=(parts[f"Cat_Pupil_{side}"], M["pupil"], *PUPIL),
+                glint_raise=GLINT_RAISE, glint_side=GLINT_SIDE)
         kit.blush(parts[f"Cat_Whisker_{side}_1"], M["pink"], head, head_c,
-                  head_c + Vector((sx * 0.26, -0.24, -0.08)), 0.085, 0.115, segments=12)
+                  head_c + Vector((sx * 0.26, -0.24, -0.08)), BLUSH_H, BLUSH_W, segments=12)
         for k in (2, 3):
             kit.hidden_nub(parts[f"Cat_Whisker_{side}_{k}"], M["glint"], head_c + Vector((sx * 0.08, 0.0, -0.02 * k)))
 
@@ -175,10 +201,10 @@ def build(kit, party_style):
 def check(kit):
     objects = list(bpy.data.objects)
     idle = kit.clip_pose_space(objects, "Cat_Idle", 1)
-    kit.size_report(PREFIX, REFERENCE, space=idle)
+    kit.size_report(PREFIX, REFERENCE, space=idle, scale=SCALE)
     kit.proportion_report("Cat_Body", ["Cat_Head", "Cat_Muzzle"], space=idle)
     kit.triangle_report(PREFIX, BUDGET)
-    kit.thickness_report(PREFIX, SCALE)
+    kit.thickness_report(PREFIX, SCALE, floors=dict.fromkeys(GLINT_NODES, kit.GLINT_MINIMUM))
     legs = [f"Cat_Leg_{s}" for s in ("FL", "FR", "RL", "RR")]
     feet = [f"Cat_Paw_{s}" for s in ("FL", "FR", "RL", "RR")]
     kit.clip_report("Cat_Body", "Cat_Head", legs, feet, ["Cat_Tail_Base"])
