@@ -7,9 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"strings"
-	"time"
 	"unicode/utf16"
 
 	"github.com/jackc/pgx/v5"
@@ -41,10 +41,10 @@ type sourceOperation struct {
 }
 
 type operationEvent struct {
-	ID        int            `json:"id"`
-	Type      string         `json:"type"`
-	CreatedAt string         `json:"createdAt"`
-	Data      map[string]any `json:"data"`
+	ID        int    `json:"id"`
+	Type      string `json:"type"`
+	CreatedAt string `json:"createdAt"`
+	Data      any    `json:"data"`
 }
 
 type statusChange struct {
@@ -135,13 +135,14 @@ var taskBlockLabels = map[string]string{
 
 func (operation *sourceOperation) apply(event operationEvent) error {
 	operation.versionEventID = event.ID
+	data, _ := event.Data.(map[string]any)
 	switch event.Type {
 	case "operation.admin.update":
-		if task := validatedCorrection(event.Data); task != nil {
+		if task := validatedCorrection(data); task != nil {
 			operation.applyCorrection(task)
 		}
 	case "operation.assign":
-		value, exists := event.Data["assignedUserId"]
+		value, exists := data["assignedUserId"]
 		if text, ok := value.(string); ok {
 			operation.legacyAssignee = text
 			operation.assignedAt = &event.CreatedAt
@@ -149,7 +150,7 @@ func (operation *sourceOperation) apply(event operationEvent) error {
 			operation.legacyAssignee = ""
 			operation.assignedAt = &event.CreatedAt
 		}
-		if list, ok := event.Data["assignedUserIds"].([]any); ok {
+		if list, ok := data["assignedUserIds"].([]any); ok {
 			operation.assignees = nil
 			for _, text := range stringsOnly(list) {
 				if text != "" {
@@ -166,7 +167,7 @@ func (operation *sourceOperation) apply(event operationEvent) error {
 	case "operation.schedule":
 		operation.Status = "planned"
 		operation.ScheduledDate = nil
-		if value := nonempty(event.Data["scheduledDate"]); value != nil {
+		if value := nonempty(data["scheduledDate"]); value != nil {
 			date, err := gardentime.ParseStoredDate(*value)
 			if err != nil {
 				return err
@@ -182,17 +183,17 @@ func (operation *sourceOperation) apply(event operationEvent) error {
 		if operation.CompletedAt == nil {
 			operation.CompletedAt = &event.CreatedAt
 		}
-		if images, ok := event.Data["images"].([]any); ok {
+		if images, ok := data["images"].([]any); ok {
 			operation.imageURLs = stringsOnly(images)
 		}
-		if note := asString(event.Data["notes"]); note != nil {
+		if note := asString(data["notes"]); note != nil {
 			operation.completionNotes = note
 		}
 	case "operation.completionEvidence.update":
-		if images, ok := event.Data["images"].([]any); ok {
+		if images, ok := data["images"].([]any); ok {
 			operation.imageURLs = stringsOnly(images)
 		}
-		notes, _ := event.Data["notes"].(string)
+		notes, _ := data["notes"].(string)
 		operation.completionNotes = &notes
 	case "operation.verify":
 		operation.Status = "completed"
@@ -200,19 +201,19 @@ func (operation *sourceOperation) apply(event operationEvent) error {
 	case "operation.cancel":
 		operation.Status = "canceled"
 		operation.canceledAt = &event.CreatedAt
-		operation.cancellationReason = asString(event.Data["reason"])
+		operation.cancellationReason = asString(data["reason"])
 	case "operation.fail":
 		operation.Status = "failed"
 	case "operation.block":
 		operation.Status = "blocked"
 		operation.blockedAt = &event.CreatedAt
 		operation.blockReasonLabel, operation.blockNote, operation.blockImageURLs = nil, nil, nil
-		if _, ok := event.Data["blockedBy"].(string); ok {
-			code, _ := event.Data["reasonCode"].(string)
+		if _, ok := data["blockedBy"].(string); ok {
+			code, _ := data["reasonCode"].(string)
 			if label, exists := taskBlockLabels[code]; exists {
 				operation.blockReasonLabel = &label
-				operation.blockNote = nonempty(event.Data["note"])
-				if images, ok := event.Data["images"].([]any); ok {
+				operation.blockNote = nonempty(data["note"])
+				if images, ok := data["images"].([]any); ok {
 					operation.blockImageURLs = stringsOnly(images)
 				}
 			}
@@ -242,9 +243,11 @@ func correctionDate(value any) *string {
 	if original == nil {
 		return nil
 	}
-	parsed, _ := time.Parse(time.RFC3339Nano, *original)
-	return new(parsed.UTC().Format(gardentime.ISO))
+	parsed, _ := gardentime.ParseStoredDate(*original)
+	return &parsed
 }
+
+var correctionISO = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z$`)
 
 func validCorrectionDate(data map[string]any, names []string, nullable bool) bool {
 	for _, name := range names {
@@ -256,10 +259,10 @@ func validCorrectionDate(data map[string]any, names []string, nullable bool) boo
 			continue
 		}
 		text, ok := value.(string)
-		if !ok || !strings.HasSuffix(text, "Z") {
+		if !ok || !correctionISO.MatchString(text) {
 			return false
 		}
-		if _, err := time.Parse(time.RFC3339Nano, text); err != nil {
+		if _, err := gardentime.ParseStoredDate(text); err != nil {
 			return false
 		}
 	}
