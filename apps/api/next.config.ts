@@ -22,6 +22,22 @@ const nextConfig: NextConfig = {
     async rewrites() {
         return {
             beforeFiles: [
+                ...(process.env.TEST_ENV === '1'
+                    ? [
+                          {
+                              source: '/api/gardens/public',
+                              destination:
+                                  '/api/internal/garden/native-directory',
+                              has: [
+                                  {
+                                      type: 'header' as const,
+                                      key: 'x-gredice-garden-directory-mode',
+                                      value: 'go',
+                                  },
+                              ],
+                          },
+                      ]
+                    : []),
                 ...(process.env.GREDICE_PUBLIC_GARDEN_NATIVE === '1'
                     ? [nativeGardenScene]
                     : process.env.TEST_ENV === '1' ||

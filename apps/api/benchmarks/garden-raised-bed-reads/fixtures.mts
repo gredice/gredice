@@ -57,7 +57,7 @@ function datedEvent(event: EventRow, timestamp: number): EventRow {
     return { ...event, createdAt: new Date(timestamp) };
 }
 
-function fieldHistory(
+export function fieldHistory(
     aggregateId: string,
     fieldIndex: number,
     cycleCount: number,
