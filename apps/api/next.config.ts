@@ -15,6 +15,18 @@ const nextConfig: NextConfig = {
         typedEnv: true,
         useTypeScriptCli: true,
     },
+    async rewrites() {
+        return {
+            beforeFiles: [
+                // Preserve the guarded transport probe when Go serves the public forecast.
+                {
+                    source: '/api/data/weather',
+                    has: [{ type: 'query', key: 'weatherBenchmark' }],
+                    destination: '/api/internal/weather/verify',
+                },
+            ],
+        };
+    },
     images: {
         remotePatterns: [
             {

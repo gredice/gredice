@@ -36,6 +36,7 @@ func isBjelovar(start xml.StartElement) bool {
 // for the issue time and the first Bjelovar forecast. The consumer can then
 // apply the same forecast and freshness rules it uses with the complete feed.
 func CompactBjelovarXML(raw []byte) ([]byte, error) {
+	raw = bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))
 	decoder := xml.NewDecoder(bytes.NewReader(raw))
 	var root string
 	var closed bool

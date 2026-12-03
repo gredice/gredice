@@ -89,49 +89,49 @@ function setWeatherAlertCacheControl(
     });
 }
 
-const app = new Hono()
-    .use('/', async (context, next) => {
-        const benchmark = context.req.query('weatherBenchmark');
-        if (benchmark === undefined) return next();
+export async function verifyWeatherTransport(context: Context) {
+    const benchmark = context.req.query('weatherBenchmark');
+    context.header('Cache-Control', 'private, no-store');
+    const preview = process.env.VERCEL_ENV === 'preview';
+    const secret = preview
+        ? process.env.GREDICE_WEATHER_GO_SECRET
+        : getProductionWeatherVerificationToken();
+    if (
+        context.req.method !== 'GET' ||
+        benchmark === undefined ||
+        !isWeatherBenchmarkAuthorized(context, secret)
+    ) {
+        return context.notFound();
+    }
+    if (
+        (benchmark !== 'go' && benchmark !== 'ts' && benchmark !== 'auto') ||
+        (preview ? benchmark === 'auto' : benchmark === 'go')
+    ) {
+        return context.json({ error: 'Invalid benchmark transport' }, 400);
+    }
+    try {
+        const start = performance.now();
+        const { snapshot, transport } =
+            await fetchBjelovarForecastWithTransport(
+                undefined,
+                benchmark === 'auto' ? undefined : benchmark,
+            );
+        context.header('X-Gredice-Weather-Transport', transport);
+        context.header(
+            'Server-Timing',
+            `weather;dur=${(performance.now() - start).toFixed(2)}`,
+        );
+        return context.json(snapshot.forecast);
+    } catch {
+        return context.json({ error: 'Weather benchmark unavailable' }, 502);
+    }
+}
 
-        context.header('Cache-Control', 'private, no-store');
-        const preview = process.env.VERCEL_ENV === 'preview';
-        const secret = preview
-            ? process.env.GREDICE_WEATHER_GO_SECRET
-            : getProductionWeatherVerificationToken();
-        if (
-            context.req.method !== 'GET' ||
-            !isWeatherBenchmarkAuthorized(context, secret)
-        ) {
-            return context.notFound();
-        }
-        if (
-            (benchmark !== 'go' &&
-                benchmark !== 'ts' &&
-                benchmark !== 'auto') ||
-            (preview ? benchmark === 'auto' : benchmark === 'go')
-        ) {
-            return context.json({ error: 'Invalid benchmark transport' }, 400);
-        }
-        try {
-            const start = performance.now();
-            const { snapshot, transport } =
-                await fetchBjelovarForecastWithTransport(
-                    undefined,
-                    benchmark === 'auto' ? undefined : benchmark,
-                );
-            context.header('X-Gredice-Weather-Transport', transport);
-            context.header(
-                'Server-Timing',
-                `weather;dur=${(performance.now() - start).toFixed(2)}`,
-            );
-            return context.json(snapshot.forecast);
-        } catch {
-            return context.json(
-                { error: 'Weather benchmark unavailable' },
-                502,
-            );
-        }
+const app = new Hono()
+    .use('/', (context, next) => {
+        return context.req.query('weatherBenchmark') === undefined
+            ? next()
+            : verifyWeatherTransport(context);
     })
     .get(
         '/',
