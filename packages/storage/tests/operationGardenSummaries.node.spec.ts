@@ -8,6 +8,7 @@ import {
     deleteEventById,
     getAppliedRaisedBedOperationSummariesForGarden,
     getAppliedRaisedBedOperationsForGarden,
+    getCompactRaisedBedOperationSummariesForGarden,
     knownEvents,
     operations,
     storage,
@@ -50,7 +51,7 @@ test('garden scene read matches replay through correction, reschedule, tie order
             ...event,
             createdAt: new Date(Date.UTC(2040, 0, 1, 0, sequence++)),
         });
-    const compare = async () => {
+    const compare = async (needsReplay = false) => {
         const full = await getAppliedRaisedBedOperationsForGarden(
             accountId,
             gardenId,
@@ -82,6 +83,13 @@ test('garden scene read matches replay through correction, reschedule, tie order
                     status,
                 }),
             ),
+        );
+        assert.deepEqual(
+            await getCompactRaisedBedOperationSummariesForGarden(
+                accountId,
+                gardenId,
+            ),
+            needsReplay ? undefined : projected,
         );
         return projected;
     };
@@ -159,11 +167,11 @@ test('garden scene read matches replay through correction, reschedule, tie order
         data: { task: { status: 'completed', completedAt: 'bad-date' } },
         createdAt: new Date(Date.UTC(2040, 0, 1, 0, sequence++)),
     });
-    await compare();
+    await compare(true);
     await deleteEventById(malformedCorrection.id);
     await correct(task);
     assert.equal(
-        (await compare())[0]?.completedAt?.toISOString(),
+        (await compare(true))[0]?.completedAt?.toISOString(),
         task.completedAt,
     );
     await correct({
@@ -176,7 +184,7 @@ test('garden scene read matches replay through correction, reschedule, tie order
     await append(
         knownEvents.operations.verifiedV1(aggregateId, { verifiedBy: actor }),
     );
-    assert.equal((await compare())[0]?.completedAt, undefined);
+    assert.equal((await compare(true))[0]?.completedAt, undefined);
     await append(
         knownEvents.operations.scheduledV1(aggregateId, {
             scheduledDate: '2040-02-01T00:00:00Z',
@@ -186,7 +194,7 @@ test('garden scene read matches replay through correction, reschedule, tie order
     const completion = await append(
         knownEvents.operations.completedV1(aggregateId, { completedBy: actor }),
     );
-    await compare();
+    await compare(true);
     // Equal timestamps must use event ID ordering, just like canonical replay.
     await createEvent({
         ...knownEvents.operations.scheduledV1(aggregateId, {
@@ -197,7 +205,7 @@ test('garden scene read matches replay through correction, reschedule, tie order
     assert.deepEqual(await compare(), []);
     await updateEventCreatedAt(completion.id, new Date('2041-01-01T00:00:00Z'));
     assert.equal(
-        (await compare())[0]?.completedAt?.toISOString(),
+        (await compare(true))[0]?.completedAt?.toISOString(),
         '2041-01-01T00:00:00.000Z',
     );
     await deleteEventById(completion.id);
