@@ -151,10 +151,11 @@ const clearCatWeather = {
 // Keeps the party-toy cat no taller than the dog. Its head and ear top (0.40
 // game units) matches the cat before the redesign, whose raised tail stood
 // 0.10 above its ears, so by extent it is 19% lower; with its compact body it
-// is also 23% shorter. Both are recorded exceptions to the 10% size rule
+// is also 22% shorter. Both are recorded exceptions to the 10% size rule
 // (GAME_ART.md, "Animals"). The heart and speech-bubble heights, swim depth,
-// gait cycle and walk bob are in world units and scale with it, and so does
-// the walk clip's playback ceiling, which is set against the gait cycle.
+// gait cycle, walk bob and resting bob are in world units and scale with it,
+// and so does the walk clip's playback ceiling, which is set against the gait
+// cycle.
 const catScale = 0.33;
 const catPetHeartsOffsetY = 0.566;
 const catSpeechBubbleOffsetY = 0.723;
@@ -170,6 +171,8 @@ const catWalkAnimationMinTimeScale = 0.25;
 // shrank with the scale; past it the clip clamps and the walk bob runs ahead.
 const catWalkAnimationMaxTimeScale = 1.84;
 const catWalkBodyBobHeight = 0.0094;
+// The breathing bob on the pillow or under cover: 0.006 x 0.33 / 0.42.
+const catRestBobHeight = 0.0047;
 const catWalkTurnDamping = 7.5;
 const catIdleTurnDamping = 8.5;
 const catWalkLookAheadProgress = 0.05;
@@ -1676,7 +1679,8 @@ function Cat({
             runtime.target.behavior === 'pillow' ||
             runtime.target.behavior === 'cover'
         ) {
-            group.position.y += Math.sin(now * 1.6 + habitat.seed) * 0.006;
+            group.position.y +=
+                Math.sin(now * 1.6 + habitat.seed) * catRestBobHeight;
         }
         group.rotation.x = 0;
         group.rotation.z =
