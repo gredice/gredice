@@ -71,7 +71,7 @@ depth), enforced by `isExcludedSitemapPath`. They cover:
 | Icons and manifests | `/icon.png`, `/icon.svg`, `/apple-icon.png`, `/favicon.ico`, `/manifest.json`, `/opengraph-image`, `/**/opengraph-image` | Assets, not pages. |
 | Machine-readable files | `/llms.txt`, `/llms-full.txt`, `/.well-known/**` | Crawlable resources, not indexable pages. |
 | Endpoints | `/api/**` (includes CMS draft/preview) | Not pages; drafts must never be advertised. |
-| Internal tooling | `/development`, `/development/**` | Internal only, already `noindex`. |
+| Internal tooling | `/debug/flags`, `/development`, `/development/**` | Internal only, already `noindex`. |
 | Personal links | `/trag/*`, `/prijava/**` | Per-recipient tracking and sign-in round trips. |
 | Raw exports | `/cjenik/cjenik.csv`, `/cjenik/preuzimanje`, `/cjenik/preuzimanje/*` | CSV files and their download index, duplicated by the price list page. |
 | Search and filters | `/pretraga`, `/pretraga/*`, `/blokovi/biljke/generator`, any path with a query string | Permutations of a canonical hub. |
