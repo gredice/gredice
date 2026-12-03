@@ -713,7 +713,7 @@
             "name": "BirdSmall",
             "source": "BirdSmall.blend",
             "output": "BirdSmall.glb",
-            "version": "b2a632df5741",
+            "version": "abf62a196a10",
             "preload": "lazy",
             "objects": [
                 "BirdSmall_Root",

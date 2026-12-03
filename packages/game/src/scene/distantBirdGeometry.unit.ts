@@ -30,7 +30,9 @@ test('real BirdSmall gliding pose extends attached wings with bounded existing g
     assert.ok(Math.abs(size.x - 1.1401) < 0.0001);
     // Beak tip to tail tip of the party blue tit (assets/scripts/party_animals/birdsmall.py).
     assert.ok(Math.abs(size.z - 1.1667) < 0.0001);
-    assert.equal(baked.geometry.getAttribute('position').count / 3, 2220);
+    // Every BirdSmall mesh: BirdSmall_Pupil_L holds both glints in 54
+    // triangles, under the model LOD's 60, so the near bird keeps them whole.
+    assert.equal(baked.geometry.getAttribute('position').count / 3, 2154);
     assert.equal(
         gltf.scene.getObjectByName('BirdSmall_WingPivot_L')?.rotation.y,
         0,
