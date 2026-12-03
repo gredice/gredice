@@ -76,7 +76,7 @@ type plantState struct {
 	Status             *string     `json:"plantStatus,omitempty"`
 	StatusEventID      *int        `json:"plantStatusEventId,omitempty"`
 	SortID             *jsonNumber `json:"plantSortId,omitempty"`
-	ScheduledDate      *string     `json:"plantScheduledDate,omitempty"`
+	ScheduledDate      *fieldDate  `json:"plantScheduledDate,omitempty"`
 	SowingLocation     string      `json:"sowingLocation"`
 	SowDate            *string     `json:"plantSowDate,omitempty"`
 	GrowthDate         *string     `json:"plantGrowthDate,omitempty"`
@@ -138,6 +138,15 @@ type purchase struct {
 // JS serializes NaN as null. This differs from an omitted property.
 type jsonNumber float64
 
+type fieldDate string
+
+func (date fieldDate) MarshalJSON() ([]byte, error) {
+	if date == "" {
+		return []byte("null"), nil
+	}
+	return strconv.AppendQuote(nil, string(date)), nil
+}
+
 func (number jsonNumber) MarshalJSON() ([]byte, error) {
 	if math.IsNaN(float64(number)) || math.IsInf(float64(number), 0) {
 		return []byte("null"), nil
@@ -188,6 +197,9 @@ func (project projector) payloadDate(payload map[string]any, key, fallback strin
 	}
 	parsed, err := project.parseDate(value)
 	if err != nil {
+		if project.legacyDates && errors.Is(err, ErrUnsupportedHistory) {
+			return fallback, nil
+		}
 		return "", err
 	}
 	return *parsed, nil
@@ -334,9 +346,13 @@ func (project projector) updateSchedule(state *plantState, payload map[string]an
 	if scheduled, ok := payload["scheduledDate"].(string); ok && scheduled != "" {
 		date, err := project.parseDate(scheduled)
 		if err != nil {
-			return err
+			if !project.legacyDates || !errors.Is(err, ErrUnsupportedHistory) {
+				return err
+			}
+			state.ScheduledDate = new(fieldDate(""))
+		} else {
+			state.ScheduledDate = new(fieldDate(*date))
 		}
-		state.ScheduledDate = date
 	} else if payload["scheduledDate"] == nil {
 		state.ScheduledDate = nil
 	}

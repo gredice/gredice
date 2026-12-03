@@ -61,6 +61,33 @@ func TestProjectionFallsBackForLegacyDateEncodings(t *testing.T) {
 	}
 }
 
+func TestNativeProjectionPreservesMalformedDateFallbacks(t *testing.T) {
+	const placedAt = "2026-03-26T09:00:00.000Z"
+	const sowedAt = "2026-03-27T09:00:00.000Z"
+	const observedAt = "2026-03-28T09:00:00.000Z"
+	field, err := (projector{legacyDates: true}).field(sourceField{RaisedBedID: 42, Events: []event{
+		fieldEvent(1, plantPlace, placedAt, map[string]any{"plantSortId": "21", "scheduledDate": "bad date"}),
+		fieldEvent(2, plantUpdate, sowedAt, map[string]any{"status": "sowed", "effectiveDate": "bad date"}),
+		fieldEvent(3, fieldWeeds, observedAt, map[string]any{"level": "light", "source": "ai", "observedAt": "bad date"}),
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if field.SowDate == nil || *field.SowDate != sowedAt || field.WeedState == nil || field.WeedState.ObservedAt != observedAt {
+		t.Fatalf("expected dates to fall back to their event timestamps: %+v", field)
+	}
+	if len(field.PlantCycles) != 1 || field.PlantCycles[0].SowDate == nil || *field.PlantCycles[0].SowDate != sowedAt {
+		t.Fatalf("expected the cycle sowing date to fall back: %+v", field.PlantCycles)
+	}
+	encoded, err := json.Marshal(field)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(encoded), `"plantScheduledDate":null`) != 2 {
+		t.Fatalf("expected both invalid schedules to serialize as null: %s", encoded)
+	}
+}
+
 func TestGoAndTypeScriptUseSameSQL(t *testing.T) {
 	source, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "packages", "storage", "src", "repositories", "publicGardenRaisedBedsQuery.ts"))
 	if err != nil {
