@@ -546,6 +546,43 @@ differ only as much as day does. No shader errors were logged in any
 capture. Under SwiftShader the committed screenshots that show lips and
 verges change by up to 7 of 255, below every comparison's threshold.
 
+### Animal polish (#5921, 2026-12-03)
+
+#5921 raised the farm animal budget to about 3,800 rendered triangles. The
+cow renders 4,338 instead of 3,442, the horse 4,240 instead of 3,428 and
+the sheep 3,590 instead of 3,440; their cheaper model LOD tiers grow less
+(the cow's medium and far tiers from 2,574 and 1,324 to 2,892 and 1,530,
+the horse's from 2,630 and 1,564 to 2,978 and 1,746). It also made six
+animals' runtime scales smaller and cut the small bird's, dog's and sheep's
+glint nodes to 54 triangles. No node, mesh or material was added.
+
+Measured with the daytime fauna scenario set (`profile:game:fauna`:
+`fauna-heavy` at High, 2560 × 1440, DPR 2, the legacy static scene cache,
+three repeats per run) against production builds (`next build` and
+`next start`) of `main` at `2000a217c` and of the branch at `a43b03dbc`
+(`main` with #5921), served side by side on ports 3142 and 3141. There
+were two runs per build, in the order `main`, branch, branch, `main`, so 6
+repeats per build. The machine was not quiet: another agent's Linux
+container used about 1.4 CPU cores, and the 1-minute load average fell
+from 7.5 to 3.3 over the runs.
+
+| Fauna-heavy daytime, High | `main` | Branch | Branch vs `main` |
+| --- | ---: | ---: | ---: |
+| Triangles per rendered frame | 92,538–92,545 | 94,275–94,287 | +1.9% |
+| Draws per rendered frame | 571.4 | 571.5–571.6 | +0.03% |
+| p95 frame interval, run medians | 26.7 and 27.1 ms | 27.1 and 27.1 ms | |
+| GPU p95, run medians | 20.85 and 22.12 ms | 20.74 and 21.83 ms | |
+
+Both counts stay well inside the 5% allowance for draws and triangles per
+rendered frame (the median metric table under "Repeatable profiling
+reports"). Both builds held the 30 FPS target (30.0 to 30.2 rendered FPS),
+and every repeat passed its budget, fauna presence, Cow `trot` and
+screenshot gates with no API requests. The comparator was not run on the
+reports: with an external server the profiler records the served build as
+unknown and marks the reports not comparable, so the figures are read
+from each report's repeated-run summary. On a loaded machine the frame and
+GPU times show no difference and could not show a small one.
+
 ### Repeatable profiling reports
 
 The garden app now has a profiling route and report generator for future checks.

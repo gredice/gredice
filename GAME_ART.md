@@ -1287,10 +1287,11 @@ afterwards: each must give a byte-identical GLB.
   closer to the dome's centre, so the top of the eye sinks under the green
   dome like a lid coming down, nothing stands off the dome, and a thin ink
   line is left. Each `Frog_EyeGlint_*` shrinks onto its own centre and
-  takes the same squash, gone from frame 4 to 9 while the eye is a quarter
-  of its height or less, so it never reaches further past its eye than at
-  rest and never sits on the green. `Frog_Eyelid_*` stay hidden nubs and
-  nothing moves them. `frog.py` writes the clip on every rebuild, and its
+  takes the same squash: about half size at frames 2 and 11 and gone from
+  frame 3 to 10, while the eye is at about half its height or less, so it
+  never reaches further past its eye than at rest and never sits on the
+  green. `Frog_Eyelid_*` stay hidden nubs and nothing moves them.
+  `frog.py` writes the clip on every rebuild, and its
   check prints how much eye shows in each frame from the game camera's
   height and any glint off its eye (`BLINK`).
 - Design in the pose players see: the stored pose for animals that code
@@ -1360,15 +1361,13 @@ afterwards: each must give a byte-identical GLB.
   checks the pivots, the fold, the seams in every clip, that the forearm
   panel never trails the folded wing, and the mirror.
 - Feet stand on the ground at rest, within 0.03 model units in clip poses.
-  Facing does not change. Width, length and height stay within 10% of the
-  model the redesign replaced (the GLB at the branch point, not the in-place
-  pass), so pens, homes and paths still fit; check the home in the game.
+  Facing does not change. The size rule is in [Proportions](#proportions).
 
 ### Proportions
 
 | Body type | Examples | Head to body volume | Body length to height | Visible leg |
 | --- | --- | --- | --- | --- |
-| Farm animal | cow, horse, goat, sheep, piglet | 0.55 to 0.7 (cow 0.67 with muzzle) | 1.35 to 1.5 (cow 1.44) | 10 to 15% of height (horse about 18%, set by its knee pivots) |
+| Farm animal | cow, horse, goat, sheep, piglet | 0.55 to 0.7 (cow 0.66 with muzzle) | 1.35 to 1.5 (cow 1.43) | 10 to 15% of height (horse about 18%, set by its knee pivots) |
 | Pet | cat, dog, rabbit | 0.85 to 1.1 (cat 0.95) | 1.25 to 1.4 (cat 1.31) | under 15%, mostly socks |
 | Bird | chicken, small bird | 0.6 to 0.9 | one egg, about 1.2 | short capsule legs on round feet |
 | Small critter | frog, squirrel, slug, bat, hedgehog | 0.8 to 1.2 | one bean | stubs, often hidden |
@@ -1383,7 +1382,7 @@ afterwards: each must give a byte-identical GLB.
   back over the chest. A long low body reads as a log (the first pilot cat
   was 1.73).
 - Head and body overlap directly, at least 0.05 model units at rest and in
-  every clip (cow 0.11, cat 0.12). No neck lump: a neck node stays hidden at
+  every clip (cow 0.125, cat 0.12). No neck lump: a neck node stays hidden at
   rest and only fills the joint when the head dips to graze. The horse is
   the exception: its mane rides on `Horse_NeckPivot`, which grazing pitches
   67°, so it keeps a thick, flared neck under the mane. Measure its neck in
@@ -1392,6 +1391,45 @@ afterwards: each must give a byte-identical GLB.
   Round-faced animals (cow, piglet) may have a head wider than the body (cow
   1.24 against 0.98). Long-faced ones (horse, goat, sheep) keep the head
   narrower than the body, or they turn into bobble-heads.
+- Size (decided 2026-12-03, #5921): at its runtime scale an animal's height
+  and length stay within about 10% of the model the redesign replaced (the
+  GLB at the branch point, `32f6305e9`), in game units, so pens, homes and
+  paths still fit. Width may grow with the bigger heads. Retune the runtime
+  scale to meet it, never shrink the model: cow 0.59, sheep 0.44, goat
+  0.365, chicken 0.30, cat 0.33 and rabbit 0.32. The horse (1.0), piglet
+  (0.44), dog (0.46), critters and insects keep theirs. The farm animal
+  scales are in `entities/farmAnimals/farmAnimalModelScales.ts`, the cow's,
+  cat's and rabbit's in their entity files. Recorded exceptions:
+  - horse height +11% (a taller head);
+  - goat length −10.7%, and its horn tips stand 10.5% higher (+9.2% by
+    extent);
+  - cat length −22.9% and height −18.7% by extent: its head and ear tops
+    (0.40) are where they were, but the old cat's raised tail stood 0.10
+    above its ears, and the cat may be no taller than the dog;
+  - piglet width +21%, dog width +16% and cow width +15%.
+
+  At unchanged scales the check still flags the slug's, bee's and
+  butterfly's height (+13.7%, +15.1% and +36.1%). Pairs by height, top
+  above ground: horse/cow 1.24, piglet/chicken 1.25 and dog/cat 1.00, in the
+  order horse > cow > goat ≥ sheep > piglet > chicken (the goat is taller
+  than the sheep only by its horn tips).
+- A world-unit constant that follows a model moves with its scale by the
+  same ratio: gait cycle distances, swim depths, walk bobs, hop stride and
+  heights, the grounding-shadow half sizes and cutoff height
+  (`actorGroundingShadowRegistry.ts`) and a walk clip's playback ceiling set
+  against a gait cycle (the cat's `catWalkAnimationMaxTimeScale`, 1.45 →
+  1.84). Opacity and the footprint growth factor do not move. Speech-bubble
+  and heart heights stay over the model's top, which a bigger head raises:
+  the cow's 1.4 and 1.32 stand 0.115 and 0.035 over its horn tips, as at the
+  branch point. Check every home in the game (see [Verify](#verify-1)).
+- From behind, a big-head animal reads as a head on a body. That is the toy
+  style (decided 2026-12-03, #5921): ears, horns, tails, manes and back
+  markings tell the animals apart from behind. Do not blend head normals
+  into the body to hide the join. The one fill is the cow's, at no triangle
+  cost: the front of its loaf's upper half widens by up to 25% and rises by
+  up to 0.06 (`shoulders` in `cow.py`), so from behind it shows shoulders
+  under the head, not a ridge. `Cow_Body` stays 0.975 wide
+  (`cowAsset.unit.ts`: 1.04 or less).
 - `proportion_report` measures closed volumes, so judge by eye where it
   cannot: a wool bonnet shell (sheep) is not counted. A small critter whose
   head pivot only nods a few degrees may carry the whole head-and-body bean
@@ -1428,9 +1466,13 @@ authored geometry at every distance (`cloneHedgehogModel` calls
 `keepAuthoredModelDetail`): the derived model LOD would sink those pads
 under the head. `check` measures attachment and proportions on the closed
 core forms (bean, head ball, snout), since the tufts' open bases sit inside
-the body. `hedgehogModel.unit.ts` bounds each mesh's box turned with its
-node, so the crown tufts stand at most 26° either side of the top, with the
-ears just outside them, keeping the sniffing head inside 0.25 wide.
+the body. Its glints are islands of `Hedgehog_Head`, so the kit's
+thickness report gives that node the glint floor and `head_island_report`
+picks the glints out by their vertex colour, holding them to 0.02 and every
+other head island to 0.03. `hedgehogModel.unit.ts` bounds each mesh's box
+turned with its node, so the crown tufts stand at most 26° either side of
+the top, with the ears just outside them, keeping the sniffing head inside
+0.25 wide.
 
 ### Face kit
 
@@ -1444,10 +1486,13 @@ from that camera.
   centre at or above the middle of the head (cow 0.2, cat 0.065 above the
   head centre); the surface there already tilts the pad toward the camera.
   Ink violet `#5c4590`, gloss 0.35, domed. Never black.
-- Critters at a runtime scale of 0.3 or less (squirrel, frog, slug, small
-  bird, bat) size the eye to the glint. The glint's 0.03 game units are 0.1
-  to 0.15 model units there, so the eyes are about half the head height
-  (the small bird's about 60%) and the glint about half the eye's width.
+- Critters at a runtime scale of 0.28 or less (squirrel 0.2, frog and slug
+  0.21, bat 0.25, small bird 0.28) and the hedgehog, drawn at its own size,
+  have big eyes, about half the head height (the small bird's about 60%),
+  sized when the glint floor was 0.03. Their glints are 0.02 game units
+  across where they show (0.07 to 0.1 model units on the small critters),
+  0.38 to 0.46 of the eye's width, with ink all round them. The chicken, at
+  0.30, has a pet's eye.
 - Where a behaviour pitches the head down, the camera sees the crown: eyes
   high on the face and big ears standing out level from the upper head, lining
   up, keep eyes, pink and gold in view. Seen from the game camera, about 35
@@ -1459,15 +1504,21 @@ from that camera.
   the cow's graze (`cowGrazePose` in `entities/cows/cowPose.ts`) pitches
   `Cow_NeckPivot` 45 degrees down, drops it 0.25 and moves it 0.1 forward, and
   tips the head 5 degrees back up, so the face looks 40 degrees down and the
-  muzzle rests 0.036 model units above the hoof soles (0.012 at the top of a
+  muzzle rests 0.043 model units above the hoof soles (0.018 at the top of a
   breath), clear of the front legs. `procedural_report` applies the position
   offsets as well as the rotations, so check such a pose there.
-- Glint: `#fff4dc` at the upper left, the same world direction for both
-  eyes, at least 0.03 game units across where it shows, and fully inside the
-  eye. `eye` places its glint 0.24 of the eye height up and 0.2 of its width
-  out, so a large glint on a small eye hangs over the rim and is clipped
-  thinner. Enlarge the eye instead (dog) or build the glint in the module
-  (bat).
+- Glint (decided 2026-12-03, #5921): `#fff4dc` at the upper left, the same
+  world direction for both eyes, at least 0.02 game units across where it
+  shows (`kit.GLINT_MINIMUM`; every other visible part keeps the 0.03
+  floor), about 0.4 to 0.5 of the eye's width (critters about 0.4) and fully
+  inside the eye. `eye` places its glint `glint_raise` of the eye height up
+  and `glint_side` of its width out. At the defaults, 0.24 and 0.2, a glint
+  about half the eye's width hangs over the rim and is clipped thinner, so
+  pass smaller values: cat 0.17 and 0.12, chicken 0.18 and 0.12, goat 0.18
+  and 0.11, sheep 0.2 and 0.15, dog 0.23 and 0.12. Modules that build their
+  own eye (`rabbit_eye`, the squirrel, hedgehog, small bird, frog, slug and
+  bat) place it the same way. Check it straight down the eye's normal: no
+  glint pixel may touch anything but the eye.
 - Iris only where the species needs colour to read, such as the cat's green.
   Raise the ink pupil so the iris shows as a crescent at least 0.03 game
   units tall below it. A thin ring all round vanishes.
@@ -1475,11 +1526,14 @@ from that camera.
   eye height and 0.8 of its width. On pink skin it uses the stronger blush
   role, or it disappears (piglet). An asset with no pink material uses a
   cheek marking of the species instead (the small bird's white cheek).
-- Mouth (`smile`): an ink tube only where it stays 0.03 game units thick
-  (radius 0.024 model units on the cow at scale 0.66). Leave it out where it
-  cannot (the cat), or where the tube would be wider than about 15% of the
-  muzzle and read as a moustache (the dog). Never a low-contrast line in a
-  skin colour.
+- Mouth (`smile`): an ink tube only where it stays 0.03 game units thick,
+  measured across the tube at its narrowest, not as 2 × radius × scale: a
+  tube of n segments is r(1 + cos(180°/n)) across there, 1.81r for 5
+  segments and 1.90r for 7. The cow's five-sided smile takes radius 0.0285
+  at scale 0.59 and the sheep's 0.038 at 0.44 (0.030 game units each).
+  Leave it out where it cannot (the cat), or where the tube would be wider
+  than about 15% of the muzzle and read as a moustache (the dog and goat).
+  Never a low-contrast line in a skin colour.
 - Muzzle: one smooth form, 70 to 75% of head width on farm animals, gloss
   0.45, ink nostrils. Dark animals get a large light muzzle that frames the
   nose. A muzzle that shares its material with the blush keeps the 0.45
@@ -1557,14 +1611,23 @@ from that camera.
   to 20 on big patches, with a coarser interior through `inner_segments`)
   and 3 rings, lifted 0.012 to 0.02 above the body (more on a coarser body;
   the cow uses 0.02) with the rim tucked 0.012 to 0.014 under it. With fewer
-  rings or less lift the body shows through.
+  rings or less lift the body shows through. Check that the plateau clears
+  every body vertex under it whenever the body's resolution changes: at
+  body resolution (5, 7, 5) one vertex stood 0.0006 above the cow's rump
+  patch and showed as a cream dot at zoom 500; at (7, 9, 7) the patch clears
+  by 0.0035. A big patch on a curved body also needs enough inner points to
+  keep its flat inner triangles above the body: the goat's saddle takes 16
+  (`PATCHES` in `goat.py`); with 12 a withers vertex stood 0.0025 above it
+  and showed as a cream speck while the goat browsed.
 - Few, bold patches that wrap over the back, since the camera sees the back
   first: 2 to 4 patches covering 30 to 40% of the top view. No straight-edged
   outlines. Only put a marking where a game view sees it: the cat's bib sat
   behind its head and its belly faces the ground, so both are nubs now.
 - Spots are for species whose markings are spots (ladybug, frog back spots):
   `spot`, few and big, at least 0.06 game units across. No polka dots on
-  fur.
+  fur. Insects are the exception (see [Budget and detail](#budget-and-detail)):
+  their spots are 0.011 (the butterfly's outer wing spots) to 0.029 game
+  units across (the ladybug's).
 - Stripes that go all the way round (bee stripes, collars) are
   `band_decal`s, with both edges tucked like a decal.
 - Where parts must read as one surface, give them the underlying form's
@@ -1617,43 +1680,87 @@ it keeps the face kit's gloss on ink, glints and muzzles (`Bees.tsx`,
 
 ### Budget and detail
 
-- About 3,000 rendered triangles per farm animal, pet or chicken, never
-  more than 15% over (3,450), and about 2,000 per small critter, small bird
-  or insect, never more than 15% over (2,300). The farm animals and pets
-  render 3,216 to 3,444 (the cow 3,442, 3,886 in the file with both coats),
-  the critters and insects 1,950 to 2,294.
+- About 3,800 rendered triangles per farm animal, pet or chicken, never
+  more than 15% over (4,370), and about 2,000 per small critter, small bird
+  or insect, never more than 15% over (2,300) (decided 2026-12-03, #5921).
+  Spend above about 3,450 only where an outline is large on screen. The cow
+  renders 4,338 (4,782 in the file with both coats), the horse 4,240, the
+  sheep 3,590, the rabbit 3,444, the cat 3,436, the dog 3,432, the goat
+  3,418, the piglet 3,408 and the chicken 3,216; the critters and insects
+  1,950 to 2,294 (the small bird 2,154).
 - Spend triangles where the camera sees an outline: head and body
   silhouettes, ear and lining rims, hoof and paw rims. Save them on hidden
   parts: buried leg tops (`arc=1`), soles, decal interiors.
-- Cube-sphere resolution 6 for big bodies and heads, set per axis for long
-  bodies (`blob(res=(5, 7, 5))` on the cow and horse, `(6, 8, 6)` on the
-  goat), 4 or 5 for muzzles, 2 or 3 for small parts. 10 segments for legs
-  (the kit's `LEG_SEGMENTS`), 16 on hoof and paw rims, 6 for horns with the
-  buried root left open, 8 for other tubes (`TUBE_SEGMENTS`), 8 to 10 for
-  tails, 14 to 20 for ears and decal outlines.
+- The outline bar: at the runtime scale, zoom 500 and DPR 1, the 95th
+  percentile of the outline error against a resolution-32 build of the same
+  module stays at about 1.5 CSS px or less on heads and muzzles and about
+  2.5 on long bodies. Measure it on each part's outline mask from the game
+  camera at 8 rotations, 4× supersampled, raising only the parameters being
+  tuned in the reference. The cow measures 1.4 on its head, 1.7 on its
+  muzzle (front view) and 2.0 on its body; the horse 1.5 on its head, 1.8
+  where the head crosses the body or meets the neck, 0.5 on its muzzle and
+  2.3 on its body; the sheep 1.1 on its head and 1.8 on its fleece; the goat
+  1.5 on its head and 1.35 on its body. The other animals measured under
+  the bar at their resolutions.
+- Cube-sphere resolution 6 or 7 for big bodies and heads (7 on the goat's,
+  sheep's, piglet's, dog's and rabbit's heads and the piglet's body), 8 for
+  the heads that fill the screen at the closest zoom (cow, horse), set per
+  axis for long bodies (`blob(res=(7, 9, 7))` on the cow and horse,
+  `(6, 8, 6)` on the goat), 6 for the cow's wide muzzle, 4 or 5 for other
+  muzzles, 2 or 3 for small parts. The horse's revolved muzzle takes 28
+  segments, its swept neck 24 and the sheep's fleece 48 round the girth. 10
+  segments for legs (the kit's `LEG_SEGMENTS`), 16 on hoof and paw rims, 6
+  for horns with the buried root left open, 8 for other tubes
+  (`TUBE_SEGMENTS`), 8 to 10 for tails, 14 to 20 for ears and decal
+  outlines.
+- A mesh node that holds a glint stays under 60 triangles. The model LOD
+  (`scene/modelLodGeometries.ts`) leaves meshes under 60 triangles as they
+  are and simplifies the rest; simplified, the sheep's and small bird's
+  glints lost about half their area at the far tier and the dog's 88%. A node
+  with two glints takes 9 segments, 27 triangles each (`GLINT_SEGMENTS` in
+  `dog.py`, `sheep.py` and `birdsmall.py`): `Dog_Tag`, `Sheep_EyeGlint_L`
+  and `BirdSmall_Pupil_L` hold 54.
 - No visible part thinner than 0.03 game units at the runtime scale (cow
-  0.66, cat 0.42; the scale is in the entity code), checked across the part.
-  The check measures each part's own extent, so look at mostly buried parts
-  such as ear linings from the side as well.
-- Insect exception: at the bee's 0.095, the ladybug's 0.085 and the
-  butterfly's 0.108 runtime scale, 0.03 game units are 0.28 to 0.35 model
-  units, a third of a ladybug's shell. Body, head and wing masses meet the
-  floor. Eyes, glints, antennae, legs and spots may go down to about 0.01
-  game units, 5 pixels at the closest zoom, and read as colour blocks at the
-  default zoom.
+  0.59, cat 0.33, chicken 0.30; the scales are in the entity code and
+  `farmAnimals/farmAnimalModelScales.ts`), glints 0.02 (see
+  [Face kit](#face-kit)), checked across the part. The check measures each
+  part's own extent, so look at mostly buried parts such as ear linings from
+  the side as well, and measure a curved tube across its section (see the
+  mouth). A small blob is checked like any part: at the cat's 0.33 the
+  nose's height and depth must each reach 0.091 model units. Grow those and
+  keep the width, with a stronger taper (`NOSE`, `NOSE_TAPER` in `cat.py`),
+  so it stays a small triangle; a uniform 1.24 times read as a pink pad.
+- Insect exception (confirmed 2026-12-03, #5921; the faces stay): at the
+  bee's 0.095, the ladybug's 0.085 and the butterfly's 0.108 runtime scale,
+  0.03 game units are 0.28 to 0.35 model units, a third of a ladybug's
+  shell. Body, head and wing masses meet the 0.03 floor. The rest, as the
+  kit's thickness check measures it in game units: eyes 0.013 to 0.017
+  wide, antenna stalks 0.009 to 0.012 with 0.011 to 0.015 tips, legs 0.008
+  (bee) to 0.013 (ladybug; the butterfly's are hidden), mouth and blush
+  0.008 to 0.009 (the bee's smile tube is 0.004 at its narrowest), pupils
+  0.009, glints 0.005 (ladybug) to 0.007 (bee, butterfly) and spots 0.011
+  (the butterfly's outer spots) to 0.029 (the ladybug's). 0.01 game units
+  is 5 CSS px at zoom 500 and 1 px at zoom 100, so these read as colour
+  blocks at the default zoom.
 - Smooth shading, no modifiers, no geometry nodes. Shapes that meet do so
   on purpose: overlapping, tucked under, or on a shared circle.
 
 ### Verify
 
-1. Run the module. The runner prints the size against the replaced model,
-   the proportions (`proportion_report`), the triangles, the thickness and,
+1. Run the module. The runner prints the size in game units at the runtime
+   scale against the branch point (`size_report`: length and height beyond
+   10% are marked `<--`, width only says how much it grew), the proportions
+   (`proportion_report`), the triangles against the budget, the thickness at
+   the runtime scale (glint nodes are listed with their own 0.02 floor,
+   `floors` in `thickness_report`) and,
    for every clip at 8 frames (`clip_report`) or every procedural pose
    extreme (`procedural_report`), the foot height, how deep legs, head and
    tail sit in the body, any foot clipping and any `joints`. Fix every
    `LEG GAP`, `HEAD FLOATS`, `TAIL GAP` or `JOINT GAP`. Procedural poses
    apply the rotation, position and scale offsets the entity code writes,
    with three.js semantics (`apply_pose`), including body bob and breathing.
+   Read the checks from a run without `--glb-dir`: exporting first leaves
+   the clips' state changed and moves a few lines (the bat's, the cat's).
 2. Export with `export-game-assets.py`, check that `glbdiff` is `ok`, bump
    the version and run the asset and fauna tests.
 3. Look at a contact sheet in four rotations and in the clip poses, then in
@@ -1663,6 +1770,20 @@ it keeps the face kit's gloss on ink, glints and muzzles (`Bees.tsx`,
    by day (`isBeeActive`), so check them in the late afternoon, and bats
    only at night. `/debug/entities/<Name>` shows only the animals that are
    blocks: cow, goat, horse, rabbit and sheep.
+4. After a size or scale change, check the homes on `/debug/animals`. The
+   page reads its layout from localStorage `gredice.debug.sandbox.animals.v1`
+   (its buttons write it). Put each home in all four rotations and look at
+   zoom 100 and 500, by day (each animal's `home`, `doghouse`, `pillow` or
+   `idle` button) and at night (focus the debug HUD's Time slider, press
+   Home for midnight, then Shift+Right for each hour). Nothing may cross a
+   wall or roof, and at night the dog's tail stays behind the dog house's
+   round back vent: with `dogHouseNightRestInset` 0.35 the tip stays 0.006
+   behind it at the clip's farthest frame, and 0.36 lets it out. The model
+   LOD keeps a tier until a model is 12% past the threshold
+   (`selectModelLod`), so check small animals after a fresh load and after
+   zooming out and back: at zoom 100 on Medium the cat (76 px) and the
+   chicken (70.5 px) load at the medium tier and stay at the far tier after
+   a zoom-out, and their eyes and glints read at both.
 
 Known exceptions, from the clips and code rather than the models:
 
@@ -1679,6 +1800,15 @@ Known exceptions, from the clips and code rather than the models:
   `Goat_Neck` fills the joint.
 - The piglet's wallow rolls its body pivot 0.2 rad each way, which dips the
   feet on one side below the ground.
+- At home the cow's rear half stands under its shelter roof with its body
+  through the trough, the sheep's back passes under the fold's gate rail,
+  the rabbit sits on the hutch ramp and the goat's hind legs stand on the
+  shelter platform. All of these were there at the branch point.
+- Facing straight away from the camera, a big-head animal's head rises
+  above its speech-bubble anchor on screen, so the bubble's tail lands on
+  the head (the cow's did at the branch point too). Since the bigger heads
+  of #5874 the sheep's and piglet's bubbles also cover up to about 9 and 6
+  px of the head's top at zoom 100 in back views.
 
 ## Generated images
 
