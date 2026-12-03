@@ -210,10 +210,16 @@ func TestForecastCacheFailsOpenAndDoesNotSaveFailedLoads(t *testing.T) {
 	}
 }
 
-func TestForecastCachePreviewRequiresExplicitPrefix(t *testing.T) {
+func TestForecastCacheMatchesTypeScriptPreviewNamespace(t *testing.T) {
 	var calls atomic.Int64
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
+		var command []json.RawMessage
+		if err := json.NewDecoder(r.Body).Decode(&command); err != nil {
+			t.Error(err)
+		} else if len(command) < 2 || string(command[1]) != `"preview:forecastBjelovar"` {
+			t.Errorf("unexpected Redis command %s", command)
+		}
 		_, _ = w.Write([]byte(`{"result":null}`))
 	}))
 	defer server.Close()
@@ -221,8 +227,8 @@ func TestForecastCachePreviewRequiresExplicitPrefix(t *testing.T) {
 	result, hit, err := NewForecastCacheFromEnvironment().Load(context.Background(), ForecastCacheKey, func(context.Context) ([]byte, error) {
 		return []byte(cacheTestForecast), nil
 	})
-	if err != nil || hit || string(result) != cacheTestForecast || calls.Load() != 0 {
-		t.Fatalf("unisolated Preview: hit=%t, err=%v, Redis requests=%d", hit, err, calls.Load())
+	if err != nil || hit || string(result) != cacheTestForecast || calls.Load() != 2 {
+		t.Fatalf("Preview cache: hit=%t, err=%v, Redis requests=%d", hit, err, calls.Load())
 	}
 }
 

@@ -16,7 +16,7 @@ import aiSuncokretRoutes from './aiSuncokretRoutes';
 import authRoutes from './authRoutes';
 import checkoutRoutes from './checkoutRoutes';
 import dataRoutes from './data';
-import { weatherBaseline } from './data/weatherRoutes';
+import { verifyWeatherTransport } from './data/weatherRoutes';
 import deliveryRoutes from './deliveryRoutes';
 import directoriesRoutes from './directoriesRoutes';
 import favoritesRoutes from './favoritesRoutes';
@@ -115,7 +115,7 @@ const app = new Hono()
     .route('/outlet', outletRoutes)
     .route('/pricing', pricingRoutes)
     .route('/wallpapers', wallpaperRoutes)
-    .get('/internal/weather-baseline', weatherBaseline);
+    .all('/internal/weather/verify', verifyWeatherTransport);
 
 app.get('/docs/auth', docs(authRoutes, 'Auth API', 'auth'))
     .get(

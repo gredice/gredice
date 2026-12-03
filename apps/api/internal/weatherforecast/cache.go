@@ -65,8 +65,7 @@ type ForecastCache struct {
 }
 
 // NewForecastCacheFromEnvironment configures the shared Gredice cache.
-// Preview requires a branch-specific prefix. An unconfigured cache still
-// coalesces concurrent loads in the native worker.
+// An unconfigured cache still coalesces concurrent loads in the native worker.
 func NewForecastCacheFromEnvironment() *ForecastCache {
 	environment := os.Getenv("VERCEL_ENV")
 	projectPrefix := strings.TrimRight(strings.TrimFunc(
@@ -83,9 +82,6 @@ func NewForecastCacheFromEnvironment() *ForecastCache {
 		segments = append(segments, environment)
 	}
 	cache := &ForecastCache{keyPrefix: strings.Join(append(segments, ""), ":")}
-	if environment == "preview" && projectPrefix == "" {
-		return cache
-	}
 
 	endpoint, err := url.Parse(os.Getenv("GREDICE_SILO_KV_REST_API_URL"))
 	token := os.Getenv("GREDICE_SILO_KV_REST_API_TOKEN")
