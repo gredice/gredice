@@ -20,6 +20,7 @@ import {
     gardenStacks,
     gardens,
     type InsertGarden,
+    raisedBedFields,
     raisedBedPlantings,
     raisedBeds,
     type SelectGardenLike,
@@ -750,6 +751,35 @@ export async function getGarden(gardenId: number) {
         previewImages,
         raisedBeds,
     };
+}
+
+export function getOwnedGardenOperationTargets({
+    accountId,
+    gardenId,
+}: {
+    accountId: string;
+    gardenId: number;
+}) {
+    return storage().query.gardens.findFirst({
+        columns: { id: true },
+        where: and(
+            eq(gardens.id, gardenId),
+            eq(gardens.accountId, accountId),
+            eq(gardens.isDeleted, false),
+        ),
+        with: {
+            raisedBeds: {
+                columns: { id: true, name: true, status: true, blockId: true },
+                where: eq(raisedBeds.isDeleted, false),
+                with: {
+                    fields: {
+                        columns: { id: true, positionIndex: true },
+                        where: eq(raisedBedFields.isDeleted, false),
+                    },
+                },
+            },
+        },
+    });
 }
 
 export async function getPublicGarden(gardenId: number) {

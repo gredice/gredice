@@ -33,6 +33,7 @@ import {
     getGardenStack,
     getGardenStacks,
     getGardens,
+    getOwnedGardenOperationTargets,
     getPublicGarden,
     getPublicGardenSitemapSources,
     getPublicGardens,
@@ -62,6 +63,7 @@ import { and, eq } from 'drizzle-orm';
 import {
     gardenBlocks,
     gardenStacks,
+    raisedBedFields,
     raisedBeds as raisedBedsTable,
 } from '../src/schema';
 import {
@@ -133,6 +135,81 @@ test('getGardens returns all gardens', async () => {
     const gardens = await getGardens();
     assert.ok(Array.isArray(gardens));
     assert.ok(gardens.length > 0);
+});
+
+test('garden operation targets contain only owned, non-deleted beds and fields', async () => {
+    createTestDb();
+    const accountId = await createAccount();
+    const otherAccountId = await createAccount();
+    const farmId = await ensureFarmId();
+    const gardenId = await createTestGarden({ accountId, farmId });
+    const otherGardenId = await createTestGarden({
+        accountId: otherAccountId,
+        farmId,
+    });
+    const blockId = await createTestBlock(gardenId, 'Test raised bed');
+    const bedId = await createTestRaisedBed(gardenId, accountId, blockId);
+    const deletedBedId = await createTestRaisedBed(
+        gardenId,
+        accountId,
+        blockId,
+    );
+    await storage()
+        .update(raisedBedsTable)
+        .set({ name: 'Sjetva', status: 'active' })
+        .where(eq(raisedBedsTable.id, bedId));
+    await storage()
+        .update(raisedBedsTable)
+        .set({ isDeleted: true })
+        .where(eq(raisedBedsTable.id, deletedBedId));
+    const [field] = await storage()
+        .insert(raisedBedFields)
+        .values([
+            { raisedBedId: bedId, positionIndex: 4 },
+            { raisedBedId: bedId, positionIndex: 7, isDeleted: true },
+            { raisedBedId: deletedBedId, positionIndex: 0 },
+        ])
+        .returning({
+            id: raisedBedFields.id,
+            positionIndex: raisedBedFields.positionIndex,
+        });
+    assert.ok(field);
+
+    assert.deepEqual(
+        await getOwnedGardenOperationTargets({ accountId, gardenId }),
+        {
+            id: gardenId,
+            raisedBeds: [
+                {
+                    id: bedId,
+                    name: 'Sjetva',
+                    status: 'active',
+                    blockId,
+                    fields: [field],
+                },
+            ],
+        },
+    );
+    assert.equal(
+        await getOwnedGardenOperationTargets({
+            accountId: otherAccountId,
+            gardenId,
+        }),
+        undefined,
+    );
+    assert.deepEqual(
+        await getOwnedGardenOperationTargets({
+            accountId: otherAccountId,
+            gardenId: otherGardenId,
+        }),
+        { id: otherGardenId, raisedBeds: [] },
+    );
+
+    await deleteGarden(gardenId);
+    assert.equal(
+        await getOwnedGardenOperationTargets({ accountId, gardenId }),
+        undefined,
+    );
 });
 
 test('getAccountGardens returns gardens for account', async () => {
