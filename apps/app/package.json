@@ -48,7 +48,7 @@
         "react-email": "6.11.17",
         "recharts": "3.11.2",
         "server-only": "0.0.1",
-        "sharp": "0.35.5"
+        "sharp": "0.35.6"
     },
     "devDependencies": {
         "@biomejs/biome": "2.6.9",
