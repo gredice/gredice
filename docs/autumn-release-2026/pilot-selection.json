@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "d9167f9945272c6200e7da297d509691910998afe924b70ac8ae1b7c864156bb"
+      "sha256": "95ee8c92be49994158f7b7cc53f586693dfcb7089d6659d9ceeb9eb5e4e8d15c"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -650,7 +650,7 @@
     },
     {
       "path": "packages/game/src/scene/weatherSurfaceMaterial.ts",
-      "sha256": "6eb4568a88521375c4d13237202c6c0c1eeccc564e620771e73a9f4eda654887"
+      "sha256": "d598d9a038ddd486477aabb6cbf454294f9ee3c31d2775feeb2a60526deb7438"
     },
     {
       "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",

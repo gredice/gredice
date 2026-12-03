@@ -208,6 +208,26 @@ byte for byte. Only source identity changed in the six capture records. The
 lists the refreshed evidence and pilot selection pins. It records no new
 review; owner review of the 24 late-autumn images remains pending.
 
+The snowed ground mesh merge (#6025) changed one pinned renderer input on
+2026-12-03: `weatherSurfaceMaterial.ts` (an even weather snow depth with the
+noise in the shading, and light weather snow drawn by the ground). The
+captures supply no snow, so they draw none. Fresh offline captures from clean
+`5ce35be65` (the branch) and from its base on main, `0821604ea`, were
+byte-identical in all 72 scene images, the three public previews and every
+capture record field except source identity, so this change does not alter
+the captures. Both differ from the committed review images in 53 files,
+including the evening-seat public preview. Main already renders the
+arrangements differently through inputs that are not pinned: the 48 mid- and
+late-autumn scenes show the thinner autumn wildflowers of #6015, and four
+early-autumn night images and the evening-seat preview differ by 2 to 4
+pixels for a reason not identified. Only the `weatherSurfaceMaterial.ts` pin
+and the pilot selection pins are refreshed; the committed images, capture
+records and previews are kept. The
+[input check record](autumn-starter-pack-review-2026/snow-mesh-merge-input-check.json)
+lists every hash. **Refreshing the review images to main's current renders
+awaits the owner's visual review**, as does the review of the 24 late-autumn
+images.
+
 The read-only public export observed **2026-10-02T18:28:09Z**, SHA256 `8c4fff1ebe0a5ac9f90f9ba52436d263c70b16f9cb5a85f1cc018b4674c88cde`, contained 144 rows. It was a CDN-cached public response (`X-Vercel-Cache: HIT`, `Age: 108`, `Cache-Control: public, max-age=3600`), not a direct database audit. Among the twelve included models, only StoneMedium (140, 5 sunflowers) and EnamelGardenLamp (758, 80 sunflowers) were present. Preparation is blocked for all three products by the other ten missing models. These observations are dated evidence, not configured production prices or IDs.
 
 Tests use an explicitly synthetic directory and published fixture versions solely inside isolated PGlite service/repository tests and browser mocks. They cover all three derived products: four-unit grants, partial exact placement, readback, independent repeat purchases, placement after catalogue withdrawal without extra charge and original-value idempotent refund. Three actual storefront card reviews cover mobile/keyboard input, precise pieces, excluded scenery, individual prices without invented savings and no automatic purchase/placement.
