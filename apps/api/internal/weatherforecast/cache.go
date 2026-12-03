@@ -27,7 +27,6 @@ const ForecastCacheKey = "forecastBjelovar"
 
 const (
 	forecastCacheTTLSeconds = 60 * 60
-	forecastCacheTTLJitter  = forecastCacheTTLSeconds * 15 / 100
 	forecastRedisTimeout    = 400 * time.Millisecond
 	forecastLoadTimeout     = 6 * time.Second
 
@@ -61,6 +60,7 @@ type ForecastCache struct {
 	endpoint   string
 	token      string
 	keyPrefix  string
+	ttlSeconds int
 	syncToken  atomic.Pointer[string]
 	inFlightMu sync.Mutex
 	inFlight   map[string]*forecastLoad
@@ -69,6 +69,12 @@ type ForecastCache struct {
 // NewForecastCacheFromEnvironment configures the shared Gredice cache.
 // An unconfigured cache still coalesces concurrent loads in the native worker.
 func NewForecastCacheFromEnvironment() *ForecastCache {
+	return NewArrayCacheFromEnvironment(forecastCacheTTLSeconds)
+}
+
+// NewArrayCacheFromEnvironment shares the grediceCached array representation
+// and expiration jitter with TypeScript readers of the same key.
+func NewArrayCacheFromEnvironment(ttlSeconds int) *ForecastCache {
 	environment := os.Getenv("VERCEL_ENV")
 	projectPrefix := strings.TrimRight(strings.TrimFunc(
 		os.Getenv("GREDICE_DIRECTORY_CACHE_PREFIX"),
@@ -83,7 +89,7 @@ func NewForecastCacheFromEnvironment() *ForecastCache {
 	if environment != "" && environment != "production" {
 		segments = append(segments, environment)
 	}
-	cache := &ForecastCache{keyPrefix: strings.Join(append(segments, ""), ":")}
+	cache := &ForecastCache{keyPrefix: strings.Join(append(segments, ""), ":"), ttlSeconds: ttlSeconds}
 
 	endpoint, err := url.Parse(os.Getenv("GREDICE_SILO_KV_REST_API_URL"))
 	token := os.Getenv("GREDICE_SILO_KV_REST_API_TOKEN")
@@ -146,7 +152,8 @@ func (c *ForecastCache) Set(ctx context.Context, key string, forecast []byte) {
 	if envelope == nil {
 		return
 	}
-	ttl := forecastCacheTTLSeconds + rand.IntN(2*forecastCacheTTLJitter+1) - forecastCacheTTLJitter
+	jitter := c.ttlSeconds * 15 / 100
+	ttl := c.ttlSeconds + rand.IntN(2*jitter+1) - jitter
 	c.request(ctx, []any{"SET", c.keyPrefix + key, string(envelope), "EX", ttl})
 }
 
