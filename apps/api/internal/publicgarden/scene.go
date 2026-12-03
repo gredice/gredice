@@ -16,7 +16,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/sync/errgroup"
 	"gredice.local/api/internal/gardenbeds"
-	"gredice.local/api/internal/gardenoperations"
 )
 
 //go:embed achievement_keys.json
@@ -81,7 +80,7 @@ type sceneBed struct {
 }
 
 type appliedOperation struct {
-	gardenoperations.Summary
+	operationSummary
 	ScheduledDate *string `json:"scheduledDate"`
 	CompletedAt   *string `json:"completedAt"`
 }
@@ -120,7 +119,7 @@ func Read(ctx context.Context, db Database, gardenID int) (Scene, error) {
 	scene := Scene{ID: gardenID, IsPublic: true}
 	var source sceneSource
 	var beds []gardenbeds.Bed
-	var applied []gardenoperations.Summary
+	var applied []operationSummary
 	var queued []sourceOperation
 
 	group, groupCtx := errgroup.WithContext(ctx)
@@ -191,7 +190,7 @@ func readMetadata(ctx context.Context, db Database, scene *Scene) (sceneSource, 
 	return source, nil
 }
 
-func assemble(scene *Scene, source sceneSource, beds []gardenbeds.Bed, applied []gardenoperations.Summary, queued []sourceOperation) error {
+func assemble(scene *Scene, source sceneSource, beds []gardenbeds.Bed, applied []operationSummary, queued []sourceOperation) error {
 	blocksByID := make(map[string]block, len(source.Blocks))
 	for _, block := range source.Blocks {
 		blocksByID[block.ID] = block
@@ -267,7 +266,7 @@ func assemble(scene *Scene, source sceneSource, beds []gardenbeds.Bed, applied [
 	return err
 }
 
-func currentOperation(operation gardenoperations.Summary, fields map[int]gardenbeds.Field) bool {
+func currentOperation(operation operationSummary, fields map[int]gardenbeds.Field) bool {
 	if operation.RaisedBedFieldID == nil {
 		return true
 	}

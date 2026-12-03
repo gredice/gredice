@@ -13,7 +13,6 @@ import (
 	"unicode/utf16"
 
 	"github.com/jackc/pgx/v5"
-	"gredice.local/api/internal/gardenoperations"
 	"gredice.local/api/internal/gardentime"
 )
 
@@ -21,7 +20,7 @@ import (
 var operationsSQL string
 
 type sourceOperation struct {
-	gardenoperations.Summary
+	operationSummary
 	PlantingID         *int
 	Accepted           bool
 	versionEventID     int
@@ -77,9 +76,9 @@ type queuedTask struct {
 	StatusHistory      []statusChange `json:"statusHistory"`
 }
 
-func readApplied(ctx context.Context, db Database, accountID string, gardenID int) ([]gardenoperations.Summary, error) {
-	result, err := gardenoperations.Read(ctx, db, accountID, gardenID)
-	if !errors.Is(err, gardenoperations.ErrUnsupportedHistory) {
+func readApplied(ctx context.Context, db Database, accountID string, gardenID int) ([]operationSummary, error) {
+	result, err := readCompactApplied(ctx, db, accountID, gardenID)
+	if !errors.Is(err, errOperationHistoryRequiresReplay) {
 		return result, err
 	}
 	// Replay corrections and legacy dates in Go when the compact operation query
@@ -88,9 +87,9 @@ func readApplied(ctx context.Context, db Database, accountID string, gardenID in
 	if err != nil {
 		return nil, err
 	}
-	result = make([]gardenoperations.Summary, 0, len(operations))
+	result = make([]operationSummary, 0, len(operations))
 	for _, operation := range operations {
-		result = append(result, operation.Summary)
+		result = append(result, operation.operationSummary)
 	}
 	return result, nil
 }

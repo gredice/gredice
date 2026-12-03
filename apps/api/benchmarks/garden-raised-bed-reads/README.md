@@ -20,7 +20,7 @@ bash apps/api/benchmarks/garden-raised-bed-reads/run.sh \
 The runner uses disposable PostgreSQL data and per-process probe credentials.
 It exercises response parity, ordered histories, operation corrections, the
 queued-task limit, day and night previews, visibility, and member privacy.
-The existing Go operation-summary relay is disabled for both TypeScript arms.
+Both TypeScript arms use the in-process compact operation-summary reader.
 The 60 measured rounds use all six request orderings after six warm-up rounds.
 The cold series starts a fresh local Next.js process after database setup.
 
