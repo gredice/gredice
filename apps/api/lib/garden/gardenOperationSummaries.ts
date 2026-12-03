@@ -1,10 +1,11 @@
 import { getAppliedRaisedBedOperationSummariesForGarden } from '@gredice/storage';
-import { getVercelOidcToken } from '@vercel/functions/oidc';
+import { getVercelOidcTokenSync } from '@vercel/functions/oidc';
 import { z } from 'zod';
 
 const path = '/api/internal/garden/operation-summaries';
-// Keep the read responsive when a cold remote worker queues before startup.
 const nativeBudgetMs = 200;
+// Let hot workers finish alone and overlap slow worker calls with local replay.
+const fallbackDelayMs = 100;
 const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 const timestamp = z.iso
@@ -59,20 +60,32 @@ function getWorkerOrigin() {
     }
 }
 
-async function tryNativeSummaries(accountId: string, gardenId: number) {
-    const secret = process.env.GREDICE_GARDEN_OPERATIONS_GO_SECRET;
-    const origin = getWorkerOrigin();
-    if (!origin || !secret || secret.length < 32) return undefined;
-
+function getPreviewOidcToken() {
     try {
+        return getVercelOidcTokenSync();
+    } catch {
+        return undefined;
+    }
+}
+
+async function tryNativeSummaries(
+    origin: string,
+    secret: string,
+    accountId: string,
+    gardenId: number,
+    cancellation: AbortSignal,
+) {
+    try {
+        const signal = AbortSignal.any([
+            cancellation,
+            AbortSignal.timeout(nativeBudgetMs),
+        ]);
         const headers = new Headers({
             Authorization: `Bearer ${secret}`,
             'Content-Type': 'application/json',
         });
         const preview = process.env.VERCEL_ENV === 'preview';
-        const oidc = preview
-            ? await getVercelOidcToken().catch(() => undefined)
-            : undefined;
+        const oidc = preview ? getPreviewOidcToken() : undefined;
         const bypass = preview
             ? process.env.VERCEL_AUTOMATION_BYPASS_SECRET
             : undefined;
@@ -86,7 +99,7 @@ async function tryNativeSummaries(accountId: string, gardenId: number) {
             headers,
             cache: 'no-store',
             redirect: 'error',
-            signal: AbortSignal.timeout(nativeBudgetMs),
+            signal,
         } satisfies RequestInit;
         let response = await fetch(url, init);
         if (
@@ -115,9 +128,11 @@ async function tryNativeSummaries(accountId: string, gardenId: number) {
             }));
         }
     } catch (error) {
-        console.warn('Native garden operation summaries unavailable', {
-            errorName: error instanceof Error ? error.name : 'UnknownError',
-        });
+        if (!cancellation.aborted) {
+            console.warn('Native garden operation summaries unavailable', {
+                errorName: error instanceof Error ? error.name : 'UnknownError',
+            });
+        }
     }
     return undefined;
 }
@@ -127,19 +142,54 @@ export async function readPublicGardenOperationSummaries(
     gardenId: number,
 ) {
     const start = performance.now();
-    const native = await tryNativeSummaries(accountId, gardenId);
-    if (native !== undefined) {
-        return {
-            items: native,
-            serverTiming: `garden-operations;dur=${(performance.now() - start).toFixed(1)};desc=Go`,
-        };
-    }
-    const items = await getAppliedRaisedBedOperationSummariesForGarden(
+    const timed = (
+        items: Awaited<
+            ReturnType<typeof getAppliedRaisedBedOperationSummariesForGarden>
+        >,
+        reader: 'Go' | 'TypeScript',
+    ) => ({
+        items,
+        serverTiming: `garden-operations;dur=${(performance.now() - start).toFixed(1)};desc=${reader}`,
+    });
+    const readFallback = async () =>
+        timed(
+            await getAppliedRaisedBedOperationSummariesForGarden(
+                accountId,
+                gardenId,
+            ),
+            'TypeScript',
+        );
+
+    const origin = getWorkerOrigin();
+    const secret = process.env.GREDICE_GARDEN_OPERATIONS_GO_SECRET;
+    if (!origin || !secret || secret.length < 32) return readFallback();
+
+    const cancellation = new AbortController();
+    const worker = tryNativeSummaries(
+        origin,
+        secret,
         accountId,
         gardenId,
-    );
-    return {
-        items,
-        serverTiming: `garden-operations;dur=${(performance.now() - start).toFixed(1)};desc=TypeScript`,
-    };
+        cancellation.signal,
+    ).then((items) => (items === undefined ? undefined : timed(items, 'Go')));
+    const headStart = Promise.withResolvers<undefined>();
+    const timer = setTimeout(headStart.resolve, fallbackDelayMs, undefined);
+    try {
+        const native = await Promise.race([worker, headStart.promise]);
+        if (native !== undefined) return native;
+
+        const fallback = readFallback();
+        return await Promise.race([
+            worker.then((result) => result ?? fallback),
+            fallback.catch(async (error: unknown) => {
+                // A failed fallback can still be rescued by a valid worker response.
+                const result = await worker;
+                if (result !== undefined) return result;
+                throw error;
+            }),
+        ]);
+    } finally {
+        clearTimeout(timer);
+        cancellation.abort();
+    }
 }

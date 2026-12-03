@@ -27,7 +27,15 @@ calls and that the TypeScript adapter falls back when required.
 ```sh
 TEST_ENV=1 pnpm --filter api build
 bash apps/api/benchmarks/garden-operation-reads/run.sh 30 --http
+bash apps/api/benchmarks/garden-operation-reads/run.sh 30 --http --worker-delay=150
+bash apps/api/benchmarks/garden-operation-reads/run.sh 30 --http --worker-delay=1100
 ```
+
+`--worker-delay` injects latency into the worker request while the TypeScript
+reader uses the same local database. Use 150 ms to exercise late Go replies and
+1,100 ms to exercise cold startup beyond the worker deadline. The benchmark
+reports p50, p95, and which reader won. Both modes compare the returned payload
+with the TypeScript baseline. These are controlled delays on loopback.
 
 ## Local results
 
@@ -57,8 +65,10 @@ The public garden scene route uses the worker when the API deployment has
 `GREDICE_GARDEN_OPERATIONS_GO_SECRET` set. That secret stays on the server and
 has a distinct value in Preview and Production. Private scene, preview-write,
 and diary requests use their existing TypeScript read paths. The public route
-falls back to the TypeScript reader on unsupported history, rejected responses,
-timeouts, and request failures. The 200 ms worker deadline caps the extra wait before fallback on cold or queued Vercel invocations.
+starts the TypeScript reader immediately on unsupported history or a worker
+failure, or after a 100 ms head start if the worker is still pending. The first
+valid result wins. A TypeScript result cancels any in-flight worker request,
+and the worker still has a 200 ms deadline.
 
 Check the public scene's `garden-operations` Server-Timing metric to confirm
 which reader served it. Remove the worker secret from the affected environment

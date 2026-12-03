@@ -17,6 +17,9 @@ test('public garden summaries use a scoped worker and fall back to the canonical
     const values = {
         TEST_ENV: '1',
         VERCEL_ENV: undefined,
+        VERCEL_URL: undefined,
+        VERCEL_OIDC_TOKEN: undefined,
+        VERCEL_AUTOMATION_BYPASS_SECRET: undefined,
         GREDICE_GARDEN_OPERATIONS_GO_ORIGIN: 'http://127.0.0.1:48980',
         GREDICE_GARDEN_OPERATIONS_GO_SECRET: secret,
     };
@@ -108,4 +111,89 @@ test('public garden summaries use a scoped worker and fall back to the canonical
     assert.equal(fetch.mock.callCount(), 4);
     assert.equal(timeout.mock.callCount(), 4);
     assert.equal(fallback.mock.callCount(), 4);
+
+    process.env.VERCEL_ENV = 'preview';
+    process.env.VERCEL_URL = 'api-preview.vercel.app';
+    process.env.VERCEL_OIDC_TOKEN = 'fixture-oidc';
+    process.env.VERCEL_AUTOMATION_BYPASS_SECRET = 'fixture-bypass';
+    const previewHeaders: Headers[] = [];
+    fetch.mock.mockImplementation(async (url: URL, init: RequestInit) => {
+        assert.equal(url.origin, 'https://api-preview.vercel.app');
+        previewHeaders.push(new Headers(init.headers));
+        if (previewHeaders.length === 1) {
+            return new Response(null, { status: 403 });
+        }
+        return Response.json([example], {
+            headers: { 'x-gredice-garden-operations': 'scene-v1' },
+        });
+    });
+    assert.match((await read('account-owner', 72)).serverTiming, /desc=Go$/);
+    assert.deepEqual(
+        previewHeaders.map((headers) => [
+            headers.get('authorization'),
+            headers.get('x-vercel-trusted-oidc-idp-token'),
+            headers.get('x-vercel-protection-bypass'),
+        ]),
+        [
+            [`Bearer ${secret}`, 'fixture-oidc', null],
+            [`Bearer ${secret}`, null, 'fixture-bypass'],
+        ],
+    );
+
+    delete process.env.VERCEL_ENV;
+    process.env.GREDICE_GARDEN_OPERATIONS_GO_ORIGIN = 'http://127.0.0.1:48980';
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let workerResponse = Promise.withResolvers<Response>();
+    let workerSignal: AbortSignal | undefined;
+    fetch.mock.mockImplementation(async (_url: URL, init: RequestInit) => {
+        const signal = init.signal;
+        assert(signal);
+        workerSignal = signal;
+        const pending = workerResponse;
+        const abort = () => pending.reject(signal.reason);
+        signal.addEventListener('abort', abort, { once: true });
+        return pending.promise.finally(() => {
+            signal.removeEventListener('abort', abort);
+        });
+    });
+
+    const slow = read('account-owner', 72);
+    t.mock.timers.tick(99);
+    await Promise.resolve();
+    assert.equal(fallback.mock.callCount(), 4);
+    t.mock.timers.tick(1);
+    assert.match((await slow).serverTiming, /desc=TypeScript$/);
+    assert.equal(fallback.mock.callCount(), 5);
+    assert.equal(workerSignal?.aborted, true);
+    await assert.rejects(workerResponse.promise, { name: 'AbortError' });
+    assert.equal(warning.mock.callCount(), 1);
+
+    const fallbackStarted = Promise.withResolvers<void>();
+    const fallbackFailure = new Error('TypeScript read failed');
+    fallback.mock.mockImplementation(async () => {
+        fallbackStarted.resolve();
+        throw fallbackFailure;
+    });
+    workerResponse = Promise.withResolvers<Response>();
+    const rescued = read('account-owner', 72);
+    t.mock.timers.tick(100);
+    await fallbackStarted.promise;
+    workerResponse.resolve(
+        Response.json([example], {
+            headers: { 'x-gredice-garden-operations': 'scene-v1' },
+        }),
+    );
+    assert.deepEqual((await rescued).items, native.items);
+
+    const deadline = new AbortController();
+    timeout.mock.mockImplementation(() => deadline.signal);
+    workerResponse = Promise.withResolvers<Response>();
+    const failed = read('account-owner', 72);
+    t.mock.timers.tick(100);
+    deadline.abort(new DOMException('Worker budget exceeded', 'TimeoutError'));
+    await assert.rejects(failed, fallbackFailure);
+    assert.equal(fallback.mock.callCount(), 7);
+    assert.deepEqual(warning.mock.calls[1]?.arguments[1], {
+        errorName: 'TimeoutError',
+    });
 });

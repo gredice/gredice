@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
     closeStorage,
     createAccount,
@@ -24,7 +25,19 @@ const [, , executable, sampleArgument = '30', ...options] = process.argv;
 assert(executable, 'Pass the compiled Go benchmark adapter.');
 const samples = Number(sampleArgument);
 assert(Number.isInteger(samples) && samples >= 10 && samples <= 200);
-assert(options.every((option) => ['--http', '--explain'].includes(option)));
+const workerDelayOption = options.find((option) =>
+    option.startsWith('--worker-delay='),
+);
+const workerDelayMs = Number(workerDelayOption?.split('=')[1] ?? 0);
+assert(Number.isInteger(workerDelayMs) && workerDelayMs >= 0);
+assert(!workerDelayOption || options.includes('--http'));
+assert(
+    options.every(
+        (option) =>
+            ['--http', '--explain'].includes(option) ||
+            option === workerDelayOption,
+    ),
+);
 assertDisposableStorageTestDatabase();
 const database = new URL(process.env.POSTGRES_URL ?? '');
 assert(['127.0.0.1', 'localhost', '[::1]'].includes(database.hostname));
@@ -228,7 +241,8 @@ async function benchmark(name: string, scope: Scope, eventCount: number) {
     const tsTimes: number[] = [];
     const goTimes: number[] = [];
     const goRoundTripTimes: number[] = [];
-    const goHttpTimes: number[] = [];
+    const httpTimes: number[] = [];
+    let httpFallbacks = 0;
     let summaryCount = 0;
     for (let attempt = -4; attempt < samples; attempt++) {
         // Alternate runtimes so neither consistently benefits from having run second.
@@ -247,7 +261,7 @@ async function benchmark(name: string, scope: Scope, eventCount: number) {
         assert.equal(native.unsupported, undefined);
         assert.deepEqual(native.summaries ?? [], wire(ts.summaries));
         if (http) {
-            assert.match(http.serverTiming, /;desc=Go$/);
+            assert.match(http.serverTiming, /;desc=(Go|TypeScript)$/);
             assert.deepEqual(wire(http.items), wire(ts.summaries));
         }
         summaryCount = ts.summaries.length;
@@ -255,9 +269,13 @@ async function benchmark(name: string, scope: Scope, eventCount: number) {
         tsTimes.push(ts.elapsedMs);
         goTimes.push(native.elapsedMs);
         goRoundTripTimes.push(native.roundTripMs);
-        if (http) goHttpTimes.push(http.elapsedMs);
+        if (http) {
+            httpTimes.push(http.elapsedMs);
+            if (http.serverTiming.endsWith('desc=TypeScript')) httpFallbacks++;
+        }
     }
     assert(summaryCount > 0);
+    if (server && workerDelayMs === 0) assert.equal(httpFallbacks, 0);
     console.log(
         JSON.stringify(
             {
@@ -268,7 +286,16 @@ async function benchmark(name: string, scope: Scope, eventCount: number) {
                 typeScriptMs: summarize(tsTimes),
                 goMs: summarize(goTimes),
                 goWithLocalPipeMs: summarize(goRoundTripTimes),
-                ...(server ? { goWithNextHttpMs: summarize(goHttpTimes) } : {}),
+                ...(server
+                    ? {
+                          workerDelayMs,
+                          nextHttpMs: summarize(httpTimes),
+                          nextHttpReaders: {
+                              Go: httpTimes.length - httpFallbacks,
+                              TypeScript: httpFallbacks,
+                          },
+                      }
+                    : {}),
             },
             null,
             2,
@@ -282,6 +309,21 @@ try {
         server = await startBenchmarkServer();
         process.env.GREDICE_GARDEN_OPERATIONS_GO_ORIGIN = server.origin;
         process.env.GREDICE_GARDEN_OPERATIONS_GO_SECRET = server.secret;
+        if (workerDelayMs) {
+            const fetchWorker = globalThis.fetch;
+            const worker = new URL(
+                '/api/internal/garden/operation-summaries',
+                server.origin,
+            );
+            globalThis.fetch = async (input, init) => {
+                if (input instanceof URL && input.href === worker.href) {
+                    await delay(workerDelayMs, undefined, {
+                        signal: init?.signal ?? undefined,
+                    });
+                }
+                return fetchWorker(input, init);
+            };
+        }
     }
     const [accountId, otherAccountId] = await Promise.all([
         createAccount(),
