@@ -6,7 +6,8 @@ pitches the feet on their own, and pitches the head pivot to peck. The GLB
 rest pose is the Idle clip's first frame, so the bird is designed there
 (`clip_pose_space`): Blender world, +Z up, facing -Y, its L nodes on +X.
 Runtime scale 0.28 (birdScale), so 0.03 game units is 0.107 model units:
-the legs, feet, beak tip and eye glints are all at least that across.
+the legs, feet and beak tip are all at least that across, and the eye
+glints at least kit.GLINT_MINIMUM (0.02 game units, 0.071 model units).
 
 Every pivot of this rig sits about 0.37 above the part it carries (the
 head pivot is above the crown, the leg pivots at the top of the back, the
@@ -39,7 +40,10 @@ so their outlines stay round up close.
 
 Materials, one per node: Body is yellow (the Belly material), BellyPatch
 is the azure collar (the Body material), Pupil_L carries both glints and
-Pupil_R is a hidden nub (nothing animates the pupils). Beak and Leg are
+Pupil_R is a hidden nub (nothing animates the pupils). Pupil_L stays under
+60 triangles, so the model LOD (scene/modelLodGeometries.ts) leaves it
+whole: the bird is at the far tier at the default zoom, and simplified
+glints there lost more than half their area. Beak and Leg are
 tinted at runtime (birdBeakColor, birdLegColor), so the file authors those
 albedos.
 """
@@ -98,7 +102,11 @@ EYE_SIDE, EYE_UP = 0.44, 0.14  # direction of the eye centre from the head centr
 # Eyes and glints stand only a little proud of the head, so from behind
 # they do not show past the head's outline.
 EYE_LIFT, EYE_DOME, GLINT_LIFT = 0.004, 0.012, 0.005
-GLINT = 0.122  # round, on the eye's plateau: 0.03 game units across
+GLINT = 0.083  # round, on the eye's plateau: shows 0.02 game units across, 0.41 of the eye's width
+# 3 * GLINT_SEGMENTS triangles a glint: Pupil_L holds both, and the model LOD
+# (scene/modelLodGeometries.ts) leaves a mesh under LOD_MIN_TRIANGLES whole
+GLINT_SEGMENTS = 9
+LOD_MIN_TRIANGLES = 60
 LEG_R, LEG_TOP_R = 0.056, 0.05
 LEG_Y = 0.0  # the leg stands over the foot node's origin, 0.1 ahead of the hip pivot
 LEG_TOP_Z, LEG_BOTTOM_Z = 0.47, 0.15  # buried top, bottom sphere centre (0.094 above the sole)
@@ -210,8 +218,8 @@ def eye(kit, eye_part, glint_part, surface, core, target, height, width):
     side.normalize()
     spot = centre + up * (height * 0.2) + side * (width * 0.05)
     kit.pad(glint_part, M["glint"], kit.Surface(eye_part), spot, centre + normal * 0.4, GLINT / 2, GLINT / 2,
-            GLINT_LIFT, u_hint=(0, 0, 1), rim=0.006, segments=12, rings=(0.0, 0.5, 0.8, 1.0),
-            lift=(1.0, 0.95, 0.7, None))
+            GLINT_LIFT, u_hint=(0, 0, 1), rim=0.006, segments=GLINT_SEGMENTS, rings=(0.0, 0.8, 1.0),
+            lift=(1.0, 0.7, None))
 
 
 def foot(kit, part, material, x):
@@ -297,6 +305,18 @@ def build(kit, party_style):
     kit.apply_colours(party_style, COLOURS)
 
 
+def glint_lod_report():
+    """Triangles of each glint node against the model LOD's floor: the far
+    tiers simplify a mesh of LOD_MIN_TRIANGLES or more, which shrank the
+    glints by half or more (the bird is at the far tier at the default
+    zoom), and leave a smaller mesh as it is."""
+    out = []
+    for name in GLINT_NODES:
+        tris = sum(len(p.vertices) - 2 for p in bpy.data.objects[name].data.polygons)
+        out.append(f"{name} {tris}" + (" <-- SIMPLIFIED BY THE MODEL LOD" if tris >= LOD_MIN_TRIANGLES else ""))
+    print(f"CHECK glint node triangles (model LOD leaves under {LOD_MIN_TRIANGLES} whole): " + ", ".join(out))
+
+
 def check(kit):
     objects = list(bpy.data.objects)
     idle = kit.clip_pose_space(objects, "BirdSmall_Idle", 1)
@@ -304,6 +324,7 @@ def check(kit):
     kit.proportion_report("BirdSmall_Body", ["BirdSmall_Head"], space=idle)
     kit.triangle_report(PREFIX, BUDGET)
     kit.thickness_report(PREFIX, SCALE, floors=dict.fromkeys(GLINT_NODES, kit.GLINT_MINIMUM))
+    glint_lod_report()
     # the .blend opens with the Idle clip evaluated into the pivots; three.js
     # starts from the GLB rest (the runner has saved already)
     print(f"CHECK rest pose from GLB: {kit.glb_rest_pose(REPO_GLB)} nodes")

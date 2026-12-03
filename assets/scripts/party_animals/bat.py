@@ -10,8 +10,9 @@ owns; GAME_ART.md, "Rig contract"), with an identity rest rotation. The
 designed in the GLB rest (`rest_space`: every animated pivot unturned, at
 its location), which is how it glides: Blender world, +Z up, facing -Y, its
 L nodes on +X. Runtime scale 0.25 (batScale), so 0.03 game units is 0.12
-model units: the membranes are 0.13 thick and every visible part is at
-least 0.12 across.
+model units: the membranes are 0.13 thick and every visible part but the
+eye glints is at least 0.12 across; the glints need kit.GLINT_MINIMUM (0.02
+game units, 0.08 model units).
 
 Bat_Flap lifts a wing root from -0.66 to +1.01 rad about the body's long
 axis through the origin. The old body sat 0.62 above the origin, so its
@@ -101,7 +102,7 @@ EGG_GUIDE = dict(rx=0.42, ry=(0.54, 0.55), rz=(0.40, 0.48))  # vertex spacing fo
 EGG_RES = 6
 
 EYE_H, EYE_W = 0.30, 0.235  # about 40% of the head height: big from the game camera
-GLINT = 0.136  # round, about 55% of the eye width like the cat's; >= 0.12 model units (0.03 game units)
+GLINT = 0.093  # round: shows 0.02 game units (kit.GLINT_MINIMUM) across, 0.38 of the eye's width
 GLINT_OFFSET = (0.05, 0.025)  # up, and toward the viewer's left: ink shows all round it
 
 MEMBRANE = 0.13  # thickness, >= 0.12 model units
