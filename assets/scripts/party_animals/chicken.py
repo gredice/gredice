@@ -34,7 +34,7 @@ from mathutils import Matrix, Vector
 
 PREFIX = "Chicken_"
 SCALE = 0.30  # chickenConfig.scale in entities/farmAnimals/FarmAnimals.tsx
-BUDGET = 3000  # GAME_ART: about 3,000 per farm animal, spent on the outlines (wings, tail, comb, feet)
+BUDGET = 3800  # GAME_ART: about 3,800 per farm animal, pet or chicken, spent on the outlines (wings, tail, comb, feet)
 # The branch-point model (32f6305e9, before #5874) at its runtime scale 0.34, at rest:
 # width x, length y, height z in game units (size_report compares at SCALE).
 REFERENCE = (0.3221, 0.4983, 0.3964)

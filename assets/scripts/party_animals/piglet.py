@@ -37,7 +37,7 @@ from mathutils import Matrix, Vector
 
 PREFIX = "Piglet_"
 SCALE = 0.44  # pigletConfig.scale in entities/farmAnimals/FarmAnimals.tsx
-BUDGET = 3000
+BUDGET = 3800
 # The branch-point model (32f6305e9, before #5874) at its runtime scale 0.44, at rest:
 # width x, length y, height z in game units (size_report compares at SCALE).
 REFERENCE = (0.3599, 0.7758, 0.5013)

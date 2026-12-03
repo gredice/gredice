@@ -34,7 +34,7 @@ from mathutils import Vector
 
 PREFIX = "Cat_"
 SCALE = 0.33  # catScale in entities/cats/Cats.tsx
-BUDGET = 3000
+BUDGET = 3800
 # The branch-point model (32f6305e9, before #5874) at its runtime scale 0.42, in Cat_Idle frame 1:
 # width x, length y, height z in game units (size_report compares at SCALE).
 REFERENCE = (0.2780, 0.6686, 0.5154)
