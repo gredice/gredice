@@ -41,7 +41,8 @@ function serializePublicPlantCycle(
 }
 
 export function serializePublicRaisedBedField(
-    field: RaisedBedFieldWithEvents,
+    field: PublicRaisedBedField &
+        Partial<Pick<RaisedBedFieldWithEvents, PrivateAssignmentFields>>,
 ): PublicRaisedBedField {
     const {
         assignedAt,

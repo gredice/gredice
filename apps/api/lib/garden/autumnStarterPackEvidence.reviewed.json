@@ -902,7 +902,7 @@
             },
             {
                 "path": "packages/game/src/scene/weatherSurfaceMaterial.ts",
-                "sha256": "6eb4568a88521375c4d13237202c6c0c1eeccc564e620771e73a9f4eda654887"
+                "sha256": "d598d9a038ddd486477aabb6cbf454294f9ee3c31d2775feeb2a60526deb7438"
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
@@ -1850,7 +1850,7 @@
             },
             {
                 "path": "packages/game/src/scene/weatherSurfaceMaterial.ts",
-                "sha256": "6eb4568a88521375c4d13237202c6c0c1eeccc564e620771e73a9f4eda654887"
+                "sha256": "d598d9a038ddd486477aabb6cbf454294f9ee3c31d2775feeb2a60526deb7438"
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
@@ -2799,7 +2799,7 @@
             },
             {
                 "path": "packages/game/src/scene/weatherSurfaceMaterial.ts",
-                "sha256": "6eb4568a88521375c4d13237202c6c0c1eeccc564e620771e73a9f4eda654887"
+                "sha256": "d598d9a038ddd486477aabb6cbf454294f9ee3c31d2775feeb2a60526deb7438"
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",

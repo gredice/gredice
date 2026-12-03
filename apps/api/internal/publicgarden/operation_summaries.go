@@ -1,7 +1,4 @@
-// Package gardenoperations projects the read-only operation history used by
-// garden scenes. The TypeScript repository remains the fallback for histories
-// that need its admin-correction schema or legacy date parser.
-package gardenoperations
+package publicgarden
 
 import (
 	"context"
@@ -13,12 +10,12 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// ErrUnsupportedHistory tells the caller to use the canonical TypeScript read.
-var ErrUnsupportedHistory = errors.New("garden operation history needs the TypeScript projector")
+// errOperationHistoryRequiresReplay selects the native event replay for histories that need it.
+var errOperationHistoryRequiresReplay = errors.New("garden operation history needs native event replay")
 
 // Summary follows the scene-only TypeScript repository response. Missing dates
 // are omitted while nullable target IDs are included.
-type Summary struct {
+type operationSummary struct {
 	ID               int     `json:"id"`
 	EntityID         int     `json:"entityId"`
 	RaisedBedID      *int    `json:"raisedBedId"`
@@ -27,11 +24,6 @@ type Summary struct {
 	CreatedAt        string  `json:"createdAt"`
 	ScheduledDate    *string `json:"scheduledDate,omitempty"`
 	CompletedAt      *string `json:"completedAt,omitempty"`
-}
-
-// Querier accepts a pgx connection, pool or transaction.
-type Querier interface {
-	Query(context.Context, string, ...any) (pgx.Rows, error)
 }
 
 // Use the latest timeline event for selection, as operationsRepo.ts does. An
@@ -85,9 +77,9 @@ WHERE op.account_id = $1 AND op.garden_id = $2
   AND op.is_deleted = false AND op.raised_bed_id IS NOT NULL
 ORDER BY op.timestamp DESC, op.id ASC`
 
-// Read returns summaries for the garden and account whose visibility the
+// readCompactApplied returns summaries for the garden and account whose visibility the
 // caller has already checked. A failed read never returns partial history.
-func Read(ctx context.Context, db Querier, accountID string, gardenID int) ([]Summary, error) {
+func readCompactApplied(ctx context.Context, db Database, accountID string, gardenID int) ([]operationSummary, error) {
 	rows, err := db.Query(ctx, summaryRowsQuery, pgx.QueryExecModeExec, accountID, gardenID)
 	if err != nil {
 		return nil, fmt.Errorf("query garden operation summaries: %w", err)
@@ -96,10 +88,10 @@ func Read(ctx context.Context, db Querier, accountID string, gardenID int) ([]Su
 	return readSummaries(rows)
 }
 
-func readSummaries(rows pgx.Rows) ([]Summary, error) {
-	summaries := make([]Summary, 0)
+func readSummaries(rows pgx.Rows) ([]operationSummary, error) {
+	summaries := make([]operationSummary, 0)
 	for rows.Next() {
-		var summary Summary
+		var summary operationSummary
 		var createdAt time.Time
 		var completedAt *time.Time
 		var scheduledDate *string
@@ -120,11 +112,11 @@ func readSummaries(rows pgx.Rows) ([]Summary, error) {
 	return summaries, nil
 }
 
-func (summary *Summary) formatDates(createdAt time.Time, scheduledDate *string, completedAt *time.Time, hasAdminCorrection bool) error {
+func (summary *operationSummary) formatDates(createdAt time.Time, scheduledDate *string, completedAt *time.Time, hasAdminCorrection bool) error {
 	if hasAdminCorrection {
-		// The TypeScript schema validates the entire correction, including fields
-		// the scene does not return. Do not interpret a partial or older payload.
-		return fmt.Errorf("%w: admin correction", ErrUnsupportedHistory)
+		// The Native event replay validates the entire correction, including fields
+		// outside the compact projection.
+		return fmt.Errorf("%w: admin correction", errOperationHistoryRequiresReplay)
 	}
 	var err error
 	summary.CreatedAt, err = formatDate(createdAt)
@@ -154,7 +146,7 @@ func parseScheduleDate(value *string) (*string, error) {
 	// JavaScript Date accepts additional legacy encodings. Restrict native
 	// replay to unambiguous ISO values and use the original parser otherwise.
 	if !isoScheduleDate.MatchString(*value) {
-		return nil, fmt.Errorf("%w: non-ISO schedule date", ErrUnsupportedHistory)
+		return nil, fmt.Errorf("%w: non-ISO schedule date", errOperationHistoryRequiresReplay)
 	}
 	layout := time.RFC3339Nano
 	if len(*value) == len(time.DateOnly) {
@@ -162,7 +154,7 @@ func parseScheduleDate(value *string) (*string, error) {
 	}
 	parsed, err := time.Parse(layout, *value)
 	if err != nil {
-		return nil, fmt.Errorf("%w: unrecognized schedule date", ErrUnsupportedHistory)
+		return nil, fmt.Errorf("%w: unrecognized schedule date", errOperationHistoryRequiresReplay)
 	}
 	formatted, err := formatDate(parsed)
 	if err != nil {
@@ -174,7 +166,7 @@ func parseScheduleDate(value *string) (*string, error) {
 func formatDate(date time.Time) (string, error) {
 	utc := date.UTC()
 	if utc.Year() < 0 || utc.Year() > 9999 {
-		return "", fmt.Errorf("%w: extended ISO date", ErrUnsupportedHistory)
+		return "", fmt.Errorf("%w: extended ISO date", errOperationHistoryRequiresReplay)
 	}
 	return utc.Format("2006-01-02T15:04:05.000Z"), nil
 }

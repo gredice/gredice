@@ -4,6 +4,7 @@ import {
     type LocalSnowCoverArea,
     LocalSnowCoverField,
     localSnowCoverCaps,
+    localSnowCoverChunkKeys,
     localSnowCoverReaches,
     localSnowCoverShaderPars,
     localSnowCoverStyle,
@@ -98,6 +99,35 @@ describe('local snow cover', () => {
         assert.equal(localSnowCoverReaches(rects, 4.5, 0), false);
         assert.equal(localSnowCoverReaches(rects, 20, 20), false);
         assert.equal(localSnowCoverReaches([], 0, 0), false);
+    });
+
+    it('names the chunks it reaches, so only their ground keeps its tiles', () => {
+        const chunk = (key: string, ...xs: number[]) => ({
+            key,
+            instances: xs.map((x) => ({
+                position: [x, 0, 0] as const,
+            })),
+        });
+        const chunks = [
+            chunk('0:0', 0, 1, 2),
+            // One block within reach is enough.
+            chunk('1:0', 8, 4),
+            chunk('2:0', 16, 17),
+        ];
+        assert.deepEqual(
+            localSnowCoverChunkKeys([area('magic', 0, 0)], chunks),
+            ['0:0', '1:0'],
+        );
+        assert.deepEqual(localSnowCoverChunkKeys([], chunks), []);
+        // The nearest block it leaves out (centred 4.5 away) lies wholly past
+        // the fade, so a merged chunk takes no local cover at all.
+        assert.equal(
+            localSnowCoverReaches([area('magic', 0, 0)], 4.5, 0),
+            false,
+        );
+        for (const z of [-0.5, 0, 0.5]) {
+            assert.equal(resolveLocalSnowCover(area('magic', 0, 0), 4, z), 0);
+        }
     });
 
     it('caps what stands in the area or anywhere in its fade', () => {

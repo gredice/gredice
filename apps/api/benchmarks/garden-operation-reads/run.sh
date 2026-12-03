@@ -10,8 +10,6 @@ export TZ=UTC
 unset POSTGRES_URL TEST_POSTGRES_URL TEST_ENV GREDICE_TEST_DB_PROVIDER
 unset GREDICE_TEST_DB_CONTAINER GREDICE_TEST_DB_NAME GREDICE_TEST_DB_PGLITE_DIR
 unset GREDICE_TEST_DB_RUN_MARKER GREDICE_TEST_DB_RUN_TOKEN GREDICE_TEST_DB_ADMIN_URL
-unset VERCEL_ENV VERCEL_URL GREDICE_GARDEN_OPERATIONS_GO_ORIGIN
-unset GREDICE_GARDEN_OPERATIONS_GO_SECRET
 
 cleanup() {
     local status=$?
@@ -38,13 +36,12 @@ if [[ -n "${GREDICE_STORAGE_TEST_DB_ADMIN_URL:-}" ]]; then
 fi
 
 cd "$repo_root"
-go -C apps/api build -o "$benchmark_tmp/read-garden-operations" ./benchmarks/garden-operation-reads
 (cd "$storage_dir" && bash ./tests/startTestDb.sh) | sed '/^[[:space:]]*POSTGRES_URL=/d'
 if grep -qx 'GREDICE_TEST_DB_PROVIDER=pglite' "$GREDICE_STORAGE_TEST_ENV_FILE"; then
-    echo 'A local PostgreSQL server or Docker is required for the native Go read.' >&2
+    echo 'A local PostgreSQL server or Docker is required for this benchmark.' >&2
     exit 1
 fi
 bash "$storage_dir/tests/migrateTestDb.sh"
 pnpm --filter api exec node --import tsx --conditions=react-server \
     --env-file="$GREDICE_STORAGE_TEST_ENV_FILE" \
-    ./benchmarks/garden-operation-reads/compare.mts "$benchmark_tmp/read-garden-operations" "$@"
+    ./benchmarks/garden-operation-reads/compare.mts "$@"

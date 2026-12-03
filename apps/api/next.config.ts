@@ -5,6 +5,10 @@ import {
 } from '../../scripts/app-registry.ts';
 
 const app = getAppByName('api');
+const nativeGardenScene = {
+    source: '/api/gardens/:gardenId/public',
+    destination: '/api/internal/garden/native-public?gardenId=:gardenId',
+};
 const nextConfig: NextConfig = {
     reactStrictMode: true,
     logging: {
@@ -18,6 +22,39 @@ const nextConfig: NextConfig = {
     async rewrites() {
         return {
             beforeFiles: [
+                ...(process.env.TEST_ENV === '1'
+                    ? [
+                          {
+                              source: '/api/gardens/public',
+                              destination:
+                                  '/api/internal/garden/native-directory',
+                              has: [
+                                  {
+                                      type: 'header' as const,
+                                      key: 'x-gredice-garden-directory-mode',
+                                      value: 'go',
+                                  },
+                              ],
+                          },
+                      ]
+                    : []),
+                ...(process.env.GREDICE_PUBLIC_GARDEN_NATIVE === '1'
+                    ? [nativeGardenScene]
+                    : process.env.TEST_ENV === '1' ||
+                        process.env.VERCEL_ENV === 'preview'
+                      ? [
+                            {
+                                ...nativeGardenScene,
+                                has: [
+                                    {
+                                        type: 'header' as const,
+                                        key: 'x-gredice-garden-beds-benchmark-mode',
+                                        value: 'native-direct',
+                                    },
+                                ],
+                            },
+                        ]
+                      : []),
                 // Preserve the guarded transport probe when Go serves the public forecast.
                 {
                     source: '/api/data/weather',

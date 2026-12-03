@@ -18,11 +18,21 @@ import {
     readTriangle,
     type Triangle3,
 } from './blockFaceCoverage';
+import {
+    type BlockStripMode,
+    type BlockStripPlan,
+    joinBlockStrips,
+    planBlockStrips,
+    type StripEdge,
+    type ZeroAreaTriangle,
+} from './greedyBlockStrips';
 
 type UvMode = 'unused' | 'repeat' | 'continuous';
 type Options = {
     uv?: UvMode;
     waterTop?: boolean;
+    /** What the material does with zero-area triangles; `keep` by default. */
+    strips?: BlockStripMode;
 };
 type Corners = [number, number, number, number];
 type Rect = {
@@ -147,6 +157,11 @@ function canonicalDirection(edge: Point3) {
     return edge.map((value) => value / length);
 }
 
+function edgeKey(a: Point3, b: Point3) {
+    const [from, to] = [a, b].map((point) => point.map(faceKey).join(','));
+    return from < to ? `${from}|${to}` : `${to}|${from}`;
+}
+
 // Grid blocks (including ramps) project to rectangles along a world axis.
 // An oblique authored rectangle can also use its own pair of orthogonal legs.
 function projectFace(points: Triangle3, vertices: number[], axis: number) {
@@ -203,7 +218,8 @@ export function prepareBlockGeometry(
     const count = source.index?.count ?? pos?.count ?? 0;
     const boundaries = new Map<number, BlockBoundaryFace>();
     const groups = new Map<string, Rect[]>();
-    const plan = { source, boundaries, groups };
+    const strips: BlockStripPlan = { never: [], open: [], quads: [] };
+    const plan = { source, boundaries, groups, strips };
     if (
         !count ||
         source.groups.length ||
@@ -230,17 +246,31 @@ export function prepareBlockGeometry(
         : undefined;
     const halves = new Map<string, Rect>();
     const indexAt = (offset: number) => source.index?.getX(offset) ?? offset;
+    const zeroArea: ZeroAreaTriangle[] = [];
+    // The faces on each edge, for the strips that snow opens along it.
+    const lifts = options.strips === 'lift';
+    const faceEdges = new Map<string, number[]>();
 
     for (let offset = 0; offset < count; offset += 3) {
         const triangle = readTriangle(source, offset);
         const boundary = blockBoundaryFace(triangle);
-        if (!boundary) continue;
-        boundaries.set(offset, boundary);
         const vertices = [
             indexAt(offset),
             indexAt(offset + 1),
             indexAt(offset + 2),
         ];
+        if (!boundary) {
+            zeroArea.push({ offset, vertices });
+            continue;
+        }
+        boundaries.set(offset, boundary);
+        if (lifts)
+            for (let i = 0; i < 3; i++) {
+                const key = edgeKey(triangle[i], triangle[(i + 1) % 3]);
+                const faces = faceEdges.get(key);
+                if (faces) faces.push(offset);
+                else faceEdges.set(key, [offset]);
+            }
         const projection = projectFace(triangle, vertices, boundary.axis);
         if (!projection) continue;
         const { x0, x1, y0, y1, corners, determinant } = projection;
@@ -316,6 +346,11 @@ export function prepareBlockGeometry(
         if (group) group.push(other);
         else groups.set(plane, [other]);
     }
+    plan.strips = planBlockStrips(source, zeroArea, options.strips ?? 'keep', {
+        ignoreUv: options.uv === 'unused',
+    });
+    for (const strip of plan.strips.open)
+        strip.faces = faceEdges.get(edgeKey(strip.a, strip.b)) ?? [];
 
     return plan;
 }
@@ -334,11 +369,91 @@ export function hiddenBlockFaces(
     return hidden;
 }
 
+// Edges are tile edges in metres; this only absorbs float32 transform roundoff.
+const stripEdgeTolerance = 1e-4;
+
+type RectFrame = {
+    origin: Point3;
+    u: Point3;
+    v: Point3;
+    uu: number;
+    uv: number;
+    vv: number;
+};
+
+function rectFrame(
+    position: BufferGeometry['attributes'][string],
+    corners: Corners,
+): RectFrame {
+    const corner = (index: number): Point3 => [
+        position.getX(index),
+        position.getY(index),
+        position.getZ(index),
+    ];
+    const origin = corner(corners[0]);
+    const u = difference(corner(corners[1]), origin);
+    const v = difference(corner(corners[3]), origin);
+    return { origin, u, v, uu: dot(u, u), uv: dot(u, v), vv: dot(v, v) };
+}
+
+// Whether a point lies on a merged face: strictly inside it when `open`,
+// else anywhere up to and on its outline.
+function onRect(frame: RectFrame, point: Point3, open: boolean) {
+    const { origin, u, v, uu, uv, vv } = frame;
+    const d = difference(point, origin);
+    const du = dot(d, u),
+        dv = dot(d, v);
+    const determinant = uu * vv - uv * uv;
+    if (determinant <= 0) return false;
+    const s = (du * vv - dv * uv) / determinant;
+    const t = (dv * uu - du * uv) / determinant;
+    const off = Math.hypot(
+        d[0] - s * u[0] - t * v[0],
+        d[1] - s * u[1] - t * v[1],
+        d[2] - s * u[2] - t * v[2],
+    );
+    if (off > stripEdgeTolerance) return false;
+    const margin = open ? 1 : -1;
+    const ms = (margin * stripEdgeTolerance) / Math.sqrt(uu);
+    const mt = (margin * stripEdgeTolerance) / Math.sqrt(vv);
+    return s > ms && s < 1 - ms && t > mt && t < 1 - mt;
+}
+
+// A zero-area strip (a snow skirt, a crease bridge, a welt or a hem) closes
+// the gap where the lifted snow of two faces could part. One whose edge runs
+// through the inside of a merged face has nothing to close when every face
+// on that edge is merged into that face or hidden: the face lifts as one
+// there. A face that stands on the merged face's plane from behind (a ramp's
+// back wall on the floor it shares with the next ramp's toe) still lifts
+// apart from it, so its strips stay, as do strips on a merged face's outline.
+function runsInsideMergedFace(
+    faces: readonly { frame: RectFrame; offsets: ReadonlySet<number> }[],
+    strip: StripEdge,
+    hidden: ReadonlySet<number>,
+) {
+    if (!strip.faces.length) return false;
+    const middle: Point3 = [
+        (strip.a[0] + strip.b[0]) / 2,
+        (strip.a[1] + strip.b[1]) / 2,
+        (strip.a[2] + strip.b[2]) / 2,
+    ];
+    return faces.some(
+        ({ frame, offsets }) =>
+            strip.faces.every(
+                (face) => hidden.has(face) || offsets.has(face),
+            ) &&
+            onRect(frame, middle, true) &&
+            onRect(frame, strip.a, false) &&
+            onRect(frame, strip.b, false),
+    );
+}
+
 export function meshBlockSurfaces(
-    { source, groups }: BlockGeometryPlan,
+    { source, groups, strips }: BlockGeometryPlan,
     hidden: ReadonlySet<number>,
 ) {
     const removed = new Set(hidden);
+    for (const offset of strips.never) removed.add(offset);
     const merged: Rect[] = [];
     for (const group of groups.values()) {
         if (group.length < 2) continue;
@@ -361,14 +476,30 @@ export function meshBlockSurfaces(
     if (!removed.size && !merged.length) return source;
     for (const rect of merged)
         for (const offset of rect.sourceOffsets) removed.add(offset);
+    if (merged.length && strips.open.length) {
+        const position = source.getAttribute('position');
+        const faces = merged.map((rect) => ({
+            frame: rectFrame(position, rect.corners),
+            offsets: new Set(rect.sourceOffsets),
+        }));
+        for (const strip of strips.open)
+            if (runsInsideMergedFace(faces, strip, hidden))
+                removed.add(strip.offset);
+    }
+    const joinedStrips = joinBlockStrips(
+        strips.quads,
+        removed,
+        stripEdgeTolerance,
+    );
 
-    return compactGeometry(source, removed, merged);
+    return compactGeometry(source, removed, merged, joinedStrips);
 }
 
 function compactGeometry(
     source: BufferGeometry,
     removed: Set<number>,
     merged: Rect[],
+    extraTriangles: readonly number[],
 ) {
     const pos = source.getAttribute('position');
     const count = source.index?.count ?? pos.count;
@@ -409,6 +540,7 @@ function compactGeometry(
             ...(rect.positive ? [a, b, c, a, c, d] : [a, c, b, a, d, c]),
         );
     }
+    for (const old of extraTriangles) indices.push(vertex(old));
 
     const geometry = new BufferGeometry();
     for (const [name, attribute] of attributes) {

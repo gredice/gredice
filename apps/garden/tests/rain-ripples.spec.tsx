@@ -1,10 +1,13 @@
 import { RainRippleFixture } from '../../../packages/game/tests/RainRippleFixture';
+import { settledSample } from './rippleSamples';
 import { settleWebglScene } from './webglCapture';
 import { expect as baseExpect, test } from './webglComponentTest';
 
-// Software WebGL runners settle shared weather over fewer rendered frames.
-const expect = baseExpect.configure({ timeout: 15_000 });
-test.setTimeout(60_000);
+// Shared weather eases per rendered frame (at most 64 ms of easing each), so
+// the ground needs about 17 frames to turn fully wet, and software WebGL
+// beside other tests can take seconds a frame. Waits allow for that.
+const expect = baseExpect.configure({ timeout: 60_000 });
+test.setTimeout(180_000);
 
 test('frozen ripples repeat across remounts and change with the shared clock', async ({
     mount,
@@ -199,6 +202,7 @@ for (const date of ['summer', 'winter'] as const) {
 
 test('rain and autumn layers add only one ripple draw and 96 triangles', async ({
     mount,
+    page,
 }) => {
     const fixture = await mount(<RainRippleFixture precipitation />);
     const sample = async () =>
@@ -206,11 +210,11 @@ test('rain and autumn layers add only one ripple draw and 96 triangles', async (
     await expect
         .poll(async () => (await sample()).wetness)
         .toBeGreaterThanOrEqual(0.995);
-    const active = await sample();
+    const active = await settledSample(page, sample);
     expect(active.count).toBe(48);
     await fixture.update(<RainRippleFixture precipitation mounted={false} />);
     await expect.poll(async () => (await sample()).count).toBe(0);
-    const baseline = await sample();
+    const baseline = await settledSample(page, sample);
     expect(active.calls - baseline.calls).toBe(1);
     expect(active.triangles - baseline.triangles).toBe(96);
 });
@@ -231,6 +235,7 @@ test('active drags suppress ripples until placement finishes', async ({
 for (const surface of ['Block_Water', 'Block_Swamp_Water']) {
     test(`${surface} responds to light rain without ground puddles`, async ({
         mount,
+        page,
     }) => {
         const fixture = await mount(
             <RainRippleFixture surface={surface} rain={0.4} date="summer" />,
@@ -243,7 +248,7 @@ for (const surface of ['Block_Water', 'Block_Swamp_Water']) {
         await expect
             .poll(async () => (await sample()).wetness)
             .toBeGreaterThanOrEqual(0.39);
-        const active = await sample();
+        const active = await settledSample(page, sample);
         expect(active.puddles).toBe(0);
         expect(active.rain).toBe(0.4);
         expect(active.wetness).toBeLessThanOrEqual(0.4);
@@ -264,7 +269,7 @@ for (const surface of ['Block_Water', 'Block_Swamp_Water']) {
         await expect.poll(async () => (await sample()).count).toBe(0);
         // Light rings are too faint to change canvas bytes at this view; the
         // stool's retired wet overlay sheen used to. Check the ring draw.
-        const baseline = await sample();
+        const baseline = await settledSample(page, sample);
         expect(active.calls - baseline.calls).toBe(1);
         expect(active.triangles - baseline.triangles).toBe(32);
         for (const props of [
@@ -327,7 +332,7 @@ test('mixed water and ground keep one capped batch across rain transitions', asy
     await expect
         .poll(async () => (await sample()).wetness)
         .toBeGreaterThanOrEqual(0.995);
-    const active = await sample();
+    const active = await settledSample(page, sample);
     expect(active.count).toBe(48);
     const kinds = active.surfaces.filter((_: number, i: number) => i % 2 === 0);
     expect(kinds).toContain(0);
@@ -340,7 +345,7 @@ test('mixed water and ground keep one capped batch across rain transitions', asy
     );
     await fixture.update(<RainRippleFixture mixedSurfaces mounted={false} />);
     await expect.poll(async () => (await sample()).count).toBe(0);
-    const baseline = await sample();
+    const baseline = await settledSample(page, sample);
     expect(active.calls - baseline.calls).toBe(1);
     expect(active.triangles - baseline.triangles).toBe(96);
     await fixture.update(<RainRippleFixture mixedSurfaces rain={0.4} />);

@@ -17,6 +17,7 @@ import {
 } from 'three';
 import { useSceneRenderRequest } from '../scene/SceneTime';
 import { useStaticOpaqueSceneCacheContent } from '../scene/StaticOpaqueSceneCache';
+import { liftsSnowSurface } from '../scene/weatherSurfaceMaterial';
 import { type BlockFaceCoverage, indexBlockFaces } from './blockFaceCoverage';
 import { BlockFaceNeighbors } from './blockFaceNeighbors';
 import {
@@ -144,6 +145,9 @@ export function GreedyBlockMesh({
         () =>
             prepareBlockGeometry(geometry, {
                 uv: blockMaterialUvMode(material),
+                // Ground moves its vertices only to lift snow. Without it the
+                // zero-area strips draw nothing at all.
+                strips: liftsSnowSurface(material) ? 'lift' : 'drop',
             }),
         [geometry, material],
     );
