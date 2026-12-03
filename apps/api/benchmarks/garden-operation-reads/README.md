@@ -58,7 +58,7 @@ The public garden scene route uses the worker when the API deployment has
 has a distinct value in Preview and Production. Private scene, preview-write,
 and diary requests use their existing TypeScript read paths. The public route
 falls back to the TypeScript reader on unsupported history, rejected responses,
-timeouts, and request failures.
+timeouts, and request failures. The 200 ms worker deadline caps the extra wait before fallback on cold or queued Vercel invocations.
 
 Check the public scene's `garden-operations` Server-Timing metric to confirm
 which reader served it. Remove the worker secret from the affected environment

@@ -38,6 +38,15 @@ test('public garden summaries use a scoped worker and fall back to the canonical
         exports: { getAppliedRaisedBedOperationSummariesForGarden: fallback },
     });
 
+    const timeout = t.mock.method(
+        AbortSignal,
+        'timeout',
+        (milliseconds: number) => {
+            assert.equal(milliseconds, 200);
+            return new AbortController().signal;
+        },
+    );
+
     let mode: 'success' | 'legacy' | 'malformed' | 'failure' = 'success';
     const fetch = t.mock.method(
         globalThis,
@@ -97,5 +106,6 @@ test('public garden summaries use a scoped worker and fall back to the canonical
         'http://untrusted.example';
     await read('account-owner', 72);
     assert.equal(fetch.mock.callCount(), 4);
+    assert.equal(timeout.mock.callCount(), 4);
     assert.equal(fallback.mock.callCount(), 4);
 });

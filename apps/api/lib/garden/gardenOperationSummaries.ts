@@ -3,7 +3,8 @@ import { getVercelOidcToken } from '@vercel/functions/oidc';
 import { z } from 'zod';
 
 const path = '/api/internal/garden/operation-summaries';
-const nativeBudgetMs = 1_000;
+// Keep the read responsive when a cold remote worker queues before startup.
+const nativeBudgetMs = 200;
 const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 const timestamp = z.iso
