@@ -374,9 +374,9 @@ other builds or tests ran, and each build's runs started only once the
 1-minute load average was under 3 and no other process used more than 30%
 CPU. The 1-minute load average, sampled every 20 s through the six rounds,
 had a median of 1.7 and ranged from 0.8 to 2.9. Background processes
-(Spotlight, update and crash-report services, other open apps) took up to
-two CPU cores for single samples; no run stood out with them, so no round
-was discarded.
+(Spotlight, update and crash-report services, other open apps) took about
+two CPU cores at most, in single samples; no run stood out with them, so no
+round was discarded.
 
 | High-target garden, terrain drawn live | `main` | Branch | Branch vs `main` |
 | --- | ---: | ---: | ---: |
@@ -481,10 +481,11 @@ took longer in every row:
 | Emulated phone: low tier, 390 × 844, DPR 1, CPU 4× | 10.50 ms (10.5–10.9), 256 draws | 7.80 ms (7.7–8.3), 160 draws | +35% |
 
 After the v2 frames the clock read 14,083 to 14,384 s, against 15 s with
-v3. The fauna simulation ran about three times as many steps (about 370
-against 120 to 150 over a run's frames and probe), and the animals ended up
-elsewhere: the animals in view went from 11 to 6 or 7, against 9 or 10 with
-v3, and a butterfly left where with v3 one or two more arrived. The
+v3. The fauna simulation ran about three times as many steps (364 to 397
+against 120 to 153 over a run's frames and probe), and the animals ended up
+elsewhere: the animals in view went from 10 or 11 to 6 or 7, against 9 or
+10 with v3, and a butterfly often left where with v3 one or two more
+arrived. The
 fixture's clear-day weather (no cloud, rain or wind) did not change,
 captures before and after the frames looked normal with either clock, and
 at the low tier every draw went to the screen with either clock, so v2
@@ -686,7 +687,9 @@ sample (`scripts/game-profile-fenced-frames.mjs`):
   frame. `gl.finish()` is not a fence here: under ANGLE's Metal
   backend it returned after about 2 ms whether the frame was 1280 × 720 or
   2560 × 1440, while the pixel read took 10.3 and 16.7 ms for the same
-  frames. The GPU timer (`EXT_disjoint_timer_query_webgl2`) around the
+  frames (measured on 2026-12-02 on a shared machine, with v1's millisecond
+  clock, so these show what each call waits for, not today's frame costs).
+  The GPU timer (`EXT_disjoint_timer_query_webgl2`) around the
   same frames read 7.7 ms at 1x and 17.0 ms at 2x in one run and 9.5 and
   12.5 ms in the next, so on a shared machine it does not separate the
   frame from other GPU work.
