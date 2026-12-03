@@ -1694,7 +1694,10 @@ async function readAppliedRaisedBedOperationsForGarden(
                 isNotNull(operations.raisedBedId),
             ),
         )
-        .orderBy(desc(operations.timestamp));
+        .orderBy(
+            desc(operations.timestamp),
+            ...(sceneOnly ? [asc(operations.id)] : []),
+        );
 
     // This repository path is read-only. Retry only a failed event page so a
     // transport disconnect cannot discard otherwise complete public history.

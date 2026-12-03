@@ -69,6 +69,7 @@ import {
     getNotification,
     getOperationsByIds,
     getOperationsPage,
+    getOwnedGardenOperationTargets,
     getPreviousPlantStatusChangedAtForUpdate,
     getPublicGarden,
     getPublicGardens,
@@ -137,6 +138,7 @@ import {
     deleteRealGardenForAccount,
     parseGardenDeletionId,
 } from '../../../lib/garden/gardenDeletionService';
+import { readPublicGardenOperationSummaries } from '../../../lib/garden/gardenOperationSummaries';
 import { serializeGardenOperationEvidence } from '../../../lib/garden/gardenOperationsSerialization';
 import {
     canAccessGardenPreviewSource,
@@ -795,7 +797,11 @@ function serializeGardenStacks(garden: GardenDetail, blocks: GardenBlocks) {
     );
 }
 
-function createGardenOperationTargetMaps(garden: GardenDetail) {
+function createGardenOperationTargetMaps(
+    garden: NonNullable<
+        Awaited<ReturnType<typeof getOwnedGardenOperationTargets>>
+    >,
+) {
     return {
         targetsByRaisedBedId: new Map(
             garden.raisedBeds.map((raisedBed) => [
@@ -1291,9 +1297,12 @@ const app = {
             }
 
             const { accountId } = context.get('authContext');
-            const garden = await getGarden(gardenIdNumber);
+            const garden = await getOwnedGardenOperationTargets({
+                accountId,
+                gardenId: gardenIdNumber,
+            });
 
-            if (!garden || garden.accountId !== accountId) {
+            if (!garden) {
                 return context.json({ error: 'Garden not found' }, 404);
             }
 
@@ -1363,20 +1372,8 @@ const app = {
                     : undefined,
             });
 
-            const targetsByRaisedBedId = new Map(
-                garden.raisedBeds.map((raisedBed) => [
-                    raisedBed.id,
-                    `Gredica: ${raisedBed.name}`,
-                ]),
-            );
-            const targetsByRaisedBedFieldId = new Map(
-                garden.raisedBeds.flatMap((raisedBed) =>
-                    raisedBed.fields.map((field) => [
-                        field.id,
-                        `Polje ${field.positionIndex + 1} • ${raisedBed.name}`,
-                    ]),
-                ),
-            );
+            const { targetsByRaisedBedFieldId, targetsByRaisedBedId } =
+                createGardenOperationTargetMaps(garden);
 
             return context.json({
                 items: operationsPage.items.map((operation) =>
@@ -2207,7 +2204,7 @@ const app = {
             }
 
             const [operations, queuedTasks] = await Promise.all([
-                getAppliedRaisedBedOperationSummariesForGarden(
+                readPublicGardenOperationSummaries(
                     garden.accountId,
                     gardenIdNumber,
                 ),
@@ -2216,7 +2213,7 @@ const app = {
             const gardenDetails = await serializeGardenDetails(
                 garden,
                 blocks,
-                operations,
+                operations.items,
                 { publicView: true },
             );
             const {
@@ -2226,6 +2223,9 @@ const app = {
             } = gardenDetails;
             const likeCounts = await getGardenLikeCounts([garden.id]);
 
+            context.header('Server-Timing', operations.serverTiming, {
+                append: true,
+            });
             return context.json({
                 ...publicGardenDetails,
                 members: garden.members,
