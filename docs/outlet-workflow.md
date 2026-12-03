@@ -53,6 +53,15 @@ Reservation states:
 
 Price, sowing date, and initial plant status are copied from the offer into the reservation when the hold is created. Later offer edits do not change the paid conversion snapshot.
 
+## Public offer list cache
+
+`GET /api/outlet/offers` uses Gredice Redis for two public list snapshots, one
+for each `includeSoldOut` value. The nominal TTL is 15 seconds (13–17 seconds
+with jitter). Publishing a new offer or editing an existing one evicts both
+variants after the database write. The list checks offer end times on each
+request. Displayed quantities can lag until the snapshot expires. Offer details,
+reservation, and checkout read current availability from PostgreSQL.
+
 ## Happy path
 
 1. Admin creates an offer with plant sort, sowing date, image URLs, outlet price, optional compare price, quantity, start/end time, and status.

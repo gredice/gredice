@@ -220,8 +220,9 @@ test('shared featured counts preserve ranking while current public metadata prev
     const metadataReads = t.mock.method(storage(), 'select');
     const ownerReads = t.mock.method(storage(), 'selectDistinctOn');
     assert.deepEqual(await getFeaturedPublicGardenSummaries(), cold);
-    assert.equal(metadataReads.mock.callCount(), 2);
-    assert.equal(ownerReads.mock.callCount(), 1);
+    const warmSqlReads = metadataReads.mock.callCount();
+    assert.equal(warmSqlReads, 1);
+    assert.equal(ownerReads.mock.callCount(), 0);
     assert.equal(fieldReads.mock.callCount(), 0);
     assert.equal(eventReads.mock.callCount(), 0);
     const publicList = await getPublicGardens();
@@ -234,8 +235,7 @@ test('shared featured counts preserve ranking while current public metadata prev
     t.diagnostic(
         JSON.stringify({
             summaryBytes: Buffer.byteLength(JSON.stringify({ items: cold })),
-            warmSqlReads:
-                metadataReads.mock.callCount() + ownerReads.mock.callCount(),
+            warmSqlReads,
             warmFieldReads: fieldReads.mock.callCount(),
             warmEventReads: eventReads.mock.callCount(),
             cachedProjectionKeys: values.size,

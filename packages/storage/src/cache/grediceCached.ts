@@ -8,7 +8,11 @@ export const grediceCacheKeys = {
     featuredPublicGardenIds: 'publicGardens:featuredIds:v1',
     publicGardenActivePlantCounts: 'publicGardens:activePlantCounts:v1',
     publicPlantStatistics: 'publicPlantStatistics:v1',
+    publicOutletOffers: (includeSoldOut: boolean) =>
+        `publicOutletOffers:v1:${includeSoldOut ? 'all' : 'available'}`,
 };
+
+export const publicOutletOffersCacheTtlSeconds = 15;
 
 export async function grediceCached<T>(
     key: string,
@@ -30,5 +34,12 @@ export async function bustFeaturedPublicGardenCache() {
     await Promise.all([
         bustGrediceCached(grediceCacheKeys.featuredPublicGardenIds),
         bustGrediceCached(grediceCacheKeys.publicGardenActivePlantCounts),
+    ]);
+}
+
+export async function bustPublicOutletOffersCache() {
+    await Promise.all([
+        bustGrediceCached(grediceCacheKeys.publicOutletOffers(false)),
+        bustGrediceCached(grediceCacheKeys.publicOutletOffers(true)),
     ]);
 }
