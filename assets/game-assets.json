@@ -1419,7 +1419,7 @@
             "source": "Horse.blend",
             "output": "Horse.glb",
             "preload": "lazy",
-            "version": "e4d929a41350",
+            "version": "e991a043f9f2",
             "objects": [
                 "Horse_Root",
                 "Horse_BodyPivot",
