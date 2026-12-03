@@ -475,23 +475,31 @@ Triangles in the file, before and after, from `glbdiff`:
 The cow draws one of its two coat nodes and the ladybug hides its
 underwings at rest. The hedgehog's before is the branch point; the in-place
 pass had given it 1,876. The slug's after includes the real middle, foot
-and lower feelers of decision 4 (1,938 when they were nubs). The first 17 GLBs shrank from 2,769,560 to
-1,392,312 bytes; the hedgehog's grew from 70,104 to 72,964. In
-the `fauna-heavy` profile the frame has about 25% more triangles (117,700
-against 93,900), the same draw calls, and no measurable change in GPU or CPU
-frame time, measured in the set audit before the polish pass, which kept the
-counts within a few percent.
+and lower feelers of decision 4 (1,938 when they were nubs). The first 17
+GLBs shrank from 2,769,560 to 1,398,536 bytes (1,392,312 before decisions 3
+and 4 rebuilt the frog, slug and bat); the hedgehog's grew from 70,104 to
+72,964. In the `fauna-heavy` profile the frame has about 25% more
+triangles (117,700 against 93,900), the same draw calls, and no measurable
+change in GPU or CPU frame time, measured in the set audit before the
+polish pass, which kept the counts within a few percent.
 
-Rigs are unchanged: `rigcmp` finds the same nodes, transforms, parents,
-keyframes and material names as at the branch point for all 17 (the slug's
-pivots have since moved to its joints, decision 4), `glbdiff` is
-`ok`, and each node keeps one material (only `Dog_Body` and `Dog_Head` had
-several before and keep them). The hedgehog's `glbdiff` is `ok` against
-both the branch point and the in-place pass. In the set audit, sampling every
-`/debug/animals` scene with triggered behaviours found no visible part
-detached by more than 0.002 game units; the old frog front feet and cat paws
-were detached by 0.007 to 0.009. The frog rebuilt after that passes the same
-checks in Blender for every clip.
+Rigs are unchanged apart from what decisions 3 and 4 changed on purpose, as
+GAME_ART.md, "Rig contract", allows. For the other 14 of the first 17,
+`rigcmp` finds the same nodes, transforms, parents, keyframes and material
+names as at the branch point and `glbdiff` is `ok`. In the frog,
+`Frog_Blink` keys the eyes and glints instead of the lids (decision 3). In
+the slug, each pivot has moved to its joint and its children moved back by
+the same amount; in the bat, the four elbow and hand pivots have moved to
+the elbow and wrist and their eight channels in `Bat_Flap` and `Bat_Roost`
+changed (decision 4). The three add or remove no node, mesh, clip or
+material name; `Slug_Foot` and ten bat wing nodes now use another of their
+animal's existing materials. Each node keeps one material (only `Dog_Body`
+and `Dog_Head` had several before and keep them). The hedgehog's
+`glbdiff` is `ok` against both the branch point and the in-place pass. In
+the set audit, sampling every `/debug/animals` scene with triggered
+behaviours found no visible part detached by more than 0.002 game units;
+the old frog front feet and cat paws were detached by 0.007 to 0.009. The
+frog rebuilt after that passes the same checks in Blender for every clip.
 
 Runtime code changed with the models:
 
@@ -525,7 +533,8 @@ The improvements below are follow-ups under #5933:
 
 - triangle budget, size, critter glints, insects, back view and pairs (1, 2,
   5, 6, 7): #5921;
-- frog blink, slug and bat pivots, cow graze pitch (3, 4, 9): #5922;
+- frog blink, slug and bat pivots, cow graze pitch (3, 4, 9): #5922,
+  settled (see 3, 4 and 9);
 - hedgehog redesign (8): #5923, settled (see 8);
 - ladybug cover (10): #5924, settled (see 10).
 
@@ -551,11 +560,12 @@ The improvements below are follow-ups under #5933:
    heavy brow for a partial squint, or change the code or clip (for example
    scale `Frog_Eye_*` vertically)?~~ Decided 2026-12-02 (#5922): the clip
    changes, the code does not. `party_animals/frog.py` now writes
-   `Frog_Blink`, the one clip a module may write (GAME_ART.md, "Rig
-   contract"): over the same 12 frames, each eye squashes to 0.1 of its
-   height toward its dome's equator and sinks under the green dome from the
-   top like a lid, leaving a thin ink line from frame 5 to 8, and each glint
-   shrinks onto its centre under the same squash, gone from frame 4 to 9.
+   `Frog_Blink`, as the rig contract allows for a clip that cannot show on
+   the new model (GAME_ART.md, "Rig contract"): over the same 12 frames,
+   each eye squashes to 0.1 of its height toward its dome's equator and
+   sinks under the green dome from the top like a lid, leaving a thin ink
+   line from frame 5 to 8, and each glint shrinks onto its centre under the
+   same squash, gone from frame 4 to 9.
    A brow was not enough: at the default zoom the eye is about 5 pixels
    tall, so hiding its top third does not read, while the whole eye and
    its glint going green does. `Frogs.tsx` plays the clip as before, once
@@ -565,11 +575,11 @@ The improvements below are follow-ups under #5933:
    shuts to 15% of its height or less, that its glint is gone while it is
    shut, and that the glint never reaches further past its eye than at
    rest.
-4. **Motion with nothing to move.** The slug's body wave and glide stretch
+4. ~~**Motion with nothing to move.** The slug's body wave and glide stretch
    (`Slug_MiddlePivot`, `Slug_FootPivot`) and its lower feelers drive hidden
    nubs, and the bat's elbow and hand wing nodes are nubs, because those
    pivots sit at the model origin. Move the pivots to the joints (a rig and
-   code change), or accept?
+   code change), or accept?~~
    - Slug: decided 2026-12-02 (#5922), the pivots moved to the joints, as
      GAME_ART.md, "Rig contract", describes. Only node translations
      changed: each pivot moved and its children moved back, so the rest
@@ -691,9 +701,9 @@ Known limitations:
   butterfly's wing axis, the cow and rabbit breathing). The reference
   replay was not run. #5922 changes a fourth, the slug's `updateRig`
   (decision 4).
-- Everything is exported with Blender 5.2.2 (see below), the hedgehog
-  with 5.3.0; the kit uses no geometry nodes or modifiers, so mesh names
-  match 5.1.
+- Everything is exported with Blender 5.2.2 (see below), the hedgehog,
+  frog, slug and bat with 5.3.0; the kit uses no geometry nodes or
+  modifiers, so mesh names match 5.1.
 
 ## Not done yet
 
