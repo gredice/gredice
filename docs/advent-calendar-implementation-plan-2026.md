@@ -129,10 +129,10 @@ da bor pripada i računu koji to polje valjano otvori sljedeći dan.
 ### Završni poklon
 
 U administraciji pod **Prigode** otvori anketu za preuzimanje. Objavi
-pregledanu anketu i nakon zatvaranja kalendara provjeri popis primatelja i
-pošalji je računima koji još čekaju poklon. Upute trebaju sadržavati otkrivanje
-poklona, mjesto osobnog preuzimanja i način prethodne najave. Gredice snose
-dostavu unutar Hrvatske. Za sudionike izvan Hrvatske osobno preuzimanje je
+pregledanu anketu. Od 26. prosinca u 00:00 prema vremenu u Hrvatskoj provjeri
+popis primatelja i pošalji je računima koji još čekaju poklon. Upute trebaju
+sadržavati otkrivanje poklona, mjesto osobnog preuzimanja i način prethodne
+najave. Gredice snose dostavu unutar Hrvatske. Za sudionike izvan Hrvatske osobno preuzimanje je
 dostupno 90 dana od primitka uputa. Evidentiraj uručenje po računu u **Prigodama**.
 
 Zapisi o napretku, dodjelama, rezervaciji kupona i fizičkom poklonu koriste
