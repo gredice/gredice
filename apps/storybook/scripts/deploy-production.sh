@@ -51,15 +51,23 @@ mkdir -p "$deploy_root/apps/storybook"
 
 verify_main
 live_before=$(inspect_deployment "$domain" | jq -er .id)
-deployment_url=$("$vercel" deploy --cwd "$deploy_root" --scope gredice --yes \
+deployment=$("$vercel" deploy --cwd "$deploy_root" --scope gredice --yes --format=json \
     --prebuilt --prod --skip-domain --archive=tgz --meta "storybookCommit=$STORYBOOK_COMMIT_SHA")
-if [[ ! "$deployment_url" =~ ^https://[a-z0-9][a-z0-9-]*\.vercel\.app$ ]]; then
-    echo 'Vercel did not return a deployment URL.' >&2
+deployment_details=$(jq -er 'select(.status == "ok") | .deployment |
+    select(.target == "production" and .readyState == "READY" and .productionUrl == null) |
+    [.id, .url] | @tsv' <<< "$deployment")
+IFS=$'\t' read -r deployment_id deployment_url <<< "$deployment_details"
+deployment_host=${deployment_url#https://}
+if [[ ! "$deployment_id" =~ ^dpl_[a-zA-Z0-9]+$ ||
+      ! "$deployment_host" =~ ^[a-z0-9][a-z0-9-]*\.vercel\.app$ ]]; then
+    echo 'Vercel did not return a valid staged production deployment.' >&2
     exit 1
 fi
+deployment_url="https://$deployment_host"
 
-deployment_id=$(inspect_deployment "${deployment_url#https://}" |
-    jq -er --arg sha "$STORYBOOK_COMMIT_SHA" 'select(.meta.storybookCommit == $sha and .aliasAssigned == false) | .id')
+inspect_deployment "$deployment_host" |
+    jq -e --arg sha "$STORYBOOK_COMMIT_SHA" --arg id "$deployment_id" \
+        '.id == $id and .meta.storybookCommit == $sha and .readySubstate == "STAGED"' >/dev/null
 
 # Compare the staged files with the downloaded artifact before touching live aliases.
 for path in index.html iframe.html index.json; do
@@ -69,14 +77,21 @@ for path in index.html iframe.html index.json; do
         --fail --silent --show-error --max-time 30 --output "$RUNNER_TEMP/storybook-staged-response"
     cmp "$static/$path" "$RUNNER_TEMP/storybook-staged-response"
 done
+if [[ "$STORYBOOK_VERCEL_DEPLOY_MODE" == promote ]]; then
+    verify_main
+fi
+live_after=$(inspect_deployment "$domain" | jq -er .id)
+if [[ "$live_after" == "$deployment_id" ]]; then
+    echo 'Storybook production already points to the staged deployment.' >&2
+    exit 1
+fi
 echo "Verified staged Storybook for $STORYBOOK_COMMIT_SHA at $deployment_url"
 
 if [[ "$STORYBOOK_VERCEL_DEPLOY_MODE" == stage ]]; then
     exit 0
 fi
 
-verify_main
-if [[ "$(inspect_deployment "$domain" | jq -er .id)" != "$live_before" ]]; then
+if [[ "$live_after" != "$live_before" ]]; then
     echo 'Storybook production changed while staging. Leaving its current deployment active.' >&2
     exit 1
 fi
