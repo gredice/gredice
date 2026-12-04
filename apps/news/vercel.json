@@ -8,5 +8,5 @@
             "jitter": 1
         }
     },
-    "installCommand": "if [ \"${VERCEL_ENV:-}\" = preview ]; then pnpm install --frozen-lockfile --filter 'news...' --filter gredice-monorepo; else pnpm install --frozen-lockfile; fi"
+    "installCommand": "sh ./scripts/install-vercel-dependencies.sh"
 }
