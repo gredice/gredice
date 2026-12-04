@@ -50,16 +50,51 @@
             "allowedVersions": "1.62.1"
         },
         {
-            "description": "Batch routine updates by manager after applying existing groups.",
+            "description": "Open the daily batch for routine minor, digest, and pin updates overnight and automerge it after CI in the morning.",
             "matchUpdateTypes": [
                 "minor",
-                "patch",
-                "digest"
+                "digest",
+                "pin",
+                "pinDigest"
             ],
             "matchJsonata": [
-                "$not(groupName or sharedVariableName or isVulnerabilityAlert)"
+                "$not(sharedVariableName or isVulnerabilityAlert)"
             ],
-            "groupName": "{{manager}} non-major updates"
+            "groupName": "daily dependency updates",
+            "groupSlug": "daily-dependency-updates",
+            "groupSingleUpdates": true,
+            "timezone": "Europe/Zagreb",
+            "schedule": [
+                "* 1-4 * * *"
+            ],
+            "automerge": true,
+            "automergeType": "pr",
+            "platformAutomerge": false,
+            "automergeSchedule": [
+                "* 8-11 * * *"
+            ]
+        },
+        {
+            "description": "Open the weekly routine patch batch on Monday and automerge it after CI in the afternoon.",
+            "matchUpdateTypes": [
+                "patch"
+            ],
+            "matchJsonata": [
+                "$not(sharedVariableName or isVulnerabilityAlert)"
+            ],
+            "groupName": "weekly dependency patches",
+            "groupSlug": "weekly-dependency-patches",
+            "groupSingleUpdates": true,
+            "timezone": "Europe/Zagreb",
+            "schedule": [
+                "* 1-4 * * 1"
+            ],
+            "automerge": true,
+            "automergeType": "pr",
+            "platformAutomerge": false,
+            "automergeSchedule": [
+                "* 13-21 * * 1"
+            ]
         }
     ],
     "dependencyDashboard": true,
