@@ -8,7 +8,7 @@ Vercel recorded **47,005 edge requests** and **43,917 function invocations**. Ma
 
 Rank is by edge requests, including cache hits. Function invocations are a separate measurement of backend executions. The same incoming request can generate multiple observability events. [Vercel project observability](https://vercel.com/gredice/api/observability) · [Vercel metric definitions](https://vercel.com/docs/observability)
 
-| Rank | Production route | Edge requests | Function invocations | Runtime today |
+| Rank | Production route | Edge requests | Function invocations | Runtime at snapshot |
 | ---: | --- | ---: | ---: | --- |
 | 1 | `GET /api/outlet/offers` | 7,755 | 7,755 | TypeScript only |
 | 2 | `GET /api/data/statistics/plants` | 4,308 | 4,309 | TypeScript only |
@@ -33,7 +33,6 @@ Rank is by edge requests, including cache hits. Function invocations are a separ
 
 ## Next migrations
 
-- [ ] `GET /api/data/statistics/plants` — The Go candidate passed the local benchmark with the existing Redis key and 45-minute expiration. [Benchmark](../apps/api/benchmarks/plant-statistics/README.md)
 - [ ] `GET /api/gardens/public/featured/summaries` — Reuse the Go Garden projection where applicable. Keep the current visibility check, featured order, and day and night preview URLs.
 - [ ] `GET /api/data/weather/now` — Benchmark removing the TypeScript-to-Go forecast handoff. Preserve alert filtering, farm snow accumulation, and the fallback response.
 - [ ] `GET /api/users/public/{publicId}/profile` — Benchmark a narrower public projection first. Check public IDs, garden visibility, achievement counts, and the absence of login names and email addresses.
@@ -59,6 +58,7 @@ Two local full-request runs used 90 and 126 paired samples per fixture and Redis
 - [x] `GET /api/internal/weather/forecast` — [#6007](https://github.com/gredice/gredice/pull/6007)
 - [x] `GET /api/gardens/{gardenId}/public` — [#6021](https://github.com/gredice/gredice/pull/6021)
 - [x] `GET /api/gardens/public` — [#6026](https://github.com/gredice/gredice/pull/6026)
+- [x] `GET /api/data/statistics/plants` — With the production-sized fixture, optimized TypeScript and Go measured 6.96 and 3.92 ms p95 on Redis hits and 14.73 and 11.45 ms on misses. The Preview and production checks verified native GET and HEAD, Redis hits, CORS preflight, and rejection of the internal route. [PR #6036](https://github.com/gredice/gredice/pull/6036) · [Benchmark](../apps/api/benchmarks/plant-statistics/README.md) · [CI](https://github.com/gredice/gredice/actions/runs/47328006676) · [Vercel Preview](https://vercel.com/gredice/api/8SeTG5SuCpSaB6YV2f1QXT58vLek) · [Production deployment](https://vercel.com/gredice/api/8fo7WiZRm2T1gffR77SR2V5pV92Z)
 
 ## Refresh the ranking
 
