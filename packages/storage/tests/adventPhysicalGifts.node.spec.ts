@@ -89,15 +89,6 @@ test('Advent survey sends only after closing to earned accounts and removes fulf
         accountId: earnedAccountId,
         userId,
     });
-    await createEvent(
-        knownEvents.occasions.adventCampaignPhysicalGiftEarnedV1(
-            earnedAccountId,
-            {
-                calendarId: advent2026CalendarId,
-                year: 2026,
-            },
-        ),
-    );
     const { surveyId, versionId } = await createSurveyDefinition({
         key: advent2026SurveyKey,
         title: 'Advent gift',
@@ -126,9 +117,21 @@ test('Advent survey sends only after closing to earned accounts and removes fulf
             },
         });
 
-    t.mock.timers.enable({ apis: ['Date'], now: advent2026EndsAt - 1 });
+    const lastEligibleInstant = Date.parse('2026-12-25T23:59:59.999+01:00');
+    const firstSurveyInstant = Date.parse('2026-12-26T00:00:00+01:00');
+    t.mock.timers.enable({ apis: ['Date'], now: lastEligibleInstant });
     await assert.rejects(send, /nakon završetka/);
-    t.mock.timers.setTime(advent2026EndsAt);
+    // A gift earned during the last instant of grace must be in the audience.
+    await createEvent(
+        knownEvents.occasions.adventCampaignPhysicalGiftEarnedV1(
+            earnedAccountId,
+            {
+                calendarId: advent2026CalendarId,
+                year: 2026,
+            },
+        ),
+    );
+    t.mock.timers.setTime(firstSurveyInstant);
     const first = await send();
     const assigned = first.assignments[0]?.assignment;
     assert.ok(assigned);
