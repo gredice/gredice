@@ -316,8 +316,12 @@ The `STORYBOOK_VERCEL_DEPLOY_MODE` repository variable controls the trusted
 `main` workflow. `artifact` uploads `storybook-static-<sha>` only. `stage`
 uploads it to a Vercel Production deployment and verifies the files while the
 live domains stay on the current deployment. `promote` also assigns the
-production domains after verification. The `stage` and `promote` modes use the
-`STORYBOOK_VERCEL_TOKEN` secret in the `storybook-production` environment.
+production domains after verification. The `stage` and `promote` modes exchange
+GitHub's OIDC token for a short-lived Vercel CLI token. Set
+`STORYBOOK_VERCEL_OIDC_POLICY_ID` in the `storybook-production` GitHub
+environment. Scope the Vercel policy to the Storybook project and the
+`storybook-production.yml` workflow on `main` in `gredice/gredice`.
+See [Vercel CLI authentication with OIDC](https://vercel.com/docs/cli/oidc).
 
 Verify `stage` successfully before disabling Storybook's Git production
 deployments and setting `promote`. To return to Git builds, unset the variable
