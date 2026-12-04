@@ -33,7 +33,7 @@ Rank is by edge requests, including cache hits. Function invocations are a separ
 
 ## Next migrations
 
-- [ ] `GET /api/data/statistics/plants` — Compare the three counts in both runtimes with warm and cold Redis. Preserve the existing key and 45-minute expiration.
+- [ ] `GET /api/data/statistics/plants` — The Go candidate passed the local benchmark with the existing Redis key and 45-minute expiration. [Benchmark](../apps/api/benchmarks/plant-statistics/README.md)
 - [ ] `GET /api/gardens/public/featured/summaries` — Reuse the Go Garden projection where applicable. Keep the current visibility check, featured order, and day and night preview URLs.
 - [ ] `GET /api/data/weather/now` — Benchmark removing the TypeScript-to-Go forecast handoff. Preserve alert filtering, farm snow accumulation, and the fallback response.
 - [ ] `GET /api/users/public/{publicId}/profile` — Benchmark a narrower public projection first. Check public IDs, garden visibility, achievement counts, and the absence of login names and email addresses.

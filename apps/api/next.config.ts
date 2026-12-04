@@ -36,6 +36,18 @@ const nextConfig: NextConfig = {
                                   },
                               ],
                           },
+                          {
+                              source: '/api/data/statistics/plants',
+                              destination:
+                                  '/api/internal/data/native-plant-statistics',
+                              has: [
+                                  {
+                                      type: 'header' as const,
+                                      key: 'x-gredice-plant-statistics-mode',
+                                      value: 'go',
+                                  },
+                              ],
+                          },
                       ]
                     : []),
                 ...(process.env.GREDICE_PUBLIC_GARDEN_NATIVE === '1'
