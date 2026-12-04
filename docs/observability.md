@@ -1,7 +1,7 @@
 # Observability event budget
 
-For the September 2026 WWW/Garden preview flag-definition 401s, see the
-[authentication investigation and prepared Preview setting](./vercel-preview-flags/README.md).
+The [September 2026 investigation](./vercel-preview-flags/README.md) records the
+WWW and Garden flag-definition failures from the former Vercel Preview workflow.
 
 Vercel records separate Observability events for the request, Proxy, Function,
 and outgoing API stages of one product action. Gredice keeps those layers when

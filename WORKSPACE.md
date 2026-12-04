@@ -281,9 +281,8 @@ ends review mode.
 | API documentation | <https://api.gredice.com> | [Gredice API](https://uier.io/app/projects/r74n9nr3hokr) |
 | Storybook | <https://storybook.dev.gredice.com> | [Gredice Storybook](https://uier.io/app/projects/a8isw8pjmxtj) |
 
-Allow each project its production address, the matching local host from
-`scripts/app-registry.ts`, and its app-specific
-`https://<app>-*.preview.gredice.com` preview pattern. Novosti also runs at
+Allow each project its production address and the matching local host from
+`scripts/app-registry.ts`. Novosti also runs at
 `https://novosti.gredice.com/novosti`; its project must stay distinct from WWW
 when reviewing the shared public host. Desktop and Android wrappers reuse the
 projects of the web apps they open.
@@ -304,9 +303,12 @@ pnpm env:pull
 
 `pnpm env:pull` runs `vercel env pull .env` in every app with a Vercel project in `scripts/app-registry.ts`, including `apps/www`, `apps/news`, `apps/garden`, `apps/farm`, `apps/delivery`, `apps/app`, `apps/storybook`, `apps/api`, and `apps/status`.
 
-For a preview that fails with `git_info_fail` before build logs, use the
-[Git retrieval recovery runbook](./docs/vercel-preview-git-recovery.md) to verify
-the current PR head and retry its existing Git deployment.
+### Build validation and deployments
+
+GitHub Actions runs the relevant app builds and tests for pull requests. Use
+the local app from `scripts/app-registry.ts` for interactive review. The Vercel
+projects deploy `main` to production and have Preview deployments disabled.
+GitHub CI builds validate the branch without publishing a hosted environment.
 
 ### Turborepo remote cache
 
