@@ -50,9 +50,10 @@
             "allowedVersions": "1.62.1"
         },
         {
-            "description": "Open the daily batch for routine minor, digest, and pin updates overnight and automerge it after CI in the morning.",
+            "description": "Open one routine dependency batch on Monday and automerge it after CI in the afternoon.",
             "matchUpdateTypes": [
                 "minor",
+                "patch",
                 "digest",
                 "pin",
                 "pinDigest"
@@ -60,30 +61,8 @@
             "matchJsonata": [
                 "$not(sharedVariableName or isVulnerabilityAlert)"
             ],
-            "groupName": "daily dependency updates",
-            "groupSlug": "daily-dependency-updates",
-            "groupSingleUpdates": true,
-            "timezone": "Europe/Zagreb",
-            "schedule": [
-                "* 1-4 * * *"
-            ],
-            "automerge": true,
-            "automergeType": "pr",
-            "platformAutomerge": false,
-            "automergeSchedule": [
-                "* 8-11 * * *"
-            ]
-        },
-        {
-            "description": "Open the weekly routine patch batch on Monday and automerge it after CI in the afternoon.",
-            "matchUpdateTypes": [
-                "patch"
-            ],
-            "matchJsonata": [
-                "$not(sharedVariableName or isVulnerabilityAlert)"
-            ],
-            "groupName": "weekly dependency patches",
-            "groupSlug": "weekly-dependency-patches",
+            "groupName": "weekly dependency updates",
+            "groupSlug": "weekly-dependency-updates",
             "groupSingleUpdates": true,
             "timezone": "Europe/Zagreb",
             "schedule": [
