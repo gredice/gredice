@@ -11,6 +11,16 @@
             "src": "^/api/gardens/public/?$",
             "methods": ["GET", "HEAD"],
             "dest": "/api/internal/garden/native-directory"
+        },
+        {
+            "src": "^/api/internal/data/native-plant-statistics/?$",
+            "dest": "/404",
+            "status": 404
+        },
+        {
+            "src": "^/api/data/statistics/plants/?$",
+            "methods": ["GET", "HEAD"],
+            "dest": "/api/internal/data/native-plant-statistics"
         }
     ],
     "schedules": {
