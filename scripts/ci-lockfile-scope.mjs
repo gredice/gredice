@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { parseAllDocuments } from 'yaml';
 
 const dependencyFields = ['dependencies', 'devDependencies', 'optionalDependencies'];
-const storybookImports = ['apps/app', 'apps/farm', 'apps/garden', 'apps/www'];
+const storybookImports = ['apps/app', 'apps/farm', 'apps/garden', 'apps/news', 'apps/www'];
 
 function parseLockfile(text) {
     const documents = parseAllDocuments(text);

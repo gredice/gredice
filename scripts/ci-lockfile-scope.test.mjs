@@ -9,6 +9,7 @@ const fixture = () => ({
         '.': {},
         'apps/api': { dependencies: { encoder: resolved('1.0.0') } },
         'apps/garden': { dependencies: { game: resolved('link:../../packages/game') } },
+        'apps/news': {},
         'apps/storybook': {},
         'apps/www': { dependencies: { color: resolved('1.0.0') } },
         'packages/client': { devDependencies: { api: resolved('link:../../apps/api') } },
@@ -50,6 +51,16 @@ test('a transitive optional dependency selects all its runtime consumers', () =>
     const changedMetadata = fixture();
     changedMetadata.packages['palette@1.0.0'].resolution = { integrity: 'changed' };
     assert.deepEqual(getLockfileScope(lockfile(before), lockfile(changedMetadata)), expected);
+});
+
+test('a News dependency change also validates Storybook stories that import News', () => {
+    const before = fixture();
+    const after = fixture();
+    after.importers['apps/news'].dependencies = { color: resolved('1.0.0') };
+    assert.deepEqual(getLockfileScope(lockfile(before), lockfile(after)), {
+        workspaces: ['apps/news', 'apps/storybook'],
+        typecheck: [],
+    });
 });
 
 test('shared pnpm changes and unrecognized dependency references require full CI', () => {
