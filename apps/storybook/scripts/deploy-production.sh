@@ -1,11 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ "$GITHUB_REPOSITORY" != gredice/gredice || "$GITHUB_REF" != refs/heads/main ]]; then
-    echo 'Storybook production releases must run on gredice/gredice main.' >&2
+if [[ "$GITHUB_EVENT_NAME" != workflow_run || "$GITHUB_REPOSITORY" != gredice/gredice ||
+      "$GITHUB_REF" != refs/heads/main || ! "$STORYBOOK_COMMIT_SHA" =~ ^[0-9a-f]{40}$ ]] ||
+    ! jq -e --arg sha "$STORYBOOK_COMMIT_SHA" '
+        .workflow_run as $run |
+        .action == "completed" and $run.name == "CI" and
+        $run.repository.full_name == "gredice/gredice" and
+        $run.head_repository.full_name == "gredice/gredice" and
+        $run.head_branch == "main" and $run.head_sha == $sha and
+        $run.conclusion == "success" and ($run.event == "push" or $run.event == "workflow_dispatch")
+    ' "$GITHUB_EVENT_PATH" >/dev/null || [[ "$(git rev-parse HEAD)" != "$STORYBOOK_COMMIT_SHA" ]]; then
+    echo 'Storybook production releases require successful CI from gredice/gredice main.' >&2
     exit 1
 fi
-case "$GITHUB_EVENT_NAME" in push|workflow_dispatch) ;; *) exit 1 ;; esac
 case "$STORYBOOK_VERCEL_DEPLOY_MODE" in stage|promote) ;; *) exit 1 ;; esac
 : "${VERCEL_TOKEN:?Set the storybook-production environment secret STORYBOOK_VERCEL_TOKEN.}"
 
@@ -20,7 +28,7 @@ domain=storybook.dev.gredice.com
 verify_main() {
     local head
     head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
-    if [[ "$head" != "$GITHUB_SHA" ]]; then
+    if [[ "$head" != "$STORYBOOK_COMMIT_SHA" ]]; then
         echo 'A newer commit is on main. Leaving Storybook production unchanged.' >&2
         exit 1
     fi
@@ -42,14 +50,14 @@ printf '{"version":3}\n' > "$output/config.json"
 verify_main
 live_before=$(inspect_deployment "$domain" | jq -er .id)
 deployment_url=$("$vercel" deploy --cwd "$deploy_root" --scope gredice --yes \
-    --prebuilt --prod --skip-domain --archive=tgz --meta "storybookCommit=$GITHUB_SHA")
+    --prebuilt --prod --skip-domain --archive=tgz --meta "storybookCommit=$STORYBOOK_COMMIT_SHA")
 if [[ ! "$deployment_url" =~ ^https://[a-z0-9][a-z0-9-]*\.vercel\.app$ ]]; then
     echo 'Vercel did not return a deployment URL.' >&2
     exit 1
 fi
 
 deployment_id=$(inspect_deployment "${deployment_url#https://}" |
-    jq -er --arg sha "$GITHUB_SHA" 'select(.meta.storybookCommit == $sha and .aliasAssigned == false) | .id')
+    jq -er --arg sha "$STORYBOOK_COMMIT_SHA" 'select(.meta.storybookCommit == $sha and .aliasAssigned == false) | .id')
 
 # Compare the staged files with the downloaded artifact before touching live aliases.
 for path in index.html iframe.html index.json; do
@@ -59,7 +67,7 @@ for path in index.html iframe.html index.json; do
         --fail --silent --show-error --max-time 30 --output "$RUNNER_TEMP/storybook-staged-response"
     cmp "$static/$path" "$RUNNER_TEMP/storybook-staged-response"
 done
-echo "Verified staged Storybook for $GITHUB_SHA at $deployment_url"
+echo "Verified staged Storybook for $STORYBOOK_COMMIT_SHA at $deployment_url"
 
 if [[ "$STORYBOOK_VERCEL_DEPLOY_MODE" == stage ]]; then
     exit 0
@@ -75,9 +83,9 @@ fi
 for _ in {1..10}; do
     if [[ "$(inspect_deployment "$domain" | jq -er .id)" == "$deployment_id" ]] &&
         curl --fail --silent --show-error --max-time 15 \
-            --output "$RUNNER_TEMP/storybook-production-response" "https://$domain/index.json?$GITHUB_SHA" &&
+            --output "$RUNNER_TEMP/storybook-production-response" "https://$domain/index.json?$STORYBOOK_COMMIT_SHA" &&
         cmp -s "$static/index.json" "$RUNNER_TEMP/storybook-production-response"; then
-        echo "Storybook $GITHUB_SHA is live at https://$domain"
+        echo "Storybook $STORYBOOK_COMMIT_SHA is live at https://$domain"
         exit 0
     fi
     sleep 3
