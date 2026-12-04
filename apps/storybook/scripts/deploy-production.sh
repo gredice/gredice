@@ -88,14 +88,37 @@ deployment_url="https://$deployment_host"
 
 verify_staged_deployment "$deployment_id" "$deployment_host"
 
+: "${ACTIONS_ID_TOKEN_REQUEST_URL:?Enable GitHub OIDC for the Storybook production job.}"
+: "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:?Enable GitHub OIDC for the Storybook production job.}"
+if ! verification_token=$(
+    printf 'Authorization: Bearer %s\n' "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" |
+        curl --disable --proto '=https' --fail --silent --show-error --max-time 15 \
+            --header @- --get --data-urlencode 'audience=urn:gredice:storybook:deployment-verification' \
+            --url "$ACTIONS_ID_TOKEN_REQUEST_URL" |
+        jq -er '.value | strings' 2>/dev/null
+) || [[ ! "$verification_token" =~ ^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$ ]]; then
+    echo 'Could not obtain a GitHub OIDC token for staged Storybook verification.' >&2
+    exit 1
+fi
+printf '::add-mask::%s\n' "$verification_token"
+
 # Compare the staged files with the downloaded artifact before touching live aliases.
+staged_response="$RUNNER_TEMP/storybook-staged-response"
 for path in index.html iframe.html index.json; do
     route="/$path"
     if [[ "$path" == index.html ]]; then route=/; fi
-    "$vercel" curl "$deployment_url$route" --scope gredice -- \
-        --fail --silent --show-error --max-time 30 --output "$RUNNER_TEMP/storybook-staged-response"
-    cmp "$static/$path" "$RUNNER_TEMP/storybook-staged-response"
+    if ! http_status=$(
+        printf 'x-vercel-trusted-oidc-idp-token: %s\n' "$verification_token" |
+            curl --disable --proto '=https' --fail --silent --show-error --max-time 30 \
+                --max-redirs 0 --header @- --output "$staged_response" \
+                --write-out '%{http_code}' --url "$deployment_url$route"
+    ) || [[ "$http_status" != 200 ]]; then
+        echo "Could not read staged Storybook route $route (HTTP ${http_status:-unavailable})." >&2
+        exit 1
+    fi
+    cmp "$static/$path" "$staged_response"
 done
+unset verification_token
 if [[ "$STORYBOOK_VERCEL_DEPLOY_MODE" == promote ]]; then
     verify_main
 fi
