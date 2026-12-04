@@ -33,7 +33,6 @@ Rank is by edge requests, including cache hits. Function invocations are a separ
 
 ## Next migrations
 
-- [ ] `GET /api/outlet/offers` — Benchmark a native read with the same live availability, plant-sort metadata, and `includeSoldOut` behavior. Use a narrower TypeScript catalogue read as the baseline.
 - [ ] `GET /api/data/statistics/plants` — Compare the three counts in both runtimes with warm and cold Redis. Preserve the existing key and 45-minute expiration.
 - [ ] `GET /api/gardens/public/featured/summaries` — Reuse the Go Garden projection where applicable. Keep the current visibility check, featured order, and day and night preview URLs.
 - [ ] `GET /api/data/weather/now` — Benchmark removing the TypeScript-to-Go forecast handoff. Preserve alert filtering, farm snow accumulation, and the fallback response.
@@ -42,6 +41,16 @@ Rank is by edge requests, including cache hits. Function invocations are a separ
 Current claims and MCP are high-traffic routes with shared authentication or protocol contracts. Profile those dependencies before scheduling a port.
 
 For each migration, link its PR here and record the full-request benchmark, CI, Vercel Preview parity, and production verification before checking it off. See the [API route conventions](../WORKSPACE.md#api-routes) and [existing Go benchmarks](../apps/api/benchmarks/go-routes/README.md).
+
+## Benchmarked routes kept in TypeScript
+
+### `GET /api/outlet/offers`
+
+Two local full-request runs used 90 and 126 paired samples per fixture and Redis state. The seeded fixtures covered empty and stocked lists, sold-out offers, and checkout-protected reservations. Both runtimes returned matching responses and could read each other's Redis entries.
+
+- Go saved less than 0.5 ms at p95 on empty and stocked Redis hits in both runs. Reservation-heavy Redis misses reversed direction. Optimized TypeScript and Go measured 54.23 and 58.09 ms at p95 in the first run, then 56.65 and 53.17 ms in the repeat. Both paired 95% intervals included zero.
+- In the repeat, the narrower SQL brought uncached TypeScript p95 from 99.16 to 11.50 ms for stocked offers and from 287.53 to 52.25 ms for reservation-heavy offers. The SQL prototype still needs parity coverage for historical checkout events and generated CMS image URLs.
+- The TypeScript Redis cache and publication invalidation shipped separately. The production smoke check passed for both `includeSoldOut` values, invalid input, and CORS preflight. The catalogue was empty during the check. [PR #6028](https://github.com/gredice/gredice/pull/6028) · [API deployment](https://vercel.com/gredice/api/F9BHmVRvqE9NVuygfgSrstKHzKF8)
 
 ## Shipped native Go routes
 
