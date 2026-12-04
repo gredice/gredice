@@ -46,6 +46,8 @@ test -s "$static/index.html"
 test -s "$static/iframe.html"
 jq -e '.entries | type == "object" and length > 0' "$static/index.json" >/dev/null
 printf '{"version":3}\n' > "$output/config.json"
+# The CLI checks the project's configured Root Directory even for prebuilt output.
+mkdir -p "$deploy_root/apps/storybook"
 
 verify_main
 live_before=$(inspect_deployment "$domain" | jq -er .id)
