@@ -768,6 +768,7 @@ export const documentedRoutes = defineRouteManifest({
         {
             method: 'get',
             path: '/statistics/plants',
+            // route.go serves HTTP. The TypeScript definition supplies the API contract.
             route: statisticsRoutes.getPlants,
         },
     ],

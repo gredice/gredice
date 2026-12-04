@@ -43,6 +43,25 @@ Current claims and MCP are high-traffic routes with shared authentication or pro
 
 For each migration, link its PR here and record the full-request benchmark, CI, Vercel Preview parity, and production verification before checking it off. See the [API route conventions](../WORKSPACE.md#api-routes) and [existing Go benchmarks](../apps/api/benchmarks/go-routes/README.md).
 
+### Plant statistics benchmark
+
+The benchmark ran the current cached TypeScript route, a TypeScript control using the same single PostgreSQL statement as Go, and the native Go handler in one local production-mode Next.js build. The representative fixture used the live public count sizes of 49 plants, 122 sorts, and 866 placements, with 200,000 synthetic events. The larger fixture used 4,149 plants, 4,222 sorts, and 100,866 placements across 500,000 events.
+
+The two runs per fixture had 360 and 480 warm rounds and 180 and 240 miss rounds. Each round alternated handler order and validated all three returned counts. Each miss deleted only the disposable Redis key before timing began. Both runtimes read and filled the same Redis envelope and verified the same 45-minute nominal expiration. These measurements include the HTTP response and local Redis and PostgreSQL calls. They exclude Vercel cold starts and the production database network path.
+
+| Fixture | Redis | TypeScript p95 | One-query TypeScript p95 | Go p95 |
+| --- | --- | ---: | ---: | ---: |
+| Representative, run 1 | Hit | 11.81 ms | 12.10 ms | 9.16 ms |
+| Representative, run 2 | Hit | 3.23 ms | 3.21 ms | 2.29 ms |
+| Representative, run 1 | Miss | 23.16 ms | 17.40 ms | 14.84 ms |
+| Representative, run 2 | Miss | 6.06 ms | 6.31 ms | 4.60 ms |
+| Larger, run 1 | Hit | 5.48 ms | 5.20 ms | 4.03 ms |
+| Larger, run 2 | Hit | 3.08 ms | 2.68 ms | 2.21 ms |
+| Larger, run 1 | Miss | 12.56 ms | 14.75 ms | 12.42 ms |
+| Larger, run 2 | Miss | 10.40 ms | 11.09 ms | 9.48 ms |
+
+Go's warm-Redis p95 gains held in every run against both TypeScript implementations. All cold-Redis p95 estimates favored Go, with uncertainty overlapping a tie in both larger-fixture runs.
+
 ## Shipped native Go routes
 
 - [x] `GET /api/data/weather` — [#6012](https://github.com/gredice/gredice/pull/6012)
