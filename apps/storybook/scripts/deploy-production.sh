@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ "$GITHUB_EVENT_NAME" != workflow_run || "$GITHUB_REPOSITORY" != gredice/gredice ||
+      "$GITHUB_REF" != refs/heads/main || ! "$STORYBOOK_COMMIT_SHA" =~ ^[0-9a-f]{40}$ ]] ||
+    ! jq -e --arg sha "$STORYBOOK_COMMIT_SHA" '
+        .workflow_run as $run |
+        .action == "completed" and $run.name == "CI" and
+        $run.repository.full_name == "gredice/gredice" and
+        $run.head_repository.full_name == "gredice/gredice" and
+        $run.head_branch == "main" and $run.head_sha == $sha and
+        $run.conclusion == "success" and ($run.event == "push" or $run.event == "workflow_dispatch")
+    ' "$GITHUB_EVENT_PATH" >/dev/null || [[ "$(git rev-parse HEAD)" != "$STORYBOOK_COMMIT_SHA" ]]; then
+    echo 'Storybook production releases require successful CI from gredice/gredice main.' >&2
+    exit 1
+fi
+case "$STORYBOOK_VERCEL_DEPLOY_MODE" in stage|promote) ;; *) exit 1 ;; esac
+: "${VERCEL_TOKEN:?Set the storybook-production environment secret STORYBOOK_VERCEL_TOKEN.}"
+
+export VERCEL_ORG_ID=team_QBex7AXLs3YNeyYGdMEPim4S
+export VERCEL_PROJECT_ID=prj_Z9VX45uRUVslMgiBOV1tJFEkFuY2
+vercel="$RUNNER_TEMP/vercel-cli/node_modules/.bin/vercel"
+deploy_root="$RUNNER_TEMP/storybook-deploy"
+output="$deploy_root/.vercel/output"
+static="$output/static"
+domain=storybook.dev.gredice.com
+
+verify_main() {
+    local head
+    head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+    if [[ "$head" != "$STORYBOOK_COMMIT_SHA" ]]; then
+        echo 'A newer commit is on main. Leaving Storybook production unchanged.' >&2
+        exit 1
+    fi
+}
+
+inspect_deployment() {
+    "$vercel" api "/v13/deployments/$1?teamId=$VERCEL_ORG_ID" \
+        --method GET --raw --non-interactive --scope gredice |
+        jq -e --arg project "$VERCEL_PROJECT_ID" --arg team "$VERCEL_ORG_ID" \
+            'select(.ownerId == $team and .projectId == $project and
+                    .target == "production" and .readyState == "READY")'
+}
+
+test -s "$static/index.html"
+test -s "$static/iframe.html"
+jq -e '.entries | type == "object" and length > 0' "$static/index.json" >/dev/null
+printf '{"version":3}\n' > "$output/config.json"
+# The CLI checks the project's configured Root Directory even for prebuilt output.
+mkdir -p "$deploy_root/apps/storybook"
+
+verify_main
+live_before=$(inspect_deployment "$domain" | jq -er .id)
+deployment=$("$vercel" deploy --cwd "$deploy_root" --scope gredice --yes --format=json \
+    --prebuilt --prod --skip-domain --archive=tgz --meta "storybookCommit=$STORYBOOK_COMMIT_SHA")
+deployment_details=$(jq -er 'select(.status == "ok") | .deployment |
+    select(.target == "production" and .readyState == "READY" and .productionUrl == null) |
+    [.id, .url] | @tsv' <<< "$deployment")
+IFS=$'\t' read -r deployment_id deployment_url <<< "$deployment_details"
+deployment_host=${deployment_url#https://}
+if [[ ! "$deployment_id" =~ ^dpl_[a-zA-Z0-9]+$ ||
+      ! "$deployment_host" =~ ^[a-z0-9][a-z0-9-]*\.vercel\.app$ ]]; then
+    echo 'Vercel did not return a valid staged production deployment.' >&2
+    exit 1
+fi
+deployment_url="https://$deployment_host"
+
+inspect_deployment "$deployment_host" |
+    jq -e --arg sha "$STORYBOOK_COMMIT_SHA" --arg id "$deployment_id" \
+        '.id == $id and .meta.storybookCommit == $sha and .readySubstate == "STAGED"' >/dev/null
+
+# Compare the staged files with the downloaded artifact before touching live aliases.
+for path in index.html iframe.html index.json; do
+    route="/$path"
+    if [[ "$path" == index.html ]]; then route=/; fi
+    "$vercel" curl "$deployment_url$route" --scope gredice -- \
+        --fail --silent --show-error --max-time 30 --output "$RUNNER_TEMP/storybook-staged-response"
+    cmp "$static/$path" "$RUNNER_TEMP/storybook-staged-response"
+done
+if [[ "$STORYBOOK_VERCEL_DEPLOY_MODE" == promote ]]; then
+    verify_main
+fi
+live_after=$(inspect_deployment "$domain" | jq -er .id)
+if [[ "$live_after" == "$deployment_id" ]]; then
+    echo 'Storybook production already points to the staged deployment.' >&2
+    exit 1
+fi
+echo "Verified staged Storybook for $STORYBOOK_COMMIT_SHA at $deployment_url"
+
+if [[ "$STORYBOOK_VERCEL_DEPLOY_MODE" == stage ]]; then
+    exit 0
+fi
+
+if [[ "$live_after" != "$live_before" ]]; then
+    echo 'Storybook production changed while staging. Leaving its current deployment active.' >&2
+    exit 1
+fi
+"$vercel" promote "$deployment_id" --cwd "$deploy_root" --scope gredice --yes
+
+for _ in {1..10}; do
+    if [[ "$(inspect_deployment "$domain" | jq -er .id)" == "$deployment_id" ]] &&
+        curl --fail --silent --show-error --max-time 15 \
+            --output "$RUNNER_TEMP/storybook-production-response" "https://$domain/index.json?$STORYBOOK_COMMIT_SHA" &&
+        cmp -s "$static/index.json" "$RUNNER_TEMP/storybook-production-response"; then
+        echo "Storybook $STORYBOOK_COMMIT_SHA is live at https://$domain"
+        exit 0
+    fi
+    sleep 3
+done
+echo 'Storybook promotion could not be verified on the live domain.' >&2
+exit 1

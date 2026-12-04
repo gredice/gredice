@@ -440,13 +440,23 @@ jobs:
   ci_storybook:
     name: "CI - storybook"
     needs: changes
-    if: success() && needs.changes.outputs.app_storybook == 'true'
+    # A newer main push cancels the previous run. Rebuild on every main push
+    # during rollout so an unrelated follow-up still publishes pending changes.
+    if: >-
+      success() && (needs.changes.outputs.app_storybook == 'true' ||
+      (github.repository == 'gredice/gredice' && github.ref == 'refs/heads/main' &&
+      github.event_name == 'push' &&
+      contains(fromJSON('["artifact","stage","promote"]'), vars.STORYBOOK_VERCEL_DEPLOY_MODE)))
     uses: ./.github/workflows/nextjs_ci_reusable.yml
     with:
       name: "storybook"
       path: "apps/storybook"
       buildOnly: true
       installAllWorkspaces: true
+      storybookProductionArtifact: >-
+        ${{ github.repository == 'gredice/gredice' && github.ref == 'refs/heads/main' &&
+        (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+        contains(fromJSON('["artifact","stage","promote"]'), vars.STORYBOOK_VERCEL_DEPLOY_MODE) }}
 
   ci_garden:
     name: "CI - garden"
