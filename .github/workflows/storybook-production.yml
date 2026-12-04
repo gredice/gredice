@@ -10,10 +10,6 @@ permissions:
   actions: read
   contents: read
 
-concurrency:
-  group: storybook-production
-  cancel-in-progress: false
-
 jobs:
   publish:
     name: Publish Storybook production artifact
@@ -30,6 +26,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: storybook-production
+    concurrency:
+      group: storybook-production
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
