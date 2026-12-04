@@ -15,7 +15,7 @@ if [[ "$GITHUB_EVENT_NAME" != workflow_run || "$GITHUB_REPOSITORY" != gredice/gr
     exit 1
 fi
 case "$STORYBOOK_VERCEL_DEPLOY_MODE" in stage|promote) ;; *) exit 1 ;; esac
-: "${VERCEL_TOKEN:?Set the storybook-production environment secret STORYBOOK_VERCEL_TOKEN.}"
+: "${VERCEL_TOKEN:?Authenticate the Vercel CLI with the Storybook OIDC policy.}"
 
 export VERCEL_ORG_ID=team_QBex7AXLs3YNeyYGdMEPim4S
 export VERCEL_PROJECT_ID=prj_Z9VX45uRUVslMgiBOV1tJFEkFuY2
