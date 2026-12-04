@@ -3,5 +3,10 @@
     "buildCommand": "pnpm build",
     "devCommand": "pnpm dev",
     "framework": null,
+    "git": {
+        "deploymentEnabled": {
+            "main": false
+        }
+    },
     "outputDirectory": "./storybook-static"
 }
