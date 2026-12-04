@@ -42,6 +42,23 @@ inspect_deployment() {
                     .target == "production" and .readyState == "READY")'
 }
 
+verify_staged_deployment() {
+    local deployment_id=$1 deployment_host=$2 attempt
+    for attempt in {1..5}; do
+        if inspect_deployment "$deployment_id" 2>/dev/null |
+            jq -e --arg sha "$STORYBOOK_COMMIT_SHA" --arg id "$deployment_id" \
+                --arg host "$deployment_host" '
+                .id == $id and .meta.storybookCommit == $sha and .readySubstate == "STAGED" and
+                ((.url // "") | ltrimstr("https://")) == $host
+            ' >/dev/null 2>&1; then
+            return 0
+        fi
+        if (( attempt < 5 )); then sleep 2; fi
+    done
+    echo 'Vercel did not confirm a ready, staged Storybook production deployment with the expected commit and URL.' >&2
+    return 1
+}
+
 test -s "$static/index.html"
 test -s "$static/iframe.html"
 jq -e '.entries | type == "object" and length > 0' "$static/index.json" >/dev/null
@@ -51,11 +68,15 @@ mkdir -p "$deploy_root/apps/storybook"
 
 verify_main
 live_before=$(inspect_deployment "$domain" | jq -er .id)
-deployment=$("$vercel" deploy --cwd "$deploy_root" --scope gredice --yes --format=json \
-    --prebuilt --prod --skip-domain --archive=tgz --meta "storybookCommit=$STORYBOOK_COMMIT_SHA")
-deployment_details=$(jq -er 'select(.status == "ok") | .deployment |
-    select(.target == "production" and .readyState == "READY" and .productionUrl == null) |
-    [.id, .url] | @tsv' <<< "$deployment")
+if ! deployment=$("$vercel" deploy --cwd "$deploy_root" --scope gredice --yes --json --non-interactive \
+    --prebuilt --prod --skip-domain --archive=tgz --meta "storybookCommit=$STORYBOOK_COMMIT_SHA"); then
+    echo 'Vercel CLI could not upload the prebuilt Storybook deployment.' >&2
+    exit 1
+fi
+if ! deployment_details=$(jq -er '(.deployment // .) | [.id, .url] | @tsv' <<< "$deployment" 2>/dev/null); then
+    echo 'Vercel CLI did not return a readable Storybook deployment summary.' >&2
+    exit 1
+fi
 IFS=$'\t' read -r deployment_id deployment_url <<< "$deployment_details"
 deployment_host=${deployment_url#https://}
 if [[ ! "$deployment_id" =~ ^dpl_[a-zA-Z0-9]+$ ||
@@ -65,9 +86,7 @@ if [[ ! "$deployment_id" =~ ^dpl_[a-zA-Z0-9]+$ ||
 fi
 deployment_url="https://$deployment_host"
 
-inspect_deployment "$deployment_host" |
-    jq -e --arg sha "$STORYBOOK_COMMIT_SHA" --arg id "$deployment_id" \
-        '.id == $id and .meta.storybookCommit == $sha and .readySubstate == "STAGED"' >/dev/null
+verify_staged_deployment "$deployment_id" "$deployment_host"
 
 # Compare the staged files with the downloaded artifact before touching live aliases.
 for path in index.html iframe.html index.json; do
