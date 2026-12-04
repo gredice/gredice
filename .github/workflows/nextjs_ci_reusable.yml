@@ -28,6 +28,11 @@ on:
         type: boolean
         description: "Install sibling app dependencies for Storybook source imports"
         default: false
+      storybookProductionArtifact:
+        required: false
+        type: boolean
+        description: "Build and upload the Storybook production artifact from main"
+        default: false
       testShardMatrix:
         required: false
         type: string
@@ -95,7 +100,7 @@ jobs:
   test:
     timeout-minutes: ${{ matrix.shard.timeoutMinutes || 15 }}
     runs-on: ubuntu-26.04
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || inputs.storybookProductionArtifact
     name: "test${{ matrix.shard.name && format(' ({0})', matrix.shard.name) || (matrix.shard.total != 1 && format(' ({0}/{1})', matrix.shard.index, matrix.shard.total) || '') }}"
     strategy:
       fail-fast: false
@@ -211,6 +216,7 @@ jobs:
         working-directory: ${{ inputs.path }}/
 
       - name: ⚒️ Test app
+        if: ${{ !inputs.storybookProductionArtifact }}
         run: |
           database_args=(--database)
           if [ "$CI_APP_NAME" = "garden" ] || [ "$CI_BUILD_ONLY" = "true" ]; then database_args=(); fi
@@ -225,3 +231,23 @@ jobs:
           CI_COMPONENT_ONLY: ${{ matrix.shard.componentOnly || false }}
           CI_UNIT_SCRIPT: ${{ matrix.shard.unitScript }}
           CI_EXTRA_UNIT_SCRIPT: ${{ inputs.extraUnitScript }}
+
+      - name: Build Storybook for production
+        if: inputs.storybookProductionArtifact
+        run: pnpm --dir apps/storybook build
+        env:
+          VERCEL: '1'
+          VERCEL_ENV: production
+          VERCEL_TARGET_ENV: production
+          NEXT_PUBLIC_VERCEL_ENV: production
+          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
+
+      - name: Upload Storybook production build
+        if: inputs.storybookProductionArtifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: storybook-static-${{ github.sha }}
+          path: apps/storybook/storybook-static/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7

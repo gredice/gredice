@@ -310,6 +310,19 @@ the local app from `scripts/app-registry.ts` for interactive review. The Vercel
 projects deploy `main` to production and have Preview deployments disabled.
 GitHub CI builds validate the branch without publishing a hosted environment.
 
+#### Storybook production artifact
+
+The `STORYBOOK_VERCEL_DEPLOY_MODE` repository variable controls the trusted
+`main` workflow. `artifact` uploads `storybook-static-<sha>` only. `stage`
+uploads it to a Vercel Production deployment and verifies the files while the
+live domains stay on the current deployment. `promote` also assigns the
+production domains after verification. The `stage` and `promote` modes use the
+`STORYBOOK_VERCEL_TOKEN` secret in the `storybook-production` environment.
+
+Verify `stage` successfully before disabling Storybook's Git production
+deployments and setting `promote`. To return to Git builds, unset the variable
+and re-enable Git as a Storybook Production deployment source.
+
 ### Turborepo remote cache
 
 Turbo build/test results are cached remotely through Vercel for the `gredice` team, which speeds up cold builds locally and in CI.
