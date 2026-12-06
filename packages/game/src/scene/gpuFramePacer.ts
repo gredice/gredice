@@ -7,13 +7,16 @@ export type GpuFrameFenceContext = Pick<
     | 'SIGNALED'
     | 'SYNC_GPU_COMMANDS_COMPLETE'
     | 'SYNC_STATUS'
+    | 'UNSIGNALED'
     | 'deleteSync'
     | 'fenceSync'
     | 'getSyncParameter'
     | 'isContextLost'
+    | 'isSync'
 >;
 
-type PendingFrame = {
+/** A fence and the context that made it. */
+export type GpuFence = {
     context: GpuFrameFenceContext;
     sync: WebGLSync;
 };
@@ -34,7 +37,7 @@ type PendingFrame = {
  * UI, where responsiveness matters more than the frame rate.
  */
 export class GpuFramePacer {
-    private pending: PendingFrame | null = null;
+    private pending: GpuFence | null = null;
 
     /** True while the GPU is still working on the previous frame. */
     isGpuBusy() {
@@ -43,12 +46,7 @@ export class GpuFramePacer {
             return false;
         }
 
-        const { context, sync } = pending;
-        if (
-            !context.isContextLost() &&
-            context.getSyncParameter(sync, context.SYNC_STATUS) !==
-                context.SIGNALED
-        ) {
+        if (isFenceUnsignaled(pending)) {
             return true;
         }
 
@@ -73,8 +71,30 @@ export class GpuFramePacer {
     release() {
         const pending = this.pending;
         this.pending = null;
-        if (pending !== null && !pending.context.isContextLost()) {
-            pending.context.deleteSync(pending.sync);
+        if (pending !== null) {
+            deleteFence(pending);
         }
+    }
+}
+
+/**
+ * True only while a fence still waits for the GPU. A lost context reports
+ * nothing, and a fence from before a lost and restored context is no longer
+ * valid and never signals, so both count as finished.
+ */
+export function isFenceUnsignaled({ context, sync }: GpuFence) {
+    return (
+        !context.isContextLost() &&
+        context.getSyncParameter(sync, context.SYNC_STATUS) ===
+            context.UNSIGNALED
+    );
+}
+
+/** Deletes a fence unless its context already did. */
+export function deleteFence({ context, sync }: GpuFence) {
+    // A lost context deletes its objects itself, and a fence from before a
+    // restored context is no longer one of its objects.
+    if (!context.isContextLost() && context.isSync(sync)) {
+        context.deleteSync(sync);
     }
 }

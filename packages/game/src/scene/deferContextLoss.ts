@@ -1,4 +1,8 @@
-import type { GpuFrameFenceContext } from './gpuFramePacer';
+import {
+    deleteFence,
+    type GpuFrameFenceContext,
+    isFenceUnsignaled,
+} from './gpuFramePacer';
 
 type ContextLossRenderer = {
     forceContextLoss: () => void;
@@ -64,22 +68,20 @@ export function deferContextLoss(
             return;
         }
 
+        const fence = { context, sync };
         const startedAt = timers.now();
         const poll = () => {
             if (context.isContextLost()) {
                 return;
             }
-            const finished =
-                context.getSyncParameter(sync, context.SYNC_STATUS) ===
-                context.SIGNALED;
             if (
-                !finished &&
+                isFenceUnsignaled(fence) &&
                 timers.now() - startedAt < contextLossMaximumWaitMs
             ) {
                 timers.setTimeout(poll, contextLossPollMs);
                 return;
             }
-            context.deleteSync(sync);
+            deleteFence(fence);
             loseContext();
         };
         // A fence's status changes only between tasks.
