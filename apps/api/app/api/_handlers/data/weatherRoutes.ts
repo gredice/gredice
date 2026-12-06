@@ -29,9 +29,12 @@ import {
 } from '../../../../lib/weather/forecast';
 import { populateWeatherFromSymbol } from '../../../../lib/weather/populateWeatherFromSymbol';
 import {
+    closestBenchmarkWeatherEntry,
+    readBenchmarkWeatherFarm,
+} from '../../../../lib/weather/weatherNowBenchmark';
+import {
     fallbackWeatherNow,
     findClosestForecastEntry,
-    pickFarmSnowAccumulation,
     pickWeatherFarm,
 } from '../../../../lib/weather/weatherNowContract';
 
@@ -39,10 +42,10 @@ const route = defineApiRoute();
 
 // import { signalcoClient } from '@gredice/signalco';
 
-async function getCachedBjelovarForecast() {
+async function getCachedBjelovarForecast(load = getBjelovarForecast) {
     return grediceCached(
         grediceCacheKeys.forecastBjelovar,
-        getBjelovarForecast,
+        load,
         60 * 60,
     ).catch((error) => {
         console.warn('Weather forecast unavailable', { error });
@@ -159,10 +162,32 @@ const app = {
         }),
         async (context) => {
             const farmId = context.req.query('farmId');
-            const [forecast, source, farms] = await Promise.all([
-                getCachedBjelovarForecast(),
+            const mode = context.req.header('X-Gredice-Weather-Now-Mode');
+            const narrow =
+                process.env.TEST_ENV === '1' &&
+                (mode === 'typescript' || mode === 'typescript-direct') &&
+                isWeatherBenchmarkAuthorized(
+                    context,
+                    process.env.GREDICE_WEATHER_NOW_BENCHMARK_SECRET,
+                );
+            const [forecast, source, farm] = await Promise.all([
+                getCachedBjelovarForecast(
+                    narrow && mode === 'typescript-direct'
+                        ? async () =>
+                              (
+                                  await fetchBjelovarForecastWithTransport(
+                                      undefined,
+                                      'ts',
+                                  )
+                              ).snapshot.forecast
+                        : undefined,
+                ),
                 getDhmzWeatherAlerts(),
-                getFarms(),
+                narrow
+                    ? readBenchmarkWeatherFarm(farmId)
+                    : getFarms().then((farms) =>
+                          pickWeatherFarm(farms, farmId),
+                      ),
             ]);
 
             // const measurements = await grediceCached(grediceCacheKeys.airSensorOpgIb, async () => {
@@ -180,11 +205,19 @@ const app = {
             //     };
             // }, 60 * 60);
 
-            const farm = pickWeatherFarm(farms, farmId);
-            const snowAccumulation = pickFarmSnowAccumulation(farms, farmId);
+            if (narrow)
+                context.header(
+                    'X-Gredice-Weather-Now-Runtime',
+                    mode === 'typescript-direct'
+                        ? 'TypeScriptDirect'
+                        : 'TypeScript',
+                );
+            const snowAccumulation = farm?.snowAccumulation ?? 0;
             const alerts = filterWeatherAlertsForFarm(source.alerts, farm);
 
-            const closestEntry = findClosestForecastEntry(forecast, Date.now());
+            const closestEntry = (
+                narrow ? closestBenchmarkWeatherEntry : findClosestForecastEntry
+            )(forecast, Date.now());
             setWeatherAlertCacheControl(
                 context,
                 alerts,

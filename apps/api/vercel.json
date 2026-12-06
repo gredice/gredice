@@ -23,6 +23,16 @@
             "dest": "/api/internal/garden/native-featured-summaries"
         },
         {
+            "src": "^/api/internal/weather/native-now/?$",
+            "dest": "/404",
+            "status": 404
+        },
+        {
+            "src": "^/api/data/weather/now/?$",
+            "methods": ["GET", "HEAD"],
+            "dest": "/api/internal/weather/native-now"
+        },
+        {
             "src": "^/api/internal/data/native-plant-statistics/?$",
             "dest": "/404",
             "status": 404
