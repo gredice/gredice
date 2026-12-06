@@ -37,7 +37,7 @@ func GET(w http.ResponseWriter, r *http.Request)  { serveCurrentWeather(w, r) }
 func HEAD(w http.ResponseWriter, r *http.Request) { serveCurrentWeather(w, r) }
 
 func allowCurrentWeather(r *http.Request) bool {
-	if os.Getenv("VERCEL_ENV") == "production" {
+	if environment := os.Getenv("VERCEL_ENV"); environment == "production" || environment == "preview" {
 		return true
 	}
 	token := os.Getenv("GREDICE_WEATHER_NOW_BENCHMARK_SECRET")
