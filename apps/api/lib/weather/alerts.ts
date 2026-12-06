@@ -383,7 +383,27 @@ async function fetchDhmzWeatherAlertsFromUrlGroup(
 
     for (const url of urls) {
         try {
-            const response = await fetchFn(url, {
+            const fixture =
+                process.env.TEST_ENV === '1'
+                    ? URL.parse(
+                          process.env.GREDICE_WEATHER_TEST_ALERT_ORIGIN ?? '',
+                      )
+                    : null;
+            const local =
+                fixture?.protocol === 'http:' &&
+                ['localhost', '127.0.0.1', '[::1]'].includes(
+                    fixture.hostname,
+                ) &&
+                !fixture.username &&
+                !fixture.password &&
+                !fixture.search &&
+                !fixture.hash &&
+                fixture.pathname === '/';
+            const requestUrl = local
+                ? new URL(new URL(url).pathname.split('/').pop() ?? '', fixture)
+                      .href
+                : url;
+            const response = await fetchFn(requestUrl, {
                 cache: 'no-store',
                 signal: AbortSignal.timeout(5_000),
             });

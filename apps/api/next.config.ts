@@ -49,6 +49,17 @@ const nextConfig: NextConfig = {
                               ],
                           },
                           {
+                              source: '/api/data/weather/now',
+                              destination: '/api/internal/weather/native-now',
+                              has: [
+                                  {
+                                      type: 'header' as const,
+                                      key: 'x-gredice-weather-now-mode',
+                                      value: 'go',
+                                  },
+                              ],
+                          },
+                          {
                               source: '/api/data/statistics/plants',
                               destination:
                                   '/api/internal/data/native-plant-statistics',
