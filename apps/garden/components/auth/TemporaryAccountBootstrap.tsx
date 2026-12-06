@@ -148,10 +148,15 @@ export function TemporaryAccountBootstrap({
 
     const showStatus =
         status === 'checking' || status === 'creating' || status === 'failed';
+    // The preview has done its job once an account is on its way, and the
+    // player's own garden replaces it a moment later. Dropping it now keeps
+    // its startup and GPU work out of the way of that garden. A failed guest
+    // bootstrap shows it again behind the retry card.
+    const showPreview = status !== 'creating' && status !== 'ready';
 
     return (
         <>
-            {children}
+            {showPreview ? children : null}
             {showStatus && (
                 <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--game-safe-area-bottom,0px)+1rem)] z-[55] flex justify-center px-4">
                     {status === 'checking' || status === 'creating' ? (

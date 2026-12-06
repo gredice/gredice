@@ -167,6 +167,14 @@ export type GameSceneProps = HTMLAttributes<HTMLDivElement> & {
     /** Optional private autumn activity UI. Server configuration is authoritative. */
     autumnActivityEnabled?: boolean;
     continuousRenderLeasesEnabled?: boolean;
+    /**
+     * Keeps a slow or software GPU from blocking the page's main thread: each
+     * frame waits until the GPU has finished the previous one, and the WebGL
+     * context is lost only once the GPU has finished the scene's work. For a
+     * scene behind interactive UI, where responsiveness matters more than the
+     * frame rate.
+     */
+    gpuFramePacing?: boolean;
     enableGameProfileController?: boolean;
     enableStaticOpaqueSceneCacheOcclusionFixture?: boolean;
     flags?: GameFeatureFlags;
@@ -328,6 +336,7 @@ export function GameScene({
     enableGameProfileController,
     enableStaticOpaqueSceneCacheOcclusionFixture,
     fixedTimeSeconds,
+    gpuFramePacing,
     staticOpaqueSceneCache = true,
     ...rest
 }: GameSceneInnerProps) {
@@ -618,6 +627,7 @@ export function GameScene({
                         continuousRenderLeasesEnabled
                     }
                     fixedTimeSeconds={fixedTimeSeconds}
+                    gpuFramePacing={gpuFramePacing}
                     position={sceneCameraPosition}
                     quality={qualityProfile}
                     staticOpaqueCacheEnabled={staticOpaqueCacheEnabled}

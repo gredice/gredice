@@ -56,11 +56,18 @@ async function GardenHome() {
             </SignedIn>
             <SignedOut>
                 <TemporaryAccountBootstrap>
+                    {/* The preview sits behind the sign-in dialog, so it must
+                        not hold up the dialog or the guest bootstrap. Pacing
+                        keeps a slow GPU off the main thread, and the static
+                        cache's captures would only add startup GPU work to a
+                        scene that is replaced on sign-in. */}
                     <GameSceneWithAnalytics
                         flags={flags}
                         mockGarden
                         hideHud
                         deferDetails
+                        gpuFramePacing
+                        staticOpaqueSceneCache={false}
                     />
                 </TemporaryAccountBootstrap>
             </SignedOut>

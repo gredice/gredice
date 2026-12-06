@@ -583,6 +583,73 @@ unknown and marks the reports not comparable, so the figures are read
 from each report's repeated-run summary. On a loaded machine the frame and
 GPU times show no difference and could not show a small one.
 
+### Guest sign-in on software WebGL (#5927, 2026-12-06)
+
+After the party-toy art style (#5874) landed, the `kestenijada route` spec
+needed retries on CI: "Pripremamo tvoj vrt..." took seconds to clear after
+`POST /api/auth/temporary` answered 201. The cause is not the theme script,
+the theme manager or the sky-blue loading screen. It is the signed-out
+preview scene behind the sign-in dialog.
+
+On software WebGL (SwiftShader, as on CI) the GPU process stalls while it
+compiles new pipelines, and it reads the page's frames back while it does.
+Every synchronous WebGL call on the page then waits behind it:
+`getContext`, `getProgramInfoLog`, `checkFramebufferStatus`, and the
+`forceContextLoss` that R3F calls inside the React commit that removes the
+Canvas. The party-toy preview starts with more programs and render targets
+than before (the static opaque cache captured 6 times instead of once, plus
+shadow, terrain edge, contact shadow and fog variants), so its startup
+produced about 7 frames of 1.4 to 2.5 s each instead of 2. Those frames
+delayed the "Nastavi kao gost" click, the claims response and the commit
+that closes the bootstrap UI. The regression is already there in
+`81dbc8528`, the first party-toy commit.
+
+The fix keeps the preview off the page's main thread:
+
+- `Scene` takes `gpuFramePacing` (exposed on `GameScene`). The root runtime
+  then puts a WebGL 2 fence after each frame and starts the next one only
+  once the fence has signaled (`GpuFramePacer`), so the page never queues a
+  frame behind a GPU that is still busy. Fence status updates only between
+  tasks, and browsers often report it a frame late, so pacing is opt-in for
+  scenes behind interactive UI, where responsiveness matters more than the
+  frame rate. On Metal the preview still renders at 30 FPS with pacing.
+- With pacing on, the renderer loses its context only after a fence for the
+  scene's last work has signaled, polled every 50 ms for up to 10 s
+  (`deferContextLoss`), instead of inside the commit.
+- The signed-out preview sets `gpuFramePacing` and turns off the static
+  opaque scene cache, whose captures only add startup GPU work to a scene
+  that is replaced on sign-in.
+- `TemporaryAccountBootstrap` drops the preview while the guest account is
+  created and shows it again if that fails.
+
+Measured against production builds (`next build`, served by
+`tests/fixtures/kestenijada-server.mjs`) of `main` before #5874 at
+`32f6305e9`, `main` at `475d0ce31` and `475d0ce31` with the fix, with
+Playwright 1.62.1 Chromium on SwiftShader with CI's flags, on an M4 Pro
+that other sessions were also using. The probe clicks "Nastavi kao gost"
+once the preview is up and reads the time until the bootstrap UI is gone;
+it ran 12 times per build, interleaved.
+
+| Guest bootstrap, SwiftShader | Before #5874 | `main` | `main` with the fix |
+| --- | ---: | ---: | ---: |
+| Click to bootstrap UI gone, median | 2.35 s | 6.77 s | 1.11 s |
+| Click to bootstrap UI gone, range | 1.43–4.18 s | 2.29–9.66 s | 0.03–2.62 s |
+| 201 to bootstrap UI gone, median | 0.37 s | 3.78 s | 0.006 s |
+| 201 to bootstrap UI gone, range | 0.09–1.23 s | 1.28–6.91 s | 0.004–0.026 s |
+
+The `kestenijada route` spec itself, run 10 times per build
+(`--repeat-each=10`, all 30 tests passed on each build), reports how long
+the bootstrap UI stayed after the 201: 6–1,384 ms before #5874,
+591–4,588 ms on `main` and 4–6 ms with the fix. Over a 15 s settle, the
+preview's page main thread waited on WebGL calls for about 11.7 s on
+`main`, 3.5 s before #5874 and 2.4 s with pacing. `landing.spec.ts`, the
+login modal tests and the scene-root isolation specs pass on the fixed
+build.
+
+Still open: on software WebGL the page rasterizes for about 1 s more
+before the preview asks for its context, the preview's scene mount runs
+more JavaScript than before #5874, and the signed-in garden is not paced.
+
 ### Repeatable profiling reports
 
 The garden app now has a profiling route and report generator for future checks.
@@ -1004,6 +1071,14 @@ visibility to the driver. Suspension cancels the
 pending root frame; resume starts with 1/60 second and subsequent deltas are
 bounded at 64 ms. Explicit offscreen preview capture still opts out of
 intersection suspension while respecting document visibility.
+
+A scene behind interactive UI can set `gpuFramePacing`. The driver then
+holds each frame until a WebGL 2 fence shows the GPU has finished the
+previous one, and the renderer loses its context only once the GPU has
+finished the scene's work rather than inside the React commit. Without
+pacing, a slow or software GPU blocks the page's main thread in the next
+synchronous WebGL call. Only the signed-out garden preview uses it (see
+"Guest sign-in on software WebGL").
 
 Import `animated` and `useSpring` from `scene/sceneSpring`, never the runtime
 `@react-spring/three` adapter. The adapter installs module-global invalidation
