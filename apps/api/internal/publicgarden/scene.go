@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/sync/errgroup"
@@ -287,31 +288,46 @@ func currentOperation(operation operationSummary, fields map[int]gardenbeds.Fiel
 }
 
 var memberUUID = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
-var emailLike = regexp.MustCompile(`[^\s]+@[^\s]+`)
+
+func publicMember(value sourceMember) (member, error) {
+	if !memberUUID.MatchString(value.UserID) {
+		return member{}, errors.New("invalid public garden member ID")
+	}
+	uuid, err := hex.DecodeString(strings.ReplaceAll(value.UserID, "-", ""))
+	if err != nil {
+		return member{}, err
+	}
+	id := "u_" + base64.RawURLEncoding.EncodeToString(uuid)
+	name := "Korisnik Gredica"
+	if value.DisplayName != nil {
+		// Match the JavaScript trim and whitespace rules for public display names.
+		isSpace := func(r rune) bool { return r == '\uFEFF' || (unicode.IsSpace(r) && r != '\u0085') }
+		if candidate := strings.TrimFunc(*value.DisplayName, isSpace); candidate != "" {
+			name = candidate
+			for word := range strings.FieldsFuncSeq(candidate, isSpace) {
+				if len(word) > 2 && strings.Contains(word[1:len(word)-1], "@") {
+					name = "Korisnik Gredica"
+					break
+				}
+			}
+		}
+	}
+	return member{id, value.AvatarURL, name, value.AchievementCount}, nil
+}
 
 func publicMembers(source []sourceMember) ([]member, error) {
 	members := make([]member, 0, len(source))
 	seen := make(map[string]bool, len(source))
 	for _, value := range source {
-		if !memberUUID.MatchString(value.UserID) {
-			return nil, errors.New("invalid public garden member ID")
-		}
-		uuid, err := hex.DecodeString(strings.ReplaceAll(value.UserID, "-", ""))
+		item, err := publicMember(value)
 		if err != nil {
 			return nil, err
 		}
-		id := "u_" + base64.RawURLEncoding.EncodeToString(uuid)
-		if seen[id] {
+		if seen[item.PublicID] {
 			continue
 		}
-		seen[id] = true
-		name := "Korisnik Gredica"
-		if value.DisplayName != nil {
-			if candidate := strings.TrimSpace(*value.DisplayName); candidate != "" && !emailLike.MatchString(candidate) {
-				name = candidate
-			}
-		}
-		members = append(members, member{id, value.AvatarURL, name, value.AchievementCount})
+		seen[item.PublicID] = true
+		members = append(members, item)
 	}
 	return members, nil
 }
