@@ -1,4 +1,5 @@
-import type { RootStore } from '@react-three/fiber';
+import type { RootState, RootStore } from '@react-three/fiber';
+import { type GpuFrameFenceContext, GpuFramePacer } from './gpuFramePacer';
 import { createRendererFrameEpoch } from './rendererStats';
 import { SceneGeometryUpdates } from './sceneGeometryUpdates';
 
@@ -10,6 +11,11 @@ type SceneAnimation = {
 const roots = new WeakMap<RootStore, SceneRootRuntime>();
 const firstFrameDeltaMs = 1000 / 60;
 const maximumFrameDeltaMs = 64;
+
+function readFenceContext(gl: RootState['gl']): GpuFrameFenceContext | null {
+    const context = gl.getContext();
+    return 'fenceSync' in context ? context : null;
+}
 
 /** Owns demand work independently of R3F's module-global loop. */
 export class SceneRootRuntime {
@@ -24,6 +30,7 @@ export class SceneRootRuntime {
     private animations = new Set<SceneAnimation>();
     private afterFrame = new Set<() => void>();
     private animationEvents: (() => void)[] = [];
+    private gpuFramePacer: GpuFramePacer | null = null;
 
     constructor(private readonly store: RootStore) {}
 
@@ -55,6 +62,12 @@ export class SceneRootRuntime {
         if (!this.connected || !this.visible) return;
         const state = this.store.getState();
         if (!state.internal.active) return;
+        if (this.gpuFramePacer?.isGpuBusy()) {
+            // Check again next frame. The pending frame keeps later requests
+            // coalesced, and the main thread stays free while the GPU works.
+            this.frame = requestAnimationFrame(this.render);
+            return;
+        }
         const deltaMs =
             this.lastTimestamp === null
                 ? firstFrameDeltaMs
@@ -76,6 +89,7 @@ export class SceneRootRuntime {
             // queues: they may belong to a different Canvas or a DOM animation.
             state.advance(state.clock.elapsedTime + deltaMs / 1000, false);
             this.flushAfterFrame();
+            this.gpuFramePacer?.recordFrame(readFenceContext(state.gl));
         } finally {
             this.rendering = false;
         }
@@ -106,6 +120,17 @@ export class SceneRootRuntime {
         return () => {
             this.afterFrame.delete(listener);
         };
+    };
+
+    /**
+     * Waits for the GPU to finish each frame before the next one starts (see
+     * `GpuFramePacer`), for a scene whose responsiveness matters more than its
+     * frame rate.
+     */
+    setGpuFramePacing = (enabled: boolean) => {
+        if (enabled === (this.gpuFramePacer !== null)) return;
+        this.gpuFramePacer?.release();
+        this.gpuFramePacer = enabled ? new GpuFramePacer() : null;
     };
 
     setVisible = (visible: boolean) => {
@@ -142,6 +167,7 @@ export class SceneRootRuntime {
             this.connected = false;
             this.requestDemand = undefined;
             this.cancelFrame();
+            this.gpuFramePacer?.release();
             this.lastTimestamp = null;
             unsubscribe();
             this.store.setState({ invalidate: originalInvalidate });

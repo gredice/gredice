@@ -103,6 +103,7 @@ export function SceneTimeProvider({
     children,
     continuousRenderLeasesEnabled = true,
     fixedTimeSeconds,
+    gpuFramePacing = false,
     manualFrameloop = false,
     runtimeFrameLoop,
     suspendWhenOffscreen = true,
@@ -112,6 +113,8 @@ export function SceneTimeProvider({
     baseFramesPerSecond?: number;
     continuousRenderLeasesEnabled?: boolean;
     fixedTimeSeconds?: number;
+    /** Holds each frame until the GPU has finished the previous one. */
+    gpuFramePacing?: boolean;
     manualFrameloop?: boolean;
     runtimeFrameLoop?: RuntimeFrameLoopProfileTelemetry;
     suspendWhenOffscreen?: boolean;
@@ -206,6 +209,11 @@ export function SceneTimeProvider({
             disconnect();
         };
     }, [manualFrameloop, rootRuntime, scheduler]);
+
+    useLayoutEffect(() => {
+        rootRuntime.setGpuFramePacing(gpuFramePacing);
+        return () => rootRuntime.setGpuFramePacing(false);
+    }, [gpuFramePacing, rootRuntime]);
 
     useSceneAfterFrame(
         useCallback(() => {

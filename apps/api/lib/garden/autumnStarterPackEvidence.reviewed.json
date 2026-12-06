@@ -742,7 +742,7 @@
             },
             {
                 "path": "packages/game/src/scene/Scene.tsx",
-                "sha256": "b309d5bd03f514da1337d1e2483bd985c7d7d73147cf149246a4e3aab28dd8c7"
+                "sha256": "dcf2c51b35b69e99fa0df40e230399072c2864b2c8469a4bb980baa1099da1ed"
             },
             {
                 "path": "packages/game/src/scene/SteamEmitter.tsx",
@@ -830,7 +830,7 @@
             },
             {
                 "path": "packages/game/src/scene/sceneRootRuntime.ts",
-                "sha256": "c22b36c6f0603c7b43928bf293b43633ae26357015f75cbe34c73b79c1c8723d"
+                "sha256": "a93897201fd58a1bbf8150eae7c41e8e9606f4cbd714ee74b2cefe1ef0fdda35"
             },
             {
                 "path": "packages/game/src/scene/sceneGeometryUpdates.ts",
@@ -1690,7 +1690,7 @@
             },
             {
                 "path": "packages/game/src/scene/Scene.tsx",
-                "sha256": "b309d5bd03f514da1337d1e2483bd985c7d7d73147cf149246a4e3aab28dd8c7"
+                "sha256": "dcf2c51b35b69e99fa0df40e230399072c2864b2c8469a4bb980baa1099da1ed"
             },
             {
                 "path": "packages/game/src/scene/SteamEmitter.tsx",
@@ -1778,7 +1778,7 @@
             },
             {
                 "path": "packages/game/src/scene/sceneRootRuntime.ts",
-                "sha256": "c22b36c6f0603c7b43928bf293b43633ae26357015f75cbe34c73b79c1c8723d"
+                "sha256": "a93897201fd58a1bbf8150eae7c41e8e9606f4cbd714ee74b2cefe1ef0fdda35"
             },
             {
                 "path": "packages/game/src/scene/sceneGeometryUpdates.ts",
@@ -2635,7 +2635,7 @@
             },
             {
                 "path": "packages/game/src/scene/Scene.tsx",
-                "sha256": "b309d5bd03f514da1337d1e2483bd985c7d7d73147cf149246a4e3aab28dd8c7"
+                "sha256": "dcf2c51b35b69e99fa0df40e230399072c2864b2c8469a4bb980baa1099da1ed"
             },
             {
                 "path": "packages/game/src/scene/SteamEmitter.tsx",
@@ -2727,7 +2727,7 @@
             },
             {
                 "path": "packages/game/src/scene/sceneRootRuntime.ts",
-                "sha256": "c22b36c6f0603c7b43928bf293b43633ae26357015f75cbe34c73b79c1c8723d"
+                "sha256": "a93897201fd58a1bbf8150eae7c41e8e9606f4cbd714ee74b2cefe1ef0fdda35"
             },
             {
                 "path": "packages/game/src/scene/sceneGeometryUpdates.ts",

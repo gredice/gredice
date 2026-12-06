@@ -255,6 +255,22 @@ lists every hash. **Refreshing the review images to main's current renders
 awaits the owner's visual review**, as does the review of the 24 late-autumn
 images.
 
+The guest sign-in fix (#5927) changed two pinned renderer inputs on
+2026-12-06: `Scene.tsx` gains an optional `gpuFramePacing` prop and
+`sceneRootRuntime.ts` an optional GPU frame pacer. Both are off unless a
+scene turns pacing on, and only the signed-out garden preview does, so the
+arrangement captures should not change. Fresh offline captures from clean
+`453e04292` (the branch) and from its base on main, `634292d46`, were
+byte-identical in all 72 scene images, the three public previews and every
+capture record field except source identity, so this change does not alter
+the captures. Both differ from the committed review images in the same 53
+files that the earlier input checks found. Only the `Scene.tsx` and
+`sceneRootRuntime.ts` pins and the pilot selection pins are refreshed; the
+committed images, capture records and previews are kept. The
+[input check record](autumn-starter-pack-review-2026/guest-preview-pacing-input-check.json)
+lists every hash. **Refreshing the review images to main's current renders
+awaits the owner's visual review.**
+
 The read-only public export observed **2026-10-02T18:28:09Z**, SHA256 `8c4fff1ebe0a5ac9f90f9ba52436d263c70b16f9cb5a85f1cc018b4674c88cde`, contained 144 rows. It was a CDN-cached public response (`X-Vercel-Cache: HIT`, `Age: 108`, `Cache-Control: public, max-age=3600`), not a direct database audit. Among the twelve included models, only StoneMedium (140, 5 sunflowers) and EnamelGardenLamp (758, 80 sunflowers) were present. Preparation is blocked for all three products by the other ten missing models. These observations are dated evidence, not configured production prices or IDs.
 
 Tests use an explicitly synthetic directory and published fixture versions solely inside isolated PGlite service/repository tests and browser mocks. They cover all three derived products: four-unit grants, partial exact placement, readback, independent repeat purchases, placement after catalogue withdrawal without extra charge and original-value idempotent refund. Three actual storefront card reviews cover mobile/keyboard input, precise pieces, excluded scenery, individual prices without invented savings and no automatic purchase/placement.

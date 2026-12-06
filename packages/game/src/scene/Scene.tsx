@@ -13,6 +13,7 @@ import {
     type PropsWithChildren,
     useCallback,
     useEffect,
+    useLayoutEffect,
     useMemo,
     useRef,
 } from 'react';
@@ -39,6 +40,7 @@ import {
     adaptiveHighQualityLevels,
 } from './adaptiveHighQuality';
 import { BreathSourcesProvider } from './cold/BreathSources';
+import { deferContextLoss } from './deferContextLoss';
 import { GardenLightProvider } from './GardenLightProvider';
 import { gameToneMapping } from './gameArtStyle';
 import {
@@ -81,6 +83,13 @@ export type SceneProps = HTMLAttributes<HTMLDivElement> &
         debugStats?: boolean;
         fixedTimeSeconds?: number;
         frameloop?: Frameloop;
+        /**
+         * Keeps a slow GPU from blocking the page's main thread: each frame
+         * waits until the GPU has finished the previous one (see
+         * `GpuFramePacer`), and the WebGL context is lost only once the GPU
+         * has finished the scene's work (see `deferContextLoss`).
+         */
+        gpuFramePacing?: boolean;
         onAdaptiveHighProfileChange?: (
             profile: AdaptiveHighQualityLevelProfile,
         ) => void;
@@ -300,6 +309,18 @@ function SceneWireframeMode({ enabled }: { enabled: boolean }) {
     return null;
 }
 
+function DeferredContextLoss() {
+    const gl = useThree((state) => state.gl);
+
+    // R3F's teardown calls forceContextLoss after this component unmounts,
+    // so the renderer keeps the deferred version for its whole lifetime.
+    useLayoutEffect(() => {
+        deferContextLoss(gl);
+    }, [gl]);
+
+    return null;
+}
+
 function SceneDebugName() {
     const scene = useThree((state) => state.scene);
 
@@ -322,6 +343,7 @@ export function Scene({
     debugStats,
     fixedTimeSeconds,
     frameloop = 'demand',
+    gpuFramePacing,
     onAdaptiveHighProfileChange,
     onContextLost,
     pixelRatio,
@@ -458,6 +480,7 @@ export function Scene({
                 baseFramesPerSecond={baseFramesPerSecond ?? 0}
                 continuousRenderLeasesEnabled={continuousRenderLeasesEnabled}
                 fixedTimeSeconds={fixedTimeSeconds}
+                gpuFramePacing={gpuFramePacing}
                 manualFrameloop={frameloop === 'never'}
                 runtimeFrameLoop={runtimeFrameLoop}
                 suspendWhenOffscreen={suspendWhenOffscreen}
@@ -496,6 +519,9 @@ export function Scene({
                                 <FaunaRuntimeProvider>
                                     <HoverOutlineProvider>
                                         <SceneDebugName />
+                                        {gpuFramePacing ? (
+                                            <DeferredContextLoss />
+                                        ) : null}
                                         {(debugStats || profileStats) && (
                                             <RendererStatsReporter />
                                         )}

@@ -283,8 +283,8 @@ test('direct public route and real Link transition fence private reads while pre
         .getByRole('dialog', { name: 'Prijava', exact: true })
         .or(page.getByText('Pripremamo tvoj vrt...', { exact: true }))
         .filter({ visible: true });
-    // Choose once the signed-out preview scene is up behind the dialog, so
-    // its queries are active when the bootstrap refetches.
+    // Choose once the signed-out preview scene is up behind the dialog, as a
+    // player would.
     await expect(page.locator('canvas')).toBeVisible({
         timeout: canvasStartupTimeout,
     });
@@ -292,12 +292,12 @@ test('direct public route and real Link transition fence private reads while pre
     // Every other read (the private garden list, the queries the bootstrap
     // refetches) is held until then, so a UI that waited for any of them
     // would never close. This pins what the UI waits for rather than a
-    // wall-clock bound: on CI's software WebGL, starting the signed-out
-    // preview scene and swapping it for the guest scene hold the page's main
-    // thread for seconds, and the claims response waits behind that work.
-    // The 30 s timeout is an observation window for that stall, not a UX
-    // budget. The close time is logged and annotated so a slower bootstrap
-    // stays visible.
+    // wall-clock bound. The preview paces its frames to the GPU and is
+    // dropped when the account is requested, so on CI's software WebGL its
+    // startup no longer holds the claims response for seconds (#5927), but
+    // a stalled GPU still can. The 30 s timeout is an observation window for
+    // that stall, not a UX budget. The close time is logged and annotated so
+    // a slower bootstrap stays visible.
     const [guestGardens] = await Promise.all([
         page.waitForResponse('**/api/gredice/api/gardens'),
         page
