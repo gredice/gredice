@@ -47,6 +47,17 @@ func ReadDirectory(ctx context.Context, db Database, cache plantCountsCache) (Di
 	if err != nil || len(items) == 0 {
 		return Directory{Items: items}, false, err
 	}
+	counts, hit, err := readCachedActivePlantCounts(ctx, db, cache)
+	if err != nil {
+		return Directory{}, false, err
+	}
+	for i := range items {
+		items[i].ActivePlantCount = counts[items[i].ID]
+	}
+	return Directory{Items: items}, hit, nil
+}
+
+func readCachedActivePlantCounts(ctx context.Context, db Database, cache plantCountsCache) (map[int]int, bool, error) {
 	raw, hit, err := cache.Load(ctx, ActivePlantCountsCacheKey, func(loadContext context.Context) ([]byte, error) {
 		counts, err := gardenbeds.PublicActiveCounts(loadContext, db)
 		if err != nil {
@@ -60,20 +71,17 @@ func ReadDirectory(ctx context.Context, db Database, cache plantCountsCache) (Di
 		return json.Marshal(pairs)
 	})
 	if err != nil {
-		return Directory{}, false, err
+		return nil, false, err
 	}
 	var pairs [][2]int
 	if err := json.Unmarshal(raw, &pairs); err != nil {
-		return Directory{}, false, fmt.Errorf("decode public plant counts: %w", err)
+		return nil, false, fmt.Errorf("decode public plant counts: %w", err)
 	}
 	counts := make(map[int]int, len(pairs))
 	for _, pair := range pairs {
 		counts[pair[0]] = pair[1]
 	}
-	for i := range items {
-		items[i].ActivePlantCount = counts[items[i].ID]
-	}
-	return Directory{Items: items}, hit, nil
+	return counts, hit, nil
 }
 
 func readDirectoryMetadata(ctx context.Context, db Database) ([]directoryItem, error) {

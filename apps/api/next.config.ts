@@ -37,6 +37,18 @@ const nextConfig: NextConfig = {
                               ],
                           },
                           {
+                              source: '/api/gardens/public/featured/summaries',
+                              destination:
+                                  '/api/internal/garden/native-featured-summaries',
+                              has: [
+                                  {
+                                      type: 'header' as const,
+                                      key: 'x-gredice-featured-benchmark-mode',
+                                      value: 'go',
+                                  },
+                              ],
+                          },
+                          {
                               source: '/api/data/statistics/plants',
                               destination:
                                   '/api/internal/data/native-plant-statistics',

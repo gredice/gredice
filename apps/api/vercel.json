@@ -13,6 +13,16 @@
             "dest": "/api/internal/garden/native-directory"
         },
         {
+            "src": "^/api/internal/garden/native-featured-summaries/?$",
+            "dest": "/404",
+            "status": 404
+        },
+        {
+            "src": "^/api/gardens/public/featured/summaries/?$",
+            "methods": ["GET", "HEAD"],
+            "dest": "/api/internal/garden/native-featured-summaries"
+        },
+        {
             "src": "^/api/internal/data/native-plant-statistics/?$",
             "dest": "/404",
             "status": 404

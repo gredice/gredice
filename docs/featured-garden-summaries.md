@@ -17,8 +17,10 @@ Ranking retains the existing likes, canonical active-field plant count, update
 time and ID ordering. Cutoff like ties are resolved before taking ten gardens.
 Counts use the canonical lifecycle reducer: harvested/died fields remain
 occupied until removal, and replanting/reactivation/replacement semantics stay
-unchanged. A cold count-cache rebuild uses the existing paginated history
-reader once across current public gardens. Warm reads never fetch that history.
+unchanged. A cold count-cache rebuild on Vercel uses the native Go public
+garden field projection and its set-based event query. Warm reads never fetch
+that history. Vercel routes GET and HEAD directly to Go. The Next.js TypeScript
+route handles CORS preflight.
 This is a cache-backed projection, not a new database schema or a guarantee of
 zero history work after eviction. Missing/unavailable Redis retains a correct
 uncached fallback, so live cache configuration and hit rates must be verified.
