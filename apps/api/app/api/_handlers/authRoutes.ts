@@ -524,7 +524,7 @@ const app = {
             const temporaryClaims = await getCurrentTemporaryClaims(context);
             const user = await findPasswordUser(normalizedEmail);
             if (!user) {
-                console.debug('User not found', normalizedEmail);
+                console.debug('User not found');
                 return context.json(
                     {
                         error: 'User not found',
@@ -540,7 +540,7 @@ const app = {
                     login.loginId === normalizedEmail,
             );
             if (!login) {
-                console.debug('User login not found', normalizedEmail);
+                console.debug('User login not found');
                 return context.json(
                     {
                         error: 'User not found',
@@ -556,7 +556,7 @@ const app = {
                 login.blockedUntil &&
                 login.blockedUntil.getTime() > Date.now()
             ) {
-                console.debug('User blocked', normalizedEmail);
+                console.debug('User blocked');
                 return context.json(
                     {
                         error: 'User blocked',
@@ -570,11 +570,7 @@ const app = {
             // Extract salt and password hash from login
             const { salt, password: storedHash } = JSON.parse(login.loginData);
             if (!salt || !storedHash) {
-                console.debug(
-                    'User password login data corrupted',
-                    normalizedEmail,
-                    login.id,
-                );
+                console.debug('User password login data corrupted', login.id);
                 return context.json(
                     {
                         error: 'User not found',
@@ -593,7 +589,7 @@ const app = {
                 'sha512',
             ).toString('hex');
             if (checkHash !== storedHash) {
-                console.debug('User password not matching', normalizedEmail);
+                console.debug('User password not matching');
 
                 // TODO: Move to Auth library
                 // Clear failed attempts after some time or block user
