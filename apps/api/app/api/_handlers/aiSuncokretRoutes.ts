@@ -49,6 +49,13 @@ import {
     resolveSuncokretMaxOutputTokens,
     suncokretPricingForInputTokens,
 } from '../../../lib/ai/suncokretModels';
+import {
+    redactSuncokretApprovalErrors,
+    redactSuncokretToolErrors,
+    repairSuncokretToolErrorHistory,
+    SuncokretToolError,
+    suncokretStreamErrorMessage,
+} from '../../../lib/ai/suncokretToolErrors';
 import { buildSuncokretUsageStatus } from '../../../lib/ai/suncokretUsage';
 import { scheduleSuncokretUsageSettlement } from '../../../lib/ai/suncokretUsageSettlement';
 import { createMcpAccessJwt } from '../../../lib/auth/auth';
@@ -93,16 +100,6 @@ type SuncokretToolExecutionOptions = {
     abortSignal?: AbortSignal;
     toolCallId: string;
 };
-
-class SuncokretMcpToolError extends Error {
-    readonly userMessage: string;
-
-    constructor(userMessage: string) {
-        super(userMessage);
-        this.name = 'SuncokretMcpToolError';
-        this.userMessage = userMessage;
-    }
-}
 
 const FeatureFlagsSchema = z.object({
     enableSuncokretDebugFlag: z.boolean().optional().default(false),
@@ -325,7 +322,7 @@ async function callMcpTool({
         });
     } catch (error) {
         onTelemetry(toolCallId, { errorCategory: 'network_error' });
-        throw new SuncokretMcpToolError(
+        throw new SuncokretToolError(
             error instanceof DOMException && error.name === 'AbortError'
                 ? 'Provjera podataka je prekinuta. Pokušaj ponovno.'
                 : 'Podaci trenutačno nisu dostupni. Pokušaj ponovno.',
@@ -348,7 +345,7 @@ async function callMcpTool({
             correlationId,
             errorCategory: 'invalid_response',
         });
-        throw new SuncokretMcpToolError(
+        throw new SuncokretToolError(
             'Primljen je neispravan odgovor. Pokušaj ponovno.',
         );
     }
@@ -381,7 +378,7 @@ async function callMcpTool({
                 : errorCategory === 'invalid_params'
                   ? 'Nedostaju podaci za ovu radnju. Provjeri odabir i pokušaj ponovno.'
                   : 'Radnja trenutačno nije uspjela. Pokušaj ponovno.';
-        throw new SuncokretMcpToolError(userMessage);
+        throw new SuncokretToolError(userMessage);
     }
 
     onTelemetry(toolCallId, { correlationId });
@@ -408,12 +405,6 @@ function attachMcpToolTelemetry(
                 : part;
         }),
     }));
-}
-
-function suncokretStreamErrorMessage(error: unknown) {
-    return error instanceof SuncokretMcpToolError
-        ? error.userMessage
-        : 'Suncokret trenutačno ne može dovršiti radnju. Pokušaj ponovno.';
 }
 
 async function callPublicJson(url: URL) {
@@ -456,14 +447,7 @@ async function callRaisedBedImageAnalysis({
     );
 
     if (!response.ok) {
-        let message = 'Analiza fotografija nije uspjela.';
-        try {
-            const payload = (await response.json()) as { error?: string };
-            message = payload.error ?? message;
-        } catch {
-            message = await response.text();
-        }
-        throw new Error(message);
+        throw new Error('Analiza fotografija nije uspjela.');
     }
 
     return {
@@ -1017,18 +1001,21 @@ const app = {
                     raisedBedId: conversation.raisedBedId,
                     createdAt: conversation.createdAt.toISOString(),
                     lastMessageAt: conversation.lastMessageAt?.toISOString(),
-                    messages: conversation.messages.map((message) => ({
-                        id: message.id,
-                        role: message.role,
-                        parts: message.parts,
-                        metadata: {
-                            ...message.metadata,
-                            createdAt: (
-                                getAiChatMessageTimestamp(message.metadata) ??
-                                message.createdAt
-                            ).toISOString(),
-                        },
-                    })),
+                    messages: repairSuncokretToolErrorHistory(
+                        conversation.messages.map((message) => ({
+                            id: message.id,
+                            role: message.role,
+                            parts: message.parts,
+                            metadata: {
+                                ...message.metadata,
+                                createdAt: (
+                                    getAiChatMessageTimestamp(
+                                        message.metadata,
+                                    ) ?? message.createdAt
+                                ).toISOString(),
+                            },
+                        })),
+                    ),
                 },
             });
         },
@@ -1213,11 +1200,14 @@ const app = {
                 string,
                 McpToolTelemetry
             >();
+            const safeToolErrors = new Map<string, string>();
 
             try {
-                const modelMessages = await convertToModelMessages(
+                const originalMessages = repairSuncokretToolErrorHistory(
                     body.messages as UIMessage[],
                 );
+                const modelMessages =
+                    await convertToModelMessages(originalMessages);
                 const result = streamText({
                     model: gateway(model.id),
                     system: promptInput.system,
@@ -1236,7 +1226,32 @@ const app = {
                         userId: auth.userId,
                     }),
                     stopWhen: stepCountIs(8),
-                    prepareStep: ({ stepNumber }) => {
+                    experimental_transform: redactSuncokretToolErrors,
+                    onToolExecutionEnd: ({ toolOutput }) => {
+                        if (toolOutput.type === 'tool-error') {
+                            safeToolErrors.set(
+                                toolOutput.toolCallId,
+                                suncokretStreamErrorMessage(toolOutput.error),
+                            );
+                        }
+                    },
+                    prepareStep: ({
+                        initialMessages,
+                        messages,
+                        stepNumber,
+                    }) => {
+                        if (
+                            stepNumber === 0 &&
+                            messages.length > initialMessages.length
+                        ) {
+                            return {
+                                messages: redactSuncokretApprovalErrors(
+                                    messages,
+                                    initialMessages.length,
+                                    safeToolErrors,
+                                ),
+                            };
+                        }
                         if (stepNumber < MAX_TOOL_STEPS) {
                             return undefined;
                         }
@@ -1314,7 +1329,7 @@ const app = {
                     body.messages,
                 ).toISOString();
                 return result.toUIMessageStreamResponse({
-                    originalMessages: body.messages as UIMessage[],
+                    originalMessages,
                     consumeSseStream: consumeStream,
                     onError: suncokretStreamErrorMessage,
                     messageMetadata: ({ part }) => {
