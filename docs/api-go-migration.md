@@ -33,7 +33,7 @@ Rank is by edge requests, including cache hits. Function invocations are a separ
 
 ## Next migrations
 
-- [ ] `GET /api/gardens/public/featured/summaries` — Reuse the Go Garden projection where applicable. Keep the current visibility check, featured order, and day and night preview URLs.
+- [ ] `GET /api/gardens/public/featured/summaries` — Native Go won the local event-heavy rebuild benchmark. [Benchmark](../apps/api/benchmarks/featured-summaries/README.md)
 - [ ] `GET /api/data/weather/now` — Benchmark removing the TypeScript-to-Go forecast handoff. Preserve alert filtering, farm snow accumulation, and the fallback response.
 - [ ] `GET /api/users/public/{publicId}/profile` — Benchmark a narrower public projection first. Check public IDs, garden visibility, achievement counts, and the absence of login names and email addresses.
 
