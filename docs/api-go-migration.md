@@ -41,6 +41,14 @@ Current claims and MCP are high-traffic routes with shared authentication or pro
 
 For each migration, link its PR here and record the full-request benchmark, CI, Vercel Preview parity, and production verification before checking it off. See the [API route conventions](../WORKSPACE.md#api-routes) and [existing Go benchmarks](../apps/api/benchmarks/go-routes/README.md).
 
+## Benchmarks awaiting a release check
+
+### `GET /api/gardens/public/featured/summaries`
+
+In the repeated local full-request benchmark, the 141,155-event fixture took 362.73 ms at p95 in optimized TypeScript and 239.02 ms in native Go when rebuilding both Redis keys. The first run measured 360.97 and 229.16 ms, respectively. Warm and ranking-only p95 differences were inconclusive. The benchmark used the existing Redis formats and expiration, with live visibility, owner and preview checks in both runtimes. [Migration PR #6048](https://github.com/gredice/gredice/pull/6048) · [Benchmark](https://github.com/gredice/gredice/blob/342c02d3da8bec8c414415547ee08409daf3bf42/apps/api/benchmarks/featured-summaries/README.md)
+
+Vercel's deployment-source policy blocked both Preview attempts for the migration commit. Release is pending a passing Preview on the API project. [GitHub CI](https://github.com/gredice/gredice/actions/runs/47623931933) · [CLI Preview attempt](https://vercel.com/gredice/api/3J8bb1pbVTRYBw4asYyo1BCKzw1N) · [Git-source Preview attempt](https://vercel.com/gredice/api/Dx11AD9q8isSVkJfB2QmFdmfPVzV)
+
 ## Benchmarked routes kept in TypeScript
 
 ### `GET /api/outlet/offers`
