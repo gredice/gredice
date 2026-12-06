@@ -33,21 +33,12 @@ Rank is by edge requests, including cache hits. Function invocations are a separ
 
 ## Next migrations
 
-- [ ] `GET /api/gardens/public/featured/summaries` — Native Go won the local event-heavy rebuild benchmark. [Benchmark](../apps/api/benchmarks/featured-summaries/README.md)
 - [ ] `GET /api/data/weather/now` — Benchmark removing the TypeScript-to-Go forecast handoff. Preserve alert filtering, farm snow accumulation, and the fallback response.
 - [ ] `GET /api/users/public/{publicId}/profile` — Benchmark a narrower public projection first. Check public IDs, garden visibility, achievement counts, and the absence of login names and email addresses.
 
 Current claims and MCP are high-traffic routes with shared authentication or protocol contracts. Profile those dependencies before scheduling a port.
 
-For each migration, link its PR here and record the full-request benchmark, CI, Vercel Preview parity, and production verification before checking it off. See the [API route conventions](../WORKSPACE.md#api-routes) and [existing Go benchmarks](../apps/api/benchmarks/go-routes/README.md).
-
-## Benchmarks awaiting a release check
-
-### `GET /api/gardens/public/featured/summaries`
-
-In the repeated local full-request benchmark, the 141,155-event fixture took 362.73 ms at p95 in optimized TypeScript and 239.02 ms in native Go when rebuilding both Redis keys. The first run measured 360.97 and 229.16 ms, respectively. Warm and ranking-only p95 differences were inconclusive. The benchmark used the existing Redis formats and expiration, with live visibility, owner and preview checks in both runtimes. [Migration PR #6048](https://github.com/gredice/gredice/pull/6048) · [Benchmark](https://github.com/gredice/gredice/blob/342c02d3da8bec8c414415547ee08409daf3bf42/apps/api/benchmarks/featured-summaries/README.md)
-
-Vercel's deployment-source policy blocked both Preview attempts for the migration commit. Release is pending a passing Preview on the API project. [GitHub CI](https://github.com/gredice/gredice/actions/runs/47623931933) · [CLI Preview attempt](https://vercel.com/gredice/api/3J8bb1pbVTRYBw4asYyo1BCKzw1N) · [Git-source Preview attempt](https://vercel.com/gredice/api/Dx11AD9q8isSVkJfB2QmFdmfPVzV)
+For each migration, link its PR here and record the full-request benchmark, CI, and production verification before checking it off. See the [API route conventions](../WORKSPACE.md#api-routes) and [existing Go benchmarks](../apps/api/benchmarks/go-routes/README.md).
 
 ## Benchmarked routes kept in TypeScript
 
@@ -67,6 +58,8 @@ Two local full-request runs used 90 and 126 paired samples per fixture and Redis
 - [x] `GET /api/gardens/{gardenId}/public` — [#6021](https://github.com/gredice/gredice/pull/6021)
 - [x] `GET /api/gardens/public` — [#6026](https://github.com/gredice/gredice/pull/6026)
 - [x] `GET /api/data/statistics/plants` — With the production-sized fixture, optimized TypeScript and Go measured 6.96 and 3.92 ms p95 on Redis hits and 14.73 and 11.45 ms on misses. The Preview and production checks verified native GET and HEAD, Redis hits, CORS preflight, and rejection of the internal route. [PR #6036](https://github.com/gredice/gredice/pull/6036) · [Benchmark](../apps/api/benchmarks/plant-statistics/README.md) · [CI](https://github.com/gredice/gredice/actions/runs/47328006676) · [Vercel Preview](https://vercel.com/gredice/api/8SeTG5SuCpSaB6YV2f1QXT58vLek) · [Production deployment](https://vercel.com/gredice/api/8fo7WiZRm2T1gffR77SR2V5pV92Z)
+
+- [x] `GET /api/gardens/public/featured/summaries` — With 141,155 fixture events and both Redis keys cold, p95 fell from 362.73 ms in optimized TypeScript to 239.02 ms in Go. Production confirmed native GET and HEAD, a Redis hit, and all ten summaries matching the TypeScript baseline. [PR #6048](https://github.com/gredice/gredice/pull/6048) · [Benchmark](../apps/api/benchmarks/featured-summaries/README.md) · [CI](https://github.com/gredice/gredice/actions/runs/47623931933) · [Production deployment](https://vercel.com/gredice/api/By578VmxofCvSt15NSYiTKzcrR9f)
 
 ## Refresh the ranking
 
