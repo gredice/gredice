@@ -2,7 +2,17 @@ import { assertGardenPackLifecycleAllowed } from './gardenPackPlacementRepo';
 import 'server-only';
 import { userIdToPublicId } from '@gredice/js/publicId';
 import { safeUserDisplayName } from '@gredice/js/userDisplayName';
-import { and, asc, count, desc, eq, inArray, max, sql } from 'drizzle-orm';
+import {
+    and,
+    asc,
+    count,
+    desc,
+    eq,
+    getTableColumns,
+    inArray,
+    max,
+    sql,
+} from 'drizzle-orm';
 import { alias, QueryBuilder } from 'drizzle-orm/pg-core';
 import { v4 as uuidV4 } from 'uuid';
 import { storage } from '..';
@@ -443,10 +453,18 @@ export async function getPublicGardenSummaries(gardenIds: number[]) {
 }
 
 export async function getPublicGardens() {
-    const publicGardens = await storage().query.gardens.findMany({
-        where: and(eq(gardens.isDeleted, false), eq(gardens.isPublic, true)),
-        orderBy: [desc(gardens.updatedAt), asc(gardens.id)],
-    });
+    const db = storage();
+    const publicGardens = await db
+        .select({
+            ...getTableColumns(gardens),
+            likeCount: db.$count(
+                gardenLikes,
+                eq(gardenLikes.gardenId, gardens.id),
+            ),
+        })
+        .from(gardens)
+        .where(and(eq(gardens.isDeleted, false), eq(gardens.isPublic, true)))
+        .orderBy(desc(gardens.updatedAt), asc(gardens.id));
     const [previews, membersByAccountId, activePlantCounts] = await Promise.all(
         [
             getGardenPreviewsForGardenIds(

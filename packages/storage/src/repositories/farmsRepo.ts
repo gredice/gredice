@@ -4,7 +4,7 @@ import {
 } from './userAchievementProgress';
 import 'server-only';
 
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
     farms,
     farmUsers,
@@ -38,6 +38,22 @@ export async function getFarms(db: DatabaseClient = storage()) {
     return db.query.farms.findMany({
         orderBy: desc(farms.createdAt),
     });
+}
+
+export async function getWeatherForecastFarm(farmId: string | undefined) {
+    const [farm] = await storage()
+        .select({
+            latitude: farms.latitude,
+            longitude: farms.longitude,
+            snowAccumulation: farms.snowAccumulation,
+        })
+        .from(farms)
+        .orderBy(
+            ...(farmId ? [desc(sql`${farms.id}::text = ${farmId}`)] : []),
+            desc(farms.createdAt),
+        )
+        .limit(1);
+    return farm;
 }
 
 export async function getFarmsForUser(userId: string) {

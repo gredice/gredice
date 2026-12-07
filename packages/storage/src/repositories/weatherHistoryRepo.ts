@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { and, asc, desc, gte, lte } from 'drizzle-orm';
+import { and, asc, gte, lte, max, min } from 'drizzle-orm';
 import { type InsertWeatherHistory, storage, weatherHistory } from '..';
 
 export async function insertWeatherHistory(data: InsertWeatherHistory) {
@@ -31,19 +31,11 @@ export async function getWeatherHistoryBounds(): Promise<{
     from: Date | null;
     to: Date | null;
 }> {
-    const [earliest, latest] = await Promise.all([
-        storage().query.weatherHistory.findFirst({
-            orderBy: asc(weatherHistory.recordedAt),
-            columns: { recordedAt: true },
-        }),
-        storage().query.weatherHistory.findFirst({
-            orderBy: desc(weatherHistory.recordedAt),
-            columns: { recordedAt: true },
-        }),
-    ]);
-
-    return {
-        from: earliest?.recordedAt ?? null,
-        to: latest?.recordedAt ?? null,
-    };
+    const [range] = await storage()
+        .select({
+            from: min(weatherHistory.recordedAt),
+            to: max(weatherHistory.recordedAt),
+        })
+        .from(weatherHistory);
+    return range ?? { from: null, to: null };
 }

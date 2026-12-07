@@ -8,6 +8,7 @@ import {
     asc,
     count,
     eq,
+    getTableColumns,
     inArray,
     isNotNull,
     isNull,
@@ -62,6 +63,7 @@ import {
     getRaisedBedFieldsWithEvents,
     getRaisedBedFieldsWithEventsForBeds,
     normalizeRaisedBedFieldsForMerge,
+    RAISED_BED_FIELD_EVENT_TYPES,
     type RaisedBedFieldPlantCycle,
     type RaisedBedFieldWithEvents,
     type RaisedBedWeedState,
@@ -611,30 +613,66 @@ export async function getGardenActivePlantCounts(gardenIds: number[]) {
     const counts = new Map<number, number>();
     if (gardenIds.length === 0) return counts;
 
-    const beds = await storage()
-        .select({ id: raisedBeds.id, gardenId: raisedBeds.gardenId })
+    const rows = await storage()
+        .select({
+            gardenId: raisedBeds.gardenId,
+            field: getTableColumns(raisedBedFields),
+            event: getTableColumns(events),
+        })
         .from(raisedBeds)
+        .leftJoin(
+            raisedBedFields,
+            and(
+                eq(raisedBedFields.raisedBedId, raisedBeds.id),
+                eq(raisedBedFields.isDeleted, false),
+            ),
+        )
+        .leftJoin(
+            events,
+            and(
+                eq(
+                    events.aggregateId,
+                    sql`${raisedBedFields.raisedBedId}::text || '|' || ${raisedBedFields.positionIndex}::text`,
+                ),
+                inArray(events.type, RAISED_BED_FIELD_EVENT_TYPES),
+            ),
+        )
         .where(
             and(
                 inArray(raisedBeds.gardenId, [...new Set(gardenIds)]),
                 eq(raisedBeds.isDeleted, false),
             ),
+        )
+        .orderBy(
+            asc(raisedBedFields.id),
+            asc(events.createdAt),
+            asc(events.id),
         );
-    // Reuse the canonical reducer so removals, replacements and reactivation
-    // retain exactly the same meaning as the full public garden list.
-    const fieldsByBed = await getRaisedBedFieldsWithEventsForBeds(
-        beds.map((bed) => bed.id),
-    );
-    for (const bed of beds) {
-        if (bed.gardenId === null) continue;
-        const activePlantCount = (fieldsByBed.get(bed.id) ?? []).filter(
-            (field) => field.active && typeof field.plantSortId === 'number',
-        ).length;
-        counts.set(
-            bed.gardenId,
-            (counts.get(bed.gardenId) ?? 0) + activePlantCount,
-        );
+    let field: NonNullable<(typeof rows)[number]['field']> | undefined;
+    let gardenId = 0;
+    const history: RaisedBedFieldPlantCycleEvent[] = [];
+
+    function countPreviousField() {
+        if (!field) return;
+        const reduced = reduceRaisedBedFieldWithEvents(field, history);
+        if (reduced.active && typeof reduced.plantSortId === 'number') {
+            counts.set(gardenId, (counts.get(gardenId) ?? 0) + 1);
+        }
     }
+
+    for (const row of rows) {
+        if (row.gardenId === null) continue;
+        if (!counts.has(row.gardenId)) counts.set(row.gardenId, 0);
+        if (!row.field) continue;
+        if (row.field.id !== field?.id) {
+            countPreviousField();
+            field = row.field;
+            gardenId = row.gardenId;
+            history.length = 0;
+        }
+        if (row.event) history.push(row.event);
+    }
+    countPreviousField();
     return counts;
 }
 

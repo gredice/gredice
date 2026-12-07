@@ -1,21 +1,9 @@
 import { clientPublic } from '@gredice/client';
+import { getGardenActivePlantCounts } from '@gredice/storage';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import { getBlocksData } from '../../lib/blocks/getBlocksData';
-import {
-    comparePublicGardensByPopularity,
-    countActivePlantsFromPublicGarden,
-} from './publicGardenFormatting';
-
-async function getActivePlantCountFallback(gardenId: number) {
-    const response = await clientPublic().api.gardens[':gardenId'].public.$get({
-        param: { gardenId: gardenId.toString() },
-    });
-    if (!response.ok) {
-        return undefined;
-    }
-
-    return countActivePlantsFromPublicGarden(await response.json());
-}
+import { comparePublicGardensByPopularity } from './publicGardenFormatting';
 
 export async function getPublicGardensForWww() {
     const response = await clientPublic().api.gardens.public.$get();
@@ -24,38 +12,18 @@ export async function getPublicGardensForWww() {
     }
 
     const publicGardens = await response.json();
-    const items = await Promise.all(
-        publicGardens.items.map(async (garden) => {
-            const likeCount = Number.isFinite(garden.likeCount)
-                ? garden.likeCount
-                : 0;
-
-            if (Number.isFinite(garden.activePlantCount)) {
-                return {
-                    ...garden,
-                    likeCount,
-                };
-            }
-
-            // Support mixed deployments where www expects the new summary field
-            // before the API serving /gardens/public has been rolled out.
-            const activePlantCount = await getActivePlantCountFallback(
-                garden.id,
-            );
-            if (typeof activePlantCount !== 'number') {
-                return {
-                    ...garden,
-                    likeCount,
-                };
-            }
-
-            return {
-                ...garden,
-                activePlantCount,
-                likeCount,
-            };
-        }),
-    );
+    const missingIds = publicGardens.items
+        .filter((garden) => !Number.isFinite(garden.activePlantCount))
+        .map((garden) => garden.id);
+    // Older API deployments omitted the count. Fill it in with one query.
+    const fallbackCounts = await getGardenActivePlantCounts(missingIds);
+    const items = publicGardens.items.map((garden) => ({
+        ...garden,
+        activePlantCount: Number.isFinite(garden.activePlantCount)
+            ? garden.activePlantCount
+            : (fallbackCounts.get(garden.id) ?? 0),
+        likeCount: Number.isFinite(garden.likeCount) ? garden.likeCount : 0,
+    }));
     items.sort(comparePublicGardensByPopularity);
 
     return {
@@ -68,7 +36,8 @@ export async function getPublicGardenBlockDataForWww() {
     return getBlocksData();
 }
 
-export async function getPublicGardenForWww(gardenId: number) {
+// Metadata and the page share a request, so one live read serves both.
+export const getPublicGardenForWww = cache(async (gardenId: number) => {
     const response = await clientPublic().api.gardens[':gardenId'].public.$get({
         param: { gardenId: gardenId.toString() },
     });
@@ -81,4 +50,4 @@ export async function getPublicGardenForWww(gardenId: number) {
         ...garden,
         likeCount: Number.isFinite(garden.likeCount) ? garden.likeCount : 0,
     };
-}
+});

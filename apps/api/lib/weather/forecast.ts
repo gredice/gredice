@@ -1,12 +1,12 @@
-import { TZDate } from '@date-fns/tz';
-import { parseStringPromise } from 'xml2js';
 import {
-    fetchRawDhmzForecast,
-    getDhmzForecastUrl,
-    type WeatherForecastTransport,
-} from './forecastTransport';
+    createBjelovarForecastReader,
+    type ForecastSourceEntry,
+} from './forecastXml';
+import {
+    getForecastHourTimestamp,
+    zagrebForecastTimestamp,
+} from './weatherNowContract';
 
-const FORECAST_TIME_ZONE = 'Europe/Zagreb';
 const MAX_SOURCE_AGE_MS = 36 * 60 * 60 * 1000;
 const EXPIRED_FORECAST_GRACE_MS = 3 * 60 * 60 * 1000;
 
@@ -30,46 +30,7 @@ interface DayForecast {
     entries: WeatherEntry[];
 }
 
-interface CityData {
-    $: {
-        ime?: string;
-        code?: string;
-    };
-    dan: Array<{
-        $: {
-            datum: string;
-            sat: string;
-        };
-        t_2m: string[];
-        simbol: string[];
-        vjetar: string[];
-        oborina: string[];
-    }>;
-}
-
-type XmlTextElement =
-    | string
-    | {
-          _: string;
-          $?: Record<string, string>;
-      };
-
-interface ForecastXmlRoot {
-    izmjena?: XmlTextElement[];
-    grad?: CityData[];
-}
-
-interface ParsedXmlData {
-    sedamdana?: ForecastXmlRoot;
-    sedmodnevna_aliec?: ForecastXmlRoot;
-}
-
-function textValue(value: string[] | undefined): string | null {
-    const firstValue = value?.[0]?.trim();
-    return firstValue ? firstValue : null;
-}
-
-function parseFiniteNumber(value: string | null): number | null {
+function parseFiniteNumber(value: string | undefined): number | null {
     if (!value) return null;
     const parsed = Number.parseFloat(value);
     return Number.isFinite(parsed) ? parsed : null;
@@ -88,17 +49,7 @@ function parseForecastDate(value: string | undefined): string | null {
     return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
 }
 
-function forecastEntryDate(date: string, hour: number): Date | null {
-    const [year, month, day] = date.split('-').map(Number);
-    if (!year || !month || !day || !Number.isFinite(hour)) return null;
-
-    return new TZDate(year, month - 1, day, hour, 0, 0, 0, FORECAST_TIME_ZONE);
-}
-
-function parseIssuedAt(value: XmlTextElement[] | undefined): Date | null {
-    const firstValue = value?.[0];
-    const text =
-        typeof firstValue === 'string' ? firstValue : (firstValue?._ ?? null);
+function parseIssuedAt(text: string | undefined): Date | null {
     if (!text) return null;
 
     const match =
@@ -114,19 +65,18 @@ function parseIssuedAt(value: XmlTextElement[] | undefined): Date | null {
     const minute = match[5] ?? '0';
     if (!day || !month || !year || !hour) return null;
 
-    return new TZDate(
-        Number.parseInt(year, 10),
-        Number.parseInt(month, 10) - 1,
-        Number.parseInt(day, 10),
-        Number.parseInt(hour, 10),
-        Number.parseInt(minute, 10),
-        0,
-        0,
-        FORECAST_TIME_ZONE,
+    return new Date(
+        zagrebForecastTimestamp(
+            Number.parseInt(year, 10),
+            Number.parseInt(month, 10),
+            Number.parseInt(day, 10),
+            Number.parseInt(hour, 10),
+            Number.parseInt(minute, 10),
+        ),
     );
 }
 
-function parseWind(value: string | null): {
+function parseWind(value: string | undefined): {
     windDirection: string | null;
     windStrength: number;
 } {
@@ -152,27 +102,17 @@ function parseWind(value: string | null): {
     };
 }
 
-function normalizeCityName(value: string | undefined): string {
-    return (value ?? '').trim().replaceAll('_', ' ').toLocaleUpperCase('hr-HR');
-}
-
-function isBjelovarForecast(city: CityData): boolean {
-    const name = normalizeCityName(city.$.ime);
-    const code = normalizeCityName(city.$.code);
-    return name === 'BJELOVAR' || code === 'BJELOVAR' || code === '14253';
-}
-
-function parseWeatherEntry(entry: CityData['dan'][number]): {
+function parseWeatherEntry(entry: ForecastSourceEntry): {
     date: string;
     point: WeatherEntry;
 } | null {
-    const date = parseForecastDate(entry.$.datum);
-    const time = Number.parseInt(entry.$.sat, 10);
-    const temperature = parseFiniteNumber(textValue(entry.t_2m));
-    const symbolText = textValue(entry.simbol)?.replace(/n$/i, '') ?? null;
+    const date = parseForecastDate(entry.date);
+    const time = Number.parseInt(entry.hour ?? '', 10);
+    const temperature = parseFiniteNumber(entry.fields.t_2m);
+    const symbolText = entry.fields.simbol?.trim().replace(/n$/i, '') ?? null;
     const symbol = symbolText ? Number.parseInt(symbolText, 10) : Number.NaN;
-    const rain = parseFiniteNumber(textValue(entry.oborina)) ?? 0;
-    const { windDirection, windStrength } = parseWind(textValue(entry.vjetar));
+    const rain = parseFiniteNumber(entry.fields.oborina) ?? 0;
+    const { windDirection, windStrength } = parseWind(entry.fields.vjetar);
 
     if (
         !date ||
@@ -198,10 +138,6 @@ function parseWeatherEntry(entry: CityData['dan'][number]): {
     };
 }
 
-function getForecastRoot(data: ParsedXmlData): ForecastXmlRoot | null {
-    return data.sedamdana ?? data.sedmodnevna_aliec ?? null;
-}
-
 export function isForecastIssueRecent(issuedAtMs: number, nowMs: number) {
     return nowMs - issuedAtMs <= MAX_SOURCE_AGE_MS;
 }
@@ -221,9 +157,9 @@ function validateForecastFreshness(
 
     const latestEntryTime = forecast.reduce((latest, day) => {
         const dayLatest = day.entries.reduce((entryLatest, entry) => {
-            const entryDate = forecastEntryDate(day.date, entry.time);
-            return entryDate
-                ? Math.max(entryLatest, entryDate.getTime())
+            const timestamp = getForecastHourTimestamp(day.date, entry.time);
+            return Number.isFinite(timestamp)
+                ? Math.max(entryLatest, timestamp)
                 : entryLatest;
         }, Number.NEGATIVE_INFINITY);
         return Math.max(latest, dayLatest);
@@ -237,19 +173,16 @@ function validateForecastFreshness(
     }
 }
 
-async function parseBjelovarForecastSnapshot(xml: string, now: Date) {
-    const data: ParsedXmlData = await parseStringPromise(xml);
-    const root = getForecastRoot(data);
-    const bjelovarForecast = root?.grad?.find(isBjelovarForecast);
-
-    if (!root || !bjelovarForecast) {
-        console.warn('Bjelovar forecast not found.');
-        throw new Error('Bjelovar forecast not found.');
-    }
-
+function projectBjelovarForecast(
+    {
+        entries,
+        issue,
+    }: ReturnType<ReturnType<typeof createBjelovarForecastReader>['finish']>,
+    now: Date,
+) {
     const forecastByDate = new Map<string, DayForecast>();
 
-    for (const sourceEntry of bjelovarForecast.dan ?? []) {
+    for (const sourceEntry of entries) {
         const parsedEntry = parseWeatherEntry(sourceEntry);
         if (!parsedEntry) continue;
 
@@ -293,7 +226,7 @@ async function parseBjelovarForecastSnapshot(xml: string, now: Date) {
         throw new Error('No usable Bjelovar forecast entries found.');
     }
 
-    const issuedAt = parseIssuedAt(root.izmjena);
+    const issuedAt = parseIssuedAt(issue);
     validateForecastFreshness(forecast, issuedAt, now);
 
     return { forecast, issuedAtMs: issuedAt?.getTime() ?? null };
@@ -303,57 +236,70 @@ export async function parseBjelovarForecastXml(
     xml: string,
     now: Date = new Date(),
 ): Promise<DayForecast[]> {
-    return (await parseBjelovarForecastSnapshot(xml, now)).forecast;
+    const reader = createBjelovarForecastReader();
+    reader.write(xml);
+    return projectBjelovarForecast(reader.finish(), now).forecast;
 }
 
-export function getProductionWeatherVerificationToken(now = Date.now()) {
-    const token = process.env.GREDICE_WEATHER_PRODUCTION_VERIFY_TOKEN;
-    const deadlineValue = process.env.GREDICE_WEATHER_PRODUCTION_VERIFY_UNTIL;
-    if (
-        process.env.VERCEL_ENV !== 'production' ||
-        !token ||
-        token.length < 32 ||
-        token === process.env.GREDICE_WEATHER_GO_SECRET ||
-        !deadlineValue ||
-        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(
-            deadlineValue,
+const MAX_FEED_BYTES = 16 * 1024 * 1024;
+const DHMZ_FORECAST_URL = 'https://meteo.hr/7d_graf_i_simboli.xml';
+
+function forecastSourceUrl() {
+    if (process.env.TEST_ENV === '1') {
+        const url = URL.parse(
+            process.env.GREDICE_WEATHER_TEST_SOURCE_URL ?? '',
+        );
+        if (
+            url?.protocol === 'http:' &&
+            ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) &&
+            !url.username &&
+            !url.password &&
+            !url.hash
         )
-    ) {
-        return;
+            return url.href;
     }
-    const deadline = Date.parse(deadlineValue);
-    if (deadline > now && deadline - now <= 2 * 60 * 60 * 1_000) return token;
+    return DHMZ_FORECAST_URL;
 }
 
-export async function fetchBjelovarForecastWithTransport(
-    now = new Date(),
-    mode?: WeatherForecastTransport,
-) {
-    console.info('Fetching forecast data for Bjelovar...', {
-        url: getDhmzForecastUrl(),
+export async function fetchBjelovarForecastSnapshot(now = new Date()) {
+    const response = await fetch(forecastSourceUrl(), {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(5_000),
     });
-    const { xml, transport } = await fetchRawDhmzForecast(mode);
-    return {
-        snapshot: await parseBjelovarForecastSnapshot(xml, now),
-        transport,
-    };
+    if (!response.ok || !response.body) {
+        await response.body?.cancel();
+        throw new Error(`DHMZ forecast request failed with ${response.status}`);
+    }
+    if (Number(response.headers.get('content-length')) > MAX_FEED_BYTES) {
+        await response.body.cancel();
+        throw new Error('DHMZ forecast feed is too large');
+    }
+
+    const source = response.body.getReader();
+    const decoder = new TextDecoder();
+    const forecast = createBjelovarForecastReader();
+    let bytes = 0;
+    try {
+        for (
+            let chunk = await source.read();
+            !chunk.done;
+            chunk = await source.read()
+        ) {
+            bytes += chunk.value.byteLength;
+            if (bytes > MAX_FEED_BYTES)
+                throw new Error('DHMZ forecast feed is too large');
+            forecast.write(decoder.decode(chunk.value, { stream: true }));
+        }
+        forecast.write(decoder.decode());
+        return projectBjelovarForecast(forecast.finish(), now);
+    } catch (error) {
+        await source.cancel().catch(() => undefined);
+        throw error;
+    } finally {
+        source.releaseLock();
+    }
 }
 
 export async function getBjelovarForecast(): Promise<DayForecast[]> {
-    try {
-        const { snapshot, transport } =
-            await fetchBjelovarForecastWithTransport();
-        if (getProductionWeatherVerificationToken()) {
-            console.info(
-                'Bjelovar forecast transport selected for public cache load',
-                {
-                    transport,
-                },
-            );
-        }
-        return snapshot.forecast;
-    } catch (error) {
-        console.error('Error fetching or parsing weather data:', error);
-        throw error;
-    }
+    return (await fetchBjelovarForecastSnapshot()).forecast;
 }

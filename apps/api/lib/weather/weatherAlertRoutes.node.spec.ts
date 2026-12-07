@@ -19,14 +19,11 @@ test('weather routes serve no-store during an alert outage and revalidate before
     t.mock.module('@gredice/storage', {
         exports: {
             ...storage,
-            getFarms: async () => [
-                {
-                    id: 1,
-                    latitude: 45.9,
-                    longitude: 16.84,
-                    snowAccumulation: 0,
-                },
-            ],
+            getWeatherForecastFarm: async () => ({
+                latitude: 45.9,
+                longitude: 16.84,
+                snowAccumulation: 0,
+            }),
             grediceCached: async (key: string, load: () => Promise<unknown>) =>
                 key === storage.grediceCacheKeys.forecastBjelovar
                     ? [

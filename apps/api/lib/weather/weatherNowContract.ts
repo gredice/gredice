@@ -1,6 +1,43 @@
-import { TZDate } from '@date-fns/tz';
+import { tzOffset } from '@date-fns/tz';
 
 const FORECAST_TIME_ZONE = 'Europe/Zagreb';
+const forecastHoursByDate = new Map<string, number[]>();
+
+export function zagrebForecastTimestamp(
+    year: number,
+    month: number,
+    day: number,
+    hour: number,
+    minute = 0,
+) {
+    const nominal = Date.UTC(year, month - 1, day, hour, minute);
+    const offset = (time: number) =>
+        tzOffset(FORECAST_TIME_ZONE, new Date(time)) * 60_000;
+    const initialOffset = offset(nominal);
+    const candidate = nominal - initialOffset;
+    const actualOffset = offset(candidate);
+    // At the autumn transition, use the later occurrence of the repeated hour.
+    if (actualOffset === initialOffset) return candidate;
+
+    const alternate = nominal - actualOffset;
+    if (offset(alternate) === actualOffset) return alternate;
+    // At the spring transition, move the missing local hour forward.
+    return Math.max(candidate, alternate);
+}
+
+export function getForecastHourTimestamp(date: string, hour: number) {
+    let hours = forecastHoursByDate.get(date);
+    if (!hours) {
+        const [year, month, day] = date.split('-').map(Number);
+        if (!year || !month || !day) return Number.NaN;
+        hours = Array.from({ length: 24 }, (_, index) =>
+            zagrebForecastTimestamp(year, month, day, index),
+        );
+        if (forecastHoursByDate.size >= 16) forecastHoursByDate.clear();
+        forecastHoursByDate.set(date, hours);
+    }
+    return hours[hour] ?? Number.NaN;
+}
 
 export type ForecastEntry = {
     time: number;
@@ -60,18 +97,9 @@ export function findClosestForecastEntry(
 
     for (const day of forecast) {
         for (const entry of day.entries) {
-            const [year, month, dayOfMonth] = day.date.split('-').map(Number);
-            const entryDateTime = new TZDate(
-                year,
-                month - 1,
-                dayOfMonth,
-                entry.time,
-                0,
-                0,
-                0,
-                FORECAST_TIME_ZONE,
+            const diff = Math.abs(
+                getForecastHourTimestamp(day.date, entry.time) - nowMs,
             );
-            const diff = Math.abs(entryDateTime.getTime() - nowMs);
             if (diff <= maxDistanceMs && diff < minDiff) {
                 minDiff = diff;
                 closestEntry = entry;

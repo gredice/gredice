@@ -115,6 +115,8 @@ type ValidatedGraph = {
     requiredPickupIndexByCustomerIndex: Map<number, number>;
     minimumIncomingTravelMs: number[];
     minimumIncomingDistanceMeters: number[];
+    pickupDeadlines: Map<number, number>;
+    deadlines: Array<{ index: number; endsAtMs: number }>;
 };
 
 function deliveryRequestId(node: DeliveryRouteGraphNode | undefined) {
@@ -236,7 +238,11 @@ function validateGraph(input: SolveDeliveryRouteGraphInput): ValidatedGraph {
     }
 
     const requiredPickupIndexByCustomerIndex = new Map<number, number>();
+    const pickupDeadlines = new Map<number, number>();
+    const deadlines: ValidatedGraph['deadlines'] = [];
     for (const [index, node] of nodes.entries()) {
+        const endsAtMs = node.windowEndAt?.getTime();
+        if (endsAtMs !== undefined) deadlines.push({ index, endsAtMs });
         if (node.kind !== 'customer') continue;
         const pickupIndex = nodeIndexByKey.get(node.requiredPickupKey);
         const pickup =
@@ -249,6 +255,16 @@ function validateGraph(input: SolveDeliveryRouteGraphInput): ValidatedGraph {
             );
         }
         requiredPickupIndexByCustomerIndex.set(index, pickupIndex);
+        if (endsAtMs !== undefined) {
+            pickupDeadlines.set(
+                pickupIndex,
+                Math.min(
+                    pickupDeadlines.get(pickupIndex) ??
+                        Number.POSITIVE_INFINITY,
+                    endsAtMs,
+                ),
+            );
+        }
     }
 
     const legsByFromIndex = nodes.map(
@@ -313,6 +329,8 @@ function validateGraph(input: SolveDeliveryRouteGraphInput): ValidatedGraph {
         requiredPickupIndexByCustomerIndex,
         minimumIncomingTravelMs,
         minimumIncomingDistanceMeters,
+        pickupDeadlines,
+        deadlines,
     };
 }
 
@@ -346,21 +364,9 @@ function scoreState(
             // An unvisited pickup inherits its earliest dependent deadline so
             // the bounded beam retains both pickup-first and delivery-first
             // states that can still satisfy a customer window.
-            const dependentWindowEnd = graph.nodes.reduce(
-                (earliest, dependent, dependentIndex) => {
-                    if (
-                        hasVisited(state.visitedMask, dependentIndex) ||
-                        dependent.kind !== 'customer' ||
-                        dependent.requiredPickupKey !== node.key ||
-                        !dependent.windowEndAt
-                    ) {
-                        return earliest;
-                    }
-                    return Math.min(earliest, dependent.windowEndAt.getTime());
-                },
-                Number.POSITIVE_INFINITY,
-            );
-            if (Number.isFinite(dependentWindowEnd)) {
+            // A customer cannot be visited before its required pickup.
+            const dependentWindowEnd = graph.pickupDeadlines.get(index);
+            if (dependentWindowEnd !== undefined) {
                 pendingWindowEndTimes.push(dependentWindowEnd);
             }
         }
@@ -574,12 +580,10 @@ function recordAlreadyMissedNodes(
     missedNodes: Map<string, DeliveryRouteGraphNode>,
 ) {
     let foundMissedNode = false;
-    for (const [index, node] of graph.nodes.entries()) {
+    for (const { index, endsAtMs } of graph.deadlines) {
         if (hasVisited(state.visitedMask, index)) continue;
-        if (
-            node.windowEndAt &&
-            state.availableAtMs > node.windowEndAt.getTime()
-        ) {
+        if (state.availableAtMs > endsAtMs) {
+            const node = nodeAt(graph.nodes, index);
             missedNodes.set(node.key, node);
             foundMissedNode = true;
         }
@@ -831,85 +835,6 @@ export function evaluateFixedDeliveryRouteGraph(
         totalServiceSeconds,
         totalDurationSeconds: (availableAtMs - departureAt.getTime()) / 1_000,
         visits,
-    };
-}
-
-/**
- * Builds the compact, indexed search input from the same validated graph used
- * by the TypeScript solver. The worker only receives metrics and indexes.
- */
-export function prepareDeliveryRouteGraphSearch(
-    input: SolveDeliveryRouteGraphInput,
-) {
-    const departureAt = new Date(
-        Math.ceil(input.departureAt.getTime() / 1_000) * 1_000,
-    );
-    const graph = validateGraph({ ...input, departureAt });
-    // The native diagnostic breaks equal deadlines by index. Keep the
-    // TypeScript path if ICU treats two different keys as equivalent.
-    const distinctSortKeys = graph.nodes.every((node, index) => {
-        const previous = graph.nodes[index - 1];
-        return previous?.key.localeCompare(node.key) !== 0;
-    });
-    if (!distinctSortKeys) return null;
-    return {
-        search: {
-            departureAt: departureAt.getTime(),
-            originIndex: graph.originIndex,
-            nodes: graph.nodes.map((node, index) => ({
-                pickup:
-                    graph.requiredPickupIndexByCustomerIndex.get(index) ?? -1,
-                serviceSeconds: node.serviceSeconds,
-                windowStartAt: node.windowStartAt?.getTime(),
-                windowEndAt: node.windowEndAt?.getTime(),
-            })),
-            legs: graph.legsByFromIndex.flatMap((legs, from) =>
-                Array.from(legs, ([to, leg]) => ({
-                    from,
-                    to,
-                    travelSeconds: leg.travelSeconds,
-                    distanceMeters: leg.distanceMeters,
-                })),
-            ),
-        },
-        diagnostic(status: unknown, nodeIndex: unknown) {
-            if (status === 'disconnected' && nodeIndex === undefined) {
-                return disconnectedError(undefined);
-            }
-            if (typeof nodeIndex !== 'number' || !Number.isInteger(nodeIndex)) {
-                return null;
-            }
-            const node = graph.nodes[nodeIndex];
-            if (!node) return null;
-            if (status === 'disconnected') return disconnectedError(node);
-            if (status === 'deadline' && node.windowEndAt)
-                return deadlineError(node);
-            if (
-                status === 'origin-deadline' &&
-                nodeIndex === graph.originIndex &&
-                node.windowEndAt
-            ) {
-                return deadlineError(node, true);
-            }
-            return null;
-        },
-        replay(order: readonly unknown[]): DeliveryRouteGraphPlan | null {
-            if (order.length !== graph.nodes.length) return null;
-            const nodes: DeliveryRouteGraphNode[] = [];
-            for (const index of order) {
-                if (typeof index !== 'number' || !Number.isInteger(index)) {
-                    return null;
-                }
-                const node = graph.nodes[index];
-                if (!node) return null;
-                nodes.push(node);
-            }
-            return evaluateFixedDeliveryRouteGraph({
-                ...input,
-                nodes,
-                departureAt,
-            });
-        },
     };
 }
 

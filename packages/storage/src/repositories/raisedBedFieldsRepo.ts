@@ -53,7 +53,7 @@ const PLANT_CYCLE_EVENT_TYPES = [
     knownEventTypes.raisedBedFields.delete,
 ] as const;
 const PLANT_CYCLE_EVENT_TYPE_SET = new Set<string>(PLANT_CYCLE_EVENT_TYPES);
-const RAISED_BED_FIELD_EVENT_TYPES = [
+export const RAISED_BED_FIELD_EVENT_TYPES = [
     knownEventTypes.raisedBedFields.create,
     knownEventTypes.raisedBedFields.delete,
     knownEventTypes.raisedBedFields.plantPlace,

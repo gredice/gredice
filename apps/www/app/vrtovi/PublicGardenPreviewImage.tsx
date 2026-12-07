@@ -4,7 +4,7 @@ import { GameGardenIcon } from '@gredice/ui/GameIcons';
 import { usePublicEnvironment } from '@gredice/ui/PublicChrome';
 import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export function PublicGardenPreviewImage({
     dayPreviewImageUrl,
@@ -12,6 +12,7 @@ export function PublicGardenPreviewImage({
     nightPreviewImageUrl,
     priority = false,
     className,
+    onSettled,
     sizes = '(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw',
 }: {
     dayPreviewImageUrl?: string | null;
@@ -19,6 +20,7 @@ export function PublicGardenPreviewImage({
     nightPreviewImageUrl?: string | null;
     priority?: boolean;
     className?: string;
+    onSettled?: () => void;
     sizes?: string;
 }) {
     const { snapshot } = usePublicEnvironment();
@@ -32,6 +34,10 @@ export function PublicGardenPreviewImage({
     const visibleImageUrl = [preferredImageUrl, fallbackImageUrl].find(
         (imageUrl) => imageUrl && !failedImageUrls.includes(imageUrl),
     );
+
+    useEffect(() => {
+        if (!visibleImageUrl) onSettled?.();
+    }, [onSettled, visibleImageUrl]);
 
     return (
         <div
@@ -61,6 +67,7 @@ export function PublicGardenPreviewImage({
                     sizes={sizes}
                     priority={priority}
                     className="object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                    onLoad={onSettled}
                     onError={() =>
                         setFailedImageUrls((current) => [
                             ...current,

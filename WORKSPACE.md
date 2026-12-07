@@ -21,7 +21,6 @@ Use this guide for repo layout, setup, commands, package boundaries, and local d
 ## Tooling
 
 - Runtime: Node.js `26.x`.
-- Go 1.26 or newer for API and Delivery development and Turbopack builds. Their compiled Go routes run without a Go compiler.
 - Package manager: pnpm, pinned by the root `packageManager` field.
 - Task runner: Turborepo.
 - Formatting and linting: Biome per app/package.
@@ -159,10 +158,8 @@ from a filtered docs/dependency run does not replace a full release run.
 
 ### API routes
 
-Next.js resolves the URL and method from `apps/api/app/api`. Native Go endpoints
-use `route.go` with the Go toolchain declared in `apps/api/go.mod`. Endpoints that
-use shared TypeScript domain packages use `route.ts` with the reusable handlers
-in `apps/api/app/api/_handlers`.
+Next.js resolves the URL and method from the TypeScript route handlers in
+`apps/api/app/api`. Routes reuse the handlers in `apps/api/app/api/_handlers`.
 
 For documented and typed API endpoints, update
 [`routeManifest.ts`](./apps/api/app/api/_handlers/routeManifest.ts) alongside the
