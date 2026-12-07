@@ -17,9 +17,9 @@ what is implemented, the remaining gaps and the open art decisions are in
 `assets/scripts/generate-party-core.py` and the
 `assets/scripts/party-pass-*.py` scripts are the sources of the restyled
 models: their shapes, bevel sizes and colours. They share the helpers and
-role colours in `assets/scripts/party_style.py`. The 18 animals come from
-`assets/scripts/party-animals.py`, which rebuilds them to [Animals](#animals);
-`party-pass-animals.py` now restyles only the farmer avatar.
+role colours in `assets/scripts/party_style.py`. The 18 animals and the
+farmer avatar come from `assets/scripts/party-animals.py`, which rebuilds
+them to [Animals](#animals) and [Avatar](#avatar).
 
 Since 2026-11-24 the renderer also follows [Weather](#weather): one weather
 system, mounted from `packages/game/src/scene/weather/WeatherLayers.tsx`,
@@ -1265,8 +1265,9 @@ Animals are rebuilt from scratch, never smoothed in place.
 `party_animals/kit.py`: primitives with clean topology, the face kit, leg,
 foot, wing and tail builders, markings, and the checks below. All 18 animals
 have a module; Cow and Cat are the templates. A new animal gets its own
-module. `party-pass-animals.py`, the earlier in-place pass, now restyles only
-the farmer avatar and refuses animal names.
+module. The farmer avatar has one too (`farmeravatar.py`, see
+[Avatar](#avatar)). `party-pass-animals.py`, the earlier in-place pass, is
+retired.
 
 Keep a helper that one animal needs in its module. Add to the kit only what
 is general, as a new function or an opt-in option, and rebuild every animal
@@ -1863,6 +1864,119 @@ Known exceptions, from the clips and code rather than the models:
   the head (the cow's did at the branch point too). Since the bigger heads
   of #5874 the sheep's and piglet's bubbles also cover up to about 9 and 6
   px of the head's top at zoom 100 in back views.
+
+## Avatar
+
+Rebuilt 2026-12-07, the owner's pick from three options. The farmer avatar
+(`FarmerAvatar`), the figure players walk round their garden, is the gardener
+of the profile portraits (`packages/ui/src/Avatar/assets/farmer-male.webp`)
+as a toy figure. It follows the [Animals](#animals) rules where they apply
+to a person: built from scratch on the kit, one soft form per mass, the face
+kit, flat colour, nothing under 0.03 game units.
+
+- About 2.5 heads tall. A big head with fuller cheeks, 0.65 game units
+  wide, overlaps a pear-shaped body, with no neck.
+- The portraits' sun hat, worn far back: a tall soft crown, half of it
+  under the green band, and a wide brim that slopes down all round and
+  frames the head from behind. It is tipped 24° back, so the front of the
+  brim rises clear of the face for the game camera.
+- Fluffy chestnut hair: a fringe in two tufts under the brim, side locks,
+  and a cap behind the ears. The cap stays low at the back, where the brim
+  comes down over it; hair standing through a brim shows as a brown patch.
+- Round bib overalls with one wide pocket, straps over the shoulders and
+  down the back, square gold buckles, and the portraits' open collar. Long
+  sleeves and mitten hands.
+- Round limbs. Each segment starts on a ball centred on its pivot, so no
+  pose opens a joint. Tall wellingtons on a sole: the trousers' knee ball
+  sits in the boot's open top, so the boot turns about the knee.
+- The portraits' face in the game's face kit: oval ink eyes set wide with a
+  glint at the viewer's upper left, a round nose, big blush, short brows and
+  a small ink smile. Tune it to the game camera:
+  - The smile is about as wide as the nose and well below it. A wide smile
+    close under the nose reads as a moustache from above.
+  - The inner end of each brow is the higher one. Level or lower, the brows
+    read as a frown under the fringe.
+
+### Colours
+
+The gardener portraits' colours, as the colour a sunlit face shows on
+screen. `COLOURS` in `assets/scripts/party_animals/farmeravatar.py` holds
+them.
+
+| Role | On screen | Roughness |
+| --- | --- | --- |
+| Straw, crown and brim | `#f4c152`, `#f9d470` | 0.55 |
+| Forest green: overalls and hat band, pocket | `#379a50`, `#55b76c` | 0.8 (band 0.55) |
+| Cream shirt, collar | `#f2e4c6`, `#fbf0d8` | 0.8 |
+| Skin | `#f9be82` | 0.55 |
+| Blush and nose | `#f5976a` | 0.6 |
+| Chestnut hair and brows | `#9c5630` | 0.55 |
+| Boots, soles | `#a8603a`, `#8f5530` | 0.55 |
+| Gold buckles | `#eeb432` | 0.35 |
+| Eye ink and smile, glint | `#5c4590`, `#fff4dc` | 0.35 |
+
+- The portraits paint their green and chestnut at a value of 0.31 to 0.46,
+  darker than [Colour](#colour) lets a surface be. The avatar keeps the hues
+  and lifts the value to about 0.6, the guide's darkest. That is under the
+  0.7 of main surfaces on purpose: it is the portraits' green, and it stands
+  apart from the lawn.
+- The eyes are ink violet like every face in the game, not the portraits'
+  dark brown.
+
+### Rig
+
+`entities/avatar/GardenAvatar.tsx` poses ten pivots in code (body, head,
+shoulders, elbows, hips, knees) and reads their rest heights from the model.
+No code names a mesh node or a material. The rig is the old figure's and
+does not change: node names, transforms, parents, mesh names and the 17
+material names stay, with one material per node
+(`farmerAvatarAsset.unit.ts`). So some names no longer describe what they
+hold:
+
+| Node or material | Holds |
+| --- | --- |
+| `Mouth_L`, `Mouth_R` | The blush |
+| `Mouth_C` | The smile |
+| `Neckerchief` | The collar |
+| `ShirtRed`, `ShirtPlaid` | The cream shirt, the collar |
+| `OverallsNavy`, `OverallsLight` | The green overalls, the pocket |
+| `SkinShadow` | The pink of blush and nose |
+| `Eyes` | The ink of eyes and smile |
+| `Neck`, `SleeveStripe_*`, `ShirtPlaid_*`, `SunflowerBadge`, `SunflowerCenter` | Hidden nubs. Two carry `Sunflower` and `SunflowerCenter`, which no part uses, so the names stay in the file |
+
+Renaming these and dropping the nubs is possible, since no code names them.
+It changes `assets/game-assets.json` and the generated `GameAssets.tsx`.
+
+### Size and budget
+
+- At its runtime scale of 0.697 the avatar is 1.65 game units tall, 7% more
+  than the figure it replaced (1.54), 0.84 wide across the brim (0.65) and
+  0.75 deep (0.53). The collision radius is set in code and does not
+  change.
+- 6,806 triangles, up from 3,020, 96 of them in the eight hidden nubs. The
+  budget is about 6,000, never more than 15% over (6,900): more than an
+  animal's, because the avatar views show the figure from two tiles away.
+- The glint nodes hold 27 triangles each, under the 60 the model LOD starts
+  to simplify at.
+
+### Verify
+
+1. Run `assets/scripts/party-animals.py -- --asset FarmerAvatar`. It prints
+   the size against the replaced figure, the triangles, the thickness and,
+   for every pose `animateGardenAvatarRig` reaches (idle, both stride
+   extremes, in the air, crouching, seated, looking 47° down and up), how
+   deep each joint stays closed. Fix every `JOINT GAP` and `LEG GAP`.
+2. Export with `export-game-assets.py -- --asset FarmerAvatar`, set the
+   asset's version to the first 12 characters of the GLB's sha256 and
+   regenerate the model registry. Run the asset test.
+3. Capture it in the game renderer:
+   `pnpm --dir apps/garden exec playwright test --config playwright.farmer-avatar.config.ts`
+   compares five shots with `docs/farmer-avatar-2026` (a turnaround by day
+   and at night, the action poses, a close-up, and the default zoom beside
+   a raised bed). Pass `--update-snapshots` after a change that is meant to
+   show.
+4. Walk it in the game: `/debug/sandbox` has the avatar on. Check the
+   overview and the third-person view, where the camera is behind the hat.
 
 ## Generated images
 

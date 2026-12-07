@@ -1481,7 +1481,7 @@
             "name": "FarmerAvatar",
             "source": "FarmerAvatar.blend",
             "output": "FarmerAvatar.glb",
-            "version": "e7e8102834af",
+            "version": "febb2960a17b",
             "preload": "lazy",
             "objects": [
                 "FarmerAvatar_Root",

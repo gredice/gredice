@@ -147,7 +147,7 @@ export const gameAssetModels = {
     Sheep: { url: '/assets/models/Sheep.glb?v=ce556d1e3c95' },
     Frog: { url: '/assets/models/Frog.glb?v=6d405d97086b' },
     Horse: { url: '/assets/models/Horse.glb?v=410bc4e97cbd' },
-    FarmerAvatar: { url: '/assets/models/FarmerAvatar.glb?v=e7e8102834af' },
+    FarmerAvatar: { url: '/assets/models/FarmerAvatar.glb?v=febb2960a17b' },
     Bucket: { url: '/assets/models/Bucket.glb?v=da06a91d6954' },
     WateringCan: { url: '/assets/models/WateringCan.glb?v=ed9baea5dde4' },
     LiquidPreparationBottlePestControl: {

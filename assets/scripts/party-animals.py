@@ -1,4 +1,5 @@
-"""Rebuild animals as party-toy characters from their design modules.
+"""Rebuild animals and the farmer avatar as party-toy characters from their
+design modules.
 
 Each animal has a design module, `assets/scripts/party_animals/<name>.py`,
 that rebuilds every mesh node of `assets/game-assets/<Name>.blend` from the
@@ -7,7 +8,8 @@ transforms, parents, animations and material names never change, except
 where GAME_ART.md, "Rig contract", records an exception that the animal's
 own module makes (the frog's Frog_Blink, the slug's `place_pivots`, the
 bat's `set_wing_joints` and `set_wing_clips`). The rules are in GAME_ART.md,
-"Animals".
+"Animals". The avatar (`--asset FarmerAvatar`, `farmeravatar.py`) is built
+the same way, to GAME_ART.md, "Avatar".
 
 Run from the repository root, then export the asset as usual:
 
