@@ -4,6 +4,9 @@
 `image.cover.url`. Use it beside a visible label at 24–64px, or as a larger
 illustration. It is decorative (`alt=""`); the heading supplies the accessible
 name. `FaqCategorySection` uses the same component on `/cesta-pitanja`.
+Pass `loading="eager"` when the artwork can render in the first viewport: the
+`/cesta-pitanja` category nav icons and the first two category sections load
+eagerly, later sections stay lazy.
 
 An editor-selected cover takes precedence. Known categories fall back to the
 registry in `faqCategoryArtwork.ts`, keyed by directory name rather than display

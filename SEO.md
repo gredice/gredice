@@ -71,4 +71,5 @@ pnpm run test --filter www
 - Public copy should be useful, concrete, and consistent with nearby Croatian content.
 - Headings should describe the page content, not internal implementation concepts.
 - Images should represent the actual plant, block, product, recipe, operation, or Gredice concept when available.
+- Images that can render in the first viewport (hero art, the homepage "Kako funkcionira" step images, FAQ category nav icons and the first FAQ category sections) use `loading="eager"` or `preload`; keep lazy loading for images below the fold.
 - Avoid thin public pages that only wrap a component without meaningful metadata or content.
