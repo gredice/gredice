@@ -6,6 +6,25 @@ import {
 } from './CustomerDashboardResilienceStory';
 import '../app/globals.css';
 
+test('skips the account header and continues through delivery controls', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mount(<CustomerDashboardResilienceStory />);
+
+    await page.keyboard.press('Tab');
+    await expect(
+        page.getByRole('link', { name: 'Preskoči na glavni sadržaj' }),
+    ).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('main')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(
+        page.getByRole('button', { name: 'Osvježi podatke' }),
+    ).toBeFocused();
+});
+
 test('announces an initial failure and offers a truthful retry state', async ({
     mount,
     page,

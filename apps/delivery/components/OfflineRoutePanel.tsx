@@ -5,6 +5,7 @@ import { Alert } from '@gredice/ui/Alert';
 import { Button } from '@gredice/ui/Button';
 import { Chip } from '@gredice/ui/Chip';
 import { Navigate, Warning } from '@gredice/ui/icons';
+import { mainContentId } from '@gredice/ui/SkipLink';
 import { Typography } from '@gredice/ui/Typography';
 import type { ReactNode } from 'react';
 import { croatianCountLabel } from '../lib/croatianCount';
@@ -362,7 +363,11 @@ export function OfflineRoutePanel({
             : item,
     );
     return (
-        <main className="min-h-[100dvh] bg-muted/30 p-4">
+        <main
+            className="min-h-[100dvh] scroll-mt-[calc(7rem+env(safe-area-inset-top,0px))] bg-muted/30 p-4"
+            id={mainContentId}
+            tabIndex={-1}
+        >
             <div className="mx-auto max-w-3xl space-y-4">
                 {currentDeliveryStop && currentStep?.kind === 'delivery' ? (
                     <DriverCurrentStopCommandCenter

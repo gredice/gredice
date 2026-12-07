@@ -14,6 +14,7 @@ import {
     Truck,
     Warning,
 } from '@gredice/ui/icons';
+import { mainContentId } from '@gredice/ui/SkipLink';
 import { Typography } from '@gredice/ui/Typography';
 import { useEffect, useRef, useState } from 'react';
 import type { DriverRouteWakeLockState } from '../hooks/useDriverRouteWakeLock';
@@ -948,7 +949,11 @@ export function DriverDashboard({
                 displayName={dashboard.user.displayName}
                 role={dashboard.user.role}
             />
-            <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-5 sm:py-8">
+            <main
+                className="mx-auto w-full max-w-6xl scroll-mt-[calc(7rem+env(safe-area-inset-top,0px))] space-y-6 px-4 py-5 sm:py-8"
+                id={mainContentId}
+                tabIndex={-1}
+            >
                 {!run ? (
                     <div>
                         <Typography level="h2" semiBold>

@@ -386,6 +386,12 @@ test('keeps content before the fixed mobile navigation in reading and focus orde
     ).toEqual(['content', 'navigation']);
 
     await page.keyboard.press('Tab');
+    await expect(
+        component.getByRole('link', { name: 'Preskoči na glavni sadržaj' }),
+    ).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(component.locator('[data-farm-shell-content]')).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(finalAction).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(navigationElement.getByRole('link').first()).toBeFocused();

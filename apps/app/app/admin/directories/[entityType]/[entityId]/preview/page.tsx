@@ -28,11 +28,9 @@ export default async function EntityPreviewPage({
     const sectionsData = transformEntityToSectionData(entity);
 
     return (
-        <main>
-            <SectionsView
-                sectionsData={sectionsData}
-                componentsRegistry={sectionsComponentRegistry}
-            />
-        </main>
+        <SectionsView
+            sectionsData={sectionsData}
+            componentsRegistry={sectionsComponentRegistry}
+        />
     );
 }

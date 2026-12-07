@@ -2,6 +2,7 @@ import {
     getEntityTypesOrganizedByCategories,
     getPendingCommunityEditRequestsCount,
 } from '@gredice/storage';
+import { mainContentId, SkipLink } from '@gredice/ui/SkipLink';
 import { UierReview } from '@gredice/ui/UierReview';
 import { type PropsWithChildren, Suspense } from 'react';
 import {
@@ -70,6 +71,7 @@ export default async function AdminLayout({ children }: PropsWithChildren) {
 
     return (
         <AuthAppProvider>
+            <SkipLink />
             <UierReview project="app" />
             <AdminClientProvider
                 categorizedTypes={categorizedTypes}
@@ -84,7 +86,7 @@ export default async function AdminLayout({ children }: PropsWithChildren) {
                 quickActions={quickActions}
             >
                 <div className="grow bg-secondary/40" data-gredice-admin-shell>
-                    <main className="relative h-full min-h-screen">
+                    <div className="relative h-full min-h-screen">
                         <DesktopNavProvider>
                             <AdminDesktopFrame>
                                 <div
@@ -94,13 +96,18 @@ export default async function AdminLayout({ children }: PropsWithChildren) {
                                     <Suspense>
                                         <AdminPageHeaderProvider>
                                             <AdminPageCardHeader />
-                                            {children}
+                                            <main
+                                                id={mainContentId}
+                                                tabIndex={-1}
+                                            >
+                                                {children}
+                                            </main>
                                         </AdminPageHeaderProvider>
                                     </Suspense>
                                 </div>
                             </AdminDesktopFrame>
                         </DesktopNavProvider>
-                    </main>
+                    </div>
                 </div>
             </AdminClientProvider>
         </AuthAppProvider>

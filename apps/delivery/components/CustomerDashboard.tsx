@@ -8,6 +8,7 @@ import {
     Truck,
     Warning,
 } from '@gredice/ui/icons';
+import { mainContentId } from '@gredice/ui/SkipLink';
 import { Typography } from '@gredice/ui/Typography';
 import {
     type ReactNode,
@@ -281,7 +282,11 @@ export function CustomerDashboard({
                 role={dashboard.user.role}
                 context={headerContext}
             />
-            <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-5 sm:py-8">
+            <main
+                className="mx-auto w-full max-w-5xl scroll-mt-[calc(7rem+env(safe-area-inset-top,0px))] space-y-6 px-4 py-5 sm:py-8"
+                id={mainContentId}
+                tabIndex={-1}
+            >
                 {freshness ? (
                     <CustomerDashboardFreshness
                         failure={freshness.failure}
