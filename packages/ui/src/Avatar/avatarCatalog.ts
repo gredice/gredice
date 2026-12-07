@@ -25,6 +25,35 @@ import orchardKeeperArtwork from './assets/orchard-keeper.webp';
 import rabbitArtwork from './assets/rabbit.webp';
 import rainGardenerArtwork from './assets/rain-gardener.webp';
 import teenGardenerArtwork from './assets/teen-gardener.webp';
+import baldGardenerThumbnail from './assets/thumbnails/bald-gardener.webp';
+import beardedFarmerThumbnail from './assets/thumbnails/bearded-farmer.webp';
+import beekeeperThumbnail from './assets/thumbnails/beekeeper.webp';
+import botanistThumbnail from './assets/thumbnails/botanist.webp';
+import braidedGardenerThumbnail from './assets/thumbnails/braided-gardener.webp';
+import bumblebeeThumbnail from './assets/thumbnails/bumblebee.webp';
+import butterflyThumbnail from './assets/thumbnails/butterfly.webp';
+import femaleThumbnail from './assets/thumbnails/farmer-female.webp';
+import maleThumbnail from './assets/thumbnails/farmer-male.webp';
+import flowerGardenerThumbnail from './assets/thumbnails/flower-gardener.webp';
+import foxGardenerThumbnail from './assets/thumbnails/fox-gardener.webp';
+import gardenCatThumbnail from './assets/thumbnails/garden-cat.webp';
+import gardenChefThumbnail from './assets/thumbnails/garden-chef.webp';
+import gardenFrogThumbnail from './assets/thumbnails/garden-frog.webp';
+import gardenGnomeThumbnail from './assets/thumbnails/garden-gnome.webp';
+import gardenRobotThumbnail from './assets/thumbnails/garden-robot.webp';
+import grandmaGardenerThumbnail from './assets/thumbnails/grandma-gardener.webp';
+import grandpaGardenerThumbnail from './assets/thumbnails/grandpa-gardener.webp';
+import hedgehogThumbnail from './assets/thumbnails/hedgehog.webp';
+import ladybugThumbnail from './assets/thumbnails/ladybug.webp';
+import mushroomSpriteThumbnail from './assets/thumbnails/mushroom-sprite.webp';
+import orchardKeeperThumbnail from './assets/thumbnails/orchard-keeper.webp';
+import rabbitThumbnail from './assets/thumbnails/rabbit.webp';
+import rainGardenerThumbnail from './assets/thumbnails/rain-gardener.webp';
+import teenGardenerThumbnail from './assets/thumbnails/teen-gardener.webp';
+import winterGardenerThumbnail from './assets/thumbnails/winter-gardener.webp';
+import woodenRobotThumbnail from './assets/thumbnails/wooden-robot.webp';
+import youngFarmerBoyThumbnail from './assets/thumbnails/young-farmer-boy.webp';
+import youngFarmerGirlThumbnail from './assets/thumbnails/young-farmer-girl.webp';
 import winterGardenerArtwork from './assets/winter-gardener.webp';
 import woodenRobotArtwork from './assets/wooden-robot.webp';
 import youngFarmerBoyArtwork from './assets/young-farmer-boy.webp';
@@ -45,6 +74,7 @@ export const builtInAvatars = [
         category: 'Vrtlari',
         avatarUrl: farmerAvatarUrls.male,
         artwork: maleArtwork,
+        thumbnail: maleThumbnail,
     },
     {
         id: 'farmer-female',
@@ -52,6 +82,7 @@ export const builtInAvatars = [
         category: 'Vrtlari',
         avatarUrl: farmerAvatarUrls.female,
         artwork: femaleArtwork,
+        thumbnail: femaleThumbnail,
     },
     {
         id: 'bearded-farmer',
@@ -59,6 +90,7 @@ export const builtInAvatars = [
         category: 'Vrtlari',
         avatarUrl: 'https://cdn.gredice.com/avatars/bearded-farmer.webp',
         artwork: beardedFarmerArtwork,
+        thumbnail: beardedFarmerThumbnail,
     },
     {
         id: 'grandpa-gardener',
@@ -66,6 +98,7 @@ export const builtInAvatars = [
         category: 'Vrtlari',
         avatarUrl: 'https://cdn.gredice.com/avatars/grandpa-gardener.webp',
         artwork: grandpaGardenerArtwork,
+        thumbnail: grandpaGardenerThumbnail,
     },
     {
         id: 'grandma-gardener',
@@ -73,6 +106,7 @@ export const builtInAvatars = [
         category: 'Vrtlari',
         avatarUrl: 'https://cdn.gredice.com/avatars/grandma-gardener.webp',
         artwork: grandmaGardenerArtwork,
+        thumbnail: grandmaGardenerThumbnail,
     },
     {
         id: 'flower-gardener',
@@ -80,6 +114,7 @@ export const builtInAvatars = [
         category: 'Vrtlari',
         avatarUrl: 'https://cdn.gredice.com/avatars/flower-gardener.webp',
         artwork: flowerGardenerArtwork,
+        thumbnail: flowerGardenerThumbnail,
     },
     {
         id: 'orchard-keeper',
@@ -87,6 +122,7 @@ export const builtInAvatars = [
         category: 'Vrtlari',
         avatarUrl: 'https://cdn.gredice.com/avatars/orchard-keeper.webp',
         artwork: orchardKeeperArtwork,
+        thumbnail: orchardKeeperThumbnail,
     },
     {
         id: 'young-farmer-boy',
@@ -94,6 +130,7 @@ export const builtInAvatars = [
         category: 'Vrtlari',
         avatarUrl: 'https://cdn.gredice.com/avatars/young-farmer-boy.webp',
         artwork: youngFarmerBoyArtwork,
+        thumbnail: youngFarmerBoyThumbnail,
     },
     {
         id: 'young-farmer-girl',
@@ -101,6 +138,7 @@ export const builtInAvatars = [
         category: 'Vrtlari',
         avatarUrl: 'https://cdn.gredice.com/avatars/young-farmer-girl.webp',
         artwork: youngFarmerGirlArtwork,
+        thumbnail: youngFarmerGirlThumbnail,
     },
     {
         id: 'teen-gardener',
@@ -108,6 +146,7 @@ export const builtInAvatars = [
         category: 'Vrtlari',
         avatarUrl: 'https://cdn.gredice.com/avatars/teen-gardener.webp',
         artwork: teenGardenerArtwork,
+        thumbnail: teenGardenerThumbnail,
     },
     {
         id: 'braided-gardener',
@@ -115,6 +154,7 @@ export const builtInAvatars = [
         category: 'Vrtlari',
         avatarUrl: 'https://cdn.gredice.com/avatars/braided-gardener.webp',
         artwork: braidedGardenerArtwork,
+        thumbnail: braidedGardenerThumbnail,
     },
     {
         id: 'bald-gardener',
@@ -122,6 +162,7 @@ export const builtInAvatars = [
         category: 'Vrtlari',
         avatarUrl: 'https://cdn.gredice.com/avatars/bald-gardener.webp',
         artwork: baldGardenerArtwork,
+        thumbnail: baldGardenerThumbnail,
     },
     {
         id: 'rain-gardener',
@@ -129,6 +170,7 @@ export const builtInAvatars = [
         category: 'Vrtlari',
         avatarUrl: 'https://cdn.gredice.com/avatars/rain-gardener.webp',
         artwork: rainGardenerArtwork,
+        thumbnail: rainGardenerThumbnail,
     },
     {
         id: 'winter-gardener',
@@ -136,6 +178,7 @@ export const builtInAvatars = [
         category: 'Vrtlari',
         avatarUrl: 'https://cdn.gredice.com/avatars/winter-gardener.webp',
         artwork: winterGardenerArtwork,
+        thumbnail: winterGardenerThumbnail,
     },
     {
         id: 'beekeeper',
@@ -143,6 +186,7 @@ export const builtInAvatars = [
         category: 'Vrtlari',
         avatarUrl: 'https://cdn.gredice.com/avatars/beekeeper.webp',
         artwork: beekeeperArtwork,
+        thumbnail: beekeeperThumbnail,
     },
     {
         id: 'botanist',
@@ -150,6 +194,7 @@ export const builtInAvatars = [
         category: 'Vrtlari',
         avatarUrl: 'https://cdn.gredice.com/avatars/botanist.webp',
         artwork: botanistArtwork,
+        thumbnail: botanistThumbnail,
     },
     {
         id: 'garden-chef',
@@ -157,6 +202,7 @@ export const builtInAvatars = [
         category: 'Vrtlari',
         avatarUrl: 'https://cdn.gredice.com/avatars/garden-chef.webp',
         artwork: gardenChefArtwork,
+        thumbnail: gardenChefThumbnail,
     },
     {
         id: 'garden-robot',
@@ -164,6 +210,7 @@ export const builtInAvatars = [
         category: 'Maštoviti likovi',
         avatarUrl: 'https://cdn.gredice.com/avatars/garden-robot.webp',
         artwork: gardenRobotArtwork,
+        thumbnail: gardenRobotThumbnail,
     },
     {
         id: 'wooden-robot',
@@ -171,6 +218,7 @@ export const builtInAvatars = [
         category: 'Maštoviti likovi',
         avatarUrl: 'https://cdn.gredice.com/avatars/wooden-robot.webp',
         artwork: woodenRobotArtwork,
+        thumbnail: woodenRobotThumbnail,
     },
     {
         id: 'butterfly',
@@ -178,6 +226,7 @@ export const builtInAvatars = [
         category: 'Životinje',
         avatarUrl: 'https://cdn.gredice.com/avatars/butterfly.webp',
         artwork: butterflyArtwork,
+        thumbnail: butterflyThumbnail,
     },
     {
         id: 'bumblebee',
@@ -185,6 +234,7 @@ export const builtInAvatars = [
         category: 'Životinje',
         avatarUrl: 'https://cdn.gredice.com/avatars/bumblebee.webp',
         artwork: bumblebeeArtwork,
+        thumbnail: bumblebeeThumbnail,
     },
     {
         id: 'ladybug',
@@ -192,6 +242,7 @@ export const builtInAvatars = [
         category: 'Životinje',
         avatarUrl: 'https://cdn.gredice.com/avatars/ladybug.webp',
         artwork: ladybugArtwork,
+        thumbnail: ladybugThumbnail,
     },
     {
         id: 'garden-frog',
@@ -199,6 +250,7 @@ export const builtInAvatars = [
         category: 'Životinje',
         avatarUrl: 'https://cdn.gredice.com/avatars/garden-frog.webp',
         artwork: gardenFrogArtwork,
+        thumbnail: gardenFrogThumbnail,
     },
     {
         id: 'hedgehog',
@@ -206,6 +258,7 @@ export const builtInAvatars = [
         category: 'Životinje',
         avatarUrl: 'https://cdn.gredice.com/avatars/hedgehog.webp',
         artwork: hedgehogArtwork,
+        thumbnail: hedgehogThumbnail,
     },
     {
         id: 'rabbit',
@@ -213,6 +266,7 @@ export const builtInAvatars = [
         category: 'Životinje',
         avatarUrl: 'https://cdn.gredice.com/avatars/rabbit.webp',
         artwork: rabbitArtwork,
+        thumbnail: rabbitThumbnail,
     },
     {
         id: 'garden-cat',
@@ -220,6 +274,7 @@ export const builtInAvatars = [
         category: 'Životinje',
         avatarUrl: 'https://cdn.gredice.com/avatars/garden-cat.webp',
         artwork: gardenCatArtwork,
+        thumbnail: gardenCatThumbnail,
     },
     {
         id: 'fox-gardener',
@@ -227,6 +282,7 @@ export const builtInAvatars = [
         category: 'Životinje',
         avatarUrl: 'https://cdn.gredice.com/avatars/fox-gardener.webp',
         artwork: foxGardenerArtwork,
+        thumbnail: foxGardenerThumbnail,
     },
     {
         id: 'mushroom-sprite',
@@ -234,6 +290,7 @@ export const builtInAvatars = [
         category: 'Maštoviti likovi',
         avatarUrl: 'https://cdn.gredice.com/avatars/mushroom-sprite.webp',
         artwork: mushroomSpriteArtwork,
+        thumbnail: mushroomSpriteThumbnail,
     },
     {
         id: 'garden-gnome',
@@ -241,5 +298,6 @@ export const builtInAvatars = [
         category: 'Maštoviti likovi',
         avatarUrl: 'https://cdn.gredice.com/avatars/garden-gnome.webp',
         artwork: gardenGnomeArtwork,
+        thumbnail: gardenGnomeThumbnail,
     },
 ];

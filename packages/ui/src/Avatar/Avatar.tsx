@@ -1,9 +1,11 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import { cx } from '../utils';
-import { resolveAvatarSource } from './farmerAvatarSources';
+import { AvatarImage } from './AvatarImage';
 
 export type AvatarProps = HTMLAttributes<HTMLDivElement> & {
     size?: 'sm' | 'md' | 'lg';
+    /** Image `sizes` when a class renders the avatar larger than `size`. */
+    imageSizes?: string;
 } & (
         | {
               children: ReactNode;
@@ -27,6 +29,7 @@ export function Avatar({
     alt,
     children,
     className,
+    imageSizes,
     size = 'md',
     src,
     ...rest
@@ -41,11 +44,11 @@ export function Avatar({
             {...rest}
         >
             {src ? (
-                // biome-ignore lint/performance/noImgElement: avatar URLs can be user-provided and should not require Next image config
-                <img
-                    src={resolveAvatarSource(src)}
+                <AvatarImage
                     alt={alt}
-                    className="size-full object-cover"
+                    size={size}
+                    sizes={imageSizes}
+                    source={src}
                 />
             ) : (
                 children

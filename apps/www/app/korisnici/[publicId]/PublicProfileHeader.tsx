@@ -66,6 +66,7 @@ export function PublicProfileHeader({
                         displayName={user.displayName}
                         size="lg"
                         className="size-20 shrink-0 border-2 border-tertiary text-2xl sm:size-28 sm:text-4xl"
+                        imageSizes="(min-width: 640px) 112px, 80px"
                     />
                     <div className="min-w-0">
                         <p className="mb-1 flex items-center gap-2 text-sm font-semibold text-muted-foreground sm:mb-2">
