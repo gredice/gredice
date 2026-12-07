@@ -63,6 +63,7 @@ test('discovery and the versioned OpenAPI description link to the same API', asy
         /<\/docs>; rel="service-doc"/,
     );
     const entry = await discoveryResponse.json();
+    assert.equal(entry.authentication, 'none');
     assert.equal(entry.openApiUrl, '/openapi.json');
     assert.equal(entry.searchUrl, '/api/v1/search');
 
@@ -75,6 +76,7 @@ test('discovery and the versioned OpenAPI description link to the same API', asy
     assert.equal(spec.servers[0].url, origin);
     assert.equal(spec.externalDocs.url, `${origin}/docs`);
     assert.match(spec.info.description, /hobby projects/);
+    assert.match(spec.info.description, /No authentication is required\./);
     assert.ok(spec.info.description.includes(`${origin}/docs/api-versioning`));
     assert.deepEqual(spec.security, []);
     const discoveryOperation = spec.paths['/api'].get;
@@ -88,6 +90,7 @@ test('discovery and the versioned OpenAPI description link to the same API', asy
         Object.keys(entry).sort(),
     );
     assert.equal(discoverySchema.properties.searchUrl.type, 'string');
+    assert.equal(discoverySchema.properties.authentication.const, 'none');
     const searchOperation = spec.paths[entry.searchUrl].get;
     assert.equal(searchOperation.operationId, 'searchPublishedDirectory');
     const queryParameter = searchOperation.parameters.find(
@@ -126,7 +129,7 @@ test('discovery and the versioned OpenAPI description link to the same API', asy
     );
 });
 
-test('directory search forwards supported parameters only and returns published results', async (context) => {
+test('keyless directory search forwards supported parameters only and returns published results', async (context) => {
     const results = [
         {
             entityType: 'plant',
@@ -169,7 +172,9 @@ test('directory search forwards supported parameters only and returns published 
 
     const query =
         '?q=raj%C4%8Dica&category=plants&category=sorts&entityType=plant&limit=1&offset=0&draft=1';
-    const response = await search.GET(searchRequest(query));
+    const response = await search.GET(
+        new Request(`${origin}/api/v1/search${query}`),
+    );
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('Content-Type'), 'application/json');
     assert.equal(response.headers.get('Cache-Control'), 'no-store');

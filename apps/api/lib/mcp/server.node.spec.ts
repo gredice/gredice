@@ -129,6 +129,10 @@ const {
     verifyAccessJwt,
     verifyMcpReadJwt,
 } = await import('../auth/auth');
+const { GET: readMcpDiscovery } = await import('../../app/api/mcp/route');
+const { GET: readProtectedResourceMetadata } = await import(
+    '../../app/.well-known/oauth-protected-resource/api/mcp/route'
+);
 const { handleMcpRequest } = await import('../../app/api/mcp/server');
 const { postMcpToken } = await import('../../app/api/_handlers/mcpTokenRoutes');
 const token = await createMcpAccessJwt(userId);
@@ -413,6 +417,33 @@ for (const applicability of ['linked', 'universal']) {
         assert.equal(backgroundWork.length, 1);
     });
 }
+
+test('links MCP discovery to real bearer scopes without advertising an OAuth issuer', async () => {
+    const origin = 'https://api.gredice.com';
+    const discovery = await readMcpDiscovery();
+    const { protectedResourceMetadata } = await discovery.json();
+    assert.equal(
+        protectedResourceMetadata,
+        '/.well-known/oauth-protected-resource/api/mcp',
+    );
+    assert.equal(
+        discovery.headers.get('link'),
+        `<${protectedResourceMetadata}>; rel="describedby"; type="application/json"`,
+    );
+    const response = await readProtectedResourceMetadata(
+        new NextRequest(new URL(protectedResourceMetadata, origin)),
+    );
+    assert.equal(response.status, 200);
+    const metadata = await response.json();
+    assert.equal(metadata.resource, `${origin}/api/mcp`);
+    assert.deepEqual(metadata.bearer_methods_supported, ['header']);
+    assert.deepEqual(metadata.scopes_supported, [
+        'mcp:read',
+        'mcp:write',
+        'mcp:admin',
+    ]);
+    assert.equal('authorization_servers' in metadata, false);
+});
 
 for (const authorization of ['', 'Bearer invalid-fixture-token']) {
     test(`requires a valid bearer token (${authorization ? 'invalid' : 'missing'})`, async () => {

@@ -1,3 +1,4 @@
+import { mcpEndpoint, mcpScopeMetadataUrl } from '../../lib/publicMcp.ts';
 import { PUBLIC_SITE_ORIGIN } from '../../lib/seo/publicMetadata.ts';
 import { PUBLIC_API_DOCS_PATH } from '../../src/publicPagePaths.ts';
 
@@ -29,7 +30,7 @@ const content = `# Gredice
 - [Gredice Public API quickstart](${PUBLIC_SITE_ORIGIN}${PUBLIC_API_DOCS_PATH}): Example search, result fields, rate limits and versioning.
 - [Gredice Public API OpenAPI specification](https://www.gredice.com/openapi.json): Search the published directory with no credentials. Call the search operation with a Croatian term such as rajčica and follow the result links for details.
 - [Gredice MCP server](https://www.gredice.com/mcp): Learn how to connect an MCP client and create a short-lived personal token for read-only access to gardens in the selected Gredice account.
-- [Gredice MCP endpoint](https://api.gredice.com/api/mcp): Streamable HTTP endpoint for public directory tools and authenticated garden reads. Authenticate garden requests with an Authorization: Bearer header using a token from the Gredice MCP page.
+- [Gredice MCP endpoint](${mcpEndpoint}): Streamable HTTP endpoint for public directory tools and authenticated garden reads. Authenticate garden requests with an Authorization: Bearer header using a token from the Gredice MCP page. See [MCP scope metadata](${mcpScopeMetadataUrl}) for machine-readable scopes.
 
 ## Company and Support
 

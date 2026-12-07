@@ -82,9 +82,10 @@ The following scopes apply to tool authorization:
 | `admin-internal` | `mcp:admin` |
 
 Protected-resource metadata is available at
-`/.well-known/oauth-protected-resource/api/mcp`. Apps that connect through
-managed OAuth require a complete OAuth 2.1 authorization-code and PKCE flow
-plus authorization-server discovery; see
+`/.well-known/oauth-protected-resource/api/mcp`. The MCP discovery response
+links to this document. Gredice currently issues personal bearer tokens
+through the MCP page. Managed OAuth connectors need an authorization-code and
+PKCE flow, which is tracked in
 [`docs/plugin-marketplaces.md`](../../docs/plugin-marketplaces.md).
 
 ## Tool catalog
