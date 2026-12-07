@@ -18,6 +18,7 @@ import { useGameGLTF } from '../utils/useGameGLTF';
 import { useGroundPatchMaterial } from './helpers/groundPatchMaterial';
 import { HoverOutline } from './helpers/HoverOutline';
 import { RaisedBedFields } from './raisedBed/RaisedBedFields';
+import { RaisedBedSegmentNumberPlate } from './raisedBed/RaisedBedNumberPlate';
 import { getRaisedBedSoilWetPatches } from './raisedBed/raisedBedSoilWetPatches';
 
 export function RaisedBed({ stack, block }: EntityInstanceProps) {
@@ -119,6 +120,10 @@ export function RaisedBed({ stack, block }: EntityInstanceProps) {
                         coverageMultiplier={0.9}
                     />
                     <RainWetOverlay geometry={nodes.Raised_Bed_U_2.geometry} />
+                    <RaisedBedSegmentNumberPlate
+                        physicalId={raisedBed?.physicalId}
+                        shapeRotation={segment.shapeRotation}
+                    />
                 </animated.group>
             </HoverOutline>
             <group position={segment.position}>
