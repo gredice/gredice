@@ -125,6 +125,9 @@ compatibility, and dependency-audit decisions.
 - Admin sidebar rows (`NavItem`, `NavGroup`, `ProfileNavItem`) use a 4px left
   inset so their icons line up with the `NavSection` titles; the nested-group
   guide line (`ml-[14px]`) sits under the group icon, so move both together.
+- Admin sidebar group chevrons (`NavGroup`) stay hidden on mouse and trackpad
+  devices until the group header is hovered or keyboard-focused; touch devices
+  always show them.
   Review button stories use controlled state, matching the review toggle previews,
   without loading UIer.
 

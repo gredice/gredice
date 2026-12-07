@@ -68,7 +68,8 @@ export function NavGroup({
                 </span>
                 <span className="min-w-0 flex-1 truncate">{label}</span>
                 <Down
-                    className={`size-3.5 shrink-0 transition-transform ${
+                    aria-hidden
+                    className={`size-3.5 shrink-0 transition-[opacity,transform] pointer-fine:opacity-0 pointer-fine:group-hover/nav-group:opacity-100 pointer-fine:group-focus-visible/nav-group:opacity-100 ${
                         visible ? '' : '-rotate-90'
                     }`}
                 />
