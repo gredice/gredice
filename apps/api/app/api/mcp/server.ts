@@ -4,7 +4,11 @@ import { waitUntil } from '@vercel/functions';
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { verifyAccessJwt } from '../../../lib/auth/auth';
+import {
+    mcpReadScope,
+    verifyAccessJwt,
+    verifyMcpReadJwt,
+} from '../../../lib/auth/auth';
 import { accountCookieName } from '../../../lib/auth/sessionConfig';
 import { resolveMcpAccountId } from '../../../lib/mcp/accountSelection';
 import { mcpPublicDocumentationUrl } from '../../../lib/mcp/publicMetadata';
@@ -31,7 +35,7 @@ const MAX_MCP_REQUEST_BODY_BYTES = 256 * 1024;
 const MCP_TOOL_TIMEOUT_MS = 8_000;
 
 const MCP_SCOPES = {
-    read: 'mcp:read',
+    read: mcpReadScope,
     write: 'mcp:write',
     admin: 'mcp:admin',
 } as const;
@@ -238,6 +242,7 @@ function buildMcpToolResult(result: unknown) {
 async function authenticateMcpRequest(
     request: NextRequest,
     requiredScope: string,
+    domain: McpToolCatalogEntry['domain'],
 ) {
     const authorizationHeader = request.headers.get('authorization');
     if (!authorizationHeader?.toLowerCase().startsWith('bearer ')) {
@@ -249,27 +254,26 @@ async function authenticateMcpRequest(
         return { ok: false as const, response: unauthorizedResponse(request) };
     }
 
-    const verified = await verifyAccessJwt(token).catch(() => null);
-    if (!verified) {
+    const webUserId = (await verifyAccessJwt(token)).result?.payload.sub;
+    const external = webUserId ? null : await verifyMcpReadJwt(token);
+    const userId = webUserId ?? external?.userId;
+    if (typeof userId !== 'string' || !userId) {
         return { ok: false as const, response: unauthorizedResponse(request) };
     }
 
-    const { result, error } = verified;
-    if (
-        error ||
-        !result?.payload?.sub ||
-        typeof result.payload.sub !== 'string'
-    ) {
-        return { ok: false as const, response: unauthorizedResponse(request) };
-    }
-
-    const dbUser = await getUser(result.payload.sub);
+    const dbUser = await getUser(userId);
     if (!dbUser) {
         return { ok: false as const, response: unauthorizedResponse(request) };
     }
 
     const scopes = roleToScopes[dbUser.role] ?? [];
-    if (!scopes.includes(requiredScope)) {
+    if (
+        !scopes.includes(requiredScope) ||
+        (external &&
+            (dbUser.isTemporary ||
+                requiredScope !== MCP_SCOPES.read ||
+                domain !== 'gardens'))
+    ) {
         return {
             ok: false as const,
             response: forbiddenResponse('Insufficient scope'),
@@ -277,7 +281,10 @@ async function authenticateMcpRequest(
     }
 
     const accountIds = dbUser.accounts.map((account) => account.accountId);
-    const accountId = resolveAccountId(request, accountIds);
+    const availableAccounts = external
+        ? accountIds.filter((accountId) => accountId === external.accountId)
+        : accountIds;
+    const accountId = resolveAccountId(request, availableAccounts);
     if (!accountId) {
         return {
             ok: false as const,
@@ -521,6 +528,7 @@ export async function handleMcpRequest(request: NextRequest) {
                 const auth = await authenticateMcpRequest(
                     request,
                     requiredScope,
+                    tool.domain,
                 );
                 if (!auth.ok) {
                     return auth.response;

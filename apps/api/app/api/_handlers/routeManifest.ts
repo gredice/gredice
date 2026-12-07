@@ -26,6 +26,7 @@ import gardensRoutes, {
     raisedBedSensorHistoryRouteDefinition,
 } from './gardensRoutes';
 import inventoryRoutes from './inventoryRoutes';
+import { postMcpToken } from './mcpTokenRoutes';
 import newsletterRoutes from './newsletterRoutes';
 import newsRoutes from './newsRoutes';
 import notificationsRoutes from './notificationsRoutes';
@@ -47,6 +48,7 @@ function defineRouteManifest<
 }
 
 export const documentedRoutes = defineRouteManifest({
+    mcp: [{ method: 'post', path: '/tokens', route: postMcpToken }],
     auth: [
         { method: 'post', path: '/temporary', route: authRoutes.postTemporary },
         { method: 'post', path: '/login', route: authRoutes.postLogin },

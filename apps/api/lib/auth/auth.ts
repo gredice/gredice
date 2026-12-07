@@ -97,6 +97,40 @@ export function createMcpAccessJwt(userId: string) {
     return rbac.createJwt(userId, '72h');
 }
 
+export const mcpReadScope = 'mcp:read';
+const mcpExternalAudience = { audience: 'mcp' };
+const mcpExternalTokenUse = 'mcp_external';
+
+export function createMcpReadJwt(
+    userId: string,
+    accountId: string,
+    expiresAt: Date,
+) {
+    return rbac.createJwtWithClaims(
+        userId,
+        { accountId, scope: mcpReadScope, tokenUse: mcpExternalTokenUse },
+        expiresAt,
+        mcpExternalAudience,
+    );
+}
+
+export async function verifyMcpReadJwt(token: string) {
+    const { result } = await verifyJwt(token, mcpExternalAudience);
+    const payload = result?.payload;
+    if (
+        typeof payload?.sub !== 'string' ||
+        !payload.sub ||
+        typeof payload.accountId !== 'string' ||
+        !payload.accountId ||
+        typeof payload.exp !== 'number' ||
+        payload.scope !== mcpReadScope ||
+        payload.tokenUse !== mcpExternalTokenUse
+    ) {
+        return null;
+    }
+    return { userId: payload.sub, accountId: payload.accountId };
+}
+
 export async function verifyOAuthStateJwt(token: string) {
     const verified = await verifyJwt(token);
     const payload = verified.result?.payload;

@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer';
-import { devices } from '@playwright/test';
+import { devices, type Page } from '@playwright/test';
 import { formatPrice } from '../lib/formatPrice';
 import { installBlobImageFixtures } from './blob-network-fixtures';
 import { expect, test } from './fixtures';
@@ -300,12 +300,35 @@ for (const device of ['Desktop Chrome', 'Pixel 7']) {
                 );
                 await expect(page.locator('main h1')).toBeVisible();
                 if (path === '/') {
+                    const organizationId =
+                        'https://www.gredice.com/#organization';
+                    expect(findJsonLd(html, 'Organization')).toMatchObject({
+                        '@context': 'https://schema.org',
+                        '@id': organizationId,
+                        name: 'Gredice d.o.o.',
+                        url: 'https://www.gredice.com/',
+                        address: {
+                            '@type': 'PostalAddress',
+                            streetAddress: 'Ulica Julija Knifera 3',
+                            postalCode: '10000',
+                            addressLocality: 'Zagreb',
+                            addressCountry: 'HR',
+                        },
+                        contactPoint: {
+                            '@type': 'ContactPoint',
+                            contactType: 'customer complaints',
+                            email: 'kontakt@gredice.com',
+                            telephone: '+385993447418',
+                            url: 'https://www.gredice.com/kontakt#pisani-prigovor',
+                        },
+                    });
                     expect(
                         findJsonLd(html, 'SoftwareApplication'),
                     ).toMatchObject({
                         name: 'Gredice',
                         description: expect.stringMatching(/\S/u),
                         url: 'https://www.gredice.com/',
+                        publisher: { '@id': organizationId },
                         offers: {
                             '@type': 'Offer',
                             url: 'https://vrt.gredice.com',
@@ -538,5 +561,118 @@ test.describe('developer documentation', () => {
             'href',
             'https://www.gredice.com/mcp',
         );
+        await expect(
+            page.getByRole('link', { name: 'Otvori MCP adresu' }),
+        ).toHaveAttribute('href', 'https://api.gredice.com/api/mcp');
+        await page.getByText('Primjer za Codex CLI', { exact: true }).click();
+        await expect(
+            page.locator('pre').filter({ hasText: '[mcp_servers.gredice]' }),
+        ).toContainText('bearer_token_env_var = "GREDICE_MCP_TOKEN"');
     });
+});
+
+const mcpTokenEndpoint = '**/api/gredice/api/mcp/tokens';
+
+async function mockSignedInMcpUser(page: Page, isTemporary = false) {
+    await page.route('**/api/gredice/api/auth/current-claims**', (route) =>
+        route.fulfill({
+            json: {
+                id: 'mcp-test-user',
+                userName: 'vrtlar',
+                role: 'user',
+                isTemporary,
+            },
+        }),
+    );
+}
+
+for (const visitor of ['anonymous', 'temporary']) {
+    test(`MCP token creation opens sign-in for a ${visitor} visitor`, async ({
+        page,
+    }) => {
+        if (visitor === 'temporary') await mockSignedInMcpUser(page, true);
+
+        let tokenRequests = 0;
+        await page.route(mcpTokenEndpoint, (route) => {
+            tokenRequests += 1;
+            return route.fulfill({ status: 401 });
+        });
+        await page.route('**/api/gredice/api/auth/last-login', (route) =>
+            route.fulfill({ json: { provider: null } }),
+        );
+
+        await page.goto('/mcp');
+        await page
+            .getByRole('button', { name: 'Prijavi se za MCP token' })
+            .click();
+        await expect(
+            page.getByRole('dialog', { name: 'Prijava' }),
+        ).toBeVisible();
+        expect(tokenRequests).toBe(0);
+    });
+}
+
+test('MCP token stays out of the page and expires after it is copied', async ({
+    context,
+    page,
+}) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.clock.install();
+    await mockSignedInMcpUser(page);
+    const token = 'synthetic-personal-mcp-token';
+    await page.route(mcpTokenEndpoint, (route) => {
+        expect(route.request().method()).toBe('POST');
+        expect(route.request().postDataJSON()).toEqual({});
+        return route.fulfill({
+            status: 201,
+            json: {
+                token,
+                expiresAt: new Date(Date.now() + 60_000).toISOString(),
+                scope: 'mcp:read',
+            },
+        });
+    });
+
+    await page.goto('/mcp');
+    const panel = page.getByRole('region', { name: 'Pristup svojem vrtu' });
+    await panel.getByRole('button', { name: 'Izradi MCP token' }).click();
+    await expect(panel.getByText('Token vrijedi do')).toBeVisible();
+    expect(await page.content()).not.toContain(token);
+    const browserStorage = await page.evaluate(() =>
+        JSON.stringify([location.href, localStorage, sessionStorage]),
+    );
+    expect(browserStorage).not.toContain(token);
+    await panel.getByRole('button', { name: 'Kopiraj token' }).click();
+    await expect(panel.getByRole('status')).toContainText('Token je kopiran.');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+        token,
+    );
+
+    await page.clock.fastForward(61_000);
+    await expect(panel.getByRole('status')).toContainText('Token je istekao.');
+    await expect(
+        panel.getByRole('button', { name: 'Kopiraj token' }),
+    ).toHaveCount(0);
+    await expect(
+        panel.getByRole('button', { name: 'Izradi MCP token' }),
+    ).toBeEnabled();
+});
+
+test('MCP token creation reports the account error without displaying the response', async ({
+    page,
+}) => {
+    await mockSignedInMcpUser(page);
+    await page.route(mcpTokenEndpoint, (route) =>
+        route.fulfill({ status: 403, json: { error: 'API error details' } }),
+    );
+
+    await page.goto('/mcp');
+    const panel = page.getByRole('region', { name: 'Pristup svojem vrtu' });
+    const create = panel.getByRole('button', { name: 'Izradi MCP token' });
+    await create.click();
+    await expect(panel.getByRole('status')).toContainText(
+        'Token nije dostupan za ovaj račun.',
+    );
+    await expect(panel.getByText('API error details')).toHaveCount(0);
+    await expect(create).toBeEnabled();
 });
