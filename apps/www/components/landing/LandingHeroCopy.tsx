@@ -33,9 +33,8 @@ export function LandingHeroCopy() {
                 secondary
                 className="max-w-xl text-pretty text-lg leading-relaxed"
             >
-                Odaberi povrće u aplikaciji Gredice vrt. Tim na partnerskom
-                OPG-u ga posadi i njeguje, a plodove ti dostavimo na kućni prag.
-                U Gradu Zagrebu dostava je besplatna.
+                Odaberi povrće u aplikaciji. OPG sadi i njeguje tvoj novi vrt, a
+                plodove ti dostavimo na kućni prag.
             </Typography>
             <div className="flex flex-wrap gap-3">
                 <NavigatingButton
@@ -56,7 +55,7 @@ export function LandingHeroCopy() {
                     Kako funkcionira
                 </Button>
             </div>
-            <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-secondary-foreground">
+            <ul className="grid max-w-xl gap-x-6 gap-y-2 text-sm font-medium text-secondary-foreground sm:grid-cols-2">
                 <LandingCheckItem>
                     Gredica 2 × 1 m samo za tebe
                 </LandingCheckItem>
