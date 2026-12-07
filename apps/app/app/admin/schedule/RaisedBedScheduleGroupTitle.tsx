@@ -23,7 +23,9 @@ export function RaisedBedScheduleGroupTitle({
                 className="size-5"
                 containerClassName="h-5"
             />
-            <Typography semiBold>Gredica {physicalId}</Typography>
+            <Typography semiBold className="leading-none">
+                Gredica {physicalId}
+            </Typography>
         </Row>
     );
 
@@ -46,7 +48,7 @@ export function RaisedBedScheduleGroupTitle({
             )}
             <Typography
                 level="body2"
-                className="text-muted-foreground"
+                className="leading-none text-muted-foreground"
                 title="Završeno / potvrđeno (ukupno)"
             >
                 {formatMinutes(durations.completed, true)} /{' '}
