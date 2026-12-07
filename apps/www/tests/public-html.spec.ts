@@ -190,6 +190,15 @@ for (const device of ['Desktop Chrome', 'Pixel 7']) {
                         ).toBe(0);
                     }
                 } else {
+                    const main = page.getByRole('main');
+                    await expect(
+                        main.getByRole('heading', { level: 1 }),
+                    ).toHaveCount(1);
+                    // biome-ignore lint/performance/useDomNodeTextContent: Count only text visible with JavaScript disabled.
+                    const mainText = (await main.innerText())
+                        .replace(/\s+/gu, ' ')
+                        .trim();
+                    expect(mainText.length).toBeGreaterThanOrEqual(500);
                     for (const text of [
                         'Kako funkcionira',
                         'Klikneš',

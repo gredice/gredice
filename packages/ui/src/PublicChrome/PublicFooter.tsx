@@ -51,7 +51,9 @@ function sectionsData(linkMode: PublicChromeLinkMode): SectionData[] {
             component: 'Footer1',
             tagline: 'Gredice d.o.o',
             description: <PublicFooterOrigin />,
-            asset: <Logotype className="h-auto w-[210px] max-w-full" />,
+            asset: (
+                <Logotype className="h-auto w-[210px] max-w-full" external />
+            ),
             features: [
                 {
                     tagline: 'FooterUtility',

@@ -55,6 +55,7 @@ export function PublicHeader({
                     <Logotype
                         className="h-[38px] w-[128px] sm:w-[140px]"
                         aria-label="Gredice"
+                        external
                     />
                 }
                 logoHref={publicChromeHref(PublicPagePaths.Landing, linkMode)}
