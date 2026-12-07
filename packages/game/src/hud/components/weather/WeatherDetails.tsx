@@ -1,16 +1,34 @@
 'use client';
 
 import { cx } from '@gredice/ui/utils';
+import dynamic from 'next/dynamic';
 import { useWeatherNow } from '../../../hooks/useWeatherNow';
 import { TimeOfDayDetails } from '../TimeOfDayDetails';
 import { WeatherForecastDetails } from './WeatherForecastDetails';
-import { WeatherHistoryPanel } from './WeatherHistoryModal';
 import { WeatherDataSources, WeatherNowDetails } from './WeatherNowDetails';
 import { WeatherSuncokretButton } from './WeatherSuncokretButton';
 import {
     type WeatherPopoverView,
     WeatherViewToggle,
 } from './WeatherViewToggle';
+
+const WeatherHistoryPanel = dynamic(
+    () =>
+        import('./WeatherHistoryModal').then(
+            (module) => module.WeatherHistoryPanel,
+        ),
+    {
+        loading: () => (
+            <p className="p-3 text-sm text-muted-foreground" role="status">
+                Učitavanje vremenskog grafa…
+            </p>
+        ),
+    },
+);
+
+function preloadWeatherHistoryPanel() {
+    void import('./WeatherHistoryModal').catch(() => undefined);
+}
 
 /**
  * The one weather panel of the HUD. Its header tabs switch between the
@@ -48,6 +66,7 @@ export function WeatherDetails({
                     hasCurrent={hasCurrent}
                     value={shownView}
                     onValueChange={onViewChange}
+                    onGraphIntent={preloadWeatherHistoryPanel}
                 />
                 <WeatherSuncokretButton
                     label={

@@ -281,7 +281,11 @@ const StaticRenderPacketCompiledMesh = memo(
         packet: StaticRenderPacket;
         drawRanges: StaticRenderPacketDrawRanges;
     }) {
-        const build = useCompiledChunkSources(packet.sources);
+        const blockSurface = packet.contributions[0]?.blockSurface;
+        const build = useCompiledChunkSources(
+            packet.sources,
+            blockSurface ? packet.chunkKey : undefined,
+        );
         useStaticOpaqueSceneCacheContent(
             build?.geometry,
             packet.cacheGroup !== undefined,
@@ -353,7 +357,6 @@ const StaticRenderPacketCompiledMesh = memo(
                 />
             ));
         if (!build.geometry.getAttribute('position')) return null;
-        const blockSurface = packet.contributions[0]?.blockSurface;
         if (blockSurface)
             return (
                 <GreedyBlockMesh

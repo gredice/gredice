@@ -32,6 +32,7 @@ import {
     useEntityBlockInstanceIndex,
 } from './entityBlockInstanceIndex';
 import { AutumnGroundLeaves } from './groundDecorations/AutumnGroundLeaves';
+import { DeferredGroundBlockDecorations } from './groundDecorations/DeferredGroundBlockDecorations';
 import { GroundBlockDecorations } from './groundDecorations/GroundBlockDecorations';
 import type { GroundDecorationWeather } from './groundDecorations/GroundDecorationInstances';
 import { AutumnEntityLeaves } from './helpers/AutumnEntityLeaves';
@@ -275,6 +276,7 @@ function EntityInstancesAssetBlock(props: EntityInstancesAssetBlockProps) {
 }
 
 export function EntityInstances({
+    deferGroundDecorations = false,
     farmId,
     gardenId,
     quality,
@@ -283,6 +285,7 @@ export function EntityInstances({
     renderDetails = true,
     weather,
 }: {
+    deferGroundDecorations?: boolean;
     farmId?: number | null;
     /** The garden `stacks` are of, where the scene shows one after another. */
     gardenId?: number | null;
@@ -308,6 +311,9 @@ export function EntityInstances({
     const shouldRenderGroundDecorations =
         (renderGroundDecorations ?? renderDetails) &&
         qualityProfile.groundDecorationDensity > 0;
+    const GroundDecorations = deferGroundDecorations
+        ? DeferredGroundBlockDecorations
+        : GroundBlockDecorations;
     // Same snow as BlockSnow.tsx; the snow ground patch preset owns it too.
     const snowMaterial = useMemo(
         () =>
@@ -655,7 +661,7 @@ export function EntityInstances({
                     />
                 )}
                 {shouldRenderGroundDecorations && (
-                    <GroundBlockDecorations
+                    <GroundDecorations
                         density={qualityProfile.groundDecorationDensity}
                         farmId={farmId}
                         stacks={stacks}

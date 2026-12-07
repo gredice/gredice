@@ -1,6 +1,7 @@
 import { GameMailboxIcon } from '@gredice/ui/GameIcons';
 import { useSearchParam } from '@gredice/ui/hooks';
 import { Stack } from '@gredice/ui/Stack';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { useGameAnalytics } from '../analytics/GameAnalyticsContext';
@@ -20,7 +21,6 @@ import { AchievementsTab } from './components/AchievementsTab';
 import { DeliveryTab } from './components/DeliveryTab';
 import { GameTab } from './components/GameTab';
 import { GardenTab } from './components/GardenTab';
-import { GeneralTab } from './components/GeneralTab';
 import { NotificationsTab } from './components/NotificationsTab';
 import { ReferralsTab } from './components/ReferralsTab';
 import { SecurityTab } from './components/SecurityTab';
@@ -29,6 +29,10 @@ import { SunflowersTab } from './components/SunflowersTab';
 import { OverviewNavigation } from './OverviewNavigation';
 import { overviewNavItems } from './overviewNavigationItems';
 import { overviewSectionHelp } from './overviewSectionHelp';
+
+const GeneralTab = dynamic(() =>
+    import('./components/GeneralTab').then((module) => module.GeneralTab),
+);
 
 const localOverviewSections = new Set([
     'igra',

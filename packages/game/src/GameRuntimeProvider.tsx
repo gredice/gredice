@@ -33,6 +33,7 @@ export type GameRuntimeProviderProps = PropsWithChildren<
         | 'localSandboxStorageKey'
         | 'mockGarden'
         | 'mockGardenProfile'
+        | 'noSound'
         | 'spriteBaseUrl'
         | 'winterMode'
     > & {
@@ -55,6 +56,7 @@ export function GameRuntimeProvider({
     localSandboxStorageKey,
     mockGarden,
     mockGardenProfile,
+    noSound = false,
     spriteBaseUrl,
     visualPlacementEffectsEnabled,
     winterMode,
@@ -81,11 +83,16 @@ export function GameRuntimeProvider({
             visualPlacementEffectsEnabled,
             winterMode: winterMode ?? 'summer',
         });
+        if (noSound) storeRef.current.getState().audio.setEnabled(false);
         if (isLocalHudPreview) {
             keepLocalPreviewPreferencesInMemory(storeRef.current);
         }
     }
     useDisposeGameStateStore(storeRef.current);
+
+    useEffect(() => {
+        storeRef.current?.getState().audio.setEnabled(!noSound);
+    }, [noSound]);
 
     useEffect(() => {
         storeRef.current?.getState().setWinterMode(winterMode ?? 'summer');

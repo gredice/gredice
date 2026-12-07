@@ -1748,6 +1748,7 @@ const ChunkedMergedMesh = memo(function ChunkedMergedMesh({
         chunk.instances,
         localTransform,
         scale,
+        blockSurface ? chunk.key : undefined,
     );
     const previous = useRef<
         { instances: EntityBlockInstance[]; signature: string } | undefined

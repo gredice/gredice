@@ -382,12 +382,13 @@ test('the closed chat greets from a bubble that opens the chat once per session'
     ).toBeVisible();
     await expect(greeting).toHaveCount(0);
 
+    const composer = chat.getByRole('textbox', { name: 'Pitaj Suncokret' });
+    await composer.fill('Kako pripremiti vrt za kišu?');
     await chat.getByRole('button', { name: 'Zatvori' }).click();
     await expect(chat).toHaveCount(0);
     await expect(greeting).toHaveCount(0);
-    await expect(
-        page.getByRole('button', { name: 'Suncokret AI' }),
-    ).toBeVisible();
+    await page.getByRole('button', { name: 'Suncokret AI' }).click();
+    await expect(composer).toHaveValue('Kako pripremiti vrt za kišu?');
 });
 
 test('debug chat exposes the model picker', async ({ mount, page }) => {

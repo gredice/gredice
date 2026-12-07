@@ -54,7 +54,7 @@ import {
 import { Slugs } from './entities/slugs/Slugs';
 import { Squirrels } from './entities/squirrels/Squirrels';
 import type { GameFeatureFlags } from './GameFlagsContext';
-import { GameHud } from './GameHud';
+import { GameHudDynamic } from './GameHudDynamic';
 import { useGameLoading } from './GameLoadingContext';
 import styles from './GameScene.module.css';
 import { GameSceneDetailContext } from './GameSceneDetailContext';
@@ -100,6 +100,7 @@ import {
 import { useRetainedGardenScene } from './scene/compiler/useRetainedGardenScene';
 import { Environment } from './scene/Environment';
 import { GameProfileController } from './scene/GameProfileController';
+import { GardenStartupShaderPrewarmContext } from './scene/GardenStartupRender';
 import {
     type GameQualityAutoProfileMetrics,
     type GameQualitySetting,
@@ -109,6 +110,7 @@ import {
 } from './scene/gameQuality';
 import { ModelLodGroup } from './scene/modelLod/ModelLodGroup';
 import { GardenSceneResourceController } from './scene/resources/GardenSceneResourceController';
+import { preloadGardenStarterTerrain } from './scene/resources/preloadGardenStarterTerrain';
 import { useGardenSceneManifests } from './scene/resources/useGardenSceneManifests';
 import { Scene } from './scene/Scene';
 import { SceneBlockDataProvider } from './scene/SceneBlockDataProvider';
@@ -437,6 +439,10 @@ export function GameScene({
         incomingGarden: gardenData,
         retainedScene,
     });
+    preloadGardenStarterTerrain(
+        appBaseUrl,
+        sceneManifests.next ?? sceneManifests.current,
+    );
     const sceneFamilies = useMemo(
         () => new Set(sceneManifests.current?.families),
         [sceneManifests.current],
@@ -720,6 +726,7 @@ export function GameScene({
                                         </EntityBlockPresenceGate>
                                     )}
                                     <EntityInstances
+                                        deferGroundDecorations
                                         farmId={garden?.farmId}
                                         gardenId={garden?.id}
                                         quality={qualityProfile}
@@ -991,7 +998,7 @@ export function GameScene({
                 garden={garden}
             />
             {!hideHud && (
-                <GameHud
+                <GameHudDynamic
                     debugHud={showDebugHud}
                     noWeather={noWeather}
                     suppressOpeningHud={suppressOpeningHud}
@@ -1007,8 +1014,10 @@ export function GameScene({
         </div>
     );
     return (
-        <SceneBlockDataProvider data={blockData}>
-            {content}
-        </SceneBlockDataProvider>
+        <GardenStartupShaderPrewarmContext.Provider value>
+            <SceneBlockDataProvider data={blockData}>
+                {content}
+            </SceneBlockDataProvider>
+        </GardenStartupShaderPrewarmContext.Provider>
     );
 }
