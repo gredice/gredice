@@ -2,6 +2,7 @@ import { unwrapSchema } from '@gredice/js/jsonSchema';
 import {
     type ExtendedAttributeDefinition,
     getAttributeDefinitions,
+    getEntityTypeByName,
     getEntityTypes,
     isPlantHealthAffectedPlantAttributeDefinition,
     isPlantRelationshipAttributeDefinition,
@@ -448,6 +449,9 @@ export type OpenApiDocsConfig = Partial<
 
 export async function openApiDocs(
     config?: OpenApiDocsConfig,
+    selectedEntityType?: NonNullable<
+        Awaited<ReturnType<typeof getEntityTypeByName>>
+    >,
 ): Promise<OpenAPIV3_1.Document> {
     const baseDoc: OpenAPIV3_1.Document = {
         openapi: '3.1.0',
@@ -1119,7 +1123,9 @@ export async function openApiDocs(
         };
     }
 
-    const entityTypes = await getEntityTypes();
+    const entityTypes = selectedEntityType
+        ? [selectedEntityType]
+        : await getEntityTypes();
     const typeDocs = await Promise.all(
         entityTypes.map((entityType) => openApiEntitiesDoc(entityType)),
     );
@@ -1136,4 +1142,52 @@ export async function openApiDocs(
     }
 
     return baseDoc;
+}
+
+export async function getDirectoryEntityJsonSchema(entityTypeName: string) {
+    const entityType = await getEntityTypeByName(entityTypeName);
+    if (!entityType) return null;
+
+    const document = await openApiDocs(undefined, entityType);
+    const schemas = document.components?.schemas ?? {};
+    const schema = schemas[`entity-${entityType.name}`];
+    if (!schema)
+        throw new Error('Entity schema missing from directory OpenAPI');
+
+    const componentPrefix = '#/components/schemas/';
+    const definitions = new Map<string, (typeof schemas)[string]>();
+
+    function rewriteReferences(value: unknown) {
+        if (typeof value !== 'object' || value === null) return;
+
+        if (
+            '$ref' in value &&
+            typeof value.$ref === 'string' &&
+            value.$ref.startsWith(componentPrefix)
+        ) {
+            const pointer = value.$ref.slice(componentPrefix.length);
+            const name = pointer.replaceAll('~1', '/').replaceAll('~0', '~');
+            value.$ref = `#/$defs/${pointer}`;
+
+            if (!definitions.has(name)) {
+                const definition = Object.hasOwn(schemas, name)
+                    ? schemas[name]
+                    : undefined;
+                if (!definition) {
+                    throw new Error('Referenced directory schema is missing');
+                }
+                definitions.set(name, definition);
+                rewriteReferences(definition);
+            }
+        }
+
+        for (const child of Object.values(value)) rewriteReferences(child);
+    }
+
+    rewriteReferences(schema);
+    return {
+        $schema: 'https://json-schema.org/draft/2020-12/schema',
+        ...schema,
+        $defs: Object.fromEntries(definitions),
+    };
 }

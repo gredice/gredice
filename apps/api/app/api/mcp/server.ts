@@ -25,6 +25,7 @@ import { executeCommerceTool } from './commerce/tools/call/execute';
 import { executeDirectoryTool } from './directories/tools/call/execute';
 import { executeGardenTool } from './gardens/tools/call/execute';
 import { Logger } from './logger';
+import { readMcpResource } from './resources';
 
 const SUPPORTED_PROTOCOL_VERSIONS = ['2025-03-26', '2024-11-05'] as const;
 type SupportedProtocolVersion = (typeof SUPPORTED_PROTOCOL_VERSIONS)[number];
@@ -33,6 +34,7 @@ const PROTECTED_RESOURCE_PATH = '/.well-known/oauth-protected-resource/api/mcp';
 const logger = new Logger('api.mcp.server');
 const MAX_MCP_REQUEST_BODY_BYTES = 256 * 1024;
 const MCP_TOOL_TIMEOUT_MS = 8_000;
+const readResourceParams = z.object({ uri: z.url() });
 
 const MCP_SCOPES = {
     read: mcpReadScope,
@@ -365,7 +367,8 @@ export async function handleMcpRequest(request: NextRequest) {
         const toolName = body?.params?.name as string | undefined;
 
         const rateClass = method === 'tools/call' ? 'tool-call' : 'metadata';
-        const rateKey = `${clientAddress}:${rateClass}:${toolName ?? method ?? 'unknown'}`;
+        const rateName = rateClass === 'tool-call' ? toolName : method;
+        const rateKey = `${clientAddress}:${rateClass}:${rateName ?? 'unknown'}`;
         const rate = checkRateLimit(
             rateKey,
             method === 'tools/call' ? 60 : 120,
@@ -455,19 +458,71 @@ export async function handleMcpRequest(request: NextRequest) {
         }
 
         if (method === 'resources/templates/list') {
-            const resources = await getMcpResourceTemplates();
             return NextResponse.json(
                 {
                     jsonrpc: '2.0',
                     id,
                     result: {
-                        resourceTemplates: resources.filter(
-                            (resource) => 'uriTemplate' in resource,
-                        ),
+                        resourceTemplates: getMcpResourceTemplates(),
                     },
                 },
                 { headers: { 'x-correlation-id': correlationId } },
             );
+        }
+
+        if (method === 'resources/read') {
+            const params = readResourceParams.safeParse(body?.params);
+            const headers = { 'x-correlation-id': correlationId };
+            if (!params.success) {
+                return NextResponse.json(
+                    {
+                        jsonrpc: '2.0',
+                        id,
+                        error: {
+                            code: -32602,
+                            message: 'A valid resource URI is required',
+                        },
+                    },
+                    { headers },
+                );
+            }
+
+            const { uri } = params.data;
+            try {
+                const result = await readMcpResource(uri);
+                return NextResponse.json(
+                    {
+                        jsonrpc: '2.0',
+                        id,
+                        ...(result
+                            ? { result }
+                            : {
+                                  error: {
+                                      code: -32002,
+                                      message: 'Resource not found',
+                                      data: { uri },
+                                  },
+                              }),
+                    },
+                    { headers },
+                );
+            } catch (error) {
+                logger.error('mcp.resource.read.error', {
+                    correlationId,
+                    errorType: error instanceof Error ? error.name : 'unknown',
+                });
+                return NextResponse.json(
+                    {
+                        jsonrpc: '2.0',
+                        id,
+                        error: {
+                            code: -32603,
+                            message: 'Could not read the resource',
+                        },
+                    },
+                    { headers },
+                );
+            }
         }
 
         if (method === 'prompts/list') {

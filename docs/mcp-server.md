@@ -53,6 +53,18 @@ The manual token flow supports clients that accept a bearer credential. See the
 for the Codex settings and the [marketplace checklist](./plugin-marketplaces.md)
 for connector OAuth readiness.
 
+## Public directory resources
+
+- `resources/list` advertises `gredice://directories/entity-types`. Read it
+  with `resources/read` to get the available entity type names and metadata.
+- `resources/templates/list` advertises
+  `gredice://directories/entity-types/{entityTypeName}`. Substitute a type name
+  from the first resource, for example `plant`, and read that URI to get its
+  JSON Schema with the referenced definitions included.
+
+Both reads return JSON text with the `application/json` MIME type. An unknown
+resource returns the MCP resource-not-found code `-32002`.
+
 ## Access boundary
 
 Public reads expose only data already published through the Gredice API:
@@ -80,7 +92,8 @@ not expose user or account identifiers.
 - JSON-RPC 2.0 over Streamable HTTP.
 - Protocol versions `2025-03-26` and `2024-11-05`.
 - Methods `initialize`, `notifications/initialized`, `tools/list`, `tools/call`,
-  `resources/list`, `resources/templates/list`, and `prompts/list`.
+  `resources/list`, `resources/templates/list`, `resources/read`, and
+  `prompts/list`.
 - Maximum request body of 256 KiB.
 - Tool timeout of 8 seconds.
 - Per-runtime rate limits; shared production rate limiting remains a publication

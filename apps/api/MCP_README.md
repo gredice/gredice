@@ -28,12 +28,15 @@ value does not restrict origins.
 - Transport: Streamable HTTP JSON-RPC 2.0.
 - Supported versions: `2025-03-26` and `2024-11-05`.
 - Methods: `initialize`, `notifications/initialized`, `tools/list`,
-  `tools/call`, `resources/list`, `resources/templates/list`, and
-  `prompts/list`.
+  `tools/call`, `resources/list`, `resources/templates/list`, `resources/read`,
+  and `prompts/list`.
 - Maximum request body: 256 KiB.
 - Tool timeout: 8 seconds.
 - Rate limits: currently per runtime instance; shared production limits remain
   required before official marketplace publication.
+
+The anonymous directory resources are listed in the
+[MCP server contract](../../docs/mcp-server.md#public-directory-resources).
 
 Example anonymous call:
 

@@ -2,7 +2,9 @@ import { getServerGrediceApiOrigin } from '@gredice/js/apiOrigin';
 import {
     openApiLink,
     publicApiProblem,
+    searchRateLimitWindowSeconds,
 } from '../../../../lib/public-api/publicApi.ts';
+import { searchRateLimitHeaders } from '../../../../lib/public-api/searchRateLimit.ts';
 
 const searchParameters = new Set([
     'q',
@@ -13,9 +15,14 @@ const searchParameters = new Set([
 ]);
 
 export async function GET(request: Request) {
+    const headers = await searchRateLimitHeaders(request);
+    if (headers.has('Retry-After')) {
+        return publicApiProblem(request, 'rate_limit_exceeded', headers);
+    }
+
     const parameters = new URL(request.url).searchParams;
     if (!parameters.get('q')?.trim()) {
-        return publicApiProblem(request, 'invalid_query');
+        return publicApiProblem(request, 'invalid_query', headers);
     }
 
     try {
@@ -39,12 +46,11 @@ export async function GET(request: Request) {
         const contentType = upstream.headers.get('Content-Type');
         if (upstream.ok && contentType?.split(';')[0] === 'application/json') {
             const result: unknown = await upstream.json();
-            const headers = new Headers({
-                'Content-Type': 'application/json',
-                Link: openApiLink,
-            });
-            const cacheControl = upstream.headers.get('Cache-Control');
-            if (cacheControl) headers.set('Cache-Control', cacheControl);
+            headers.set('Content-Type', 'application/json');
+            // The upstream may cache results. This response also carries the
+            // current client's quota and must be generated for each request.
+            headers.set('Cache-Control', 'no-store');
+            headers.set('Link', openApiLink);
             return new Response(
                 request.method === 'HEAD' ? null : JSON.stringify(result),
                 { headers },
@@ -53,21 +59,21 @@ export async function GET(request: Request) {
 
         await upstream.body?.cancel();
         if (upstream.status === 400) {
-            return publicApiProblem(request, 'invalid_query');
+            return publicApiProblem(request, 'invalid_query', headers);
         }
         if (upstream.status === 429) {
-            const retryAfter = upstream.headers.get('Retry-After');
-            return publicApiProblem(
-                request,
-                'rate_limit_exceeded',
-                retryAfter ? { 'Retry-After': retryAfter } : undefined,
+            headers.set(
+                'Retry-After',
+                upstream.headers.get('Retry-After') ||
+                    searchRateLimitWindowSeconds.toString(),
             );
+            return publicApiProblem(request, 'rate_limit_exceeded', headers);
         }
     } catch {
         // Network errors and unparseable upstream responses are temporary failures.
     }
 
-    return publicApiProblem(request, 'search_unavailable');
+    return publicApiProblem(request, 'search_unavailable', headers);
 }
 
 export {
