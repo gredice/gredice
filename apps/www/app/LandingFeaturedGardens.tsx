@@ -32,6 +32,7 @@ import {
 } from './landingGardenCarousel';
 
 const autoplayDelayMs = 8_000;
+const maxAutoplaySceneWaitMs = 10_000;
 const swipeThresholdPx = 44;
 const noGardens: PublicGardenDetail[] = [];
 
@@ -126,11 +127,13 @@ export function LandingFeaturedGardens({
     const [displayedGardenId, setDisplayedGardenId] = useState<number | null>(
         featuredGardens[0]?.garden.id ?? null,
     );
-    const [previewOnly, setPreviewOnly] = useState(false);
     const [sceneVisible, setSceneVisible] = useState(true);
+    const [sceneSettled, setSceneSettled] = useState(false);
+    const [carouselVisible, setCarouselVisible] = useState(false);
     const [autoplayPaused, setAutoplayPaused] = useState(false);
     const [interactionPaused, setInteractionPaused] = useState(false);
     const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+    const carouselRef = useRef<HTMLElement>(null);
     const transitionTimeoutRef = useRef<number | null>(null);
     const transitionFrameRef = useRef<number | null>(null);
     const pendingGardenIdRef = useRef<number | null>(displayedGardenId);
@@ -138,20 +141,18 @@ export function LandingFeaturedGardens({
     const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
     const autoplayRemainingMsRef = useRef(autoplayDelayMs);
     const autoplayStartedAtRef = useRef<number | null>(null);
+    const markSceneSettled = useCallback(() => setSceneSettled(true), []);
     const resetAutoplayCycle = useCallback(() => {
         autoplayRemainingMsRef.current = autoplayDelayMs;
         autoplayStartedAtRef.current = null;
     }, []);
 
     const showGarden = useCallback(
-        (gardenId: number, automatic = false) => {
+        (gardenId: number) => {
             if (
                 gardenId === pendingGardenIdRef.current &&
                 (gardenId !== displayedGardenId || sceneVisible)
             ) {
-                if (!automatic && gardenId === displayedGardenId) {
-                    setPreviewOnly(false);
-                }
                 return;
             }
 
@@ -166,7 +167,7 @@ export function LandingFeaturedGardens({
             if (prefersReducedMotion) {
                 resetAutoplayCycle();
                 setDisplayedGardenId(gardenId);
-                setPreviewOnly(automatic);
+                setSceneSettled(false);
                 setSceneVisible(true);
                 return;
             }
@@ -175,7 +176,7 @@ export function LandingFeaturedGardens({
             transitionTimeoutRef.current = window.setTimeout(() => {
                 resetAutoplayCycle();
                 setDisplayedGardenId(pendingGardenIdRef.current);
-                setPreviewOnly(automatic);
+                setSceneSettled(false);
                 transitionFrameRef.current = window.requestAnimationFrame(
                     () => {
                         setSceneVisible(true);
@@ -237,6 +238,32 @@ export function LandingFeaturedGardens({
     const displayedGarden =
         gardens.find((item) => item.garden.id === displayedGardenId) ??
         gardens[0];
+    const hasDisplayedGarden = Boolean(displayedGarden);
+    useEffect(() => {
+        const carousel = carouselRef.current;
+        if (!hasDisplayedGarden || !carousel) return;
+
+        let intersects = typeof IntersectionObserver !== 'function';
+        const updateVisibility = () =>
+            setCarouselVisible(
+                intersects && document.visibilityState === 'visible',
+            );
+        const observer = intersects
+            ? null
+            : new IntersectionObserver(([entry]) => {
+                  intersects = entry?.isIntersecting ?? false;
+                  updateVisibility();
+              });
+        observer?.observe(carousel);
+        document.addEventListener('visibilitychange', updateVisibility);
+        updateVisibility();
+
+        return () => {
+            observer?.disconnect();
+            document.removeEventListener('visibilitychange', updateVisibility);
+        };
+    }, [hasDisplayedGarden]);
+
     const displayedGardenIndex = displayedGarden
         ? gardens.findIndex(
               (item) => item.garden.id === displayedGarden.garden.id,
@@ -248,7 +275,7 @@ export function LandingFeaturedGardens({
     );
 
     const moveGarden = useCallback(
-        (direction: -1 | 1, automatic = false) => {
+        (direction: -1 | 1) => {
             if (!displayedGarden || !sceneVisible) {
                 return;
             }
@@ -260,7 +287,7 @@ export function LandingFeaturedGardens({
             );
             const adjacentGarden = gardens[adjacentIndex];
             if (adjacentGarden) {
-                showGarden(adjacentGarden.garden.id, automatic);
+                showGarden(adjacentGarden.garden.id);
             }
         },
         [
@@ -274,10 +301,33 @@ export function LandingFeaturedGardens({
 
     const autoplayRunning =
         gardens.length > 1 &&
+        carouselVisible &&
         !autoplayPaused &&
         !interactionPaused &&
         !prefersReducedMotion &&
-        sceneVisible;
+        sceneVisible &&
+        sceneSettled;
+
+    useEffect(() => {
+        if (
+            gardens.length < 2 ||
+            !carouselVisible ||
+            !sceneVisible ||
+            sceneSettled
+        )
+            return;
+        const timeout = window.setTimeout(
+            markSceneSettled,
+            maxAutoplaySceneWaitMs,
+        );
+        return () => window.clearTimeout(timeout);
+    }, [
+        carouselVisible,
+        gardens.length,
+        markSceneSettled,
+        sceneSettled,
+        sceneVisible,
+    ]);
 
     useEffect(() => {
         if (!autoplayRunning) {
@@ -289,7 +339,7 @@ export function LandingFeaturedGardens({
         const timeout = window.setTimeout(() => {
             autoplayRemainingMsRef.current = autoplayDelayMs;
             autoplayStartedAtRef.current = null;
-            moveGarden(1, true);
+            moveGarden(1);
         }, autoplayRemainingMsRef.current);
 
         return () => {
@@ -373,6 +423,7 @@ export function LandingFeaturedGardens({
             data-garden-id={displayedGarden.garden.id}
             data-garden-source={displayedGarden.source}
             data-testid="landing-featured-gardens"
+            ref={carouselRef}
             onBlur={handleBlur}
             onFocusCapture={() => setInteractionPaused(true)}
             onPointerEnter={() => setInteractionPaused(true)}
@@ -392,8 +443,13 @@ export function LandingFeaturedGardens({
             >
                 <LandingFeaturedGardenScene
                     key={`${displayedGarden.source}-${displayedGarden.garden.id}`}
+                    canStart={carouselVisible && sceneVisible}
                     garden={displayedGarden}
-                    previewOnly={previewOnly}
+                    onSceneSettled={markSceneSettled}
+                    prioritizePreview={
+                        displayedGarden.garden.id ===
+                        featuredGardens[0]?.garden.id
+                    }
                 />
             </GardenSceneTransitionSurface>
 
