@@ -9,6 +9,7 @@ import { NavigatingButton } from '@gredice/ui/NavigatingButton';
 import { PageHeader } from '@gredice/ui/PageHeader';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
+import type { Metadata } from 'next';
 import {
     Card,
     CardContent,
@@ -27,15 +28,19 @@ const clientConfiguration = `{
   }
 }`;
 
+const title = 'Gredice MCP server';
 const metadataDescription =
-    'Poveži AI asistenta s javnim znanjem Gredica i, uz autorizaciju, podacima svojeg vrta preko sigurnog MCP sučelja.';
+    'Poveži AI asistenta s Gredice MCP serverom za pristup javnom katalogu biljaka i, uz autorizaciju, podacima svojeg vrta.';
 
-export const metadata = createPublicMetadata({
-    title: 'Gredice za AI asistente',
-    description: metadataDescription,
-    path: KnownPages.MCP,
-    eyebrow: 'Za AI asistente',
-});
+export const metadata: Metadata = {
+    ...createPublicMetadata({
+        title,
+        description: metadataDescription,
+        path: KnownPages.MCP,
+        eyebrow: 'Za AI asistente',
+    }),
+    title: { absolute: title },
+};
 
 const accessLevels = [
     {
@@ -70,7 +75,7 @@ export default function McpPage() {
         <Container maxWidth="lg" padded={false} className="py-12 md:py-16">
             <Stack spacing={12}>
                 <PageHeader
-                    header="Gredice za AI asistente"
+                    header={title}
                     subHeader="Poveži kompatibilnog AI asistenta s provjerenim podacima o biljkama i, uz tvoje dopuštenje, kontekstom vlastitog vrta."
                 />
 

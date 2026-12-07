@@ -1,8 +1,28 @@
 import { expect, test } from '@playwright/test';
 
-test('has title', async ({ page }) => {
+test('identifies the canonical Gredice API documentation', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle(/Gredice API/);
+    await expect(page).toHaveTitle('Gredice API Documentation');
+    await expect(
+        page.getByRole('heading', {
+            level: 1,
+            name: 'Gredice API Documentation',
+        }),
+    ).toBeVisible();
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+        'href',
+        'https://api.gredice.com/',
+    );
+});
+
+test('allows crawlers to reach the API documentation homepage', async ({
+    request,
+}) => {
+    const response = await request.get('/robots.txt');
+    expect(response.ok()).toBe(true);
+    expect(await response.text()).toMatch(
+        /User-Agent: \*\r?\nAllow: \/\$\r?\nAllow: \/_next\/static\/\r?\nDisallow: \//iu,
+    );
 });
 
 test('keeps the API header inside mobile safe areas', async ({
@@ -64,8 +84,13 @@ test('keeps the API header inside mobile safe areas', async ({
     });
 });
 
-test('links to MCP test console', async ({ page }) => {
+test('links to the Gredice MCP server docs and test console', async ({
+    page,
+}) => {
     await page.goto('/');
+    await expect(
+        page.getByRole('link', { name: 'Gredice MCP server' }),
+    ).toHaveAttribute('href', 'https://www.gredice.com/mcp');
     await expect(page.locator('a[href="/test"]')).toContainText('/api/mcp');
 });
 
