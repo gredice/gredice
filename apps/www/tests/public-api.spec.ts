@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test('public API discovery leads to a callable OpenAPI operation', async ({
     request,
