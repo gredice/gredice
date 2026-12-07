@@ -14,7 +14,7 @@ import { signXml } from '../src/clients/signXml';
 const keys = forge.pki.rsa.generateKeyPair(2048);
 const certificate = forge.pki.createCertificate();
 certificate.publicKey = keys.publicKey;
-certificate.serialNumber = '01';
+certificate.serialNumber = '01000000000000000001';
 certificate.validity.notBefore = new Date('2026-01-01T00:00:00Z');
 certificate.validity.notAfter = new Date('2036-01-01T00:00:00Z');
 const subject = [
@@ -28,11 +28,15 @@ const issuer = forge.pki.createCertificate();
 issuer.publicKey = issuerKeys.publicKey;
 issuer.serialNumber = '02';
 issuer.validity = certificate.validity;
-const issuerName = [
+const issuerName: forge.pki.CertificateField[] = [
     { name: 'countryName', value: 'HR' },
     { name: 'organizationName', value: 'Gredice test CA' },
-    { shortName: 'OU', value: 'Certificate authority' },
-    { name: 'commonName', value: 'Disposable receipt CA' },
+    {
+        name: 'commonName',
+        value: 'Žetva, & <Test> CA',
+        // @ts-expect-error Forge's declarations use asn1.Class for this ASN.1 type.
+        valueTagClass: forge.asn1.Type.UTF8,
+    },
 ];
 issuer.setSubject(issuerName);
 issuer.setIssuer(issuerName);
@@ -182,6 +186,23 @@ test('outgoing receipt uses RSA-SHA256 and SHA-256 and rejects a changed total',
             .item(0)
             ?.getAttribute('Algorithm'),
         'http://www.w3.org/2001/04/xmlenc#sha256',
+    );
+    const digestValue = signature
+        .getElementsByTagNameNS(signatureNamespace, 'DigestValue')
+        .item(0)?.textContent;
+    assert.ok(digestValue);
+    assert.equal(Buffer.from(digestValue, 'base64').length, 32);
+    assert.equal(
+        signature
+            .getElementsByTagNameNS(signatureNamespace, 'X509IssuerName')
+            .item(0)?.textContent,
+        String.raw`CN=Žetva\, & \<Test\> CA,O=Gredice test CA,C=HR`,
+    );
+    assert.equal(
+        signature
+            .getElementsByTagNameNS(signatureNamespace, 'X509SerialNumber')
+            .item(0)?.textContent,
+        '4722366482869645213697',
     );
 
     const serializer = new XMLSerializer();
