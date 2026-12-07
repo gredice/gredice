@@ -59,7 +59,9 @@ test('shows plant and state icons, distinct task icons, and plain dismissal with
     await expect(rows.nth(2).locator('svg.lucide-badge-check')).toBeVisible();
     await expect(rows.nth(2).locator('svg.lucide-droplet')).toBeVisible();
     await expect(rows.nth(3).locator('svg.lucide-sprout')).toBeVisible();
-    await expect(page.getByText('Detalji', { exact: true })).toHaveCount(0);
+    await expect(
+        rows.first().getByRole('button', { name: 'Detalji' }),
+    ).toHaveCount(0);
     const reject = rows
         .first()
         .getByRole('button', { name: 'Odbij', exact: true });
@@ -73,6 +75,26 @@ test('shows plant and state icons, distinct task icons, and plain dismissal with
             .getByRole('button', { name: 'Odobri', exact: true })
             .locator('svg'),
     ).toHaveCount(1);
+});
+
+test('keeps AI evidence inline and opens the remaining note details on click', async ({
+    mount,
+    page,
+}) => {
+    await mount(<ApprovalTaskListHarness />);
+    const row = page.getByRole('listitem').nth(1);
+    await expect(
+        row.getByText('Dokaz: Na rajčici su vidljivi prvi žuti cvjetovi.'),
+    ).toBeVisible();
+    for (const hidden of ['Event ID', 'Izvor:', 'Polje: 18.', 'Promjena:']) {
+        await expect(row.getByText(hidden)).toHaveCount(0);
+    }
+    await row.getByRole('button', { name: 'Detalji' }).click();
+    const details = page.getByRole('dialog');
+    await expect(details.getByText('Event ID: 86250.')).toBeVisible();
+    await expect(details.getByText('Pouzdanost: 98%.')).toBeVisible();
+    await expect(details.getByText('Polje: 18.')).toHaveCount(0);
+    await expect(details.getByText(/^Promjena:/)).toHaveCount(0);
 });
 
 for (const decision of ['Odobri', 'Odbij']) {

@@ -5,6 +5,7 @@ import {
     Check,
     Clear,
     Edit,
+    Info,
     Leaf,
     Replace,
     Sprout,
@@ -12,11 +13,13 @@ import {
 } from '@gredice/ui/icons';
 import { LocalDateTime } from '@gredice/ui/LocalDateTime';
 import { OperationImage } from '@gredice/ui/OperationImage';
+import { Popper } from '@gredice/ui/Popper';
 import { PlantOrSortImage } from '@gredice/ui/plants';
 import { Typography } from '@gredice/ui/Typography';
 import type { AdminApprovalTask } from '../../../src/approvalTasks';
 import { KnownPages } from '../../../src/KnownPages';
 import { ApprovalStatusTransition } from './ApprovalStatusTransition';
+import { splitApprovalTaskNote } from './approvalTaskNote';
 import { RaisedBedTaskLink } from './RaisedBedTaskLink';
 
 const taskKinds = {
@@ -38,6 +41,9 @@ export function ApprovalTaskRow({
     onReject?: () => void;
 }) {
     const { label, Icon } = taskKinds[task.kind];
+    const note = splitApprovalTaskNote(
+        task.kind === 'plantStatusRequest' ? task.note : null,
+    );
 
     return (
         <li className="transition-colors hover:bg-muted/40">
@@ -115,13 +121,48 @@ export function ApprovalTaskRow({
                                 <Typography level="body3">
                                     Zatražio: {task.requestedBy}
                                 </Typography>
-                                {task.note ? (
+                                {note.summary ? (
                                     <Typography
                                         level="body3"
                                         className="max-w-md whitespace-pre-line break-words text-muted-foreground"
                                     >
-                                        {task.note}
+                                        {note.summary}
                                     </Typography>
+                                ) : null}
+                                {note.details.length > 0 ? (
+                                    <Popper
+                                        align="start"
+                                        side="bottom"
+                                        className="w-80 max-w-[calc(100vw-2rem)] p-3"
+                                        trigger={
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="plain"
+                                                color="neutral"
+                                                className="-ml-2 h-7 px-2 text-xs text-muted-foreground"
+                                                startDecorator={
+                                                    <Info
+                                                        className="size-3.5"
+                                                        aria-hidden="true"
+                                                    />
+                                                }
+                                            >
+                                                Detalji
+                                            </Button>
+                                        }
+                                    >
+                                        <ul className="space-y-1 text-xs text-muted-foreground">
+                                            {note.details.map((line) => (
+                                                <li
+                                                    key={line}
+                                                    className="break-words"
+                                                >
+                                                    {line}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </Popper>
                                 ) : null}
                             </>
                         ) : task.kind === 'scheduleOperationVerification' ? (
@@ -172,6 +213,7 @@ export function ApprovalTaskRow({
                             type="button"
                             size="sm"
                             onClick={onApprove}
+                            data-approval-primary-action
                             startDecorator={
                                 <Check
                                     className="size-3.5"

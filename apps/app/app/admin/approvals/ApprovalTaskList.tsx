@@ -54,7 +54,10 @@ export function ApprovalTaskList({ items }: { items: ApprovalTaskListItem[] }) {
         );
         if (focusedIndex >= 0) {
             const nextRow = rows[focusedIndex + 1] ?? rows[focusedIndex - 1];
-            const nextButton = nextRow?.querySelector('button');
+            const nextButton =
+                nextRow?.querySelector<HTMLElement>(
+                    '[data-approval-primary-action]',
+                ) ?? nextRow?.querySelector('button');
             (nextButton ?? statusRef.current)?.focus({ preventScroll: true });
         }
 

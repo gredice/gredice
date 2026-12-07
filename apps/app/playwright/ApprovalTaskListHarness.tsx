@@ -28,6 +28,15 @@ const tasks: AdminApprovalTask[] = [
         currentStatus: 'sprouted',
         requestedStatus: 'firstFlowers',
         requestedBy: 'AI analiza gredice',
+        note: [
+            'AI analiza fotografija gredice predlaže promjenu stanja biljke.',
+            'Izvor: operationCompletion.',
+            'Event ID: 86250.',
+            'Polje: 18.',
+            'Promjena: Proklijala -> Prvi cvjetovi.',
+            'Pouzdanost: 98%.',
+            'Dokaz: Na rajčici su vidljivi prvi žuti cvjetovi.',
+        ].join('\n'),
         receivedAt: new Date('2026-09-08T19:11:00Z'),
     },
     {
