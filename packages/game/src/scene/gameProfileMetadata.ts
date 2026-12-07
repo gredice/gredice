@@ -664,6 +664,9 @@ export type GameProfileMetadata = {
     staticOpaqueSceneCacheTargetWidth?: number;
     staticOpaqueSceneCacheTriangleCount?: number;
     staticOpaqueSceneCacheUnexpectedStaticSubmissionCount?: number;
+    terrainMeshCommitBoostBatches?: number;
+    terrainMeshCommitLargestBatch?: number;
+    terrainMeshCommitMaximum?: number;
     weatherDisabled?: boolean;
     /** Tumbling wind leaves and curly sky swooshes. */
     windLeafCount?: number;

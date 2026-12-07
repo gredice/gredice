@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { TerrainMeshCommitQueue } from './TerrainMeshCommitQueue';
 
-function frameHarness() {
+function frameHarness(hasStartupHeadroom?: () => boolean) {
     const scheduled = new Map<number, () => void>();
     let time = 0;
     let id = 0;
@@ -13,6 +13,7 @@ function frameHarness() {
         },
         (handle) => scheduled.delete(handle),
         () => time,
+        hasStartupHeadroom,
     );
     return {
         queue,
@@ -44,8 +45,23 @@ test('terrain commits favor the center of the viewport and bound each batch', ()
     assert.equal(harness.scheduled.size, 0);
 });
 
-test('terrain commits yield after the per-frame CPU budget', () => {
-    const harness = frameHarness();
+test('startup headroom allows six commits until the guard closes', () => {
+    let hasHeadroom = true;
+    const harness = frameHarness(() => hasHeadroom);
+    const committed: number[] = [];
+    for (let priority = 10; priority >= 0; priority--)
+        harness.queue.enqueue(priority, () => committed.push(priority));
+    harness.nextFrame();
+    assert.deepEqual(committed, [0, 1, 2, 3, 4, 5]);
+    hasHeadroom = false;
+    harness.nextFrame();
+    assert.deepEqual(committed, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    harness.nextFrame();
+    assert.equal(committed.at(-1), 10);
+});
+
+test('terrain commits yield after the per-frame CPU budget even with headroom', () => {
+    const harness = frameHarness(() => true);
     let commits = 0;
     harness.queue.enqueue(0, () => {
         commits++;
