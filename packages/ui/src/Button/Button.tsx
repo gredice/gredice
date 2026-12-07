@@ -22,7 +22,7 @@ export type ButtonColor =
     | 'neutral'
     | 'brand';
 
-const buttonClassNames = cva('gredice-button', {
+const buttonClassNames = cva('gredice-button focus-visible:ring-ring', {
     variants: {
         variant: {
             plain: 'bg-transparent hover:bg-muted text-foreground',
