@@ -220,6 +220,18 @@ test.describe('MCP protocol surface', () => {
                     tool.name === 'directories/get-plants',
             ),
         ).toMatchObject({
+            inputSchema: {
+                type: 'object',
+                properties: {
+                    limit: {
+                        type: 'integer',
+                        minimum: 1,
+                        maximum: 100,
+                        default: 50,
+                    },
+                },
+                required: [],
+            },
             annotations: {
                 readOnlyHint: true,
                 openWorldHint: false,
@@ -238,6 +250,7 @@ test.describe('MCP protocol surface', () => {
                 destructiveHint: true,
             },
             inputSchema: {
+                required: ['cartItemId', 'quantity'],
                 properties: expect.not.objectContaining({
                     userId: expect.anything(),
                 }),

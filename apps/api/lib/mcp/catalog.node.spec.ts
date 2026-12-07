@@ -5,6 +5,7 @@ import {
     getMcpToolCatalog,
     getMcpToolNamesByDomain,
     getMcpTools,
+    type McpExposure,
 } from '../../app/api/mcp/catalog';
 
 describe('MCP catalog contract scaffold', () => {
@@ -39,7 +40,7 @@ describe('MCP catalog contract scaffold', () => {
     });
 
     test('keeps public catalog data anonymous and user data authenticated', () => {
-        const exposures = new Map(
+        const exposures = new Map<string, McpExposure>(
             getMcpToolCatalog().map((tool) => [tool.name, tool.exposure]),
         );
 
@@ -100,6 +101,95 @@ describe('MCP catalog contract scaffold', () => {
                 tool.name === 'commerce/update-cart-item',
             );
         }
+    });
+
+    test('publishes the required arguments for every tool', () => {
+        const tools = getMcpTools();
+        assert.deepEqual(
+            Object.fromEntries(
+                tools.map(({ name, inputSchema }) => [
+                    name,
+                    [...inputSchema.required].sort(),
+                ]),
+            ),
+            {
+                'directories/get-plants': [],
+                'directories/get-plant': ['plantName'],
+                'directories/get-plant-sorts': [],
+                'directories/search-entities': ['query'],
+                'directories/get-operations': [],
+                'directories/get-seeds': [],
+                'gardens/list-gardens': [],
+                'gardens/list-raised-beds': ['gardenId'],
+                'gardens/get-garden-composition': ['gardenId'],
+                'gardens/get-raised-bed-fields': ['gardenId', 'raisedBedId'],
+                'gardens/list-operations': ['gardenId'],
+                'gardens/get-lifecycle-context': ['gardenId'],
+                'gardens/get-raised-bed-ai-history': [
+                    'gardenId',
+                    'raisedBedId',
+                ],
+                'commerce/get-products': [],
+                'commerce/search-products': [],
+                'commerce/get-product': ['productId'],
+                'commerce/get-cart': [],
+                'commerce/add-to-cart': ['productId'],
+                'commerce/add-operation-to-cart': [
+                    'operationId',
+                    'raisedBedId',
+                ],
+                'commerce/update-cart-item': ['cartItemId', 'quantity'],
+            },
+        );
+        for (const { name, inputSchema } of tools) {
+            assert.equal(inputSchema.type, 'object', name);
+            for (const key of inputSchema.required) {
+                assert.ok(
+                    Object.hasOwn(inputSchema.properties, key),
+                    `${name}: ${key}`,
+                );
+            }
+        }
+    });
+
+    test('publishes argument types, item types, limits, and defaults', () => {
+        const tools = new Map(
+            getMcpTools().map(({ name, inputSchema }) => [name, inputSchema]),
+        );
+        const search = tools.get('directories/search-entities');
+        assert.deepEqual(search?.properties.query, {
+            type: 'string',
+            minLength: 1,
+        });
+        assert.partialDeepStrictEqual(search?.properties.entityTypes, {
+            type: 'array',
+            items: { type: 'string' },
+        });
+        assert.deepEqual(search?.properties.limit, {
+            type: 'integer',
+            minimum: 1,
+            maximum: 100,
+            default: 20,
+        });
+        assert.deepEqual(
+            tools.get('directories/get-plant')?.properties.includeSorts,
+            { type: 'boolean', default: false },
+        );
+        assert.partialDeepStrictEqual(
+            tools.get('gardens/list-raised-beds')?.properties.gardenId,
+            { type: 'integer', exclusiveMinimum: 0 },
+        );
+        assert.partialDeepStrictEqual(
+            tools.get('commerce/add-operation-to-cart')?.properties
+                .positionIndex,
+            {
+                type: 'integer',
+                minimum: 0,
+                description:
+                    'Zero-based index of the field. Required for plant operations.',
+            },
+        );
+        assert.deepEqual(tools.get('commerce/get-cart')?.properties, {});
     });
 
     test('derives cart ownership from authentication instead of public inputs', () => {

@@ -90,6 +90,11 @@ PKCE flow, which is tracked in
 
 ## Tool catalog
 
+`tools/list` includes a JSON Schema for each tool's arguments. The
+`properties` entries describe types, array items, limits, and defaults where
+applicable. The `required` array lists the arguments every call must supply and
+is empty for tools that can be called without arguments.
+
 Tool annotations are included in `tools/list`. All read tools use
 `readOnlyHint: true`; cart mutations use `readOnlyHint: false`; all tools use
 `openWorldHint: false`; and `commerce/update-cart-item` is destructive because
