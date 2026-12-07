@@ -41,6 +41,8 @@ import {
     useFaunaRenderFrame,
 } from '../animals/FaunaRuntimeProvider';
 import { useFaunaActorCulling } from '../animals/useFaunaActorCulling';
+import { requestPathfinding } from '../pathfinding/pathfindingClient';
+import { usePathfindingTask } from '../pathfinding/usePathfinding';
 import {
     createPersistentPetHomeBlockedCells,
     getPersistentPetHomePlacement,
@@ -56,11 +58,7 @@ import {
     rabbitHopSpeed,
     shouldRabbitRoam,
 } from './rabbitBehavior';
-import {
-    findRabbitFleePath,
-    findRabbitPath,
-    type RabbitNavigationPoint,
-} from './rabbitNavigation';
+import type { RabbitNavigationPoint } from './rabbitNavigation';
 
 type RabbitMovementBehavior = 'flee' | 'hop';
 
@@ -538,6 +536,7 @@ export function Rabbit({
 
         return { blockedCells, candidates, groundSurfaces: surfaces, home };
     }, [block, blockData, homeAnchor, stack, stacks]);
+    const pathTask = usePathfindingTask(habitat);
     const home = habitat.home;
     const updateActorGroundingShadow = useActorGroundingShadow({
         id: `rabbit:${block.id}`,
@@ -580,21 +579,27 @@ export function Rabbit({
         if (!destination) {
             return;
         }
-        const replacement = findRabbitPath({
-            blockedCells: habitat.blockedCells,
-            from: group.position,
-            groundSurfaces: habitat.groundSurfaces,
-            to: destination,
-        });
-        runtimeRef.current =
-            replacement.status === 'unreachable'
-                ? makeSettledState(
-                      randomRef.current,
-                      clock.getElapsedTime(),
-                      'sit',
-                  )
-                : makeMovingState(runtime.behavior, replacement.points);
-    }, [clock, habitat]);
+        const from = group.position.clone();
+        pathTask.start(
+            (signal) =>
+                requestPathfinding(
+                    'rabbit',
+                    {
+                        blockedCells: habitat.blockedCells,
+                        from,
+                        groundSurfaces: habitat.groundSurfaces,
+                        to: destination,
+                    },
+                    signal,
+                ),
+            (replacement, now) => {
+                runtimeRef.current =
+                    !replacement || replacement.status === 'unreachable'
+                        ? makeSettledState(randomRef.current, now, 'sit')
+                        : makeMovingState(runtime.behavior, replacement.points);
+            },
+        );
+    }, [habitat, pathTask]);
 
     useFaunaFrame(({ clock }, delta) => {
         const group = groupRef.current;
@@ -602,6 +607,7 @@ export function Rabbit({
             return;
         }
         const now = clock.elapsedTime;
+        pathTask.apply(now);
         const random = randomRef.current;
         let runtime = runtimeRef.current;
         if (!runtime) {
@@ -627,24 +633,38 @@ export function Rabbit({
                         gardenAvatarPresence.position,
                     ) >= rabbitFleeSafeDistance,
             );
-            const fleePath = findRabbitFleePath({
-                avatar: gardenAvatarPresence.position,
-                blockedCells: habitat.blockedCells,
-                candidates:
-                    safeCandidates.length > 0
-                        ? safeCandidates
-                        : habitat.candidates,
-                from: group.position,
-                groundSurfaces: habitat.groundSurfaces,
-                home,
-                homeRange: rabbitHomeRange,
-            });
-            if (fleePath) {
-                runtime = makeMovingState('flee', fleePath.points);
-                runtimeRef.current = runtime;
-            }
+            const from = group.position.clone();
+            pathTask.start(
+                (signal) =>
+                    requestPathfinding(
+                        'rabbitFlee',
+                        {
+                            avatar: gardenAvatarPresence.position,
+                            blockedCells: habitat.blockedCells,
+                            candidates:
+                                safeCandidates.length > 0
+                                    ? safeCandidates
+                                    : habitat.candidates,
+                            from,
+                            groundSurfaces: habitat.groundSurfaces,
+                            home,
+                            homeRange: rabbitHomeRange,
+                        },
+                        signal,
+                        'interaction',
+                    ),
+                (fleePath) => {
+                    if (fleePath)
+                        runtimeRef.current = makeMovingState(
+                            'flee',
+                            fleePath.points,
+                        );
+                },
+            );
             nextFleeAttemptAtRef.current = now + rabbitFleeAttemptInterval;
         }
+
+        if (pathTask.pending) return;
 
         if (runtime.phase === 'moving') {
             const waypoint = runtime.path[runtime.waypointIndex];
@@ -702,29 +722,34 @@ export function Rabbit({
                 }
             }
         } else if (now >= runtime.dwellUntil) {
-            let movingState: MovingRabbitState | null = null;
-            if (shouldRabbitRoam(random)) {
-                for (const candidate of shuffledCandidates(
-                    habitat.candidates,
-                    random,
-                )) {
-                    if (horizontalDistance(candidate, group.position) < 0.7) {
-                        continue;
-                    }
-                    const path = findRabbitPath({
-                        blockedCells: habitat.blockedCells,
-                        from: group.position,
-                        groundSurfaces: habitat.groundSurfaces,
-                        to: candidate,
-                    });
-                    if (path.status !== 'unreachable') {
-                        movingState = makeMovingState('hop', path.points);
-                        break;
-                    }
-                }
+            const from = group.position.clone();
+            const candidates = shouldRabbitRoam(random)
+                ? shuffledCandidates(habitat.candidates, random).filter(
+                      (candidate) => horizontalDistance(candidate, from) >= 0.7,
+                  )
+                : [];
+            if (candidates.length === 0) {
+                runtimeRef.current = makeSettledState(random, now);
+            } else {
+                pathTask.start(
+                    (signal) =>
+                        requestPathfinding(
+                            'rabbitToCandidate',
+                            {
+                                blockedCells: habitat.blockedCells,
+                                candidates,
+                                from,
+                                groundSurfaces: habitat.groundSurfaces,
+                            },
+                            signal,
+                        ),
+                    (path, appliedAt) => {
+                        runtimeRef.current = path
+                            ? makeMovingState('hop', path.points)
+                            : makeSettledState(random, appliedAt);
+                    },
+                );
             }
-            runtime = movingState ?? makeSettledState(random, now);
-            runtimeRef.current = runtime;
         }
     }, groupRef);
 

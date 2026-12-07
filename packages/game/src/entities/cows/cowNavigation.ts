@@ -2,23 +2,30 @@ import type { BlockData } from '@gredice/client';
 import { MathUtils, Vector3 } from 'three';
 import type { Block } from '../../types/Block';
 import type { Stack } from '../../types/Stack';
-import { getStackHeight } from '../../utils/getStackHeight';
+import { getStackHeight } from '../../utils/stackHeightCore';
 import {
     type AnimalMovementCell,
     type AnimalMovementSurface,
     createAnimalBlockedCells,
-    createAnimalMovementSurfaceQuery,
     createAnimalMovementSurfaces,
     getAnimalMovementSurfaceAt,
     getAnimalMovementYAt,
 } from '../animals/animalMovementTerrain';
-import { type CatPathResult, findCatPath } from '../cats/catPathfinding';
+import type { CatPathResult } from '../cats/catPathfinding';
+import {
+    type PathfindingPlan,
+    runLocalPathfindingPlan,
+} from '../pathfinding/pathfindingPlan';
 import { getPersistentPetHomePlacement } from '../persistentPets/persistentPetHomes';
 import {
     type CowBehavior,
     getCowDwellSeconds,
     getCowMovementSpeed,
 } from './cowBehavior';
+
+import { findCowPath } from './cowPathfinding';
+
+export { cowPathStaysOnValidTerrain } from './cowPathfinding';
 
 export const cowGroundLift = 0.025;
 export const cowRoamRange = 5.5;
@@ -322,29 +329,6 @@ export function cowPathPositionAtDistance(path: Vector3[], distance: number) {
     return path.at(-1)?.clone() ?? first.clone();
 }
 
-export function cowPathStaysOnValidTerrain(
-    path: Vector3[],
-    surfaces: AnimalMovementSurface[],
-) {
-    const querySurface = createAnimalMovementSurfaceQuery(surfaces);
-    for (let index = 1; index < path.length; index += 1) {
-        const from = path[index - 1];
-        const to = path[index];
-        if (!from || !to) {
-            continue;
-        }
-        const distance = horizontalDistance(from, to);
-        const sampleCount = Math.max(1, Math.ceil(distance / 0.16));
-        for (let sample = 0; sample <= sampleCount; sample += 1) {
-            const point = from.clone().lerp(to, sample / sampleCount);
-            if (querySurface(point)?.kind !== 'ground') {
-                return false;
-            }
-        }
-    }
-    return true;
-}
-
 export function makeSettledCowState({
     now,
     random,
@@ -361,7 +345,7 @@ export function makeSettledCowState({
     } satisfies SettledCowRuntimeState;
 }
 
-export function resolveCowRuntimeForTarget({
+export function* planCowRuntimeForTarget({
     from,
     habitat,
     now,
@@ -373,7 +357,7 @@ export function resolveCowRuntimeForTarget({
     now: number;
     random: () => number;
     target: CowTarget;
-}): CowRuntimeState {
+}): PathfindingPlan<'cow', CowRuntimeState> {
     const safeCurrentTarget = {
         behavior: 'idle',
         facingYaw: target.facingYaw,
@@ -394,21 +378,18 @@ export function resolveCowRuntimeForTarget({
     walkFrom.y = getAnimalMovementYAt(walkFrom, habitat.groundSurfaces);
     const walkTo = target.position.clone();
     walkTo.y = getAnimalMovementYAt(walkTo, habitat.groundSurfaces);
-    const pathfinding = findCatPath({
+    const pathfinding = yield {
         blockedCells: habitat.blockedCells,
         from: walkFrom,
         surfaces: habitat.groundSurfaces,
         to: walkTo,
-    });
+    };
+    if (!pathfinding || pathfinding.status === 'unreachable') {
+        return makeSettledCowState({ now, random, target: safeCurrentTarget });
+    }
     const path = pathfinding.points.map(
         (point) => new Vector3(point.x, point.y, point.z),
     );
-    if (
-        pathfinding.status === 'unreachable' ||
-        !cowPathStaysOnValidTerrain(path, habitat.groundSurfaces)
-    ) {
-        return makeSettledCowState({ now, random, target: safeCurrentTarget });
-    }
 
     const pathDistance = Math.max(
         pathfinding.distance,
@@ -428,4 +409,10 @@ export function resolveCowRuntimeForTarget({
         target,
         to: walkTo,
     };
+}
+
+export function resolveCowRuntimeForTarget(
+    input: Parameters<typeof planCowRuntimeForTarget>[0],
+) {
+    return runLocalPathfindingPlan(planCowRuntimeForTarget(input), findCowPath);
 }

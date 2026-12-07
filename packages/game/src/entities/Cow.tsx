@@ -55,9 +55,11 @@ import {
     createCowHabitat,
     createCowRandom,
     makeSettledCowState,
-    resolveCowRuntimeForTarget,
+    planCowRuntimeForTarget,
 } from './cows/cowNavigation';
 import { getCowPoseTargets } from './cows/cowPose';
+import { runPathfindingPlan } from './pathfinding/pathfindingPlan';
+import { usePathfindingTask } from './pathfinding/usePathfinding';
 
 type CowRigNode = {
     basePositionY: number;
@@ -450,12 +452,55 @@ export function Cow({ block, rotation, stack, stacks }: EntityInstanceProps) {
         [habitat.id, faunaWorld],
     );
 
+    const pathTask = usePathfindingTask(habitat);
+
+    function planMovement(
+        from: Vector3,
+        target: CowTarget,
+        now: number,
+        priority: 'background' | 'interaction',
+        debugSequence?: number,
+    ) {
+        pathTask.start(
+            (signal) =>
+                runPathfindingPlan(
+                    'cow',
+                    planCowRuntimeForTarget({
+                        from: from.clone(),
+                        habitat,
+                        now,
+                        random: randomRef.current,
+                        target,
+                    }),
+                    signal,
+                    priority,
+                ),
+            (runtime, appliedAt) => {
+                if (!runtime) return;
+                if (runtime.phase === 'moving') runtime.startedAt = appliedAt;
+                else runtime.dwellUntil += appliedAt - now;
+                runtimeRef.current = runtime;
+                herdSpacingStallSecondsRef.current = 0;
+                if (debugSequence !== undefined) {
+                    recordAnimalProfileCommandAcknowledgement({
+                        actorId: habitat.id,
+                        behavior: runtime.target.behavior,
+                        moving: runtime.phase === 'moving',
+                        sequence: debugSequence,
+                        species: 'Cow',
+                    });
+                }
+            },
+        );
+    }
+
     useFaunaFrame(({ clock }, delta) => {
         const group = groupRef.current;
         if (!group) {
             return;
         }
         const now = clock.elapsedTime;
+        pathTask.apply(now);
         const random = randomRef.current;
         let runtime = runtimeRef.current;
         if (!runtime) {
@@ -519,15 +564,7 @@ export function Cow({ block, rotation, stack, stacks }: EntityInstanceProps) {
                     spaced.z,
                 ),
             } satisfies CowTarget;
-            runtime = resolveCowRuntimeForTarget({
-                from: group.position,
-                habitat,
-                now,
-                random,
-                target,
-            });
-            runtimeRef.current = runtime;
-            herdSpacingStallSecondsRef.current = 0;
+            planMovement(group.position, target, now, 'interaction');
             nextAvatarRepathAtRef.current =
                 now + animalAvatarFollowRepathSeconds + 0.35;
         }
@@ -564,24 +601,20 @@ export function Cow({ block, rotation, stack, stacks }: EntityInstanceProps) {
                         neighbors,
                         random,
                     });
-                    runtime = resolveCowRuntimeForTarget({
-                        from: group.position,
-                        habitat,
-                        now,
-                        random,
+                    planMovement(
+                        group.position,
                         target,
-                    });
-                    runtimeRef.current = runtime;
-                    herdSpacingStallSecondsRef.current = 0;
-                    recordAnimalProfileCommandAcknowledgement({
-                        actorId: habitat.id,
-                        behavior: runtime.target.behavior,
-                        moving: runtime.phase === 'moving',
-                        sequence: debugCommand.sequence,
-                        species: 'Cow',
-                    });
+                        now,
+                        'interaction',
+                        debugCommand.sequence,
+                    );
                 }
             }
+        }
+
+        if (pathTask.pending) {
+            if (runtime.phase === 'moving') runtime.startedAt += delta;
+            return;
         }
 
         let walkDistance = 0;
@@ -667,15 +700,7 @@ export function Cow({ block, rotation, stack, stacks }: EntityInstanceProps) {
                     neighbors,
                     random,
                 });
-                runtime = resolveCowRuntimeForTarget({
-                    from: group.position,
-                    habitat,
-                    now,
-                    random,
-                    target,
-                });
-                runtimeRef.current = runtime;
-                herdSpacingStallSecondsRef.current = 0;
+                planMovement(group.position, target, now, 'background');
             }
         }
 

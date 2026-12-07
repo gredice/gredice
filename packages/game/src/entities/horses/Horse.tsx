@@ -26,7 +26,6 @@ import { configureActorMeshShadows } from '../animals/actorMeshShadows';
 import { isFreshGardenAvatarPresence } from '../animals/animalAvatarFollowing';
 import {
     type AnimalMovementCell,
-    type AnimalMovementSurface,
     createAnimalBlockedCells,
     createAnimalMovementSurfaces,
     getAnimalMovementSurfaceAt,
@@ -40,13 +39,14 @@ import {
 import { useFaunaActorCulling } from '../animals/useFaunaActorCulling';
 import { useFaunaAnimations } from '../animals/useFaunaAnimations';
 import type { CatPathPoint } from '../cats/catPathfinding';
+import { requestPathfinding } from '../pathfinding/pathfindingClient';
+import { usePathfindingTask } from '../pathfinding/usePathfinding';
 import {
     createPersistentPetHomeBlockedCells,
     getPersistentPetHomePlacement,
 } from '../persistentPets/persistentPetHomes';
 import { getHorseMaterialTint } from './horseAppearance';
 import {
-    chooseHorseRetreatTarget,
     createHorseNavigationBlockedCells,
     createHorseRandom,
     getHorseDwellSeconds,
@@ -61,7 +61,6 @@ import {
     horseTrotSpeed,
     horseWalkSpeed,
     pickHorseSettledBehavior,
-    resolveHorseMovement,
 } from './horseBehavior';
 
 type SettledHorseState = {
@@ -227,84 +226,17 @@ function prepareHorseMesh(
         : cloneHorseMaterial(mesh.material, mesh.name, appearance);
 }
 
-function chooseRoamMovement({
-    blockedCells,
-    candidates,
-    from,
-    random,
-    surfaces,
-}: {
-    blockedCells: AnimalMovementCell[];
-    candidates: CatPathPoint[];
-    from: Vector3;
-    random: () => number;
-    surfaces: AnimalMovementSurface[];
-}) {
-    if (candidates.length === 0) return null;
+function rankRoamCandidates(
+    candidates: CatPathPoint[],
+    from: Vector3,
+    random: () => number,
+) {
+    if (candidates.length === 0) return [];
     const startIndex = Math.floor(random() * candidates.length);
-    for (let offset = 0; offset < candidates.length; offset++) {
-        const candidate = candidates[(startIndex + offset) % candidates.length];
-        if (!candidate || horizontalDistance(from, candidate) < 1.25) continue;
-        const movement = resolveHorseMovement({
-            blockedCells,
-            from,
-            reason: 'roam',
-            surfaces,
-            to: candidate,
-        });
-        if (movement) {
-            return {
-                from: from.clone(),
-                movement,
-                phase: 'moving',
-                startedAt: 0,
-                to: new Vector3(candidate.x, candidate.y, candidate.z),
-            } satisfies MovingHorseState;
-        }
-    }
-    return null;
-}
-
-function chooseRetreatMovement({
-    avatar,
-    blockedCells,
-    candidates,
-    from,
-    surfaces,
-}: {
-    avatar: AnimalMovementCell;
-    blockedCells: AnimalMovementCell[];
-    candidates: CatPathPoint[];
-    from: Vector3;
-    surfaces: AnimalMovementSurface[];
-}) {
-    const remaining = [...candidates];
-    while (remaining.length > 0) {
-        const candidate = chooseHorseRetreatTarget({
-            avatar,
-            candidates: remaining,
-            current: from,
-        });
-        if (!candidate) return null;
-        const movement = resolveHorseMovement({
-            blockedCells,
-            from,
-            reason: 'avatar-step-away',
-            surfaces,
-            to: candidate,
-        });
-        if (movement) {
-            return {
-                from: from.clone(),
-                movement,
-                phase: 'moving',
-                startedAt: 0,
-                to: new Vector3(candidate.x, candidate.y, candidate.z),
-            } satisfies MovingHorseState;
-        }
-        remaining.splice(remaining.indexOf(candidate), 1);
-    }
-    return null;
+    return [
+        ...candidates.slice(startIndex),
+        ...candidates.slice(0, startIndex),
+    ].filter((candidate) => horizontalDistance(from, candidate) >= 1.25);
 }
 
 export function Horse({
@@ -459,6 +391,55 @@ export function Horse({
         [block.id, faunaWorld],
     );
 
+    const pathTask = usePathfindingTask(navigation);
+
+    function planMovement(
+        from: Vector3,
+        candidates: CatPathPoint[],
+        reason: HorseMovement['reason'],
+        avatar?: AnimalMovementCell,
+    ) {
+        const origin = from.clone();
+        pathTask.start(
+            (signal) =>
+                requestPathfinding(
+                    'horse',
+                    {
+                        avatar,
+                        blockedCells: navigation.blockedCells,
+                        candidates,
+                        from: origin,
+                        reason,
+                        surfaces: navigation.surfaces,
+                    },
+                    signal,
+                    reason === 'roam' ? 'background' : 'interaction',
+                ),
+            (result, now) => {
+                if (result) {
+                    const { movement, to } = result;
+                    runtimeRef.current = {
+                        from: origin,
+                        movement,
+                        phase: 'moving',
+                        startedAt: now,
+                        to: new Vector3(to.x, to.y, to.z),
+                    };
+                } else if (reason === 'roam') {
+                    const random = randomRef.current;
+                    runtimeRef.current = createSettledState({
+                        behavior: pickHorseSettledBehavior({
+                            avatarDistance: null,
+                            random,
+                        }),
+                        now,
+                        random,
+                    });
+                }
+            },
+        );
+    }
+
     useFaunaFrame(({ clock }, delta) => {
         const group = groupRef.current;
         if (!group) return;
@@ -467,11 +448,13 @@ export function Horse({
         const state = gameStateStore.getState();
 
         if (state.pickupBlock?.id === block.id) {
+            pathTask.cancel();
             runtimeRef.current = null;
             group.position.copy(navigation.home);
             return;
         }
 
+        pathTask.apply(now);
         let runtime = runtimeRef.current;
         if (!runtime) {
             runtime = createSettledState({
@@ -513,20 +496,14 @@ export function Horse({
                     runtime.movement.reason === 'avatar-step-away'
                 )
             ) {
-                const retreat = chooseRetreatMovement({
-                    avatar: avatarPosition,
-                    blockedCells: navigation.blockedCells,
-                    candidates: navigation.candidates,
-                    from: group.position,
-                    surfaces: navigation.surfaces,
-                });
-                if (retreat) {
-                    retreat.startedAt = now;
-                    runtime = retreat;
-                    runtimeRef.current = runtime;
-                    retreatCooldownUntilRef.current =
-                        now + horseRetreatCooldownSeconds;
-                }
+                planMovement(
+                    group.position,
+                    navigation.candidates,
+                    'avatar-step-away',
+                    avatarPosition,
+                );
+                retreatCooldownUntilRef.current =
+                    now + horseRetreatCooldownSeconds;
             } else if (runtime.phase !== 'moving') {
                 runtime = createSettledState({
                     behavior: 'attentive',
@@ -552,6 +529,11 @@ export function Horse({
                 });
                 runtimeRef.current = runtime;
             }
+        }
+
+        if (pathTask.pending) {
+            if (runtime.phase === 'moving') runtime.startedAt += delta;
+            return;
         }
 
         if (runtime.phase === 'moving') {
@@ -598,18 +580,15 @@ export function Horse({
                 avatarDistance <= horseAvatarAttentionDistance;
             if (!avatarHoldingAttention && now >= runtime.dwellUntil) {
                 const shouldRoam = random() < 0.38;
-                const roam = shouldRoam
-                    ? chooseRoamMovement({
-                          blockedCells: navigation.blockedCells,
-                          candidates: navigation.candidates,
-                          from: group.position,
+                const candidates = shouldRoam
+                    ? rankRoamCandidates(
+                          navigation.candidates,
+                          group.position,
                           random,
-                          surfaces: navigation.surfaces,
-                      })
-                    : null;
-                if (roam) {
-                    roam.startedAt = now;
-                    runtime = roam;
+                      )
+                    : [];
+                if (candidates.length > 0) {
+                    planMovement(group.position, candidates, 'roam');
                 } else {
                     runtime = createSettledState({
                         behavior: pickHorseSettledBehavior({
@@ -619,8 +598,8 @@ export function Horse({
                         now,
                         random,
                     });
+                    runtimeRef.current = runtime;
                 }
-                runtimeRef.current = runtime;
             }
         }
 

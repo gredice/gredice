@@ -199,3 +199,19 @@ export function findSlugPath({
         visitedCellCount: closed.size,
     };
 }
+
+export function findSlugPathToCandidate({
+    candidates,
+    habitat,
+    start,
+}: Omit<Parameters<typeof findSlugPath>[0], 'target'> & {
+    candidates: SlugPathCell[];
+}) {
+    for (const target of candidates) {
+        const path = findSlugPath({ habitat, start, target });
+        if (path.status === 'path' && path.points.length >= 2) {
+            return { path, target };
+        }
+    }
+    return null;
+}

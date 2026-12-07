@@ -171,8 +171,14 @@ the net performance benefit.
 species and the beach ball register their existing behavior/path/movement
 callbacks with `useFaunaFrame`. Registration order stays stable across React
 updates, and unmount removes the callback and its retained transform buffers.
-No callback adds a render lease, timer, or worker: the existing semantic fauna
-owners and SceneTime visibility policy admit frames.
+The existing semantic fauna owners and SceneTime visibility policy admit frames.
+
+Garden route searches use a shared, dedicated Web Worker in the browser. The
+first ambient request starts it during idle time. Ambient path requests yield
+to pending interaction requests, and squirrels and hedgehogs prepare their
+habitats in the worker after the scene commits. Actors apply completed routes on
+a simulation step and cancel pending routes when their terrain or owner changes.
+Manual avatar movement and collision checks still run with input and rendering.
 
 Simulation uses the existing 30 Hz ambient cadence in every quality profile.
 It has one stopped clock facade per root, exposing each fixed step's absolute
