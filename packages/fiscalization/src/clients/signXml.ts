@@ -18,7 +18,8 @@ export async function signXml(
             publicCert: certPem,
             canonicalizationAlgorithm:
                 'http://www.w3.org/2001/10/xml-exc-c14n#',
-            signatureAlgorithm: 'http://www.w3.org/2000/09/xmldsig#rsa-sha1',
+            signatureAlgorithm:
+                'http://www.w3.org/2001/04/xmldsig-more#rsa-sha256',
             getKeyInfoContent: () => {
                 const strippedCert = certPem
                     .toString()
@@ -49,7 +50,7 @@ export async function signXml(
         // Add reference with transforms
         sig.addReference({
             xpath: `//*[local-name(.)='${localName}']`,
-            digestAlgorithm: 'http://www.w3.org/2000/09/xmldsig#sha1',
+            digestAlgorithm: 'http://www.w3.org/2001/04/xmlenc#sha256',
             transforms: [
                 'http://www.w3.org/2000/09/xmldsig#enveloped-signature',
                 'http://www.w3.org/2001/10/xml-exc-c14n#',
