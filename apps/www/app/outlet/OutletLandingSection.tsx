@@ -5,13 +5,19 @@ import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import { KnownPages } from '../../src/KnownPages';
+import { cacheLandingData } from '../cacheLandingData';
 import { OutletBrandMark } from './OutletBrandMark';
 import { OutletLandingOfferCard } from './OutletLandingOfferCard';
-import { getOutletOffers } from './outletData';
+import { getOutletOffers, readOutletOffers } from './outletData';
+
+const readLandingOffers = cacheLandingData('outlet', readOutletOffers);
 
 export async function OutletLandingSection() {
-    const offers = await getOutletOffers();
-    const highlightedOffers = offers.slice(0, 3);
+    const offers = await getOutletOffers(readLandingOffers);
+    const now = Date.now();
+    const highlightedOffers = offers
+        .filter((offer) => Date.parse(offer.endAt) > now)
+        .slice(0, 3);
     if (highlightedOffers.length === 0) {
         return null;
     }

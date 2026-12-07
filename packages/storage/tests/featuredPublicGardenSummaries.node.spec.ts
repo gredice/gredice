@@ -7,6 +7,7 @@ import {
     createEvent,
     getFeaturedPublicGardenSummaries,
     getFeaturedPublicGardens,
+    getPublicGardenSummaries,
     getPublicGardens,
     knownEvents,
     replaceGardenPreview,
@@ -301,12 +302,22 @@ test('shared featured counts preserve ranking while current public metadata prev
     );
 
     discardInvalidations = true;
+    const cachedHomepageIds = (await getFeaturedPublicGardenSummaries()).map(
+        ({ garden }) => garden.id,
+    );
+    assert.ok(cachedHomepageIds.includes(firstId));
     await updateGarden({ id: firstId, isPublic: false });
     assert.ok((await getPublicGardens()).every(({ id }) => id !== firstId));
     assert.ok(
         (await getFeaturedPublicGardenSummaries()).every(
             ({ garden }) => garden.id !== firstId,
         ),
+    );
+    assert.deepEqual(
+        (await getPublicGardenSummaries(cachedHomepageIds)).map(
+            ({ garden }) => garden.id,
+        ),
+        cachedHomepageIds.filter((id) => id !== firstId),
     );
     assert.equal(serverError, undefined);
     assert.ok(dueWorkSignals >= 3);

@@ -1,7 +1,10 @@
 import type { ComponentProps } from 'react';
+import { cacheLandingData } from '../../app/cacheLandingData';
 import { getFaqData } from '../../lib/plants/getFaqData';
 import { FaqSectionView } from './FaqSectionView';
 import { faqPlacements } from './faqPlacements';
+
+const getLandingFaqData = cacheLandingData('faq', getFaqData);
 
 export async function RelatedFaq({
     placement,
@@ -11,7 +14,8 @@ export async function RelatedFaq({
     layout?: ComponentProps<typeof FaqSectionView>['layout'];
 }) {
     const { title, slugs } = faqPlacements[placement];
-    const entries = await getFaqData();
+    const entries =
+        placement === 'home' ? await getLandingFaqData() : await getFaqData();
     const bySlug = new Map(entries.map((entry) => [entry.slug, entry]));
     return (
         <FaqSectionView

@@ -49,6 +49,10 @@ Two local full-request runs used 90 and 126 paired samples per fixture and Redis
 - In the repeat, the narrower SQL brought uncached TypeScript p95 from 99.16 to 11.50 ms for stocked offers and from 287.53 to 52.25 ms for reservation-heavy offers. The SQL prototype still needs parity coverage for historical checkout events and generated CMS image URLs.
 - The TypeScript Redis cache and publication invalidation shipped separately. The production smoke check passed for both `includeSoldOut` values, invalid input, and CORS preflight. The catalogue was empty during the check. [PR #6028](https://github.com/gredice/gredice/pull/6028) · [API deployment](https://vercel.com/gredice/api/F9BHmVRvqE9NVuygfgSrstKHzKF8)
 
+### `GET /api/data/statistics/plants`
+
+Production uses optimized TypeScript with one PostgreSQL statement and the existing Redis key. Go saved about 3 ms at p95 in the local benchmark. The TypeScript route avoids the Go container's provisioned-memory cost. [Benchmark](../apps/api/benchmarks/plant-statistics/README.md)
+
 ## Shipped native Go routes
 
 - [x] `GET /api/data/weather` — [#6012](https://github.com/gredice/gredice/pull/6012)
@@ -56,8 +60,6 @@ Two local full-request runs used 90 and 126 paired samples per fixture and Redis
 - [x] `GET /api/internal/weather/forecast` — [#6007](https://github.com/gredice/gredice/pull/6007)
 - [x] `GET /api/gardens/{gardenId}/public` — [#6021](https://github.com/gredice/gredice/pull/6021)
 - [x] `GET /api/gardens/public` — [#6026](https://github.com/gredice/gredice/pull/6026)
-- [x] `GET /api/data/statistics/plants` — With the production-sized fixture, optimized TypeScript and Go measured 6.96 and 3.92 ms p95 on Redis hits and 14.73 and 11.45 ms on misses. The Preview and production checks verified native GET and HEAD, Redis hits, CORS preflight, and rejection of the internal route. [PR #6036](https://github.com/gredice/gredice/pull/6036) · [Benchmark](../apps/api/benchmarks/plant-statistics/README.md) · [CI](https://github.com/gredice/gredice/actions/runs/47328006676) · [Vercel Preview](https://vercel.com/gredice/api/8SeTG5SuCpSaB6YV2f1QXT58vLek) · [Production deployment](https://vercel.com/gredice/api/8fo7WiZRm2T1gffR77SR2V5pV92Z)
-
 - [x] `GET /api/gardens/public/featured/summaries` — With 141,155 fixture events and both Redis keys cold, p95 fell from 362.73 ms in optimized TypeScript to 239.02 ms in Go. Production confirmed native GET and HEAD, a Redis hit, and all ten summaries matching the TypeScript baseline. [PR #6048](https://github.com/gredice/gredice/pull/6048) · [Benchmark](../apps/api/benchmarks/featured-summaries/README.md) · [CI](https://github.com/gredice/gredice/actions/runs/47623931933) · [Production deployment](https://vercel.com/gredice/api/By578VmxofCvSt15NSYiTKzcrR9f)
 - [x] `GET /api/data/weather/now` — In the local captured-feed repeat, native Go cut p95 from 5.87 to 4.63 ms with warm Redis, from 19.60 to 12.30 ms on a forecast miss, and from 19.02 to 14.83 ms on a full miss against optimized TypeScript with the Go forecast transport. Production confirmed native GET and HEAD, TypeScript CORS preflight, and a response matching the TypeScript baseline. [PR #6052](https://github.com/gredice/gredice/pull/6052) · [Benchmark](../apps/api/benchmarks/weather-now/README.md) · [CI](https://github.com/gredice/gredice/actions/runs/47636358379) · [Production deployment](https://vercel.com/gredice/api/GD48xti24mvHwoJqKeNcYjroCDMt)
 

@@ -1,14 +1,21 @@
 import { clientPublic } from '@gredice/client';
 import { CountingNumber } from '@gredice/ui/CountingNumber';
+import { cacheLandingData } from '../../app/cacheLandingData';
+
+const readPlantStatistics = cacheLandingData('plant-statistics', async () => {
+    const response = await clientPublic().api.data.statistics.plants.$get();
+    if (response.status !== 200) {
+        throw new Error(
+            `Plant statistics request failed with ${response.status}`,
+        );
+    }
+
+    return response.json();
+});
 
 async function getPlantStatistics() {
     try {
-        const response = await clientPublic().api.data.statistics.plants.$get();
-        if (response?.status !== 200) {
-            return null;
-        }
-
-        return await response.json();
+        return await readPlantStatistics();
     } catch (error) {
         console.error('Failed to fetch plants statistics', error);
         return null;

@@ -1,6 +1,6 @@
 import { Button } from '@gredice/ui/Button';
 import { GameCalendarIcon } from '@gredice/ui/GameIcons';
-import { getLandingSeasonalPlants } from '../../app/getLandingSeasonalPlants';
+import { getDailyLandingSeasonalPlants } from '../../app/getLandingSeasonalPlants';
 import { PlantsShowcase } from '../../app/PlantsShowcase';
 import { calendarMonthLocativeNames } from '../../lib/plants/calendarActivities';
 import { KnownPages } from '../../src/KnownPages';
@@ -9,7 +9,7 @@ import { LandingSectionHeader } from './LandingSectionHeader';
 export const landingSeasonalPlantsId = 'sad-u-sezoni';
 
 export async function LandingSeasonalPlants() {
-    const seasonal = await getLandingSeasonalPlants();
+    const seasonal = await getDailyLandingSeasonalPlants();
     if (!seasonal || seasonal.plants.length === 0) {
         return null;
     }
