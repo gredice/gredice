@@ -158,7 +158,7 @@ export async function getGardenPackInventoryPage(
             and(
                 eq(gardenPackPurchases.accountId, accountId),
                 cursor
-                    ? sql`(${gardenPackPurchases.createdAt}, ${gardenPackPurchases.id}) > (${cursor.purchasedAt}::timestamp, ${cursor.purchaseId}::uuid)`
+                    ? sql`(${gardenPackPurchases.createdAt}, ${gardenPackPurchases.id}) > (${cursor.purchasedAt}::timestamp, ${cursor.purchaseId}::text)`
                     : undefined,
             ),
         )
