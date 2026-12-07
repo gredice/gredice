@@ -20,7 +20,13 @@ export const publicPriceEntityTypes = [
 
 /** The catalog sells cultivation, garden actions, delivery and prepaid credit;
  * harvested food is not sold here as a separate retail product. */
-export async function getPublicPriceCatalog() {
+export async function getPublicPriceCatalog({
+    afterKey,
+    limit,
+}: {
+    afterKey?: string;
+    limit?: number;
+} = {}) {
     const [plants, sorts, operations, locations, packages] = await Promise.all([
         getEntitiesFormatted<PlantData>('plant'),
         getEntitiesFormatted<PlantSortData & { prices?: PlantData['prices'] }>(
@@ -107,23 +113,27 @@ export async function getPublicPriceCatalog() {
               ]
             : [],
     );
+    const pageEntries = entries
+        .filter(
+            (entry) =>
+                afterKey === undefined || entry.key.localeCompare(afterKey) > 0,
+        )
+        .sort((left, right) => left.key.localeCompare(right.key))
+        .slice(0, limit);
     const anchors = await getEntityAnchorPrices(
-        entries.map((entry) => ({ ...entry, currentPrice: entry.price })),
+        pageEntries.map((entry) => ({ ...entry, currentPrice: entry.price })),
         serviceAnchorDate,
     );
-    return entries
-        .map((entry) => ({
-            key: entry.key,
-            entityId: entry.entityId,
-            entityTypeName: entry.entityTypeName,
-            name: entry.name,
-            price: entry.price,
-            currency: 'EUR',
-            unit: entry.unit,
-            available:
-                entry.entityTypeName === 'hqLocations' || entry.price > 0,
-            specialSale: '',
-            anchorPrice: anchors[entry.key] ?? null,
-        }))
-        .sort((a, b) => a.key.localeCompare(b.key));
+    return pageEntries.map((entry) => ({
+        key: entry.key,
+        entityId: entry.entityId,
+        entityTypeName: entry.entityTypeName,
+        name: entry.name,
+        price: entry.price,
+        currency: 'EUR',
+        unit: entry.unit,
+        available: entry.entityTypeName === 'hqLocations' || entry.price > 0,
+        specialSale: '',
+        anchorPrice: anchors[entry.key] ?? null,
+    }));
 }

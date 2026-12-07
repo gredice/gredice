@@ -10,15 +10,18 @@ test('Garden distinguishes unavailable, cached, pending, and empty sensor histor
         const url = new URL(route.request().url());
         if (url.pathname.endsWith('/sensors')) {
             return route.fulfill({
-                json: [
-                    {
-                        id: 31,
-                        status: 'active',
-                        type: 'soil_moisture',
-                        value: '34.5',
-                        updatedAt: new Date().toISOString(),
-                    },
-                ],
+                json: {
+                    items: [
+                        {
+                            id: 31,
+                            status: 'active',
+                            type: 'soil_moisture',
+                            value: '34.5',
+                            updatedAt: new Date().toISOString(),
+                        },
+                    ],
+                    nextCursor: null,
+                },
             });
         }
         if (url.pathname.endsWith('/soil_moisture')) {
@@ -43,14 +46,20 @@ test('Garden distinguishes unavailable, cached, pending, and empty sensor histor
             }
             if (duration === '10') {
                 return route.fulfill({
-                    json: { id: 31, type: 'soil_moisture', values: [] },
+                    json: {
+                        id: 31,
+                        type: 'soil_moisture',
+                        items: [],
+                        nextCursor: null,
+                    },
                 });
             }
             return route.fulfill({
                 json: {
                     id: 31,
                     type: 'soil_moisture',
-                    values: [
+                    nextCursor: null,
+                    items: [
                         {
                             timeStamp: new Date().toISOString(),
                             valueSerialized: '0',
@@ -67,7 +76,12 @@ test('Garden distinguishes unavailable, cached, pending, and empty sensor histor
         }
         if (url.pathname.endsWith('/soil_temperature')) {
             return route.fulfill({
-                json: { id: 31, type: 'soil_temperature', values: [] },
+                json: {
+                    id: 31,
+                    type: 'soil_temperature',
+                    items: [],
+                    nextCursor: null,
+                },
             });
         }
         return route.fulfill({ status: 401, json: {} });

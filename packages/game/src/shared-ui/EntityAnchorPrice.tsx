@@ -1,4 +1,5 @@
 import { clientPublic } from '@gredice/client';
+import { collectCursorPages } from '@gredice/js/paginationClient';
 import { AnchorPrice } from '@gredice/ui/AnchorPrice';
 import { useQuery } from '@tanstack/react-query';
 import { useOptionalGameState } from '../useGameState';
@@ -15,12 +16,15 @@ export function EntityAnchorPrice({
     const isMock = useOptionalGameState((state) => state.isMock, false);
     const { data } = useQuery({
         queryKey: ['public-price-catalog'],
-        queryFn: async () => {
-            const response = await clientPublic().api.pricing.$get();
-            if (!response.ok)
-                throw new Error('Failed to load reference prices');
-            return response.json();
-        },
+        queryFn: () =>
+            collectCursorPages(async (cursor) => {
+                const response = await clientPublic().api.pricing.$get({
+                    query: { cursor, limit: 100 },
+                });
+                if (!response.ok)
+                    throw new Error('Failed to load reference prices');
+                return response.json();
+            }),
         enabled:
             !isMock && typeof currentPrice === 'number' && currentPrice > 0,
         staleTime: 60_000,

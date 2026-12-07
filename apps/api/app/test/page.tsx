@@ -58,17 +58,17 @@ const documentedExposures: McpExposure[] = [
 function sampleArguments(toolName: string): Record<string, unknown> {
     switch (toolName) {
         case 'directories/get-plants':
-            return { limit: 2, offset: 0 };
+            return { limit: 2 };
         case 'directories/get-plant':
             return { plantName: 'rajcica', includeSorts: false };
         case 'directories/get-plant-sorts':
-            return { plant_type: 'rajcica', limit: 2, offset: 0 };
+            return { plant_type: 'rajcica', limit: 2 };
         case 'directories/search-entities':
             return { query: 'rajcica', limit: 3 };
         case 'directories/get-operations':
-            return { category: 'sadnja', limit: 2, offset: 0 };
+            return { category: 'sadnja', limit: 2 };
         case 'directories/get-seeds':
-            return { plant_type: 'rajcica', limit: 2, offset: 0 };
+            return { plant_type: 'rajcica', limit: 2 };
         default:
             return {};
     }

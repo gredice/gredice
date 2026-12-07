@@ -305,6 +305,9 @@ export const entities = pgTable(
         isDeleted: boolean('is_deleted').notNull().default(false),
     },
     (table) => [
+        index('cms_e_active_type_state_id_idx')
+            .on(table.entityTypeName, table.state, table.id)
+            .where(sql`${table.isDeleted} = false`),
         index('cms_e_entity_type_name_idx').on(table.entityTypeName),
         index('cms_e_parent_id_idx').on(table.parentId),
         index('cms_e_hierarchy_order_idx').on(table.hierarchyOrder),
@@ -404,10 +407,20 @@ export const cmsPages = pgTable(
         uniqueIndex('cms_pages_slug_active_uq')
             .on(table.slug)
             .where(sql`${table.isDeleted} = false`),
+        index('cms_pages_published_id_idx')
+            .on(table.id)
+            .where(
+                sql`${table.isDeleted} = false and ${table.state} = 'published' and ${table.publishedAt} is not null`,
+            ),
         index('cms_pages_state_idx').on(table.state),
         index('cms_pages_content_kind_idx').on(table.contentKind),
         index('cms_pages_category_idx').on(table.category),
         index('cms_pages_published_at_idx').on(table.publishedAt),
+        index('cms_pages_news_timeline_idx')
+            .on(table.contentKind, table.publishedAt, table.id)
+            .where(
+                sql`${table.isDeleted} = false and ${table.state} = 'published' and ${table.publishedAt} is not null`,
+            ),
         index('cms_pages_is_deleted_idx').on(table.isDeleted),
     ],
 );

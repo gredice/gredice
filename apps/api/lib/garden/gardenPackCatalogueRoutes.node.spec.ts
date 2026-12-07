@@ -72,7 +72,8 @@ test('storage/sales off and missing guards never access the catalogue', async ()
         assert.deepEqual(await response.json(), {
             enabled: false,
             accountId: null,
-            offers: [],
+            items: [],
+            nextCursor: null,
         });
     }
 });
@@ -84,7 +85,8 @@ test('catalogue owner is session-derived and temporary failures are sanitized', 
     assert.deepEqual(await response.json(), {
         enabled: true,
         accountId: 'owner',
-        offers: [],
+        items: [],
+        nextCursor: null,
     });
     for (const override of [
         {

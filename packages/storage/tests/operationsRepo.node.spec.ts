@@ -330,13 +330,16 @@ test('getOperationsPage uses completion dates for completed operation ordering',
             completedScheduledOperationId,
         ],
     );
-    assert.strictEqual(firstPage.nextCursor, 3);
+    assert.deepStrictEqual(firstPage.nextCursor, {
+        id: completedScheduledOperationId,
+        sortAt: '2026-05-07T08:00:00.000000Z',
+    });
 
     const secondPage = await getOperationsPage({
         accountId,
         gardenId,
         includeCompleted: true,
-        cursor: firstPage.nextCursor ?? 0,
+        cursor: firstPage.nextCursor,
         limit: 2,
     });
 

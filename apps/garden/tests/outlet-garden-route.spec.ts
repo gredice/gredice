@@ -222,6 +222,7 @@ async function mockOutletGardenApi(page: Page) {
                         : currentOffers.filter(
                               (offer) => offer.remainingQuantity > 0,
                           ),
+                    nextCursor: null,
                 }),
                 contentType: 'application/json',
                 status: 200,
@@ -231,7 +232,10 @@ async function mockOutletGardenApi(page: Page) {
 
         if (pathname.endsWith('/api/directories/entities/block')) {
             await route.fulfill({
-                body: JSON.stringify(getLocalSandboxBlockData()),
+                body: JSON.stringify({
+                    items: getLocalSandboxBlockData(),
+                    nextCursor: null,
+                }),
                 contentType: 'application/json',
                 status: 200,
             });
@@ -315,7 +319,10 @@ async function mockOutletGardenCommerceApi(
         if (pathname.endsWith('/api/outlet/offers')) {
             outletOfferRequestCount += 1;
             await route.fulfill({
-                body: JSON.stringify({ items: currentOffers }),
+                body: JSON.stringify({
+                    items: currentOffers,
+                    nextCursor: null,
+                }),
                 contentType: 'application/json',
                 status: 200,
             });
@@ -363,12 +370,15 @@ async function mockOutletGardenCommerceApi(
                 body: JSON.stringify(
                     gardensUnauthorized
                         ? { error: 'Unauthorized' }
-                        : [
-                              outletTargetGardenListItem,
-                              ...(defaultGardenHasNoTargets
-                                  ? [secondOutletTargetGardenListItem]
-                                  : []),
-                          ],
+                        : {
+                              items: [
+                                  outletTargetGardenListItem,
+                                  ...(defaultGardenHasNoTargets
+                                      ? [secondOutletTargetGardenListItem]
+                                      : []),
+                              ],
+                              nextCursor: null,
+                          },
                 ),
                 contentType: 'application/json',
                 status: gardensUnauthorized ? 401 : 200,
@@ -476,7 +486,10 @@ async function mockOutletGardenCommerceApi(
 
         if (pathname.endsWith('/api/directories/entities/block')) {
             await route.fulfill({
-                body: JSON.stringify(getLocalSandboxBlockData()),
+                body: JSON.stringify({
+                    items: getLocalSandboxBlockData(),
+                    nextCursor: null,
+                }),
                 contentType: 'application/json',
                 status: 200,
             });

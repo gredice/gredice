@@ -108,15 +108,18 @@ export async function installBlockOptionsBackend(
             case `/api/gardens/${blockOptionsFixtureGardenId}`:
                 return toBlockOptionsGardenResponse(garden);
             case '/api/gardens':
-                return [gardenSummary(garden)];
+                return { items: [gardenSummary(garden)], nextCursor: null };
             case '/api/accounts/gardens':
-                return [
-                    {
-                        accountId: blockOptionsFixtureAccountId,
-                        isCurrent: true,
-                        gardens: [gardenSummary(garden)],
-                    },
-                ];
+                return {
+                    items: [
+                        {
+                            accountId: blockOptionsFixtureAccountId,
+                            isCurrent: true,
+                            gardens: [gardenSummary(garden)],
+                        },
+                    ],
+                    nextCursor: null,
+                };
             case '/api/accounts/current':
                 return {
                     id: blockOptionsFixtureAccountId,
@@ -125,7 +128,11 @@ export async function installBlockOptionsBackend(
                     updatedAt: '2026-05-01T08:00:00Z',
                 };
             case '/api/accounts/current/sunflowers':
-                return { amount: state.sunflowers, history: [] };
+                return {
+                    amount: state.sunflowers,
+                    items: [],
+                    nextCursor: null,
+                };
             case '/api/shopping-cart':
                 return {
                     id: 1,

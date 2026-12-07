@@ -259,12 +259,12 @@ async function mockGardenApi(
             (withGarden || sessionUser?.isTemporary) &&
             pathname.endsWith('/api/gardens/1/raised-beds/10/ai-history')
         ) {
-            body = [];
+            body = { items: [], nextCursor: null };
         } else if (
             (withGarden || sessionUser?.isTemporary) &&
             pathname.endsWith('/api/gardens/1/raised-beds/10/sensors')
         ) {
-            body = [];
+            body = { items: [], nextCursor: null };
         } else if (pathname.endsWith('/api/gardens/1')) {
             body = sessionUser?.isTemporary
                 ? withTemporaryOnboarding
@@ -275,41 +275,50 @@ async function mockGardenApi(
                   : undefined;
         } else if (pathname.endsWith('/api/gardens')) {
             body = sessionUser
-                ? sessionUser.isTemporary
-                    ? [
-                          withTemporaryOnboarding
-                              ? gardenOverviewListItem
-                              : sandboxGarden,
-                      ]
-                    : withGarden
-                      ? [gardenOverviewListItem]
-                      : []
+                ? {
+                      items: sessionUser.isTemporary
+                          ? [
+                                withTemporaryOnboarding
+                                    ? gardenOverviewListItem
+                                    : sandboxGarden,
+                            ]
+                          : withGarden
+                            ? [gardenOverviewListItem]
+                            : [],
+                      nextCursor: null,
+                  }
                 : null;
         } else if (pathname.endsWith('/api/accounts/gardens')) {
             body = sessionUser
-                ? [
-                      {
-                          accountId: 'test-account',
-                          name: 'test@example.com račun',
-                          isCurrent: true,
-                          gardens: withGarden
-                              ? [
-                                    {
-                                        ...gardenOverviewListItem,
-                                        isDefault: true,
-                                    },
-                                ]
-                              : [],
-                      },
-                  ]
+                ? {
+                      items: [
+                          {
+                              accountId: 'test-account',
+                              name: 'test@example.com račun',
+                              isCurrent: true,
+                              gardens: withGarden
+                                  ? [
+                                        {
+                                            ...gardenOverviewListItem,
+                                            isDefault: true,
+                                        },
+                                    ]
+                                  : [],
+                          },
+                      ],
+                      nextCursor: null,
+                  }
                 : null;
         } else if (pathname.endsWith('/entities/plantSort')) {
-            body = onboardingPlantSorts;
+            body = { items: onboardingPlantSorts, nextCursor: null };
         } else if (pathname.includes('/api/directories/entities/')) {
-            body =
-                withBlockData && pathname.endsWith('/entities/block')
-                    ? getLocalSandboxBlockData()
-                    : [];
+            body = {
+                items:
+                    withBlockData && pathname.endsWith('/entities/block')
+                        ? getLocalSandboxBlockData()
+                        : [],
+                nextCursor: null,
+            };
         } else if (pathname.endsWith('/api/data/weather/now')) {
             body = {
                 cloudy: 0,
@@ -326,11 +335,11 @@ async function mockGardenApi(
         } else if (pathname.endsWith('/api/data/weather/history/range')) {
             body = { from: null, to: null };
         } else if (pathname.endsWith('/api/data/weather/history')) {
-            body = [];
+            body = { items: [], nextCursor: null };
         } else if (pathname.endsWith('/api/data/weather')) {
-            body = [];
+            body = { items: [], nextCursor: null };
         } else if (pathname.endsWith('/api/news/changelog')) {
-            body = { items: [] };
+            body = { items: [], nextCursor: null };
         } else if (
             pathname.endsWith('/api/accounts/current/sunflowers/daily')
         ) {
@@ -347,7 +356,7 @@ async function mockGardenApi(
         } else if (pathname.endsWith('/api/occasions/advent/active')) {
             body = { campaign: null };
         } else if (pathname.endsWith('/api/accounts/current/sunflowers')) {
-            body = { amount: 0 };
+            body = { amount: 0, items: [], nextCursor: null };
         } else if (
             pathname.endsWith('/api/accounts/current/tutorial-checklist')
         ) {
@@ -365,13 +374,13 @@ async function mockGardenApi(
                 totalSunflowers: 0,
             };
         } else if (pathname.endsWith('/api/inventory')) {
-            body = { items: [] };
+            body = { items: [], nextCursor: null, gardenBoxes: [] };
         } else if (pathname.endsWith('/api/outlet/offers')) {
-            body = { items: [] };
+            body = { items: [], nextCursor: null };
         } else if (pathname.endsWith('/api/notifications/preferences')) {
             body = { preferences: [] };
         } else if (pathname.endsWith('/api/notifications/devices')) {
-            body = { devices: [] };
+            body = { items: [], nextCursor: null };
         } else if (pathname.endsWith('/api/notifications/push-status')) {
             body = { hasDevices: false, status: 'unsubscribed' };
         } else if (
@@ -379,9 +388,9 @@ async function mockGardenApi(
         ) {
             body = { notifications: [] };
         } else if (pathname.endsWith('/detailed-inspection-reports')) {
-            body = { reports: [] };
+            body = { items: [], nextCursor: null };
         } else if (pathname.endsWith('/api/notifications')) {
-            body = [];
+            body = { items: [], nextCursor: null };
         }
 
         if (body === undefined) {
@@ -863,7 +872,7 @@ test('uses server Advent status, reconciles a lost opening and preserves closed 
         (url) => /\/api\/gardens(?:\/\d+)?$/u.test(url.pathname),
         (route) =>
             new URL(route.request().url()).pathname.endsWith('/api/gardens')
-                ? route.fulfill({ json: [] })
+                ? route.fulfill({ json: { items: [], nextCursor: null } })
                 : route.fulfill({
                       status: 404,
                       json: { error: 'Garden not found' },

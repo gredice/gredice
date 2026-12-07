@@ -25,6 +25,7 @@ export {
     type BrowserPushManager,
     type BrowserPushSubscription,
     type BrowserPushSubscriptionJson,
+    listPushDevices,
     type PushDeviceMetadata,
     type PushDeviceRegistrationPayload,
     pushSubscriptionPayload,

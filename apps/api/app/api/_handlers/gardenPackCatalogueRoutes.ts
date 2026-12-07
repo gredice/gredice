@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { authSecurity } from '../../../lib/docs/security';
 import {
     type GardenPackCatalogueOffer,
@@ -8,7 +9,7 @@ import {
     isGardenPackSalesEnabled,
     isGardenPackStorageEnabled,
 } from '../../../lib/garden/gardenPackRollout';
-import { describeRoute } from '../../../lib/http/apiOpenApi';
+import { describeRoute, validator } from '../../../lib/http/apiOpenApi';
 import {
     defineApiRoute,
     type MiddlewareHandler,
@@ -17,6 +18,14 @@ import {
     type AuthVariables,
     authValidator,
 } from '../../../lib/http/authValidator';
+
+import {
+    cursorCodec,
+    cursorPage,
+    InvalidCursorError,
+    paginationQuery,
+    paginationResponse,
+} from '../../../lib/http/pagination';
 
 const route = defineApiRoute<{ Variables: AuthVariables }>();
 
@@ -46,18 +55,29 @@ export function createGardenPackCatalogueRoutes(
                 security: authSecurity,
                 tags: ['Garden packs'],
                 responses: {
-                    200: {
-                        description:
-                            'Trusted offers or empty disabled catalogue.',
-                    },
+                    ...paginationResponse(
+                        {
+                            type: 'object',
+                            properties: {
+                                productId: { type: 'string' },
+                                productVersionId: { type: 'string' },
+                            },
+                        },
+                        {
+                            enabled: { type: 'boolean' },
+                            accountId: { type: ['string', 'null'] },
+                        },
+                    ),
                     401: { description: 'Authentication required.' },
                     503: { description: 'Catalogue temporarily unavailable.' },
                 },
             }),
             dependencies.auth(['user', 'admin']),
+            validator('query', z.object(paginationQuery(50))),
             async (context) => {
                 context.header('Cache-Control', 'private, no-store');
-                const offers: GardenPackCatalogueOffer[] = [];
+                const items: GardenPackCatalogueOffer[] = [];
+                const { cursor, limit } = context.req.valid('query');
                 try {
                     if (
                         !dependencies.storageEnabled() ||
@@ -67,14 +87,41 @@ export function createGardenPackCatalogueRoutes(
                         return context.json({
                             enabled: false,
                             accountId: null,
-                            offers,
+                            items,
+                            nextCursor: null,
                         });
+                    const accountId = context.get('authContext').accountId;
+                    const offers = await dependencies.offers();
+                    const codec = cursorCodec(
+                        JSON.stringify([
+                            'garden-pack-catalogue',
+                            accountId,
+                            offers.map((offer) => offer.productVersionId),
+                        ]),
+                        z.string(),
+                    );
+                    const previousProduct =
+                        cursor === undefined ? undefined : codec.decode(cursor);
+                    const previousIndex =
+                        previousProduct === undefined
+                            ? -1
+                            : offers.findIndex(
+                                  (offer) =>
+                                      offer.productId === previousProduct,
+                              );
+                    if (previousProduct !== undefined && previousIndex === -1)
+                        throw new InvalidCursorError();
                     return context.json({
                         enabled: true,
-                        accountId: context.get('authContext').accountId,
-                        offers: await dependencies.offers(),
+                        accountId,
+                        ...cursorPage(
+                            offers.slice(previousIndex + 1),
+                            limit,
+                            (offer) => codec.encode(offer.productId),
+                        ),
                     });
-                } catch {
+                } catch (error) {
+                    if (error instanceof InvalidCursorError) throw error;
                     return context.json(
                         {
                             error: 'Ponudu paketa trenutačno nije moguće učitati.',

@@ -1,4 +1,5 @@
 import { clientAuthenticated } from '@gredice/client';
+import { collectCursorPages } from '@gredice/js/paginationClient';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useGameSceneRuntimeActive } from '../scene/sceneRuntimeActivity';
@@ -18,22 +19,26 @@ async function getDetailedRaisedBedInspectionReports(
     gardenId: number,
     signal?: AbortSignal,
 ) {
-    const response = await clientAuthenticated().api.gardens[':gardenId'][
-        'detailed-inspection-reports'
-    ].$get(
-        {
-            param: { gardenId: gardenId.toString() },
-        },
-        { init: { signal } },
-    );
-
-    if (!response.ok) {
-        throw new Error(
-            'Failed to load detailed raised bed inspection reports',
+    const reports = await collectCursorPages(async (cursor) => {
+        const response = await clientAuthenticated().api.gardens[':gardenId'][
+            'detailed-inspection-reports'
+        ].$get(
+            {
+                param: { gardenId: gardenId.toString() },
+                query: { cursor },
+            },
+            { init: { signal } },
         );
-    }
 
-    return response.json();
+        if (!response.ok) {
+            throw new Error(
+                'Failed to load detailed raised bed inspection reports',
+            );
+        }
+
+        return response.json();
+    });
+    return { reports };
 }
 
 export type DetailedRaisedBedInspectionReport = Awaited<
@@ -100,20 +105,36 @@ export function useMarkDetailedRaisedBedInspectionReportsSeen() {
             gardenId: number;
             notificationIds: string[];
         }) => {
-            const response = await clientAuthenticated().api.gardens[
-                ':gardenId'
-            ]['detailed-inspection-reports'].seen.$post({
-                param: { gardenId: gardenId.toString() },
-                json: { notificationIds },
-            });
+            const dismissedNotificationIds: string[] = [];
+            const batchSize = 100;
+            for (
+                let start = 0;
+                start < notificationIds.length;
+                start += batchSize
+            ) {
+                const response = await clientAuthenticated().api.gardens[
+                    ':gardenId'
+                ]['detailed-inspection-reports'].seen.$post({
+                    param: { gardenId: gardenId.toString() },
+                    json: {
+                        notificationIds: notificationIds.slice(
+                            start,
+                            start + batchSize,
+                        ),
+                    },
+                });
 
-            if (!response.ok) {
-                throw new Error(
-                    'Failed to dismiss detailed raised bed inspection reports',
+                if (!response.ok) {
+                    throw new Error(
+                        'Failed to dismiss detailed raised bed inspection reports',
+                    );
+                }
+                const batch = await response.json();
+                dismissedNotificationIds.push(
+                    ...batch.dismissedNotificationIds,
                 );
             }
-
-            return response.json();
+            return { dismissedNotificationIds };
         },
         onMutate: async (variables) => {
             const queryKey = detailedRaisedBedInspectionReportsQueryKey(
@@ -143,6 +164,11 @@ export function useMarkDetailedRaisedBedInspectionReportsSeen() {
         onError: (_error, _variables, context) => {
             if (context?.previous) {
                 queryClient.setQueryData(context.queryKey, context.previous);
+            }
+            if (context) {
+                void queryClient.invalidateQueries({
+                    queryKey: context.queryKey,
+                });
             }
         },
         onSuccess: () => {

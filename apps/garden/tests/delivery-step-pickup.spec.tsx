@@ -30,20 +30,23 @@ test('explains a pickup-location failure and recovers through retry', async ({
             }
 
             await route.fulfill({
-                body: JSON.stringify([
-                    {
-                        id: 7,
-                        name: 'Gredice Maksimir',
-                        street1: 'Maksimirska 1',
-                        street2: null,
-                        city: 'Zagreb',
-                        postalCode: '10000',
-                        countryCode: 'HR',
-                        isActive: true,
-                        createdAt: startAt.toISOString(),
-                        updatedAt: startAt.toISOString(),
-                    },
-                ]),
+                body: JSON.stringify({
+                    items: [
+                        {
+                            id: 7,
+                            name: 'Gredice Maksimir',
+                            street1: 'Maksimirska 1',
+                            street2: null,
+                            city: 'Zagreb',
+                            postalCode: '10000',
+                            countryCode: 'HR',
+                            isActive: true,
+                            createdAt: startAt.toISOString(),
+                            updatedAt: startAt.toISOString(),
+                        },
+                    ],
+                    nextCursor: null,
+                }),
                 contentType: 'application/json',
                 status: 200,
             });
@@ -51,21 +54,24 @@ test('explains a pickup-location failure and recovers through retry', async ({
     );
     await page.route('**/api/gredice/api/delivery/slots**', async (route) => {
         await route.fulfill({
-            body: JSON.stringify([
-                {
-                    id: 41,
-                    locationId: 7,
-                    type: 'pickup',
-                    startAt: startAt.toISOString(),
-                    endAt: endAt.toISOString(),
-                    closesAt: null,
-                    effectiveClosesAt: effectiveClosesAt.toISOString(),
-                    status: 'scheduled',
-                    createdAt: startAt.toISOString(),
-                    updatedAt: startAt.toISOString(),
-                    location: null,
-                },
-            ]),
+            body: JSON.stringify({
+                items: [
+                    {
+                        id: 41,
+                        locationId: 7,
+                        type: 'pickup',
+                        startAt: startAt.toISOString(),
+                        endAt: endAt.toISOString(),
+                        closesAt: null,
+                        effectiveClosesAt: effectiveClosesAt.toISOString(),
+                        status: 'scheduled',
+                        createdAt: startAt.toISOString(),
+                        updatedAt: startAt.toISOString(),
+                        location: null,
+                    },
+                ],
+                nextCursor: null,
+            }),
             contentType: 'application/json',
             status: 200,
         });
@@ -74,7 +80,7 @@ test('explains a pickup-location failure and recovers through retry', async ({
         '**/api/gredice/api/delivery/addresses**',
         async (route) => {
             await route.fulfill({
-                body: '[]',
+                json: { items: [], nextCursor: null },
                 contentType: 'application/json',
                 status: 200,
             });

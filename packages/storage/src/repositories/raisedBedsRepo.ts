@@ -386,6 +386,27 @@ export async function countRaisedBedsByAccount(
     return result[0]?.count ?? 0;
 }
 
+export async function getRaisedBedCountsByGardenIds(gardenIds: number[]) {
+    if (gardenIds.length === 0) return new Map<number, number>();
+
+    const rows = await storage()
+        .select({ gardenId: raisedBeds.gardenId, count: count() })
+        .from(raisedBeds)
+        .where(
+            and(
+                inArray(raisedBeds.gardenId, gardenIds),
+                eq(raisedBeds.isDeleted, false),
+            ),
+        )
+        .groupBy(raisedBeds.gardenId);
+
+    return new Map(
+        rows.flatMap(({ gardenId, count }) =>
+            gardenId === null ? [] : [[gardenId, count]],
+        ),
+    );
+}
+
 /**
  * Returns lightweight raised-bed label metadata for the provided IDs.
  * Duplicate IDs are ignored, deleted raised beds are excluded, and results are ordered by ID.
@@ -680,6 +701,7 @@ export async function getRaisedBedsForGardens(
     gardenIds: number[],
     filters?: {
         status?: string;
+        raisedBedIds?: number[];
     },
 ) {
     const uniqueGardenIds = Array.from(new Set(gardenIds));
@@ -689,7 +711,7 @@ export async function getRaisedBedsForGardens(
         raisedBedsByGardenId.set(gardenId, []);
     }
 
-    if (uniqueGardenIds.length === 0) {
+    if (uniqueGardenIds.length === 0 || filters?.raisedBedIds?.length === 0) {
         return raisedBedsByGardenId;
     }
 
@@ -701,6 +723,9 @@ export async function getRaisedBedsForGardens(
 
     if (filters?.status) {
         whereConditions.push(eq(raisedBeds.status, filters.status));
+    }
+    if (filters?.raisedBedIds) {
+        whereConditions.push(inArray(raisedBeds.id, filters.raisedBedIds));
     }
 
     const beds = await storage().query.raisedBeds.findMany({
@@ -773,6 +798,16 @@ export async function getRaisedBed(raisedBedId: number) {
         plantings: plantingsByRaisedBedId.get(raisedBed.id) ?? [],
         weedState: weedStatesByRaisedBedId.get(raisedBed.id) ?? null,
     };
+}
+
+export function getRaisedBedScope(raisedBedId: number) {
+    return storage().query.raisedBeds.findFirst({
+        columns: { id: true, accountId: true, gardenId: true },
+        where: and(
+            eq(raisedBeds.id, raisedBedId),
+            eq(raisedBeds.isDeleted, false),
+        ),
+    });
 }
 
 function buildWeedStatePayload({
@@ -1477,6 +1512,7 @@ export async function getRaisedBedSensors(raisedBedId: number) {
             inArray(raisedBedSensors.raisedBedId, raisedBedIds),
             eq(raisedBedSensors.isDeleted, false),
         ),
+        orderBy: asc(raisedBedSensors.id),
     });
 
     const uniqueSensors: typeof sensors = [];

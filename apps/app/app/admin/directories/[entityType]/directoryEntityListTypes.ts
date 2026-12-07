@@ -50,10 +50,9 @@ export type DirectoryEntityInventoryItem = {
 };
 
 export type DirectoryEntityListPage = {
-    entities: DirectoryEntityListEntity[];
+    items: DirectoryEntityListEntity[];
     inventoryItems: DirectoryEntityInventoryItem[];
-    hasMore: boolean;
-    nextOffset: number | null;
+    nextCursor: string | null;
     pageSize: number;
     totalCount: number;
 };

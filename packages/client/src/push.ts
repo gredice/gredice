@@ -1,3 +1,6 @@
+import { collectCursorPages } from '@gredice/js/paginationClient';
+import { clientAuthenticated } from './api-client';
+
 export type PushDeviceRegistrationPayload = {
     endpoint: string;
     keys: {
@@ -14,6 +17,17 @@ export type PushDeviceRegistrationPayload = {
     timezone?: string;
     permissionState: 'default' | 'granted' | 'denied';
 };
+
+export async function listPushDevices() {
+    return collectCursorPages(async (cursor) => {
+        const response =
+            await clientAuthenticated().api.notifications.devices.$get({
+                query: { cursor },
+            });
+        if (!response.ok) throw new Error('Uređaji za obavijesti nisu učitani');
+        return response.json();
+    });
+}
 
 export type BrowserPushSubscriptionJson = {
     endpoint?: string;

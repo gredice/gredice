@@ -130,6 +130,9 @@ export function SuncokretChatPanel({
     const [conversations, setConversations] = useState<
         SuncokretConversationSummary[]
     >([]);
+    const [conversationsCursor, setConversationsCursor] = useState<
+        string | null
+    >(null);
     const [conversationsLoading, setConversationsLoading] = useState(false);
     const [conversationsError, setConversationsError] = useState<string | null>(
         null,
@@ -404,18 +407,25 @@ export function SuncokretChatPanel({
         setMessages,
     ]);
 
-    const showConversationList = async () => {
-        if (loading || preparation || !restored) {
+    const loadConversationPage = async (cursor?: string) => {
+        if (loading || preparation || !restored || conversationsLoading) {
             return;
         }
 
-        setChatView('conversations');
+        const requestedAt = openRequestRef.current;
+        if (cursor === undefined) {
+            setConversations([]);
+            setConversationsCursor(null);
+            setChatView('conversations');
+        }
         setConversationsLoading(true);
         setConversationsError(null);
 
         try {
+            const query = new URLSearchParams(featureFlagQuery);
+            if (cursor) query.set('cursor', cursor);
             const response = await fetch(
-                `${apiOrigin}/api/ai/suncokret/conversations?${featureFlagQuery}`,
+                `${apiOrigin}/api/ai/suncokret/conversations?${query}`,
                 { credentials: 'include' },
             );
             if (!response.ok) {
@@ -423,16 +433,31 @@ export function SuncokretChatPanel({
             }
 
             const payload: unknown = await response.json();
-            const nextConversations = parseConversationListPayload(payload);
-            if (!nextConversations) {
+            const page = parseConversationListPayload(payload);
+            if (!page || (cursor !== undefined && page.nextCursor === cursor)) {
                 throw new Error('Invalid conversation list response');
             }
 
-            setConversations(nextConversations);
+            if (requestedAt !== openRequestRef.current) return;
+            setConversations((existing) => {
+                if (!cursor) return page.items;
+                const seen = new Set(
+                    existing.map((conversation) => conversation.id),
+                );
+                return [
+                    ...existing,
+                    ...page.items.filter(
+                        (conversation) => !seen.has(conversation.id),
+                    ),
+                ];
+            });
+            setConversationsCursor(page.nextCursor);
         } catch {
-            setConversationsError(
-                'Razgovori se trenutno ne mogu učitati. Pokušaj ponovno.',
-            );
+            if (requestedAt === openRequestRef.current) {
+                setConversationsError(
+                    'Razgovori se trenutno ne mogu učitati. Pokušaj ponovno.',
+                );
+            }
         } finally {
             setConversationsLoading(false);
         }
@@ -664,7 +689,7 @@ export function SuncokretChatPanel({
                                 loading || Boolean(preparation) || !restored
                             }
                             onClick={() => {
-                                void showConversationList();
+                                void loadConversationPage();
                             }}
                             icon={<GameHistoryIcon />}
                         />
@@ -713,6 +738,15 @@ export function SuncokretChatPanel({
                     currentConversationId={activeConversationId}
                     error={conversationsError}
                     loading={conversationsLoading}
+                    onLoadMore={
+                        conversationsCursor
+                            ? () => {
+                                  void loadConversationPage(
+                                      conversationsCursor,
+                                  );
+                              }
+                            : undefined
+                    }
                     onSelect={(conversationId) => {
                         void selectConversation(conversationId);
                     }}

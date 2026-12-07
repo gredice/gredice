@@ -158,6 +158,7 @@ export const surveys = pgTable(
         uniqueIndex('surveys_key_unique').on(table.key),
         index('surveys_status_idx').on(table.status),
         index('surveys_category_idx').on(table.category),
+        index('surveys_updated_id_idx').on(table.updatedAt, table.id),
     ],
 );
 
@@ -335,6 +336,9 @@ export const surveyAssignments = pgTable(
         index('survey_assignments_user_idx').on(table.userId),
         index('survey_assignments_status_idx').on(table.status),
         index('survey_assignments_send_idx').on(table.sendId),
+        index('survey_assignments_pending_account_created_id_idx')
+            .on(table.accountId, table.createdAt, table.id)
+            .where(sql`${table.status} in ('pending', 'started')`),
     ],
 );
 

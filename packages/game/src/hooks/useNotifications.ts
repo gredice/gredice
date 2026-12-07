@@ -7,15 +7,14 @@ export const notificationsQueryKey = ['notifications'];
 export function useNotifications(
     userId: string | undefined,
     read?: boolean,
-    page?: number,
     limit?: number,
 ) {
     const isLocalHudPreview = useIsLocalHudPreview();
     return useQuery({
         queryKey: isLocalHudPreview
             ? ['preview-notifications']
-            : read || page || limit
-              ? [...notificationsQueryKey, { read, page, limit, userId }]
+            : read || limit
+              ? [...notificationsQueryKey, { read, limit, userId }]
               : notificationsQueryKey,
         queryFn: isLocalHudPreview
             ? skipToken
@@ -26,14 +25,13 @@ export function useNotifications(
                           query: {
                               userId,
                               read: read ? 'true' : undefined,
-                              page: page?.toString(),
                               limit: limit?.toString(),
                           },
                       });
                   if (!response.ok) {
                       throw new Error('Failed to fetch notifications');
                   }
-                  return (await response.json()).map((notification) => ({
+                  return (await response.json()).items.map((notification) => ({
                       ...notification,
                       timestamp: new Date(notification.timestamp),
                       createdAt: new Date(notification.createdAt),

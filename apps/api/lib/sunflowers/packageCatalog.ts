@@ -1,5 +1,11 @@
-import type { SunflowerPackage } from '@gredice/storage';
+import {
+    getSunflowerPackageEligibilityForAccount,
+    getSunflowerPackages,
+    type SunflowerPackage,
+} from '@gredice/storage';
 import { z } from 'zod';
+import { resolver } from '../http/apiOpenApi';
+import { cursorCodec, cursorPage, paginationQuery } from '../http/pagination';
 
 const packageRoleSchema = z.enum(['initial_one_time', 'main', 'upsell']);
 const packageIneligibleReasonSchema = z.enum(['already_used']);
@@ -28,12 +34,37 @@ export const sunflowerPackageResponseSchema = z.object({
 });
 
 export const sunflowerPackageCatalogResponseSchema = z.object({
-    packages: z.array(sunflowerPackageResponseSchema),
+    items: z.array(sunflowerPackageResponseSchema),
+    nextCursor: z
+        .string()
+        .nullable()
+        .describe(
+            'Opaque token for the next page. Null means the catalog is exhausted.',
+        ),
     groups: z.object({
         initialOffer: z.array(z.string()),
         main: z.array(z.string()),
         upsell: z.array(z.string()),
     }),
+});
+
+export const sunflowerPackageCatalogQuery = z.object(paginationQuery());
+export const sunflowerPackageCatalogResponses = {
+    200: {
+        description:
+            'One page of active sunflower packages and its group membership.',
+        content: {
+            'application/json': {
+                schema: resolver(sunflowerPackageCatalogResponseSchema),
+            },
+        },
+    },
+    400: { description: 'Invalid page limit or cursor.' },
+};
+
+const catalogPosition = z.object({
+    displayOrder: z.number(),
+    code: z.string(),
 });
 
 export type SunflowerPackageResponse = z.infer<
@@ -72,12 +103,35 @@ export function sunflowerPackageToResponse(pkg: SunflowerPackage) {
     };
 }
 
-export function buildSunflowerPackageCatalogResponse(
-    packages: SunflowerPackage[],
+export async function getSunflowerPackageCatalogPage(
+    route: string,
+    accountId: string,
+    { cursor, limit }: z.infer<typeof sunflowerPackageCatalogQuery>,
 ) {
-    const responsePackages = packages.map(sunflowerPackageToResponse);
+    const codec = cursorCodec(
+        JSON.stringify([route, accountId]),
+        catalogPosition,
+    );
+    const after = cursor === undefined ? undefined : codec.decode(cursor);
+    const catalog = await getSunflowerPackages();
+    const rows = catalog
+        .filter(
+            (pkg) =>
+                after === undefined ||
+                pkg.displayOrder > after.displayOrder ||
+                (pkg.displayOrder === after.displayOrder &&
+                    pkg.code.localeCompare(after.code) > 0),
+        )
+        .slice(0, limit + 1);
+    const page = cursorPage(rows, limit, ({ code, displayOrder }) =>
+        codec.encode({ code, displayOrder }),
+    );
+    const responsePackages = (
+        await getSunflowerPackageEligibilityForAccount(accountId, page.items)
+    ).map(sunflowerPackageToResponse);
     return {
-        packages: responsePackages,
+        items: responsePackages,
+        nextCursor: page.nextCursor,
         groups: {
             initialOffer: responsePackages
                 .filter((pkg) => pkg.role === 'initial_one_time')

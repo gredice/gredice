@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { cursorCodec, cursorPage } from '@gredice/js/pagination';
+
 import {
     getAccounts,
     getAllOperations,
@@ -127,7 +129,7 @@ export type OperationsListContext = {
 };
 
 export const operationsListPageSize = 40;
-const maxOperationsListPageSize = 100;
+export const maxOperationsListPageSize = 100;
 
 export function normalizeOperationsListSortDirection(
     value: string | null,
@@ -312,25 +314,53 @@ function compareSortValues(left: string | number, right: string | number) {
     });
 }
 
-function compareOperations(
-    left: OperationsListOperation,
-    right: OperationsListOperation,
+function operationSortPosition(
+    operation: OperationsListOperation,
     sort: OperationsListSort,
 ) {
-    const compared = compareSortValues(
-        operationSortValue(left, sort.key),
-        operationSortValue(right, sort.key),
-    );
-
-    if (compared === 0) {
-        return right.rowId.localeCompare(left.rowId, 'hr', {
-            numeric: true,
-            sensitivity: 'base',
-        });
-    }
-
-    return sort.direction === 'asc' ? compared : -compared;
+    return {
+        value: operationSortValue(operation, sort.key),
+        rowId: operation.rowId,
+    };
 }
+
+type OperationSortPosition = ReturnType<typeof operationSortPosition>;
+
+function compareOperations(
+    left: OperationSortPosition,
+    right: OperationSortPosition,
+    sort: OperationsListSort,
+) {
+    const compared = compareSortValues(left.value, right.value);
+    if (compared !== 0) return sort.direction === 'asc' ? compared : -compared;
+    return right.rowId.localeCompare(left.rowId, 'hr', {
+        numeric: true,
+        sensitivity: 'base',
+    });
+}
+
+const operationCursorSchema = {
+    safeParse(
+        value: unknown,
+    ): { success: true; data: OperationSortPosition } | { success: false } {
+        if (
+            typeof value !== 'object' ||
+            value === null ||
+            !('rowId' in value) ||
+            !('value' in value)
+        )
+            return { success: false };
+        const { rowId, value: sortValue } = value;
+        if (
+            typeof rowId !== 'string' ||
+            (typeof sortValue !== 'string' && !Number.isFinite(sortValue))
+        )
+            return { success: false };
+        if (typeof sortValue !== 'string' && typeof sortValue !== 'number')
+            return { success: false };
+        return { success: true, data: { rowId, value: sortValue } };
+    },
+};
 
 function serializeOperation(
     operation: RawOperation,
@@ -680,7 +710,7 @@ export function buildOperationsListPage({
     context,
     fromDate,
     limit,
-    offset = 0,
+    cursor,
     operations,
     operationEntityIds = [],
     recordType = 'all',
@@ -689,7 +719,7 @@ export function buildOperationsListPage({
     context: OperationsListContext;
     fromDate?: Date;
     limit?: number;
-    offset?: number;
+    cursor?: string;
     operations: RawOperations;
     operationEntityIds?: number[];
     recordType?: OperationsListRecordType;
@@ -702,27 +732,44 @@ export function buildOperationsListPage({
             : filterOperationsByEntityIds(operations, operationEntityIds);
     const includeSowingTasks =
         recordType !== 'operation' && operationEntityIds.length === 0;
+    const codec = cursorCodec(
+        JSON.stringify([
+            'admin-operations',
+            fromDate?.toISOString() ?? null,
+            recordType,
+            [...new Set(operationEntityIds)].toSorted(
+                (left, right) => left - right,
+            ),
+            sort.key,
+            sort.direction,
+        ]),
+        operationCursorSchema,
+    );
+    const boundary = cursor === undefined ? undefined : codec.decode(cursor);
     const serializedOperations = [
         ...filteredOperations.map((operation) =>
             serializeOperation(operation, context),
         ),
         ...(includeSowingTasks ? serializeSowingTasks(context) : []),
-    ]
-        .filter((operation) =>
-            operationIsOnOrAfterFromDate(operation, fromDate),
-        )
-        .toSorted((left, right) => compareOperations(left, right, sort));
-    const safeOffset = Math.max(0, Math.trunc(offset));
-    const pageOperations = serializedOperations.slice(
-        safeOffset,
-        safeOffset + pageSize + 1,
+    ].filter((operation) => operationIsOnOrAfterFromDate(operation, fromDate));
+    const rows = serializedOperations.map((operation) => ({
+        operation,
+        position: operationSortPosition(operation, sort),
+    }));
+    const eligibleRows = boundary
+        ? rows.filter(
+              ({ position }) => compareOperations(position, boundary, sort) > 0,
+          )
+        : rows;
+    eligibleRows.sort((left, right) =>
+        compareOperations(left.position, right.position, sort),
     );
-    const hasMore = pageOperations.length > pageSize;
-
+    const page = cursorPage(eligibleRows, pageSize, ({ position }) =>
+        codec.encode(position),
+    );
     return {
-        operations: pageOperations.slice(0, pageSize),
-        hasMore,
-        nextOffset: hasMore ? safeOffset + pageSize : null,
+        items: page.items.map(({ operation }) => operation),
+        nextCursor: page.nextCursor,
         pageSize,
         totalCount: serializedOperations.length,
     };
@@ -732,7 +779,7 @@ export async function listOperationsPageFromContext({
     context,
     fromDate,
     limit,
-    offset = 0,
+    cursor,
     operationEntityIds = [],
     recordType = 'all',
     sort = defaultOperationsListSort,
@@ -740,7 +787,7 @@ export async function listOperationsPageFromContext({
     context: OperationsListContext;
     fromDate?: Date;
     limit?: number;
-    offset?: number;
+    cursor?: string;
     operationEntityIds?: number[];
     recordType?: OperationsListRecordType;
     sort?: OperationsListSort;
@@ -761,7 +808,7 @@ export async function listOperationsPageFromContext({
         context,
         fromDate,
         limit,
-        offset,
+        cursor,
         operationEntityIds,
         operations,
         recordType,

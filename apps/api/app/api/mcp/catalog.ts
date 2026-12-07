@@ -1,4 +1,5 @@
 import { getEntityTypes } from '@gredice/storage';
+import { paginationSchema } from '../../../lib/http/pagination';
 import {
     type McpToolName,
     mcpToolInputs,
@@ -15,6 +16,7 @@ type McpExposure =
 export type { McpExposure };
 
 type McpToolMetadata = {
+    outputSchema?: ReturnType<typeof paginationSchema>;
     name: McpToolName;
     description: string;
     domain: 'directories' | 'gardens' | 'commerce';
@@ -44,6 +46,30 @@ type McpResourceCatalogEntry =
 
 export type { McpResourceCatalogEntry, McpToolCatalogEntry };
 
+function listOutput(
+    idType: 'integer' | 'string',
+    metadata?: Record<string, object>,
+) {
+    return paginationSchema(
+        {
+            type: 'object',
+            required: ['id'],
+            properties: { id: { type: idType } },
+        },
+        metadata,
+    );
+}
+
+const totalMetadata = {
+    total: {
+        type: 'integer',
+        minimum: 0,
+        description: 'Total matching items.',
+    },
+};
+
+const gardenIdMetadata = { gardenId: { type: 'integer' } };
+
 const TOOL_METADATA: readonly McpToolMetadata[] = [
     {
         name: 'directories/get-plants',
@@ -51,6 +77,7 @@ const TOOL_METADATA: readonly McpToolMetadata[] = [
             'Get Croatian plant catalog with attributes and calendar data.',
         domain: 'directories',
         exposure: 'public-read',
+        outputSchema: listOutput('string', totalMetadata),
     },
     {
         name: 'directories/get-plant',
@@ -64,6 +91,7 @@ const TOOL_METADATA: readonly McpToolMetadata[] = [
             'List plant sorts with optional plant filter and pagination.',
         domain: 'directories',
         exposure: 'public-read',
+        outputSchema: listOutput('string', totalMetadata),
     },
     {
         name: 'directories/search-entities',
@@ -71,30 +99,41 @@ const TOOL_METADATA: readonly McpToolMetadata[] = [
             'Search directory entities by free text and optional type filters.',
         domain: 'directories',
         exposure: 'public-read',
+        outputSchema: listOutput('string', {
+            query: { type: 'string' },
+            entityTypes: { type: ['array', 'null'], items: { type: 'string' } },
+        }),
     },
     {
         name: 'directories/get-operations',
         description: 'List gardening operations with optional category filter.',
         domain: 'directories',
         exposure: 'public-read',
+        outputSchema: listOutput('string', totalMetadata),
     },
     {
         name: 'directories/get-seeds',
         description: 'List seeds with optional plant and variety filters.',
         domain: 'directories',
         exposure: 'public-read',
+        outputSchema: listOutput('string', totalMetadata),
     },
     {
         name: 'gardens/list-gardens',
         description: 'List gardens for the authenticated account.',
         domain: 'gardens',
         exposure: 'auth-read',
+        outputSchema: listOutput('integer'),
     },
     {
         name: 'gardens/list-raised-beds',
         description: 'List raised beds for an authenticated account garden.',
         domain: 'gardens',
         exposure: 'auth-read',
+        outputSchema: listOutput('integer', {
+            ...gardenIdMetadata,
+            gardenName: { type: 'string' },
+        }),
     },
     {
         name: 'gardens/get-garden-composition',
@@ -115,6 +154,7 @@ const TOOL_METADATA: readonly McpToolMetadata[] = [
             'List scheduled and completed operations for a garden, including gardener notes left on completed or blocked operations.',
         domain: 'gardens',
         exposure: 'auth-read',
+        outputSchema: listOutput('integer', gardenIdMetadata),
     },
     {
         name: 'gardens/get-lifecycle-context',
@@ -127,18 +167,24 @@ const TOOL_METADATA: readonly McpToolMetadata[] = [
         description: 'Get previous AI suggestions saved for a raised bed.',
         domain: 'gardens',
         exposure: 'auth-read',
+        outputSchema: listOutput('integer', {
+            ...gardenIdMetadata,
+            raisedBedId: { type: 'integer' },
+        }),
     },
     {
         name: 'commerce/get-products',
         description: 'List plant-sort products available for cart actions.',
         domain: 'commerce',
         exposure: 'public-read',
+        outputSchema: listOutput('string', totalMetadata),
     },
     {
         name: 'commerce/search-products',
         description: 'Search plant-sort products available for cart actions.',
         domain: 'commerce',
         exposure: 'public-read',
+        outputSchema: listOutput('string', totalMetadata),
     },
     {
         name: 'commerce/get-product',
@@ -223,6 +269,7 @@ export function getMcpTools() {
         name: tool.name,
         description: tool.description,
         inputSchema: tool.inputSchema,
+        outputSchema: tool.outputSchema,
         annotations: getMcpToolAnnotations(tool),
     }));
 }

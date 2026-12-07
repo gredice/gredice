@@ -22,7 +22,10 @@ test('catalogue loading and HTTP failure preserve paid contents and retry the ca
             });
         await route.fulfill({
             status: attempts === 1 ? 503 : 200,
-            json: attempts === 1 ? { error: 'unavailable' } : blocks,
+            json:
+                attempts === 1
+                    ? { error: 'unavailable' }
+                    : { items: blocks, nextCursor: null },
         });
     });
     await mount(
@@ -182,8 +185,7 @@ test('inventory loading, failure retry and empty states use actual API query', a
                     : {
                           enabled: true,
                           accountId: 'pack-account',
-                          purchases: [],
-                          hasMore: false,
+                          items: [],
                           nextCursor: null,
                       },
             ),
@@ -220,12 +222,11 @@ test('owned pagination appends repeat purchases without losing earlier contents'
             body: JSON.stringify({
                 enabled: true,
                 accountId: 'pack-account',
-                purchases: [
+                items: [
                     createOwnedGardenPackFixture(
                         cursor ? 'purchase-page-two' : 'purchase-page-one',
                     ),
                 ],
-                hasMore: !cursor,
                 nextCursor: cursor ? null : 'fixture-cursor',
             }),
         });
@@ -253,10 +254,7 @@ test('account switching clears visible previous-owner data and rejects mismatche
             body: JSON.stringify({
                 enabled: true,
                 accountId: correctOwner ? 'account-two' : 'pack-account',
-                purchases: [
-                    createOwnedGardenPackFixture('purchase-new-account'),
-                ],
-                hasMore: false,
+                items: [createOwnedGardenPackFixture('purchase-new-account')],
                 nextCursor: null,
             }),
         });
@@ -292,8 +290,7 @@ test('authoritative server rollout hides tab despite a public UI flag', async ({
             body: JSON.stringify({
                 enabled: false,
                 accountId: null,
-                purchases: [],
-                hasMore: false,
+                items: [],
                 nextCursor: null,
             }),
         }),

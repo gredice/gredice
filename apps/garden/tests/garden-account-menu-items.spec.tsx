@@ -293,7 +293,10 @@ test.describe('Garden account menu items', () => {
         await page.route('**/api/gredice/api/gardens', async (route) => {
             await route.fulfill({
                 contentType: 'application/json',
-                body: JSON.stringify(otherAccountGardenList),
+                body: JSON.stringify({
+                    items: otherAccountGardenList,
+                    nextCursor: null,
+                }),
             });
         });
         await mount(<SandboxFirstGardenAccountMenuItemsStory />);
@@ -345,7 +348,10 @@ test.describe('Garden account menu items', () => {
             async (route) => {
                 await route.fulfill({
                     contentType: 'application/json',
-                    body: JSON.stringify(accountGroupsWithOtherDefault),
+                    body: JSON.stringify({
+                        items: accountGroupsWithOtherDefault,
+                        nextCursor: null,
+                    }),
                 });
             },
         );
@@ -411,7 +417,10 @@ test.describe('Garden account menu items', () => {
             async (route) => {
                 await route.fulfill({
                     contentType: 'application/json',
-                    body: JSON.stringify(accountGroupsWithCurrentDefault),
+                    body: JSON.stringify({
+                        items: accountGroupsWithCurrentDefault,
+                        nextCursor: null,
+                    }),
                 });
             },
         );
@@ -461,7 +470,10 @@ test.describe('Garden account menu items', () => {
             async (route) => {
                 await route.fulfill({
                     contentType: 'application/json',
-                    body: JSON.stringify(accountGroupsWithOtherDefault),
+                    body: JSON.stringify({
+                        items: accountGroupsWithOtherDefault,
+                        nextCursor: null,
+                    }),
                 });
             },
         );
@@ -572,7 +584,10 @@ test.describe('Garden account menu items', () => {
             await gardenListRefreshCanComplete;
             await route.fulfill({
                 contentType: 'application/json',
-                body: JSON.stringify(otherAccountGardenList),
+                body: JSON.stringify({
+                    items: otherAccountGardenList,
+                    nextCursor: null,
+                }),
             });
         });
 
@@ -635,7 +650,10 @@ test.describe('Garden account menu items', () => {
         await page.route('**/api/gredice/api/gardens', async (route) => {
             await route.fulfill({
                 contentType: 'application/json',
-                body: JSON.stringify(otherAccountGardenList),
+                body: JSON.stringify({
+                    items: otherAccountGardenList,
+                    nextCursor: null,
+                }),
             });
         });
 

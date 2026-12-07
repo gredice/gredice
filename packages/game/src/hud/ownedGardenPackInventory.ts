@@ -12,7 +12,7 @@ const supportedModels = new Set([
     ...getLocalSandboxBlockData().map((block) => block.information.name),
 ]);
 
-export type OwnedGardenPack = GardenPackInventoryResponse['purchases'][number];
+export type OwnedGardenPack = GardenPackInventoryResponse['items'][number];
 export type OwnedGardenPackLine = OwnedGardenPack['lines'][number];
 export type GardenPackInventoryUnit = Pick<
     OwnedGardenPackLine,

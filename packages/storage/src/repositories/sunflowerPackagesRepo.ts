@@ -984,8 +984,9 @@ export async function getSunflowerPackageByCode(
 
 export async function getSunflowerPackageEligibilityForAccount(
     accountId: string,
+    catalog?: SunflowerPackage[],
 ) {
-    const packages = await getSunflowerPackages();
+    const packages = catalog ?? (await getSunflowerPackages());
     const purchasedOneTimeCodes = await Promise.all(
         packages
             .filter((pkg) => pkg.isOneTime && pkg.oneTimeScope === 'account')

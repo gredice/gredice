@@ -1,4 +1,4 @@
-import { relations } from 'drizzle-orm';
+import { relations, sql } from 'drizzle-orm';
 import {
     boolean,
     decimal,
@@ -64,6 +64,9 @@ export const invoices = pgTable(
     (table) => [
         index('invoices_invoice_number_idx').on(table.invoiceNumber),
         index('invoices_account_id_idx').on(table.accountId),
+        index('invoices_account_timeline_idx')
+            .on(table.accountId, table.issueDate, table.id)
+            .where(sql`${table.isDeleted} = false`),
         index('invoices_transaction_id_idx').on(table.transactionId),
         index('invoices_status_idx').on(table.status),
         index('invoices_issue_date_idx').on(table.issueDate),

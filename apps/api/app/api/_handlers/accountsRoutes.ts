@@ -17,16 +17,17 @@ import {
     getAccountGardens,
     getAccountInvitationByToken,
     getAccountInvitations,
-    getAccountInvitationsByEmail,
     getAccountReferralState,
     getAccountUsers,
+    getAccountUsersPage,
     getGarden,
     getGardenBlocks,
     getOrCreateSunflowerDropSpawn,
+    getPendingAccountInvitationsPage,
     getReferralAccountSummary,
-    getSunflowerPackageEligibilityForAccount,
     getSunflowers,
     getSunflowersHistory,
+    getSunflowersHistoryPage,
     getTutorialChecklistState,
     getUser,
     getUserDefaultGarden,
@@ -69,7 +70,6 @@ import { isSunflowerDropWeatherEligible } from '../../../lib/garden/sunflowerDro
 import { setCookie as setResponseCookie } from '../../../lib/http/apiCookies';
 import {
     describeRoute,
-    resolver,
     validator as zValidator,
 } from '../../../lib/http/apiOpenApi';
 import { defineApiRoute } from '../../../lib/http/apiRoute';
@@ -77,10 +77,17 @@ import {
     type AuthVariables,
     authValidator,
 } from '../../../lib/http/authValidator';
+import {
+    cursorCodec,
+    cursorPage,
+    paginationQuery,
+    paginationResponse,
+} from '../../../lib/http/pagination';
 import { getPostHogClient } from '../../../lib/posthog-server';
 import {
-    buildSunflowerPackageCatalogResponse,
-    sunflowerPackageCatalogResponseSchema,
+    getSunflowerPackageCatalogPage,
+    sunflowerPackageCatalogQuery,
+    sunflowerPackageCatalogResponses,
 } from '../../../lib/sunflowers/packageCatalog';
 import { getBjelovarForecast } from '../../../lib/weather/forecast';
 import { populateWeatherFromSymbol } from '../../../lib/weather/populateWeatherFromSymbol';
@@ -304,14 +311,24 @@ const app = {
         '/current/users',
         describeRoute({
             description: 'Get users assigned to the current account',
+            security: authSecurity,
+            responses: paginationResponse({
+                type: 'object',
+                properties: { id: { type: 'string' } },
+            }),
         }),
         authValidator(['user', 'admin']),
+        zValidator('query', z.object(paginationQuery())),
         async (context) => {
             const { accountId } = context.get('authContext');
-            const users = await getAccountUsers(accountId);
+            const page = await getAccountUsersPage(
+                accountId,
+                context.req.valid('query'),
+            );
 
-            return context.json(
-                users.map((accountUser) => ({
+            return context.json({
+                nextCursor: page.nextCursor,
+                items: page.items.map((accountUser) => ({
                     id: accountUser.user.id,
                     userName: accountUser.user.userName,
                     displayName: safeUserDisplayName(
@@ -322,7 +339,7 @@ const app = {
                     achievementCount: accountUser.user.achievementCount,
                     assignedAt: accountUser.createdAt.toISOString(),
                 })),
-            );
+            });
         },
     ),
     patchCurrent: route(
@@ -599,45 +616,57 @@ const app = {
         '/current/sunflowers/packages',
         describeRoute({
             description:
-                'Get active sunflower packages with eligibility for the current account',
+                'List active sunflower packages with eligibility for the current account.',
             security: authSecurity,
-            responses: {
-                200: {
-                    description: 'Active sunflower package catalog',
-                    content: {
-                        'application/json': {
-                            schema: resolver(
-                                sunflowerPackageCatalogResponseSchema,
-                            ),
-                        },
-                    },
-                },
-            },
+            responses: sunflowerPackageCatalogResponses,
         }),
+        zValidator('query', sunflowerPackageCatalogQuery),
         authValidator(['user', 'admin']),
         async (context) => {
             const { accountId } = context.get('authContext');
-            const packages =
-                await getSunflowerPackageEligibilityForAccount(accountId);
-            return context.json(buildSunflowerPackageCatalogResponse(packages));
+            const page = await getSunflowerPackageCatalogPage(
+                'account-sunflower-packages',
+                accountId,
+                context.req.valid('query'),
+            );
+            return context.json(page);
         },
     ),
     getCurrentSunflowers: route(
         '/current/sunflowers',
         describeRoute({
-            description: 'Get the current account sunflowers',
+            description:
+                'Get the current sunflower balance and list account history, newest first.',
+            security: authSecurity,
+            responses: paginationResponse(
+                {
+                    type: 'object',
+                    properties: {
+                        id: { type: 'integer' },
+                        createdAt: { type: 'string', format: 'date-time' },
+                        amount: { type: 'integer' },
+                        reason: { type: 'string' },
+                    },
+                },
+                { amount: { type: 'integer' } },
+            ),
         }),
         authValidator(['user', 'admin']),
+        zValidator('query', z.object(paginationQuery())),
         async (context) => {
             const { accountId } = context.get('authContext');
             const [accountSunflowers, accountSunflowersHistory] =
                 await Promise.all([
                     getSunflowers(accountId),
-                    getSunflowersHistory(accountId, 0, 1000),
+                    getSunflowersHistoryPage(
+                        accountId,
+                        context.req.valid('query'),
+                    ),
                 ]);
             return context.json({
                 amount: accountSunflowers,
-                history: accountSunflowersHistory.map((event) => ({
+                nextCursor: accountSunflowersHistory.nextCursor,
+                items: accountSunflowersHistory.items.map((event) => ({
                     id: event.id,
                     createdAt: event.createdAt.toISOString(),
                     amount:
@@ -823,13 +852,23 @@ const app = {
         '/current/invitations',
         describeRoute({
             description: 'Get pending invitations for the current account',
+            security: authSecurity,
+            responses: paginationResponse({
+                type: 'object',
+                properties: { id: { type: 'integer' } },
+            }),
         }),
         authValidator(['user', 'admin']),
+        zValidator('query', z.object(paginationQuery())),
         async (context) => {
             const { accountId } = context.get('authContext');
-            const invitations = await getAccountInvitations(accountId);
-            return context.json(
-                invitations.map((invitation) => ({
+            const page = await getPendingAccountInvitationsPage(
+                { accountId },
+                context.req.valid('query'),
+            );
+            return context.json({
+                nextCursor: page.nextCursor,
+                items: page.items.map((invitation) => ({
                     id: invitation.id,
                     email: invitation.email,
                     status: invitation.status,
@@ -843,7 +882,7 @@ const app = {
                     expiresAt: invitation.expiresAt.toISOString(),
                     createdAt: invitation.createdAt.toISOString(),
                 })),
-            );
+            });
         },
     ),
     postCurrentInvitations: route(
@@ -1067,8 +1106,14 @@ const app = {
         describeRoute({
             description:
                 'Get pending invitations for the current user by email',
+            security: authSecurity,
+            responses: paginationResponse({
+                type: 'object',
+                properties: { id: { type: 'integer' } },
+            }),
         }),
         authValidator(['user', 'admin']),
+        zValidator('query', z.object(paginationQuery())),
         async (context) => {
             const { userId } = context.get('authContext');
             const user = await getUser(userId);
@@ -1076,11 +1121,13 @@ const app = {
                 return context.json({ error: 'User not found' }, 404);
             }
 
-            const invitations = await getAccountInvitationsByEmail(
-                user.userName,
+            const page = await getPendingAccountInvitationsPage(
+                { email: user.userName },
+                context.req.valid('query'),
             );
-            return context.json(
-                invitations.map((invitation) => ({
+            return context.json({
+                nextCursor: page.nextCursor,
+                items: page.items.map((invitation) => ({
                     id: invitation.id,
                     token: invitation.token,
                     invitedBy: {
@@ -1093,7 +1140,7 @@ const app = {
                     expiresAt: invitation.expiresAt.toISOString(),
                     createdAt: invitation.createdAt.toISOString(),
                 })),
-            );
+            });
         },
     ),
     getGardens: route(
@@ -1102,28 +1149,49 @@ const app = {
             description:
                 'Get garden picker groups for every account the current user can access.',
             security: authSecurity,
+            responses: paginationResponse({
+                type: 'object',
+                properties: {
+                    accountId: { type: 'string' },
+                    name: { type: 'string' },
+                    isCurrent: { type: 'boolean' },
+                    gardens: { type: 'array', items: { type: 'object' } },
+                },
+            }),
         }),
         authValidator(['user', 'admin']),
+        zValidator('query', z.object(paginationQuery())),
         async (context) => {
             const {
                 accountId: currentAccountId,
                 user,
                 userId,
             } = context.get('authContext');
+            const { cursor, limit } = context.req.valid('query');
+            const codec = cursorCodec(
+                JSON.stringify(['account-gardens', userId, currentAccountId]),
+                z.object({ otherAccount: z.boolean(), id: z.string() }),
+            );
+            const boundary =
+                cursor === undefined ? undefined : codec.decode(cursor);
+            const compare = (
+                left: { otherAccount: boolean; id: string },
+                right: { otherAccount: boolean; id: string },
+            ) =>
+                Number(left.otherAccount) - Number(right.otherAccount) ||
+                left.id.localeCompare(right.id);
+            const groups = [...new Set([currentAccountId, ...user.accountIds])]
+                .map((id) => ({ id, otherAccount: id !== currentAccountId }))
+                .filter((entry) => !boundary || compare(entry, boundary) > 0)
+                .sort(compare);
+            const page = cursorPage(groups, limit, codec.encode);
             const [currentUser, defaultGarden] = await Promise.all([
                 getUser(userId),
                 getUserDefaultGarden(userId),
             ]);
             const fallbackEmail = currentUser?.userName ?? 'Gredice';
-            const orderedAccountIds = [
-                currentAccountId,
-                ...user.accountIds.filter(
-                    (accountId) => accountId !== currentAccountId,
-                ),
-            ];
-
             const accountGardenGroups = await Promise.all(
-                orderedAccountIds.map(async (accountId) => {
+                page.items.map(async ({ id: accountId }) => {
                     const [accountUsers, gardens] = await Promise.all([
                         getAccountUsers(accountId),
                         getAccountGardens(accountId),
@@ -1146,7 +1214,10 @@ const app = {
                 }),
             );
 
-            return context.json(accountGardenGroups);
+            return context.json({
+                items: accountGardenGroups,
+                nextCursor: page.nextCursor,
+            });
         },
     ),
     putGardensDefault: route(

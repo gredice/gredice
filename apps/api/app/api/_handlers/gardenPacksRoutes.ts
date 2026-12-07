@@ -25,6 +25,8 @@ import {
     authValidator,
 } from '../../../lib/http/authValidator';
 
+import { paginationResponse } from '../../../lib/http/pagination';
+
 const route = defineApiRoute<{ Variables: AuthVariables }>();
 
 export type GardenPacksRouteDependencies = {
@@ -58,11 +60,22 @@ export function createGardenPacksRoutes(
                 security: authSecurity,
                 tags: ['Garden packs'],
                 responses: {
-                    200: {
-                        description:
-                            'Owned pack data or storage-disabled result.',
-                    },
-                    400: { description: 'Invalid request or cursor.' },
+                    ...paginationResponse(
+                        {
+                            type: 'object',
+                            properties: {
+                                purchaseId: { type: 'string', format: 'uuid' },
+                                lines: {
+                                    type: 'array',
+                                    items: { type: 'object' },
+                                },
+                            },
+                        },
+                        {
+                            enabled: { type: 'boolean' },
+                            accountId: { type: ['string', 'null'] },
+                        },
+                    ),
                     401: { description: 'Authentication required.' },
                 },
             }),
@@ -79,8 +92,7 @@ export function createGardenPacksRoutes(
                     return context.json({
                         enabled: false,
                         accountId: null,
-                        purchases,
-                        hasMore: false,
+                        items: purchases,
                         nextCursor: null,
                     });
                 try {

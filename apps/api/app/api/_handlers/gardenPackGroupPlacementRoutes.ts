@@ -5,7 +5,9 @@ import {
 import {
     gardenPackGroupPlacementBodySchema,
     gardenPackGroupPlacementIdentitySchema,
+    gardenPackLayoutsResponseSchema,
 } from '@gredice/storage/gardenPackGroupPlacementContract';
+import { z } from 'zod';
 import { getBlockData } from '../../../lib/blocks/blockDataService';
 import { authSecurity } from '../../../lib/docs/security';
 import { settleGardenEconomicMutationDependency } from '../../../lib/garden/gardenEconomicMutationDependency';
@@ -20,6 +22,7 @@ import {
 } from '../../../lib/garden/gardenPackRollout';
 import {
     describeRoute,
+    resolver,
     validator as zValidator,
 } from '../../../lib/http/apiOpenApi';
 import { defineApiRoute } from '../../../lib/http/apiRoute';
@@ -27,6 +30,12 @@ import {
     type AuthVariables,
     authValidator,
 } from '../../../lib/http/authValidator';
+
+import {
+    cursorCodec,
+    cursorPage,
+    paginationQuery,
+} from '../../../lib/http/pagination';
 
 const route = defineApiRoute<{ Variables: AuthVariables }>();
 
@@ -53,9 +62,20 @@ export function createGardenPackGroupPlacementRoutes(
                 tags: ['Garden packs'],
                 responses: {
                     200: {
-                        description: 'Owned layouts or empty disabled result.',
+                        description:
+                            'One page of owned layouts or an empty disabled result.',
+                        content: {
+                            'application/json': {
+                                schema: resolver(
+                                    gardenPackLayoutsResponseSchema,
+                                ),
+                            },
+                        },
                     },
-                    400: { description: 'Invalid purchase identifier.' },
+                    400: {
+                        description:
+                            'Invalid purchase identifier, limit or cursor.',
+                    },
                     401: { description: 'Authentication required.' },
                     404: { description: 'Owned purchase not found.' },
                 },
@@ -67,6 +87,7 @@ export function createGardenPackGroupPlacementRoutes(
                     purchaseId: true,
                 }),
             ),
+            zValidator('query', z.object(paginationQuery(3, 3))),
             async (context) => {
                 context.header('Cache-Control', 'private, no-store');
                 const purchaseId = context.req.valid('param').purchaseId;
@@ -78,9 +99,17 @@ export function createGardenPackGroupPlacementRoutes(
                         enabled: false,
                         accountId: null,
                         purchaseId,
-                        layouts: [],
+                        items: [],
+                        nextCursor: null,
                     });
                 const accountId = context.get('authContext').accountId;
+                const { cursor, limit } = context.req.valid('query');
+                const codec = cursorCodec(
+                    JSON.stringify(['pack-layouts', accountId, purchaseId]),
+                    z.string().min(1),
+                );
+                const afterId =
+                    cursor === undefined ? undefined : codec.decode(cursor);
                 const pack = await dependencies.getPack(accountId, purchaseId);
                 if (!pack)
                     return context.json(
@@ -111,7 +140,19 @@ export function createGardenPackGroupPlacementRoutes(
                     enabled: true,
                     accountId,
                     purchaseId,
-                    layouts,
+                    ...cursorPage(
+                        layouts
+                            .filter(
+                                (layout) =>
+                                    afterId === undefined ||
+                                    layout.id.localeCompare(afterId) > 0,
+                            )
+                            .sort((left, right) =>
+                                left.id.localeCompare(right.id),
+                            ),
+                        limit,
+                        (layout) => codec.encode(layout.id),
+                    ),
                 });
             },
         ),

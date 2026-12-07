@@ -1,4 +1,5 @@
 import { clientAuthenticated } from '@gredice/client';
+import { collectCursorPages } from '@gredice/js/paginationClient';
 import { useQuery } from '@tanstack/react-query';
 import { useOptionalGameState } from '../useGameState';
 
@@ -13,14 +14,17 @@ export function useDeliveryRequests(options: { enabled?: boolean } = {}) {
     return useQuery({
         queryKey: deliveryRequestsQueryKey,
         enabled: authenticatedGardenQueriesEnabled && (options.enabled ?? true),
-        queryFn: async () => {
-            const response =
-                await clientAuthenticated().api.delivery.requests.$get();
-            if (response.status !== 200) {
-                throw new Error('Failed to fetch delivery requests');
-            }
-            return await response.json();
-        },
+        queryFn: () =>
+            collectCursorPages(async (cursor) => {
+                const response =
+                    await clientAuthenticated().api.delivery.requests.$get({
+                        query: { cursor, limit: 100 },
+                    });
+                if (response.status !== 200) {
+                    throw new Error('Failed to fetch delivery requests');
+                }
+                return response.json();
+            }),
     });
 }
 

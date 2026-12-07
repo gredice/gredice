@@ -170,7 +170,10 @@ test('Suncokret continues and reopens multi-step chats with redacted tool errors
             case '/api/data/weather/now':
                 throw new Error(privateError);
             case '/api/data/weather':
-                return Response.json([{ forecast: 'sunny' }]);
+                return Response.json({
+                    items: [{ forecast: 'sunny' }],
+                    nextCursor: null,
+                });
             case '/api/mcp':
                 return Response.json(
                     {

@@ -72,7 +72,7 @@ test('garden diary scopes reads and preserves position, upcoming, and historical
                     createdAt: new Date('2026-03-20T12:00:00Z'),
                 },
             ],
-            nextCursor: 7,
+            nextCursor: { id: 51, sortAt: '2026-03-30T12:00:00.123456Z' },
             total: 8,
         }),
     );
@@ -125,9 +125,9 @@ test('garden diary scopes reads and preserves position, upcoming, and historical
     });
     assert.equal(getPage.mock.callCount(), 0);
 
-    const upcoming = await request(
-        '?raisedBedId=31&positionIndex=4&upcomingFrom=2026-03-30&cursor=5&limit=2&plantingId=4',
-    );
+    const upcomingQuery =
+        '?raisedBedId=31&positionIndex=4&upcomingFrom=2026-03-30&limit=2&plantingId=4';
+    const upcoming = await request(upcomingQuery);
     assert.equal(upcoming.status, 200);
     assert.deepEqual(getPage.mock.calls[0]?.arguments, [
         {
@@ -136,7 +136,7 @@ test('garden diary scopes reads and preserves position, upcoming, and historical
             raisedBedId: 31,
             raisedBedFieldIds: [41],
             plantingId: 4,
-            cursor: 5,
+            cursor: undefined,
             limit: 2,
             includeCompleted: undefined,
             upcoming: {
@@ -147,18 +147,32 @@ test('garden diary scopes reads and preserves position, upcoming, and historical
     ]);
     const upcomingPage = await upcoming.json();
     assert.equal(upcomingPage.items[0]?.targetLabel, 'Polje 5 • Sjetva');
-    assert.equal(upcomingPage.nextCursor, 7);
+    assert.match(upcomingPage.nextCursor, /^[\w-]+$/);
     assert.equal(upcomingPage.total, 8);
+    const continued = await request(
+        `${upcomingQuery}&cursor=${upcomingPage.nextCursor}`,
+    );
+    assert.equal(continued.status, 200);
+    assert.deepEqual(getPage.mock.calls[1]?.arguments[0].cursor, {
+        id: 51,
+        sortAt: '2026-03-30T12:00:00.123456Z',
+    });
+    const wrongFilter = await request(
+        `?raisedBedId=31&cursor=${upcomingPage.nextCursor}`,
+    );
+    assert.equal(wrongFilter.status, 400);
+    assert.equal((await request('?cursor=5')).status, 400);
+    assert.equal(getPage.mock.callCount(), 2);
 
     const historical = await request(
         '?raisedBedId=31&raisedBedFieldId=49&positionIndex=7&includeCompleted=true',
     );
     assert.equal(historical.status, 200);
     assert.deepEqual(
-        getPage.mock.calls[1]?.arguments[0].raisedBedFieldIds,
+        getPage.mock.calls[2]?.arguments[0].raisedBedFieldIds,
         [49],
     );
-    assert.equal(getPage.mock.calls[1]?.arguments[0].includeCompleted, true);
+    assert.equal(getPage.mock.calls[2]?.arguments[0].includeCompleted, true);
     assert.equal(
         (await historical.json()).items[0]?.targetLabel,
         'Gredica: Sjetva',

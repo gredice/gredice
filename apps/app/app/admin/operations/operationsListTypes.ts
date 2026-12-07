@@ -103,9 +103,8 @@ export type OperationEntityFilterOption = {
 };
 
 export type OperationsListPage = {
-    operations: OperationsListOperation[];
-    hasMore: boolean;
-    nextOffset: number | null;
+    items: OperationsListOperation[];
+    nextCursor: string | null;
     pageSize: number;
     totalCount: number;
 };

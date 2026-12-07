@@ -9,6 +9,12 @@ import {
     plantHealthOperationIntentForAttributeDefinition,
 } from '@gredice/storage';
 import type { OpenAPIV3_1 } from 'openapi-types';
+import {
+    communityEditHistoryItemSchema,
+    directoryPaginationParameters,
+    directoryPaginationResponse,
+    directoryPaginationSchema,
+} from './directoryPaginationSchemas';
 
 export type DirectoryAttributeDefinition = Pick<
     ExtendedAttributeDefinition,
@@ -405,27 +411,19 @@ async function openApiEntitiesDoc(
             [`/entities/${entityType.name}`]: {
                 get: {
                     summary: `/entities/${entityType.name}`,
-                    description: `Get all entities of type ${entityType.name}.`,
-                    responses: {
-                        200: {
-                            description: 'Successful response',
-                            content: {
-                                'application/json': {
-                                    schema: {
-                                        type: 'array',
-                                        items: {
-                                            $ref: `#/components/schemas/entity-${entityType.name}`,
-                                        },
-                                    },
-                                },
-                            },
-                        },
-                    },
+                    description: `Get published entities of type ${entityType.name} in ascending entity ID order.`,
+                    parameters: directoryPaginationParameters(),
+                    responses: directoryPaginationResponse(
+                        `entity-${entityType.name}-page`,
+                    ),
                 },
             },
         },
         components: {
             schemas: {
+                [`entity-${entityType.name}-page`]: directoryPaginationSchema({
+                    $ref: `#/components/schemas/entity-${entityType.name}`,
+                }),
                 [`entity-${entityType.name}`]: {
                     type: 'object',
                     properties,
@@ -672,22 +670,9 @@ export async function openApiDocs(
     paths['/pages'] = {
         get: {
             summary: '/pages',
-            description: 'Get published CMS pages.',
-            responses: {
-                200: {
-                    description: 'Successful response',
-                    content: {
-                        'application/json': {
-                            schema: {
-                                type: 'array',
-                                items: {
-                                    $ref: '#/components/schemas/page-summary',
-                                },
-                            },
-                        },
-                    },
-                },
-            },
+            description: 'Get published CMS pages in descending page ID order.',
+            parameters: directoryPaginationParameters(),
+            responses: directoryPaginationResponse('cms-page-list'),
         },
     };
 
@@ -724,31 +709,9 @@ export async function openApiDocs(
                         ],
                     },
                 },
-                {
-                    name: 'limit',
-                    in: 'query',
-                    required: false,
-                    schema: { type: 'integer', minimum: 1, maximum: 50 },
-                },
-                {
-                    name: 'offset',
-                    in: 'query',
-                    required: false,
-                    schema: { type: 'integer', minimum: 0, maximum: 500 },
-                },
+                ...directoryPaginationParameters(20, 50),
             ],
-            responses: {
-                200: {
-                    description: 'Successful response',
-                    content: {
-                        'application/json': {
-                            schema: {
-                                $ref: '#/components/schemas/directory-search-response',
-                            },
-                        },
-                    },
-                },
-            },
+            responses: directoryPaginationResponse('directory-search-response'),
         },
     };
 
@@ -829,6 +792,22 @@ export async function openApiDocs(
         },
     };
 
+    paths['/community-edits/mine'] = {
+        get: {
+            summary: '/community-edits/mine',
+            description:
+                "Get the signed-in user's edit requests and entity suggestions, newest first. The accepted count covers their entire history.",
+            security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+            parameters: directoryPaginationParameters(),
+            responses: {
+                ...directoryPaginationResponse(
+                    'community-edit-history-response',
+                ),
+                401: { description: 'Authentication is required.' },
+            },
+        },
+    };
+
     paths['/community-edits'] = {
         post: {
             summary: '/community-edits',
@@ -873,6 +852,20 @@ export async function openApiDocs(
     };
 
     if (baseDoc.components?.schemas) {
+        baseDoc.components.schemas['cms-page-list'] = directoryPaginationSchema(
+            {
+                $ref: '#/components/schemas/page-summary',
+            },
+        );
+        baseDoc.components.schemas['directory-search-response'] =
+            directoryPaginationSchema(
+                { $ref: '#/components/schemas/directory-search-result' },
+                { query: { type: 'string' } },
+            );
+        baseDoc.components.schemas['community-edit-history-response'] =
+            directoryPaginationSchema(communityEditHistoryItemSchema, {
+                acceptedCount: { type: 'integer', minimum: 0 },
+            });
         baseDoc.components.schemas['section-data'] = {
             type: 'object',
             additionalProperties: true,
@@ -969,22 +962,6 @@ export async function openApiDocs(
                 rank: { type: 'number' },
                 publishedAt: { type: ['string', 'null'], format: 'date-time' },
                 updatedAt: { type: 'string', format: 'date-time' },
-            },
-        };
-        baseDoc.components.schemas['directory-search-response'] = {
-            type: 'object',
-            required: ['query', 'limit', 'offset', 'count', 'results'],
-            properties: {
-                query: { type: 'string' },
-                limit: { type: 'number' },
-                offset: { type: 'number' },
-                count: { type: 'number' },
-                results: {
-                    type: 'array',
-                    items: {
-                        $ref: '#/components/schemas/directory-search-result',
-                    },
-                },
             },
         };
         baseDoc.components.schemas['community-edit-field'] = {

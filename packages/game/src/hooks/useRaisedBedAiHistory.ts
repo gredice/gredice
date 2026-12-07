@@ -1,4 +1,5 @@
 import { clientAuthenticated } from '@gredice/client';
+import { collectCursorPages } from '@gredice/js/paginationClient';
 import { skipToken, useQuery } from '@tanstack/react-query';
 
 export const queryKeys = {
@@ -19,29 +20,26 @@ export function useRaisedBedAiHistory(
         queryKey: queryKeys.byId(gardenId, raisedBedId),
         queryFn: canFetch
             ? async () => {
-                  const entries = await clientAuthenticated().api.gardens[
-                      ':gardenId'
-                  ]['raised-beds'][':raisedBedId']['ai-history'].$get({
-                      param: {
-                          gardenId: gardenId.toString(),
-                          raisedBedId: raisedBedId.toString(),
-                      },
+                  const entries = await collectCursorPages(async (cursor) => {
+                      const response = await clientAuthenticated().api.gardens[
+                          ':gardenId'
+                      ]['raised-beds'][':raisedBedId']['ai-history'].$get({
+                          query: { cursor },
+                          param: {
+                              gardenId: gardenId.toString(),
+                              raisedBedId: raisedBedId.toString(),
+                          },
+                      });
+                      if (
+                          !cursor &&
+                          (response.status === 400 || response.status === 404)
+                      )
+                          return { items: [], nextCursor: null };
+                      if (!response.ok)
+                          throw new Error('Failed to fetch AI history');
+                      return response.json();
                   });
-                  if (entries.status === 400) {
-                      console.error(
-                          'Failed to fetch AI history entries - bad request',
-                          entries,
-                      );
-                      return [];
-                  }
-                  if (entries.status === 404) {
-                      console.error(
-                          'Raised bed not found or no AI history available',
-                          entries,
-                      );
-                      return [];
-                  }
-                  return (await entries.json()).map((entry) => ({
+                  return entries.map((entry) => ({
                       ...entry,
                       timestamp: new Date(entry.timestamp),
                   }));

@@ -5,7 +5,10 @@ import { LoaderSpinner } from '@gredice/ui/icons';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
-import { GameMedallion } from '../shared-ui/game-pieces/GamePieces';
+import {
+    GameCandyButton,
+    GameMedallion,
+} from '../shared-ui/game-pieces/GamePieces';
 import styles from './SuncokretChat.module.css';
 
 export type SuncokretConversationSummary = {
@@ -39,15 +42,17 @@ export function SuncokretConversationList({
     currentConversationId,
     error,
     loading,
+    onLoadMore,
     onSelect,
 }: {
     conversations: SuncokretConversationSummary[];
     currentConversationId: string;
     error: string | null;
     loading: boolean;
+    onLoadMore?: () => void;
     onSelect: (conversationId: string) => void;
 }) {
-    if (loading) {
+    if (loading && conversations.length === 0) {
         return (
             <div
                 className={cx(
@@ -62,7 +67,7 @@ export function SuncokretConversationList({
         );
     }
 
-    if (error) {
+    if (error && conversations.length === 0) {
         return (
             <div
                 className={cx(
@@ -111,6 +116,7 @@ export function SuncokretConversationList({
     return (
         <div
             className={cx('flex-1 overflow-y-auto p-3', styles.messages)}
+            aria-busy={loading}
             data-suncokret-conversations
         >
             <Stack spacing={2}>
@@ -123,6 +129,7 @@ export function SuncokretConversationList({
                         <button
                             key={conversation.id}
                             type="button"
+                            disabled={loading}
                             aria-current={selected ? 'true' : undefined}
                             onClick={() => onSelect(conversation.id)}
                             className={styles.conversation}
@@ -149,6 +156,28 @@ export function SuncokretConversationList({
                         </button>
                     );
                 })}
+                {error && (
+                    <Typography
+                        level="body2"
+                        role="status"
+                        className="text-center font-semibold text-red-700 dark:text-red-400"
+                    >
+                        {error}
+                    </Typography>
+                )}
+                {onLoadMore && (
+                    <GameCandyButton
+                        size="sm"
+                        tone="cream"
+                        className="self-center"
+                        disabled={loading}
+                        onClick={onLoadMore}
+                    >
+                        {loading
+                            ? 'Učitavanje razgovora'
+                            : 'Učitaj još razgovora'}
+                    </GameCandyButton>
+                )}
             </Stack>
         </div>
     );

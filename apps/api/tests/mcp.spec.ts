@@ -134,7 +134,7 @@ test.describe('MCP protocol surface', () => {
 
             const result = await client.callTool({
                 name: 'directories/get-plants',
-                arguments: { limit: 1, offset: 0 },
+                arguments: { limit: 1 },
             });
             expect(result.content).toEqual([
                 expect.objectContaining({
@@ -143,9 +143,11 @@ test.describe('MCP protocol surface', () => {
                 }),
             ]);
             expect(result.structuredContent).toMatchObject({
-                plants: expect.any(Array),
+                items: expect.any(Array),
                 total: expect.any(Number),
             });
+
+            expect(result.structuredContent).toHaveProperty('nextCursor');
 
             const { resources } = await client.listResources();
             expect(resources).toEqual([
@@ -279,7 +281,7 @@ test.describe('MCP protocol surface', () => {
             method: 'tools/call',
             params: {
                 name: 'directories/get-plants',
-                arguments: { limit: 2, offset: 0 },
+                arguments: { limit: 2 },
             },
         });
 
@@ -289,7 +291,7 @@ test.describe('MCP protocol surface', () => {
             jsonrpc: '2.0',
             id: 'directories-list',
             result: {
-                plants: expect.any(Array),
+                items: expect.any(Array),
                 total: expect.any(Number),
                 content: [
                     {
@@ -298,13 +300,19 @@ test.describe('MCP protocol surface', () => {
                     },
                 ],
                 structuredContent: {
-                    plants: expect.any(Array),
+                    items: expect.any(Array),
                     total: expect.any(Number),
                 },
             },
         });
+        expect(['object', 'string']).toContain(
+            typeof payload.result.nextCursor,
+        );
+        expect(JSON.parse(payload.result.content[0].text)).toEqual(
+            payload.result.structuredContent,
+        );
         expect(JSON.parse(payload.result.content[0].text)).toMatchObject({
-            plants: expect.any(Array),
+            items: expect.any(Array),
             total: expect.any(Number),
         });
     });
@@ -354,7 +362,7 @@ test.describe('MCP auth and security', () => {
             method: 'tools/call',
             params: {
                 name: 'gardens/list-gardens',
-                arguments: { limit: 1, offset: 0 },
+                arguments: { limit: 1 },
             },
         });
 
@@ -379,7 +387,7 @@ test.describe('MCP auth and security', () => {
                 method: 'tools/call',
                 params: {
                     name: 'gardens/list-gardens',
-                    arguments: { limit: 1, offset: 0 },
+                    arguments: { limit: 1 },
                 },
             },
             { Authorization: 'Bearer not-a-valid-token' },
@@ -435,7 +443,7 @@ test.describe('MCP auth and security', () => {
                 method: 'tools/call',
                 params: {
                     name: 'gardens/list-gardens',
-                    arguments: { limit: 1, offset: 0 },
+                    arguments: { limit: 1 },
                 },
             },
             {
@@ -459,7 +467,7 @@ test.describe('MCP auth and security', () => {
                 method: 'tools/call',
                 params: {
                     name: 'gardens/list-gardens',
-                    arguments: { limit: 1, offset: 0 },
+                    arguments: { limit: 1 },
                 },
             },
             {

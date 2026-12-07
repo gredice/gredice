@@ -115,8 +115,8 @@ export function GardenPackInventoryStory({
                         {
                             enabled: true,
                             accountId: 'pack-account',
-                            purchases: [partial, unopened, exhausted, missing],
-                            hasMore: false,
+                            items: [partial, unopened, exhausted, missing],
+
                             nextCursor: null,
                         },
                     ],

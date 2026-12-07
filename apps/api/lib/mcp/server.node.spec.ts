@@ -36,10 +36,18 @@ mock.module('@gredice/storage', {
             accounts: accountIds.map((id) => ({ accountId: id })),
         }),
         touchTemporaryUserActivity: async () => undefined,
-        getAccountGardens: async (id: string) => {
+        getAccountGardensMetadataPage: async (id: string) => {
             gardenAccounts.push(id);
             return [];
         },
+        getEntitiesFormatted: async (type: string) =>
+            type === 'plant'
+                ? [
+                      { id: 11, information: { name: 'Rajčica' } },
+                      { id: 4, information: { name: 'Brokula' } },
+                      { id: 7, information: { name: 'Brokula' } },
+                  ]
+                : [],
         getEntityRaw: async () => {
             if (storageFailure) throw storageFailure;
             return { state: 'published', entityType: { name: 'operation' } };
@@ -195,6 +203,49 @@ function requestExternalTool(
         }),
     );
 }
+
+test('pages directory results in stable order and rejects cursors from other filters', async () => {
+    function listPlants(args: Record<string, unknown>) {
+        return handleMcpRequest(
+            new NextRequest('https://api.gredice.test/api/mcp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    jsonrpc: '2.0',
+                    id: 'list-plants',
+                    method: 'tools/call',
+                    params: { name: 'directories/get-plants', arguments: args },
+                }),
+            }),
+        );
+    }
+
+    const first = await listPlants({ limit: 1 });
+    assert.equal(first.status, 200);
+    const firstPage = (await first.json()).result.structuredContent;
+    assert.deepEqual(
+        firstPage.items.map((item: { id: string }) => item.id),
+        ['4'],
+    );
+    assert.equal(firstPage.total, 3);
+    assert.equal(typeof firstPage.nextCursor, 'string');
+
+    const second = await listPlants({ limit: 2, cursor: firstPage.nextCursor });
+    assert.equal(second.status, 200);
+    const secondPage = (await second.json()).result.structuredContent;
+    assert.deepEqual(
+        secondPage.items.map((item: { id: string }) => item.id),
+        ['7', '11'],
+    );
+    assert.equal(secondPage.nextCursor, null);
+
+    const invalid = await listPlants({
+        cursor: firstPage.nextCursor,
+        category: 'A',
+    });
+    assert.equal(invalid.status, 400);
+    assert.equal((await invalid.json()).error.code, -32602);
+});
 
 test('issues a non-cacheable MCP-only credential for the signed-in selected account', async () => {
     const response = await requestExternalToken();

@@ -41,6 +41,9 @@ export const deliveryAddresses = pgTable(
             .$onUpdate(() => new Date()),
     },
     (table) => [
+        index('delivery_addresses_active_account_order_idx')
+            .on(table.accountId, table.isDefault, table.createdAt, table.id)
+            .where(sql`${table.deletedAt} is null`),
         index('delivery_addresses_account_id_idx').on(table.accountId),
         index('delivery_addresses_is_default_idx').on(table.isDefault),
         index('delivery_addresses_deleted_at_idx').on(table.deletedAt),
@@ -108,7 +111,7 @@ export const timeSlots = pgTable(
     (table) => [
         index('time_slots_location_id_idx').on(table.locationId),
         index('time_slots_type_idx').on(table.type),
-        index('time_slots_start_at_idx').on(table.startAt),
+        index('time_slots_start_at_id_idx').on(table.startAt, table.id),
         index('time_slots_closes_at_idx').on(table.closesAt),
         index('time_slots_status_idx').on(table.status),
         // Prevent overlapping slots for same location and type
@@ -145,7 +148,10 @@ export const deliveryRequests = pgTable(
     },
     (table) => [
         index('delivery_requests_operation_id_idx').on(table.operationId),
-        index('delivery_requests_created_at_idx').on(table.createdAt),
+        index('delivery_requests_created_at_id_idx').on(
+            table.createdAt,
+            table.id,
+        ),
     ],
 );
 

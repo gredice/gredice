@@ -44,10 +44,12 @@ export default function PublicApiDocsPage() {
                         <Typography level="body1" secondary>
                             Pošalji <code>GET {publicSearchPath}</code> i
                             postavi <code>q</code> na pojam na hrvatskom. Polje{' '}
-                            <code>results</code> sadrži rezultate, a{' '}
+                            <code>items</code> sadrži rezultate, a{' '}
                             <code>href</code> u rezultatu vodi na javnu stranicu
                             s više detalja. Za sljedeću stranicu rezultata
-                            upotrijebi <code>limit</code> i <code>offset</code>.
+                            pošalji <code>nextCursor</code> kao parametar{' '}
+                            <code>cursor</code>. Kad je <code>nextCursor</code>{' '}
+                            jednak <code>null</code>, nema više rezultata.
                         </Typography>
                         <pre className="overflow-x-auto rounded-lg bg-neutral-950 p-4 text-sm leading-6 text-neutral-100">
                             <code>{exampleCommand}</code>

@@ -1596,7 +1596,7 @@ test('names the next badge from the accepted suggestion count', async ({
         (route) =>
             route.fulfill({
                 status: 200,
-                json: { acceptedCount, items: [] },
+                json: { acceptedCount, items: [], nextCursor: null },
             }),
     );
 

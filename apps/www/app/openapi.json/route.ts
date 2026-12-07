@@ -1,3 +1,4 @@
+import { maximumCursorLength } from '@gredice/js/pagination';
 import {
     openApiPath,
     publicApiInfo,
@@ -29,16 +30,15 @@ const searchResultProperties = {
 
 const directorySearchSchema = {
     type: 'object',
-    required: ['query', 'limit', 'offset', 'count', 'results'],
+    required: ['query', 'items', 'nextCursor'],
     properties: {
         query: { type: 'string' },
-        limit: { type: 'integer' },
-        offset: { type: 'integer' },
-        count: {
-            type: 'integer',
-            description: 'Matches on this page',
+        nextCursor: {
+            type: ['string', 'null'],
+            description:
+                'Pass this token as cursor on the next request. Null means the collection is exhausted.',
         },
-        results: {
+        items: {
             type: 'array',
             items: {
                 $ref: '#/components/schemas/DirectorySearchResult',
@@ -132,7 +132,7 @@ const spec = {
                 operationId: 'searchPublishedDirectory',
                 summary: 'Search the published gardening directory',
                 description:
-                    'Find published plants, varieties, seeds, gardening operations and other directory entries. Pass a Croatian search term such as rajčica in q for best results. Follow the returned href links for details, and use limit and offset to paginate.',
+                    'Find published plants, varieties, seeds, gardening operations and other directory entries. Pass a Croatian search term such as rajčica in q for best results. Follow the returned href links for details. Pass nextCursor as cursor for the next page.',
                 parameters: [
                     {
                         name: 'q',
@@ -178,14 +178,15 @@ const spec = {
                         },
                     },
                     {
-                        name: 'offset',
+                        name: 'cursor',
                         in: 'query',
-                        description: 'Number of matches to skip.',
+                        description:
+                            'Continuation token from nextCursor. Omit for the first page and keep the same search filters while paging.',
                         schema: {
-                            type: 'integer',
-                            minimum: 0,
-                            maximum: 500,
-                            default: 0,
+                            type: 'string',
+                            minLength: 1,
+                            maxLength: maximumCursorLength,
+                            pattern: '^[A-Za-z0-9_-]+$',
                         },
                     },
                 ],

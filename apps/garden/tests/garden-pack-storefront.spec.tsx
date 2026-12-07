@@ -16,7 +16,8 @@ async function catalogue(
                 body: JSON.stringify({
                     enabled: true,
                     accountId: '00000000-0000-4000-8000-000000000010',
-                    offers,
+                    items: offers,
+                    nextCursor: null,
                 }),
             }),
     );
@@ -39,7 +40,7 @@ async function account(page: Page) {
     await page.route('**/api/accounts/current/sunflowers', (route) =>
         route.fulfill({
             contentType: 'application/json',
-            body: JSON.stringify({ amount: 112, history: [] }),
+            body: JSON.stringify({ amount: 112, items: [], nextCursor: null }),
         }),
     );
     await page.route('**/api/accounts/current/garden-packs*', (route) =>
@@ -48,10 +49,8 @@ async function account(page: Page) {
             body: JSON.stringify({
                 enabled: true,
                 accountId: '00000000-0000-4000-8000-000000000010',
-                purchases: [
-                    createOwnedGardenPackFixture('storefront-purchase'),
-                ],
-                hasMore: false,
+                items: [createOwnedGardenPackFixture('storefront-purchase')],
+
                 nextCursor: null,
             }),
         }),
@@ -191,7 +190,8 @@ test('uncertain committed purchase survives close and remount with unchanged UUI
                 body: JSON.stringify({
                     enabled: true,
                     accountId: '00000000-0000-4000-8000-000000000010',
-                    offers: [offer],
+                    nextCursor: null,
+                    items: [offer],
                 }),
             }),
     );
@@ -378,7 +378,8 @@ test('catalogue loading and temporary failures expose keyboard retry, expired of
                         : {
                               enabled: true,
                               accountId: '00000000-0000-4000-8000-000000000010',
-                              offers: [
+                              nextCursor: null,
+                              items: [
                                   {
                                       ...createGardenPackOfferFixture(),
                                       available: false,

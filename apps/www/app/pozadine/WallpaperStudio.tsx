@@ -1,6 +1,7 @@
 'use client';
 
 import { clientAuthenticated, type GardenResponse } from '@gredice/client';
+import { collectCursorPages } from '@gredice/js/paginationClient';
 import { Alert } from '@gredice/ui/Alert';
 import { Button } from '@gredice/ui/Button';
 import { ButtonGroup, buttonGroupItemClassName } from '@gredice/ui/ButtonGroup';
@@ -173,15 +174,19 @@ export function WallpaperStudio() {
     const gardensQuery = useQuery({
         queryKey: ['wallpapers', 'gardens', currentUser?.id ?? null],
         queryFn: async () => {
-            const response = await clientAuthenticated().api.gardens.$get();
-            if (response.status === 401) {
-                queryClient.setQueryData(currentUserQueryKey, null);
-                throw new Error('Prijava je istekla. Prijavi se ponovno.');
-            }
-            if (!response.ok) {
-                throw new Error('Tvoji vrtovi trenutno nisu dostupni.');
-            }
-            return response.json();
+            return collectCursorPages(async (cursor) => {
+                const response = await clientAuthenticated().api.gardens.$get({
+                    query: { cursor },
+                });
+                if (response.status === 401) {
+                    queryClient.setQueryData(currentUserQueryKey, null);
+                    throw new Error('Prijava je istekla. Prijavi se ponovno.');
+                }
+                if (!response.ok) {
+                    throw new Error('Tvoji vrtovi trenutno nisu dostupni.');
+                }
+                return response.json();
+            });
         },
         enabled: Boolean(currentUser),
         retry: false,

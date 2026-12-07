@@ -1,14 +1,6 @@
 import 'server-only';
-import {
-    and,
-    asc,
-    eq,
-    getTableColumns,
-    gt,
-    inArray,
-    or,
-    sql,
-} from 'drizzle-orm';
+import { cursorCodec, cursorPage } from '@gredice/js/pagination';
+import { and, asc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { gardenPackProductSnapshotSchema } from '../gardenPackContract';
 import { gardenPackPurchases, gardenPackUnits } from '../schema';
@@ -28,12 +20,6 @@ export const gardenPackInventoryQuerySchema = z.object({
 export type GardenPackInventoryQuery = z.input<
     typeof gardenPackInventoryQuerySchema
 >;
-
-function decodeCursor(value: string) {
-    return cursorSchema.parse(
-        JSON.parse(Buffer.from(value, 'base64url').toString('utf8')),
-    );
-}
 
 export async function isGardenPackStorageReady(database: Database = storage()) {
     // System-catalogue only: safe when none of the pack tables exist yet.
@@ -156,7 +142,12 @@ export async function getGardenPackInventoryPage(
 ) {
     ownerId.parse(accountId);
     const parsed = gardenPackInventoryQuerySchema.parse(query);
-    const cursor = parsed.cursor ? decodeCursor(parsed.cursor) : undefined;
+    const codec = cursorCodec(
+        JSON.stringify(['garden-packs', accountId]),
+        cursorSchema,
+    );
+    const cursor =
+        parsed.cursor === undefined ? undefined : codec.decode(parsed.cursor);
     const purchases = await database
         .select({
             ...getTableColumns(gardenPackPurchases),
@@ -167,13 +158,7 @@ export async function getGardenPackInventoryPage(
             and(
                 eq(gardenPackPurchases.accountId, accountId),
                 cursor
-                    ? or(
-                          sql`${gardenPackPurchases.createdAt} > ${cursor.purchasedAt}::timestamp`,
-                          and(
-                              sql`${gardenPackPurchases.createdAt} = ${cursor.purchasedAt}::timestamp`,
-                              gt(gardenPackPurchases.id, cursor.purchaseId),
-                          ),
-                      )
+                    ? sql`(${gardenPackPurchases.createdAt}, ${gardenPackPurchases.id}) > (${cursor.purchasedAt}::timestamp, ${cursor.purchaseId}::uuid)`
                     : undefined,
             ),
         )
@@ -182,15 +167,17 @@ export async function getGardenPackInventoryPage(
             asc(gardenPackPurchases.id),
         )
         .limit(parsed.limit + 1);
-    const page = purchases.slice(0, parsed.limit);
-    const units = page.length
+    const page = cursorPage(purchases, parsed.limit, (row) =>
+        codec.encode({ purchasedAt: row.cursorTimestamp, purchaseId: row.id }),
+    );
+    const units = page.items.length
         ? await database
               .select()
               .from(gardenPackUnits)
               .where(
                   inArray(
                       gardenPackUnits.purchaseId,
-                      page.map((purchase) => purchase.id),
+                      page.items.map((purchase) => purchase.id),
                   ),
               )
               .orderBy(
@@ -198,25 +185,14 @@ export async function getGardenPackInventoryPage(
                   asc(gardenPackUnits.unitOrdinal),
               )
         : [];
-    const hasMore = purchases.length > parsed.limit;
-    const last = page.at(-1);
     return {
-        purchases: page.map((purchase) =>
+        items: page.items.map((purchase) =>
             projectInventory(
                 purchase,
                 units.filter((unit) => unit.purchaseId === purchase.id),
             ),
         ),
-        hasMore,
-        nextCursor:
-            hasMore && last
-                ? Buffer.from(
-                      JSON.stringify({
-                          purchasedAt: last.cursorTimestamp,
-                          purchaseId: last.id,
-                      }),
-                  ).toString('base64url')
-                : null,
+        nextCursor: page.nextCursor,
     };
 }
 

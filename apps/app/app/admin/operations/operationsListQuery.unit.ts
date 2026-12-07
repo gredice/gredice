@@ -56,7 +56,7 @@ test('operations list search params and query key include record type and operat
         direction: sort.direction,
         fromFilter: 'last-14-days',
         limit: 40,
-        offset: 80,
+        cursor: 'next-page',
         operationEntityIds: [42, 7],
         recordType: 'sowing',
         sortKey: sort.key,
@@ -65,7 +65,7 @@ test('operations list search params and query key include record type and operat
     assert.equal(params.get('operations'), '42,7');
     assert.equal(params.get('type'), 'sowing');
     assert.equal(params.get('from'), 'last-14-days');
-    assert.equal(params.get('offset'), '80');
+    assert.equal(params.get('cursor'), 'next-page');
     assert.deepEqual(
         createOperationsListQueryKey({
             fromFilter: 'last-14-days',

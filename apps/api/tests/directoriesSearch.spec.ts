@@ -9,17 +9,15 @@ test('returns search payload shape for no-result query', async ({
     request,
 }) => {
     const response = await request.get(
-        '/api/directories/search?q=nonexistent-search-token-zz&limit=5&offset=0',
+        '/api/directories/search?q=nonexistent-search-token-zz&limit=5',
     );
     expect([200, 500, 503]).toContain(response.status());
 
     if (response.status() === 200) {
         const body = await response.json();
         expect(body.query).toBe('nonexistent-search-token-zz');
-        expect(body.limit).toBe(5);
-        expect(body.offset).toBe(0);
-        expect(Array.isArray(body.results)).toBeTruthy();
-        expect(body.count).toBe(body.results.length);
+        expect(body.items).toEqual([]);
+        expect(body.nextCursor).toBeNull();
         return;
     }
 

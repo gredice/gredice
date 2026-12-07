@@ -11,24 +11,25 @@ import type { AutomationDefinitionListItem, AutomationRunsPage } from './types';
 
 function activeRunsInPages(pages: AutomationRunsPage[] | undefined) {
     return pages?.some((page) =>
-        page.runs.some((run) => isAutomationRunLive(run.status)),
+        page.items.some((run) => isAutomationRunLive(run.status)),
     );
 }
 
 async function fetchAutomationRunsPage({
     limit,
-    offset,
+    cursor,
     runStatusFilter,
 }: {
     limit: number;
-    offset: number;
+    cursor?: string;
     runStatusFilter: AutomationRunStatusFilter;
 }) {
     const searchParams = new URLSearchParams({
         limit: String(limit),
-        offset: String(offset),
         runStatus: runStatusFilter,
     });
+
+    if (cursor) searchParams.set('cursor', cursor);
 
     const response = await fetch(
         `/api/admin/automations/runs?${searchParams.toString()}`,
@@ -56,22 +57,22 @@ export function AutomationOverviewPanels({
         queryFn: ({ pageParam }) =>
             fetchAutomationRunsPage({
                 limit: initialRunsPage.pageSize,
-                offset: pageParam,
+                cursor: pageParam ?? undefined,
                 runStatusFilter,
             }),
         initialData: {
             pages: [initialRunsPage],
-            pageParams: [0],
+            pageParams: [null],
         },
-        initialPageParam: 0,
-        getNextPageParam: (lastPage) => lastPage.nextOffset ?? undefined,
+        initialPageParam: null as string | null,
+        getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
         refetchInterval: (query) =>
             activeRunsInPages(query.state.data?.pages) ? 7000 : false,
         refetchIntervalInBackground: false,
         staleTime: 5000,
     });
     const runs = useMemo(
-        () => runsQuery.data.pages.flatMap((page) => page.runs),
+        () => runsQuery.data.pages.flatMap((page) => page.items),
         [runsQuery.data.pages],
     );
     const definitionsPanel = (

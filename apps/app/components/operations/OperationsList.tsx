@@ -31,7 +31,7 @@ async function fetchOperationsPage({
     direction,
     fromFilter,
     limit,
-    offset,
+    cursor,
     operationEntityIds,
     recordType,
     sortKey,
@@ -39,7 +39,7 @@ async function fetchOperationsPage({
     direction: OperationsListSort['direction'];
     fromFilter: string;
     limit: number;
-    offset: number;
+    cursor?: string;
     operationEntityIds: number[];
     recordType: OperationsListRecordType;
     sortKey: OperationsListSort['key'];
@@ -48,7 +48,7 @@ async function fetchOperationsPage({
         direction,
         fromFilter,
         limit,
-        offset,
+        cursor,
         operationEntityIds,
         recordType,
         sortKey,
@@ -101,7 +101,7 @@ export function OperationsList({
                 direction: sort.direction,
                 fromFilter,
                 limit: initialPage.pageSize,
-                offset: pageParam,
+                cursor: pageParam ?? undefined,
                 operationEntityIds,
                 recordType,
                 sortKey: sort.key,
@@ -109,16 +109,16 @@ export function OperationsList({
         initialData: shouldUseInitialPage
             ? {
                   pages: [initialPage],
-                  pageParams: [0],
+                  pageParams: [null],
               }
             : undefined,
-        initialPageParam: 0,
-        getNextPageParam: (lastPage) => lastPage.nextOffset ?? undefined,
+        initialPageParam: null as string | null,
+        getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
         staleTime: 5000,
     });
     const pages = operationsQuery.data?.pages ?? [];
     const operations = useMemo(
-        () => pages.flatMap((page) => page.operations),
+        () => pages.flatMap((page) => page.items),
         [pages],
     );
     const totalCount = pages[0]?.totalCount ?? initialPage.totalCount;

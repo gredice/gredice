@@ -224,6 +224,7 @@ function createOptimisticToggleQueryClient(
         sunflowers: {
             amount: 8000,
             history: [],
+            nextCursor: null,
         },
     });
     queryClient.setQueryData(['gardens'], [{ id: 1 }]);

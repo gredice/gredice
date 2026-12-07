@@ -104,12 +104,22 @@ test('discovery and the versioned OpenAPI description link to the same API', asy
     );
     assert.equal(queryParameter.required, true);
     assert.equal(queryParameter.schema.type, 'string');
+    const cursorParameter = searchOperation.parameters.find(
+        (parameter: { name: string }) => parameter.name === 'cursor',
+    );
+    assert.equal(cursorParameter.schema.type, 'string');
     const searchSchema =
         searchOperation.responses[200].content['application/json'].schema;
     assert.deepEqual(searchSchema, spec.components.schemas.DirectorySearch);
-    assert.equal(searchSchema.properties.results.type, 'array');
+    assert.equal(searchSchema.type, 'object');
+    assert.equal(searchSchema.properties.items.type, 'array');
+    assert.ok(searchSchema.required.includes('nextCursor'));
+    assert.deepEqual(searchSchema.properties.nextCursor.type, [
+        'string',
+        'null',
+    ]);
     assert.equal(
-        searchSchema.properties.results.items.$ref,
+        searchSchema.properties.items.items.$ref,
         '#/components/schemas/DirectorySearchResult',
     );
     assert.equal(
@@ -143,9 +153,7 @@ test('keyless directory search forwards supported parameters only and returns pu
     ];
     const payload = {
         query: 'rajčica',
-        limit: 1,
-        offset: 0,
-        count: 1,
+        nextCursor: null,
         results,
     };
     const fetch = context.mock.method(
@@ -160,7 +168,7 @@ test('keyless directory search forwards supported parameters only and returns pu
             assert.deepEqual(url.searchParams.getAll('entityType'), ['plant']);
             assert.equal(url.searchParams.get('q'), 'rajčica');
             assert.equal(url.searchParams.get('limit'), '1');
-            assert.equal(url.searchParams.get('offset'), '0');
+            assert.equal(url.searchParams.get('cursor'), 'page-two');
             assert.equal(url.searchParams.has('draft'), false);
             assert.deepEqual(init.headers, { Accept: 'application/json' });
             assert.equal(init.redirect, 'error');
@@ -175,7 +183,7 @@ test('keyless directory search forwards supported parameters only and returns pu
     );
 
     const query =
-        '?q=raj%C4%8Dica&category=plants&category=sorts&entityType=plant&limit=1&offset=0&draft=1';
+        '?q=raj%C4%8Dica&category=plants&category=sorts&entityType=plant&limit=1&cursor=page-two&draft=1';
     const response = await search.GET(
         new Request(`${origin}/api/v1/search${query}`),
     );
@@ -257,7 +265,7 @@ test('directory search enforces the shared quota for GET and HEAD and resets it 
         },
     );
     const fetch = context.mock.method(globalThis, 'fetch', async () =>
-        Response.json({ results: [] }),
+        Response.json({ items: [] }),
     );
 
     const clientRequest = (method: string, address = '192.0.2.1') =>

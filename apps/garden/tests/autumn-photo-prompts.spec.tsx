@@ -6,7 +6,12 @@ async function directoryRoutes(page: import('@playwright/test').Page) {
     await page.route('**/api/gredice/api/directories/entities/**', (route) => {
         const pathname = new URL(route.request().url()).pathname;
         return route.fulfill({
-            json: pathname.endsWith('/block') ? getLocalSandboxBlockData() : [],
+            json: {
+                items: pathname.endsWith('/block')
+                    ? getLocalSandboxBlockData()
+                    : [],
+                nextCursor: null,
+            },
         });
     });
     await page.route('**/api/gredice/api/data/weather/now**', (route) =>

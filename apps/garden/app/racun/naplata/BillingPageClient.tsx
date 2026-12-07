@@ -1,6 +1,7 @@
 'use client';
 
 import { clientAuthenticated } from '@gredice/client';
+import { collectCursorPages } from '@gredice/js/paginationClient';
 import { Alert } from '@gredice/ui/Alert';
 import { Button } from '@gredice/ui/Button';
 import { Card } from '@gredice/ui/Card';
@@ -30,10 +31,6 @@ type BillingInvoice = {
     currency: string;
     receipt: BillingReceipt | null;
     documentUrl: string;
-};
-
-type BillingResponse = {
-    invoices: BillingInvoice[];
 };
 
 const billingStatusLabels: Record<string, string> = {
@@ -77,18 +74,20 @@ function useBillingInvoices() {
     return useQuery({
         queryKey: ['accounts', 'current', 'billing', 'invoices'],
         queryFn: async () => {
-            const response =
-                await clientAuthenticated().api.accounts.current.billing.invoices.$get();
-            if (response.status === 401) {
-                return null;
-            }
-            if (!response.ok) {
-                throw new Error(
-                    `Failed to fetch billing invoices: ${response.status}`,
-                );
-            }
-
-            return (await response.json()) as BillingResponse;
+            const endpoint =
+                clientAuthenticated().api.accounts.current.billing.invoices;
+            const first = await endpoint.$get({ query: {} });
+            if (first.status === 401) return null;
+            return collectCursorPages<BillingInvoice>(async (cursor) => {
+                const response = cursor
+                    ? await endpoint.$get({ query: { cursor } })
+                    : first;
+                if (!response.ok)
+                    throw new Error(
+                        `Failed to fetch billing invoices: ${response.status}`,
+                    );
+                return response.json();
+            });
         },
         retry: false,
         staleTime: 1000 * 60 * 5,
@@ -97,7 +96,7 @@ function useBillingInvoices() {
 
 export function BillingPageClient() {
     const billingQuery = useBillingInvoices();
-    const invoices = billingQuery.data?.invoices ?? [];
+    const invoices = billingQuery.data ?? [];
 
     return (
         <main className="min-h-dvh bg-[#eef4ef] px-4 py-6 text-[#1f2418] sm:px-6">

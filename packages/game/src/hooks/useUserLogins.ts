@@ -1,4 +1,5 @@
 import { clientAuthenticated } from '@gredice/client';
+import { collectCursorPages } from '@gredice/js/paginationClient';
 import { useQuery } from '@tanstack/react-query';
 
 export const queryKey = {
@@ -10,21 +11,27 @@ export const queryKey = {
 };
 
 async function getUserLogins(userId: string) {
-    const response = await clientAuthenticated().api.users[
-        ':userId'
-    ].logins.$get({
-        param: {
-            userId,
-        },
-    });
+    const fetchPage = (cursor?: string) =>
+        clientAuthenticated().api.users[':userId'].logins.$get({
+            param: { userId },
+            query: { cursor },
+        });
+    const response = await fetchPage();
     if (response.status === 404) {
         console.error('User not found');
         return null;
     }
 
-    const logins = await response.json();
+    if (!response.ok) throw new Error('Failed to fetch login methods');
+    const first = await response.json();
+    const logins = await collectCursorPages(async (cursor) => {
+        if (!cursor) return first;
+        const page = await fetchPage(cursor);
+        if (!page.ok) throw new Error('Failed to fetch login methods');
+        return page.json();
+    });
     return {
-        methods: logins.methods.map((login) => ({
+        methods: logins.map((login) => ({
             ...login,
             lastLogin: login.lastLogin ? new Date(login.lastLogin) : null,
         })),

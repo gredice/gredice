@@ -20,7 +20,7 @@ const problems = {
         title: 'Bad Request',
         detail: 'The directory search query is missing or invalid.',
         resolution:
-            'Provide q with 2 to 200 characters. Use an integer limit from 1 to 50 and an integer offset from 0 to 500.',
+            'Provide q with 2 to 200 characters. Use an integer limit from 1 to 50 and pass a cursor from the previous page when continuing.',
     },
     api_route_not_found: {
         status: 404,

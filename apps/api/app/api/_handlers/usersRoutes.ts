@@ -10,12 +10,12 @@ import {
     getLastBirthdayRewardEvent,
     getUser,
     getUserAchievementLeaderboard,
-    getUserWithLogins,
+    getUserLoginMethodsPage,
     updateUser,
 } from '@gredice/storage';
 import { z } from 'zod';
 import { presentCommunityContributionPage } from '../../../lib/communityEdits/communityEditPresentation';
-import { publicSecurity } from '../../../lib/docs/security';
+import { authSecurity, publicSecurity } from '../../../lib/docs/security';
 import {
     describeRoute,
     validator as zValidator,
@@ -25,6 +25,12 @@ import {
     type AuthVariables,
     authValidator,
 } from '../../../lib/http/authValidator';
+import {
+    cursorCodec,
+    cursorPage,
+    paginationQuery,
+    paginationResponse,
+} from '../../../lib/http/pagination';
 import { getPostHogClient } from '../../../lib/posthog-server';
 import {
     type BirthdayRewardUser,
@@ -268,8 +274,23 @@ const app = {
         '/:userId/logins',
         describeRoute({
             description:
-                'Get the login methods of a user. Only the current user can view their own login methods.',
+                'List login methods by ID. Only the current user can view their own login methods.',
+            security: authSecurity,
+            responses: paginationResponse({
+                type: 'object',
+                required: ['id', 'provider', 'providerUserId', 'lastLogin'],
+                properties: {
+                    id: { type: 'integer' },
+                    provider: { type: 'string' },
+                    providerUserId: { type: 'string' },
+                    lastLogin: {
+                        type: ['string', 'null'],
+                        format: 'date-time',
+                    },
+                },
+            }),
         }),
+        zValidator('query', z.object(paginationQuery())),
         zValidator(
             'param',
             z.object({
@@ -290,23 +311,33 @@ const app = {
                 );
             }
 
-            const user = await getUser(userId);
-            if (!user) {
+            const { cursor, limit } = context.req.valid('query');
+            const codec = cursorCodec(
+                `user-logins:${userId}`,
+                z.number().int().positive(),
+            );
+            const logins = await getUserLoginMethodsPage(userId, {
+                afterId: cursor ? codec.decode(cursor) : undefined,
+                limit,
+            });
+            if (!logins) {
                 return context.json(
                     { error: 'User not found' },
                     { status: 404 },
                 );
             }
 
-            const loginMethods = await getUserWithLogins(user.userName);
+            const page = cursorPage(logins, limit, ({ id }) =>
+                codec.encode(id),
+            );
             return context.json({
-                methods:
-                    loginMethods?.usersLogins.map((login) => ({
-                        id: login.id,
-                        provider: login.loginType,
-                        providerUserId: login.loginId,
-                        lastLogin: login.lastLogin,
-                    })) || [],
+                nextCursor: page.nextCursor,
+                items: page.items.map((login) => ({
+                    id: login.id,
+                    provider: login.loginType,
+                    providerUserId: login.loginId,
+                    lastLogin: login.lastLogin,
+                })),
             });
         },
     ),

@@ -1,3 +1,4 @@
+import { collectCursorPages } from '@gredice/js/paginationClient';
 import { clientAuthenticated } from './api-client';
 
 export type FavoriteEntityType = 'plant' | 'plantSort' | 'operation';
@@ -19,17 +20,13 @@ export type SetFavoriteInput = {
 export async function listFavorites(
     entityType?: FavoriteEntityType,
 ): Promise<FavoriteItem[]> {
-    const response = entityType
-        ? await clientAuthenticated().api.favorites.$get({
-              query: { entityType },
-          })
-        : await clientAuthenticated().api.favorites.$get({ query: {} });
-
-    if (!response.ok) {
-        throw new Error('Failed to fetch favorites');
-    }
-
-    return (await response.json()).favorites;
+    return collectCursorPages(async (cursor) => {
+        const response = await clientAuthenticated().api.favorites.$get({
+            query: { entityType, cursor },
+        });
+        if (!response.ok) throw new Error('Failed to fetch favorites');
+        return response.json();
+    });
 }
 
 export async function setFavorite(input: SetFavoriteInput) {

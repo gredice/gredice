@@ -175,20 +175,19 @@ test('operations list merges operation and sowing rows before sorting, filtering
     });
 
     assert.equal(page.totalCount, 3);
-    assert.equal(page.hasMore, true);
-    assert.equal(page.nextOffset, 2);
+    assert.ok(page.nextCursor);
     assert.deepEqual(
-        page.operations.map((operation) => operation.rowId),
+        page.items.map((operation) => operation.rowId),
         ['sowing:1001:9001', 'operation:301'],
     );
-    const operation = page.operations[1];
+    const operation = page.items[1];
     assert.ok(operation);
     assert.equal(operation.kind, 'operation');
     if (operation.kind === 'operation') {
         assert.equal(operation.taskVersionEventId, 9101);
     }
 
-    const sowing = page.operations[0];
+    const sowing = page.items[0];
     assert.ok(sowing);
     assert.equal(sowing.kind, 'sowing');
     if (sowing.kind !== 'sowing') {
@@ -210,7 +209,7 @@ test('operations list merges operation and sowing rows before sorting, filtering
         context: buildContext(),
         fromDate: new Date('2026-07-02T00:00:00.000Z'),
         limit: 2,
-        offset: page.nextOffset ?? 0,
+        cursor: page.nextCursor,
         operations: [
             {
                 id: 301,
@@ -231,17 +230,14 @@ test('operations list merges operation and sowing rows before sorting, filtering
         sort: { key: 'date', direction: 'desc' },
     });
 
-    assert.equal(nextPage.hasMore, false);
+    assert.equal(nextPage.nextCursor, null);
     assert.deepEqual(
-        nextPage.operations.map((operation) => operation.rowId),
+        nextPage.items.map((operation) => operation.rowId),
         ['sowing:1002:9002'],
     );
+    assert.equal(nextPage.items[0]?.label, 'Sijanje u stakleniku: Paprika');
     assert.equal(
-        nextPage.operations[0]?.label,
-        'Sijanje u stakleniku: Paprika',
-    );
-    assert.equal(
-        nextPage.operations[0]?.operationDefinition.image?.cover?.url,
+        nextPage.items[0]?.operationDefinition.image?.cover?.url,
         'https://cdn.example.com/plants/pepper.webp',
     );
 });
@@ -274,7 +270,7 @@ test('operations list entity filter narrows operations and hides sowing rows', (
 
     assert.equal(page.totalCount, 1);
     assert.deepEqual(
-        page.operations.map((operation) => operation.rowId),
+        page.items.map((operation) => operation.rowId),
         ['operation:302'],
     );
 });
@@ -299,7 +295,7 @@ test('operations list keeps customer requests separate from farmer completion no
         ],
     });
 
-    const operation = page.operations.find(
+    const operation = page.items.find(
         (candidate) => candidate.rowId === 'operation:303',
     );
 
@@ -347,11 +343,11 @@ test('operations list record type filter selects operation or sowing rows', () =
     });
 
     assert.deepEqual(
-        operationPage.operations.map((operation) => operation.kind),
+        operationPage.items.map((operation) => operation.kind),
         ['operation', 'operation'],
     );
     assert.deepEqual(
-        sowingPage.operations.map((operation) => operation.kind),
+        sowingPage.items.map((operation) => operation.kind),
         ['sowing', 'sowing'],
     );
 });
@@ -394,7 +390,7 @@ test('operations list can surface canceled sowing cycles when their relevant dat
         sort: { key: 'date', direction: 'asc' },
     });
 
-    const canceledSowing = page.operations.find(
+    const canceledSowing = page.items.find(
         (operation) => operation.rowId === 'sowing:1003:9003',
     );
 
@@ -452,7 +448,7 @@ test('operations list keeps blocked operation and sowing timestamps distinct fro
     });
 
     assert.deepEqual(
-        page.operations.map(({ rowId, status, timestamp, completedAt }) => ({
+        page.items.map(({ rowId, status, timestamp, completedAt }) => ({
             completedAt,
             rowId,
             status,

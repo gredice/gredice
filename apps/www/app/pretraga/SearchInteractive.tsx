@@ -97,16 +97,17 @@ export function SearchInteractive({
     query,
     selectedCategory,
     results,
-    page,
-    hasNextPage,
+    cursors,
+    nextCursor,
 }: {
     query: string;
     selectedCategory: SearchCategoryValue;
     results: SearchResult[];
-    page: number;
-    hasNextPage: boolean;
+    cursors: string[];
+    nextCursor: string | null;
 }) {
     const posthog = usePostHog();
+    const page = cursors.length + 1;
     const emitted = useRef<string | null>(null);
 
     useEffect(() => {
@@ -135,14 +136,14 @@ export function SearchInteractive({
             ? searchPageHref({
                   query,
                   category: selectedCategory,
-                  page: page - 1,
+                  cursors: cursors.slice(0, -1),
               })
             : null;
-    const nextHref = hasNextPage
+    const nextHref = nextCursor
         ? searchPageHref({
               query,
               category: selectedCategory,
-              page: page + 1,
+              cursors: [...cursors, nextCursor],
           })
         : null;
 

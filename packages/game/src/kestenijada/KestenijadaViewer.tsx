@@ -1,5 +1,5 @@
 'use client';
-import { type BlockData, directoriesClient } from '@gredice/client';
+import { type BlockData, getDirectoryEntities } from '@gredice/client';
 import {
     getKestenijadaAvailability,
     isKestenijadaEventActive,
@@ -91,18 +91,15 @@ export function KestenijadaViewer({
     useEffect(() => {
         const controller = new AbortController();
         setDirectoryState('loading');
-        directoriesClient()
-            .GET('/entities/block', {
-                signal: AbortSignal.any([
-                    controller.signal,
-                    AbortSignal.timeout(15_000),
-                ]),
-            })
-            .then((response) => {
+        getDirectoryEntities('/entities/block', {
+            signal: AbortSignal.any([
+                controller.signal,
+                AbortSignal.timeout(15_000),
+            ]),
+        })
+            .then((rows) => {
                 if (controller.signal.aborted) return;
-                if (response.error || !Array.isArray(response.data))
-                    throw new Error('directory');
-                setRows(response.data);
+                setRows(rows);
                 setDirectoryState('ready');
             })
             .catch(() => {

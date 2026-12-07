@@ -1,6 +1,6 @@
 'use client';
 
-import { clientAuthenticated } from '@gredice/client';
+import { clientAuthenticated, listPushDevices } from '@gredice/client';
 import { Alert } from '@gredice/ui/Alert';
 import { Button } from '@gredice/ui/Button';
 import { Chip } from '@gredice/ui/Chip';
@@ -63,13 +63,7 @@ export function UserNotificationSettings() {
 
     const devicesQuery = useQuery({
         queryKey: notificationDevicesKey,
-        queryFn: async () => {
-            const response =
-                await clientAuthenticated().api.notifications.devices.$get();
-            if (!response.ok)
-                throw new Error('Uređaji za obavijesti nisu učitani');
-            return (await response.json()).devices;
-        },
+        queryFn: listPushDevices,
     });
 
     const pushStatusQuery = useQuery({

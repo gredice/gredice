@@ -35,7 +35,9 @@ async function routeGardenBlockWrites(
         if (request.method() === 'GET') {
             const path = new URL(request.url()).pathname;
             if (path.endsWith('/accounts/current/sunflowers')) {
-                return route.fulfill({ json: { amount: 50, history: [] } });
+                return route.fulfill({
+                    json: { amount: 50, items: [], nextCursor: null },
+                });
             }
             if (path.endsWith('/accounts/current')) {
                 return route.fulfill({ json: { id: 'test-account' } });

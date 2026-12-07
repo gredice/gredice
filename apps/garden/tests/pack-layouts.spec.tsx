@@ -40,7 +40,8 @@ async function source(page: import('@playwright/test').Page, missing = false) {
                 enabled: true,
                 accountId: packLayoutFixtureAccountId,
                 purchaseId: packLayoutFixturePurchaseId,
-                layouts: [layout],
+                items: [layout],
+                nextCursor: null,
             },
         });
     });
