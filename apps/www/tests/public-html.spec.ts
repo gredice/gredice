@@ -49,6 +49,40 @@ test('Markdown requests preserve published CMS pages and redirects', async ({
     expect(redirect.headers().location).toBe('/llms.txt');
 });
 
+test.describe('developer documentation', () => {
+    test.use({ javaScriptEnabled: false });
+
+    test('homepage links to the API documentation, MCP server and GitHub organization', async ({
+        page,
+    }) => {
+        await page.goto('/');
+        const footer = page.locator('.site-footer');
+        await expect(
+            footer.getByRole('link', { name: 'API dokumentacija' }),
+        ).toHaveAttribute('href', 'https://api.gredice.com/');
+        await expect(
+            footer.getByRole('link', { name: 'Gredice MCP server' }),
+        ).toHaveAttribute('href', '/mcp');
+        await expect(
+            footer.getByRole('link', { name: 'GitHub', exact: true }),
+        ).toHaveAttribute('href', 'https://github.com/gredice');
+    });
+
+    test('MCP page identifies the canonical Gredice MCP server', async ({
+        page,
+    }) => {
+        await page.goto('/mcp');
+        await expect(page).toHaveTitle('Gredice MCP server');
+        await expect(
+            page.getByRole('heading', { level: 1, name: 'Gredice MCP server' }),
+        ).toBeVisible();
+        await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+            'href',
+            'https://www.gredice.com/mcp',
+        );
+    });
+});
+
 for (const device of ['Desktop Chrome', 'Pixel 7']) {
     for (const path of [
         '/',

@@ -24,7 +24,7 @@ async function assertLlmsResponse(response: Response) {
     );
     assert.match(
         body,
-        /\[MCP for AI assistants\]\(https:\/\/www\.gredice\.com\/mcp\)/,
+        /\[Gredice MCP server\]\(https:\/\/www\.gredice\.com\/mcp\)/,
     );
     assert.match(
         body,

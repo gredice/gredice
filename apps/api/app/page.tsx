@@ -4,9 +4,21 @@ import { List } from '@gredice/ui/List';
 import { ListItem } from '@gredice/ui/ListItem';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
+import type { Metadata } from 'next';
+
+const title = 'Gredice API Documentation';
+const description =
+    'Browse the Gredice REST API and its OpenAPI references for plant directory, garden, account, and other resources.';
+
+export const metadata: Metadata = {
+    title,
+    description,
+    alternates: { canonical: 'https://api.gredice.com/' },
+};
 
 const apiReferences = [
-    { label: '/api/mcp', href: '/test' },
+    { label: 'Gredice MCP server', href: 'https://www.gredice.com/mcp' },
+    { label: '/api/mcp test console', href: '/test' },
     { label: '/api/auth', href: '/docs/auth' },
     { label: '/api/accounts', href: '/docs/accounts' },
     { label: '/api/users', href: '/docs/users' },
@@ -24,23 +36,28 @@ const apiReferences = [
 
 export default function Home() {
     return (
-        <Stack spacing={2} className="p-4">
-            <Typography level="body2">API Reference</Typography>
-            <Card>
-                <CardOverflow>
-                    <List variant="outlined">
-                        {apiReferences.map(({ label, href }) => (
-                            <ListItem
-                                key={label}
-                                variant="outlined"
-                                label={label}
-                                href={href}
-                                endDecorator={<Navigate />}
-                            />
-                        ))}
-                    </List>
-                </CardOverflow>
-            </Card>
-        </Stack>
+        <main className="p-4">
+            <Stack spacing={4}>
+                <Typography level="h3" component="h1" bold>
+                    {title}
+                </Typography>
+                <Typography level="body2">{description}</Typography>
+                <Card>
+                    <CardOverflow>
+                        <List variant="outlined">
+                            {apiReferences.map(({ label, href }) => (
+                                <ListItem
+                                    key={label}
+                                    variant="outlined"
+                                    label={label}
+                                    href={href}
+                                    endDecorator={<Navigate />}
+                                />
+                            ))}
+                        </List>
+                    </CardOverflow>
+                </Card>
+            </Stack>
+        </main>
     );
 }
