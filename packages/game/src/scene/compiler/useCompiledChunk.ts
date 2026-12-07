@@ -1,11 +1,12 @@
 import { useStore } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { BufferGeometry } from 'three';
+import { type BufferGeometry, Vector3 } from 'three';
 import {
     type ChunkedMeshInstance,
     createChunkMatrices,
     type MeshInstanceLocalTransform,
     type MeshInstanceScale,
+    meshChunkSize,
 } from '../../entities/chunkedMeshGeometry';
 import { useSceneRenderRequest } from '../SceneTime';
 import { getSceneRootRuntime } from '../sceneRootRuntime';
@@ -44,12 +45,13 @@ export function useCompiledChunk(
     instances: ChunkedMeshInstance[],
     localTransform: MeshInstanceLocalTransform,
     scale: MeshInstanceScale,
+    terrainChunkKey?: string,
 ) {
     const sources = useMemo(
         () => [{ geometry, instances, localTransform, scale }],
         [geometry, instances, localTransform, scale],
     );
-    return useCompiledChunkSources(sources);
+    return useCompiledChunkSources(sources, terrainChunkKey);
 }
 
 /**
@@ -58,8 +60,10 @@ export function useCompiledChunk(
  */
 export function useCompiledChunkSources(
     sources: readonly CompiledChunkSource[],
+    terrainChunkKey?: string,
 ) {
-    const geometryUpdates = getSceneRootRuntime(useStore()).geometryUpdates;
+    const store = useStore();
+    const { geometryUpdates, terrainMeshCommits } = getSceneRootRuntime(store);
     const requestRender = useSceneRenderRequest();
     const requestRenderRef = useRef(requestRender);
     requestRenderRef.current = requestRender;
@@ -80,6 +84,7 @@ export function useCompiledChunkSources(
         let bytes = 0;
         let cancelled = false;
         let cancel: (() => void) | undefined;
+        let cancelCommit: (() => void) | undefined;
         try {
             setResult(undefined);
             const preparationStartedAt = performance.now();
@@ -122,35 +127,52 @@ export function useCompiledChunkSources(
                         abandonGeometryUpdate();
                         return;
                     }
-                    try {
-                        const observer = chunkCompilerProfileObserver();
-                        const unpackStartedAt = observer
-                            ? performance.now()
-                            : 0;
-                        owned = unpackMeshGeometry(packet);
-                        observer?.({
-                            stage: 'unpack',
-                            durationMs: performance.now() - unpackStartedAt,
-                        });
-                        bytes = meshBufferByteLength(packet);
-                        recordChunkCompilerMetrics((metrics) => {
-                            metrics.liveGeometries++;
-                            metrics.liveGeometryBytes += bytes;
-                            metrics.peakGeometryBytes = Math.max(
-                                metrics.peakGeometryBytes,
-                                metrics.liveGeometryBytes,
-                            );
-                        });
-                        setResult({
-                            sources,
-                            geometry: owned,
-                            durationMs,
-                            finishGeometryUpdate,
-                        });
-                    } catch (error) {
-                        abandonGeometryUpdate();
-                        throw error;
+                    const commit = () => {
+                        try {
+                            const observer = chunkCompilerProfileObserver();
+                            const unpackStartedAt = observer
+                                ? performance.now()
+                                : 0;
+                            owned = unpackMeshGeometry(packet);
+                            observer?.({
+                                stage: 'unpack',
+                                durationMs: performance.now() - unpackStartedAt,
+                            });
+                            bytes = meshBufferByteLength(packet);
+                            recordChunkCompilerMetrics((metrics) => {
+                                metrics.liveGeometries++;
+                                metrics.liveGeometryBytes += bytes;
+                                metrics.peakGeometryBytes = Math.max(
+                                    metrics.peakGeometryBytes,
+                                    metrics.liveGeometryBytes,
+                                );
+                            });
+                            setResult({
+                                sources,
+                                geometry: owned,
+                                durationMs,
+                                finishGeometryUpdate,
+                            });
+                        } catch (error) {
+                            abandonGeometryUpdate();
+                            throw error;
+                        }
+                    };
+                    if (terrainChunkKey === undefined) {
+                        commit();
+                        return;
                     }
+                    const [x, z] = terrainChunkKey.split(':').map(Number);
+                    const center = new Vector3(
+                        (x + 0.5) * meshChunkSize,
+                        0,
+                        (z + 0.5) * meshChunkSize,
+                    ).project(store.getState().camera);
+                    const distance = center.x * center.x + center.y * center.y;
+                    cancelCommit = terrainMeshCommits.enqueue(
+                        Number.isFinite(distance) ? distance : 0,
+                        commit,
+                    );
                 },
             );
         } catch (error) {
@@ -161,6 +183,7 @@ export function useCompiledChunkSources(
         return () => {
             cancelled = true;
             cancel?.();
+            cancelCommit?.();
             abandonGeometryUpdate();
             if (owned) {
                 owned.dispose();
@@ -172,7 +195,7 @@ export function useCompiledChunkSources(
             }
             lease.release();
         };
-    }, [geometryUpdates, sources]);
+    }, [geometryUpdates, sources, store, terrainChunkKey, terrainMeshCommits]);
     const current = result?.sources === sources ? result : undefined;
     useLayoutEffect(() => {
         if (current?.finishGeometryUpdate(true))

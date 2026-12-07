@@ -1,4 +1,5 @@
 import type { RootState, RootStore } from '@react-three/fiber';
+import { TerrainMeshCommitQueue } from './compiler/TerrainMeshCommitQueue';
 import { type GpuFrameFenceContext, GpuFramePacer } from './gpuFramePacer';
 import { createRendererFrameEpoch } from './rendererStats';
 import { SceneGeometryUpdates } from './sceneGeometryUpdates';
@@ -20,6 +21,7 @@ function readFenceContext(gl: RootState['gl']): GpuFrameFenceContext | null {
 /** Owns demand work independently of R3F's module-global loop. */
 export class SceneRootRuntime {
     readonly geometryUpdates = new SceneGeometryUpdates();
+    readonly terrainMeshCommits = new TerrainMeshCommitQueue();
     readonly frameEpoch = createRendererFrameEpoch();
     private visible = false;
     private connected = false;

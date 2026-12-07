@@ -2,6 +2,8 @@
 
 import { GameIdeaIcon } from '@gredice/ui/GameIcons';
 import { cx } from '@gredice/ui/utils';
+import dynamic from 'next/dynamic';
+import { useSearchParams } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
 import { BlockOptionsHud } from './blockOptions/BlockOptionsHud';
 import type { GardenViewMode } from './gardenViewMode';
@@ -44,9 +46,12 @@ import { WhatsNewWidget } from './hud/WhatsNewWidget';
 import { useIsLocalHudPreview } from './localPreview';
 import { AdventModal } from './modals/advent/AdventModal';
 import { GiftBoxModal } from './modals/GiftBoxModal';
-import { OverviewModal } from './modals/OverviewModal';
 import { WoodenSignModal } from './modals/WoodenSignModal';
 import { useGameState } from './useGameState';
+
+const OverviewModal = dynamic(() =>
+    import('./modals/OverviewModal').then((module) => module.OverviewModal),
+);
 
 /**
  * Below 1280 px the bottom-left medallions stack above the item tray: side
@@ -94,6 +99,11 @@ export function GameHud({
     viewMode?: GardenViewMode;
 }) {
     const [whatsNewOpenRequestId, setWhatsNewOpenRequestId] = useState(0);
+    const overviewRequested = Boolean(useSearchParams().get('pregled'));
+    const [hasOpenedOverview, setHasOpenedOverview] = useState(false);
+    if (overviewRequested && !hasOpenedOverview) {
+        setHasOpenedOverview(true);
+    }
     const [
         raisedBedOnboardingConfirmation,
         setRaisedBedOnboardingConfirmation,
@@ -397,7 +407,9 @@ export function GameHud({
                     show2DPlaceholder={viewMode === '2d'}
                 />
             )}
-            {showGameHud && <OverviewModal readOnly={isLocalHudPreview} />}
+            {showGameHud && (overviewRequested || hasOpenedOverview) && (
+                <OverviewModal readOnly={isLocalHudPreview} />
+            )}
             {(!isLocalSandbox || showAdventSimulation) && <AdventModal />}
             {!isLocalSandbox && <GiftBoxModal />}
             <WoodenSignModal />

@@ -33,6 +33,7 @@ export type GameRuntimeProviderProps = PropsWithChildren<
         | 'localSandboxStorageKey'
         | 'mockGarden'
         | 'mockGardenProfile'
+        | 'noSound'
         | 'spriteBaseUrl'
         | 'winterMode'
     > & {
@@ -55,6 +56,7 @@ export function GameRuntimeProvider({
     localSandboxStorageKey,
     mockGarden,
     mockGardenProfile,
+    noSound = false,
     spriteBaseUrl,
     visualPlacementEffectsEnabled,
     winterMode,
@@ -67,6 +69,7 @@ export function GameRuntimeProvider({
     if (!storeRef.current) {
         storeRef.current = createGameState({
             appBaseUrl: appBaseUrl || '',
+            audioEnabled: !noSound,
             authenticatedGardenQueriesEnabled,
             gardenPacksEnabled,
             autumnActivityEnabled,
@@ -86,6 +89,10 @@ export function GameRuntimeProvider({
         }
     }
     useDisposeGameStateStore(storeRef.current);
+
+    useEffect(() => {
+        storeRef.current?.getState().audio.setEnabled(!noSound);
+    }, [noSound]);
 
     useEffect(() => {
         storeRef.current?.getState().setWinterMode(winterMode ?? 'summer');

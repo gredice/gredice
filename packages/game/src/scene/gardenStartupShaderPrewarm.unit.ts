@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+    Group,
+    InstancedMesh,
+    Mesh,
+    MeshBasicMaterial,
+    MeshStandardMaterial,
+    OrthographicCamera,
+    PlaneGeometry,
+    Scene,
+} from 'three';
+import { createGardenStartupShaderPrewarm } from './gardenStartupShaderPrewarm';
+
+test('warms a bounded group of new terrain variants without reparenting or hiding the picker', async () => {
+    const scene = new Scene();
+    const camera = new OrthographicCamera();
+    const geometry = new PlaneGeometry();
+    const first = new Mesh(geometry, new MeshStandardMaterial());
+    const picker = new Mesh(geometry, new MeshBasicMaterial());
+    const props = Array.from(
+        { length: 5 },
+        () => new Mesh(geometry, new MeshStandardMaterial()),
+    );
+    const grassMaterial = new MeshStandardMaterial();
+    grassMaterial.name = 'Material.Grass';
+    const mergedGrass = new Mesh(geometry, grassMaterial);
+    const instancedGrass = new InstancedMesh(geometry, grassMaterial, 1);
+    const nested = new Group();
+    nested.add(mergedGrass);
+    const submitted: number[][] = [];
+    let renders = 0;
+    const warmup = createGardenStartupShaderPrewarm({
+        compile: async (batch, batchCamera, targetScene) => {
+            assert.equal(batchCamera, camera);
+            assert.equal(targetScene, scene);
+            assert.equal(mergedGrass.parent, nested);
+            const ids: number[] = [];
+            batch.traverse(({ id }) => ids.push(id));
+            submitted.push(ids);
+        },
+        requestRender: () => {
+            renders += 1;
+        },
+        scene,
+    });
+
+    try {
+        scene.add(first, picker);
+        assert.equal(warmup.prepareFrame(camera, 0), null);
+        scene.add(...props, nested, instancedGrass);
+        const maskForDraw = warmup.prepareFrame(camera, 20);
+        assert.ok(maskForDraw);
+        assert.deepEqual(submitted[0], [
+            mergedGrass.id,
+            props[0]?.id,
+            props[1]?.id,
+            props[2]?.id,
+        ]);
+
+        const restore = maskForDraw();
+        assert.equal(first.layers.mask, 1);
+        assert.equal(picker.layers.mask, 1);
+        assert.equal(mergedGrass.layers.mask, 0);
+        restore();
+        assert.equal(mergedGrass.layers.mask, 1);
+        await Promise.resolve();
+        assert.equal(renders, 1);
+
+        const maskForNextDraw = warmup.prepareFrame(camera, 40);
+        assert.ok(maskForNextDraw);
+        assert.deepEqual(submitted[1], [
+            instancedGrass.id,
+            ...props.slice(3).map(({ id }) => id),
+        ]);
+        const restoreNext = maskForNextDraw();
+        assert.equal(mergedGrass.layers.mask, 1);
+        assert.equal(props[4]?.layers.mask, 0);
+        restoreNext();
+        await Promise.resolve();
+        assert.equal(renders, 2);
+        assert.equal(warmup.prepareFrame(camera, 60), null);
+    } finally {
+        warmup.stop();
+        geometry.dispose();
+        first.material.dispose();
+        picker.material.dispose();
+        grassMaterial.dispose();
+        instancedGrass.dispose();
+        for (const prop of props) prop.material.dispose();
+    }
+});
+
+test('a rejected warmup restores the regular renderer', async () => {
+    const camera = new OrthographicCamera();
+    const scene = new Scene();
+    const geometry = new PlaneGeometry();
+    const material = new MeshStandardMaterial();
+    let renders = 0;
+    const warmup = createGardenStartupShaderPrewarm({
+        compile: async () => {
+            throw new Error('shader compile failed');
+        },
+        requestRender: () => {
+            renders += 1;
+        },
+        scene,
+    });
+    try {
+        warmup.prepareFrame(camera, 0);
+        scene.add(new Mesh(geometry, material));
+        assert.ok(warmup.prepareFrame(camera, 20));
+        await Promise.resolve();
+        assert.equal(renders, 1);
+        assert.equal(warmup.prepareFrame(camera, 30), null);
+    } finally {
+        warmup.stop();
+        material.dispose();
+        geometry.dispose();
+    }
+});

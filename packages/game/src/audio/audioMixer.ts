@@ -182,15 +182,28 @@ class GameAudioManager {
     private resumePromise: Promise<void> | null = null;
     private hasUnlockedAudio = false;
     private config: GameAudioConfig;
+    private enabled: boolean;
     private stateSnapshot: GameAudioState;
 
     private persistConfig = true;
 
-    constructor(config: GameAudioConfig) {
+    constructor(config: GameAudioConfig, enabled: boolean) {
         this.config = config;
+        this.enabled = enabled;
         this.stateSnapshot = this.createStateSnapshot();
         this.attachBrowserListeners();
     }
+
+    setEnabled = (enabled: boolean) => {
+        if (this.enabled === enabled) return;
+        this.enabled = enabled;
+        this.applyGains();
+        if (!enabled) {
+            this.queuedEffects.length = 0;
+        } else if (this.hasUnlockedAudio) {
+            void this.resume();
+        }
+    };
 
     disableConfigPersistence() {
         this.persistConfig = false;
@@ -298,6 +311,7 @@ class GameAudioManager {
     };
 
     resume = async (options?: { userActivation?: boolean }) => {
+        if (!this.hasAudibleChannel()) return;
         if (!isPageVisible()) {
             this.emit();
             return;
@@ -337,6 +351,7 @@ class GameAudioManager {
             (options?.maxDelayMs !== undefined &&
                 performance.now() - requestedAt > options.maxDelayMs);
         if (
+            !this.hasAudibleChannel(channel) ||
             !isPageVisible() ||
             expired() ||
             this.failedSilentEffects.has(src)
@@ -356,6 +371,7 @@ class GameAudioManager {
         if (context.state !== 'running') {
             if (
                 !options?.signal &&
+                this.hasAudibleChannel(channel) &&
                 !expired() &&
                 (options?.queueWhenLocked ?? true)
             ) {
@@ -370,7 +386,12 @@ class GameAudioManager {
 
         try {
             const buffer = await this.loadBuffer(src);
-            if (context.state !== 'running' || !isPageVisible() || expired()) {
+            if (
+                !this.hasAudibleChannel(channel) ||
+                context.state !== 'running' ||
+                !isPageVisible() ||
+                expired()
+            ) {
                 return;
             }
 
@@ -659,9 +680,10 @@ class GameAudioManager {
 
     private applyGains() {
         if (this.masterGain) {
-            this.masterGain.gain.value = this.config.masterIsMuted
-                ? 0
-                : this.config.masterVolume;
+            this.masterGain.gain.value =
+                !this.enabled || this.config.masterIsMuted
+                    ? 0
+                    : this.config.masterVolume;
         }
 
         for (const channel of channels) {
@@ -675,12 +697,29 @@ class GameAudioManager {
         }
     }
 
+    private hasAudibleChannel(channel?: GameAudioChannelName) {
+        if (
+            !this.enabled ||
+            this.config.masterIsMuted ||
+            this.config.masterVolume <= 0
+        ) {
+            return false;
+        }
+
+        const isAudible = (name: GameAudioChannelName) => {
+            const state = this.getChannelState(name);
+            return !state.isMuted && state.volume > 0;
+        };
+        return channel ? isAudible(channel) : channels.some(isAudible);
+    }
+
     private async startLoop(id: string) {
         const loop = this.loops.get(id);
         if (
             !loop?.isRequested ||
             loop.source ||
             loop.failedToLoad ||
+            !this.hasAudibleChannel(loop.channel) ||
             !isPageVisible()
         ) {
             return;
@@ -712,6 +751,7 @@ class GameAudioManager {
             if (
                 isStale ||
                 context.state !== 'running' ||
+                !this.hasAudibleChannel(loop.channel) ||
                 !isPageVisible() ||
                 !loop.isRequested ||
                 loop.source ||
@@ -894,8 +934,8 @@ class GameAudioManager {
     }
 }
 
-export function createGameAudio(config: GameAudioConfig) {
-    return new GameAudioManager(config);
+export function createGameAudio(config: GameAudioConfig, enabled = true) {
+    return new GameAudioManager(config, enabled);
 }
 
 export type GameAudio = ReturnType<typeof createGameAudio>;
