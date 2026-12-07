@@ -17,6 +17,10 @@ export const metadata: Metadata = {
 };
 
 const apiReferences = [
+    {
+        label: 'Gredice Public API quickstart',
+        href: 'https://www.gredice.com/docs',
+    },
     { label: 'Gredice MCP server', href: 'https://www.gredice.com/mcp' },
     { label: '/api/mcp test console', href: '/test' },
     { label: '/api/auth', href: '/docs/auth' },

@@ -345,7 +345,10 @@ function sectionsData(linkMode: PublicChromeLinkMode): SectionData[] {
                         },
                         {
                             label: 'API dokumentacija',
-                            href: 'https://api.gredice.com/',
+                            href: publicChromeHref(
+                                PublicPagePaths.PublicApiDocs,
+                                linkMode,
+                            ),
                         },
                         {
                             label: 'Gredice MCP server',

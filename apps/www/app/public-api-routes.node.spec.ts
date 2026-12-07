@@ -74,6 +74,8 @@ test('discovery and the versioned OpenAPI description link to the same API', asy
     assert.equal(spec.info.version, entry.version);
     assert.equal(spec.servers[0].url, origin);
     assert.equal(spec.externalDocs.url, `${origin}/docs`);
+    assert.match(spec.info.description, /hobby projects/);
+    assert.ok(spec.info.description.includes(`${origin}/docs/api-versioning`));
     assert.deepEqual(spec.security, []);
     const discoveryOperation = spec.paths['/api'].get;
     assert.equal(discoveryOperation.operationId, 'discoverPublicApi');

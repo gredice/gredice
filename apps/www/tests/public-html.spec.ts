@@ -26,6 +26,10 @@ test('homepage negotiates Markdown and preserves HTML and its Next.js cache head
     expect(body).toContain('## Kako funkcionira');
     expect(body).toContain('bez potrebe za vlastitim zemljištem');
     expect(body).toContain('Plaćaš odabranu sadnju i naručene radnje.');
+    expect(body).toMatch(
+        /Prva podignuta gredica uključena je uz narudžbu najmanje 9 sadnji/u,
+    );
+    expect(body).toContain('Dodatnu gredicu kupuješ suncokretima');
     expect(body).toContain('https://www.gredice.com/cjenik/cjenik.csv');
     expect(body).toContain('Dostava na adrese u Gradu Zagrebu');
     expect(body).toContain('(https://vrt.gredice.com)');
@@ -73,6 +77,23 @@ test('homepage negotiates Markdown and preserves HTML and its Next.js cache head
             markdown.headers()['content-type'],
         );
         expect(await head.text()).toBe('');
+    }
+});
+
+test('raised-bed and price-list HTML explain the first bed and extra beds', async ({
+    request,
+}) => {
+    for (const path of ['/podignuta-gredica', '/cjenik']) {
+        const response = await request.get(path);
+        expect(response.status()).toBe(200);
+        const body = await response.text();
+        expect(body).toContain('Cijena postavljanja gredice');
+        expect(body).toMatch(
+            /Prva podignuta gredica uključena je uz narudžbu najmanje 9 sadnji/u,
+        );
+        expect(body).toMatch(
+            /Dodatnu gredicu kupuješ suncokretima.+naruči najmanje 9 sadnji/u,
+        );
     }
 });
 
@@ -554,7 +575,7 @@ test.describe('developer documentation', () => {
         const footer = page.locator('.site-footer');
         await expect(
             footer.getByRole('link', { name: 'API dokumentacija' }),
-        ).toHaveAttribute('href', 'https://api.gredice.com/');
+        ).toHaveAttribute('href', '/docs');
         await expect(
             footer.getByRole('link', { name: 'Gredice MCP server' }),
         ).toHaveAttribute('href', '/mcp');
@@ -604,6 +625,23 @@ test.describe('developer documentation', () => {
         await expect(
             page.getByRole('link', { name: 'OpenAPI specifikacija' }),
         ).toHaveAttribute('href', '/openapi.json');
+
+        const versionPolicy = page.getByRole('link', {
+            name: 'Pravila o verzijama i podršci',
+        });
+        await expect(versionPolicy).toHaveAttribute(
+            'href',
+            '/docs/api-versioning',
+        );
+        await versionPolicy.click();
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+            'Verzije i podrška za Gredice API',
+        );
+        await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+            'href',
+            'https://www.gredice.com/docs/api-versioning',
+        );
+        await expect(page.getByText('Sunset', { exact: true })).toBeVisible();
     });
 });
 

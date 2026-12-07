@@ -55,7 +55,9 @@ Run `vercel login` if bootstrap or environment checks report missing auth.
 
 ## API Reference
 
-See the [API Reference](https://api.gredice.com) for the official API documentation.
+Use the [Gredice Public API quickstart](https://www.gredice.com/docs) to explore the published gardening directory. The [API support and versioning policy](https://www.gredice.com/docs/api-versioning) describes the scope of this hobby API.
+
+See the [API reference](https://api.gredice.com/) for the full endpoint catalog.
 
 ## Contributing
 
