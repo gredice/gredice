@@ -36,6 +36,11 @@ SEO usually does not apply to authenticated `garden`, `farm`, `app`, or API rout
 - Include only public, canonical, indexable resources; exclude private app routes, staging domains, and internal documentation.
 - See `docs/llms-txt-policy.md` for ownership and inclusion decisions (GRE-335).
 
+## Markdown page URLs
+
+- The homepage is available at `/index.md`. Append `.md` to another public content path to read its main content as `text/markdown`, for example `/docs/api-versioning.md`.
+- Markdown twins use the anonymous published page, including CMS content and news. Keep the HTML URL canonical and the Markdown URL out of the page sitemap.
+
 ## Structured data
 
 - Use structured data only when it accurately represents rendered page content.
