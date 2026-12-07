@@ -1,8 +1,6 @@
 import { ScheduleActionProgress } from '../app/admin/schedule/ScheduleActionProgress';
-import {
-    scheduleTaskVersionChange,
-    settleScheduleActions,
-} from '../app/admin/schedule/scheduleActionQueue';
+import { scheduleTaskVersionChange } from '../app/admin/schedule/scheduleActionQueue';
+import { useBulkScheduleAction } from '../app/admin/schedule/useBulkScheduleAction';
 import { useOptimisticScheduleActions } from '../app/admin/schedule/useOptimisticScheduleActions';
 
 async function changeScheduleAction(
@@ -31,33 +29,25 @@ async function changeScheduleAction(
 export function ScheduleActionsHarness() {
     const { getOperationPatch, runOptimisticAction } =
         useOptimisticScheduleActions();
+    const runBulkScheduleAction = useBulkScheduleAction(
+        [],
+        [1, 2].map((id) => ({ id, entityId: 55, taskVersionEventId: 10 })),
+    );
     return (
         <div className="bg-background p-4 text-foreground">
             <ScheduleActionProgress />
             <button
                 type="button"
                 onClick={() =>
-                    runOptimisticAction({
-                        operationPatches: [1, 2].map((id) => ({
-                            id,
-                            patch: { status: 'completed' },
-                        })),
-                        action: (getVersion) =>
-                            settleScheduleActions(
-                                [1, 2].map((id) =>
-                                    changeScheduleAction(
-                                        id,
-                                        'completed',
-                                        getVersion,
-                                    ),
-                                ),
-                            ),
-                        errorLogMessage: 'Bulk schedule action failed',
-                        errorAlertMessage: 'Skupna promjena nije uspjela.',
+                    runBulkScheduleAction({
+                        type: 'cancel',
+                        reason: 'Zatvaranje',
+                        shouldRefund: true,
+                        shouldNotify: false,
                     })
                 }
             >
-                Complete both
+                Cancel both
             </button>
             {[1, 2].map((id) => (
                 <div key={id}>

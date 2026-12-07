@@ -25,6 +25,7 @@ import { revalidatePath } from 'next/cache';
 import type { EntityStandardized } from '../../lib/@types/EntityStandardized';
 import { auth } from '../../lib/auth/auth';
 import { KnownPages } from '../../src/KnownPages';
+import type { OperationScheduleActionResult } from '../admin/schedule/operationScheduleActionResult';
 import {
     fieldScheduleTaskVersionChange,
     scheduleTaskVersionChange,
@@ -632,6 +633,7 @@ export async function acceptRaisedBedFieldAction(
     expectedPlantCycleEventId: number,
     expectedPlantSortId: number,
     expectedPlantCycleVersionEventId: number,
+    expectedFieldId?: number,
 ) {
     await auth(['admin']);
     const validExpectedPlantCycleVersionEventId =
@@ -657,6 +659,8 @@ export async function acceptRaisedBedFieldAction(
             }
             if (
                 !expectedField ||
+                (expectedFieldId !== undefined &&
+                    field.id !== expectedFieldId) ||
                 field.id !== expectedField.id ||
                 activePlantCycleEventId(field) !== expectedPlantCycleEventId ||
                 activePlantCycleVersionEventId(field) !==
@@ -698,10 +702,16 @@ export async function acceptRaisedBedFieldAction(
         },
     );
     revalidatePath(KnownPages.Schedule);
-    return { success: true, ...versionChange };
+    return {
+        success: true,
+        ...versionChange,
+    } satisfies OperationScheduleActionResult;
 }
 
-export async function rescheduleRaisedBedFieldAction(formData: FormData) {
+export async function rescheduleRaisedBedFieldAction(
+    formData: FormData,
+    expectedFieldId?: number,
+) {
     await auth(['admin']);
     const raisedBedId = formData.get('raisedBedId')
         ? Number(formData.get('raisedBedId'))
@@ -753,6 +763,8 @@ export async function rescheduleRaisedBedFieldAction(formData: FormData) {
             }
             if (
                 !expectedField ||
+                (expectedFieldId !== undefined &&
+                    field.id !== expectedFieldId) ||
                 field.id !== expectedField.id ||
                 activePlantCycleEventId(field) !== expectedPlantCycleEventId ||
                 activePlantCycleVersionEventId(field) !==
@@ -803,7 +815,10 @@ export async function rescheduleRaisedBedFieldAction(formData: FormData) {
         revalidatePath(KnownPages.Garden(raisedBed.gardenId));
     revalidatePath(KnownPages.RaisedBed(raisedBedId));
 
-    return { success: true, ...versionChange };
+    return {
+        success: true,
+        ...versionChange,
+    } satisfies OperationScheduleActionResult;
 }
 
 export async function setRaisedBedFieldSowingLocationAction(
@@ -883,7 +898,10 @@ export async function setRaisedBedFieldSowingLocationAction(
     return { success: true, ...changed };
 }
 
-export async function cancelRaisedBedFieldAction(formData: FormData) {
+export async function cancelRaisedBedFieldAction(
+    formData: FormData,
+    expectedFieldId?: number,
+) {
     const { userId } = await auth(['admin']);
     const raisedBedId = formData.get('raisedBedId')
         ? Number(formData.get('raisedBedId'))
@@ -931,7 +949,10 @@ export async function cancelRaisedBedFieldAction(formData: FormData) {
                         expectedPlantCycleEventId,
                 ),
         );
-    if (!field) {
+    if (
+        !field ||
+        (expectedFieldId !== undefined && field.id !== expectedFieldId)
+    ) {
         throw new Error(
             `Field with position ${positionIndex} not found in raised bed ${raisedBedId}.`,
         );
@@ -998,7 +1019,7 @@ export async function cancelRaisedBedFieldAction(formData: FormData) {
         revalidatePath(KnownPages.Garden(raisedBed.gardenId));
     revalidatePath(KnownPages.RaisedBed(raisedBedId));
 
-    return { success: true };
+    return { success: true } satisfies OperationScheduleActionResult;
 }
 
 export async function assignRaisedBedFieldUserAction(
@@ -1032,7 +1053,7 @@ export async function assignRaisedBedFieldUserAction(
         raisedBedId: matchedRaisedBed.id,
     });
     if (!assignment.changed) {
-        return { success: true };
+        return { success: true } satisfies OperationScheduleActionResult;
     }
 
     await revalidateRaisedBedPaths(matchedRaisedBed);
@@ -1044,5 +1065,5 @@ export async function assignRaisedBedFieldUserAction(
             expectedPlantCycleVersionEventId,
             assignment.eventId ?? expectedPlantCycleVersionEventId,
         ),
-    };
+    } satisfies OperationScheduleActionResult;
 }

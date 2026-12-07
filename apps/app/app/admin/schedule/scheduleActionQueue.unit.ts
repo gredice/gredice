@@ -5,7 +5,6 @@ import {
     fieldScheduleTaskVersionChange,
     resolveScheduleFormVersion,
     scheduleTaskVersionChange,
-    settleScheduleActions,
 } from './scheduleActionQueue';
 
 function deferred() {
@@ -127,46 +126,33 @@ test('version handoff follows only this schedule changes across queued requests'
     });
 });
 
-test('bulk failure waits for every target and retains successful version changes', async () => {
+test('partial bulk results release every target and hand off only successful versions', async () => {
     const queue = createScheduleActionQueue();
-    const slow = deferred();
-    const failure = new Error('Failed');
+    const response = deferred();
+    const conflict = {
+        key: 'operation:1',
+        success: false,
+        message: 'Task changed.',
+    };
     let nextStarted = false;
-    const bulk = queue.run(['operation:1', 'operation:2'], () =>
-        settleScheduleActions([
-            Promise.reject(failure),
-            slow.promise.then(() =>
-                scheduleTaskVersionChange('operation:2', 10, 11),
-            ),
-        ]),
-    );
-    const next = queue.run(['operation:2'], async (version) => {
+    const bulk = queue.run(['operation:1', 'operation:2'], async () => {
+        await response.promise;
+        return [conflict, scheduleTaskVersionChange('operation:2', 10, 11)];
+    });
+    const next = queue.run(['operation:1', 'operation:2'], async (version) => {
         nextStarted = true;
+        assert.equal(version('operation:1', 10), 10);
         assert.equal(version('operation:2', 10), 11);
     });
     await Promise.resolve();
     assert.equal(nextStarted, false);
-    slow.resolve();
-    await assert.rejects(bulk, (error) => error === failure);
+    response.resolve();
+    assert.deepEqual(await bulk, [
+        conflict,
+        scheduleTaskVersionChange('operation:2', 10, 11),
+    ]);
     await next;
     assert.equal(nextStarted, true);
-});
-
-test('recoverable bulk conflicts remain results and hand off successful versions', async () => {
-    const queue = createScheduleActionQueue();
-    const conflict = { success: false, message: 'Task changed.' };
-    const success = scheduleTaskVersionChange('operation:2', 10, 11);
-    const results = await queue.run(['operation:1', 'operation:2'], () =>
-        settleScheduleActions([
-            Promise.resolve(conflict),
-            Promise.resolve(success),
-        ]),
-    );
-    assert.deepEqual(results, [conflict, success]);
-    await queue.run(['operation:1', 'operation:2'], async (version) => {
-        assert.equal(version('operation:1', 10), 10);
-        assert.equal(version('operation:2', 10), 11);
-    });
 });
 
 test('form version handoff preserves repeated values and the original input', () => {
