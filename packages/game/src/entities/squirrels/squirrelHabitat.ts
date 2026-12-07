@@ -6,10 +6,12 @@ import {
     type AnimalMovementSurface,
     createAnimalBlockedCells,
     createAnimalMovementSurfaces,
-    getAnimalMovementSurfaceAt,
-    getAnimalMovementYAt,
 } from '../animals/animalMovementTerrain';
-import { findSquirrelPath, type SquirrelPathCell } from './squirrelPathfinding';
+import {
+    findSquirrelPath,
+    getSquirrelSurfaceQuery,
+    type SquirrelPathCell,
+} from './squirrelPathfinding';
 import { hashSquirrelSeed } from './squirrelSpawning';
 
 export type SquirrelTarget = {
@@ -69,11 +71,11 @@ function findTreeBlocks(stacks: Stack[] | undefined) {
 
 function createTreeApproachTargets({
     blockedCellKeys,
-    groundSurfaces,
+    querySurface,
     tree,
 }: {
     blockedCellKeys: Set<string>;
-    groundSurfaces: AnimalMovementSurface[];
+    querySurface: ReturnType<typeof getSquirrelSurfaceQuery>;
     tree: { block: Block; stack: Stack };
 }) {
     const targets: SquirrelTarget[] = [];
@@ -86,8 +88,7 @@ function createTreeApproachTargets({
         );
         if (
             blockedCellKeys.has(cellKey(cellCenter)) ||
-            getAnimalMovementSurfaceAt(cellCenter, groundSurfaces)?.kind !==
-                'ground'
+            querySurface(cellCenter)?.kind !== 'ground'
         ) {
             continue;
         }
@@ -95,7 +96,9 @@ function createTreeApproachTargets({
         const position = cellCenter.clone();
         position.x -= offset.x * 0.32;
         position.z -= offset.z * 0.32;
-        position.y = getAnimalMovementYAt(position, groundSurfaces);
+        const ground = querySurface(position);
+        if (ground?.kind !== 'ground') continue;
+        position.y = ground.y;
         targets.push({
             id: `tree-${tree.block.id}-${offset.x.toString()}-${offset.z.toString()}`,
             position,
@@ -118,9 +121,7 @@ function createRoamTargets({
         .filter(
             (surface) =>
                 surface.kind === 'ground' &&
-                !blockedCellKeys.has(
-                    cellKey(new Vector3(surface.x, 0, surface.z)),
-                ) &&
+                !blockedCellKeys.has(cellKey(surface)) &&
                 Math.hypot(
                     surface.x - tree.stack.position.x,
                     surface.z - tree.stack.position.z,
@@ -153,9 +154,19 @@ function createHabitatRevisionKey({
         .sort()
         .join('|');
     const surfaceSignature = groundSurfaces
-        .map(
-            (surface) =>
-                `${surface.x.toString()}:${surface.y.toFixed(3)}:${surface.z.toString()}:${surface.kind}`,
+        .map((surface) =>
+            [
+                surface.x,
+                surface.y,
+                surface.z,
+                surface.kind,
+                surface.rotation,
+                surface.bottomY,
+                surface.halfWidth,
+                surface.halfDepth,
+                surface.slopeBlockName,
+                surface.topY,
+            ].join(':'),
         )
         .sort()
         .join('|');
@@ -171,7 +182,7 @@ function createHabitatRevisionKey({
     ).toString(16);
 }
 
-export function createSquirrelHabitats({
+export function* planSquirrelHabitats({
     blockData,
     gardenSeed,
     stacks,
@@ -179,8 +190,8 @@ export function createSquirrelHabitats({
     blockData: BlockData[] | null | undefined;
     gardenSeed: string;
     stacks: Stack[] | undefined;
-}) {
-    const blockedCells = createAnimalBlockedCells(stacks);
+}): Generator<void, SquirrelHabitat[]> {
+    const blockedCells = createAnimalBlockedCells(stacks, { blockData });
     const blockedCellKeys = new Set(
         blockedCells.map((cell) => `${cell.x}:${cell.z}`),
     );
@@ -190,13 +201,15 @@ export function createSquirrelHabitats({
         stacks,
         swimDepth: 0,
     });
+    const querySurface = getSquirrelSurfaceQuery(groundSurfaces);
     const habitats: SquirrelHabitat[] = [];
 
     for (const tree of findTreeBlocks(stacks)) {
+        yield;
         const seed = hashSquirrelSeed(`${gardenSeed}:${tree.block.id}`);
         const escapeTargets = createTreeApproachTargets({
             blockedCellKeys,
-            groundSurfaces,
+            querySurface,
             tree,
         }).sort(
             (left, right) =>
@@ -208,25 +221,29 @@ export function createSquirrelHabitats({
             continue;
         }
 
-        const roamTargets = createRoamTargets({
+        const roamTargets: SquirrelTarget[] = [];
+        for (const target of createRoamTargets({
             blockedCellKeys,
             groundSurfaces,
             tree,
-        })
-            .filter(
-                (target) =>
-                    findSquirrelPath({
-                        blockedCells,
-                        from: spawnTarget.position,
-                        surfaces: groundSurfaces,
-                        to: target.position,
-                    }).status !== 'unreachable',
-            )
-            .sort(
-                (left, right) =>
-                    targetRank(seed, left) - targetRank(seed, right) ||
-                    left.id.localeCompare(right.id),
-            );
+        })) {
+            if (
+                findSquirrelPath({
+                    blockedCells,
+                    from: spawnTarget.position,
+                    surfaces: groundSurfaces,
+                    to: target.position,
+                }).status !== 'unreachable'
+            ) {
+                roamTargets.push(target);
+            }
+            yield;
+        }
+        roamTargets.sort(
+            (left, right) =>
+                targetRank(seed, left) - targetRank(seed, right) ||
+                left.id.localeCompare(right.id),
+        );
         if (roamTargets.length < squirrelMinimumRoamTargets) {
             continue;
         }
@@ -255,4 +272,13 @@ export function createSquirrelHabitats({
     }
 
     return habitats.sort((left, right) => left.id.localeCompare(right.id));
+}
+
+export function createSquirrelHabitats(
+    input: Parameters<typeof planSquirrelHabitats>[0],
+) {
+    const plan = planSquirrelHabitats(input);
+    let step = plan.next();
+    while (!step.done) step = plan.next();
+    return step.value;
 }

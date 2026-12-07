@@ -174,11 +174,17 @@ updates, and unmount removes the callback and its retained transform buffers.
 The existing semantic fauna owners and SceneTime visibility policy admit frames.
 
 Garden route searches use a shared, dedicated Web Worker in the browser. The
-first ambient request starts it during idle time. Ambient path requests yield
-to pending interaction requests, and squirrels and hedgehogs prepare their
-habitats in the worker after the scene commits. Actors apply completed routes on
-a simulation step and cancel pending routes when their terrain or owner changes.
-Manual avatar movement and collision checks still run with input and rendering.
+first ambient request starts it during idle time. Queued interactions go ahead
+of ambient work. Squirrel habitat preparation also yields between candidate
+searches to let an interaction run or a canceled preparation stop. Squirrel
+runtime searches can reuse the worker's most recent immutable blocked-cell and
+surface snapshot. A new pair of arrays or a new worker replaces the snapshot.
+
+Actors apply completed routes on a simulation step. A terrain revision cancels
+pending work and prompts followers to stop or replan from their current
+positions. Habitat and inspection requests retry transient worker failures with
+bounded backoff. Manual avatar movement and collision checks run with input and
+rendering.
 
 Simulation uses the existing 30 Hz ambient cadence in every quality profile.
 It has one stopped clock facade per root, exposing each fixed step's absolute

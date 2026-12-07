@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { AnimalMovementSurface } from '../animals/animalMovementTerrain';
 import type { CatPathCell, CatPathSurface } from './catPathfinding';
 import { findCatPath } from './catPathfinding';
 
@@ -198,4 +199,70 @@ test('strict direct traversal cannot cut diagonally across missing habitat corne
 
     assert.equal(path.status, 'unreachable');
     assert.deepEqual(path.points, [{ x: 0, y: 0.42, z: 0 }]);
+});
+
+test('rejects unsupported strict endpoints, including a same-cell destination', () => {
+    const from = { x: 0, y: 0, z: 0 };
+    const supported = { x: 1, y: 0, z: 0 };
+    const input = {
+        blockedCells: [],
+        from,
+        surfaces: [supported],
+        traversableCells: [supported],
+    };
+    assert.equal(
+        findCatPath({ ...input, to: supported }).status,
+        'unreachable',
+    );
+    assert.equal(
+        findCatPath({ ...input, to: { ...from, x: 0.2 } }).status,
+        'unreachable',
+    );
+    assert.equal(
+        findCatPath({ ...input, from: supported, to: from }).status,
+        'unreachable',
+    );
+});
+
+test('can leave an occupied start while requiring an unblocked destination', () => {
+    const from = { x: 0, y: 0, z: 0 };
+    const to = { x: 1, y: 0, z: 0 };
+    const surfaces = [from, to];
+    const input = { allowBlockedTarget: false, from, to, surfaces };
+    assert.equal(
+        findCatPath({ ...input, blockedCells: [from] }).status,
+        'direct',
+    );
+    assert.equal(
+        findCatPath({ ...input, blockedCells: [to] }).status,
+        'unreachable',
+    );
+    assert.equal(
+        findCatPath({ ...input, blockedCells: [from], to: from }).status,
+        'unreachable',
+    );
+});
+
+test('routes ground-only movement around a cliff that is too high to step', () => {
+    const surfaces: AnimalMovementSurface[] = [
+        { kind: 'ground', x: 0, y: 0, z: 0 },
+        { kind: 'ground', x: 1, y: 1.2, z: 0 },
+        { kind: 'ground', x: 2, y: 0, z: 0 },
+        { kind: 'ground', x: 0, y: 0, z: 1 },
+        { kind: 'ground', x: 1, y: 0, z: 1 },
+        { kind: 'ground', x: 2, y: 0, z: 1 },
+    ];
+    const [from, cliff, to] = surfaces;
+    assert.ok(from && cliff && to);
+    const input = {
+        blockedCells: [],
+        from,
+        maxGroundStepHeight: 0.42,
+        surfaces,
+        traversableCells: surfaces,
+    };
+    assert.equal(findCatPath({ ...input, to: cliff }).status, 'unreachable');
+    const detour = findCatPath({ ...input, to });
+    assert.equal(detour.status, 'path');
+    assert.ok(detour.points.some((point) => point.z === 1));
 });

@@ -107,6 +107,7 @@ function pathToTarget({
     target: FrogTarget;
 }) {
     return findCatPath({
+        allowBlockedTarget: false,
         blockedCells: habitat.blockedCells,
         from,
         surfaces: habitat.surfaces,

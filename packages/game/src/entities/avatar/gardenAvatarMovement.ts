@@ -7,6 +7,7 @@ import type {
     AnimalMovementSurface,
 } from '../animals/animalMovementTerrain';
 import {
+    getAnimalMovementSurfaceHeight,
     isAnimalGroundBlockName,
     isAnimalWaterBlockName,
 } from '../animals/animalMovementTerrain';
@@ -248,15 +249,7 @@ export function getGardenAvatarSurfaceY(
     const dz = position.z - surface.z;
     const localX = dx * cos - dz * sin;
     const localZ = dx * sin + dz * cos;
-    const normalizedHeight = getSlopedGroundNormalizedHeight(
-        surface.slopeBlockName,
-        localX,
-        localZ,
-    );
-
-    return normalizedHeight === null
-        ? surface.y
-        : surface.bottomY + (surface.y - surface.bottomY) * normalizedHeight;
+    return getAnimalMovementSurfaceHeight(surface, localX, localZ);
 }
 
 function getHighestSurfaceYAt(
@@ -1210,11 +1203,18 @@ export function getGardenAvatarRoamBlockedCells(
     return [...blocked.values()];
 }
 
+const walkableSurfacesByWorld = new WeakMap<
+    GardenAvatarCollisionWorld,
+    ReadonlyMap<string, GardenAvatarMovementSurface>
+>();
+
 function createWalkableSurfaceMap(world: GardenAvatarCollisionWorld) {
+    const cached = walkableSurfacesByWorld.get(world);
+    if (cached) return cached;
     const blockedKeys = new Set(
         getGardenAvatarRoamBlockedCells(world).map(cellKey),
     );
-    const surfaces = new Map<string, AnimalMovementSurface>();
+    const surfaces = new Map<string, GardenAvatarMovementSurface>();
 
     for (const surface of world.surfaces) {
         const key = cellKey(surface);
@@ -1228,11 +1228,23 @@ function createWalkableSurfaceMap(world: GardenAvatarCollisionWorld) {
         ) {
             surfaces.set(key, {
                 ...surface,
+                slopeBlockName:
+                    surface.slopeBlockName &&
+                    getSlopedGroundNormalizedHeight(
+                        surface.slopeBlockName,
+                        0,
+                        0,
+                    ) !== null
+                        ? surface.slopeBlockName
+                        : undefined,
+                topY: surface.topY ?? surface.y,
                 y: surfaceY,
             });
         }
     }
 
+    // Indexed worlds are built as immutable snapshots of the committed stacks.
+    if (world.spatialIndex) walkableSurfacesByWorld.set(world, surfaces);
     return surfaces;
 }
 
@@ -1271,14 +1283,188 @@ const neighborDirections = [
     { x: -1, z: -1 },
 ];
 
-function canTraverse(
-    from: AnimalMovementSurface,
-    to: AnimalMovementSurface | undefined,
+function canConnectRoamSurfaces(
+    from: GardenAvatarMovementSurface,
+    to: GardenAvatarMovementSurface | undefined,
 ) {
-    return (
-        Boolean(to) &&
-        Math.abs((to?.y ?? from.y) - from.y) <= gardenAvatarMaxStepHeight
+    return Boolean(
+        to &&
+            (from.slopeBlockName ||
+                to.slopeBlockName ||
+                Math.abs(to.y - from.y) <=
+                    gardenAvatarMaxStepHeight + collisionEpsilon),
     );
+}
+
+function movementBetweenAvatarWaypoints(
+    from: GardenAvatarPoint,
+    to: GardenAvatarPoint,
+    world: GardenAvatarCollisionWorld,
+) {
+    const dx = to.x - from.x;
+    const dz = to.z - from.z;
+    const steps = Math.max(
+        1,
+        Math.ceil(Math.hypot(dx, dz) / maxMovementSubstep),
+    );
+    let position = from;
+    for (let step = 1; step <= steps; step += 1) {
+        const next = tryMove(
+            position,
+            from.x + (dx * step) / steps,
+            from.z + (dz * step) / steps,
+            world,
+            gardenAvatarMaxStepHeight,
+            gardenAvatarStandingCollisionHeight,
+        );
+        if (
+            !next ||
+            position.y - next.y > gardenAvatarMaxStepHeight + collisionEpsilon
+        ) {
+            return null;
+        }
+        position = next;
+    }
+    return position;
+}
+
+function searchRoamSurfaces({
+    canMove,
+    from,
+    surfaces,
+    to,
+}: {
+    canMove?: (
+        from: string,
+        to: string,
+        waypoint: GardenAvatarPoint,
+    ) => boolean;
+    from: string;
+    surfaces: ReadonlyMap<string, GardenAvatarMovementSurface>;
+    to?: string;
+}) {
+    const open = [from];
+    const previous = new Map<string, string>([[from, from]]);
+    for (let head = 0; head < open.length; head += 1) {
+        const currentKey = open[head];
+        if (currentKey === undefined || currentKey === to) break;
+        const current = surfaces.get(currentKey);
+        if (!current) continue;
+        for (const direction of neighborDirections) {
+            const nextCell = {
+                x: current.x + direction.x,
+                z: current.z + direction.z,
+            };
+            const nextKey = cellKey(nextCell);
+            const next = surfaces.get(nextKey);
+            if (
+                !next ||
+                previous.has(nextKey) ||
+                !canConnectRoamSurfaces(current, next)
+            ) {
+                continue;
+            }
+
+            if (
+                direction.x !== 0 &&
+                direction.z !== 0 &&
+                (!canConnectRoamSurfaces(
+                    current,
+                    surfaces.get(cellKey({ x: nextCell.x, z: current.z })),
+                ) ||
+                    !canConnectRoamSurfaces(
+                        current,
+                        surfaces.get(cellKey({ x: current.x, z: nextCell.z })),
+                    ))
+            ) {
+                continue;
+            }
+
+            if (canMove && !canMove(currentKey, nextKey, next)) continue;
+            previous.set(nextKey, currentKey);
+            open.push(nextKey);
+        }
+    }
+
+    return previous;
+}
+
+function traceRoamRoute<T>(
+    from: string,
+    to: string,
+    previous: ReadonlyMap<string, string>,
+    points: ReadonlyMap<string, T>,
+) {
+    let key = to;
+    const route = [];
+    for (;;) {
+        const point = points.get(key);
+        if (!point) return null;
+        route.push(point);
+        if (key === from) return route.reverse();
+        const parent = previous.get(key);
+        if (parent === undefined) return null;
+        key = parent;
+    }
+}
+
+function findRoamRoute({
+    from,
+    surfaces,
+    to,
+    world,
+}: {
+    from: GardenAvatarPoint;
+    surfaces: ReadonlyMap<string, GardenAvatarMovementSurface>;
+    to: GardenAvatarPoint;
+    world: GardenAvatarCollisionWorld;
+}): GardenAvatarPoint[] | null {
+    const startKey = cellKey(from);
+    const targetKey = cellKey(to);
+    if (startKey === targetKey) {
+        const end = movementBetweenAvatarWaypoints(from, to, world);
+        return end ? [from, end] : null;
+    }
+
+    const search = { from: startKey, surfaces, to: targetKey };
+    const previous = searchRoamSurfaces(search);
+    const approximate = traceRoamRoute(startKey, targetKey, previous, surfaces);
+    if (!approximate) return null;
+
+    // Check only the chosen edges in the common case of unobstructed terrain.
+    // If one fails, include collider results while searching for another route.
+    const points = [from];
+    let position = from;
+    for (const [index, waypoint] of approximate.entries()) {
+        if (index === 0) continue;
+        const next = movementBetweenAvatarWaypoints(
+            position,
+            index === approximate.length - 1 ? to : waypoint,
+            world,
+        );
+        if (!next) break;
+        points.push(next);
+        position = next;
+    }
+    if (points.length === approximate.length) return points;
+
+    const reached = new Map<string, GardenAvatarPoint>([[startKey, from]]);
+    const verified = searchRoamSurfaces({
+        ...search,
+        canMove: (start, end, waypoint) => {
+            const origin = reached.get(start);
+            if (!origin) return false;
+            const next = movementBetweenAvatarWaypoints(
+                origin,
+                end === targetKey ? to : waypoint,
+                world,
+            );
+            if (!next) return false;
+            reached.set(end, next);
+            return true;
+        },
+    });
+    return traceRoamRoute(startKey, targetKey, verified, reached);
 }
 
 export function findGardenAvatarRoute({
@@ -1291,132 +1477,65 @@ export function findGardenAvatarRoute({
     world: GardenAvatarCollisionWorld;
 }) {
     const surfaces = createWalkableSurfaceMap(world);
-    let startKey = cellKey(from);
     const targetKey = cellKey(to);
-    let start = surfaces.get(startKey);
-    const target = surfaces.get(targetKey);
-    let reentryRoute: GardenAvatarPoint[] | null = null;
+    if (!surfaces.has(targetKey)) return [from];
 
-    if (!start) {
-        const candidates = [...surfaces.values()]
-            .filter(
-                (surface) =>
-                    getGardenAvatarGroundY({
-                        currentGroundY: from.y,
-                        position: surface,
-                        world,
-                    }) !== null,
-            )
-            .sort(
-                (left, right) =>
-                    Math.hypot(left.x - from.x, left.z - from.z) -
-                    Math.hypot(right.x - from.x, right.z - from.z),
-            );
-        const blockedCells = getGardenAvatarRoamBlockedCells(world);
-
-        for (const candidate of candidates) {
-            const target = {
-                x: candidate.x,
-                y: candidate.y,
-                z: candidate.z,
-            };
-            const reentry = findCatPath({
-                blockedCells,
+    const collisionWorld = world.spatialIndex
+        ? world
+        : createIndexedGardenAvatarCollisionWorld(world);
+    if (surfaces.has(cellKey(from))) {
+        return (
+            findRoamRoute({ from, surfaces, to, world: collisionWorld }) ?? [
                 from,
-                surfaces: [target],
-                to: target,
-            });
-            if (reentry.status === 'unreachable') {
-                continue;
-            }
-
-            start = candidate;
-            startKey = cellKey(start);
-            reentryRoute = reentry.points;
-            break;
-        }
+            ]
+        );
     }
 
-    if (!start || !target) {
-        return [from];
-    }
-
-    const open = [startKey];
-    const visited = new Set([startKey]);
-    const previous = new Map<string, string>();
-
-    while (open.length > 0) {
-        const currentKey = open.shift();
-        if (!currentKey) {
-            break;
+    // Only try base-plane approaches in the target's connected part of the
+    // terrain. A nearby isolated island cannot lead to the requested point.
+    const connected = searchRoamSurfaces({
+        from: targetKey,
+        surfaces,
+    });
+    const candidates = [...surfaces.entries()]
+        .filter(([key]) => connected.has(key))
+        .map(([, surface]) => ({ x: surface.x, y: surface.y, z: surface.z }))
+        .sort(
+            (left, right) =>
+                Math.hypot(left.x - from.x, left.z - from.z) -
+                Math.hypot(right.x - from.x, right.z - from.z),
+        );
+    const blockedCells = getGardenAvatarRoamBlockedCells(world);
+    for (const candidate of candidates) {
+        const reentry = findCatPath({
+            allowBlockedTarget: false,
+            blockedCells,
+            from,
+            surfaces: [],
+            to: candidate,
+        });
+        if (reentry.status === 'unreachable') continue;
+        const approach = [from];
+        let position = from;
+        for (const waypoint of reentry.points.slice(1)) {
+            const next = movementBetweenAvatarWaypoints(
+                position,
+                waypoint,
+                collisionWorld,
+            );
+            if (!next) break;
+            approach.push(next);
+            position = next;
         }
-        if (currentKey === targetKey) {
-            const routeKeys = [currentKey];
-            let routeKey = currentKey;
-            while (routeKey !== startKey) {
-                const previousKey = previous.get(routeKey);
-                if (!previousKey) {
-                    return [from];
-                }
-                routeKeys.push(previousKey);
-                routeKey = previousKey;
-            }
+        if (approach.length !== reentry.points.length) continue;
 
-            const route = routeKeys.reverse().map((key, index) => {
-                const surface = surfaces.get(key);
-                if (!surface) {
-                    return { ...from };
-                }
-                if (index === 0) {
-                    return reentryRoute
-                        ? { x: surface.x, y: surface.y, z: surface.z }
-                        : { ...from };
-                }
-                if (index === routeKeys.length - 1) {
-                    return { ...to, y: surface.y };
-                }
-                return { x: surface.x, y: surface.y, z: surface.z };
-            });
-            return reentryRoute
-                ? [...reentryRoute.slice(0, -1), ...route]
-                : route;
-        }
-
-        const current = surfaces.get(currentKey);
-        if (!current) {
-            continue;
-        }
-
-        for (const direction of neighborDirections) {
-            const nextCell = {
-                x: current.x + direction.x,
-                z: current.z + direction.z,
-            };
-            const nextKey = cellKey(nextCell);
-            const next = surfaces.get(nextKey);
-            if (visited.has(nextKey) || !canTraverse(current, next)) {
-                continue;
-            }
-
-            if (direction.x !== 0 && direction.z !== 0) {
-                const sideX = surfaces.get(
-                    cellKey({ x: current.x + direction.x, z: current.z }),
-                );
-                const sideZ = surfaces.get(
-                    cellKey({ x: current.x, z: current.z + direction.z }),
-                );
-                if (
-                    !canTraverse(current, sideX) ||
-                    !canTraverse(current, sideZ)
-                ) {
-                    continue;
-                }
-            }
-
-            visited.add(nextKey);
-            previous.set(nextKey, currentKey);
-            open.push(nextKey);
-        }
+        const route = findRoamRoute({
+            from: position,
+            surfaces,
+            to,
+            world: collisionWorld,
+        });
+        if (route) return [...approach.slice(0, -1), ...route];
     }
 
     return [from];

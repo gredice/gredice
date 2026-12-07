@@ -1120,6 +1120,10 @@ async function makeMovingState({
     const pathfinding = await requestPathfinding(
         'cat',
         {
+            allowBlockedTarget:
+                target.behavior === 'doghouse' ||
+                target.behavior === 'cover' ||
+                target.behavior === 'low-entity',
             blockedCells: blockedCells ?? [],
             from: walkFrom,
             surfaces: resolvedGroundSurfaces,
@@ -1646,6 +1650,16 @@ function Dog({
         );
     }
 
+    function stationaryTarget(from: Vector3): DogTarget {
+        return {
+            behavior: 'roam',
+            id: `stop:${habitat.id}`,
+            position: from
+                .clone()
+                .setY(getDogWalkYAt(from, habitat.groundSurfaces)),
+        };
+    }
+
     function planMovement(
         target: DogTarget,
         from: Vector3,
@@ -1653,11 +1667,12 @@ function Dog({
         priority: 'background' | 'interaction',
         fallback?: DogTarget,
     ) {
+        const origin = from.clone();
         pathTask.start(
             (signal) =>
                 makeMovingState({
                     blockedCells: habitat.blockedCells,
-                    from,
+                    from: origin,
                     fromTarget,
                     groundSurfaces: habitat.groundSurfaces,
                     priority,
@@ -1667,11 +1682,11 @@ function Dog({
             (movement, now) => {
                 if (movement) {
                     runtimeRef.current = { ...movement, startedAt: now };
-                } else if (fallback) {
+                } else {
                     runtimeRef.current = makeSettledState({
                         now,
                         random: randomRef.current,
-                        target: fallback,
+                        target: fallback ?? stationaryTarget(origin),
                         timeOfDay,
                         weather,
                     });
@@ -1721,6 +1736,39 @@ function Dog({
             if (habitat.dogHouse.facingYaw !== undefined) {
                 group.rotation.y = habitat.dogHouse.facingYaw;
             }
+        }
+
+        const terrainChange = pathTask.consumeTerrainChange();
+        if (terrainChange && runtime.phase === 'moving') {
+            const oldTarget = runtime.target;
+            let target: DogTarget | undefined = oldTarget;
+            if (oldTarget.behavior === 'doghouse') target = habitat.dogHouse;
+            if (oldTarget.behavior === 'cover')
+                target = habitat.covers.find(
+                    (cover) => cover.id === oldTarget.id,
+                );
+            if (oldTarget.behavior === 'low-entity')
+                target = habitat.lowEntities.find(
+                    (entity) => entity.id === oldTarget.id,
+                );
+
+            const stationary = stationaryTarget(group.position);
+            runtime = makeSettledState({
+                now,
+                random,
+                target: stationary,
+                timeOfDay,
+                weather,
+            });
+            runtimeRef.current = runtime;
+            if (target && !terrainChange.interrupted)
+                planMovement(
+                    target,
+                    group.position,
+                    undefined,
+                    'background',
+                    stationary,
+                );
         }
 
         const { gardenAvatarAnimalPetRequest, gardenAvatarPresence } =

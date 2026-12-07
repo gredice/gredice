@@ -244,3 +244,57 @@ test('resolves sheep routes around blockers and exposes a grazing pose', () => {
         getSheepHeadPitch({ behavior: 'roam', moving: true, now: 1 }) > -0.1,
     );
 });
+
+test('takes the grass detour around water for home-spawned and legacy sheep', () => {
+    const stacks = [
+        stackWithBlocks(-2, -2, [
+            { id: 'fold-ground', name: 'Block_Grass' },
+            { id: 'fold', name: 'SheepFold' },
+        ]),
+        stackWithBlocks(-2, 1, [
+            { id: 'legacy-ground', name: 'Block_Grass' },
+            { id: 'legacy', name: 'Sheep' },
+        ]),
+        ...[0, 1].flatMap((z) =>
+            [0, 1, 2].map((x) =>
+                stackWithBlocks(x, z, [
+                    { id: `ground-${x}-${z}`, name: 'Block_Grass' },
+                    ...(x === 1 && z === 0
+                        ? [{ id: 'water', name: 'Block_Water' }]
+                        : []),
+                ]),
+            ),
+        ),
+    ];
+    const blockData = getLocalSandboxBlockData();
+    const habitats = [
+        ...createFarmAnimalHabitatsForSpecies({
+            blockData,
+            species: 'Sheep',
+            stacks,
+        }),
+        ...createLegacySheepHabitats({ blockData, stacks }),
+    ];
+    assert.equal(habitats.length, 2);
+    for (const habitat of habitats) {
+        const runtime = resolveFarmAnimalRuntimeForTarget({
+            from: new Vector3(0, 0.42, 0),
+            habitat,
+            now: 0,
+            random: () => 0.9,
+            target: {
+                behavior: 'graze',
+                id: 'dry',
+                position: new Vector3(2, 0.42, 0),
+            },
+            timeOfDay: 0.5,
+            weather: undefined,
+        });
+        assert.equal(runtime.phase, 'moving');
+        assert.equal(runtime.pathfinding.status, 'path');
+        assert.ok(runtime.path.some((point) => point.z === 1));
+        assert.ok(
+            runtime.path.every((point) => point.x !== 1 || point.z !== 0),
+        );
+    }
+});

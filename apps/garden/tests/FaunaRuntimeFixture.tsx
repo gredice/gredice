@@ -1,4 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
+import type { PathfindingInput } from '../../../packages/game/src/entities/pathfinding/pathfinding.worker';
+import { usePathfindingResult } from '../../../packages/game/src/entities/pathfinding/usePathfinding';
 import { gameQualityProfiles } from '../../../packages/game/src/scene/gameQuality';
 import { Scene } from '../../../packages/game/src/scene/Scene';
 import { FaunaRuntimeProbe } from '../../../packages/game/tests/FaunaRuntimeProbe';
@@ -81,5 +83,28 @@ export function FaunaRuntimeFixture() {
                 ) : null}
             </div>
         </div>
+    );
+}
+
+const avatarRouteInput: PathfindingInput<'avatar'> = {
+    from: { x: 0, y: 0, z: 0 },
+    to: { x: 1, y: 0, z: 0 },
+    world: {
+        blockedCells: [],
+        surfaces: [
+            { x: 0, y: 0, z: 0, kind: 'ground' },
+            { x: 1, y: 0, z: 0, kind: 'ground' },
+        ],
+    },
+};
+
+export function PathfindingResultFixture() {
+    const route = usePathfindingResult('avatar', avatarRouteInput);
+    return (
+        <output>
+            {route === undefined
+                ? 'pending'
+                : (route?.at(-1)?.x ?? 'unavailable')}
+        </output>
     );
 }

@@ -768,13 +768,23 @@ export function Squirrel({
                     runtimeRef.current = { ...movement, startedAt: now };
                     if (movement.behavior === 'flee')
                         lastFleeAtRef.current = now;
-                } else if (fallback) {
-                    runtimeRef.current = createSettledState({
-                        behavior: 'pause',
-                        now,
-                        random: randomRef.current,
-                        target: fallback,
-                    });
+                } else {
+                    const position = groupRef.current?.position;
+                    const target =
+                        fallback ??
+                        (runtimeRef.current?.phase === 'moving' && position
+                            ? {
+                                  id: `stop:${habitat.id}`,
+                                  position: position.clone(),
+                              }
+                            : undefined);
+                    if (target)
+                        runtimeRef.current = createSettledState({
+                            behavior: 'pause',
+                            now,
+                            random: randomRef.current,
+                            target,
+                        });
                 }
             },
         );
@@ -833,6 +843,36 @@ export function Squirrel({
                 runtimeRef.current = runtime;
                 cacheFinishedRef.current = !cachingEnabled;
                 group.position.copy(habitat.spawnTarget.position);
+            }
+
+            const terrainChange = pathTask.consumeTerrainChange();
+            if (terrainChange && runtime.phase === 'moving') {
+                const { behavior, despawnOnArrival, target } = runtime;
+                const currentTarget = [
+                    ...habitat.roamTargets,
+                    ...habitat.escapeTargets,
+                ].find((candidate) => candidate.id === target.id);
+                const from = group.position.clone();
+                runtime = createSettledState({
+                    behavior: 'pause',
+                    now,
+                    random,
+                    target: { id: `stop:${habitat.id}`, position: from },
+                });
+                runtimeRef.current = runtime;
+                if (!terrainChange.interrupted && currentTarget)
+                    requestMovement(
+                        planSquirrelMovement({
+                            behavior,
+                            candidates: [
+                                { target: currentTarget, despawnOnArrival },
+                            ],
+                            from,
+                            habitat,
+                            now,
+                        }),
+                        behavior === 'flee' ? 'interaction' : 'background',
+                    );
             }
 
             if (

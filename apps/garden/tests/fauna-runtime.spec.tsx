@@ -1,5 +1,8 @@
 import { BeachBallRuntimeFixture } from '../../../packages/game/tests/BeachBallRuntimeFixture';
-import { FaunaRuntimeFixture } from './FaunaRuntimeFixture';
+import {
+    FaunaRuntimeFixture,
+    PathfindingResultFixture,
+} from './FaunaRuntimeFixture';
 import { expect, test } from './webglComponentTest';
 
 test('initial, late and remounted mixers precede poses and same-frame grounding shadows', async ({
@@ -206,4 +209,40 @@ test('real beach ball kicks wake motion, roll with same-frame shadows, suspend, 
             page.evaluate(() => window.__grediceGameProfile?.faunaSimulation),
         )
         .toBeUndefined();
+});
+
+test('retries an unchanged route request after a transient worker startup failure', async ({
+    mount,
+    page,
+}) => {
+    await page.clock.install();
+    await page.evaluate(() => {
+        const BrowserWorker = window.Worker;
+        let attempts = 0;
+        window.Worker = class extends BrowserWorker {
+            constructor(url: string | URL, options?: WorkerOptions) {
+                attempts += 1;
+                document.documentElement.dataset.workerAttempts =
+                    String(attempts);
+                if (attempts === 1) {
+                    throw new Error('Simulated worker startup failure');
+                }
+                super(url, options);
+            }
+        };
+    });
+    const output = await mount(<PathfindingResultFixture />);
+    await expect(page.locator('html')).toHaveAttribute(
+        'data-worker-attempts',
+        '1',
+    );
+    await expect(output).toHaveText('pending');
+
+    await page.clock.fastForward(5_100);
+
+    await expect(page.locator('html')).toHaveAttribute(
+        'data-worker-attempts',
+        '2',
+    );
+    await expect(output).toHaveText('1');
 });

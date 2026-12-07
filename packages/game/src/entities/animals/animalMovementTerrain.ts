@@ -10,7 +10,6 @@ import {
 import { isFenceGateBlockName } from '../fenceConnections';
 import { isFenceGateOpen } from '../fenceGateState';
 import { getSlopedGroundNormalizedHeight } from '../groundSurfaceHeight';
-import { isTerrainStairBlockName } from '../terrainStairs';
 import {
     getWalkwayVisualTopOffset,
     isWalkwayBlockName,
@@ -36,6 +35,7 @@ export type AnimalMovementSurface = AnimalMovementCell & {
     rotation?: number;
     slopeBlockName?: string;
     sourceBlockName?: string;
+    topY?: number;
     waterDepth?: number;
     y: number;
 };
@@ -107,7 +107,7 @@ export function isAnimalWetlandBlockName(name: string) {
     return wetlandGroundBlockNames.has(name) || name === swampWaterBlockName;
 }
 
-function getGroundSurfaceY({
+function createAnimalGroundSurface({
     blockData,
     groundLift,
     stack,
@@ -115,107 +115,71 @@ function getGroundSurfaceY({
     blockData: BlockData[] | null | undefined;
     groundLift: number;
     stack: Stack;
-}) {
-    const firstBlockingBlock = stack.blocks.find(
-        (block, blockIndex) =>
-            !isAnimalGroundBlockName(block.name) &&
-            !isWalkwayBlockName(block.name) &&
-            !isWaterCoveredByWalkway(stack, blockIndex),
-    );
+}): AnimalMovementSurface | null {
     const firstBlock = stack.blocks[0];
-
     if (!firstBlock || !isAnimalGroundBlockName(firstBlock.name)) {
         return null;
     }
 
-    const height = getStackHeight(blockData, stack, firstBlockingBlock);
-    const firstBlockingIndex = firstBlockingBlock
-        ? stack.blocks.indexOf(firstBlockingBlock)
-        : stack.blocks.length;
-    const topWalkway = stack.blocks
-        .slice(0, firstBlockingIndex)
-        .findLast((block) => isWalkwayBlockName(block.name));
-
-    if (!topWalkway) {
-        return height > 0 ? height + groundLift : 0;
-    }
-
-    const walkwayIndex = stack.blocks.indexOf(topWalkway);
-    const walkwayMetadataHeight = getStackBlockHeight(
-        blockData,
-        stack,
-        topWalkway,
-        walkwayIndex,
-    );
-    const walkwaySurfaceHeight =
-        height -
-        walkwayMetadataHeight +
-        getWalkwayVisualTopOffset(stack, topWalkway);
-
-    return walkwaySurfaceHeight > 0 ? walkwaySurfaceHeight + groundLift : 0;
-}
-
-function getGroundMovementSurfaceBlockName(stack: Stack) {
     const firstBlockingIndex = stack.blocks.findIndex(
         (block, blockIndex) =>
             !isAnimalGroundBlockName(block.name) &&
             !isWalkwayBlockName(block.name) &&
             !isWaterCoveredByWalkway(stack, blockIndex),
     );
-    const surfaceBlocks = stack.blocks.slice(
-        0,
-        firstBlockingIndex === -1 ? stack.blocks.length : firstBlockingIndex,
-    );
-
-    return (
-        surfaceBlocks.findLast(
-            (block) =>
-                isAnimalGroundBlockName(block.name) ||
-                isWalkwayBlockName(block.name),
-        )?.name ?? ''
-    );
-}
-
-function createStairMovementSurfaces({
-    blockData,
-    groundLift,
-    stack,
-    y,
-}: {
-    blockData: BlockData[] | null | undefined;
-    groundLift: number;
-    stack: Stack;
-    y: number;
-}): AnimalMovementSurface[] | null {
-    const topBlock = stack.blocks.at(-1);
-    if (
-        !topBlock ||
-        !isTerrainStairBlockName(topBlock.name) ||
-        !stack.blocks.every((block) => isAnimalGroundBlockName(block.name))
-    ) {
+    const stopIndex =
+        firstBlockingIndex === -1 ? stack.blocks.length : firstBlockingIndex;
+    const supportBlock = stack.blocks[stopIndex - 1];
+    if (!supportBlock) {
         return null;
     }
 
-    const bottomHeight = getStackHeight(blockData, stack, topBlock);
-    const rotation = topBlock.rotation * (Math.PI / 2);
+    const height = getStackHeight(blockData, stack, stack.blocks[stopIndex]);
+    const surface: AnimalMovementSurface = {
+        habitat: isAnimalWetlandBlockName(supportBlock.name)
+            ? 'wetland'
+            : 'general',
+        kind: 'ground',
+        sourceBlockName: firstBlock.name,
+        x: stack.position.x,
+        y: height > 0 ? height + groundLift : 0,
+        z: stack.position.z,
+    };
 
-    return [
-        {
-            bottomY: bottomHeight + groundLift,
-            habitat: isAnimalWetlandBlockName(topBlock.name)
-                ? 'wetland'
-                : 'general',
-            halfDepth: 0.5,
-            halfWidth: 0.5,
-            kind: 'ground',
-            rotation,
-            slopeBlockName: topBlock.name,
-            sourceBlockName: topBlock.name,
-            x: stack.position.x,
-            y,
-            z: stack.position.z,
-        },
-    ];
+    const walkwayIndex = stack.blocks
+        .slice(0, stopIndex)
+        .findLastIndex((block) => isWalkwayBlockName(block.name));
+    const walkway = stack.blocks[walkwayIndex];
+    if (walkway) {
+        const walkwayHeight = getStackBlockHeight(
+            blockData,
+            stack,
+            walkway,
+            walkwayIndex,
+        );
+        const visualTop =
+            height - walkwayHeight + getWalkwayVisualTopOffset(stack, walkway);
+        surface.y = visualTop > 0 ? visualTop + groundLift : 0;
+    }
+
+    const centerHeight = getSlopedGroundNormalizedHeight(
+        supportBlock.name,
+        0,
+        0,
+    );
+    if (centerHeight !== null) {
+        const bottomY =
+            getStackHeight(blockData, stack, supportBlock) +
+            (height > 0 ? groundLift : 0);
+        const topY = surface.y;
+        surface.bottomY = bottomY;
+        surface.rotation = supportBlock.rotation * (Math.PI / 2);
+        surface.slopeBlockName = supportBlock.name;
+        surface.sourceBlockName = supportBlock.name;
+        surface.topY = topY;
+        surface.y = bottomY + (topY - bottomY) * centerHeight;
+    }
+    return surface;
 }
 
 export function createAnimalMovementSurfaces({
@@ -265,31 +229,13 @@ export function createAnimalMovementSurfaces({
             continue;
         }
 
-        const y = getGroundSurfaceY({ blockData, groundLift, stack });
-        if (y !== null) {
-            const stairSurfaces = createStairMovementSurfaces({
-                blockData,
-                groundLift,
-                stack,
-                y,
-            });
-            if (stairSurfaces) {
-                surfaces.push(...stairSurfaces);
-                continue;
-            }
-
-            const movementSurfaceBlockName =
-                getGroundMovementSurfaceBlockName(stack);
-            surfaces.push({
-                habitat: isAnimalWetlandBlockName(movementSurfaceBlockName)
-                    ? 'wetland'
-                    : 'general',
-                kind: 'ground',
-                sourceBlockName: stack.blocks[0]?.name ?? topBlock.name,
-                x: stack.position.x,
-                y,
-                z: stack.position.z,
-            });
+        const surface = createAnimalGroundSurface({
+            blockData,
+            groundLift,
+            stack,
+        });
+        if (surface) {
+            surfaces.push(surface);
         }
     }
 
@@ -388,6 +334,27 @@ export function createAnimalBlockedCells(
     return [...blockedCells.values()];
 }
 
+export function getAnimalMovementSurfaceHeight(
+    surface: AnimalMovementSurface,
+    localX: number,
+    localZ: number,
+) {
+    if (!surface.slopeBlockName || surface.bottomY === undefined) {
+        return surface.y;
+    }
+
+    const normalizedHeight = getSlopedGroundNormalizedHeight(
+        surface.slopeBlockName,
+        localX,
+        localZ,
+    );
+    return normalizedHeight === null
+        ? surface.y
+        : surface.bottomY +
+              ((surface.topY ?? surface.y) - surface.bottomY) *
+                  normalizedHeight;
+}
+
 export function getAnimalMovementSurfaceAt(
     position: AnimalMovementCell,
     surfaces: AnimalMovementSurface[],
@@ -410,23 +377,13 @@ export function getAnimalMovementSurfaceAt(
                 (surface.halfDepth ?? movementSurfaceHalfSize) +
                     movementSurfaceEpsilon;
 
-        const normalizedHeight = surface.slopeBlockName
-            ? getSlopedGroundNormalizedHeight(
-                  surface.slopeBlockName,
-                  localX,
-                  localZ,
-              )
-            : null;
-        const surfaceY =
-            normalizedHeight === null || surface.bottomY === undefined
-                ? surface.y
-                : surface.bottomY +
-                  (surface.y - surface.bottomY) * normalizedHeight;
-
-        if (
-            insideSurface &&
-            (!selectedSurface || surfaceY > selectedSurface.y)
-        ) {
+        if (!insideSurface) continue;
+        const surfaceY = getAnimalMovementSurfaceHeight(
+            surface,
+            localX,
+            localZ,
+        );
+        if (!selectedSurface || surfaceY > selectedSurface.y) {
             selectedSurface =
                 surfaceY === surface.y ? surface : { ...surface, y: surfaceY };
         }
@@ -440,6 +397,46 @@ export function getAnimalMovementYAt(
     surfaces: AnimalMovementSurface[],
 ) {
     return getAnimalMovementSurfaceAt(position, surfaces)?.y ?? 0;
+}
+
+export function canAnimalTraverseGroundSegment({
+    from,
+    isBlocked,
+    maxStepHeight = Number.POSITIVE_INFINITY,
+    querySurface,
+    to,
+}: {
+    from: AnimalMovementCell;
+    isBlocked?: (position: AnimalMovementCell) => boolean;
+    maxStepHeight?: number;
+    querySurface: (
+        position: AnimalMovementCell,
+    ) => AnimalMovementSurface | null;
+    to: AnimalMovementCell;
+}) {
+    const dx = to.x - from.x;
+    const dz = to.z - from.z;
+    const samples = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.12));
+    let previousY: number | undefined;
+    for (let sample = 0; sample <= samples; sample += 1) {
+        const progress = sample / samples;
+        const position = {
+            x: from.x + dx * progress,
+            z: from.z + dz * progress,
+        };
+        const surface = querySurface(position);
+        if (
+            surface?.kind !== 'ground' ||
+            isBlocked?.(position) ||
+            (previousY !== undefined &&
+                Math.abs(surface.y - previousY) >
+                    maxStepHeight + movementSurfaceEpsilon)
+        ) {
+            return false;
+        }
+        previousY = surface.y;
+    }
+    return true;
 }
 
 export function canAnimalSettleAt(

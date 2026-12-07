@@ -2,7 +2,7 @@
 
 import { resolveRabbitAppearanceVariant } from '@gredice/js/entityAppearanceVariants';
 import { useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
     type Euler,
     type Group,
@@ -545,12 +545,13 @@ export function Rabbit({
     });
     useSceneTimeInvalidation('fauna:rabbits', true, sceneFrameRates.ambient);
 
-    useEffect(() => {
+    const { x: homeX, y: homeY, z: homeZ } = home;
+    useLayoutEffect(() => {
         const group = groupRef.current;
         if (!group) {
             return;
         }
-        group.position.copy(home);
+        group.position.set(homeX, homeY, homeZ);
         group.rotation.y = homePlacement?.facingYaw ?? rotation * (Math.PI / 2);
         runtimeRef.current = makeSettledState(
             randomRef.current,
@@ -558,7 +559,7 @@ export function Rabbit({
             'sniff',
         );
         nextFleeAttemptAtRef.current = Number.NEGATIVE_INFINITY;
-    }, [clock, home, homePlacement?.facingYaw, rotation]);
+    }, [clock, homeX, homeY, homeZ, homePlacement?.facingYaw, rotation]);
 
     useEffect(
         () => () => {
@@ -568,38 +569,6 @@ export function Rabbit({
         },
         [rabbitModel.materials],
     );
-
-    useEffect(() => {
-        const group = groupRef.current;
-        const runtime = runtimeRef.current;
-        if (!group || runtime?.phase !== 'moving') {
-            return;
-        }
-        const destination = runtime.path.at(-1);
-        if (!destination) {
-            return;
-        }
-        const from = group.position.clone();
-        pathTask.start(
-            (signal) =>
-                requestPathfinding(
-                    'rabbit',
-                    {
-                        blockedCells: habitat.blockedCells,
-                        from,
-                        groundSurfaces: habitat.groundSurfaces,
-                        to: destination,
-                    },
-                    signal,
-                ),
-            (replacement, now) => {
-                runtimeRef.current =
-                    !replacement || replacement.status === 'unreachable'
-                        ? makeSettledState(randomRef.current, now, 'sit')
-                        : makeMovingState(runtime.behavior, replacement.points);
-            },
-        );
-    }, [habitat, pathTask]);
 
     useFaunaFrame(({ clock }, delta) => {
         const group = groupRef.current;
@@ -614,6 +583,38 @@ export function Rabbit({
             group.position.copy(home);
             runtime = makeSettledState(random, now, 'sniff');
             runtimeRef.current = runtime;
+        }
+
+        const terrainChange = pathTask.consumeTerrainChange();
+        if (terrainChange && runtime.phase === 'moving') {
+            const { behavior, path } = runtime;
+            const destination = path.at(-1);
+            const from = group.position.clone();
+            runtime = makeSettledState(random, now, 'sit');
+            runtimeRef.current = runtime;
+            if (!terrainChange.interrupted && destination) {
+                pathTask.start(
+                    (signal) =>
+                        requestPathfinding(
+                            'rabbit',
+                            {
+                                blockedCells: habitat.blockedCells,
+                                from,
+                                groundSurfaces: habitat.groundSurfaces,
+                                to: destination,
+                            },
+                            signal,
+                            behavior === 'flee' ? 'interaction' : 'background',
+                        ),
+                    (replacement) => {
+                        if (replacement && replacement.status !== 'unreachable')
+                            runtimeRef.current = makeMovingState(
+                                behavior,
+                                replacement.points,
+                            );
+                    },
+                );
+            }
         }
 
         const { gardenAvatarPresence } = gameStateStore.getState();
