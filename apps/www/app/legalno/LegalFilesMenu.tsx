@@ -11,7 +11,10 @@ export function LegalFilesMenu() {
     return (
         <List variant="outlined" className="bg-card">
             <ListItem
-                selected={pathname === KnownPages.LegalPrivacy}
+                selected={
+                    pathname === KnownPages.LegalPrivacy ||
+                    pathname === '/privacy'
+                }
                 href={KnownPages.LegalPrivacy}
                 label={'Politika privatnosti'}
                 variant="outlined"

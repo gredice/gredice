@@ -44,7 +44,7 @@ for (const width of [390, 768, 1280]) {
         ).toHaveAttribute('href', '/cesta-pitanja#service');
         await expect(
             section.getByRole('link', { name: 'Zatraži pomoć' }),
-        ).toHaveAttribute('href', '/contact');
+        ).toHaveAttribute('href', '/kontakt');
         expect(
             await page.evaluate(
                 () => document.documentElement.scrollWidth <= window.innerWidth,
