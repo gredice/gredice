@@ -27,6 +27,7 @@ Use this guide for visual and interaction design decisions.
 - Use segmented controls for modes, toggles or checkboxes for binary settings, sliders or numeric inputs for numbers, menus for option sets, and tabs for sibling views.
 - Text in controls must fit at mobile and desktop widths.
 - On public `www` pages, fields placed on a tinted or gray surface use the neutral `bg-card` surface, not `bg-background`, which follows the sky hue and reads as blue.
+- On public `www` pages the sky layers paint over a solid `bg-background` root (`html[data-public-environment="on"]` in `packages/ui/src/utilities.css`), so axe resolves the theme background behind text instead of white. Keep that root colour when changing the sky.
 - Layout dimensions should be stable for boards, grids, toolbars, counters, and tiles so hover states and dynamic labels do not shift the interface.
 - Do not expose instructions about how the UI works as permanent page copy when the control can be made self-evident.
 

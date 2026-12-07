@@ -299,6 +299,13 @@ body.flex > .gredice-ui-application-root {
     }
 }
 
+/* The root keeps a solid theme colour beneath the sky layers. They cover it,
+   but axe ignores them and would otherwise resolve white behind dark-theme
+   text; it also colours the overscroll area to match the theme. */
+html[data-public-environment="on"] {
+    background-color: hsl(var(--background));
+}
+
 html[data-public-environment="on"] body {
     background-color: transparent;
     isolation: isolate;
