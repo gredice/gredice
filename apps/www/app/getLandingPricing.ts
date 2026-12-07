@@ -3,6 +3,7 @@ import { getHqLocationsData } from '../lib/getHqLocationsData';
 import { getOperationsData } from '../lib/plants/getOperationsData';
 import { getPlantsData } from '../lib/plants/getPlantsData';
 import { KnownPages } from '../src/KnownPages';
+import { cacheLandingData } from './cacheLandingData';
 import {
     buildDeliveryPricingRows,
     buildOperationPricingRows,
@@ -10,24 +11,35 @@ import {
 } from './cjenik/pricingRows';
 import { summarizeLandingPricing } from './landingPricingSummary';
 
-export const getLandingPricing = cache(async () => {
-    try {
-        const [plants, operations, hqLocations] = await Promise.all([
-            getPlantsData(),
-            getOperationsData(),
-            getHqLocationsData(),
-        ]);
+async function loadLandingPricing() {
+    const [plants, operations, hqLocations] = await Promise.all([
+        getPlantsData(),
+        getOperationsData(),
+        getHqLocationsData(),
+    ]);
 
-        return summarizeLandingPricing({
-            plantRows: buildPlantPricingRows(plants, []),
-            operationRows: buildOperationPricingRows(operations),
-            deliveryRows: buildDeliveryPricingRows(
-                hqLocations,
-                KnownPages.Delivery,
-            ),
-        });
+    return summarizeLandingPricing({
+        plantRows: buildPlantPricingRows(plants, []),
+        operationRows: buildOperationPricingRows(operations),
+        deliveryRows: buildDeliveryPricingRows(
+            hqLocations,
+            KnownPages.Delivery,
+        ),
+    });
+}
+
+const readDailyLandingPricing = cacheLandingData('pricing', loadLandingPricing);
+
+async function getPricing(read: typeof loadLandingPricing) {
+    try {
+        return await read();
     } catch (error) {
         console.error('Failed to load landing pricing', error);
         return null;
     }
-});
+}
+
+export const getLandingPricing = cache(() => getPricing(loadLandingPricing));
+export const getDailyLandingPricing = cache(() =>
+    getPricing(readDailyLandingPricing),
+);

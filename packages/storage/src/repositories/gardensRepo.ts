@@ -349,7 +349,10 @@ export async function getFeaturedPublicGardenSummaries() {
         () => rankFeaturedPublicGardens(getCachedPublicGardenActivePlantCounts),
         featuredPublicGardenCacheTtl,
     );
-    const gardenIds = ranked.map(({ id }) => id);
+    return getPublicGardenSummaries(ranked.map(({ id }) => id));
+}
+
+export async function getPublicGardenSummaries(gardenIds: number[]) {
     if (gardenIds.length === 0) return [];
 
     // Never put this visibility gate behind Redis or HTTP caches. A stale
@@ -433,7 +436,7 @@ export async function getFeaturedPublicGardenSummaries() {
             },
         ]),
     );
-    return ranked.flatMap(({ id }) => {
+    return gardenIds.flatMap((id) => {
         const summary = summaries.get(id);
         return summary ? [summary] : [];
     });

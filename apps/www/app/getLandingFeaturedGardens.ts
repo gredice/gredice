@@ -1,6 +1,7 @@
 import { clientPublic } from '@gredice/client';
 import type { getFeaturedPublicGardenSummaries } from '@gredice/storage';
 import 'server-only';
+import { cacheLandingData } from './cacheLandingData';
 import {
     type LandingFeaturedGarden,
     landingFeaturedGardenLimit,
@@ -26,21 +27,16 @@ function selectLandingFeaturedGardens(
     }));
 }
 
-async function readPublicSummariesWithinDeadline(signal: AbortSignal) {
+async function readWithinDeadline<Result>(
+    signal: AbortSignal,
+    load: () => Promise<Result>,
+) {
     signal.throwIfAborted();
     const aborted = Promise.withResolvers<never>();
     const onAbort = () => aborted.reject(signal.reason);
     signal.addEventListener('abort', onAbort, { once: true });
     try {
-        return await Promise.race([
-            import('@gredice/storage').then(
-                ({ getFeaturedPublicGardenSummaries }) => {
-                    signal.throwIfAborted();
-                    return getFeaturedPublicGardenSummaries();
-                },
-            ),
-            aborted.promise,
-        ]);
+        return await Promise.race([load(), aborted.promise]);
     } finally {
         signal.removeEventListener('abort', onAbort);
     }
@@ -92,8 +88,8 @@ const playwrightFeaturedGardensFixture: LandingFeaturedGarden[] = [
     },
 ];
 
-export async function getLandingFeaturedGardens(): Promise<
-    LandingFeaturedGarden[]
+async function loadLandingFeaturedGardens(): Promise<
+    LandingFeaturedGarden[] | null
 > {
     if (process.env.GREDICE_PLAYWRIGHT_FEATURED_GARDENS_FIXTURE === 'true') {
         return playwrightFeaturedGardensFixture;
@@ -128,12 +124,15 @@ export async function getLandingFeaturedGardens(): Promise<
                 apiDiagnostics.apiTiming === null &&
                 !response.redirected
             ) {
-                // Recover only this server-side public read. Reuse the API's
-                // current visibility gate; never replay a cached response or
-                // send credentials that bypass external security controls.
+                // Recover this public read using the API's visibility gate.
                 listPhase = 'storage-fallback';
-                const items =
-                    await readPublicSummariesWithinDeadline(listSignal);
+                const items = await readWithinDeadline(listSignal, async () => {
+                    const { getFeaturedPublicGardenSummaries } = await import(
+                        '@gredice/storage'
+                    );
+                    listSignal.throwIfAborted();
+                    return getFeaturedPublicGardenSummaries();
+                });
                 console.warn(
                     'Recovered featured gardens after edge challenge',
                     {
@@ -158,7 +157,7 @@ export async function getLandingFeaturedGardens(): Promise<
                 ...apiDiagnostics,
                 traceId,
             });
-            return [];
+            return null;
         }
 
         listPhase = 'body';
@@ -193,6 +192,47 @@ export async function getLandingFeaturedGardens(): Promise<
             traceId,
             timedOut: listSignal.aborted,
         });
+        return null;
+    }
+}
+
+const readLandingGardenIds = cacheLandingData(
+    'featured-garden-ids',
+    async () => {
+        const gardens = await loadLandingFeaturedGardens();
+        if (!gardens) throw new Error('Featured garden refresh failed');
+        return gardens.map(({ garden }) => garden.id);
+    },
+);
+
+export async function getLandingFeaturedGardens() {
+    return (await loadLandingFeaturedGardens()) ?? [];
+}
+
+export async function getDailyLandingFeaturedGardens() {
+    if (process.env.GREDICE_PLAYWRIGHT_FEATURED_GARDENS_FIXTURE === 'true') {
+        return playwrightFeaturedGardensFixture;
+    }
+
+    try {
+        const signal = AbortSignal.timeout(landingFeaturedGardensListTimeoutMs);
+        return await readWithinDeadline(signal, async () => {
+            const gardenIds = await readLandingGardenIds();
+            if (gardenIds.length === 0) return [];
+            // A garden or its owner can be removed between ranking refreshes.
+            const { getPublicGardenSummaries } = await import(
+                '@gredice/storage'
+            );
+            signal.throwIfAborted();
+            return selectLandingFeaturedGardens(
+                await getPublicGardenSummaries(gardenIds),
+            );
+        });
+    } catch (error) {
+        console.error(
+            'Failed to load daily featured gardens for landing',
+            error,
+        );
         return [];
     }
 }

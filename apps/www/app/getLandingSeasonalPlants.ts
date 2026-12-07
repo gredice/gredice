@@ -8,6 +8,7 @@ import {
     isPlantAvailableInStore,
     rankSowablePlants,
 } from './biljke/plantSeason';
+import { cacheLandingData } from './cacheLandingData';
 
 const featuredPlantsCount = 4;
 const previewPlantsCount = 12;
@@ -16,9 +17,9 @@ const previewPlantsCount = 12;
  * Plants the landing page leads with: the ones a visitor can sow this month
  * (closing windows first), falling back to recommended plants off-season.
  */
-export const getLandingSeasonalPlants = cache(async () => {
-    try {
-        const currentMonth = new Date().getMonth() + 1;
+const readLandingSeasonalPlants = cacheLandingData(
+    'seasonal-plants',
+    async (currentMonth: number) => {
         const catalogue = toPlantCatalogue(await getPlantsData(), []);
         const sowable = rankSowablePlants(
             catalogue,
@@ -50,6 +51,12 @@ export const getLandingSeasonalPlants = cache(async () => {
             previewPlants,
             totalPlants: catalogue.length,
         };
+    },
+);
+
+export const getLandingSeasonalPlants = cache(async () => {
+    try {
+        return await readLandingSeasonalPlants(new Date().getMonth() + 1);
     } catch (error) {
         console.error('Failed to load landing seasonal plants', error);
         return null;

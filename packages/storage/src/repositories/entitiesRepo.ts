@@ -2,13 +2,14 @@ import { users } from '../schema/usersSchema';
 import { userAchievementExtras } from './userAchievementProgress';
 import 'server-only';
 import { slugify } from '@gredice/js/slug';
-import { and, count, desc, eq, inArray } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
     attributeDefinitions,
     attributeValues,
     entities,
     entityRevisions,
     entityTypes,
+    events,
     type SelectAttributeDefinition,
     type SelectAttributeValue,
     type SelectEntity,
@@ -44,6 +45,7 @@ import {
     buildPlantRelationshipReadModels,
     isPlantRelationshipAttributeDefinition,
 } from '../helpers/plantRelationships';
+import { knownEventTypes } from './events/knownEventTypes';
 
 const entityCacheTtl = 60 * 60; // 1 hour
 
@@ -494,6 +496,34 @@ export async function getEntitiesCount(entityTypeName: string, state?: string) {
                   ),
         );
     return result[0]?.count ?? 0;
+}
+
+export async function getPublicPlantStatisticsCounts() {
+    const db = storage();
+    const [counts] = await db
+        .select({
+            plants: sql`count(*) filter (where ${entities.entityTypeName} = 'plant')`.mapWith(
+                Number,
+            ),
+            plantSorts:
+                sql`count(*) filter (where ${entities.entityTypeName} = 'plantSort')`.mapWith(
+                    Number,
+                ),
+            plantedPlants: db.$count(
+                events,
+                eq(events.type, knownEventTypes.raisedBedFields.plantPlace),
+            ),
+        })
+        .from(entities)
+        .where(
+            and(
+                inArray(entities.entityTypeName, ['plant', 'plantSort']),
+                eq(entities.state, 'published'),
+                eq(entities.isDeleted, false),
+            ),
+        );
+    if (!counts) throw new Error('Plant statistics query did not return a row');
+    return [counts.plants, counts.plantSorts, counts.plantedPlants];
 }
 
 interface EntityWithAttributesAndType extends SelectEntity {

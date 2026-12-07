@@ -3,6 +3,7 @@ import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import type { Metadata } from 'next';
 import Image from 'next/image';
+import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { RelatedFaq } from '../components/faq/RelatedFaq';
 import { LandingHeroCopy } from '../components/landing/LandingHeroCopy';
@@ -17,13 +18,11 @@ import { InstagramCard } from '../components/social/InstagramCard';
 import { WhatsAppCard } from '../components/social/WhatsAppCard';
 import { WinterModeToggle } from '../components/WinterModeToggle';
 import { KnownPages } from '../src/KnownPages';
-import { getLandingFeaturedGardens } from './getLandingFeaturedGardens';
+import { getDailyLandingFeaturedGardens } from './getLandingFeaturedGardens';
 import { LandingFeaturedGardens } from './LandingFeaturedGardens';
 import { LandingGameScene } from './LandingGameScene';
 import { NewsletterSignUp } from './NewsletterSignUp';
 import { OutletLandingSection } from './outlet/OutletLandingSection';
-
-export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
     alternates: {
@@ -32,7 +31,8 @@ export const metadata: Metadata = {
 };
 
 export default async function Home() {
-    const featuredGardens = await getLandingFeaturedGardens();
+    await connection();
+    const featuredGardens = await getDailyLandingFeaturedGardens();
     const showFeaturedGardens = featuredGardens.length > 0;
 
     return (

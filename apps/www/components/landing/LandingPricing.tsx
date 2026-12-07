@@ -4,7 +4,7 @@ import { ArrowRight, Security } from '@gredice/ui/icons';
 import { NavigatingButton } from '@gredice/ui/NavigatingButton';
 import { Typography } from '@gredice/ui/Typography';
 import Link from 'next/link';
-import { getLandingPricing } from '../../app/getLandingPricing';
+import { getDailyLandingPricing } from '../../app/getLandingPricing';
 import { formatPrice } from '../../lib/formatPrice';
 import { KnownPages } from '../../src/KnownPages';
 import { LandingCheckItem } from './LandingCheckItem';
@@ -12,7 +12,7 @@ import { LandingPricingCard } from './LandingPricingCard';
 import { LandingSectionHeader } from './LandingSectionHeader';
 
 export async function LandingPricing() {
-    const pricing = await getLandingPricing();
+    const pricing = await getDailyLandingPricing();
     if (!pricing) {
         return null;
     }

@@ -26,20 +26,22 @@ export type OutletOffer = {
     url: string;
 };
 
-export async function getOutletOffers() {
-    try {
-        const response = await clientPublic().api.outlet.offers.$get(
-            { query: {} },
-            {
-                init: { cache: 'no-store' },
-            },
-        );
-        if (response.status !== 200) {
-            return [];
-        }
+export async function readOutletOffers() {
+    const response = await clientPublic().api.outlet.offers.$get(
+        { query: {} },
+        { init: { cache: 'no-store' } },
+    );
+    if (response.status !== 200) {
+        throw new Error(`Outlet offers request failed with ${response.status}`);
+    }
 
-        const data = await response.json();
-        return data.items satisfies OutletOffer[];
+    const data = await response.json();
+    return data.items satisfies OutletOffer[];
+}
+
+export async function getOutletOffers(read = readOutletOffers) {
+    try {
+        return await read();
     } catch (error) {
         console.error('Failed to fetch outlet offers', error);
         return [];

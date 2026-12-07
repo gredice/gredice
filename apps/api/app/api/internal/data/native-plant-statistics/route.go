@@ -41,9 +41,6 @@ func HEAD(w http.ResponseWriter, r *http.Request) {
 }
 
 func allowPlantStatistics(r *http.Request) bool {
-	if environment := os.Getenv("VERCEL_ENV"); environment == "production" || environment == "preview" {
-		return true
-	}
 	token := os.Getenv("GREDICE_PLANT_STATISTICS_BENCHMARK_SECRET")
 	return os.Getenv("TEST_ENV") == "1" && len(token) >= 32 && subtle.ConstantTimeCompare(
 		[]byte(token), []byte(r.Header.Get("X-Gredice-Plant-Statistics-Token")),

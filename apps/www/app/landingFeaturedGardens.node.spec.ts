@@ -94,7 +94,7 @@ test('keeps featured gardens enabled without stale rollout flag metadata', () =>
 
     assert.match(
         pageSource,
-        /const featuredGardens = await getLandingFeaturedGardens\(\);/u,
+        /const featuredGardens = await getDailyLandingFeaturedGardens\(\);/u,
     );
     assert.doesNotMatch(pageSource, /enableLandingFeaturedGardens/u);
     assert.doesNotMatch(flagsSource, /enableLandingFeaturedGardens/u);

@@ -3,7 +3,7 @@ import { Home, Mobile, Sprout } from '@gredice/ui/icons';
 import { NavigatingButton } from '@gredice/ui/NavigatingButton';
 import { Typography } from '@gredice/ui/Typography';
 import Link from 'next/link';
-import { getLandingPricing } from '../../app/getLandingPricing';
+import { getDailyLandingPricing } from '../../app/getLandingPricing';
 import DeliveryTruck from '../../assets/DeliveryTruck.webp';
 import RaisedBedMaintenance from '../../assets/RaisedBedMaintenance.webp';
 import SeedsAndTransplants from '../../assets/SeedsAndTransplants.webp';
@@ -15,7 +15,7 @@ import { LandingStepCard } from './LandingStepCard';
 export const landingHowItWorksId = 'kako-funkcionira';
 
 export async function LandingHowItWorks() {
-    const pricing = await getLandingPricing();
+    const pricing = await getDailyLandingPricing();
     const minPlantPrice = pricing?.minPlantPrice;
     const deliveryZoneRadius = pricing?.delivery?.zoneRadius;
 
