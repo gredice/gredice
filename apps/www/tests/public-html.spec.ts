@@ -6,6 +6,49 @@ import { expect, test } from './fixtures';
 const warningBudget = 1_000_000;
 const hardBudget = 1_800_000;
 
+const markdownHeaders = { Accept: 'text/markdown' };
+
+for (const path of [
+    '/missing-page-404-contract-test/nested',
+    '/biljke/missing-page-404-contract-test',
+]) {
+    test(`${path} serves a real 404 in HTML and Markdown`, async ({
+        request,
+    }) => {
+        const markdown = await request.get(path, { headers: markdownHeaders });
+        expect(markdown.status()).toBe(404);
+        expect(markdown.headers()['content-type']).toMatch(/^text\/markdown\b/);
+        expect(markdown.headers().vary).toMatch(/\baccept\b/i);
+        const body = await markdown.text();
+        expect(body).toMatch(/^# 404\b/);
+        expect(body).toContain('(https://www.gredice.com/sitemap.xml)');
+        expect(body).toContain('(https://www.gredice.com/llms.txt)');
+
+        const html = await request.get(path, {
+            headers: { Accept: 'text/html, text/markdown;q=0' },
+        });
+        expect(html.status()).toBe(404);
+        expect(html.headers()['content-type']).toMatch(/^text\/html\b/);
+    });
+}
+
+test('Markdown requests preserve published CMS pages and redirects', async ({
+    request,
+}) => {
+    const page = await request.get('/dostava-povrca-zagreb', {
+        headers: markdownHeaders,
+    });
+    expect(page.status()).toBe(200);
+    expect(page.headers()['content-type']).toMatch(/^text\/html\b/);
+
+    const redirect = await request.get('/.well-known/llms.txt', {
+        headers: markdownHeaders,
+        maxRedirects: 0,
+    });
+    expect(redirect.status()).toBe(308);
+    expect(redirect.headers().location).toBe('/llms.txt');
+});
+
 for (const device of ['Desktop Chrome', 'Pixel 7']) {
     for (const path of [
         '/',

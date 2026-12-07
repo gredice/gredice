@@ -18,6 +18,7 @@ import {
     canonicalLegacyNewsQueryPath,
     canonicalPlantArchiveQueryPath,
 } from './src/canonicalQueryRedirects';
+import { getMarkdownNotFoundResponse } from './src/markdownNotFound';
 import { canonicalLegacyNewsPathname } from './src/newsPaths';
 import { toPageAlias } from './src/pageAliases';
 import { canonicalLegacyPlantSortPathname } from './src/plantSortPaths';
@@ -171,6 +172,9 @@ const proxyHandler: NextProxy = async (
     } else {
         response =
             (await baseProxyHandler(request, event)) ?? NextResponse.next();
+        if (response.headers.has('x-middleware-next')) {
+            response = (await getMarkdownNotFoundResponse(request)) ?? response;
+        }
     }
     const proxyAttributes = getProxyAttributes(response);
 
