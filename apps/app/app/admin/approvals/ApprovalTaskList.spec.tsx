@@ -64,6 +64,8 @@ test('shows plant and state icons, distinct task icons, and plain dismissal with
         .first()
         .getByRole('button', { name: 'Odbij', exact: true });
     await expect(reject).toHaveClass(/bg-transparent/);
+    await expect(reject).toHaveAttribute('title', 'Odbij');
+    await expect(reject).not.toContainText('Odbij');
     await expect(reject.locator('svg')).toHaveCount(1);
     await expect(
         rows

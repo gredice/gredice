@@ -1,5 +1,6 @@
 import { Button } from '@gredice/ui/Button';
 import { Chip } from '@gredice/ui/Chip';
+import { IconButton } from '@gredice/ui/IconButton';
 import {
     Check,
     Clear,
@@ -183,21 +184,17 @@ export function ApprovalTaskRow({
                                 : 'Verificiraj'}
                         </Button>
                         {onReject ? (
-                            <Button
+                            <IconButton
                                 type="button"
                                 size="sm"
                                 variant="plain"
                                 color="neutral"
                                 onClick={onReject}
-                                startDecorator={
-                                    <Clear
-                                        className="size-3.5"
-                                        aria-hidden="true"
-                                    />
-                                }
+                                aria-label="Odbij"
+                                title="Odbij"
                             >
-                                Odbij
-                            </Button>
+                                <Clear className="size-4" aria-hidden="true" />
+                            </IconButton>
                         ) : null}
                     </div>
                 </div>
