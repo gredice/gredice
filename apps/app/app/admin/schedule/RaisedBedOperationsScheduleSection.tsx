@@ -33,7 +33,6 @@ import {
 import { BulkRescheduleRaisedBedButton } from './BulkRescheduleRaisedBedButton';
 import { CancelOperationModal } from './CancelOperationModal';
 import { CompleteOperationModal } from './CompleteOperationModal';
-import { CopyTasksButton } from './CopyTasksButton';
 import { OperationCompletionAttachments } from './OperationCompletionAttachments';
 import { OperationRequirementIcons } from './OperationRequirementIcons';
 import { RaisedBedScheduleGroupTitle } from './RaisedBedScheduleGroupTitle';
@@ -169,25 +168,6 @@ export function RaisedBedOperationsScheduleSection({
         dayOperations.map((operation) => [operation.id, operation]),
     );
 
-    const copyTasks = dayOperations.map((operation) => {
-        const operationData = operationDataById.get(operation.entityId);
-        const isFullRaisedBed =
-            operationData?.attributes?.application === 'raisedBedFull';
-        const text = `${isFullRaisedBed || !operation.physicalPositionIndex ? '' : `${operation.physicalPositionIndex} - `}${operationData?.information?.label ?? operation.entityId}${operation.sort ? `: ${operation.sort.information?.name ?? 'Nepoznato'}` : ''}`;
-
-        return {
-            id: `operation-${operation.id}`,
-            text,
-            link: getScheduleOperationHref(operation.id),
-            approved:
-                operation.isAccepted &&
-                !isOperationBlocked(operation.status) &&
-                !isOperationCompleted(operation.status) &&
-                !isOperationPendingVerification(operation.status) &&
-                !isOperationCancelled(operation.status),
-        };
-    });
-
     const operationsToApprove = dayOperations
         .filter(
             (operation) =>
@@ -319,10 +299,6 @@ export function RaisedBedOperationsScheduleSection({
                                     'Skupna potvrda radnji nije uspjela. Promjena je vraćena.',
                             })
                         }
-                    />
-                    <CopyTasksButton
-                        physicalId={physicalId.toString()}
-                        tasks={copyTasks}
                     />
                     <BulkAssignRaisedBedButton
                         physicalId={physicalId.toString()}

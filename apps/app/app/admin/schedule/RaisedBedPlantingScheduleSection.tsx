@@ -1,6 +1,6 @@
 'use client';
 
-import { calculatePlantsPerField, FIELD_SIZE_CM } from '@gredice/js/plants';
+import { FIELD_SIZE_CM } from '@gredice/js/plants';
 import type { RaisedBedFieldAssignableFarmUser } from '@gredice/storage';
 import { Button } from '@gredice/ui/Button';
 import { Checkbox } from '@gredice/ui/Checkbox';
@@ -33,7 +33,6 @@ import {
 import { BulkRescheduleRaisedBedButton } from './BulkRescheduleRaisedBedButton';
 import { CancelRaisedBedFieldModal } from './CancelRaisedBedFieldModal';
 import { CompletePlantingModal } from './CompletePlantingModal';
-import { CopyTasksButton } from './CopyTasksButton';
 import { RaisedBedScheduleGroupTitle } from './RaisedBedScheduleGroupTitle';
 import { RescheduleRaisedBedFieldModal } from './RescheduleRaisedBedFieldModal';
 import { SchedulePlantVisual } from './ScheduleTaskVisual';
@@ -161,41 +160,6 @@ export function RaisedBedPlantingScheduleSection({
 
     const selectedPlantingTasks = scheduledSelectedPlantings.filter((item) =>
         sortedRaisedBeds.some((raisedBed) => raisedBed.id === item.raisedBedId),
-    );
-
-    const copyTasks = dayFields.map((field) => {
-        const sortData = plantSorts?.find(
-            (plantSort) => plantSort.id === field.plantSortId,
-        );
-        const { totalPlants } = calculatePlantsPerField(
-            sortData?.information?.plant?.attributes?.seedingDistance,
-            sortData?.information?.name ??
-                `Plant sort #${field.plantSortId?.toString() ?? 'unknown'}`,
-        );
-
-        return {
-            id: `field-${field.id}`,
-            text: getSowingTaskLabel({
-                physicalPositionIndex: field.physicalPositionIndex,
-                plantName: field.plantSortId
-                    ? (sortData?.information?.name ?? '?')
-                    : '?',
-                sowingLocation: field.sowingLocation,
-                totalPlants,
-            }),
-            approved:
-                isFieldApproved(field.plantStatus) &&
-                !isFieldBlocked(field.plantStatus) &&
-                !isFieldPendingVerification(field.plantStatus) &&
-                !isFieldCompleted(field.plantStatus),
-        };
-    });
-    copyTasks.push(
-        ...selectedPlantingTasks.map((item) => ({
-            approved: item.status === 'planned',
-            id: `selected-planting-${item.plantingId.toString()}`,
-            text: `${item.physicalPositionNumbers.join(', ')} - ${item.label}`,
-        })),
     );
 
     const fieldsToApprove = dayFields
@@ -364,10 +328,6 @@ export function RaisedBedPlantingScheduleSection({
                                     'Skupna potvrda sijanja nije uspjela. Promjena je vraćena.',
                             })
                         }
-                    />
-                    <CopyTasksButton
-                        physicalId={physicalId.toString()}
-                        tasks={copyTasks}
                     />
                     <BulkAssignRaisedBedButton
                         physicalId={physicalId.toString()}

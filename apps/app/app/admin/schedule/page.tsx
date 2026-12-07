@@ -7,7 +7,6 @@ import { auth } from '../../../lib/auth/auth';
 import { ScheduleActionProgress } from './ScheduleActionProgress';
 import { ScheduleDay } from './ScheduleDay';
 import { ScheduleDayDeliveriesSkeleton } from './ScheduleDayDeliveriesSkeleton';
-import { ScheduleDayHeaderSection } from './ScheduleDayHeaderSection';
 import { ScheduleDayHeaderSkeleton } from './ScheduleDayHeaderSkeleton';
 import { ScheduleDayOperationsSkeleton } from './ScheduleDayOperationsSkeleton';
 import { ScheduleDayPlantingsSkeleton } from './ScheduleDayPlantingsSkeleton';
@@ -56,10 +55,6 @@ export default async function AdminSchedulePage({
 
     const navigationDate = startDate ?? new Date();
     navigationDate.setHours(0, 0, 0, 0);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const isNavigationToday =
-        navigationDate.toDateString() === today.toDateString();
 
     return (
         <OptimisticScheduleActionsProvider>
@@ -68,21 +63,11 @@ export default async function AdminSchedulePage({
                 <AdminPageHeader
                     heading="Raspored"
                     actions={
-                        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-                            <ScheduleDateNavigation
-                                date={navigationDate}
-                                basePath="/admin/schedule"
-                                compact
-                            />
-                            <Suspense
-                                fallback={<ScheduleDayHeaderSkeleton compact />}
-                            >
-                                <ScheduleDayHeaderSection
-                                    date={navigationDate}
-                                    isToday={isNavigationToday}
-                                />
-                            </Suspense>
-                        </div>
+                        <ScheduleDateNavigation
+                            date={navigationDate}
+                            basePath="/admin/schedule"
+                            compact
+                        />
                     }
                 />
                 <DailySchedule
