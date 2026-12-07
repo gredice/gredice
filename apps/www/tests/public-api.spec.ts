@@ -32,10 +32,8 @@ test('public API discovery leads to a callable OpenAPI operation', async ({
     expect(search.headers()['content-type']).toMatch(/^application\/json\b/);
     expect(await search.json()).toMatchObject({
         query: 'rajčica',
-        limit: 1,
-        offset: 0,
-        count: 1,
-        results: [{ href: 'https://www.gredice.com/biljke/rajcica' }],
+        items: [{ href: 'https://www.gredice.com/biljke/rajcica' }],
+        nextCursor: null,
     });
 
     for (const [path, params] of [

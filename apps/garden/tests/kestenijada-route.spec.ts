@@ -76,8 +76,10 @@ for (const signedIn of [false, true]) {
                 return route.fulfill({
                     json: { cloudy: 0, temperature: 15, windSpeed: 0 },
                 });
+            if (path.endsWith('/data/weather/history/range'))
+                return route.fulfill({ json: { from: null, to: null } });
             if (path.includes('/data/weather'))
-                return route.fulfill({ json: [] });
+                return route.fulfill({ json: { items: [], nextCursor: null } });
             privateRequests.push(path);
             if (path.endsWith('/auth/current-claims'))
                 return route.fulfill({
@@ -206,7 +208,10 @@ test('direct public route and real Link transition fence private reads while pre
                     windSpeed: 0,
                 },
             });
-        if (url.includes('/data/weather')) return route.fulfill({ json: [] });
+        if (url.endsWith('/data/weather/history/range'))
+            return route.fulfill({ json: { from: null, to: null } });
+        if (url.includes('/data/weather'))
+            return route.fulfill({ json: { items: [], nextCursor: null } });
         privateRequests.push(url);
         if (url.endsWith('/api/auth/temporary')) {
             temporaryAccountCreated = true;
@@ -235,7 +240,9 @@ test('direct public route and real Link transition fence private reads while pre
                     json: { id: 'guest-account', name: 'Test visitor' },
                 });
             if (pathname.endsWith('/api/accounts/current/sunflowers'))
-                return route.fulfill({ json: { amount: 0 } });
+                return route.fulfill({
+                    json: { amount: 0, items: [], nextCursor: null },
+                });
             if (pathname.endsWith('/api/accounts/current/tutorial-checklist'))
                 return route.fulfill({
                     json: {

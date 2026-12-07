@@ -123,7 +123,9 @@ async function mockLiveAdvent(page: Page, withGarden: boolean) {
                     json: { id: rewardDestinationAccountId },
                 });
             case '/api/accounts/current/sunflowers':
-                return route.fulfill({ json: { amount: 40 } });
+                return route.fulfill({
+                    json: { amount: 40, items: [], nextCursor: null },
+                });
             case '/api/accounts/gardens':
                 return route.fulfill({
                     json: {
