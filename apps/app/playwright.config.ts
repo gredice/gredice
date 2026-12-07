@@ -47,7 +47,9 @@ export const config: PlaywrightTestConfig = {
                     resolveId(source, importer) {
                         if (
                             source.endsWith('/entityActions') &&
-                            importer?.endsWith('/navigation/Nav.tsx')
+                            importer?.endsWith(
+                                '/navigation/EntityTypeNavList.tsx',
+                            )
                         ) {
                             return fileURLToPath(
                                 new URL(

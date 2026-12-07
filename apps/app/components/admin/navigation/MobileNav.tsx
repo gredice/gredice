@@ -63,10 +63,11 @@ export function MobileNav() {
             </div>
             <nav
                 aria-label="Administracijski izbornik"
-                className="min-h-0 flex-1 overflow-y-auto px-3 py-4"
+                className="flex min-h-0 flex-1 py-3"
             >
                 <Nav
                     idPrefix="mobile-admin-nav"
+                    layout="drawer"
                     onItemClick={() => setIsOpen(false)}
                 />
             </nav>
