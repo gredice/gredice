@@ -123,6 +123,8 @@ compatibility, and dependency-audit decisions.
   Review button stories use controlled state, matching the review toggle previews,
   without loading UIer.
 
+- Admin schedule renders each day in its own `Card` (`DailySchedule` with
+  `divided={false}`), loading skeleton included, instead of dividers between days.
 - Admin schedule raised-bed and farm blocks open with a tinted group header band
   (`scheduleGroupHeaderClassName`; raised beds show icon, "Gredica N" and
   durations) and indent their task rows under a left rule
