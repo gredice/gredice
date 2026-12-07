@@ -7,6 +7,7 @@ import { ButtonGroup, buttonGroupItemClassName } from '@gredice/ui/ButtonGroup';
 import { Desktop, Laptop, Mobile, Navigate, Warning } from '@gredice/ui/icons';
 import { Progress } from '@gredice/ui/Progress';
 import { Logotype } from '@gredice/ui/PublicChrome';
+import { SelectItems } from '@gredice/ui/SelectItems';
 import { Spinner } from '@gredice/ui/Spinner';
 import { Stack } from '@gredice/ui/Stack';
 import { Switch } from '@gredice/ui/Switch';
@@ -717,34 +718,26 @@ export function WallpaperStudio({ header }: { header: ReactNode }) {
                         </CardHeader>
                         <CardContent>
                             <Stack spacing={5}>
-                                <label className="grid gap-2 text-sm font-medium">
-                                    Vrt
-                                    <select
-                                        className="h-10 w-full rounded-md border border-input bg-field px-3 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                                        disabled={isBusy}
-                                        onChange={(event) => {
-                                            const value = Number.parseInt(
-                                                event.currentTarget.value,
-                                                10,
-                                            );
-                                            setSelectedGardenId(
-                                                Number.isFinite(value)
-                                                    ? value
-                                                    : null,
-                                            );
-                                        }}
-                                        value={selectedGardenId ?? ''}
-                                    >
-                                        {gardensQuery.data.map((garden) => (
-                                            <option
-                                                key={garden.id}
-                                                value={garden.id}
-                                            >
-                                                {garden.name}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </label>
+                                <SelectItems
+                                    disabled={isBusy}
+                                    items={gardensQuery.data.map((garden) => ({
+                                        label: garden.name,
+                                        value: garden.id.toString(),
+                                    }))}
+                                    label="Vrt"
+                                    onValueChange={(value) => {
+                                        const gardenId = Number.parseInt(
+                                            value,
+                                            10,
+                                        );
+                                        setSelectedGardenId(
+                                            Number.isFinite(gardenId)
+                                                ? gardenId
+                                                : null,
+                                        );
+                                    }}
+                                    value={selectedGardenId?.toString() ?? ''}
+                                />
 
                                 <div className="grid gap-2">
                                     <Typography level="body2" bold>
@@ -779,33 +772,17 @@ export function WallpaperStudio({ header }: { header: ReactNode }) {
                                     </ButtonGroup>
                                 </div>
 
-                                <label className="grid gap-2 text-sm font-medium">
-                                    Veličina
-                                    <select
-                                        aria-label="Veličina pozadine"
-                                        className="h-10 w-full rounded-md border border-input bg-field px-3 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                                        disabled={isBusy}
-                                        onChange={(event) => {
-                                            const selectedSizeKey =
-                                                wallpaperSizeKeys.find(
-                                                    (value) =>
-                                                        value ===
-                                                        event.currentTarget
-                                                            .value,
-                                                );
-                                            if (selectedSizeKey) {
-                                                setSizeKey(selectedSizeKey);
-                                            }
-                                        }}
-                                        value={sizeKey}
-                                    >
-                                        {wallpaperSizeKeys.map((value) => (
-                                            <option key={value} value={value}>
-                                                {wallpaperSizes[value].label}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </label>
+                                <SelectItems
+                                    disabled={isBusy}
+                                    items={wallpaperSizeKeys.map((value) => ({
+                                        label: wallpaperSizes[value].label,
+                                        value,
+                                    }))}
+                                    label="Veličina"
+                                    onValueChange={(value) => setSizeKey(value)}
+                                    searchable={false}
+                                    value={sizeKey}
+                                />
 
                                 <Switch
                                     checked={branding === 'gredice'}
