@@ -1,4 +1,4 @@
-import { AboutValueCard } from '@apps/www/app/o-nama/AboutValueCard';
+import { AboutValueCard } from '@apps/www/app/about/AboutValueCard';
 import { AttributeCard } from '@apps/www/components/attributes/DetailCard';
 import { PlantHealthIssueCard } from '@apps/www/components/plant-health/PlantHealthIssueCard';
 import { PublicGardenIllustration } from '@apps/www/components/visuals/PublicGardenIllustration';

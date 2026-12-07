@@ -30,7 +30,7 @@ test.describe('WWW to News navigation', () => {
                         }),
                 );
 
-                await page.goto('/o-nama');
+                await page.goto('/about');
                 await expect(page.locator('html')).toHaveAttribute(
                     'data-public-environment',
                     'on',
@@ -87,7 +87,7 @@ test.describe('WWW to News navigation', () => {
     test('keeps client navigation for header links within WWW', async ({
         page,
     }) => {
-        await page.goto('/o-nama');
+        await page.goto('/about');
         await expect(page.locator('html')).toHaveAttribute(
             'data-public-environment',
             'on',

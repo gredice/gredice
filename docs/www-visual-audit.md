@@ -55,9 +55,9 @@ They do not imply these changes have been deployed to production.
 | `/dostava/termini` | Calendar hero, delivery/pickup legend and slot icons, idea hint | `app/dostava/termini/page.tsx` |
 | `/cjenik` | Receipt hero; currency, seedling, tools and delivery section icons | `app/cjenik/page.tsx` |
 | `/sjetva` | Sowing hero; receipt, journal, calendar, leaf, seedling, sun and idea headings | `app/sjetva/page.tsx` |
-| `/o-nama` | Partner OPG artwork in the page header (reused from the landing page until a real farm photo exists); four 64px value-card visuals | `app/o-nama/AboutValueCard.tsx`, `app/o-nama/page.tsx` |
+| `/about` | Partner OPG artwork in the page header (reused from the landing page until a real farm photo exists); four 64px value-card visuals | `app/about/AboutValueCard.tsx`, `app/about/page.tsx` |
 | `/preporuke`, `/suncokreti` | Gift, receipt and energy cards; sunflower reward/package amounts | `app/preporuke/page.tsx`, `app/suncokreti/page.tsx` |
-| `/kontakt` | Mailbox and contact objects; real WhatsApp brand mark | `app/kontakt/page.tsx` |
+| `/contact` | Mailbox and contact objects; real WhatsApp brand mark | `app/contact/page.tsx` |
 | `/mcp` | Journal, garden and basket access-level visuals | `app/mcp/page.tsx` |
 | `/bolesti`, `/stetnici`, and their detail pages | Generic disease/pest artwork at 40px and 192px | `components/plant-health/PlantHealthIssueCard.tsx`, `PlantHealthIssueDetail.tsx` |
 | `/biljke/[alias]` | Water, thermometer, light, leaf, calendar, seedling and harvest yield icons; calendar tabs | `app/biljke/[alias]/*AttributeCards.tsx`, `PlantCalendarPicker.tsx`, `PlantPageHeader.tsx` |
@@ -116,7 +116,7 @@ Example local paths, using the port chosen for the running server:
 
 - `/?path=/story/apps-www-visuals-publicvisuals--light`
 - `/?path=/story/apps-www-visuals-publicvisuals--dark`
-- `/dostava`, `/o-nama`, `/sjetva`, `/bolesti`, `/stetnici`
+- `/dostava`, `/about`, `/sjetva`, `/bolesti`, `/stetnici`
 
 Validation includes filtered UI/game/WWW/garden types, Storybook and WWW builds,
 game tests, relevant public content/price/delivery tests, and browser checks for

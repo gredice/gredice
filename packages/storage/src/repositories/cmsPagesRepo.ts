@@ -71,6 +71,7 @@ export function isCmsPageContentKind(
 const reservedCmsPageFirstSegments = new Set([
     '.well-known',
     '_next',
+    'about',
     'admin',
     'api',
     'biljke',
@@ -79,6 +80,7 @@ const reservedCmsPageFirstSegments = new Set([
     'cesta-pitanja',
     'checkout',
     'cjenik',
+    'contact',
     'debug',
     'development',
     'docs',
@@ -99,6 +101,7 @@ const reservedCmsPageFirstSegments = new Set([
     'pozdrav',
     'preporuke',
     'prijava',
+    'privacy',
     'racun',
     'radnje',
     'recepti',

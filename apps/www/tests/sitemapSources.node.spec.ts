@@ -431,7 +431,7 @@ test('lastmod carries content timestamps and is omitted when unavailable', () =>
 
     // Static hubs carry no reliable content timestamp, so they report none.
     assert.equal(entryByPath.get('/')?.lastmod, undefined);
-    assert.equal(entryByPath.get('/kontakt')?.lastmod, undefined);
+    assert.equal(entryByPath.get('/contact')?.lastmod, undefined);
     assert.equal(toSitemapLastmod('not-a-date'), undefined);
     assert.equal(toSitemapLastmod(null), undefined);
 });
@@ -585,7 +585,8 @@ test('the inventory groups URLs by route family', () => {
     assert.equal(resolveSitemapRouteFamily('/blokovi/pijesak').id, 'blocks');
     assert.equal(resolveSitemapRouteFamily('/vrtovi/42').id, 'gardens');
     assert.equal(resolveSitemapRouteFamily('/novosti/objava').id, 'news');
-    assert.equal(resolveSitemapRouteFamily('/o-nama').id, 'content');
+    assert.equal(resolveSitemapRouteFamily('/about').id, 'content');
+    assert.equal(resolveSitemapRouteFamily('/privacy').id, 'legal');
 
     const rows = summarizeSitemapInventory([
         { path: '/', lastmod: updatedAt.toISOString(), status: 200 },

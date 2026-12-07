@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, type Locator, test } from './fixtures';
 
-const navSearchTestPath = '/kontakt';
+const navSearchTestPath = '/contact';
 
 async function typeSearch(locator: Locator, value: string) {
     await locator.click();
