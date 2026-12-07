@@ -18,13 +18,15 @@ export default function WallpapersPage() {
     return (
         <Container maxWidth="lg" padded={false}>
             <Stack spacing={6}>
-                <PageHeader
-                    header="Pozadine iz tvog vrta"
-                    subHeader="Odaberi vrt, doba dana i veličinu pa preuzmi pozadinu za računalo, tablet ili mobitel. Za Mac možeš preuzeti i gotovu dinamičku HEIC pozadinu."
-                    padded
+                <WallpaperStudio
+                    header={
+                        <PageHeader
+                            header="Pozadine iz tvog vrta"
+                            responsive="container"
+                            subHeader="Odaberi vrt, doba dana i veličinu pa preuzmi pozadinu za računalo, tablet ili mobitel. Za Mac možeš preuzeti i gotovu dinamičku HEIC pozadinu."
+                        />
+                    }
                 />
-
-                <WallpaperStudio />
 
                 <Card variant="secondary">
                     <CardContent

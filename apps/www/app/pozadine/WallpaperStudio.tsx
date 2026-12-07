@@ -12,7 +12,13 @@ import { Stack } from '@gredice/ui/Stack';
 import { Switch } from '@gredice/ui/Switch';
 import { Typography } from '@gredice/ui/Typography';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+    type ReactNode,
+    useCallback,
+    useEffect,
+    useRef,
+    useState,
+} from 'react';
 import { InlineLoginDialog } from '../../components/auth/InlineLoginDialog';
 import {
     Card,
@@ -34,6 +40,7 @@ import {
     WallpaperCaptureRenderer,
     type WallpaperCaptureRequest,
 } from './WallpaperCaptureRenderer';
+import { WallpaperStudioLayout } from './WallpaperStudioLayout';
 import {
     composeWallpaper,
     getWallpaperCaptureSize,
@@ -143,7 +150,7 @@ function macOSDynamicWallpaperResponse(body: unknown) {
     };
 }
 
-export function WallpaperStudio() {
+export function WallpaperStudio({ header }: { header: ReactNode }) {
     const queryClient = useQueryClient();
     const { data: currentUser, isLoading: isLoadingUser } = useCurrentUser();
     const [showLogin, setShowLogin] = useState(false);
@@ -594,35 +601,42 @@ export function WallpaperStudio() {
 
     if (isLoadingUser) {
         return (
-            <div className="flex min-h-64 items-center justify-center">
-                <Spinner loadingLabel="Provjera prijave" className="size-6" />
-            </div>
+            <WallpaperStudioLayout header={header}>
+                <div className="flex min-h-64 items-center justify-center">
+                    <Spinner
+                        loadingLabel="Provjera prijave"
+                        className="size-6"
+                    />
+                </div>
+            </WallpaperStudioLayout>
         );
     }
 
     if (!currentUser) {
         return (
             <>
-                <Card className="border-tertiary border-b-4">
-                    <CardHeader>
-                        <CardTitle>Pozadina iz tvog vrta</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <Stack spacing={4}>
-                            <Typography level="body1">
-                                Prijavi se kako bismo učitali tvoje vrtove i
-                                izradili pozadinu lokalno u pregledniku.
-                            </Typography>
-                            <Typography level="body2" secondary>
-                                Slika vrta ne šalje se AI servisu i ne
-                                objavljuje se na javnoj poveznici.
-                            </Typography>
-                            <Button onClick={() => setShowLogin(true)}>
-                                Prijavi se za izradu
-                            </Button>
-                        </Stack>
-                    </CardContent>
-                </Card>
+                <WallpaperStudioLayout header={header}>
+                    <Card className="border-tertiary border-b-4">
+                        <CardHeader>
+                            <CardTitle>Pozadina iz tvog vrta</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <Stack spacing={4}>
+                                <Typography level="body1">
+                                    Prijavi se kako bismo učitali tvoje vrtove i
+                                    izradili pozadinu lokalno u pregledniku.
+                                </Typography>
+                                <Typography level="body2" secondary>
+                                    Slika vrta ne šalje se AI servisu i ne
+                                    objavljuje se na javnoj poveznici.
+                                </Typography>
+                                <Button onClick={() => setShowLogin(true)}>
+                                    Prijavi se za izradu
+                                </Button>
+                            </Stack>
+                        </CardContent>
+                    </Card>
+                </WallpaperStudioLayout>
                 <InlineLoginDialog
                     description="Prijavi se za izradu besplatne pozadine iz svog vrta."
                     onOpenChange={setShowLogin}
@@ -635,47 +649,53 @@ export function WallpaperStudio() {
 
     if (gardensQuery.isLoading) {
         return (
-            <div className="flex min-h-64 items-center justify-center gap-3">
-                <Spinner loadingLabel="Učitavanje vrtova" />
-                <Typography level="body2" secondary>
-                    Učitavamo tvoje vrtove…
-                </Typography>
-            </div>
+            <WallpaperStudioLayout header={header}>
+                <div className="flex min-h-64 items-center justify-center gap-3">
+                    <Spinner loadingLabel="Učitavanje vrtova" />
+                    <Typography level="body2" secondary>
+                        Učitavamo tvoje vrtove…
+                    </Typography>
+                </div>
+            </WallpaperStudioLayout>
         );
     }
 
     if (gardensQuery.isError) {
         return (
-            <Alert
-                color="danger"
-                startDecorator={<Warning className="size-4" />}
-            >
-                {captureErrorMessage(gardensQuery.error)}
-            </Alert>
+            <WallpaperStudioLayout header={header}>
+                <Alert
+                    color="danger"
+                    startDecorator={<Warning className="size-4" />}
+                >
+                    {captureErrorMessage(gardensQuery.error)}
+                </Alert>
+            </WallpaperStudioLayout>
         );
     }
 
     if (!gardensQuery.data?.length) {
         return (
-            <Card className="border-tertiary border-b-4">
-                <CardHeader>
-                    <CardTitle>Najprije izradi vrt</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <Stack spacing={4}>
-                        <Typography level="body2" secondary>
-                            Pozadina koristi stvarni raspored gredica, biljaka i
-                            ukrasa iz tvog Gredice vrta.
-                        </Typography>
-                        <Button
-                            href={KnownPages.GardenApp}
-                            endDecorator={<Navigate className="size-4" />}
-                        >
-                            Otvori vrt
-                        </Button>
-                    </Stack>
-                </CardContent>
-            </Card>
+            <WallpaperStudioLayout header={header}>
+                <Card className="border-tertiary border-b-4">
+                    <CardHeader>
+                        <CardTitle>Najprije izradi vrt</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <Stack spacing={4}>
+                            <Typography level="body2" secondary>
+                                Pozadina koristi stvarni raspored gredica,
+                                biljaka i ukrasa iz tvog Gredice vrta.
+                            </Typography>
+                            <Button
+                                href={KnownPages.GardenApp}
+                                endDecorator={<Navigate className="size-4" />}
+                            >
+                                Otvori vrt
+                            </Button>
+                        </Stack>
+                    </CardContent>
+                </Card>
+            </WallpaperStudioLayout>
         );
     }
 
@@ -688,127 +708,130 @@ export function WallpaperStudio() {
 
     return (
         <>
-            <div className="grid gap-5 lg:grid-cols-[21rem_minmax(0,1fr)]">
-                <Card className="h-fit border-tertiary border-b-4">
-                    <CardHeader>
-                        <CardTitle>Postavke</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <Stack spacing={5}>
-                            <label className="grid gap-2 text-sm font-medium">
-                                Vrt
-                                <select
-                                    className="h-10 w-full rounded-md border border-input bg-field px-3 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                                    disabled={isBusy}
-                                    onChange={(event) => {
-                                        const value = Number.parseInt(
-                                            event.currentTarget.value,
-                                            10,
-                                        );
-                                        setSelectedGardenId(
-                                            Number.isFinite(value)
-                                                ? value
-                                                : null,
-                                        );
-                                    }}
-                                    value={selectedGardenId ?? ''}
-                                >
-                                    {gardensQuery.data.map((garden) => (
-                                        <option
-                                            key={garden.id}
-                                            value={garden.id}
-                                        >
-                                            {garden.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-
-                            <div className="grid gap-2">
-                                <Typography level="body2" bold>
-                                    Doba dana
-                                </Typography>
-                                <ButtonGroup
-                                    className="grid w-full grid-cols-4"
-                                    legend="Doba dana"
-                                    size="sm"
-                                >
-                                    {wallpaperPhases.map((value) => (
-                                        <Button
-                                            aria-pressed={phase === value}
-                                            className={buttonGroupItemClassName(
-                                                {
-                                                    className: 'w-full',
-                                                    size: 'sm',
-                                                },
-                                            )}
-                                            disabled={isBusy}
-                                            key={value}
-                                            onClick={() => setPhase(value)}
-                                            variant={
-                                                phase === value
-                                                    ? 'soft'
-                                                    : 'plain'
-                                            }
-                                        >
-                                            {wallpaperPhaseLabels[value]}
-                                        </Button>
-                                    ))}
-                                </ButtonGroup>
-                            </div>
-
-                            <label className="grid gap-2 text-sm font-medium">
-                                Veličina
-                                <select
-                                    aria-label="Veličina pozadine"
-                                    className="h-10 w-full rounded-md border border-input bg-field px-3 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                                    disabled={isBusy}
-                                    onChange={(event) => {
-                                        const selectedSizeKey =
-                                            wallpaperSizeKeys.find(
-                                                (value) =>
-                                                    value ===
-                                                    event.currentTarget.value,
+            <WallpaperStudioLayout
+                header={header}
+                settings={
+                    <Card className="h-fit border-tertiary border-b-4">
+                        <CardHeader>
+                            <CardTitle>Postavke</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <Stack spacing={5}>
+                                <label className="grid gap-2 text-sm font-medium">
+                                    Vrt
+                                    <select
+                                        className="h-10 w-full rounded-md border border-input bg-field px-3 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                                        disabled={isBusy}
+                                        onChange={(event) => {
+                                            const value = Number.parseInt(
+                                                event.currentTarget.value,
+                                                10,
                                             );
-                                        if (selectedSizeKey) {
-                                            setSizeKey(selectedSizeKey);
-                                        }
-                                    }}
-                                    value={sizeKey}
-                                >
-                                    {wallpaperSizeKeys.map((value) => (
-                                        <option key={value} value={value}>
-                                            {wallpaperSizes[value].label}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
+                                            setSelectedGardenId(
+                                                Number.isFinite(value)
+                                                    ? value
+                                                    : null,
+                                            );
+                                        }}
+                                        value={selectedGardenId ?? ''}
+                                    >
+                                        {gardensQuery.data.map((garden) => (
+                                            <option
+                                                key={garden.id}
+                                                value={garden.id}
+                                            >
+                                                {garden.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
 
-                            <Switch
-                                checked={branding === 'gredice'}
-                                disabled={isBusy}
-                                label="Gredice logo"
-                                onCheckedChange={(checked) =>
-                                    setBranding(checked ? 'gredice' : 'clean')
-                                }
-                            />
-                        </Stack>
-                    </CardContent>
-                </Card>
+                                <div className="grid gap-2">
+                                    <Typography level="body2" bold>
+                                        Doba dana
+                                    </Typography>
+                                    <ButtonGroup
+                                        className="grid w-full grid-cols-4"
+                                        legend="Doba dana"
+                                        size="sm"
+                                    >
+                                        {wallpaperPhases.map((value) => (
+                                            <Button
+                                                aria-pressed={phase === value}
+                                                className={buttonGroupItemClassName(
+                                                    {
+                                                        className: 'w-full',
+                                                        size: 'sm',
+                                                    },
+                                                )}
+                                                disabled={isBusy}
+                                                key={value}
+                                                onClick={() => setPhase(value)}
+                                                variant={
+                                                    phase === value
+                                                        ? 'soft'
+                                                        : 'plain'
+                                                }
+                                            >
+                                                {wallpaperPhaseLabels[value]}
+                                            </Button>
+                                        ))}
+                                    </ButtonGroup>
+                                </div>
 
+                                <label className="grid gap-2 text-sm font-medium">
+                                    Veličina
+                                    <select
+                                        aria-label="Veličina pozadine"
+                                        className="h-10 w-full rounded-md border border-input bg-field px-3 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                                        disabled={isBusy}
+                                        onChange={(event) => {
+                                            const selectedSizeKey =
+                                                wallpaperSizeKeys.find(
+                                                    (value) =>
+                                                        value ===
+                                                        event.currentTarget
+                                                            .value,
+                                                );
+                                            if (selectedSizeKey) {
+                                                setSizeKey(selectedSizeKey);
+                                            }
+                                        }}
+                                        value={sizeKey}
+                                    >
+                                        {wallpaperSizeKeys.map((value) => (
+                                            <option key={value} value={value}>
+                                                {wallpaperSizes[value].label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+
+                                <Switch
+                                    checked={branding === 'gredice'}
+                                    disabled={isBusy}
+                                    label="Gredice logo"
+                                    onCheckedChange={(checked) =>
+                                        setBranding(
+                                            checked ? 'gredice' : 'clean',
+                                        )
+                                    }
+                                />
+                            </Stack>
+                        </CardContent>
+                    </Card>
+                }
+            >
                 <Stack spacing={4}>
                     <Card className="flex justify-center overflow-hidden bg-muted p-0">
                         <div
-                            className="relative flex max-w-full items-center justify-center overflow-hidden bg-muted"
+                            className="relative flex items-center justify-center overflow-hidden bg-muted"
                             style={{
                                 aspectRatio: `${selectedSize.width} / ${selectedSize.height}`,
-                                width:
-                                    selectedSize.width < selectedSize.height
-                                        ? `${
-                                              (70 * selectedSize.width) /
-                                              selectedSize.height
-                                          }vh`
-                                        : '100%',
+                                width: `min(100%, ${
+                                    (70 * selectedSize.width) /
+                                    selectedSize.height
+                                }vh)`,
                             }}
                         >
                             {previewUrl ? (
@@ -946,7 +969,7 @@ export function WallpaperStudio() {
                         </Typography>
                     ) : null}
                 </Stack>
-            </div>
+            </WallpaperStudioLayout>
 
             <WallpaperCaptureRenderer
                 onCapture={handleSceneCapture}
