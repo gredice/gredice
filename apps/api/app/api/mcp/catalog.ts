@@ -327,16 +327,18 @@ const TOOL_CATALOG: readonly McpToolCatalogEntry[] = [
     },
 ] as const;
 
+export const directoryEntityTypesUri = 'gredice://directories/entity-types';
+
 const RESOURCE_CATALOG: readonly McpResourceCatalogEntry[] = [
     {
-        uri: 'gredice://directories/entity-types',
+        uri: directoryEntityTypesUri,
         name: 'Directory entity types',
         description: 'List of available directory entity type names.',
         exposure: 'public-read',
         mimeType: 'application/json',
     },
     {
-        uriTemplate: 'gredice://directories/entity-types/{entityTypeName}',
+        uriTemplate: `${directoryEntityTypesUri}/{entityTypeName}`,
         name: 'Directory entity schema',
         description:
             'Dynamic schema resource for a single directory entity type from API metadata.',

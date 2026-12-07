@@ -1,9 +1,25 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { mock } from 'node:test';
+import {
+    searchRateLimitPolicy,
+    searchRateLimitRequests,
+} from '../lib/public-api/publicApi.ts';
 import * as discovery from './api/route.ts';
 import * as missing from './api/v1/[[...path]]/route.ts';
-import * as search from './api/v1/search/route.ts';
 import * as openApi from './openapi.json/route.ts';
+
+const redis = {
+    async eval(_script: string, _keys: string[], _args: number[]) {
+        return 1;
+    },
+};
+mock.module('@gredice/storage', {
+    exports: {
+        redisCacheKeyForEnvironment: (key: string) => `test:${key}`,
+        redisFailFastClient: () => redis,
+    },
+});
+const search = await import('./api/v1/search/route.ts');
 
 const origin = 'https://www.gredice.com';
 
@@ -42,6 +58,10 @@ test('discovery and the versioned OpenAPI description link to the same API', asy
         discoveryResponse.headers.get('Link') ?? '',
         /<\/openapi\.json>; rel="service-desc"/,
     );
+    assert.match(
+        discoveryResponse.headers.get('Link') ?? '',
+        /<\/docs>; rel="service-doc"/,
+    );
     const entry = await discoveryResponse.json();
     assert.equal(entry.openApiUrl, '/openapi.json');
     assert.equal(entry.searchUrl, '/api/v1/search');
@@ -53,15 +73,39 @@ test('discovery and the versioned OpenAPI description link to the same API', asy
     assert.equal(spec.openapi, '3.1.1');
     assert.equal(spec.info.version, entry.version);
     assert.equal(spec.servers[0].url, origin);
+    assert.equal(spec.externalDocs.url, `${origin}/docs`);
     assert.deepEqual(spec.security, []);
-    assert.equal(spec.paths['/api'].get.operationId, 'discoverPublicApi');
+    const discoveryOperation = spec.paths['/api'].get;
+    assert.equal(discoveryOperation.operationId, 'discoverPublicApi');
+    assert.deepEqual(discoveryOperation.parameters ?? [], []);
+    const discoverySchema =
+        discoveryOperation.responses[200].content['application/json'].schema;
+    assert.equal(discoverySchema.type, 'object');
+    assert.deepEqual(
+        discoverySchema.required.toSorted(),
+        Object.keys(entry).sort(),
+    );
+    assert.equal(discoverySchema.properties.searchUrl.type, 'string');
     const searchOperation = spec.paths[entry.searchUrl].get;
     assert.equal(searchOperation.operationId, 'searchPublishedDirectory');
-    assert.ok(
-        searchOperation.parameters.find(
-            (parameter: { name: string; required?: boolean }) =>
-                parameter.name === 'q' && parameter.required,
-        ),
+    const queryParameter = searchOperation.parameters.find(
+        (parameter: { name: string }) => parameter.name === 'q',
+    );
+    assert.equal(queryParameter.required, true);
+    assert.equal(queryParameter.schema.type, 'string');
+    const searchSchemaRef =
+        searchOperation.responses[200].content['application/json'].schema.$ref;
+    assert.equal(searchSchemaRef, '#/components/schemas/DirectorySearch');
+    const searchSchema = spec.components.schemas.DirectorySearch;
+    assert.equal(searchSchema.type, 'object');
+    assert.equal(searchSchema.properties.results.type, 'array');
+    assert.equal(
+        searchSchema.properties.results.items.$ref,
+        '#/components/schemas/DirectorySearchResult',
+    );
+    assert.equal(
+        spec.components.schemas.DirectorySearchResult.properties.href.type,
+        'string',
     );
     for (const status of [400, 429, 503]) {
         assert.deepEqual(searchOperation.responses[status].content, {
@@ -70,6 +114,14 @@ test('discovery and the versioned OpenAPI description link to the same API', asy
             },
         });
     }
+    assert.equal(
+        searchOperation.responses[200].headers['RateLimit-Policy'].example,
+        searchRateLimitPolicy,
+    );
+    assert.equal(
+        searchOperation.responses[429].headers['Retry-After'].schema.type,
+        'string',
+    );
 });
 
 test('directory search forwards supported parameters only and returns published results', async (context) => {
@@ -118,8 +170,9 @@ test('directory search forwards supported parameters only and returns published 
     const response = await search.GET(searchRequest(query));
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('Content-Type'), 'application/json');
-    assert.equal(response.headers.get('Cache-Control'), 'public, max-age=3600');
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
     assert.equal(response.headers.get('Set-Cookie'), null);
+    assert.equal(response.headers.get('RateLimit'), null);
     assert.deepEqual(await response.json(), payload);
 
     const head = await search.HEAD(searchRequest(query, 'HEAD'));
@@ -150,7 +203,7 @@ test('directory search reports invalid input before querying or after the upstre
 });
 
 test('directory search preserves Retry-After on upstream rate limits', async (context) => {
-    context.mock.method(
+    const fetch = context.mock.method(
         globalThis,
         'fetch',
         async () =>
@@ -162,6 +215,79 @@ test('directory search preserves Retry-After on upstream rate limits', async (co
     const response = await search.GET(searchRequest('?q=raj%C4%8Dica'));
     assert.equal(response.headers.get('Retry-After'), '60');
     await assertProblem(response, 429, 'rate_limit_exceeded');
+
+    fetch.mock.mockImplementation(
+        async () => new Response(null, { status: 429 }),
+    );
+    const missingDelay = await search.GET(searchRequest('?q=raj%C4%8Dica'));
+    assert.equal(missingDelay.headers.get('Retry-After'), '60');
+    await assertProblem(missingDelay, 429, 'rate_limit_exceeded');
+});
+
+test('directory search enforces the shared quota for GET and HEAD and resets it by window', async (context) => {
+    const now = new Date('2026-12-07T18:10:18Z');
+    context.mock.timers.enable({ apis: ['Date'], now });
+    const counters = new Map<string, number>();
+    const counter = context.mock.method(
+        redis,
+        'eval',
+        async (_script: string, keys: string[], args: number[]) => {
+            const [key] = keys;
+            assert.ok(key);
+            assert.match(
+                key,
+                /^test:www:directory-search:rate:v1:[a-f0-9]{64}:\d+$/,
+            );
+            assert.deepEqual(args, [61]);
+            const count =
+                (counters.get(key) ?? searchRateLimitRequests - 1) + 1;
+            counters.set(key, count);
+            return count;
+        },
+    );
+    const fetch = context.mock.method(globalThis, 'fetch', async () =>
+        Response.json({ results: [] }),
+    );
+
+    const clientRequest = (method: string, address = '192.0.2.1') =>
+        new Request(`${origin}/api/v1/search?q=raj%C4%8Dica`, {
+            method,
+            headers: {
+                'x-vercel-forwarded-for': address,
+                'x-forwarded-for': '203.0.113.7',
+            },
+        });
+    const first = await search.GET(clientRequest('GET'));
+    assert.equal(first.status, 200);
+    assert.equal(first.headers.get('RateLimit-Policy'), searchRateLimitPolicy);
+    assert.equal(first.headers.get('RateLimit'), 'directory-search;a=0;w=42');
+    assert.equal(first.headers.get('Retry-After'), null);
+
+    const limited = await search.HEAD(clientRequest('HEAD'));
+    assert.equal(limited.status, 429);
+    assert.equal(
+        limited.headers.get('RateLimit-Policy'),
+        searchRateLimitPolicy,
+    );
+    assert.equal(limited.headers.get('RateLimit'), 'directory-search;a=0;w=42');
+    assert.equal(limited.headers.get('Retry-After'), '42');
+    assert.equal(await limited.text(), '');
+    assert.equal(fetch.mock.callCount(), 1);
+
+    const differentClient = await search.GET(clientRequest('GET', '192.0.2.2'));
+    assert.equal(differentClient.status, 200);
+
+    context.mock.timers.tick(42_000);
+    assert.equal((await search.GET(clientRequest('GET'))).status, 200);
+    assert.equal(counters.size, 3);
+
+    counter.mock.mockImplementation(async () => {
+        throw new Error('Redis unavailable');
+    });
+    const degraded = await search.GET(clientRequest('GET'));
+    assert.equal(degraded.status, 200);
+    assert.equal(degraded.headers.get('RateLimit'), null);
+    assert.equal(degraded.headers.get('Cache-Control'), 'no-store');
 });
 
 test('upstream failures and broken responses produce safe 503 problem details', async (context) => {

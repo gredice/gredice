@@ -1,9 +1,14 @@
 import { getHomepageMarkdownResponse } from '../../src/homepageMarkdown';
+import { getDailyLandingPricing } from '../getLandingPricing';
 
-export function GET() {
-    return getHomepageMarkdownResponse('GET', true);
+export async function GET() {
+    return getHomepageMarkdownResponse(
+        'GET',
+        await getDailyLandingPricing(),
+        true,
+    );
 }
 
 export function HEAD() {
-    return getHomepageMarkdownResponse('HEAD', true);
+    return getHomepageMarkdownResponse('HEAD', null, true);
 }

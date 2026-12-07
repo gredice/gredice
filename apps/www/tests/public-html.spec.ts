@@ -20,9 +20,14 @@ test('homepage negotiates Markdown and preserves HTML and its Next.js cache head
     expect(markdown.headers()['content-language']).toBe('hr');
     expect(markdown.headers()['cache-control']).toContain('no-store');
     expect(markdown.headers().vary).toMatch(/\baccept\b/i);
+    expect(markdown.headers()['x-robots-tag']).toBeUndefined();
     const body = await markdown.text();
     expect(body).toMatch(/^# Tvoj vrt na pravom OPG-u\./u);
     expect(body).toContain('## Kako funkcionira');
+    expect(body).toContain('bez potrebe za vlastitim zemljištem');
+    expect(body).toContain('Plaćaš odabranu sadnju i naručene radnje.');
+    expect(body).toContain('https://www.gredice.com/cjenik/cjenik.csv');
+    expect(body).toContain('Dostava na adrese u Gradu Zagrebu');
     expect(body).toContain('(https://vrt.gredice.com)');
 
     const html = await request.get('/', { headers: { Accept: 'text/html' } });
@@ -37,7 +42,16 @@ test('homepage negotiates Markdown and preserves HTML and its Next.js cache head
             'next-router-segment-prefetch',
         ]),
     );
-    expect(await html.text()).toMatch(/<main\b/u);
+    const htmlBody = await html.text();
+    expect(htmlBody).toMatch(/<main\b/u);
+    const plantingAmount = body.match(/^- Sadnja od (\d+,\d{2} €) po biljci/mu);
+    if (
+        htmlBody.includes('id="landing-pricing-title"') &&
+        htmlBody.includes('po biljci, ovisno o kulturi i sorti')
+    ) {
+        expect(plantingAmount).not.toBeNull();
+        expect(htmlBody).toContain(plantingAmount?.[1]);
+    }
 
     const alternateLink = '</index.md>; rel="alternate"; type="text/markdown"';
     expect(html.headers().link).toContain(alternateLink);
@@ -564,10 +578,32 @@ test.describe('developer documentation', () => {
         await expect(
             page.getByRole('link', { name: 'Otvori MCP adresu' }),
         ).toHaveAttribute('href', 'https://api.gredice.com/api/mcp');
+        await expect(
+            page.getByRole('link', { name: 'Gredice API dokumentacija' }),
+        ).toHaveAttribute('href', '/docs');
         await page.getByText('Primjer za Codex CLI', { exact: true }).click();
         await expect(
             page.locator('pre').filter({ hasText: '[mcp_servers.gredice]' }),
         ).toContainText('bearer_token_env_var = "GREDICE_MCP_TOKEN"');
+    });
+
+    test('Gredice API quickstart is readable without JavaScript', async ({
+        page,
+    }) => {
+        await page.goto('/docs');
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+            'Gredice API dokumentacija',
+        );
+        await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+            'href',
+            'https://www.gredice.com/docs',
+        );
+        await expect(
+            page.getByRole('link', { name: 'Isprobaj pretragu za rajčicu' }),
+        ).toHaveAttribute('href', '/api/v1/search?q=raj%C4%8Dica&limit=1');
+        await expect(
+            page.getByRole('link', { name: 'OpenAPI specifikacija' }),
+        ).toHaveAttribute('href', '/openapi.json');
     });
 });
 

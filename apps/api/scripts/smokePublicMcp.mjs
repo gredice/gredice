@@ -8,6 +8,7 @@ const protectedResourceMetadata = new URL(
     '/.well-known/oauth-protected-resource/api/mcp',
     endpoint,
 );
+const directoryEntityTypesUri = 'gredice://directories/entity-types';
 
 function invariant(condition, message) {
     if (!condition) {
@@ -99,6 +100,34 @@ function verifyToolResult(result, toolName) {
     );
 }
 
+async function verifyDirectoryResources(client) {
+    const { resources } = await client.listResources();
+    invariant(
+        resources.some((resource) => resource.uri === directoryEntityTypesUri),
+        'Directory entity types resource is missing',
+    );
+    const { resourceTemplates } = await client.listResourceTemplates();
+    invariant(
+        resourceTemplates.some(
+            ({ uriTemplate }) =>
+                uriTemplate === `${directoryEntityTypesUri}/{entityTypeName}`,
+        ),
+        'Directory schema resource template is missing',
+    );
+    for (const uri of [
+        directoryEntityTypesUri,
+        `${directoryEntityTypesUri}/plant`,
+    ]) {
+        const { contents } = await client.readResource({ uri });
+        const content = contents.find((entry) => entry.uri === uri);
+        invariant(
+            content?.mimeType === 'application/json',
+            `Expected JSON for ${uri}`,
+        );
+        invariant(JSON.parse(content.text), `Missing JSON content for ${uri}`);
+    }
+}
+
 async function verifyOfficialClient() {
     const client = new Client(
         { name: 'gredice-public-smoke', version: '1.0.0' },
@@ -133,6 +162,8 @@ async function verifyOfficialClient() {
             arguments: { limit: 1, offset: 0 },
         });
         verifyToolResult(products, 'commerce/get-products');
+
+        await verifyDirectoryResources(client);
     } finally {
         await client.close();
     }

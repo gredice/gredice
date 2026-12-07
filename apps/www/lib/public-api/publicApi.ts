@@ -1,12 +1,17 @@
+import { PUBLIC_API_DOCS_PATH } from '../../src/publicPagePaths.ts';
+
 export const openApiPath = '/openapi.json';
 export const publicSearchPath = '/api/v1/search';
+export const searchRateLimitRequests = 120;
+export const searchRateLimitWindowSeconds = 60;
+export const searchRateLimitPolicy = `directory-search;q=${searchRateLimitRequests};w=${searchRateLimitWindowSeconds}`;
 export const publicApiInfo = {
     title: 'Gredice Public API',
     version: '1.0.0',
     description:
         'Read-only access to the published Gredice gardening directory. No authentication is required.',
 };
-export const openApiLink = `<${openApiPath}>; rel="service-desc"; type="application/json"`;
+export const openApiLink = `<${openApiPath}>; rel="service-desc"; type="application/json", <${PUBLIC_API_DOCS_PATH}>; rel="service-doc"; type="text/html"`;
 
 const allow = 'GET, HEAD, OPTIONS';
 const problems = {
@@ -34,7 +39,7 @@ const problems = {
         status: 429,
         title: 'Too Many Requests',
         detail: 'The directory search service is limiting requests.',
-        resolution: 'Wait and retry. Honor Retry-After when provided.',
+        resolution: 'Wait for the delay indicated by Retry-After and retry.',
     },
     search_unavailable: {
         status: 503,

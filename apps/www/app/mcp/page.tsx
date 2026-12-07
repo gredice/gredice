@@ -250,6 +250,17 @@ export default function McpPage() {
                         <Typography level="h4" component="h2">
                             Trebaš pomoć s povezivanjem?
                         </Typography>
+                        <Typography level="body1" secondary>
+                            Javni katalog možeš pretraživati i izravno putem
+                            REST API-ja.
+                        </Typography>
+                        <NavigatingButton
+                            href={KnownPages.PublicApiDocs}
+                            variant="link"
+                            className="w-fit shrink-0"
+                        >
+                            Gredice API dokumentacija
+                        </NavigatingButton>
                         <NavigatingButton
                             href={KnownPages.Contact}
                             variant="outlined"

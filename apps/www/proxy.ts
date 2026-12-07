@@ -18,7 +18,10 @@ import {
     canonicalLegacyNewsQueryPath,
     canonicalPlantArchiveQueryPath,
 } from './src/canonicalQueryRedirects';
-import { negotiateHomepage } from './src/homepageMarkdown';
+import {
+    negotiatedHomepageMarkdownPath,
+    negotiateHomepage,
+} from './src/homepageMarkdown';
 import { homepageMarkdownPath } from './src/landingContent';
 import { getMarkdownNotFoundResponse } from './src/markdownNotFound';
 import { canonicalLegacyNewsPathname } from './src/newsPaths';
@@ -149,6 +152,7 @@ const proxyHandler: NextProxy = async (
     const { pathname, searchParams } = request.nextUrl;
     if (
         pathname === homepageMarkdownPath ||
+        pathname === negotiatedHomepageMarkdownPath ||
         pathname === '/openapi.json' ||
         pathname === '/api' ||
         pathname === '/api/v1' ||

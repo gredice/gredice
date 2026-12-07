@@ -2,8 +2,10 @@ import {
     openApiPath,
     publicApiInfo,
     publicSearchPath,
+    searchRateLimitPolicy,
 } from '../../lib/public-api/publicApi.ts';
 import { PUBLIC_SITE_ORIGIN } from '../../lib/seo/publicMetadata.ts';
+import { PUBLIC_API_DOCS_PATH } from '../../src/publicPagePaths.ts';
 
 const nullableText = { type: ['string', 'null'] };
 const searchResultProperties = {
@@ -28,14 +30,28 @@ const problemContent = {
     },
 };
 
+const searchQuotaHeaders = {
+    'RateLimit-Policy': {
+        description: 'Directory search quota per client IP address.',
+        schema: { type: 'string' },
+        example: searchRateLimitPolicy,
+    },
+    RateLimit: {
+        description:
+            'Available requests (a) and seconds left in the current window (w).',
+        schema: { type: 'string' },
+        example: 'directory-search;a=119;w=42',
+    },
+};
+
 const spec = {
     openapi: '3.1.1',
     info: publicApiInfo,
     servers: [{ url: PUBLIC_SITE_ORIGIN }],
     security: [],
     externalDocs: {
-        description: 'Gredice directory API reference',
-        url: 'https://api.gredice.com/docs/directories',
+        description: 'Gredice API quickstart, rate limits and version policy',
+        url: `${PUBLIC_SITE_ORIGIN}${PUBLIC_API_DOCS_PATH}`,
     },
     paths: {
         '/api': {
@@ -143,6 +159,7 @@ const spec = {
                 responses: {
                     200: {
                         description: 'Ranked matches, or an empty result list',
+                        headers: searchQuotaHeaders,
                         content: {
                             'application/json': {
                                 schema: {
@@ -153,13 +170,16 @@ const spec = {
                     },
                     400: {
                         description: 'Missing or invalid search parameters',
+                        headers: searchQuotaHeaders,
                         content: problemContent,
                     },
                     429: {
                         description: 'The search service is limiting requests',
                         headers: {
+                            ...searchQuotaHeaders,
                             'Retry-After': {
-                                description: 'When to retry, if provided.',
+                                description:
+                                    'Delay in seconds or HTTP date indicating when to retry.',
                                 schema: { type: 'string' },
                             },
                         },
@@ -167,6 +187,7 @@ const spec = {
                     },
                     503: {
                         description: 'Search is temporarily unavailable',
+                        headers: searchQuotaHeaders,
                         content: problemContent,
                     },
                 },
