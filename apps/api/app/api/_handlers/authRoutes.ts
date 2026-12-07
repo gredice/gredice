@@ -94,7 +94,10 @@ import {
 } from '../../../lib/http/apiRoute';
 import { getPostHogClient } from '../../../lib/posthog-server';
 
-const route = defineApiRoute();
+const route = defineApiRoute({
+    // Auth errors can contain JWT claims, query parameters, or email recipients.
+    onError: (_error, path) => console.error('Auth route failed', { path }),
+});
 
 const failedAttemptClearTime = 1000 * 60; // 1 minute
 const failedAttemptsBlock = 5;
@@ -361,12 +364,9 @@ async function retireTemporaryUserBestEffort(userId?: string) {
 
     try {
         return await retireTemporaryUserForCleanup(userId);
-    } catch (error) {
+    } catch {
         console.warn(
             'Unable to retire temporary user after existing-user login',
-            {
-                error,
-            },
         );
         return false;
     }
@@ -1078,12 +1078,12 @@ const app = {
             const { password, token } = context.req.valid('json');
 
             // Read email from JWT token and verify it
-            const { result, error } = await verifyJwt(token, {
+            const { result } = await verifyJwt(token, {
                 expiry: '1h',
             });
             const emailOrUserId = result?.payload.sub;
             if (!emailOrUserId) {
-                console.warn('Token is invalid', error);
+                console.warn('Token is invalid');
                 return context.json(
                     {
                         error: 'Token is invalid',
@@ -1100,7 +1100,7 @@ const app = {
                     userWithLogins = await getUserWithLogins(user.userName);
                 }
                 if (!userWithLogins) {
-                    console.debug('User does not exist', emailOrUserId);
+                    console.debug('User does not exist');
                     return context.json(
                         {
                             error: 'User not found',
@@ -1120,7 +1120,6 @@ const app = {
             if (!userLogin) {
                 console.debug(
                     'User password login not found',
-                    emailOrUserId,
                     'creating password login...',
                 );
                 await createUserPasswordLogin(
@@ -1131,7 +1130,6 @@ const app = {
             } else {
                 console.debug(
                     'User password login found',
-                    emailOrUserId,
                     'updating password...',
                 );
                 await changePassword(userLogin.id, password);
@@ -1222,7 +1220,7 @@ const app = {
             const temporaryClaims = await getCurrentTemporaryClaims(context);
             const user = await findPasswordUser(normalizedEmail);
             if (user && (!temporaryClaims || user.id !== temporaryClaims.id)) {
-                console.debug('User already exists', normalizedEmail);
+                console.debug('User already exists');
                 await trackAuthEvent({
                     distinctId: user.id,
                     email: user.userName,
@@ -1313,7 +1311,7 @@ const app = {
 
             const user = await findPasswordUser(normalizedEmail);
             if (!user) {
-                console.debug('User does not exist', normalizedEmail);
+                console.debug('User does not exist');
                 return context.json(
                     {
                         error: 'User not found',
@@ -1362,7 +1360,7 @@ const app = {
 
             const user = await findPasswordUser(normalizedEmail);
             if (!user) {
-                console.debug('User does not exist', normalizedEmail);
+                console.debug('User does not exist');
                 return context.json(
                     {
                         error: 'User not found',
@@ -1404,12 +1402,12 @@ const app = {
             const { token } = context.req.valid('json');
 
             // Read email from JWT token and verify it
-            const { result, error } = await verifyJwt(token, {
+            const { result } = await verifyJwt(token, {
                 expiry: '1h',
             });
             const email = result?.payload.sub;
             if (!email) {
-                console.warn('Token is invalid', error);
+                console.warn('Token is invalid');
                 return context.json(
                     {
                         error: 'Token is invalid',
@@ -1421,7 +1419,7 @@ const app = {
             // Get user with logins
             const user = await findPasswordUser(email);
             if (!user) {
-                console.debug('User does not exist', email);
+                console.debug('User does not exist');
                 return context.json(
                     {
                         error: 'Token is invalid',
@@ -1436,7 +1434,7 @@ const app = {
                     login.loginId === email && login.loginType === 'password',
             );
             if (!userLogin) {
-                console.debug('User login not found', email);
+                console.debug('User login not found');
                 return context.json(
                     {
                         error: 'Token is invalid',
@@ -1449,7 +1447,7 @@ const app = {
             // Helper to log in and respond
             async function loginAndRespond(alreadyVerified: boolean = false) {
                 if (!user || !userLogin) {
-                    console.debug('User or user login not found', email);
+                    console.debug('User or user login not found');
                     throw new Error('User or user login not found');
                 }
 
