@@ -9,6 +9,7 @@ const homepageTitle = 'Gredice vrt – tvoja gredica na pravom OPG-u';
 const externalRewritePrefixes = ['/novosti'];
 const publicOgExactPaths = new Set([
     '/',
+    '/about',
     '/biljke',
     '/blokovi',
     '/blokovi/biljke',
@@ -16,16 +17,16 @@ const publicOgExactPaths = new Set([
     '/bolesti',
     '/cesta-pitanja',
     '/cjenik',
+    '/contact',
     '/dostava',
     '/dostava-povrca-zagreb',
     '/dostava/termini',
-    '/kontakt',
     '/mcp',
-    '/o-nama',
     '/outlet',
     '/podignuta-gredica',
     '/povrati-i-povrat-novca',
     '/preporuke',
+    '/privacy',
     '/radnje',
     '/sjeme',
     '/sjeme/brendovi',
@@ -122,6 +123,46 @@ function requiresPublicOgCoverage(url: string) {
 
     return pathname.startsWith('/blokovi/') && pathname !== '/blokovi/biljke';
 }
+
+test.describe('public business pages', () => {
+    test.use({ javaScriptEnabled: false });
+
+    for (const [path, legacyPath, heading] of [
+        ['/about', '/o-nama', 'O nama'],
+        ['/contact', '/kontakt', 'Kontakt'],
+        ['/privacy', '/legalno/politika-privatnosti', 'Politika privatnosti'],
+    ]) {
+        test(`${path} serves the canonical page with at least 500 characters`, async ({
+            page,
+        }) => {
+            const redirect = await page.request.get(legacyPath, {
+                maxRedirects: 0,
+            });
+            expect(redirect.status()).toBe(308);
+            expect(redirect.headers().location).toBe(path);
+
+            const response = await page.goto(path, {
+                waitUntil: 'domcontentloaded',
+            });
+            expect(response?.status()).toBe(200);
+            expect(response?.request().redirectedFrom()).toBeNull();
+            await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+                'href',
+                `${publicSiteOrigin}${path}`,
+            );
+
+            const main = page.getByRole('main');
+            await expect(main.getByRole('heading', { level: 1 })).toHaveText(
+                heading,
+            );
+            // biome-ignore lint/performance/useDomNodeTextContent: Count only visible page text.
+            const content = (await main.innerText())
+                .replace(/\s+/gu, ' ')
+                .trim();
+            expect(content.length).toBeGreaterThanOrEqual(500);
+        });
+    }
+});
 
 test.describe('public SEO metadata', () => {
     const pages = JSON.parse(

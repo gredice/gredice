@@ -145,7 +145,13 @@ test('CMS pages must be unpublished before deletion', async () => {
 
 test('CMS page slugs reject reserved static route conflicts', async () => {
     createTestDb();
-    for (const slug of ['postignuca', 'postignuca/sadnja']) {
+    for (const slug of [
+        'about',
+        'contact',
+        'privacy',
+        'postignuca',
+        'postignuca/sadnja',
+    ]) {
         assert.match(
             getCmsPageSlugValidationError(slug) ?? '',
             /reserved route/,

@@ -97,6 +97,12 @@ test('public CMS catch-all keeps Vercel platform routes reserved', () => {
     assert.equal(hasReservedFirstSegment('_vercel/insights/script.js'), true);
 });
 
+test('public CMS catch-all reserves the business pages', () => {
+    for (const slug of ['about', 'contact', 'privacy']) {
+        assert.equal(hasReservedFirstSegment(slug), true, slug);
+    }
+});
+
 test('quality harvest safety source CMS page has real content sections', () => {
     const components = qualityHarvestSafetyCmsPage.content.map(
         (section) => section.component,

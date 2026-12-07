@@ -3,8 +3,8 @@ import { PageHeader } from '@gredice/ui/PageHeader';
 import { Stack } from '@gredice/ui/Stack';
 import { StyledHtml } from '@gredice/ui/StyledHtml';
 import { Typography } from '@gredice/ui/Typography';
-import { createPublicMetadata } from '../../../lib/seo/publicMetadata';
-import { KnownPages } from '../../../src/KnownPages';
+import { createPublicMetadata } from '../../lib/seo/publicMetadata';
+import { KnownPages } from '../../src/KnownPages';
 
 export const metadata = createPublicMetadata({
     title: 'Politika privatnosti',

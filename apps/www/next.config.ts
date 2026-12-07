@@ -83,6 +83,21 @@ const nextConfig: NextConfig = {
     async redirects() {
         return [
             {
+                source: '/o-nama',
+                destination: '/about',
+                permanent: true,
+            },
+            {
+                source: '/kontakt',
+                destination: '/contact',
+                permanent: true,
+            },
+            {
+                source: '/legalno/politika-privatnosti',
+                destination: '/privacy',
+                permanent: true,
+            },
+            {
                 source: '/.well-known/llms.txt',
                 destination: '/llms.txt',
                 permanent: true,

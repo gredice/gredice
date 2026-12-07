@@ -62,6 +62,10 @@ export const excludedSitemapRoutes = [
     // Redirect-only greeting routes have no canonical content of their own.
     '/pozdrav',
     '/pozdrav/*',
+    // Former company and support URLs permanently redirect to the public pages.
+    '/o-nama',
+    '/kontakt',
+    '/legalno/politika-privatnosti',
 ] as const;
 
 /**

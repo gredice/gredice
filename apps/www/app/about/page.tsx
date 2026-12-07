@@ -23,7 +23,7 @@ import { AboutValueCard } from './AboutValueCard';
 export const metadata = createPublicMetadata({
     title: 'O nama',
     description:
-        'Tvoj vrt, gdje god bio. Jer vrt ne mora biti ispred kuće da bi bio tvoj.',
+        'Upoznaj Gredice d.o.o. i saznaj kako na partnerskom OPG-u u Bosiljevu uzgajamo povrće iz tvojeg vrta.',
     path: KnownPages.AboutUs,
     eyebrow: 'O Gredicama',
 });
@@ -72,6 +72,21 @@ export default function AboutUsPage() {
                     subHeader="Tvoj vrt, gdje god bio 🌱"
                     padded
                 />
+
+                <Typography level="body1">
+                    Gredice vodi <strong>Gredice d.o.o.</strong> sa sjedištem u
+                    Zagrebu. U aplikaciji biraš što će rasti u tvojoj gredici, a
+                    partnerski OPG u Bosiljevu obavlja sadnju, njegu i berbu.
+                    Pogledaj{' '}
+                    <a className="underline" href={KnownPages.LegalCompany}>
+                        službene podatke o tvrtki
+                    </a>{' '}
+                    ili nam se{' '}
+                    <a className="underline" href={KnownPages.Contact}>
+                        javi s pitanjem
+                    </a>
+                    .
+                </Typography>
 
                 {/* Ideja */}
                 <Stack spacing={6}>

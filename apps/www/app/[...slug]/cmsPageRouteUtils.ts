@@ -59,12 +59,14 @@ export function parseCmsPageRenderMaxWidth(
 
 const reservedFirstSegments = new Set([
     '_vercel',
+    'about',
     'biljke',
     'bolesti',
     'blokovi',
     'cesta-pitanja',
     'checkout',
     'cjenik',
+    'contact',
     'development',
     'dostava',
     'kontakt',
@@ -81,6 +83,7 @@ const reservedFirstSegments = new Set([
     'preporuke',
     'prijava',
     'pretraga',
+    'privacy',
     'racun',
     'radnje',
     'recepti',

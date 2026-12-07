@@ -44,12 +44,12 @@ export const KnownPages = {
     Operations: PublicDirectoryPaths.Operations as Route,
     Operation: (alias: string) =>
         PublicDirectoryPaths.Operation(alias) as Route,
-    AboutUs: '/o-nama',
+    AboutUs: '/about',
     MCP: '/mcp',
     FAQ: PublicDirectoryPaths.FAQ as Route,
     CompanionPlanting: COMPANION_PLANTING_PATH as Route,
     QualityHarvestSafety: QUALITY_HARVEST_SAFETY_PATH as Route,
-    Contact: '/kontakt',
+    Contact: '/contact',
     Pricing: '/cjenik',
     Refunds: '/povrati-i-povrat-novca',
     Referrals: '/preporuke',
@@ -63,7 +63,7 @@ export const KnownPages = {
     PublicGarden: (gardenId: number) =>
         `/vrtovi/${gardenId.toString()}` as Route,
 
-    LegalPrivacy: '/legalno/politika-privatnosti',
+    LegalPrivacy: '/privacy',
     LegalTerms: '/legalno/uvjeti-koristenja',
     LegalCookies: '/legalno/politika-kolacica',
     LegalLicense: '/legalno/licenca',

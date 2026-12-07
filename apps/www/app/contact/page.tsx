@@ -14,7 +14,7 @@ import { KnownPages } from '../../src/KnownPages';
 export const metadata = createPublicMetadata({
     title: 'Kontakt',
     description:
-        'Slobodno nam se javi ako imaš pitanja, prijedloge ili komentare.',
+        'Kontaktiraj Gredice d.o.o. e-poštom ili WhatsAppom. Pronađi tehničku podršku, poštansku adresu i upute za pisani prigovor.',
     path: KnownPages.Contact,
     eyebrow: 'Kontakt',
 });
