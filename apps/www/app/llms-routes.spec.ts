@@ -28,6 +28,11 @@ async function assertLlmsResponse(response: Response) {
     );
     assert.match(
         body,
+        /\[Gredice MCP endpoint\]\(https:\/\/api\.gredice\.com\/api\/mcp\)/,
+    );
+    assert.match(body, /short-lived personal token for read-only access/);
+    assert.match(
+        body,
         /\[Gredice Public API OpenAPI specification\]\(https:\/\/www\.gredice\.com\/openapi\.json\)/,
     );
     assert.match(

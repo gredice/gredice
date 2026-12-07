@@ -19,7 +19,8 @@ Gredice publishes canonical public information at https://www.gredice.com. Use t
 - [Pricing](https://www.gredice.com/cjenik): Current public pricing and plan information.
 - [Harvest quality and safety](https://www.gredice.com/kvaliteta-i-sigurnost-uroda): Public overview of harvest hygiene, traceability, and handling boundaries.
 - [Gredice Public API OpenAPI specification](https://www.gredice.com/openapi.json): Search the published directory with no credentials. Call the search operation with a Croatian term such as rajčica and follow the result links for details.
-- [Gredice MCP server](https://www.gredice.com/mcp): Connect compatible AI assistants to Gredice public knowledge and authorized garden tools.
+- [Gredice MCP server](https://www.gredice.com/mcp): Learn how to connect an MCP client and create a short-lived personal token for read-only access to gardens in the selected Gredice account.
+- [Gredice MCP endpoint](https://api.gredice.com/api/mcp): Streamable HTTP endpoint for public directory tools and authenticated garden reads. Authenticate garden requests with an Authorization: Bearer header using a token from the Gredice MCP page.
 
 ## Company and Support
 
