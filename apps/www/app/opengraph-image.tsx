@@ -11,7 +11,7 @@ export const contentType = 'image/png';
 export default async function Image() {
     return new ImageResponse(
         <PublicOgCard
-            title="Gredice - vrt po tvom"
+            title="Gredice vrt"
             description="Postavi gredice, zasadi omiljeno povrće i prati svoj pravi vrt iz digitalnog svijeta."
             eyebrow="Tvoj digitalni vrt"
             imageUrl="https://www.gredice.com/seo-fallback.png"

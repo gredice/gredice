@@ -33,9 +33,9 @@ export function LandingHeroCopy() {
                 secondary
                 className="max-w-xl text-pretty text-lg leading-relaxed"
             >
-                Odaberi povrće u aplikaciji, tim na partnerskom OPG-u ga posadi
-                i njeguje, a plodove ti dostavimo na kućni prag. U Gradu Zagrebu
-                dostava je besplatna.
+                Odaberi povrće u aplikaciji Gredice vrt. Tim na partnerskom
+                OPG-u ga posadi i njeguje, a plodove ti dostavimo na kućni prag.
+                U Gradu Zagrebu dostava je besplatna.
             </Typography>
             <div className="flex flex-wrap gap-3">
                 <NavigatingButton
