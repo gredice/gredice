@@ -12,7 +12,7 @@ const maximumCommitsPerFrame = 4;
 const maximumStartupCommitsPerFrame = 6;
 const commitBudgetMs = 4;
 const startupBoostMs = 1_000;
-const slowStartupTaskMs = 125;
+const slowStartupTaskMs = 120;
 
 function observeTerrainStartupHeadroom() {
     if (
