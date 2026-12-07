@@ -27,6 +27,26 @@ const searchResultProperties = {
     updatedAt: { type: 'string', format: 'date-time' },
 };
 
+const directorySearchSchema = {
+    type: 'object',
+    required: ['query', 'limit', 'offset', 'count', 'results'],
+    properties: {
+        query: { type: 'string' },
+        limit: { type: 'integer' },
+        offset: { type: 'integer' },
+        count: {
+            type: 'integer',
+            description: 'Matches on this page',
+        },
+        results: {
+            type: 'array',
+            items: {
+                $ref: '#/components/schemas/DirectorySearchResult',
+            },
+        },
+    },
+};
+
 const problemContent = {
     'application/problem+json': {
         schema: { $ref: '#/components/schemas/Problem' },
@@ -65,7 +85,7 @@ const spec = {
                 operationId: 'discoverPublicApi',
                 summary: 'Discover the Gredice Public API',
                 description:
-                    'Get the current API version and links to the API description and directory search.',
+                    'Get the current public API version and URLs for its OpenAPI document and directory search. Call with no arguments and resolve the returned URLs against the API server origin.',
                 responses: {
                     200: {
                         description: 'API discovery information',
@@ -112,7 +132,7 @@ const spec = {
                 operationId: 'searchPublishedDirectory',
                 summary: 'Search the published gardening directory',
                 description:
-                    'Find published plants, varieties, seeds, gardening operations and other directory entries. Search with Croatian terms for best results. Results include links to their public pages.',
+                    'Find published plants, varieties, seeds, gardening operations and other directory entries. Pass a Croatian search term such as rajčica in q for best results. Follow the returned href links for details, and use limit and offset to paginate.',
                 parameters: [
                     {
                         name: 'q',
@@ -175,9 +195,8 @@ const spec = {
                         headers: searchQuotaHeaders,
                         content: {
                             'application/json': {
-                                schema: {
-                                    $ref: '#/components/schemas/DirectorySearch',
-                                },
+                                // Keep the response type visible to tool importers.
+                                schema: directorySearchSchema,
                             },
                         },
                     },
@@ -209,25 +228,7 @@ const spec = {
     },
     components: {
         schemas: {
-            DirectorySearch: {
-                type: 'object',
-                required: ['query', 'limit', 'offset', 'count', 'results'],
-                properties: {
-                    query: { type: 'string' },
-                    limit: { type: 'integer' },
-                    offset: { type: 'integer' },
-                    count: {
-                        type: 'integer',
-                        description: 'Matches on this page',
-                    },
-                    results: {
-                        type: 'array',
-                        items: {
-                            $ref: '#/components/schemas/DirectorySearchResult',
-                        },
-                    },
-                },
-            },
+            DirectorySearch: directorySearchSchema,
             DirectorySearchResult: {
                 type: 'object',
                 properties: searchResultProperties,
