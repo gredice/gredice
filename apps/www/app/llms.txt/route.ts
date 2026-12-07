@@ -22,14 +22,14 @@ Gredice publishes canonical public information at https://www.gredice.com. Prefe
 
 ## Company and Support
 
-- [About](https://www.gredice.com/about): Gredice d.o.o., our partner farm, and how the service works.
+- [About](https://www.gredice.com/o-nama): Gredice d.o.o., our partner farm, and how the service works.
 - [FAQ](https://www.gredice.com/cesta-pitanja): Frequently asked questions.
-- [Contact](https://www.gredice.com/contact): Contact channels, technical support, and written complaints.
+- [Contact](https://www.gredice.com/kontakt): Contact channels, technical support, and written complaints.
 - [Company legal details](https://www.gredice.com/legalno/tvrtka): Registered company information.
 
 ## Policies
 
-- [Privacy policy](https://www.gredice.com/privacy): How Gredice handles personal data and how to exercise your rights.
+- [Privacy policy](https://www.gredice.com/legalno/politika-privatnosti): How Gredice handles personal data and how to exercise your rights.
 - [Terms of use](https://www.gredice.com/legalno/uvjeti-koristenja): Usage rules and responsibilities.
 - [Cookie policy](https://www.gredice.com/legalno/politika-kolacica): Cookie and tracking details.
 

@@ -100,7 +100,7 @@ test('public chrome stays inside mobile safe areas', async ({ page }) => {
         },
     });
 
-    await page.goto('/contact');
+    await page.goto('/kontakt');
 
     await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
         'content',
@@ -149,7 +149,7 @@ test('mobile navbar closes after navigating from the menu', async ({
     test.slow();
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/contact');
+    await page.goto('/kontakt');
     await expectMobileNavActionsDoNotOverlap(page);
 
     const menuButton = page.getByRole('button', {

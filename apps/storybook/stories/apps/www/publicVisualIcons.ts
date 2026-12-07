@@ -122,19 +122,19 @@ export const publicVisualIcons = [
         name: 'GameCommunityIcon',
         Icon: GameCommunityIcon,
         usage: 'About: community values',
-        path: 'apps/www/app/about/page.tsx',
+        path: 'apps/www/app/o-nama/page.tsx',
     },
     {
         name: 'GameGlobeIcon',
         Icon: GameGlobeIcon,
         usage: 'About: accessibility',
-        path: 'apps/www/app/about/page.tsx',
+        path: 'apps/www/app/o-nama/page.tsx',
     },
     {
         name: 'GameIdeaIcon',
         Icon: GameIdeaIcon,
         usage: 'About: technology; helpful information',
-        path: 'apps/www/app/about/page.tsx',
+        path: 'apps/www/app/o-nama/page.tsx',
     },
     {
         name: 'GamePlantDiseaseIcon',

@@ -129,7 +129,7 @@ export const companionPlantingCmsPage: SourceCmsPage = {
                 'companion-planting-choice companion-planting-distance companion-planting-missing companion-planting-use',
             ctas: [
                 { label: 'Sva česta pitanja', href: '/cesta-pitanja' },
-                { label: 'Zatraži pomoć', href: '/contact', secondary: true },
+                { label: 'Zatraži pomoć', href: '/kontakt', secondary: true },
             ],
         },
         {
@@ -253,7 +253,7 @@ export const qualityHarvestSafetyCmsPage: SourceCmsPage = {
                 'kvaliteta-haccp-certifikacija kvaliteta-pracenje-sigurnosti kvaliteta-pranje-uroda kvaliteta-sumnja-na-problem',
             ctas: [
                 { label: 'Sva česta pitanja', href: '/cesta-pitanja' },
-                { label: 'Zatraži pomoć', href: '/contact', secondary: true },
+                { label: 'Zatraži pomoć', href: '/kontakt', secondary: true },
             ],
         },
         {

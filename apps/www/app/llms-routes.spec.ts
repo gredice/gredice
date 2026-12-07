@@ -30,11 +30,11 @@ async function assertLlmsResponse(response: Response) {
         body,
         /\[Zagreb vegetable delivery\]\(https:\/\/www\.gredice\.com\/dostava-povrca-zagreb\)/,
     );
-    assert.match(body, /\[About\]\(https:\/\/www\.gredice\.com\/about\)/);
-    assert.match(body, /\[Contact\]\(https:\/\/www\.gredice\.com\/contact\)/);
+    assert.match(body, /\[About\]\(https:\/\/www\.gredice\.com\/o-nama\)/);
+    assert.match(body, /\[Contact\]\(https:\/\/www\.gredice\.com\/kontakt\)/);
     assert.match(
         body,
-        /\[Privacy policy\]\(https:\/\/www\.gredice\.com\/privacy\)/,
+        /\[Privacy policy\]\(https:\/\/www\.gredice\.com\/legalno\/politika-privatnosti\)/,
     );
 }
 

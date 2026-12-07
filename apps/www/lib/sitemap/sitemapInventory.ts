@@ -79,8 +79,7 @@ export const sitemapRouteFamilies = [
         reason: 'Obvezni pravni dokumenti.',
         matches: (path: string) =>
             isWithin(path, '/legalno') ||
-            isWithin(path, '/povrati-i-povrat-novca') ||
-            path === '/privacy',
+            isWithin(path, '/povrati-i-povrat-novca'),
     },
     {
         id: 'content',
