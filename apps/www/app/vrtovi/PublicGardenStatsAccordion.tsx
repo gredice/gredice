@@ -37,7 +37,7 @@ export function PublicGardenStatsAccordion({
     ];
 
     return (
-        <div className="border-t">
+        <div className="border-t px-2 sm:px-3">
             <Accordion variant="plain" className="rounded-none">
                 <div className="min-w-0">
                     <Typography level="body2" className="font-medium">
