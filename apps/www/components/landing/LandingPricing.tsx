@@ -35,6 +35,7 @@ export async function LandingPricing() {
                     {typeof minPlantPrice === 'number' ? (
                         <LandingPricingCard
                             title="Sadnja"
+                            image="/assets/operation-icons/illustrated/seedlingTranslanting.webp"
                             fromPrice
                             price={formatPrice(minPlantPrice)}
                             description="po biljci, ovisno o kulturi i sorti"
@@ -52,6 +53,7 @@ export async function LandingPricing() {
                     {cheapestOperation ? (
                         <LandingPricingCard
                             title="Radnje"
+                            image="/assets/operation-icons/illustrated/plantPhoto.webp"
                             fromPrice
                             price={formatPrice(cheapestOperation.price)}
                             description={`po radnji, npr. „${cheapestOperation.label}”`}
@@ -68,6 +70,7 @@ export async function LandingPricing() {
                     ) : null}
                     <LandingPricingCard
                         title="Dostava"
+                        image="/assets/operation-icons/illustrated/inventoryPaperDeliveryBags.webp"
                         price="0 €"
                         description="na adrese u Gradu Zagrebu"
                         href={KnownPages.Delivery}
