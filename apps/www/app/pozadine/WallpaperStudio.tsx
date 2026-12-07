@@ -934,17 +934,6 @@ export function WallpaperStudio({ header }: { header: ReactNode }) {
                             ) : null}
                         </div>
                     ) : null}
-                    {supportsMacOSWallpaper ? (
-                        <Typography
-                            className="sm:text-right"
-                            level="body2"
-                            secondary
-                        >
-                            Na Macu dodaj HEIC datoteku u postavkama pozadine.
-                            Ako je ponuđena opcija Dinamično, odaberi je kako bi
-                            se pozadina mijenjala s položajem sunca.
-                        </Typography>
-                    ) : null}
                 </Stack>
             </WallpaperStudioLayout>
 
