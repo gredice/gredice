@@ -74,6 +74,58 @@ test('keeps an active pan through a viewport notification with unchanged dimensi
     await expect(probe).not.toHaveAttribute('data-target', targetBefore ?? '');
 });
 
+test('samples one sustained camera pan with actual renders and ignores idle', async ({
+    mount,
+    page,
+}) => {
+    await page.clock.install();
+    await page.evaluate(() => {
+        const random = Math.random;
+        Math.random = () => random() * 0.01;
+    });
+    const fixture = await mount(
+        <CursorAnchoredZoomFixture observeInteractionPerformance />,
+    );
+    const probe = fixture.getByTestId('camera-projection');
+    const samples = fixture.getByTestId('camera-interaction-samples');
+    await expect(probe).toHaveAttribute('data-ready', 'true');
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+
+    const x = Number(await probe.getAttribute('data-anchor-x'));
+    const y = Number(await probe.getAttribute('data-anchor-y'));
+    const pan = async (durationMs: number) => {
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + 40, y);
+        await page.clock.runFor(durationMs);
+        await page.mouse.up();
+    };
+
+    await page.clock.runFor(500);
+    await pan(100);
+    await expect(samples).toHaveText('[]');
+
+    await pan(350);
+    await expect(samples).toContainText('"outcome":"measured"');
+    const first = await samples.textContent();
+    const data = JSON.parse(first ?? '[]');
+    expect(data).toEqual([
+        expect.objectContaining({
+            interaction: 'pan',
+            input_mode: 'pointer',
+            quality_tier: 'medium',
+            target_fps: 60,
+            duration_ms: 350,
+            slow_frame_share: 0,
+        }),
+    ]);
+    expect(data[0].rendered_frame_count).toBeGreaterThan(3);
+
+    await page.clock.runFor(500);
+    await pan(400);
+    await expect(samples).toHaveText(first ?? '');
+});
+
 test('submits camera rotation on the owned 30 FPS frame without urgent follow-up demand', async ({
     mount,
     page,

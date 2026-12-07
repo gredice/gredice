@@ -92,6 +92,10 @@ export default async function SearchPage({
     const { results, error } = await loadResults(query, selectedCategory, page);
     const trimmedQuery = query.trim();
     const hasNextPage = results.length === searchPageLimit;
+    const performanceTelemetry =
+        process.env.VERCEL_ENV === 'production'
+            ? { release: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 8) }
+            : undefined;
 
     return (
         <Stack spacing={5} className="py-4">
@@ -101,6 +105,7 @@ export default async function SearchPage({
                 <SearchPageControls
                     query={query}
                     selectedCategory={selectedCategory}
+                    trackPerformance={Boolean(performanceTelemetry)}
                 />
 
                 {error ? (
@@ -118,6 +123,8 @@ export default async function SearchPage({
                     results={trimmedQuery.length >= 2 ? results : []}
                     page={page}
                     hasNextPage={trimmedQuery.length >= 2 && hasNextPage}
+                    hasError={Boolean(error)}
+                    performanceTelemetry={performanceTelemetry}
                 />
 
                 {!trimmedQuery ? (

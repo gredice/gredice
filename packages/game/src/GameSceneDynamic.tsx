@@ -1,7 +1,9 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useGameAnalytics } from './analytics/GameAnalyticsContext';
+import { GardenSceneLoadTelemetry } from './analytics/gardenSceneLoadTelemetry';
 import { GameLoadingContext } from './GameLoadingContext';
 import type { GameSceneProps } from './GameScene';
 import { GardenLoadingIndicator } from './indicators/GardenLoadingIndicator';
@@ -15,10 +17,60 @@ const GameSceneInner = dynamic(
 );
 
 const INDICATOR_DELAY_MS = 200;
+const SCENE_LOAD_TELEMETRY_TIMEOUT_MS = 30_000;
 
 export function GameSceneDynamic(props: GameSceneProps) {
     const [isReady, setIsReady] = useState(false);
     const [showIndicator, setShowIndicator] = useState(false);
+    const { track } = useGameAnalytics();
+    const trackRef = useRef(track);
+    trackRef.current = track;
+    const lifecycleGeneration = useRef(0);
+    const [sceneLoadTelemetry] = useState(() =>
+        props.trackGardenPerformance &&
+        !props.mockGarden &&
+        !props.localSandboxStorageKey &&
+        typeof window !== 'undefined'
+            ? new GardenSceneLoadTelemetry(
+                  performance.now(),
+                  Boolean(props.flags?.enableGardenAvatarFlag),
+                  (event, properties) => trackRef.current(event, properties),
+                  () => performance.now(),
+                  () =>
+                      globalThis.crypto?.randomUUID?.() ??
+                      Math.random().toString(36).slice(2),
+              )
+            : undefined,
+    );
+
+    useEffect(() => {
+        if (!sceneLoadTelemetry) return;
+        const generation = ++lifecycleGeneration.current;
+        sceneLoadTelemetry.start();
+        const onVisibilityChange = () => {
+            if (document.hidden) sceneLoadTelemetry.markHidden();
+        };
+        const onPageHide = () => sceneLoadTelemetry.finish('left_before_ready');
+        onVisibilityChange();
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        window.addEventListener('pagehide', onPageHide);
+        const timeout = window.setTimeout(
+            () => sceneLoadTelemetry.finish('timeout'),
+            SCENE_LOAD_TELEMETRY_TIMEOUT_MS,
+        );
+        return () => {
+            window.clearTimeout(timeout);
+            document.removeEventListener(
+                'visibilitychange',
+                onVisibilityChange,
+            );
+            window.removeEventListener('pagehide', onPageHide);
+            // Strict Mode can immediately reattach effects to the same attempt.
+            queueMicrotask(() => {
+                if (lifecycleGeneration.current === generation) onPageHide();
+            });
+        };
+    }, [sceneLoadTelemetry]);
 
     useEffect(() => {
         if (isReady) {
@@ -32,7 +84,10 @@ export function GameSceneDynamic(props: GameSceneProps) {
         return () => clearTimeout(timeout);
     }, [isReady]);
 
-    const contextValue = useMemo(() => ({ setIsReady }), []);
+    const contextValue = useMemo(
+        () => ({ setIsReady, sceneLoadTelemetry }),
+        [sceneLoadTelemetry],
+    );
 
     return (
         <GameLoadingContext.Provider value={contextValue}>

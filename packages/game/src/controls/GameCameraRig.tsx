@@ -13,6 +13,7 @@ import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useSceneCurrentGarden } from '../hooks/useSceneCurrentGarden';
 import { usePendingHudPlacement } from '../hud/pendingHudPlacement';
 import { useRaisedBedCloseupFrame } from '../hud/raisedBed/raisedBedCloseupFrame';
+import type { GameQualityProfileTier } from '../scene/gameQuality';
 import {
     sceneFrameRates,
     useSceneRenderRequest,
@@ -38,6 +39,7 @@ import type {
     GameCameraSnapshot,
 } from './GameCameraRigApi';
 import { resolveGameCameraInitialView } from './gameCameraInitialView';
+import { useCameraInteractionPerformance } from './useCameraInteractionPerformance';
 
 const closeupZoom = 300;
 const animationDurationSeconds = 1;
@@ -352,6 +354,7 @@ export function GameCameraRig({
     initialTarget,
     initialViewKey,
     initialZoom,
+    interactionPerformanceQualityTier,
     keyboardPanEnabled = true,
     minZoom = defaultMinZoom,
     singlePointerPanEnabled = true,
@@ -364,6 +367,7 @@ export function GameCameraRig({
     initialTarget?: Vector3;
     initialViewKey?: string | number | null;
     initialZoom?: number;
+    interactionPerformanceQualityTier?: GameQualityProfileTier;
     /** Lets an active authoring mode reserve Arrow keys for placement. */
     keyboardPanEnabled?: boolean;
     minZoom?: number;
@@ -378,6 +382,11 @@ export function GameCameraRig({
         [size.width, size.height],
     );
     const requestRender = useSceneRenderRequest();
+    const {
+        start: startInteractionPerformance,
+        finish: finishInteractionPerformance,
+        cancel: cancelInteractionPerformance,
+    } = useCameraInteractionPerformance(interactionPerformanceQualityTier);
     const isOrthographicCamera = camera instanceof OrthographicCamera;
     const setGameCamera = useGameState((state) => state.setGameCamera);
     const setGameCameraSnapshot = useGameState(
@@ -938,9 +947,11 @@ export function GameCameraRig({
 
             cameraDragging = dragging;
             setIsDragging(dragging);
+            if (!dragging) finishInteractionPerformance();
         };
 
         const clearPointers = () => {
+            cancelInteractionPerformance();
             for (const pointerId of activePointersRef.current.keys()) {
                 if (element.hasPointerCapture(pointerId)) {
                     element.releasePointerCapture(pointerId);
@@ -1057,6 +1068,9 @@ export function GameCameraRig({
                         cameraDragThresholdPx
                 ) {
                     setCameraDragging(true);
+                    if (event.isTrusted) {
+                        startInteractionPerformance('pinch', 'touch');
+                    }
                 }
                 return;
             }
@@ -1086,6 +1100,12 @@ export function GameCameraRig({
                     cameraDragThresholdPx
                 ) {
                     setCameraDragging(true);
+                    if (event.isTrusted) {
+                        startInteractionPerformance(
+                            'pan',
+                            event.pointerType === 'touch' ? 'touch' : 'pointer',
+                        );
+                    }
                 }
                 return;
             }
@@ -1094,6 +1114,7 @@ export function GameCameraRig({
         };
 
         const handlePointerUp = (event: PointerEvent) => {
+            if (event.type === 'pointercancel') cancelInteractionPerformance();
             const cameraOwnedGesture = shouldGameCameraOwnPointerGesture(
                 activePointersRef.current.size,
                 singlePointerPanEnabled,
@@ -1171,8 +1192,10 @@ export function GameCameraRig({
     }, [
         applyCamera,
         camera,
+        cancelInteractionPerformance,
         controlsDisabled,
         cursorAnchoredZoomScratch,
+        finishInteractionPerformance,
         gl.domElement,
         gestureResetKey,
         panByScreenPixels,
@@ -1181,6 +1204,7 @@ export function GameCameraRig({
         setCameraZoom,
         setIsDragging,
         singlePointerPanEnabled,
+        startInteractionPerformance,
     ]);
 
     useEffect(() => {
