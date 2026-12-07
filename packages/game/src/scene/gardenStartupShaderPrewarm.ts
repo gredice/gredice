@@ -8,6 +8,7 @@ import {
     MeshStandardMaterial,
     type Scene,
     SkinnedMesh,
+    type WebGLRenderer,
 } from 'three';
 
 type ShaderCandidate = {
@@ -63,10 +64,15 @@ export function createGardenStartupShaderPrewarm({
     compile,
     requestRender,
     scene,
+    shadowMap,
 }: {
     compile: (batch: Group, camera: Camera, scene: Scene) => Promise<unknown>;
     requestRender: () => void;
     scene: Scene;
+    shadowMap: Pick<
+        WebGLRenderer['shadowMap'],
+        'autoUpdate' | 'enabled' | 'needsUpdate'
+    >;
 }) {
     let firstFrameAt: number | undefined;
     let active = true;
@@ -162,6 +168,15 @@ export function createGardenStartupShaderPrewarm({
         // Restrict masks to the synchronous live pass so raycasts, capture
         // passes and subsequent scene work always see the committed objects.
         return () => {
+            // Three also tests the main camera's layer mask in the shadow
+            // pass. Keep the controller's one-shot refresh pending until it
+            // can render every staged caster.
+            const deferShadowRefresh =
+                shadowMap.enabled &&
+                !shadowMap.autoUpdate &&
+                shadowMap.needsUpdate &&
+                pending.some(({ mesh }) => mesh.castShadow);
+            if (deferShadowRefresh) shadowMap.needsUpdate = false;
             const masks = pending.map(({ mesh }) => {
                 const mask = mesh.layers.mask;
                 mesh.layers.mask = 0;
@@ -170,6 +185,7 @@ export function createGardenStartupShaderPrewarm({
             return () => {
                 for (const [index, { mesh }] of pending.entries())
                     mesh.layers.mask = masks[index] ?? mesh.layers.mask;
+                if (deferShadowRefresh) shadowMap.needsUpdate = true;
             };
         };
     }

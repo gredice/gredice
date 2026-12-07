@@ -43,6 +43,7 @@ test('warms a bounded group of new terrain variants without reparenting or hidin
             renders += 1;
         },
         scene,
+        shadowMap: { autoUpdate: false, enabled: false, needsUpdate: false },
     });
 
     try {
@@ -105,6 +106,7 @@ test('a rejected warmup restores the regular renderer', async () => {
             renders += 1;
         },
         scene,
+        shadowMap: { autoUpdate: false, enabled: false, needsUpdate: false },
     });
     try {
         warmup.prepareFrame(camera, 0);
@@ -113,6 +115,44 @@ test('a rejected warmup restores the regular renderer', async () => {
         await Promise.resolve();
         assert.equal(renders, 1);
         assert.equal(warmup.prepareFrame(camera, 30), null);
+    } finally {
+        warmup.stop();
+        material.dispose();
+        geometry.dispose();
+    }
+});
+
+test('a staged caster preserves the one-shot shadow refresh for its first full render', async () => {
+    const camera = new OrthographicCamera();
+    const scene = new Scene();
+    const geometry = new PlaneGeometry();
+    const material = new MeshStandardMaterial();
+    const caster = new Mesh(geometry, material);
+    caster.castShadow = true;
+    const shadowMap = { autoUpdate: false, enabled: true, needsUpdate: false };
+    const warmup = createGardenStartupShaderPrewarm({
+        compile: async () => {},
+        requestRender: () => {},
+        scene,
+        shadowMap,
+    });
+
+    try {
+        warmup.prepareFrame(camera, 0);
+        scene.add(caster);
+        // The layout's final geometry update requests one shadow pass.
+        shadowMap.needsUpdate = true;
+        const maskForDraw = warmup.prepareFrame(camera, 20);
+        assert.ok(maskForDraw);
+        const restore = maskForDraw();
+        assert.equal(caster.layers.test(camera.layers), false);
+        assert.equal(shadowMap.needsUpdate, false);
+        restore();
+        await Promise.resolve();
+
+        assert.equal(warmup.prepareFrame(camera, 40), null);
+        assert.equal(caster.layers.test(camera.layers), true);
+        assert.equal(shadowMap.needsUpdate, true);
     } finally {
         warmup.stop();
         material.dispose();
