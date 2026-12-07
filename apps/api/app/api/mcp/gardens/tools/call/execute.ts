@@ -7,48 +7,19 @@ import {
     getOperations,
     getRaisedBedAiHistoryEntries,
 } from '@gredice/storage';
-import { z } from 'zod';
 import { normalizeOperationNote } from '../../../../../../lib/ai/operationNotes';
 import {
     buildGardenCompositionContext,
     visibleOperationsForGarden,
     visibleRaisedBedsForGarden,
 } from '../../../../../../lib/ai/suncokretGardenContext';
+import { mcpToolInputs } from '../../../toolInputs';
 
 type McpAuthContext = {
     accountId: string;
     userId: string;
     role: string;
 };
-
-const GardenIdSchema = z.coerce.number().int().positive();
-
-const ListGardensSchema = z.object({
-    limit: z.number().int().min(1).max(100).default(20),
-    offset: z.number().int().min(0).default(0),
-});
-
-const GardenScopedSchema = z.object({
-    gardenId: GardenIdSchema,
-});
-
-const RaisedBedScopedSchema = z.object({
-    gardenId: GardenIdSchema,
-    raisedBedId: z.coerce.number().int().positive(),
-});
-
-const GetRaisedBedFieldsSchema = RaisedBedScopedSchema;
-
-const GetRaisedBedAiHistorySchema = RaisedBedScopedSchema.extend({
-    limit: z.number().int().min(1).max(20).default(5),
-});
-
-const GetGardenOperationsSchema = z.object({
-    gardenId: GardenIdSchema,
-    raisedBedId: z.coerce.number().int().positive().optional(),
-    limit: z.number().int().min(1).max(100).default(20),
-    offset: z.number().int().min(0).default(0),
-});
 
 type PlantSortSummary = {
     id: number;
@@ -86,7 +57,7 @@ export async function executeGardenTool(
 ) {
     switch (name) {
         case 'gardens/list-gardens': {
-            const input = ListGardensSchema.parse(args ?? {});
+            const input = mcpToolInputs[name].parse(args ?? {});
             const gardens = await getAccountGardens(auth.accountId);
             return {
                 items: gardens
@@ -104,7 +75,7 @@ export async function executeGardenTool(
             };
         }
         case 'gardens/list-raised-beds': {
-            const input = GardenScopedSchema.parse(args);
+            const input = mcpToolInputs[name].parse(args);
             const garden = await getOwnedGardenOrThrow(auth, input.gardenId);
             const visibleRaisedBeds = visibleRaisedBedsForGarden(garden);
             return {
@@ -124,7 +95,7 @@ export async function executeGardenTool(
             };
         }
         case 'gardens/get-garden-composition': {
-            const input = GardenScopedSchema.parse(args);
+            const input = mcpToolInputs[name].parse(args);
             const garden = await getOwnedGardenOrThrow(auth, input.gardenId);
             const [blocks, blockData] = await Promise.all([
                 getGardenBlocks(garden.id),
@@ -146,7 +117,7 @@ export async function executeGardenTool(
             };
         }
         case 'gardens/get-raised-bed-fields': {
-            const input = GetRaisedBedFieldsSchema.parse(args);
+            const input = mcpToolInputs[name].parse(args);
             const garden = await getOwnedGardenOrThrow(auth, input.gardenId);
             const raisedBed = visibleRaisedBedsForGarden(garden).find(
                 (bed) => bed.id === input.raisedBedId,
@@ -182,7 +153,7 @@ export async function executeGardenTool(
             };
         }
         case 'gardens/list-operations': {
-            const input = GetGardenOperationsSchema.parse(args);
+            const input = mcpToolInputs[name].parse(args);
             const garden = await getOwnedGardenOrThrow(auth, input.gardenId);
             if (
                 input.raisedBedId &&
@@ -231,7 +202,7 @@ export async function executeGardenTool(
             };
         }
         case 'gardens/get-lifecycle-context': {
-            const input = GardenScopedSchema.parse(args);
+            const input = mcpToolInputs[name].parse(args);
             const garden = await getOwnedGardenOrThrow(auth, input.gardenId);
             const visibleRaisedBeds = visibleRaisedBedsForGarden(garden);
             const activeFields = visibleRaisedBeds
@@ -246,7 +217,7 @@ export async function executeGardenTool(
             };
         }
         case 'gardens/get-raised-bed-ai-history': {
-            const input = GetRaisedBedAiHistorySchema.parse(args);
+            const input = mcpToolInputs[name].parse(args);
             const garden = await getOwnedGardenOrThrow(auth, input.gardenId);
             const raisedBed = visibleRaisedBedsForGarden(garden).find(
                 (bed) => bed.id === input.raisedBedId,

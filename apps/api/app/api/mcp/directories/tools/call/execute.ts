@@ -2,7 +2,7 @@ import {
     getEntitiesFormatted,
     normalizeDirectorySearchText,
 } from '@gredice/storage';
-import { z } from 'zod';
+import { type McpToolInput, mcpToolInputs } from '../../../toolInputs';
 import { handleSearchEntities } from '../../searchEntities';
 
 type EntityStandardized = {
@@ -25,42 +25,6 @@ type EntityStandardized = {
     };
     [key: string]: unknown;
 };
-
-const GetPlantsSchema = z.object({
-    limit: z.number().int().min(1).max(100).default(50),
-    offset: z.number().int().min(0).default(0),
-    category: z.string().optional(),
-});
-
-const GetPlantSchema = z.object({
-    plantName: z.string().min(1),
-    includeSorts: z.boolean().default(false),
-});
-
-const SearchEntitiesSchema = z.object({
-    query: z.string().min(1),
-    entityTypes: z.array(z.string()).optional(),
-    limit: z.number().int().min(1).max(100).default(20),
-});
-
-const GetPlantSortsSchema = z.object({
-    plant_type: z.string().optional(),
-    limit: z.number().int().min(1).max(100).default(50),
-    offset: z.number().int().min(0).default(0),
-});
-
-const GetOperationsSchema = z.object({
-    category: z.string().optional(),
-    limit: z.number().int().min(1).max(100).default(50),
-    offset: z.number().int().min(0).default(0),
-});
-
-const GetSeedsSchema = z.object({
-    plant_type: z.string().optional(),
-    variety: z.string().optional(),
-    limit: z.number().int().min(1).max(100).default(50),
-    offset: z.number().int().min(0).default(0),
-});
 
 const DIRECTORY_ENTITY_TYPES = {
     plant: 'plant',
@@ -148,35 +112,41 @@ export async function executeDirectoryTool(
     switch (name) {
         case 'directories/get-plants':
             return handleGetPlants(
-                GetPlantsSchema.parse(args),
+                mcpToolInputs[name].parse(args),
                 options?.signal,
             );
         case 'directories/get-plant':
-            return handleGetPlant(GetPlantSchema.parse(args), options?.signal);
+            return handleGetPlant(
+                mcpToolInputs[name].parse(args),
+                options?.signal,
+            );
         case 'directories/get-plant-sorts':
             return handleGetPlantSorts(
-                GetPlantSortsSchema.parse(args),
+                mcpToolInputs[name].parse(args),
                 options?.signal,
             );
         case 'directories/search-entities':
             return handleSearchEntities(
-                SearchEntitiesSchema.parse(args),
+                mcpToolInputs[name].parse(args),
                 options?.signal,
             );
         case 'directories/get-operations':
             return handleGetOperations(
-                GetOperationsSchema.parse(args),
+                mcpToolInputs[name].parse(args),
                 options?.signal,
             );
         case 'directories/get-seeds':
-            return handleGetSeeds(GetSeedsSchema.parse(args), options?.signal);
+            return handleGetSeeds(
+                mcpToolInputs[name].parse(args),
+                options?.signal,
+            );
         default:
             throw new DirectoryToolNotFoundError(name);
     }
 }
 
 async function handleGetPlants(
-    input: z.infer<typeof GetPlantsSchema>,
+    input: McpToolInput<'directories/get-plants'>,
     signal?: AbortSignal,
 ) {
     const allPlants = await getDirectoryEntities(
@@ -207,7 +177,7 @@ async function handleGetPlants(
 }
 
 async function handleGetPlant(
-    input: z.infer<typeof GetPlantSchema>,
+    input: McpToolInput<'directories/get-plant'>,
     signal?: AbortSignal,
 ) {
     const allPlants = await getDirectoryEntities(
@@ -261,7 +231,7 @@ async function handleGetPlant(
 }
 
 async function handleGetPlantSorts(
-    input: z.infer<typeof GetPlantSortsSchema>,
+    input: McpToolInput<'directories/get-plant-sorts'>,
     signal?: AbortSignal,
 ) {
     const allSorts = await getDirectoryEntities(
@@ -290,7 +260,7 @@ async function handleGetPlantSorts(
 }
 
 async function handleGetOperations(
-    input: z.infer<typeof GetOperationsSchema>,
+    input: McpToolInput<'directories/get-operations'>,
     signal?: AbortSignal,
 ) {
     const allOperations = await getDirectoryEntities(
@@ -327,7 +297,7 @@ async function handleGetOperations(
 }
 
 async function handleGetSeeds(
-    input: z.infer<typeof GetSeedsSchema>,
+    input: McpToolInput<'directories/get-seeds'>,
     signal?: AbortSignal,
 ) {
     const allSeeds = await getDirectoryEntities(
