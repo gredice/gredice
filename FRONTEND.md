@@ -120,6 +120,8 @@ compatibility, and dependency-audit decisions.
 
 - Admin mobile navigation uses the shared modal for focus entry, focus containment,
   Escape handling and focus restoration to the opener. Closed navigation is unmounted.
+- The desktop admin navigation toggle (`DesktopNavToggle`) stays a plain icon
+  button in both states, so an open sidebar does not leave it highlighted.
   Review button stories use controlled state, matching the review toggle previews,
   without loading UIer.
 

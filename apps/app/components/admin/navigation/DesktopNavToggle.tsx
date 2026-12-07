@@ -13,6 +13,7 @@ export function DesktopNavToggle() {
             onClick={toggle}
             open={isExpanded}
             side="left"
+            variant="plain"
         />
     );
 }
