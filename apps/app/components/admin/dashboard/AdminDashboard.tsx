@@ -1,4 +1,5 @@
 import { getEntityTypes } from '@gredice/storage';
+import { getScheduleUnconfirmedTaskCount } from '../../../app/admin/schedule/scheduleData';
 import { auth } from '../../../lib/auth/auth';
 import {
     getAdminCmsReviewCount,
@@ -34,6 +35,7 @@ export async function AdminDashboard({ searchParams }: AdminDashboardProps) {
         pendingCmsPagesReviewCount,
         pendingAchievementsCount,
         pendingApprovalTasksCount,
+        unconfirmedScheduleTasksCount,
     ] = await Promise.all([
         selectedDataPromise,
         getEntityTypes(),
@@ -41,6 +43,7 @@ export async function AdminDashboard({ searchParams }: AdminDashboardProps) {
         getAdminCmsReviewCount(),
         getAdminPendingAchievementsCount(),
         getPendingAdminApprovalTaskCount(),
+        getScheduleUnconfirmedTaskCount(),
     ]);
 
     const quickActionOptions = buildDashboardQuickActionOptions(
@@ -74,6 +77,7 @@ export async function AdminDashboard({ searchParams }: AdminDashboardProps) {
                 pendingCmsPagesReviewCount,
                 pendingAchievementsCount,
                 pendingApprovalTasksCount,
+                unconfirmedScheduleTasksCount,
             }}
             initialPeriod={selectedPeriod}
             initialFrom={params?.from}

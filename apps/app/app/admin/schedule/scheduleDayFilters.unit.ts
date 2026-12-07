@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+    countScheduleTasksAwaitingConfirmation,
     getDayDeliveryRequests,
     getScheduledFieldsForDay,
     getScheduledOperationsForDay,
@@ -249,6 +250,34 @@ test('pending verification sowing remains visible today until verified', () => {
             scheduleTimeZone,
         ).map((field) => field.id),
         [1],
+    );
+});
+
+test('awaiting confirmation counts only new sowings and unaccepted open operations', () => {
+    assert.equal(
+        countScheduleTasksAwaitingConfirmation({
+            scheduledFields: [
+                buildField({ plantStatus: 'new' }),
+                buildField({ plantStatus: undefined }),
+                buildField({ plantStatus: 'planned' }),
+                buildField({ plantStatus: 'pendingVerification' }),
+                buildField({ plantStatus: 'blocked' }),
+                buildField({ plantStatus: 'sowed' }),
+            ],
+            scheduledOperations: [
+                buildOperation({ status: 'new', isAccepted: false }),
+                buildOperation({ status: 'planned', isAccepted: false }),
+                buildOperation({ status: 'planned', isAccepted: true }),
+                buildOperation({
+                    status: 'pendingVerification',
+                    isAccepted: false,
+                }),
+                buildOperation({ status: 'blocked', isAccepted: false }),
+                buildOperation({ status: 'completed', isAccepted: false }),
+                buildOperation({ status: 'canceled', isAccepted: false }),
+            ],
+        }),
+        4,
     );
 });
 

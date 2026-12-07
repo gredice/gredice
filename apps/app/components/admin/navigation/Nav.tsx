@@ -249,10 +249,13 @@ export function Nav({
         navContext?.pendingApprovalTasksCount ?? 0;
     const pendingCommunityEditRequestsCount =
         navContext?.pendingCommunityEditRequestsCount ?? 0;
+    const unconfirmedScheduleTasksCount =
+        navContext?.unconfirmedScheduleTasksCount ?? 0;
     const quickActionBadgeCounts = {
         pendingCmsPagesReviewCount,
         pendingAchievementsCount,
         pendingApprovalTasksCount,
+        unconfirmedScheduleTasksCount,
     };
     const quickActions = navContext?.quickActions || [];
     const hasDirectoryRecords =
@@ -665,6 +668,7 @@ export function Nav({
                     label={adminPages.Schedule.label}
                     icon={<Calendar className="size-5" />}
                     onClick={onItemClick}
+                    badge={unconfirmedScheduleTasksCount}
                     compact={compact}
                 />
                 <NavItem
