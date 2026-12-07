@@ -108,11 +108,6 @@ export async function ScheduleDayHeaderSection({
     return (
         <ScheduleDayHeader
             approvedTasksCount={approvedTasksCount}
-            completedTasksCount={completedTasksCount}
-            totalTasksCount={totalTasksCount}
-            approvedDuration={approvedDuration}
-            completedDuration={completedDuration}
-            totalDuration={totalDuration}
             summaryCopyText={summaryCopyText}
         />
     );
