@@ -433,7 +433,11 @@ export type Endpoint<R> = R extends { readonly [endpointContract]: infer E }
     ? E
     : never;
 
-export function defineApiRoute<E extends Environment = Environment>() {
+export function defineApiRoute<E extends Environment = Environment>({
+    onError = (error) => console.error(error),
+}: {
+    onError?: (error: unknown, path: string) => void;
+} = {}) {
     return function define<
         const Path extends string,
         const Steps extends Step<E>[],
@@ -467,7 +471,7 @@ export function defineApiRoute<E extends Environment = Environment>() {
             try {
                 await dispatch(0);
             } catch (error) {
-                console.error(error);
+                onError(error, path);
                 context.res = context.text('Internal Server Error', 500);
             }
             return context.finish();
