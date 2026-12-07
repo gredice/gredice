@@ -53,7 +53,7 @@ They do not imply these changes have been deployed to production.
 | `/dostava` | Truck hero; seedling, gift, receipt, location, calendar and information decorators | `app/dostava/page.tsx` |
 | `/dostava#cijena-dostave` | Styled location in the address checker; accessible text unchanged | `app/dostava/DeliveryAvailabilityChecker.tsx` |
 | `/dostava/termini` | Calendar hero, delivery/pickup legend and slot icons, idea hint | `app/dostava/termini/page.tsx` |
-| `/cjenik` | Receipt hero; currency, seedling, tools and delivery section icons | `app/cjenik/page.tsx` |
+| `/cjenik` | Receipt hero; currency, seedling, tools and delivery section icons; operation rows use larger 56/64px artwork thumbnails (`CatalogRow` `visualSize="lg"`) | `app/cjenik/page.tsx` |
 | `/sjetva` | Sowing hero; receipt, journal, calendar, leaf, seedling, sun and idea headings | `app/sjetva/page.tsx` |
 | `/about` | Partner OPG artwork in the page header (reused from the landing page until a real farm photo exists); four 64px value-card visuals | `app/about/AboutValueCard.tsx`, `app/about/page.tsx` |
 | `/preporuke`, `/suncokreti` | Gift, receipt and energy cards; sunflower reward/package amounts | `app/preporuke/page.tsx`, `app/suncokreti/page.tsx` |

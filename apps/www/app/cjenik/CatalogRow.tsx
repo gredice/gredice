@@ -11,6 +11,7 @@ export function CatalogRow({
     subtitle,
     title,
     visual,
+    visualSize = 'sm',
 }: {
     badge?: ReactNode;
     currentValue: ReactNode;
@@ -19,6 +20,8 @@ export function CatalogRow({
     subtitle: string;
     title: string;
     visual: ReactNode;
+    /** `lg` gives artwork-heavy rows (e.g. operations) a larger thumbnail. */
+    visualSize?: 'sm' | 'lg';
 }) {
     return (
         <Link
@@ -26,7 +29,11 @@ export function CatalogRow({
             href={href}
         >
             <span className="flex min-w-0 items-center gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground">
+                <span
+                    className={`flex shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground ${
+                        visualSize === 'lg' ? 'size-14 md:size-16' : 'size-10'
+                    }`}
+                >
                     {visual}
                 </span>
                 <span className="min-w-0">

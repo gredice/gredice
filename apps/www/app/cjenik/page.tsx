@@ -255,11 +255,12 @@ export default async function PricingPage() {
                         visual={
                             <OperationImage
                                 variant="game"
-                                className="rounded-md bg-muted text-muted-foreground"
+                                className="size-full! rounded-md bg-muted text-muted-foreground"
                                 operation={row.operation}
-                                size={40}
+                                size={64}
                             />
                         }
+                        visualSize="lg"
                     />
                 ),
             };
