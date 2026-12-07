@@ -80,29 +80,33 @@ test('discovery and the versioned OpenAPI description link to the same API', asy
     assert.ok(spec.info.description.includes(`${origin}/docs/api-versioning`));
     assert.deepEqual(spec.security, []);
     const discoveryOperation = spec.paths['/api'].get;
+    const searchOperation = spec.paths[entry.searchUrl].get;
     assert.equal(discoveryOperation.operationId, 'discoverPublicApi');
+    assert.equal(searchOperation.operationId, 'searchPublishedDirectory');
+    for (const operation of [discoveryOperation, searchOperation]) {
+        assert.match(operation.description, /\S/);
+        assert.equal(
+            operation.responses[200].content['application/json'].schema.type,
+            'object',
+        );
+    }
     assert.deepEqual(discoveryOperation.parameters ?? [], []);
     const discoverySchema =
         discoveryOperation.responses[200].content['application/json'].schema;
-    assert.equal(discoverySchema.type, 'object');
     assert.deepEqual(
         discoverySchema.required.toSorted(),
         Object.keys(entry).sort(),
     );
     assert.equal(discoverySchema.properties.searchUrl.type, 'string');
     assert.equal(discoverySchema.properties.authentication.const, 'none');
-    const searchOperation = spec.paths[entry.searchUrl].get;
-    assert.equal(searchOperation.operationId, 'searchPublishedDirectory');
     const queryParameter = searchOperation.parameters.find(
         (parameter: { name: string }) => parameter.name === 'q',
     );
     assert.equal(queryParameter.required, true);
     assert.equal(queryParameter.schema.type, 'string');
-    const searchSchemaRef =
-        searchOperation.responses[200].content['application/json'].schema.$ref;
-    assert.equal(searchSchemaRef, '#/components/schemas/DirectorySearch');
-    const searchSchema = spec.components.schemas.DirectorySearch;
-    assert.equal(searchSchema.type, 'object');
+    const searchSchema =
+        searchOperation.responses[200].content['application/json'].schema;
+    assert.deepEqual(searchSchema, spec.components.schemas.DirectorySearch);
     assert.equal(searchSchema.properties.results.type, 'array');
     assert.equal(
         searchSchema.properties.results.items.$ref,
