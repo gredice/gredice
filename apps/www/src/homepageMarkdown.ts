@@ -9,6 +9,7 @@ import {
     landingHeroCopy,
     landingSteps,
 } from './landingContent';
+import { raisedBedBilling } from './raisedBedBilling';
 
 const htmlContentType = 'text/html; charset=utf-8';
 const markdownContentType = 'text/markdown; charset=utf-8';
@@ -39,6 +40,10 @@ Dobivaš vlastitu podignutu gredicu od 2 m² na partnerskom OPG-u.
 ## Cijene sadnje i radnji
 
 Plaćaš odabranu sadnju i naručene radnje. Košarica prikazuje ukupnu cijenu prije potvrde.
+
+${raisedBedBilling.starter}
+
+${raisedBedBilling.additional}
 
 - Sadnja${typeof minPlantPrice === 'number' ? ` od ${formatPrice(minPlantPrice)}` : ''} po biljci, ovisno o kulturi i sorti.
 - Radnje${cheapestOperation ? ` od ${formatPrice(cheapestOperation.price)}` : ''} po naručenoj radnji.

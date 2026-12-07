@@ -5,7 +5,10 @@ import {
     searchRateLimitPolicy,
 } from '../../lib/public-api/publicApi.ts';
 import { PUBLIC_SITE_ORIGIN } from '../../lib/seo/publicMetadata.ts';
-import { PUBLIC_API_DOCS_PATH } from '../../src/publicPagePaths.ts';
+import {
+    PUBLIC_API_DOCS_PATH,
+    PUBLIC_API_VERSION_POLICY_PATH,
+} from '../../src/publicPagePaths.ts';
 
 const nullableText = { type: ['string', 'null'] };
 const searchResultProperties = {
@@ -46,7 +49,10 @@ const searchQuotaHeaders = {
 
 const spec = {
     openapi: '3.1.1',
-    info: publicApiInfo,
+    info: {
+        ...publicApiInfo,
+        description: `${publicApiInfo.description}\n\n[Versioning, support and deprecation policy](${PUBLIC_SITE_ORIGIN}${PUBLIC_API_VERSION_POLICY_PATH}).`,
+    },
     servers: [{ url: PUBLIC_SITE_ORIGIN }],
     security: [],
     externalDocs: {

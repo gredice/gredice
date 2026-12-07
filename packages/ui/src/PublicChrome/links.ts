@@ -33,6 +33,7 @@ export const PublicPagePaths = {
     SowingCalendar: '/kalendar-sjetve',
     FirstRaisedBedGuide: '/vodic-za-prvu-gredicu',
     AboutUs: '/o-nama',
+    PublicApiDocs: '/docs',
     MCP: '/mcp',
     News: '/novosti',
     WhatsNew: '/novosti/sto-je-novo',

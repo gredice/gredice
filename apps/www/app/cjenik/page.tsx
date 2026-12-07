@@ -40,6 +40,7 @@ import { createPublicMetadata } from '../../lib/seo/publicMetadata';
 import { getPublicSunflowerPackages } from '../../lib/sunflowerPackages';
 import { sunflowerRateLabel } from '../../lib/sunflowerRate';
 import { KnownPages } from '../../src/KnownPages';
+import { raisedBedBilling } from '../../src/raisedBedBilling';
 import { CatalogRow } from './CatalogRow';
 import {
     type PricingCatalogItem,
@@ -344,6 +345,24 @@ export default async function PricingPage() {
                         </span>
                     </Typography>
                 </Stack>
+
+                <section aria-labelledby="postavljanje-gredice">
+                    <Stack spacing={2}>
+                        <Typography
+                            component="h2"
+                            id="postavljanje-gredice"
+                            level="h4"
+                        >
+                            {raisedBedBilling.heading}
+                        </Typography>
+                        <Typography level="body2" secondary>
+                            {raisedBedBilling.starter}
+                        </Typography>
+                        <Typography level="body2" secondary>
+                            {raisedBedBilling.additional}
+                        </Typography>
+                    </Stack>
+                </section>
 
                 <Card className="scroll-mt-28" id="suncokreti">
                     <CatalogSectionHeader

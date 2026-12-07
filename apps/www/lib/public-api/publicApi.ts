@@ -9,7 +9,7 @@ export const publicApiInfo = {
     title: 'Gredice Public API',
     version: '1.0.0',
     description:
-        'Read-only access to the published Gredice gardening directory. No authentication is required.',
+        'Read-only access to the published Gredice gardening directory for hobby projects and personal exploration. Anyone can use it without credentials. Availability and compatibility may change within a version, and consumers maintain their own integrations.',
 };
 export const openApiLink = `<${openApiPath}>; rel="service-desc"; type="application/json", <${PUBLIC_API_DOCS_PATH}>; rel="service-doc"; type="text/html"`;
 
