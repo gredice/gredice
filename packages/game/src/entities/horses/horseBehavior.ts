@@ -1,7 +1,8 @@
 import type { AnimalMovementCell } from '../animals/animalMovementTerrain';
 import {
     type AnimalMovementSurface,
-    canAnimalSettleAt,
+    canAnimalTraverseGroundSegment,
+    createAnimalMovementSurfaceQuery,
 } from '../animals/animalMovementTerrain';
 import {
     type CatPathPoint,
@@ -41,7 +42,7 @@ export const horseWalkSpeed = 0.92;
 export const horseTrotSpeed = 1.7;
 export const horseMaximumRetreatDistance = 2.25;
 
-const directPathSampleStep = 0.16;
+const horseMaxGroundStepHeight = 0.42;
 
 function fnv1a32(value: string) {
     let hash = 2_166_136_261;
@@ -158,24 +159,6 @@ export function createHorseNavigationBlockedCells({
     return [...blockedByKey.values()];
 }
 
-function isPathPointSafe({
-    blockedKeys,
-    point,
-    startKey,
-    surfaces,
-}: {
-    blockedKeys: Set<string>;
-    point: CatPathPoint;
-    startKey: string;
-    surfaces: AnimalMovementSurface[];
-}) {
-    const key = cellKey(point);
-    return (
-        (key === startKey || !blockedKeys.has(key)) &&
-        canAnimalSettleAt(point, surfaces)
-    );
-}
-
 export function isHorsePathSafe({
     blockedCells,
     path,
@@ -189,33 +172,23 @@ export function isHorsePathSafe({
     if (!first) return false;
     const startKey = cellKey(first);
     const blockedKeys = new Set(blockedCells.map(cellKey));
-
-    for (let index = 1; index < path.length; index++) {
+    const querySurface = createAnimalMovementSurfaceQuery(surfaces);
+    return path.every((to, index) => {
         const from = path[index - 1];
-        const to = path[index];
-        if (!from || !to) return false;
-        const distance = Math.hypot(to.x - from.x, to.z - from.z);
-        const steps = Math.max(1, Math.ceil(distance / directPathSampleStep));
-        for (let step = 1; step <= steps; step++) {
-            const progress = step / steps;
-            if (
-                !isPathPointSafe({
-                    blockedKeys,
-                    point: {
-                        x: from.x + (to.x - from.x) * progress,
-                        y: from.y + (to.y - from.y) * progress,
-                        z: from.z + (to.z - from.z) * progress,
-                    },
-                    startKey,
-                    surfaces,
-                })
-            ) {
-                return false;
-            }
-        }
-    }
-
-    return true;
+        return (
+            !from ||
+            canAnimalTraverseGroundSegment({
+                from,
+                isBlocked: (point) => {
+                    const key = cellKey(point);
+                    return key !== startKey && blockedKeys.has(key);
+                },
+                maxStepHeight: horseMaxGroundStepHeight,
+                querySurface,
+                to,
+            })
+        );
+    });
 }
 
 export function resolveHorseMovement({
@@ -231,22 +204,18 @@ export function resolveHorseMovement({
     surfaces: AnimalMovementSurface[];
     to: CatPathPoint;
 }): HorseMovement | null {
-    const blockedKeys = new Set(blockedCells.map(cellKey));
-    if (blockedKeys.has(cellKey(to)) || !canAnimalSettleAt(to, surfaces)) {
-        return null;
-    }
-
-    const pathfinding = findCatPath({ blockedCells, from, surfaces, to });
-    if (
-        pathfinding.status === 'unreachable' ||
-        !isHorsePathSafe({
-            blockedCells,
-            path: pathfinding.points,
-            surfaces,
-        })
-    ) {
-        return null;
-    }
+    const pathfinding = findCatPath({
+        allowBlockedTarget: false,
+        blockedCells,
+        from,
+        maxGroundStepHeight: horseMaxGroundStepHeight,
+        surfaces,
+        to,
+        traversableCells: surfaces.filter(
+            (surface) => surface.kind === 'ground',
+        ),
+    });
+    if (pathfinding.status === 'unreachable') return null;
 
     const gait = reason === 'avatar-step-away' ? 'trot' : 'walk';
     if (gait === 'trot' && pathfinding.distance > horseMaximumRetreatDistance) {

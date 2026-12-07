@@ -379,6 +379,7 @@ export function* planCowRuntimeForTarget({
     const walkTo = target.position.clone();
     walkTo.y = getAnimalMovementYAt(walkTo, habitat.groundSurfaces);
     const pathfinding = yield {
+        allowBlockedTarget: target.id === habitat.home.id,
         blockedCells: habitat.blockedCells,
         from: walkFrom,
         surfaces: habitat.groundSurfaces,

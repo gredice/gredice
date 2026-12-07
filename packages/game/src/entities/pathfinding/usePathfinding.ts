@@ -10,15 +10,34 @@ import type {
     PathfindingOperation,
     PathfindingOutput,
 } from './pathfinding.worker';
-import { requestPathfinding } from './pathfindingClient';
+import { requestPathfindingResult } from './pathfindingClient';
 
 /** An actor applies a result on its next simulation step, against its current clock. */
 class PathfindingTask {
     private controller: AbortController | undefined;
     private ready: ((now: number) => void) | undefined;
+    private terrain: { value: unknown } | undefined;
+    private terrainChange: { interrupted: boolean } | null = null;
 
     get pending() {
         return this.controller !== undefined;
+    }
+
+    commitTerrain(terrain: unknown) {
+        if (this.terrain && !Object.is(this.terrain.value, terrain)) {
+            this.terrainChange = {
+                interrupted:
+                    this.pending || this.terrainChange?.interrupted === true,
+            };
+            this.cancel();
+        }
+        this.terrain = { value: terrain };
+    }
+
+    consumeTerrainChange() {
+        const change = this.terrainChange;
+        this.terrainChange = null;
+        return change;
     }
 
     start<T>(
@@ -26,6 +45,9 @@ class PathfindingTask {
         apply: (result: T, now: number) => void,
     ) {
         this.cancel();
+        // An input event can submit a new route after the terrain commit
+        // and before the follower observes the revision on its next step.
+        if (this.terrainChange) this.terrainChange.interrupted = true;
         const controller = new AbortController();
         this.controller = controller;
         void plan(controller.signal).then(
@@ -48,6 +70,7 @@ class PathfindingTask {
         if (!ready) return;
         this.controller = undefined;
         this.ready = undefined;
+        this.terrainChange = null;
         ready(now);
     }
 
@@ -60,10 +83,12 @@ class PathfindingTask {
 
 export function usePathfindingTask(terrain: unknown) {
     const task = useMemo(() => new PathfindingTask(), []);
-    // biome-ignore lint/correctness/useExhaustiveDependencies: Terrain changes invalidate queued and completed routes.
-    useLayoutEffect(() => () => task.cancel(), [task, terrain]);
+    useLayoutEffect(() => task.commitTerrain(terrain), [task, terrain]);
+    useLayoutEffect(() => () => task.cancel(), [task]);
     return task;
 }
+
+const retryLimit = 3;
 
 export function usePathfindingResult<K extends PathfindingOperation>(
     operation: K,
@@ -71,20 +96,52 @@ export function usePathfindingResult<K extends PathfindingOperation>(
 ) {
     const [settled, setSettled] = useState<{
         input: PathfindingInput<K>;
-        output: PathfindingOutput<K> | undefined;
+        operation: K;
+        output: PathfindingOutput<K> | null;
     }>();
 
     useEffect(() => {
         if (!input) return;
         const controller = new AbortController();
-        void requestPathfinding(operation, input, controller.signal).then(
-            (output) => {
-                if (controller.signal.aborted) return;
-                startTransition(() => setSettled({ input, output }));
-            },
-        );
-        return () => controller.abort();
+        let retryTimer: ReturnType<typeof setTimeout> | undefined;
+        let retries = 0;
+        async function request(currentInput: PathfindingInput<K>) {
+            const result = await requestPathfindingResult(
+                operation,
+                currentInput,
+                controller.signal,
+            );
+            if (controller.signal.aborted || result.status === 'canceled')
+                return;
+            if (
+                result.status === 'unavailable' &&
+                result.retryInMs !== undefined &&
+                retries < retryLimit
+            ) {
+                retryTimer = setTimeout(
+                    () => void request(currentInput),
+                    Math.max(1, result.retryInMs) * 2 ** retries,
+                );
+                retries += 1;
+                return;
+            }
+            startTransition(() =>
+                setSettled({
+                    input: currentInput,
+                    operation,
+                    output:
+                        result.status === 'completed' ? result.output : null,
+                }),
+            );
+        }
+        void request(input);
+        return () => {
+            controller.abort();
+            clearTimeout(retryTimer);
+        };
     }, [input, operation]);
 
-    return settled?.input === input ? (settled.output ?? null) : undefined;
+    return settled?.input === input && settled.operation === operation
+        ? settled.output
+        : undefined;
 }

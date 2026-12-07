@@ -1,3 +1,9 @@
+import {
+    type AnimalMovementSurface,
+    canAnimalTraverseGroundSegment,
+    createAnimalMovementSurfaceQuery,
+} from '../animals/animalMovementTerrain';
+
 export type CatPathCell = {
     x: number;
     z: number;
@@ -159,63 +165,52 @@ function isSameCell(left: CatPathCell, right: CatPathCell) {
     return left.x === right.x && left.z === right.z;
 }
 
-function isTemporarilyAllowedCell(
-    cell: CatPathCell,
-    startCell: CatPathCell,
-    targetCell: CatPathCell,
-) {
-    return isSameCell(cell, startCell) || isSameCell(cell, targetCell);
-}
-
-function canWalkCell({
-    blockedKeys,
-    bounds,
-    cell,
-    startCell,
-    targetCell,
-    traversableKeys,
-}: {
+type WalkableGrid = {
+    allowedBlockedKeys: Set<string>;
     blockedKeys: Set<string>;
     bounds: SearchBounds;
-    cell: CatPathCell;
-    startCell: CatPathCell;
-    targetCell: CatPathCell;
     traversableKeys: Set<string> | null;
-}) {
-    if (!isCellInsideBounds(cell, bounds)) {
-        return false;
-    }
+};
 
-    if (traversableKeys && !traversableKeys.has(cellKey(cell))) {
-        return false;
-    }
-
+function canWalkCell(
+    grid: WalkableGrid,
+    cell: CatPathCell,
+    allowBlockedEndpoint = true,
+) {
+    const key = cellKey(cell);
     return (
-        !blockedKeys.has(cellKey(cell)) ||
-        isTemporarilyAllowedCell(cell, startCell, targetCell)
+        isCellInsideBounds(cell, grid.bounds) &&
+        (grid.traversableKeys === null || grid.traversableKeys.has(key)) &&
+        (!grid.blockedKeys.has(key) ||
+            (allowBlockedEndpoint && grid.allowedBlockedKeys.has(key)))
     );
 }
 
-function directPathCrossesUnavailableCell({
-    blockedKeys,
-    canTraverseEdge,
-    from,
-    startCell,
-    targetCell,
-    to,
-    traversableKeys,
-}: {
-    blockedKeys: Set<string>;
-    canTraverseEdge?: CatPathEdgeTraversal;
-    from: CatPathPoint;
-    startCell: CatPathCell;
-    targetCell: CatPathCell;
-    to: CatPathPoint;
-    traversableKeys: Set<string> | null;
-}) {
+function canWalkBetweenCells(
+    grid: WalkableGrid,
+    from: CatPathCell,
+    to: CatPathCell,
+    canTraverseEdge?: CatPathEdgeTraversal,
+) {
+    return (
+        canWalkCell(grid, to) &&
+        (from.x === to.x ||
+            from.z === to.z ||
+            (canWalkCell(grid, { x: to.x, z: from.z }, false) &&
+                canWalkCell(grid, { x: from.x, z: to.z }, false))) &&
+        (!canTraverseEdge || canTraverseEdge(from, to))
+    );
+}
+
+function canWalkSegment(
+    grid: WalkableGrid,
+    from: CatPathCell,
+    to: CatPathCell,
+    canTraverseEdge?: CatPathEdgeTraversal,
+) {
     const distance = horizontalDistance(from, to);
     const steps = Math.max(1, Math.ceil(distance / directPathSampleStep));
-    let previousCell = startCell;
+    let previousCell = roundCell(from);
 
     for (let step = 1; step <= steps; step += 1) {
         const progress = step / steps;
@@ -224,50 +219,16 @@ function directPathCrossesUnavailableCell({
             z: from.z + (to.z - from.z) * progress,
         });
 
-        const key = cellKey(cell);
         if (
             !isSameCell(cell, previousCell) &&
-            canTraverseEdge &&
-            !canTraverseEdge(previousCell, cell)
+            !canWalkBetweenCells(grid, previousCell, cell, canTraverseEdge)
         ) {
-            return true;
-        }
-
-        if (
-            !isTemporarilyAllowedCell(cell, startCell, targetCell) &&
-            (blockedKeys.has(key) ||
-                (traversableKeys !== null && !traversableKeys.has(key)))
-        ) {
-            return true;
-        }
-        if (
-            Math.abs(cell.x - previousCell.x) === 1 &&
-            Math.abs(cell.z - previousCell.z) === 1
-        ) {
-            const cornerCells = [
-                { x: cell.x, z: previousCell.z },
-                { x: previousCell.x, z: cell.z },
-            ];
-            if (
-                cornerCells.some((cornerCell) => {
-                    const cornerKey = cellKey(cornerCell);
-                    return (
-                        blockedKeys.has(cornerKey) ||
-                        (traversableKeys !== null &&
-                            !traversableKeys.has(cornerKey))
-                    );
-                })
-            ) {
-                return true;
-            }
+            return false;
         }
         previousCell = cell;
     }
 
-    return (
-        !isSameCell(previousCell, targetCell) &&
-        Boolean(canTraverseEdge && !canTraverseEdge(previousCell, targetCell))
-    );
+    return true;
 }
 
 function heuristic(left: CatPathCell, right: CatPathCell) {
@@ -276,47 +237,6 @@ function heuristic(left: CatPathCell, right: CatPathCell) {
     const diagonal = Math.min(dx, dz);
     const straight = Math.max(dx, dz) - diagonal;
     return diagonal * diagonalCost + straight;
-}
-
-function canWalkDiagonal({
-    blockedKeys,
-    bounds,
-    cell,
-    direction,
-    startCell,
-    targetCell,
-    traversableKeys,
-}: {
-    blockedKeys: Set<string>;
-    bounds: SearchBounds;
-    cell: CatPathCell;
-    direction: CatPathCell;
-    startCell: CatPathCell;
-    targetCell: CatPathCell;
-    traversableKeys: Set<string> | null;
-}) {
-    if (direction.x === 0 || direction.z === 0) {
-        return true;
-    }
-
-    return (
-        canWalkCell({
-            blockedKeys,
-            bounds,
-            cell: { x: cell.x + direction.x, z: cell.z },
-            startCell,
-            targetCell,
-            traversableKeys,
-        }) &&
-        canWalkCell({
-            blockedKeys,
-            bounds,
-            cell: { x: cell.x, z: cell.z + direction.z },
-            startCell,
-            targetCell,
-            traversableKeys,
-        })
-    );
 }
 
 function findLowestCostOpenNode(
@@ -369,19 +289,15 @@ function reconstructPath(
 }
 
 function findCellPath({
-    blockedKeys,
-    bounds,
     canTraverseEdge,
+    grid,
     startCell,
     targetCell,
-    traversableKeys,
 }: {
-    blockedKeys: Set<string>;
-    bounds: SearchBounds;
     canTraverseEdge?: CatPathEdgeTraversal;
+    grid: WalkableGrid;
     startCell: CatPathCell;
     targetCell: CatPathCell;
-    traversableKeys: Set<string> | null;
 }) {
     const startKey = cellKey(startCell);
     const targetKey = cellKey(targetCell);
@@ -427,25 +343,12 @@ function findCellPath({
             }
 
             if (
-                !canWalkCell({
-                    blockedKeys,
-                    bounds,
-                    cell: neighborCell,
-                    startCell,
-                    targetCell,
-                    traversableKeys,
-                }) ||
-                !canWalkDiagonal({
-                    blockedKeys,
-                    bounds,
-                    cell: current.node.cell,
-                    direction,
-                    startCell,
-                    targetCell,
-                    traversableKeys,
-                }) ||
-                (canTraverseEdge &&
-                    !canTraverseEdge(current.node.cell, neighborCell))
+                !canWalkBetweenCells(
+                    grid,
+                    current.node.cell,
+                    neighborCell,
+                    canTraverseEdge,
+                )
             ) {
                 continue;
             }
@@ -541,10 +444,9 @@ function cellsToPoints({
     to: CatPathPoint;
 }) {
     const points: CatPathPoint[] = [from];
-    const simplifiedCells = simplifyCellPath(cells);
 
-    for (let index = 1; index < simplifiedCells.length - 1; index += 1) {
-        const cell = simplifiedCells[index];
+    for (let index = 1; index < cells.length - 1; index += 1) {
+        const cell = cells[index];
         if (cell) {
             points.push(pointForCell(cell, surfaceByKey));
         }
@@ -554,53 +456,106 @@ function cellsToPoints({
     return points;
 }
 
-export function findCatPath({
-    blockedCells,
-    canTraverseEdge,
-    from,
-    surfaces,
-    to,
-    traversableCells,
-}: {
+function isAnimalGroundSurface(
+    surface: CatPathSurface,
+): surface is AnimalMovementSurface {
+    return 'kind' in surface && surface.kind === 'ground';
+}
+
+type CatPathInput = {
+    /** Homes and perch approaches can explicitly permit an occupied endpoint. */
+    allowBlockedTarget?: boolean;
     blockedCells: CatPathCell[];
     canTraverseEdge?: CatPathEdgeTraversal;
     from: CatPathPoint;
+    /** Maximum height discontinuity for ground-only movement. */
+    maxGroundStepHeight?: number;
     surfaces: CatPathSurface[];
     to: CatPathPoint;
+    /** Omit to permit the Garden base plane between explicit surfaces. */
     traversableCells?: CatPathCell[];
-}): CatPathResult {
+};
+
+export function findCatPath(
+    {
+        allowBlockedTarget = true,
+        blockedCells,
+        canTraverseEdge,
+        from,
+        maxGroundStepHeight,
+        surfaces,
+        to,
+        traversableCells,
+    }: CatPathInput,
+    querySurface?: ReturnType<typeof createAnimalMovementSurfaceQuery>,
+): CatPathResult {
     const startCell = roundCell(from);
     const targetCell = roundCell(to);
-    const surfaceByKey = createSurfaceMap(surfaces, from, to);
+    const startKey = cellKey(startCell);
+    const targetKey = cellKey(targetCell);
     const blockedKeys = new Set(blockedCells.map(cellKey));
-    const traversableKeys = traversableCells
-        ? new Set(traversableCells.map(cellKey))
-        : null;
-    const blockedCellCount = blockedKeys.size;
-    const directPoints = [from, to];
-    const bounds = createSearchBounds(
-        blockedCells,
-        startCell,
-        targetCell,
-        traversableCells,
-    );
-
-    if (
-        isSameCell(startCell, targetCell) ||
-        !directPathCrossesUnavailableCell({
-            blockedKeys,
-            canTraverseEdge,
-            from,
+    const grid: WalkableGrid = {
+        allowedBlockedKeys: new Set(
+            allowBlockedTarget ? [startKey, targetKey] : [startKey],
+        ),
+        blockedKeys,
+        bounds: createSearchBounds(
+            blockedCells,
             startCell,
             targetCell,
-            to,
-            traversableKeys,
-        })
+            traversableCells,
+        ),
+        traversableKeys: traversableCells
+            ? new Set(traversableCells.map(cellKey))
+            : null,
+    };
+    const blockedCellCount = blockedKeys.size;
+    const failure = (visitedCellCount: number): CatPathResult => ({
+        blockedCellCount,
+        distance: 0,
+        points: [from],
+        startCell,
+        status: 'unreachable',
+        targetCell,
+        visitedCellCount,
+    });
+
+    if (
+        !canWalkCell(grid, startCell) ||
+        !canWalkCell(grid, targetCell, allowBlockedTarget)
     ) {
+        return failure(0);
+    }
+
+    const queryGround =
+        maxGroundStepHeight === undefined
+            ? undefined
+            : (querySurface ??
+              createAnimalMovementSurfaceQuery(
+                  surfaces.filter(isAnimalGroundSurface),
+              ));
+    const hasGroundSupport = (left: CatPathCell, right: CatPathCell) =>
+        !queryGround ||
+        canAnimalTraverseGroundSegment({
+            from: left,
+            maxStepHeight: maxGroundStepHeight,
+            querySurface: queryGround,
+            to: right,
+        });
+
+    function segmentIsWalkable(left: CatPathCell, right: CatPathCell) {
+        return (
+            canWalkSegment(grid, left, right, canTraverseEdge) &&
+            hasGroundSupport(left, right)
+        );
+    }
+
+    if (segmentIsWalkable(from, to)) {
+        const points = [from, to];
         return {
             blockedCellCount,
-            distance: pathDistance(directPoints),
-            points: directPoints,
+            distance: pathDistance(points),
+            points,
             startCell,
             status: 'direct',
             targetCell,
@@ -608,37 +563,57 @@ export function findCatPath({
         };
     }
 
+    function canTraverseSearchEdge(left: CatPathCell, right: CatPathCell) {
+        return (
+            (!canTraverseEdge || canTraverseEdge(left, right)) &&
+            hasGroundSupport(
+                isSameCell(left, startCell) ? from : left,
+                isSameCell(right, targetCell) ? to : right,
+            )
+        );
+    }
     const cellPath = findCellPath({
-        blockedKeys,
-        bounds,
-        canTraverseEdge,
+        canTraverseEdge:
+            canTraverseEdge || queryGround ? canTraverseSearchEdge : undefined,
+        grid,
         startCell,
         targetCell,
-        traversableKeys,
     });
     if (!cellPath.cells) {
-        return {
-            blockedCellCount,
-            distance: 0,
-            points: [from],
-            startCell,
-            status: 'unreachable',
-            targetCell,
-            visitedCellCount: cellPath.visitedCellCount,
-        };
+        return failure(cellPath.visitedCellCount);
     }
 
-    const pathPoints = cellsToPoints({
-        cells: cellPath.cells,
+    const surfaceByKey = createSurfaceMap(surfaces, from, to);
+    let points = cellsToPoints({
+        cells: simplifyCellPath(cellPath.cells),
         from,
         surfaceByKey,
         to,
     });
 
+    // A turn is planned between cell centers. Check the actual fractional
+    // endpoints and each segment retained by the simplifier before following it.
+    function pointsAreWalkable(candidate: CatPathPoint[]) {
+        return candidate.every((point, index) => {
+            const previous = candidate[index - 1];
+            return !previous || segmentIsWalkable(previous, point);
+        });
+    }
+    if (!pointsAreWalkable(points)) {
+        points = [
+            from,
+            ...cellPath.cells.map((cell) => pointForCell(cell, surfaceByKey)),
+            to,
+        ];
+        if (!pointsAreWalkable(points)) {
+            return failure(cellPath.visitedCellCount);
+        }
+    }
+
     return {
         blockedCellCount,
-        distance: pathDistance(pathPoints),
-        points: pathPoints,
+        distance: pathDistance(points),
+        points,
         startCell,
         status: 'path',
         targetCell,

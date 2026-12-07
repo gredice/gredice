@@ -202,6 +202,7 @@ type AvatarRig = {
 };
 
 type AvatarRoamState = {
+    destination?: GardenAvatarPoint;
     route: GardenAvatarPoint[];
     waitUntil: number;
 };
@@ -1476,6 +1477,27 @@ export function GardenAvatar({
 
     const roamPathTask = usePathfindingTask(world);
 
+    function planRoamRoute(
+        position: GardenAvatarPoint,
+        target: GardenAvatarPoint,
+    ) {
+        const roam = roamRef.current;
+        const from = { x: position.x, y: groundYRef.current, z: position.z };
+        roam.destination = target;
+        roamPathTask.start(
+            (signal) =>
+                requestPathfinding(
+                    'avatar',
+                    { from, to: target, world },
+                    signal,
+                ),
+            (route) => {
+                roam.route = route?.slice(1) ?? [];
+                if (roam.route.length === 0) roam.destination = undefined;
+            },
+        );
+    }
+
     useFrame(({ clock }, frameDelta) => {
         const actor = actorRef.current;
         if (!actor?.visible) {
@@ -1528,15 +1550,22 @@ export function GardenAvatar({
 
         if (previousViewRef.current !== view) {
             roamPathTask.cancel();
+            roamRef.current.destination = undefined;
+            roamRef.current.route = [];
             if (previousViewRef.current === 'overview') {
                 yawRef.current = actor.rotation.y;
             }
             previousViewRef.current = view;
         }
 
+        const terrainChanged = roamPathTask.consumeTerrainChange();
         if (view === 'overview') {
             const roam = roamRef.current;
             roamPathTask.apply(now);
+            if (terrainChanged && roam.destination) {
+                roam.route = [];
+                planRoamRoute(actor.position, roam.destination);
+            }
             if (
                 !roamPathTask.pending &&
                 roam.route.length === 0 &&
@@ -1547,24 +1576,7 @@ export function GardenAvatar({
                     roamCandidates[
                         Math.floor(random() * roamCandidates.length)
                     ];
-                if (target) {
-                    const from = {
-                        x: actor.position.x,
-                        y: groundYRef.current,
-                        z: actor.position.z,
-                    };
-                    roamPathTask.start(
-                        (signal) =>
-                            requestPathfinding(
-                                'avatar',
-                                { from, to: target, world },
-                                signal,
-                            ),
-                        (route) => {
-                            roam.route = route?.slice(1) ?? [];
-                        },
-                    );
-                }
+                if (target) planRoamRoute(actor.position, target);
                 roam.waitUntil = now + 3.5 + random() * 4;
             }
 
@@ -1576,6 +1588,7 @@ export function GardenAvatar({
                 if (distance <= 0.06) {
                     roam.route.shift();
                     if (roam.route.length === 0) {
+                        roam.destination = undefined;
                         roam.waitUntil = now + 2.5 + randomRef.current() * 4;
                     }
                 } else {
@@ -1606,6 +1619,7 @@ export function GardenAvatar({
                     movingSpeed = moved / Math.max(delta, 0.001);
                     distanceWalkedRef.current += moved;
                     if (movement.collided && moved < 0.002) {
+                        roam.destination = undefined;
                         roam.route = [];
                         roam.waitUntil = now + 1.5;
                     }

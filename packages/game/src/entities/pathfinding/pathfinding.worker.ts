@@ -17,7 +17,10 @@ import {
     findSlugPathToCandidate,
 } from '../slugs/slugPathfinding';
 import { createSquirrelCachePlan } from '../squirrels/squirrelCaching';
-import { createSquirrelHabitats } from '../squirrels/squirrelHabitat';
+import {
+    createSquirrelHabitats,
+    planSquirrelHabitats,
+} from '../squirrels/squirrelHabitat';
 import { findSquirrelPathToCandidate } from '../squirrels/squirrelPathfinding';
 
 function restoreStacks(stacks: GardenStack[] | undefined) {
@@ -110,13 +113,34 @@ export type PathfindingRequest = {
         input: PathfindingInput<K>;
     };
 }[PathfindingOperation];
-export type PathfindingResponse = {
-    id: number;
-    output?: PathfindingOutput<PathfindingOperation>;
-};
+type SquirrelTerrain = Pick<
+    PathfindingInput<'squirrelToCandidate'>,
+    'blockedCells' | 'surfaces'
+>;
+
+export type PathfindingWorkerMessage =
+    | PathfindingRequest
+    | {
+          id: number;
+          operation: 'squirrelToCandidate';
+          input: Omit<
+              PathfindingInput<'squirrelToCandidate'>,
+              keyof SquirrelTerrain
+          >;
+          squirrelTerrain: SquirrelTerrain | 'retained';
+      }
+    | { id: number; cancel: true };
+
+export type PathfindingResponse = { id: number } & (
+    | {
+          status: 'completed';
+          output: PathfindingOutput<PathfindingOperation>;
+      }
+    | { status: 'canceled' | 'unavailable' }
+);
 
 declare const self: {
-    onmessage: ((event: MessageEvent<PathfindingRequest>) => void) | null;
+    onmessage: ((event: MessageEvent<PathfindingWorkerMessage>) => void) | null;
     postMessage: (response: PathfindingResponse) => void;
 };
 
@@ -133,11 +157,85 @@ function solve<K extends PathfindingOperation>(request: {
     return solveByOperation[request.operation](request.input);
 }
 
-self.onmessage = ({ data }) => {
+const habitatJobs = new Map<number, AbortController>();
+let squirrelTerrain: SquirrelTerrain | undefined;
+const habitatSliceMs = 4;
+
+async function solveSquirrelHabitats(
+    id: number,
+    input: PathfindingInput<'squirrelHabitats'>,
+) {
+    const controller = new AbortController();
+    habitatJobs.set(id, controller);
     try {
-        self.postMessage({ id: data.id, output: solve(data) });
+        const plan = planSquirrelHabitats({
+            ...input,
+            stacks: restoreStacks(input.stacks),
+        });
+        while (!controller.signal.aborted) {
+            const deadline = performance.now() + habitatSliceMs;
+            do {
+                const step = plan.next();
+                if (step.done) {
+                    self.postMessage({
+                        id,
+                        status: 'completed',
+                        output: step.value,
+                    });
+                    return;
+                }
+            } while (performance.now() < deadline);
+            // Yield a worker task so incoming interactions and cancellations
+            // can run before the next batch of candidate searches.
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        }
+        self.postMessage({ id, status: 'canceled' });
     } catch (error) {
-        console.error('Garden pathfinding failed', error);
-        self.postMessage({ id: data.id });
+        reportUnavailable(id, error);
+    } finally {
+        habitatJobs.delete(id);
+    }
+}
+
+function reportUnavailable(id: number, error: unknown) {
+    console.error('Garden pathfinding failed', error);
+    self.postMessage({ id, status: 'unavailable' });
+}
+
+self.onmessage = ({ data }) => {
+    if ('cancel' in data) {
+        habitatJobs.get(data.id)?.abort();
+        return;
+    }
+    if (data.operation === 'squirrelHabitats') {
+        void solveSquirrelHabitats(data.id, data.input);
+        return;
+    }
+    try {
+        if ('squirrelTerrain' in data) {
+            if (data.squirrelTerrain !== 'retained') {
+                squirrelTerrain = data.squirrelTerrain;
+            }
+            if (!squirrelTerrain) {
+                self.postMessage({ id: data.id, status: 'unavailable' });
+                return;
+            }
+            self.postMessage({
+                id: data.id,
+                status: 'completed',
+                output: findSquirrelPathToCandidate({
+                    ...data.input,
+                    ...squirrelTerrain,
+                }),
+            });
+            return;
+        }
+        self.postMessage({
+            id: data.id,
+            status: 'completed',
+            output: solve(data),
+        });
+    } catch (error) {
+        reportUnavailable(data.id, error);
     }
 };

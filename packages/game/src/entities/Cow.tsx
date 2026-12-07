@@ -1,5 +1,5 @@
 import { resolveCowAppearanceVariant } from '@gredice/js/entityAppearanceVariants';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
     type Group,
     MathUtils,
@@ -42,7 +42,7 @@ import {
 import { useFaunaActorCulling } from './animals/useFaunaActorCulling';
 import {
     type CowBehavior,
-    cowHerdSpacingIsSafe,
+    cowHerdStepIsSafe,
     pickCowBehavior,
     resolveCowHerdSpacingTarget,
     shouldCowYieldBlockedHerdPath,
@@ -430,7 +430,7 @@ export function Cow({ block, rotation, stack, stacks }: EntityInstanceProps) {
         randomRef.current = createCowRandom(habitat.seed);
     }, [habitat.seed]);
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         const homeKey = `${habitat.home.position.x}:${habitat.home.position.y}:${habitat.home.position.z}:${rotation}`;
         if (previousHomeKeyRef.current === homeKey) {
             return;
@@ -512,6 +512,23 @@ export function Cow({ block, rotation, stack, stacks }: EntityInstanceProps) {
             runtimeRef.current = runtime;
             group.position.copy(habitat.home.position);
             group.rotation.y = habitat.home.facingYaw ?? 0;
+        }
+
+        const terrainChange = pathTask.consumeTerrainChange();
+        if (terrainChange && runtime.phase === 'moving') {
+            const { target } = runtime;
+            runtime = makeSettledCowState({
+                now,
+                random,
+                target: {
+                    behavior: 'idle',
+                    id: `stop:${habitat.id}`,
+                    position: group.position.clone(),
+                },
+            });
+            runtimeRef.current = runtime;
+            if (!terrainChange.interrupted)
+                planMovement(group.position, target, now, 'background');
         }
 
         const gameState = gameStateStore.getState();
@@ -618,6 +635,7 @@ export function Cow({ block, rotation, stack, stacks }: EntityInstanceProps) {
         }
 
         let walkDistance = 0;
+        let moved = false;
         if (runtime.phase === 'moving') {
             const progress = MathUtils.clamp(
                 (now - runtime.startedAt) / runtime.duration,
@@ -634,9 +652,14 @@ export function Cow({ block, rotation, stack, stacks }: EntityInstanceProps) {
                 habitat.groundSurfaces,
             );
             if (
-                cowHerdSpacingIsSafe(nextPosition, neighbors, habitat.id) ||
-                progress >= 1
+                cowHerdStepIsSafe({
+                    from: group.position,
+                    to: nextPosition,
+                    neighbors,
+                    ownId: habitat.id,
+                })
             ) {
+                moved = !group.position.equals(nextPosition);
                 group.position.copy(nextPosition);
                 herdSpacingStallSecondsRef.current = 0;
                 facePosition(
@@ -647,6 +670,14 @@ export function Cow({ block, rotation, stack, stacks }: EntityInstanceProps) {
                     ),
                     delta,
                 );
+                if (progress >= 1) {
+                    runtime = makeSettledCowState({
+                        now,
+                        random,
+                        target: runtime.target,
+                    });
+                    runtimeRef.current = runtime;
+                }
             } else {
                 runtime.startedAt += delta;
                 herdSpacingStallSecondsRef.current += delta;
@@ -658,21 +689,15 @@ export function Cow({ block, rotation, stack, stacks }: EntityInstanceProps) {
                     runtime = makeSettledCowState({
                         now,
                         random,
-                        target: runtime.target,
+                        target: {
+                            behavior: 'idle',
+                            id: `yield:${habitat.id}`,
+                            position: group.position.clone(),
+                        },
                     });
                     runtimeRef.current = runtime;
                     herdSpacingStallSecondsRef.current = 0;
                 }
-            }
-            if (runtime.phase === 'moving' && progress >= 1) {
-                group.position.copy(runtime.to);
-                runtime = makeSettledCowState({
-                    now,
-                    random,
-                    target: runtime.target,
-                });
-                runtimeRef.current = runtime;
-                herdSpacingStallSecondsRef.current = 0;
             }
         } else {
             if (runtime.target.lookAtPosition) {
@@ -715,14 +740,15 @@ export function Cow({ block, rotation, stack, stacks }: EntityInstanceProps) {
         poseWalkDistance.set(walkDistance, poseSnapped);
 
         if (
+            (moved && neighbors.length > 1) ||
             now - lastPresenceUpdateRef.current >=
-            animalPresenceUpdateIntervalSeconds
+                animalPresenceUpdateIntervalSeconds
         ) {
             lastPresenceUpdateRef.current = now;
             faunaWorld.reportPresence({
                 behavior: activeRuntime.target.behavior,
                 id: habitat.id,
-                position: roundPoint(group.position),
+                position: group.position,
                 species: 'Cow',
                 updatedAt: now,
             });

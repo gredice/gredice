@@ -2,7 +2,7 @@ import {
     getHorseAppearanceVariantDefinition,
     resolveHorseAppearanceVariant,
 } from '@gredice/js/entityAppearanceVariants';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { AnimationAction, Group, Material } from 'three';
 import {
     LoopOnce,
@@ -361,7 +361,7 @@ export function Horse({
     const homeY = navigation.home.y;
     const homeZ = navigation.home.z;
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         const group = groupRef.current;
         runtimeRef.current = null;
         randomRef.current = createHorseRandom(block.id);
@@ -464,6 +464,18 @@ export function Horse({
             });
             runtimeRef.current = runtime;
             group.position.copy(navigation.home);
+        }
+
+        const terrainChange = pathTask.consumeTerrainChange();
+        if (terrainChange && runtime.phase === 'moving') {
+            const { movement, to } = runtime;
+            runtime = createSettledState({ behavior: 'idle', now, random });
+            runtimeRef.current = runtime;
+            const candidate = navigation.candidates.find(
+                (point) => point.x === to.x && point.z === to.z,
+            );
+            if (!terrainChange.interrupted && candidate)
+                planMovement(group.position, [candidate], movement.reason);
         }
 
         const avatarPresence = state.gardenAvatarPresence;

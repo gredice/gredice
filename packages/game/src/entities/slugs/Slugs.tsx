@@ -426,6 +426,45 @@ function SlugActor({
         if (!group || !runtime) {
             return;
         }
+        const terrainChange = pathTask.consumeTerrainChange();
+        if (terrainChange && runtime.phase === 'moving') {
+            const { behavior, target } = runtime;
+            const start = habitat.find(
+                (cell) =>
+                    cell.x === Math.round(group.position.x) &&
+                    cell.z === Math.round(group.position.z),
+            );
+            const destination = habitat.find((cell) => cell.id === target.id);
+            runtime = settledState(start ?? target, now);
+            runtimeRef.current = runtime;
+            if (
+                !terrainChange.interrupted &&
+                entry.lifecycle === 'active' &&
+                start &&
+                destination
+            ) {
+                pathTask.start(
+                    (signal) =>
+                        requestPathfinding(
+                            'slug',
+                            { habitat, start, target: destination },
+                            signal,
+                        ),
+                    (pathfinding) => {
+                        if (pathfinding?.status === 'path') {
+                            runtimeRef.current = {
+                                behavior,
+                                path: pathfinding.points,
+                                pathfinding,
+                                phase: 'moving',
+                                target: destination,
+                                waypointIndex: 1,
+                            };
+                        }
+                    },
+                );
+            }
+        }
         const nowMs = Date.now();
         const lifecycleProgress = getLifecycleProgress(entry, nowMs);
         const animationTargets = getSlugAnimationTargets({
