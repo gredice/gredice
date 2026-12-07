@@ -9,7 +9,7 @@ const meta = {
         docs: {
             description: {
                 component:
-                    'ScheduleDateNavigation renders previous/next day links around the selected date and shows the human-readable date. It is used at the top of schedule views in the admin and farm apps to navigate between days.',
+                    'ScheduleDateNavigation renders previous/next day links around the selected date and shows the human-readable date. It is used at the top of schedule views in the admin and farm apps to navigate between days. With `datePicker`, the date label opens a calendar to jump to any day.',
             },
         },
     },
@@ -40,5 +40,13 @@ export const CustomParam: Story = {
     args: {
         basePath: '/admin/schedule',
         paramName: 'date',
+    },
+};
+
+export const WithDatePicker: Story = {
+    args: {
+        basePath: '/admin/schedule',
+        compact: true,
+        datePicker: true,
     },
 };

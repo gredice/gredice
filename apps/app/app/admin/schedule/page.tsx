@@ -67,6 +67,7 @@ export default async function AdminSchedulePage({
                             date={navigationDate}
                             basePath="/admin/schedule"
                             compact
+                            datePicker
                         />
                     }
                 />
