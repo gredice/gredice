@@ -86,6 +86,7 @@ export default async function Home() {
                                 alt="Tvoj novi vrt u Gredice aplikaciji"
                                 className="absolute inset-0 h-full w-full object-contain opacity-0 pointer-events-none"
                                 height={1080}
+                                loading="eager"
                                 src="/seo-fallback.png"
                                 width={1920}
                             />
