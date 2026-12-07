@@ -14,6 +14,7 @@ export type DashboardQuickActionBadgeCounts = {
     pendingCmsPagesReviewCount: number;
     pendingAchievementsCount: number;
     pendingApprovalTasksCount: number;
+    unconfirmedScheduleTasksCount: number;
 };
 
 type DashboardEntityTypeOption = {
@@ -415,6 +416,8 @@ export function getDashboardQuickActionBadge(
             return counts.pendingAchievementsCount;
         case KnownPages.Approvals:
             return counts.pendingApprovalTasksCount;
+        case KnownPages.Schedule:
+            return counts.unconfirmedScheduleTasksCount;
         default:
             return undefined;
     }

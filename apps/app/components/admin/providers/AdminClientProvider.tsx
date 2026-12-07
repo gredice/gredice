@@ -11,6 +11,7 @@ export function AdminClientProvider({
     pendingAchievementsCount,
     pendingApprovalTasksCount,
     pendingCommunityEditRequestsCount,
+    unconfirmedScheduleTasksCount,
     quickActions,
     children,
 }: {
@@ -21,6 +22,7 @@ export function AdminClientProvider({
     pendingAchievementsCount: number;
     pendingApprovalTasksCount: number;
     pendingCommunityEditRequestsCount: number;
+    unconfirmedScheduleTasksCount: number;
     quickActions: NavContextType['quickActions'];
     children: React.ReactNode;
 }) {
@@ -34,6 +36,7 @@ export function AdminClientProvider({
                 pendingAchievementsCount,
                 pendingApprovalTasksCount,
                 pendingCommunityEditRequestsCount,
+                unconfirmedScheduleTasksCount,
                 quickActions,
             }}
         >

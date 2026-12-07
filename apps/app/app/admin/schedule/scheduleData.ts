@@ -17,6 +17,7 @@ import {
 import { cache } from 'react';
 import type { EntityStandardized } from '../../../lib/@types/EntityStandardized';
 import {
+    countScheduleTasksAwaitingConfirmation,
     getDayDeliveryRequests,
     getScheduledFieldsForDay,
     getScheduledOperationsForDay,
@@ -162,4 +163,17 @@ export function getScheduleDayData(date: Date, isToday: boolean) {
         getScheduleCalendarDateKey(date),
         isToday,
     );
+}
+
+/** Today's schedule tasks (including overdue ones) still awaiting confirmation. */
+export async function getScheduleUnconfirmedTaskCount() {
+    const { scheduledFields, scheduledOperations } = await getScheduleDayData(
+        new Date(),
+        true,
+    );
+
+    return countScheduleTasksAwaitingConfirmation({
+        scheduledFields,
+        scheduledOperations,
+    });
 }
