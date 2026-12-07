@@ -55,7 +55,7 @@ export function LandingHeroCopy() {
                     Kako funkcionira
                 </Button>
             </div>
-            <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-secondary-foreground">
+            <ul className="grid max-w-xl gap-x-6 gap-y-2 text-sm font-medium text-secondary-foreground sm:grid-cols-2">
                 <LandingCheckItem>
                     Gredica 2 × 1 m samo za tebe
                 </LandingCheckItem>
