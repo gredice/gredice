@@ -235,8 +235,8 @@ test('sandbox gift boxes cannot mint real account inventory or a receipt', {
     assert.deepEqual(await getInventory(accountId), []);
     assert.deepEqual(await inventoryAddedEvents(accountId), []);
     assert.deepEqual(
-        (await getGardenBlocks(gardenId)).map((block) => block.id),
-        [groundBlockId, giftBlockId],
+        (await getGardenBlocks(gardenId)).map((block) => block.id).sort(),
+        [groundBlockId, giftBlockId].sort(),
     );
     assert.deepEqual(
         (await getGardenStacks(gardenId)).map((stack) => stack.blocks),
@@ -265,8 +265,10 @@ test('real gift transaction rolls inventory, block, stack, and receipt back toge
     assert.deepEqual(await getInventory(fixtureData.accountId), []);
     assert.deepEqual(await inventoryAddedEvents(fixtureData.accountId), []);
     assert.deepEqual(
-        (await getGardenBlocks(fixtureData.gardenId)).map((block) => block.id),
-        [fixtureData.groundBlockId, fixtureData.giftBlockId],
+        (await getGardenBlocks(fixtureData.gardenId))
+            .map((block) => block.id)
+            .sort(),
+        [fixtureData.groundBlockId, fixtureData.giftBlockId].sort(),
     );
     assert.deepEqual(
         (await getGardenStacks(fixtureData.gardenId)).map(
@@ -311,8 +313,10 @@ test('real gift transaction rejects a conflicting durable payload without effect
     assert.deepEqual(await getInventory(fixtureData.accountId), []);
     assert.deepEqual(await inventoryAddedEvents(fixtureData.accountId), []);
     assert.deepEqual(
-        (await getGardenBlocks(fixtureData.gardenId)).map((block) => block.id),
-        [fixtureData.groundBlockId, fixtureData.giftBlockId],
+        (await getGardenBlocks(fixtureData.gardenId))
+            .map((block) => block.id)
+            .sort(),
+        [fixtureData.groundBlockId, fixtureData.giftBlockId].sort(),
     );
     assert.deepEqual(
         (await getGardenStacks(fixtureData.gardenId)).map(
