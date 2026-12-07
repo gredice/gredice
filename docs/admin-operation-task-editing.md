@@ -45,6 +45,7 @@ assignment rules, refunds, and notifications as the individual actions. Each
 task has its own result. On partial failure, the dialog reports the affected
 count and the schedule removes the optimistic changes for failed tasks. Queued
 edits use the committed versions returned for successful tasks.
+The `/admin/schedule` route allows up to 300 seconds for bulk server action requests.
 
 Validation:
 
