@@ -1,4 +1,5 @@
-import { SignedXml } from 'xml-crypto';
+import { encodeSpecialCharactersInText, SignedXml } from 'xml-crypto';
+import { formatIssuerName } from './helpers/formatIssuerName';
 import { getPkcs12KeyPair } from './pkcs12';
 
 export async function signXml(
@@ -6,12 +7,15 @@ export async function signXml(
     localName: string,
     creds: { cert: string; password: string },
 ) {
-    const { certPem, keyPem, issuer, serialNumber } = getPkcs12KeyPair(
+    const { certPem, keyPem, tbsCertificate, serialNumber } = getPkcs12KeyPair(
         creds.cert,
         creds.password,
     );
     // Sign the XML using xml-crypto
     try {
+        const issuerName = encodeSpecialCharactersInText(
+            formatIssuerName(tbsCertificate),
+        );
         // Create SignedXml instance
         const sig = new SignedXml({
             privateKey: keyPem,
@@ -29,17 +33,11 @@ export async function signXml(
                     )
                     .replace(/\s+/g, '');
 
-                // Get all attributes and concat them to a string
-                const issuerString =
-                    `OU=${issuer.find((attr) => attr.shortName === 'OU')?.value || ''},` +
-                    `O=${issuer.find((attr) => attr.shortName === 'O')?.value || ''},` +
-                    `C=${issuer.find((attr) => attr.shortName === 'C')?.value || ''}`;
-
                 return (
                     `<X509Data>` +
                     ` <X509Certificate>${strippedCert}</X509Certificate>` +
                     ` <X509IssuerSerial>` +
-                    `   <X509IssuerName>${issuerString}</X509IssuerName>` +
+                    `   <X509IssuerName>${issuerName}</X509IssuerName>` +
                     `   <X509SerialNumber>${serialNumber}</X509SerialNumber>` +
                     ` </X509IssuerSerial>` +
                     `</X509Data>`

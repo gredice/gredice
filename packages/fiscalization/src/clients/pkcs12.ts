@@ -39,7 +39,7 @@ export function getPkcs12KeyPair(p12Buffer: string, password: string) {
     return {
         keyPem,
         certPem,
-        issuer: cert.subject.attributes,
+        tbsCertificate: cert.tbsCertificate,
         serialNumber: BigInt(`0x${cert.serialNumber}`).toString(),
     };
 }
