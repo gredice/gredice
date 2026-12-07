@@ -27,6 +27,7 @@ import { getMarkdownNotFoundResponse } from './src/markdownNotFound';
 import { canonicalLegacyNewsPathname } from './src/newsPaths';
 import { toPageAlias } from './src/pageAliases';
 import { canonicalLegacyPlantSortPathname } from './src/plantSortPaths';
+import { publicMarkdownRoute } from './src/publicMarkdownPath';
 
 const postHogApiKey =
     process.env.NODE_ENV === 'development'
@@ -153,12 +154,20 @@ const proxyHandler: NextProxy = async (
     if (
         pathname === homepageMarkdownPath ||
         pathname === negotiatedHomepageMarkdownPath ||
+        pathname.startsWith(`${publicMarkdownRoute}/`) ||
         pathname === '/openapi.json' ||
         pathname === '/api' ||
         pathname === '/api/v1' ||
         pathname.startsWith('/api/v1/')
     ) {
         return NextResponse.next();
+    }
+
+    if (pathname.length > 4 && pathname.endsWith('.md')) {
+        const url = request.nextUrl.clone();
+        url.pathname = `${publicMarkdownRoute}${pathname.slice(0, -3)}`;
+        url.search = '';
+        return NextResponse.rewrite(url);
     }
 
     const homepageResponse =

@@ -1,0 +1,108 @@
+import type { NextRequest } from 'next/server';
+import { PUBLIC_SITE_ORIGIN } from '../../../../lib/seo/publicMetadata';
+import {
+    renderPublicPageMarkdown,
+    resolvePageLink,
+} from '../../../../lib/seo/renderPublicPageMarkdown';
+import { homepageMarkdownPath } from '../../../../src/landingContent';
+import { markdownNotFoundResponse } from '../../../../src/markdownNotFound';
+import { getPublicHtmlOrigin } from '../../../../src/publicHtmlOrigin';
+import { isPublicMarkdownSourcePath } from '../../../../src/publicMarkdownPath';
+
+const markdownHeaders = {
+    'Cache-Control': 'no-store',
+    'Content-Type': 'text/markdown; charset=utf-8',
+    'X-Robots-Tag': 'noindex',
+};
+const redirectStatuses = new Set([301, 302, 303, 307, 308]);
+
+function unavailable(method: string) {
+    return new Response(
+        method === 'HEAD' ? null : '# Stranica trenutačno nije dostupna\n',
+        {
+            status: 502,
+            headers: { ...markdownHeaders, 'Content-Language': 'hr' },
+        },
+    );
+}
+
+function markdownRedirect(location: string, status: number, source: URL) {
+    const target = resolvePageLink(location, source);
+    if (!target) return;
+
+    const sameSite =
+        target.origin === source.origin || target.origin === PUBLIC_SITE_ORIGIN;
+    let destination = target.href;
+    if (sameSite && target.pathname === '/') {
+        destination = homepageMarkdownPath;
+    } else if (sameSite && isPublicMarkdownSourcePath(target.pathname)) {
+        destination = `${target.pathname}.md`;
+    }
+
+    return new Response(null, {
+        status,
+        headers: { 'Cache-Control': 'no-store', Location: destination },
+    });
+}
+
+export async function GET(
+    request: NextRequest,
+    { params }: RouteContext<'/api/public-markdown/[...segments]'>,
+) {
+    const { segments } = await params;
+    const pathname = `/${segments.map(encodeURIComponent).join('/')}`;
+    if (!isPublicMarkdownSourcePath(pathname)) {
+        return markdownNotFoundResponse(request.method);
+    }
+
+    // Always use a trusted origin and fetch the anonymous HTML representation.
+    // Keep cookies, authorization and arbitrary query parameters out of the fetch.
+    const source = new URL(getPublicHtmlOrigin(request.nextUrl.origin));
+    source.pathname = pathname;
+    const pageUrl = new URL(source.pathname, PUBLIC_SITE_ORIGIN);
+
+    try {
+        const html = await fetch(source, {
+            cache: 'no-store',
+            headers: {
+                Accept: 'text/html',
+                // Request complete HTML using Next.js's HTML-only bot rendering.
+                'User-Agent': 'GrediceMarkdown/1.0 (Slackbot-compatible)',
+            },
+            redirect: 'manual',
+            signal: AbortSignal.timeout(12_000),
+        });
+
+        if (
+            html.status !== 200 ||
+            !html.headers.get('content-type')?.startsWith('text/html')
+        ) {
+            await html.body?.cancel();
+            const location = html.headers.get('location');
+            if (location && redirectStatuses.has(html.status)) {
+                return (
+                    markdownRedirect(location, html.status, source) ??
+                    unavailable(request.method)
+                );
+            }
+            if (html.status < 500)
+                return markdownNotFoundResponse(request.method);
+            return unavailable(request.method);
+        }
+
+        const page = renderPublicPageMarkdown(await html.text(), pageUrl);
+        if (!page) return markdownNotFoundResponse(request.method);
+
+        return new Response(request.method === 'HEAD' ? null : page.body, {
+            headers: {
+                ...markdownHeaders,
+                'Content-Language': page.language,
+                Link: `<${page.canonical.href}>; rel="canonical"`,
+            },
+        });
+    } catch {
+        return unavailable(request.method);
+    }
+}
+
+export const HEAD = GET;
