@@ -97,6 +97,33 @@ test('keeps AI evidence inline and opens the remaining note details on click', a
     await expect(details.getByText(/^Promjena:/)).toHaveCount(0);
 });
 
+test('filters the queue by raised beds that have requests', async ({
+    mount,
+    page,
+}) => {
+    await mount(<ApprovalTaskListHarness />);
+    const filter = page.getByRole('combobox', { name: 'Gredica' });
+    await filter.click();
+    await expect(page.getByRole('option')).toHaveText([
+        'Sve gredice',
+        'Gredica 2',
+        'Gredica #118',
+    ]);
+    await page.getByRole('option', { name: 'Gredica 2' }).click();
+    const list = page.getByRole('list', { name: 'Zahtjevi za odobrenje' });
+    await expect(list.getByRole('listitem')).toHaveCount(1);
+    await expect(
+        list.getByText('Polje 15: Grah Borlotto lingua di fuoco nano'),
+    ).toBeVisible();
+    await list.getByRole('button', { name: 'Odobri', exact: true }).click();
+    await expect(page.getByRole('status')).toHaveText(
+        'Nema zahtjeva za odobrenje za odabranu gredicu.',
+    );
+    await filter.click();
+    await page.getByRole('option', { name: 'Sve gredice' }).click();
+    await expect(list.getByRole('listitem')).toHaveCount(3);
+});
+
 for (const decision of ['Odobri', 'Odbij']) {
     test(`${decision} immediately removes its row and keeps processing other rows`, async ({
         mount,
