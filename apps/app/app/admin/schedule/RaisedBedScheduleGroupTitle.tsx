@@ -17,7 +17,7 @@ export function RaisedBedScheduleGroupTitle({
     durations,
 }: RaisedBedScheduleGroupTitleProps) {
     const label = (
-        <Row spacing={1} className="items-center">
+        <Row spacing={2} className="items-center">
             <RaisedBedIcon
                 physicalId={physicalId}
                 className="size-5"
