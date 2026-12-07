@@ -88,7 +88,6 @@ export default async function PlantPage(props: PageProps<'/biljke/[alias]'>) {
     const sowingOffer = getPlantSowingOffer(plant);
     const plantPath = KnownPages.Plant(plant.slug || plant.information.name);
     const plantUrl = `https://www.gredice.com${plantPath}`;
-    const plantPrice = plant.prices?.perPlant;
 
     // Map section IDs to their corresponding attribute cards
     const getAttributeCardsForSection = (sectionId: string) => {
@@ -120,7 +119,7 @@ export default async function PlantPage(props: PageProps<'/biljke/[alias]'>) {
         <div className="py-8">
             <StructuredDataScript
                 data={
-                    typeof plantPrice === 'number' && plantPrice > 0
+                    sowingOffer.price !== null
                         ? {
                               '@context': 'https://schema.org',
                               '@type': 'Product',
@@ -135,12 +134,11 @@ export default async function PlantPage(props: PageProps<'/biljke/[alias]'>) {
                               url: plantUrl,
                               offers: {
                                   '@type': 'Offer',
-                                  price: plantPrice.toFixed(2),
+                                  price: sowingOffer.price.toFixed(2),
                                   priceCurrency: 'EUR',
-                                  availability:
-                                      plant.store?.availableInStore === false
-                                          ? 'https://schema.org/OutOfStock'
-                                          : 'https://schema.org/InStock',
+                                  availability: sowingOffer.availableForSowing
+                                      ? 'https://schema.org/InStock'
+                                      : 'https://schema.org/OutOfStock',
                                   url: plantUrl,
                                   hasMerchantReturnPolicy: merchantReturnPolicy,
                               },
@@ -173,6 +171,7 @@ export default async function PlantPage(props: PageProps<'/biljke/[alias]'>) {
                 <PlantPageHeader
                     operations={operations}
                     plant={plant}
+                    sowingOffer={sowingOffer}
                     overviewContributors={contributors.sections.overview}
                     overviewEditTarget={{
                         entityTypeName: 'plant',

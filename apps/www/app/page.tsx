@@ -13,10 +13,12 @@ import { LandingProofStrip } from '../components/landing/LandingProofStrip';
 import { LandingResponsibilities } from '../components/landing/LandingResponsibilities';
 import { LandingSeasonalPlants } from '../components/landing/LandingSeasonalPlants';
 import { CtaBand } from '../components/shared/CtaBand';
+import { StructuredDataScript } from '../components/shared/seo/StructuredDataScript';
 import { FacebookCard } from '../components/social/FacebookCard';
 import { InstagramCard } from '../components/social/InstagramCard';
 import { WhatsAppCard } from '../components/social/WhatsAppCard';
 import { WinterModeToggle } from '../components/WinterModeToggle';
+import { PUBLIC_SITE_ORIGIN } from '../lib/seo/publicMetadata';
 import { KnownPages } from '../src/KnownPages';
 import { getDailyLandingFeaturedGardens } from './getLandingFeaturedGardens';
 import { LandingFeaturedGardens } from './LandingFeaturedGardens';
@@ -37,6 +39,38 @@ export default async function Home() {
 
     return (
         <Stack>
+            <StructuredDataScript
+                data={{
+                    '@context': 'https://schema.org',
+                    '@type': 'SoftwareApplication',
+                    '@id': `${PUBLIC_SITE_ORIGIN}/#application`,
+                    name: 'Gredice',
+                    description:
+                        'U aplikaciji Gredice planiraš svoj vrt, biraš biljke i pratiš njihov rast. Tim na partnerskom OPG-u uzgaja povrće, a plodove možeš naručiti na kućnu adresu.',
+                    url: new URL(KnownPages.Landing, PUBLIC_SITE_ORIGIN).href,
+                    applicationCategory: 'LifestyleApplication',
+                    runtimePlatform: 'Web browser',
+                    inLanguage: 'hr-HR',
+                    offers: {
+                        '@type': 'Offer',
+                        name: 'Pristup aplikaciji za planiranje vrta',
+                        price: 0,
+                        priceCurrency: 'EUR',
+                        availability: 'https://schema.org/InStock',
+                        url: KnownPages.GardenApp,
+                    },
+                    publisher: {
+                        '@type': 'Organization',
+                        name: 'Gredice d.o.o.',
+                        url: new URL(KnownPages.AboutUs, PUBLIC_SITE_ORIGIN)
+                            .href,
+                        sameAs: [
+                            'https://www.instagram.com/gredice_com',
+                            'https://www.facebook.com/profile.php?id=61572108740169',
+                        ],
+                    },
+                }}
+            />
             <div className="relative pb-4">
                 <Container
                     maxWidth="xl"

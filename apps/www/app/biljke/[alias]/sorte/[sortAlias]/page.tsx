@@ -13,7 +13,6 @@ import { getEntityContributors } from '../../../../../lib/community/getEntityCon
 import { getOperationsData } from '../../../../../lib/plants/getOperationsData';
 import { getPlantSortsData } from '../../../../../lib/plants/getPlantSortsData';
 import { getPlantsData } from '../../../../../lib/plants/getPlantsData';
-import { resolvePlantSowingPrice } from '../../../../../lib/plants/resolvePlantSowingPrice';
 import { createPublicMetadata } from '../../../../../lib/seo/publicMetadata';
 import { KnownPages } from '../../../../../src/KnownPages';
 import { merchantReturnPolicy } from '../../../../../src/merchantReturnPolicy';
@@ -194,11 +193,6 @@ export default async function PlantSortPage(
         sortData.slug || sortData.information.name,
     );
     const sortUrl = `https://www.gredice.com${sortPath}`;
-    const sowingPrice = resolvePlantSowingPrice(basePlantData, sortData);
-    const pricedSowingOffer =
-        sowingPrice !== null && sowingPrice.currentPrice > 0
-            ? sowingPrice
-            : null;
     const relationships = hasPlantRelationships(sortData.relationships)
         ? sortData.relationships
         : basePlantData.relationships;
@@ -215,7 +209,7 @@ export default async function PlantSortPage(
         <div className="py-8">
             <StructuredDataScript
                 data={
-                    pricedSowingOffer
+                    sowingOffer.price !== null
                         ? {
                               '@context': 'https://schema.org',
                               '@type': 'Product',
@@ -235,14 +229,11 @@ export default async function PlantSortPage(
                               url: sortUrl,
                               offers: {
                                   '@type': 'Offer',
-                                  price: pricedSowingOffer.currentPrice.toFixed(
-                                      2,
-                                  ),
+                                  price: sowingOffer.price.toFixed(2),
                                   priceCurrency: 'EUR',
-                                  availability:
-                                      sortData.store?.availableInStore === false
-                                          ? 'https://schema.org/OutOfStock'
-                                          : 'https://schema.org/InStock',
+                                  availability: sowingOffer.availableForSowing
+                                      ? 'https://schema.org/InStock'
+                                      : 'https://schema.org/OutOfStock',
                                   url: sortUrl,
                                   hasMerchantReturnPolicy: merchantReturnPolicy,
                               },
@@ -285,6 +276,7 @@ export default async function PlantSortPage(
                     operations={operations}
                     plant={basePlantData}
                     sort={sortData}
+                    sowingOffer={sowingOffer}
                     overviewContributors={contributors.sections.overview}
                     overviewEditTarget={{
                         entityTypeName: 'plantSort',

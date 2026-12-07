@@ -19,7 +19,7 @@ import { getPlantInforationSections } from './getPlantInforationSections';
 import { PlantCalendarPicker } from './PlantCalendarPicker';
 import { PlantSowingOffer } from './PlantSowingOffer';
 import { plantHealthSectionId } from './plantPageSections';
-import { getPlantSowingOffer } from './plantSowingOfferData';
+import type { PlantSowingOfferData } from './plantSowingOfferData';
 import { VerifiedInformationBadge } from './VerifiedInformationBadge';
 
 type InformationWithAlternativeName = {
@@ -65,6 +65,7 @@ export function PlantPageHeader({
     overviewEditTarget,
     plant,
     sort,
+    sowingOffer,
 }: {
     operations?: readonly OperationData[];
     /** Gardeners whose accepted suggestions shaped the overview. */
@@ -72,6 +73,7 @@ export function PlantPageHeader({
     overviewEditTarget?: OverviewEditTarget;
     plant: PlantData & { isRecommended: boolean | null | undefined };
     sort?: PlantSortDataWithRelationships;
+    sowingOffer: PlantSowingOfferData;
 }) {
     const informationSections = getPlantInforationSections(
         plant,
@@ -117,7 +119,6 @@ export function PlantPageHeader({
     const alternativeNames =
         formatAlternativeNames(sort?.information) ||
         formatAlternativeNames(plant.information);
-    const sowingOffer = getPlantSowingOffer(plant, sort);
     const displayName = sort?.information?.name ?? plant.information.name;
 
     return (
