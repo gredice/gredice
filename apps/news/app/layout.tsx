@@ -3,6 +3,7 @@ import {
     PublicFooter,
     PublicHeader,
 } from '@gredice/ui/PublicChrome';
+import { mainContentId, SkipLink } from '@gredice/ui/SkipLink';
 import { UierReview } from '@gredice/ui/UierReview';
 import { Analytics } from '@vercel/analytics/react';
 import type { Metadata, Viewport } from 'next';
@@ -48,6 +49,7 @@ export default function RootLayout({
     return (
         <html lang="hr" translate="no" suppressHydrationWarning>
             <body className={`${montserrat.variable} min-h-dvh antialiased`}>
+                <SkipLink />
                 <style>{'@view-transition { navigation: auto; }'}</style>
                 <PublicChromeProvider
                     apiBasePath="/novosti/api/gredice"
@@ -58,7 +60,11 @@ export default function RootLayout({
                             apiBasePath="/novosti/api/gredice"
                             linkMode="www-origin"
                         />
-                        <main className="relative mt-[calc(4rem+env(safe-area-inset-top,0px))] flex-1">
+                        <main
+                            className="relative mt-[calc(4rem+env(safe-area-inset-top,0px))] flex-1 scroll-mt-[calc(4rem+env(safe-area-inset-top,0px))]"
+                            id={mainContentId}
+                            tabIndex={-1}
+                        >
                             {children}
                         </main>
                         <PublicFooter linkMode="www-origin" />

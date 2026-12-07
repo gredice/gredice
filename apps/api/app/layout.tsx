@@ -1,4 +1,5 @@
 import { shouldInjectVercelAnalytics } from '@gredice/js/observability';
+import { mainContentId, SkipLink } from '@gredice/ui/SkipLink';
 import { Stack } from '@gredice/ui/Stack';
 import { UierReview } from '@gredice/ui/UierReview';
 import { PostHogPageView, PostHogProvider } from '@posthog/next';
@@ -58,7 +59,13 @@ export default function RootLayout({
                         />
                     </Link>
                 </header>
-                {children}
+                <div
+                    className="scroll-mt-[calc(62px+env(safe-area-inset-top,0px))]"
+                    id={mainContentId}
+                    tabIndex={-1}
+                >
+                    {children}
+                </div>
             </Stack>
             {injectVercelAnalytics && <Analytics />}
             <UierReview project="api" />
@@ -68,6 +75,7 @@ export default function RootLayout({
     return (
         <html lang="en">
             <body className="antialiased min-h-screen flex bg-background text-foreground">
+                <SkipLink label="Skip to main content" />
                 {postHogApiKey ? (
                     <PostHogProvider
                         apiKey={postHogApiKey}

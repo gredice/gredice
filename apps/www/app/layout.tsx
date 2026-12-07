@@ -5,6 +5,7 @@ import { Analytics } from '@vercel/analytics/react';
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { PublicFooter, PublicHeader } from '@gredice/ui/PublicChrome';
+import { mainContentId, SkipLink } from '@gredice/ui/SkipLink';
 import { Stack } from '@gredice/ui/Stack';
 import { UierReview } from '@gredice/ui/UierReview';
 import { PostHogPageView, PostHogProvider } from '@posthog/next';
@@ -119,10 +120,15 @@ export default async function RootLayout({
         process.env.NEXT_PUBLIC_POSTHOG_HOST;
     const content = (
         <ClientAppProvider>
+            <SkipLink />
             <ImpersonationBanner />
             <Stack className="[padding-bottom:env(safe-area-inset-bottom,0px)] [padding-left:env(safe-area-inset-left,0px)] [padding-right:env(safe-area-inset-right,0px)]">
                 <PublicHeader />
-                <main className="relative mt-[calc(4rem+env(safe-area-inset-top,0px))]">
+                <main
+                    className="relative mt-[calc(4rem+env(safe-area-inset-top,0px))]"
+                    id={mainContentId}
+                    tabIndex={-1}
+                >
                     <LayoutContainer>{children}</LayoutContainer>
                 </main>
                 <PublicFooter />

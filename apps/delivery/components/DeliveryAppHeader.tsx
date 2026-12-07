@@ -1,5 +1,6 @@
 import { Chip } from '@gredice/ui/Chip';
 import { Leaf, Shield, ShoppingCart, Truck, User } from '@gredice/ui/icons';
+import { SkipLink } from '@gredice/ui/SkipLink';
 import { Typography } from '@gredice/ui/Typography';
 import { UierReview, UierReviewToggle } from '@gredice/ui/UierReview';
 import { LogoutButton } from './auth/LogoutButton';
@@ -32,6 +33,7 @@ export function DeliveryAppHeader({
         );
     return (
         <header className="sticky top-0 z-20 border-b bg-background/95 pb-3 [padding-top:calc(env(safe-area-inset-top,0px)+0.75rem)] [padding-right:calc(env(safe-area-inset-right,0px)+1rem)] [padding-left:calc(env(safe-area-inset-left,0px)+1rem)] backdrop-blur">
+            <SkipLink />
             <UierReview project="delivery" />
             <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">

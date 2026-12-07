@@ -31,16 +31,14 @@ export default async function CmsPagePreviewPage({
     const content = parseCmsPageContentJson(page.content);
 
     return (
-        <main>
-            <SectionsView
-                sectionsData={resolveFaqSections(
-                    content.sectionsData,
-                    await getEntitiesFormatted<SharedFaqEntry>('faq'),
-                )}
-                componentsRegistry={sectionsComponentRegistry}
-                renderMode={content.renderMode}
-                renderMaxWidth={content.renderMaxWidth}
-            />
-        </main>
+        <SectionsView
+            sectionsData={resolveFaqSections(
+                content.sectionsData,
+                await getEntitiesFormatted<SharedFaqEntry>('faq'),
+            )}
+            componentsRegistry={sectionsComponentRegistry}
+            renderMode={content.renderMode}
+            renderMaxWidth={content.renderMaxWidth}
+        />
     );
 }
