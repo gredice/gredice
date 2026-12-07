@@ -15,7 +15,5 @@ export { MobileHeader } from './MobileHeader';
 export { MobileNav } from './MobileNav';
 export { Nav } from './Nav';
 export { NavContext, type NavContextType } from './NavContext';
-export { NavGroup } from './NavGroup';
 export { NavItem } from './NavItem';
-export { NavSection } from './NavSection';
 export { ProfileNavItem } from './ProfileNavItem';

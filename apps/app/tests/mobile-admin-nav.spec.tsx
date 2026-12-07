@@ -1,10 +1,7 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { MobileAdminNavHarness } from '../playwright/MobileAdminNavHarness';
 
-test('mobile drawer contains keyboard focus and restores it on close', async ({
-    mount,
-    page,
-}) => {
+test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.route('**/api/users/current-claims', (route) =>
         route.fulfill({
@@ -15,6 +12,12 @@ test('mobile drawer contains keyboard focus and restores it on close', async ({
             },
         }),
     );
+});
+
+test('mobile drawer contains keyboard focus and restores it on close', async ({
+    mount,
+    page,
+}) => {
     await mount(<MobileAdminNavHarness />);
     const opener = page.getByRole('button', { name: 'Otvori izbornik' });
     const dialog = page.getByRole('dialog', {
@@ -42,9 +45,10 @@ test('mobile drawer contains keyboard focus and restores it on close', async ({
         .toBe(true);
     await page.keyboard.press('Tab');
     await expect(close).toBeFocused();
+    // The module rail starts with the profile menu; the panel keeps the review button.
     await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
-    await expect(review).toBeFocused();
+    await expect(dialog.getByRole('button', { name: 'Ana' })).toBeFocused();
+    await expect(review).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
     await expect(opener).toBeFocused();
@@ -59,4 +63,60 @@ test('mobile drawer contains keyboard focus and restores it on close', async ({
     await page.keyboard.press('Enter');
     await expect(dialog).not.toBeVisible();
     await expect(opener).toBeFocused();
+});
+
+test('module rail switches the panel and search finds pages in every module', async ({
+    mount,
+    page,
+}) => {
+    await mount(<MobileAdminNavHarness />);
+    await page.getByRole('button', { name: 'Otvori izbornik' }).click();
+    const dialog = page.getByRole('dialog', {
+        name: 'Administracijski izbornik',
+    });
+    const panelTitle = dialog.locator('[data-gredice-admin-nav-panel] h2');
+    await expect(panelTitle).toHaveText('Početna');
+
+    const management = dialog.getByRole('button', { name: 'Upravljanje' });
+    await expect(management).toHaveAttribute('aria-pressed', 'false');
+    await management.click();
+    await expect(management).toHaveAttribute('aria-pressed', 'true');
+    await expect(panelTitle).toHaveText('Upravljanje');
+    await expect(dialog.getByRole('link', { name: 'Raspored' })).toBeVisible();
+
+    const reports = dialog.getByRole('button', { name: 'Izvještaji' });
+    await expect(reports).toHaveAttribute('aria-expanded', 'true');
+    await reports.click();
+    await expect(reports).toHaveAttribute('aria-expanded', 'false');
+    await expect(
+        dialog.getByRole('link', { name: 'Statistika sijanja' }),
+    ).toBeHidden();
+
+    const search = dialog.getByRole('searchbox', {
+        name: 'Traži stranicu u svim modulima',
+    });
+    await search.fill('farme cijene');
+    await expect(panelTitle).toHaveText('Rezultati pretrage');
+    await expect(
+        dialog.getByRole('heading', { name: 'Administracija · Farme' }),
+    ).toBeVisible();
+    await expect(
+        dialog.getByRole('link', { name: 'Cijene radnji' }),
+    ).toBeVisible();
+
+    await search.fill('izvjestaji');
+    await expect(
+        dialog.getByRole('link', { name: 'Statistika sijanja' }),
+    ).toBeVisible();
+
+    await search.fill('nepostojece');
+    await expect(
+        dialog.getByText('Nema stranica za „nepostojece”'),
+    ).toBeVisible();
+
+    // Escape clears the search before it can close the drawer.
+    await search.press('Escape');
+    await expect(search).toHaveValue('');
+    await expect(dialog).toBeVisible();
+    await expect(panelTitle).toHaveText('Upravljanje');
 });
