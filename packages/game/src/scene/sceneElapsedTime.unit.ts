@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createSceneElapsedTimeReader } from './sceneElapsedTime';
+import { createSceneElapsedTimeReaders } from './sceneElapsedTime';
 
 test('semantic scene time advances through idle/hidden periods without animation frames', () => {
     let now = 1234;
-    const read = createSceneElapsedTimeReader(
+    const { readElapsedTimeSeconds: read } = createSceneElapsedTimeReaders(
         () => now,
         () => undefined,
     );
@@ -15,17 +15,20 @@ test('semantic scene time advances through idle/hidden periods without animation
     assert.equal(read(), 450);
 });
 
-test('one stable reader switches between exact frozen time and provider lifetime elapsed time', () => {
+test('the wall clock keeps advancing while semantic scene time is frozen', () => {
     let now = 1000;
     let fixed: number | undefined = 0;
-    const read = createSceneElapsedTimeReader(
-        () => now,
-        () => fixed,
-    );
+    const { readElapsedTimeSeconds, readWallClockSeconds } =
+        createSceneElapsedTimeReaders(
+            () => now,
+            () => fixed,
+        );
     now += 90_000;
-    assert.equal(read(), 0);
+    assert.equal(readElapsedTimeSeconds(), 0);
+    assert.equal(readWallClockSeconds(), 90);
     fixed = 128.25;
-    assert.equal(read(), 128.25);
+    assert.equal(readElapsedTimeSeconds(), 128.25);
+    assert.equal(readWallClockSeconds(), 90);
     fixed = undefined;
-    assert.equal(read(), 90);
+    assert.equal(readElapsedTimeSeconds(), 90);
 });

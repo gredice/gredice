@@ -27,6 +27,7 @@ import { useBlockData } from '../../hooks/useBlockData';
 import {
     sceneFrameRates,
     useSceneTimeInvalidation,
+    useSceneWallClockTimeReader,
 } from '../../scene/SceneTime';
 import type { Block } from '../../types/Block';
 import type { Stack } from '../../types/Stack';
@@ -114,6 +115,7 @@ const avatarWalkSpeed = 2.15;
 const avatarRunSpeed = 4.68;
 const avatarCrouchSpeed = 0.63;
 const avatarRoamSpeed = 0.55;
+const initialAvatarRoamDelaySeconds = 4;
 const avatarAcceleration = 28;
 const avatarDeceleration = 22;
 const avatarGravity = 11.8;
@@ -204,8 +206,18 @@ type AvatarRig = {
 type AvatarRoamState = {
     destination?: GardenAvatarPoint;
     route: GardenAvatarPoint[];
-    waitUntil: number;
+    resumeAtSimulationTime?: number;
 };
+
+export function hasGardenAvatarRoamWaitElapsed(
+    resumeAtSimulationTime: number | undefined,
+    simulationSeconds: number,
+    readWallClockSeconds: () => number,
+) {
+    return resumeAtSimulationTime === undefined
+        ? readWallClockSeconds() >= initialAvatarRoamDelaySeconds
+        : simulationSeconds >= resumeAtSimulationTime;
+}
 
 function createRandom(seed: number) {
     let state = seed >>> 0;
@@ -718,6 +730,7 @@ export function GardenAvatar({
     );
     const fishingBoatRegistry = useFishingBoatRegistry();
     const { camera, clock, gl, scene } = useThree();
+    const readWallClockSeconds = useSceneWallClockTimeReader();
     const actorRef = useRef<Group>(null);
     const yawRef = useRef(0);
     const pitchRef = useRef(-0.08);
@@ -748,7 +761,7 @@ export function GardenAvatar({
     const avatarActive = view !== 'overview';
     const roamSeedRef = useRef(hashAvatarSeed(roamSeed));
     const randomRef = useRef(createRandom(roamSeedRef.current));
-    const roamRef = useRef<AvatarRoamState>({ route: [], waitUntil: 4 });
+    const roamRef = useRef<AvatarRoamState>({ route: [] });
     const distanceWalkedRef = useRef(0);
     const gaitAmountRef = useRef(0);
     const crouchingRef = useRef(false);
@@ -1569,15 +1582,22 @@ export function GardenAvatar({
             if (
                 !roamPathTask.pending &&
                 roam.route.length === 0 &&
-                now >= roam.waitUntil
+                roamCandidates.length > 0 &&
+                hasGardenAvatarRoamWaitElapsed(
+                    roam.resumeAtSimulationTime,
+                    now,
+                    readWallClockSeconds,
+                )
             ) {
                 const random = randomRef.current;
                 const target =
                     roamCandidates[
                         Math.floor(random() * roamCandidates.length)
                     ];
-                if (target) planRoamRoute(actor.position, target);
-                roam.waitUntil = now + 3.5 + random() * 4;
+                if (target) {
+                    planRoamRoute(actor.position, target);
+                    roam.resumeAtSimulationTime = now + 3.5 + random() * 4;
+                }
             }
 
             const target = roam.route[0];
@@ -1589,7 +1609,8 @@ export function GardenAvatar({
                     roam.route.shift();
                     if (roam.route.length === 0) {
                         roam.destination = undefined;
-                        roam.waitUntil = now + 2.5 + randomRef.current() * 4;
+                        roam.resumeAtSimulationTime =
+                            now + 2.5 + randomRef.current() * 4;
                     }
                 } else {
                     const travel = Math.min(distance, avatarRoamSpeed * delta);
@@ -1621,7 +1642,7 @@ export function GardenAvatar({
                     if (movement.collided && moved < 0.002) {
                         roam.destination = undefined;
                         roam.route = [];
-                        roam.waitUntil = now + 1.5;
+                        roam.resumeAtSimulationTime = now + 1.5;
                     }
                 }
             }
