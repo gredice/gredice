@@ -23,7 +23,7 @@ import {
 import type { RuntimeFrameLoopProfileTelemetry } from './gameProfileMetadata';
 import { bindRuntimeFrameLoopProfileTelemetry } from './gameProfileMetadata';
 import { SceneSpringAnimationContext } from './SceneSpringContext';
-import { createSceneElapsedTimeReader } from './sceneElapsedTime';
+import { createSceneElapsedTimeReaders } from './sceneElapsedTime';
 import {
     createScenePostRenderDispatcher,
     type ScenePostRenderListener,
@@ -76,6 +76,7 @@ type SceneTimeContextValue = {
     flushScenePostRender: (timestampMs: number) => boolean;
     timeUniform: IUniform<number>;
     readElapsedTimeSeconds: () => number;
+    readWallClockSeconds: () => number;
 };
 
 const SceneTimeContext = createContext<SceneTimeContextValue | null>(null);
@@ -130,8 +131,8 @@ export function SceneTimeProvider({
     );
     const fixedTimeRef = useRef(fixedTime);
     fixedTimeRef.current = fixedTime;
-    const [readElapsedTimeSeconds] = useState(() =>
-        createSceneElapsedTimeReader(
+    const [elapsedTimeReaders] = useState(() =>
+        createSceneElapsedTimeReaders(
             () => globalThis.performance.now(),
             () => fixedTimeRef.current,
         ),
@@ -396,7 +397,7 @@ export function SceneTimeProvider({
             subscribeRuntimeVisibility: (listener) =>
                 scheduler.subscribeVisibility(listener),
             timeUniform,
-            readElapsedTimeSeconds,
+            ...elapsedTimeReaders,
         }),
         [
             continuousRenderLeasesEnabled,
@@ -406,7 +407,7 @@ export function SceneTimeProvider({
             rootRuntime,
             scheduler,
             timeUniform,
-            readElapsedTimeSeconds,
+            elapsedTimeReaders,
         ],
     );
 
@@ -436,6 +437,11 @@ export function useSceneTimeUniform() {
 /** Rare semantic events share provider lifetime time, including idle/hidden elapsed periods. */
 export function useSceneElapsedTimeReader() {
     return useSceneTimeContext().readElapsedTimeSeconds;
+}
+
+/** Monotonic time since the scene provider mounted, including in frozen scenes. */
+export function useSceneWallClockTimeReader() {
+    return useSceneTimeContext().readWallClockSeconds;
 }
 
 export function useSceneFixedTimeSeconds() {
