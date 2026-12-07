@@ -151,8 +151,8 @@ export async function ScheduleDayOperationsSection({
         )
         .map((operation) => ({
             id: operation.id,
-            expectedEntityId: operation.entityId,
-            expectedTaskVersionEventId: operation.taskVersionEventId,
+            entityId: operation.entityId,
+            taskVersionEventId: operation.taskVersionEventId,
             farmUsers: assignableFarmUsersByOperationId[operation.id] ?? [],
             assignmentRequired: operation.isAccepted,
         }));

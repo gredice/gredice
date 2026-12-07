@@ -42,6 +42,29 @@ export const Image: Story = {
     },
 };
 
+/** Built-in portraits load a 128px thumbnail unless `imageSizes` asks for more. */
+export const ImageSizes: Story = {
+    render: () => (
+        <Row spacing={3}>
+            {(['sm', 'md', 'lg'] as const).map((size) => (
+                <Avatar
+                    key={size}
+                    alt={`Bradati farmer ${size}`}
+                    size={size}
+                    src="https://cdn.gredice.com/avatars/bearded-farmer.webp"
+                />
+            ))}
+            <Avatar
+                alt="Bradati farmer uvećan"
+                className="size-28"
+                imageSizes="112px"
+                size="lg"
+                src="https://cdn.gredice.com/avatars/bearded-farmer.webp"
+            />
+        </Row>
+    ),
+};
+
 export const Group: Story = {
     render: () => (
         <Row spacing={0}>

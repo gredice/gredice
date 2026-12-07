@@ -15,7 +15,6 @@ export function BulkAssignRaisedBedHarness({
     initialOperations: Operations;
 }) {
     const [operations, setOperations] = useState(initialOperations);
-    const [submitted, setSubmitted] = useState<string[] | null>(null);
 
     useEffect(() => {
         const handleTargets = (event: Event) => {
@@ -34,11 +33,7 @@ export function BulkAssignRaisedBedHarness({
                 physicalId="7"
                 fields={[]}
                 operations={operations}
-                onSubmit={setSubmitted}
             />
-            <output data-testid="submitted">
-                {submitted ? `[${submitted.join(',')}]` : 'none'}
-            </output>
         </div>
     );
 }

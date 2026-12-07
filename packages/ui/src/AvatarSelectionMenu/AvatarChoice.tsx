@@ -31,6 +31,7 @@ export function AvatarChoice({
                 alt=""
                 size="lg"
                 className="size-16"
+                imageSizes="64px"
             />
             <span className="min-h-8 text-xs font-medium leading-4">
                 {label}

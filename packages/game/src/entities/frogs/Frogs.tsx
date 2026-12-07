@@ -45,9 +45,9 @@ import {
 import { useFaunaActorCulling } from '../animals/useFaunaActorCulling';
 import { useFaunaAnimations } from '../animals/useFaunaAnimations';
 import type { CatPathPoint } from '../cats/catPathfinding';
+import { requestPathfinding } from '../pathfinding/pathfindingClient';
+import { usePathfindingTask } from '../pathfinding/usePathfinding';
 import {
-    chooseFrogEscapePlan,
-    chooseFrogHopPlan,
     type FrogHopPlan,
     frogEscapeRepathCooldownSeconds,
     getFrogBlinkDelaySeconds,
@@ -57,6 +57,7 @@ import {
     getFrogHopDurationSeconds,
     getFrogHopMotion,
     isAvatarNearFrog,
+    rankFrogHopTargets,
 } from './frogBehavior';
 import {
     createFrogHabitats,
@@ -297,6 +298,7 @@ function Frog({ candidate }: { candidate: FrogSpawnCandidate }) {
     const targetDebugRef = useRef<Group>(null);
     const randomRef = useRef(createFrogRandom(candidate.seed));
     const runtimeRef = useRef<FrogRuntimeState | null>(null);
+    const pathTask = usePathfindingTask(candidate.habitat);
     const activeAnimationRef = useRef<FrogAnimationName>('Frog_Idle');
     const lastDebugCommandSequenceRef = useRef(0);
     const lastDebugUpdateRef = useRef(0);
@@ -377,6 +379,87 @@ function Frog({ candidate }: { candidate: FrogSpawnCandidate }) {
         }
     }, [animalTargetsDebugVisible]);
 
+    function beginPlan(
+        plan: FrogHopPlan,
+        isEscape: boolean,
+        from: Vector3,
+        now: number,
+    ) {
+        const runtime = makeMovingState({
+            escape: isEscape,
+            from,
+            now,
+            plan,
+        });
+        runtimeRef.current = runtime;
+        setPathDebugPoints(
+            animalPathfindingDebugVisible
+                ? plan.pathfinding.points.map(debugPathPoint)
+                : [],
+        );
+    }
+
+    function planEscape(
+        target: FrogTarget,
+        from: Vector3,
+        avatar: { x: number; z: number },
+    ) {
+        const origin = from.clone();
+        pathTask.start(
+            (signal) =>
+                requestPathfinding(
+                    'frogEscape',
+                    {
+                        avatar,
+                        currentTarget: target,
+                        from: origin,
+                        habitat: candidate.habitat,
+                    },
+                    signal,
+                    'interaction',
+                ),
+            (plan, now) => {
+                if (plan) beginPlan(plan, true, origin, now);
+            },
+        );
+    }
+
+    function planHop(target: FrogTarget, from: Vector3, debug: boolean) {
+        const origin = from.clone();
+        const habitat = candidate.habitat;
+        const random = randomRef.current;
+        const candidates = rankFrogHopTargets({
+            currentTarget: target,
+            from: origin,
+            habitat,
+            random,
+        });
+        if (candidates.length === 0) return false;
+        pathTask.start(
+            (signal) =>
+                requestPathfinding(
+                    'frogHop',
+                    {
+                        candidates,
+                        from: origin,
+                        habitat,
+                    },
+                    signal,
+                    debug ? 'interaction' : 'background',
+                ),
+            (plan, now) => {
+                if (plan) beginPlan(plan, false, origin, now);
+                else if (!debug)
+                    runtimeRef.current = makeSettledState({
+                        now,
+                        random,
+                        target,
+                    });
+            },
+        );
+        return true;
+    }
+
     useFaunaFrame(({ clock }, delta) => {
         const group = groupRef.current;
         if (!group) {
@@ -384,6 +467,7 @@ function Frog({ candidate }: { candidate: FrogSpawnCandidate }) {
         }
 
         const now = clock.elapsedTime;
+        pathTask.apply(now);
         const random = randomRef.current;
         let runtime = runtimeRef.current;
         const setAnimation = (animation: FrogAnimationName) => {
@@ -392,20 +476,6 @@ function Frog({ candidate }: { candidate: FrogSpawnCandidate }) {
             }
             activeAnimationRef.current = animation;
             setActiveAnimation(animation);
-        };
-        const beginPlan = (plan: FrogHopPlan, isEscape: boolean) => {
-            runtime = makeMovingState({
-                escape: isEscape,
-                from: group.position.clone(),
-                now,
-                plan,
-            });
-            runtimeRef.current = runtime;
-            setPathDebugPoints(
-                animalPathfindingDebugVisible
-                    ? plan.pathfinding.points.map(debugPathPoint)
-                    : [],
-            );
         };
 
         if (!runtime) {
@@ -424,6 +494,7 @@ function Frog({ candidate }: { candidate: FrogSpawnCandidate }) {
 
         const reconciledTarget = reconcileFrogTarget(candidate, runtime.target);
         if (reconciledTarget.requiresReset) {
+            pathTask.cancel();
             group.position.set(
                 reconciledTarget.target.position.x,
                 reconciledTarget.target.position.y,
@@ -451,16 +522,12 @@ function Frog({ candidate }: { candidate: FrogSpawnCandidate }) {
             now >= nextEscapeAtRef.current &&
             !(runtime.phase === 'moving' && runtime.escape)
         ) {
-            const escapePlan = chooseFrogEscapePlan({
-                avatar: gardenAvatarPresence.position,
-                currentTarget: runtime.target,
-                from: group.position,
-                habitat: candidate.habitat,
-            });
-            if (escapePlan) {
-                nextEscapeAtRef.current = now + frogEscapeRepathCooldownSeconds;
-                beginPlan(escapePlan, true);
-            }
+            planEscape(
+                runtime.target,
+                group.position,
+                gardenAvatarPresence.position,
+            );
+            nextEscapeAtRef.current = now + frogEscapeRepathCooldownSeconds;
         }
 
         if (
@@ -475,6 +542,7 @@ function Frog({ candidate }: { candidate: FrogSpawnCandidate }) {
                 animalDebugCommand.targetId === candidate.id
             ) {
                 if (animalDebugCommand.behavior === 'croak') {
+                    pathTask.cancel();
                     runtime = {
                         ...makeSettledState({
                             now,
@@ -485,6 +553,7 @@ function Frog({ candidate }: { candidate: FrogSpawnCandidate }) {
                     };
                     runtimeRef.current = runtime;
                 } else if (animalDebugCommand.behavior === 'idle') {
+                    pathTask.cancel();
                     runtime = {
                         ...makeSettledState({
                             now,
@@ -495,30 +564,19 @@ function Frog({ candidate }: { candidate: FrogSpawnCandidate }) {
                     };
                     runtimeRef.current = runtime;
                 } else if (animalDebugCommand.behavior === 'escape') {
-                    const escapePlan = chooseFrogEscapePlan({
-                        avatar: {
-                            x: group.position.x - 0.4,
-                            z: group.position.z - 0.4,
-                        },
-                        currentTarget: runtime.target,
-                        from: group.position,
-                        habitat: candidate.habitat,
+                    planEscape(runtime.target, group.position, {
+                        x: group.position.x - 0.4,
+                        z: group.position.z - 0.4,
                     });
-                    if (escapePlan) {
-                        beginPlan(escapePlan, true);
-                    }
                 } else if (animalDebugCommand.behavior === 'hop') {
-                    const hopPlan = chooseFrogHopPlan({
-                        currentTarget: runtime.target,
-                        from: group.position,
-                        habitat: candidate.habitat,
-                        random,
-                    });
-                    if (hopPlan) {
-                        beginPlan(hopPlan, false);
-                    }
+                    planHop(runtime.target, group.position, true);
                 }
             }
+        }
+
+        if (pathTask.pending) {
+            if (runtime.phase === 'moving') runtime.startedAt += delta;
+            return;
         }
 
         if (targetDebugRef.current) {
@@ -614,15 +672,7 @@ function Frog({ candidate }: { candidate: FrogSpawnCandidate }) {
             return;
         }
 
-        const plan = chooseFrogHopPlan({
-            currentTarget: runtime.target,
-            from: group.position,
-            habitat: candidate.habitat,
-            random,
-        });
-        if (plan) {
-            beginPlan(plan, false);
-        } else {
+        if (!planHop(runtime.target, group.position, false)) {
             runtimeRef.current = makeSettledState({
                 now,
                 random,

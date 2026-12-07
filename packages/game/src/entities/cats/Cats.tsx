@@ -63,6 +63,8 @@ import {
 } from '../animals/FaunaRuntimeProvider';
 import { useFaunaActorCulling } from '../animals/useFaunaActorCulling';
 import { useFaunaAnimations } from '../animals/useFaunaAnimations';
+import { requestPathfinding } from '../pathfinding/pathfindingClient';
+import { usePathfindingTask } from '../pathfinding/usePathfinding';
 import {
     type CatBehavior,
     type CatWeather,
@@ -72,11 +74,10 @@ import {
     pickCatBehavior,
     shouldCatSeekCover,
 } from './catBehavior';
-import {
-    type CatPathCell,
-    type CatPathResult,
-    type CatPathSurface,
-    findCatPath,
+import type {
+    CatPathCell,
+    CatPathResult,
+    CatPathSurface,
 } from './catPathfinding';
 
 type CatWeatherOverride = Partial<NonNullable<GameState['weather']>>;
@@ -1035,19 +1036,21 @@ function chooseDebugTarget({
     return null;
 }
 
-function makeMovingState({
+async function makeMovingState({
     blockedCells,
     from,
     fromTarget,
     groundSurfaces,
-    now,
+    signal,
+    priority,
     target,
 }: {
     blockedCells?: CatPathCell[];
     from: Vector3;
     fromTarget?: CatTarget;
     groundSurfaces?: CatGroundSurface[];
-    now: number;
+    signal: AbortSignal;
+    priority: 'background' | 'interaction';
     target: CatTarget;
 }) {
     const walkFrom = fromTarget
@@ -1060,13 +1063,18 @@ function makeMovingState({
         walkTo.y = getCatWalkYAt(walkTo, groundSurfaces);
     }
 
-    const pathfinding = findCatPath({
-        blockedCells: blockedCells ?? [],
-        from: walkFrom,
-        surfaces: resolvedGroundSurfaces,
-        to: walkTo,
-    });
-    if (pathfinding.status === 'unreachable') {
+    const pathfinding = await requestPathfinding(
+        'cat',
+        {
+            blockedCells: blockedCells ?? [],
+            from: walkFrom,
+            surfaces: resolvedGroundSurfaces,
+            to: walkTo,
+        },
+        signal,
+        priority,
+    );
+    if (!pathfinding || pathfinding.status === 'unreachable') {
         return null;
     }
 
@@ -1084,7 +1092,7 @@ function makeMovingState({
         path,
         pathDistance,
         pathfinding,
-        startedAt: now,
+        startedAt: 0,
         target,
         to: walkTo,
     } satisfies MovingCatState;
@@ -1301,6 +1309,7 @@ function Cat({
     const targetDebugRef = useRef<Group>(null);
     const randomRef = useRef(createRandom(habitat.seed));
     const runtimeRef = useRef<CatRuntimeState | null>(null);
+    const pathTask = usePathfindingTask(habitat);
     const lastAnimalDebugUpdateRef = useRef(0);
     const lastAnimalPresenceUpdateRef = useRef(0);
     const lastDebugCommandSequenceRef = useRef(0);
@@ -1453,6 +1462,7 @@ function Cat({
         });
 
         if (group.position.distanceTo(target.position) < 0.08) {
+            pathTask.cancel();
             runtimeRef.current = makeSettledState({
                 now,
                 random,
@@ -1463,18 +1473,46 @@ function Cat({
             return;
         }
 
-        const movingState = makeMovingState({
-            blockedCells: habitat.blockedCells,
-            from: group.position.clone(),
-            fromTarget:
-                runtime.phase === 'settled' ? runtime.target : undefined,
-            groundSurfaces: habitat.groundSurfaces,
-            now,
+        planMovement(
             target,
-        });
-        if (movingState) {
-            runtimeRef.current = movingState;
-        }
+            group.position,
+            runtime.phase === 'settled' ? runtime.target : undefined,
+            'interaction',
+        );
+    }
+
+    function planMovement(
+        target: CatTarget,
+        from: Vector3,
+        fromTarget: CatTarget | undefined,
+        priority: 'background' | 'interaction',
+        fallback?: CatTarget,
+    ) {
+        pathTask.start(
+            (signal) =>
+                makeMovingState({
+                    blockedCells: habitat.blockedCells,
+                    from,
+                    fromTarget,
+                    groundSurfaces: habitat.groundSurfaces,
+                    priority,
+                    signal,
+                    target,
+                }),
+            (movement, now) => {
+                if (movement) {
+                    runtimeRef.current = { ...movement, startedAt: now };
+                } else if (fallback) {
+                    runtimeRef.current = makeSettledState({
+                        now,
+                        random: randomRef.current,
+                        target: fallback,
+                        timeOfDay,
+                        weather,
+                    });
+                }
+            },
+        );
     }
 
     useFaunaFrame(({ clock }, delta) => {
@@ -1484,6 +1522,7 @@ function Cat({
         }
 
         const now = clock.elapsedTime;
+        pathTask.apply(now);
         const random = randomRef.current;
         let runtime = runtimeRef.current;
 
@@ -1555,26 +1594,10 @@ function Cat({
                 lookAtPosition,
                 position: followPosition,
             } satisfies CatTarget;
-            const movingState = makeMovingState({
-                blockedCells: habitat.blockedCells,
-                from: group.position.clone(),
-                groundSurfaces: habitat.groundSurfaces,
-                now,
-                target,
+            planMovement(target, group.position, undefined, 'interaction', {
+                ...target,
+                position: group.position.clone(),
             });
-            runtime =
-                movingState ??
-                makeSettledState({
-                    now,
-                    random,
-                    target: {
-                        ...target,
-                        position: group.position.clone(),
-                    },
-                    timeOfDay,
-                    weather,
-                });
-            runtimeRef.current = runtime;
             nextFollowAvatarRepathAtRef.current =
                 now + animalAvatarFollowRepathSeconds;
         }
@@ -1604,6 +1627,7 @@ function Cat({
 
                 if (target) {
                     if (group.position.distanceTo(target.position) < 0.08) {
+                        pathTask.cancel();
                         runtime = makeSettledState({
                             now,
                             random,
@@ -1612,24 +1636,23 @@ function Cat({
                             weather,
                         });
                     } else {
-                        const movingState = makeMovingState({
-                            blockedCells: habitat.blockedCells,
-                            from: group.position.clone(),
-                            fromTarget:
-                                runtime.phase === 'settled'
-                                    ? runtime.target
-                                    : undefined,
-                            groundSurfaces: habitat.groundSurfaces,
-                            now,
+                        planMovement(
                             target,
-                        });
-                        if (movingState) {
-                            runtime = movingState;
-                        }
+                            group.position,
+                            runtime.phase === 'settled'
+                                ? runtime.target
+                                : undefined,
+                            'interaction',
+                        );
                     }
                     runtimeRef.current = runtime;
                 }
             }
+        }
+
+        if (pathTask.pending) {
+            if (runtime.phase === 'moving') runtime.startedAt += delta;
+            return;
         }
 
         syncDebugIndicators(runtime);
@@ -1729,22 +1752,13 @@ function Cat({
             return;
         }
 
-        runtimeRef.current =
-            makeMovingState({
-                blockedCells: habitat.blockedCells,
-                from: group.position.clone(),
-                fromTarget: runtime.target,
-                groundSurfaces: habitat.groundSurfaces,
-                now,
-                target,
-            }) ??
-            makeSettledState({
-                now,
-                random,
-                target: runtime.target,
-                timeOfDay,
-                weather,
-            });
+        planMovement(
+            target,
+            group.position,
+            runtime.target,
+            'background',
+            runtime.target,
+        );
     }, groupRef);
 
     useFaunaFrame(({ clock }) => {

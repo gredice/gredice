@@ -4,10 +4,14 @@ import * as storage from '@gredice/storage';
 import { NextRequest } from 'next/server';
 
 const accountId = 'fixture-account';
+const secondAccountId = 'second-fixture-account';
 const userId = 'fixture-user';
 const rejectionMessage =
     'Operation is not applicable to the plant in this field';
 let role = 'user';
+let temporary = false;
+let accountIds: string[];
+let gardenAccounts: string[];
 let raisedBedAccountId = accountId;
 let appliesToAllTargets = false;
 let linkedOperationNames: string[] = [];
@@ -28,8 +32,14 @@ mock.module('@gredice/storage', {
         getUser: async () => ({
             id: userId,
             role,
-            accounts: [{ accountId }],
+            isTemporary: temporary,
+            accounts: accountIds.map((id) => ({ accountId: id })),
         }),
+        touchTemporaryUserActivity: async () => undefined,
+        getAccountGardens: async (id: string) => {
+            gardenAccounts.push(id);
+            return [];
+        },
         getEntityRaw: async () => {
             if (storageFailure) throw storageFailure;
             return { state: 'published', entityType: { name: 'operation' } };
@@ -112,12 +122,23 @@ mock.module('@vercel/functions', {
 process.env.GREDICE_JWT_SIGN_SECRET = Buffer.from(
     'mcp-regression-test-secret-only',
 ).toString('base64');
-const { createMcpAccessJwt } = await import('../auth/auth');
+const {
+    createJwt,
+    createMcpAccessJwt,
+    createMcpReadJwt,
+    verifyAccessJwt,
+    verifyMcpReadJwt,
+} = await import('../auth/auth');
 const { handleMcpRequest } = await import('../../app/api/mcp/server');
+const { postMcpToken } = await import('../../app/api/_handlers/mcpTokenRoutes');
 const token = await createMcpAccessJwt(userId);
+const webSession = await createJwt(userId, '15m');
 
 beforeEach(() => {
     role = 'user';
+    temporary = false;
+    accountIds = [accountId, secondAccountId];
+    gardenAccounts = [];
     raisedBedAccountId = accountId;
     appliesToAllTargets = false;
     linkedOperationNames = [];
@@ -127,6 +148,180 @@ beforeEach(() => {
     flushes = 0;
     backgroundWork.length = 0;
     logRecords.length = 0;
+});
+
+function requestExternalToken(headers?: HeadersInit, body = '{}') {
+    const requestHeaders = new Headers({
+        'Content-Type': 'application/json',
+        Origin: 'https://www.gredice.com',
+        Cookie: `gredice_session=${webSession}; gredice_account=${secondAccountId}`,
+    });
+    for (const [name, value] of new Headers(headers)) {
+        requestHeaders.set(name, value);
+    }
+    return postMcpToken.request('/tokens', {
+        method: 'POST',
+        headers: requestHeaders,
+        body,
+    });
+}
+
+function requestExternalTool(
+    credential: string,
+    name: string,
+    headers?: HeadersInit,
+) {
+    const requestHeaders = new Headers({
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${credential}`,
+    });
+    for (const [name, value] of new Headers(headers)) {
+        requestHeaders.set(name, value);
+    }
+    return handleMcpRequest(
+        new NextRequest('https://api.gredice.test/api/mcp', {
+            method: 'POST',
+            headers: requestHeaders,
+            body: JSON.stringify({
+                jsonrpc: '2.0',
+                id: 'external-call',
+                method: 'tools/call',
+                params: { name, arguments: {} },
+            }),
+        }),
+    );
+}
+
+test('issues a non-cacheable MCP-only credential for the signed-in selected account', async () => {
+    const response = await requestExternalToken();
+    assert.equal(response.status, 201);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    const credential = await response.json();
+    assert.equal(credential.scope, 'mcp:read');
+    const lifetime = Date.parse(credential.expiresAt) - Date.now();
+    assert.ok(lifetime > 14 * 60 * 1000 && lifetime <= 15 * 60 * 1000);
+    assert.deepEqual(await verifyMcpReadJwt(credential.token), {
+        userId,
+        accountId: secondAccountId,
+    });
+    assert.ok((await verifyAccessJwt(credential.token)).error);
+    assert.equal(await verifyMcpReadJwt(token), null);
+
+    const gardens = await requestExternalTool(
+        credential.token,
+        'gardens/list-gardens',
+    );
+    assert.equal(gardens.status, 200);
+    assert.deepEqual(gardenAccounts, [secondAccountId]);
+});
+
+test('requires a valid web session and trusted origin to issue an external credential', async () => {
+    assert.equal((await requestExternalToken({ Cookie: '' })).status, 401);
+    assert.equal(
+        (
+            await requestExternalToken({
+                Cookie: '',
+                Authorization: `Bearer ${webSession}`,
+            })
+        ).status,
+        401,
+    );
+    assert.equal((await requestExternalToken({ Origin: '' })).status, 403);
+    for (const impersonationCookie of [
+        'gredice_impersonating=1',
+        'gredice_impersonation_refresh=backup',
+    ]) {
+        assert.equal(
+            (
+                await requestExternalToken({
+                    Cookie: `gredice_session=${webSession}; ${impersonationCookie}`,
+                })
+            ).status,
+            403,
+        );
+    }
+    assert.equal(
+        (await requestExternalToken({ Origin: 'https://third-party.example' }))
+            .status,
+        403,
+    );
+    assert.equal(
+        (await requestExternalToken({ 'Content-Type': 'text/plain' })).status,
+        415,
+    );
+    assert.equal(
+        (await requestExternalToken(undefined, '{"scope":"mcp:write"}')).status,
+        400,
+    );
+    assert.equal(
+        (
+            await requestExternalToken({
+                Cookie: `gredice_session=${webSession}; gredice_account=unowned-account`,
+            })
+        ).status,
+        403,
+    );
+    temporary = true;
+    assert.equal((await requestExternalToken()).status, 403);
+});
+
+test('external tokens cannot switch accounts, authorize cart tools, or outlive membership', async () => {
+    role = 'admin';
+    const credential = await createMcpReadJwt(
+        userId,
+        secondAccountId,
+        new Date(Date.now() + 60_000),
+    );
+    for (const headers of [
+        new Headers({ 'x-gredice-account-id': accountId }),
+        new Headers({ Cookie: `gredice_account=${accountId}` }),
+    ]) {
+        const response = await requestExternalTool(
+            credential,
+            'gardens/list-gardens',
+            headers,
+        );
+        assert.equal(response.status, 403);
+    }
+    assert.equal(
+        (await requestExternalTool(credential, 'commerce/get-cart')).status,
+        403,
+    );
+    assert.equal(
+        (
+            await requestExternalTool(
+                credential,
+                'commerce/add-operation-to-cart',
+            )
+        ).status,
+        403,
+    );
+    accountIds = [accountId];
+    assert.equal(
+        (await requestExternalTool(credential, 'gardens/list-gardens')).status,
+        403,
+    );
+    assert.deepEqual(gardenAccounts, []);
+    assert.equal(cartCalls, 0);
+    assert.equal(mutations, 0);
+});
+
+test('expired external tokens cannot access a garden', async () => {
+    const credential = await createMcpReadJwt(
+        userId,
+        accountId,
+        new Date(Date.now() - 60_000),
+    );
+    const response = await requestExternalTool(
+        credential,
+        'gardens/list-gardens',
+    );
+    assert.equal(response.status, 401);
+    assert.match(
+        response.headers.get('WWW-Authenticate') ?? '',
+        /invalid_token/,
+    );
+    assert.deepEqual(gardenAccounts, []);
 });
 
 function operationRequest({

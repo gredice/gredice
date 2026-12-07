@@ -3,8 +3,10 @@ import { getGardenBlockFootprintOffsets } from '@gredice/js/gardenBlocks';
 import { Box3, Vector3 } from 'three';
 import { GardenSpatialIndex } from '../../spatial/GardenSpatialIndex';
 import type { Stack } from '../../types/Stack';
-import { getStackHeight } from '../../utils/getStackHeight';
-import { getStackBlockHeight } from '../../utils/stackHeightCore';
+import {
+    getStackBlockHeight,
+    getStackHeight,
+} from '../../utils/stackHeightCore';
 import { isFenceGateBlockName } from '../fenceConnections';
 import { isFenceGateOpen } from '../fenceGateState';
 import { getSlopedGroundNormalizedHeight } from '../groundSurfaceHeight';

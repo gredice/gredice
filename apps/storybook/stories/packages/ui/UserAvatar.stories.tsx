@@ -130,6 +130,52 @@ export const Sizes: Story = {
     ),
 };
 
+/** Built-in portraits at every compact size load the 128px thumbnail. */
+export const CompactPortraits: Story = {
+    render: () => (
+        <div className="space-y-3 p-4">
+            {(['sm', 'md', 'lg'] as const).map((size) => (
+                <div key={size} className="flex flex-wrap items-center gap-3">
+                    {AVATAR_OPTIONS.slice(0, 8).map((option) => (
+                        <UserAvatar
+                            key={option.id}
+                            avatarUrl={option.avatarUrl}
+                            displayName={option.label}
+                            achievementCount={5}
+                            size={size}
+                        />
+                    ))}
+                </div>
+            ))}
+        </div>
+    ),
+};
+
+/**
+ * Avatars enlarged with a class pass `imageSizes`, so high-density screens
+ * load the 512px portrait instead of the thumbnail.
+ */
+export const EnlargedWithImageSizes: Story = {
+    render: () => (
+        <div className="flex items-end gap-6 p-4">
+            <UserAvatar
+                avatarUrl="https://cdn.gredice.com/avatars/bearded-farmer.webp"
+                displayName="Bradati farmer"
+                achievementCount={21}
+                size="lg"
+                className="size-20 border-2 border-tertiary text-2xl sm:size-28 sm:text-4xl"
+                imageSizes="(min-width: 640px) 112px, 80px"
+            />
+            <UserAvatar
+                avatarUrl="https://cdn.gredice.com/avatars/bearded-farmer.webp"
+                displayName="Bradati farmer"
+                achievementCount={21}
+                size="lg"
+            />
+        </div>
+    ),
+};
+
 export const InitialsInColoredParent: Story = {
     render: () => (
         <div className="inline-flex items-center gap-2 rounded-full bg-green-800 px-3 py-2 text-white">

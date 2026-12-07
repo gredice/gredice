@@ -13,6 +13,7 @@ import { ScheduleDayPlantingsSkeleton } from './ScheduleDayPlantingsSkeleton';
 import { OptimisticScheduleActionsProvider } from './useOptimisticScheduleActions';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 300;
 
 function parseDateParam(dateParam?: string | string[]): Date | undefined {
     const normalizedDateParam = Array.isArray(dateParam)

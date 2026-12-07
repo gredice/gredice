@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { Vector3 } from 'three';
 import { useBlockData } from '../../hooks/useBlockData';
 import { useSeasonState } from '../../hooks/useSeasonState';
 import type { GameQualityProfile } from '../../scene/gameQuality';
@@ -9,8 +10,9 @@ import {
 } from '../../scene/SceneTime';
 import type { Stack } from '../../types/Stack';
 import { useGameState } from '../../useGameState';
+import { usePathfindingResult } from '../pathfinding/usePathfinding';
 import { Hedgehog } from './Hedgehog';
-import { createHedgehogHabitats } from './hedgehogHabitat';
+import type { HedgehogHabitat } from './hedgehogHabitat';
 import { hedgehogVisitLimits } from './hedgehogVisit';
 
 export function Hedgehogs({
@@ -36,17 +38,36 @@ export function Hedgehogs({
         season.season === 'autumn' &&
         (currentWeather?.rainy ?? 0) < 0.2 &&
         (currentWeather?.snowy ?? 0) < 0.1;
-    const habitats = useMemo(
+    const habitatInput = useMemo(
         () =>
-            eligible
-                ? createHedgehogHabitats({
+            eligible &&
+            stacks?.some(
+                (stack) => stack.blocks.at(-1)?.name === 'HedgehogShelter',
+            )
+                ? {
                       stacks,
                       blockData,
                       gardenSeed: String(gardenId ?? 'sandbox'),
-                  })
-                : [],
+                  }
+                : null,
         [eligible, stacks, blockData, gardenId],
     );
+    const plannedHabitats = usePathfindingResult(
+        'hedgehogHabitats',
+        habitatInput,
+    );
+    const plannedHabitat = plannedHabitats?.[0];
+    const habitat = useMemo((): HedgehogHabitat | undefined => {
+        if (!plannedHabitat) return;
+        const vector = ({ x, y, z }: { x: number; y: number; z: number }) =>
+            new Vector3(x, y, z);
+        return {
+            ...plannedHabitat,
+            approach: vector(plannedHabitat.approach),
+            portal: vector(plannedHabitat.portal),
+            routes: plannedHabitat.routes.map((route) => route.map(vector)),
+        };
+    }, [plannedHabitat]);
     const [visit, setVisit] = useState({
         sequence: 0,
         cooling: false,
@@ -64,12 +85,11 @@ export function Hedgehogs({
         enabled:
             visible &&
             visit.cooling &&
-            habitats.length > 0 &&
+            habitat !== undefined &&
             fixed === undefined,
         deadlineMs: visit.cooling ? visit.deadline : null,
         callback: () => setVisit((v) => ({ ...v, cooling: false })),
     });
-    const habitat = habitats[0];
     if (!habitat || visit.cooling) return null;
     return (
         <Hedgehog

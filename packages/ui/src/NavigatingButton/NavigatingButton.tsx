@@ -1,5 +1,4 @@
 import { Button, type ButtonProps } from '../Button';
-import { Navigate } from '../icons';
 import { cx } from '../utils';
 
 export type NavigatingButtonProps = ButtonProps & {
@@ -25,7 +24,13 @@ export function NavigatingButton({
                                 'opacity-0 transition-opacity group-hover/nav-button:opacity-100',
                         )}
                     >
-                        <Navigate aria-hidden className="size-4" />
+                        <svg
+                            aria-hidden
+                            className="gredice-navigation-chevron"
+                            viewBox="0 0 24 24"
+                        >
+                            <path d="m9 18 6-6-6-6" />
+                        </svg>
                     </span>
                 )
             }

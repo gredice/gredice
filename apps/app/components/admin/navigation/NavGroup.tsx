@@ -36,8 +36,8 @@ export function NavGroup({
     const buttonClassName = [
         'group/nav-group relative flex w-full items-center gap-2 rounded-md text-left outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
         depth === 0
-            ? 'h-8 px-2 text-foreground text-sm font-medium hover:bg-muted/70'
-            : 'h-8 px-2 text-foreground text-sm hover:bg-muted/70',
+            ? 'h-8 pr-2 pl-1 text-foreground text-sm font-medium hover:bg-muted/70'
+            : 'h-8 pr-2 pl-1 text-foreground text-sm hover:bg-muted/70',
         isNested
             ? "before:absolute before:-left-3 before:top-1/2 before:h-px before:w-3 before:bg-border/55 before:content-['']"
             : '',
@@ -45,7 +45,7 @@ export function NavGroup({
         .filter(Boolean)
         .join(' ');
     const contentClassName = [
-        'relative ml-[18px] space-y-1 pl-3',
+        'relative ml-[14px] space-y-1 pl-3',
         "before:absolute before:left-0 before:top-0 before:bottom-4 before:w-px before:content-['']",
         depth === 0 ? 'before:bg-border/65' : 'before:bg-border/45',
     ].join(' ');
@@ -68,7 +68,8 @@ export function NavGroup({
                 </span>
                 <span className="min-w-0 flex-1 truncate">{label}</span>
                 <Down
-                    className={`size-3.5 shrink-0 transition-transform ${
+                    aria-hidden
+                    className={`size-3.5 shrink-0 transition-[opacity,transform] pointer-fine:opacity-0 pointer-fine:group-hover/nav-group:opacity-100 pointer-fine:group-focus-visible/nav-group:opacity-100 ${
                         visible ? '' : '-rotate-90'
                     }`}
                 />

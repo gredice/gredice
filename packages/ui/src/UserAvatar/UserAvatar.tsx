@@ -1,6 +1,7 @@
 import { getAchievementProgress } from '@gredice/js/achievements';
 import { initials } from '@gredice/js/initials';
-import { Avatar, type AvatarProps, resolveAvatarSource } from '../Avatar';
+import { Avatar, type AvatarProps } from '../Avatar';
+import { AvatarImage } from '../Avatar/AvatarImage';
 import { cx } from '../utils';
 import { UserLevelBadge } from './UserLevelBadge';
 
@@ -10,13 +11,14 @@ export type UserAvatarProps = {
     decorativeImage?: boolean;
     animate?: boolean;
     achievementCount?: number;
-} & Pick<AvatarProps, 'className' | 'size'>;
+} & Pick<AvatarProps, 'className' | 'imageSizes' | 'size'>;
 
 export function UserAvatar({
     avatarUrl,
     displayName,
     decorativeImage = false,
     className,
+    imageSizes,
     size = 'md',
     animate,
     achievementCount,
@@ -33,11 +35,11 @@ export function UserAvatar({
         >
             <span className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-[inherit]">
                 {avatarUrl ? (
-                    // biome-ignore lint/performance/noImgElement: User-provided avatar URLs do not require Next image configuration.
-                    <img
-                        src={resolveAvatarSource(avatarUrl)}
+                    <AvatarImage
                         alt={decorativeImage ? '' : displayName}
-                        className="size-full object-cover"
+                        size={size}
+                        sizes={imageSizes}
+                        source={avatarUrl}
                     />
                 ) : (
                     initials(displayName)

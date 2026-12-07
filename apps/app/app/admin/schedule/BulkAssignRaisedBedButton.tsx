@@ -2,18 +2,23 @@
 
 import type {
     OperationAssignableFarmUser,
+    OperationAssignedUser,
     RaisedBedFieldAssignableFarmUser,
 } from '@gredice/storage';
 import { IconButton } from '@gredice/ui/IconButton';
 import { User } from '@gredice/ui/icons';
 import { Modal } from '@gredice/ui/Modal';
 import { useMemo, useState } from 'react';
-import { assignOperationUserAction } from '../../(actions)/operationActions';
-import { assignRaisedBedFieldUserAction } from '../../(actions)/raisedBedFieldsActions';
 import {
     AssignUsersPanel,
     type AssignUsersPanelUser,
 } from './AssignUsersPanel';
+import type {
+    BulkFieldTarget,
+    BulkOperationTarget,
+} from './bulkScheduleActionModel';
+import { getOperationScheduleActionFailureMessage } from './operationScheduleActionResult';
+import { useBulkScheduleAction } from './useBulkScheduleAction';
 
 const unavailableUserReason =
     'Više nije dostupan za sve zadatke. Ukloni odabir.';
@@ -23,20 +28,14 @@ type AssignableUser = Pick<
     'id' | 'userName' | 'displayName' | 'avatarUrl' | 'achievementCount'
 >;
 
-type FieldAssignmentTarget = {
-    id: number;
-    expectedPlantCycleEventId: number;
-    expectedPlantCycleVersionEventId: number;
-    expectedPlantSortId: number;
+type FieldAssignmentTarget = BulkFieldTarget & {
     farmUsers: AssignableUser[];
     /** Confirmed tasks must keep at least one assigned user. */
     assignmentRequired?: boolean;
 };
 
-type OperationAssignmentTarget = {
-    id: number;
-    expectedEntityId: number;
-    expectedTaskVersionEventId: number;
+type OperationAssignmentTarget = BulkOperationTarget & {
+    assignedUsers?: OperationAssignedUser[];
     farmUsers: AssignableUser[];
     /** Confirmed tasks must keep at least one assigned user. */
     assignmentRequired?: boolean;
@@ -47,7 +46,6 @@ interface BulkAssignRaisedBedButtonProps {
     targetLabel?: string;
     fields: FieldAssignmentTarget[];
     operations: OperationAssignmentTarget[];
-    onSubmit?: (assignedUserIds: string[]) => unknown | Promise<unknown>;
 }
 
 export function BulkAssignRaisedBedButton({
@@ -55,13 +53,13 @@ export function BulkAssignRaisedBedButton({
     targetLabel,
     fields,
     operations,
-    onSubmit,
 }: BulkAssignRaisedBedButtonProps) {
     const [open, setOpen] = useState(false);
     const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+    const runBulkScheduleAction = useBulkScheduleAction(fields, operations);
     const totalItems = fields.length + operations.length;
     const disabled = totalItems === 0 || isSubmitting;
     const targetText =
@@ -152,43 +150,22 @@ export function BulkAssignRaisedBedButton({
         }
 
         setErrorMessage(null);
-        const assignedUserIds = selectedUserIds;
-
-        if (onSubmit) {
-            await onSubmit(assignedUserIds);
-            setOpen(false);
-            return;
-        }
-
         setIsSubmitting(true);
-        setOpen(false);
-        void Promise.all([
-            ...fields.map((field) =>
-                assignRaisedBedFieldUserAction(
-                    field.id,
-                    field.expectedPlantCycleEventId,
-                    field.expectedPlantSortId,
-                    field.expectedPlantCycleVersionEventId,
-                    assignedUserIds,
-                ),
-            ),
-            ...operations.map((operation) =>
-                assignOperationUserAction(
-                    operation.id,
-                    operation.expectedEntityId,
-                    operation.expectedTaskVersionEventId,
-                    assignedUserIds,
-                ),
-            ),
-        ])
-            .catch((error: unknown) => {
-                console.error(
-                    'Failed to assign users for all raised bed items:',
-                    error,
-                );
-                alert('Skupna dodjela korisnika nije uspjela.');
-            })
-            .finally(() => setIsSubmitting(false));
+        try {
+            const result = await runBulkScheduleAction({
+                type: 'assign',
+                assignedUserIds: selectedUserIds,
+            });
+            const actionFailureMessage =
+                getOperationScheduleActionFailureMessage(result);
+            if (actionFailureMessage) {
+                setErrorMessage(actionFailureMessage);
+                return;
+            }
+            handleOpenChange(false);
+        } finally {
+            setIsSubmitting(false);
+        }
     }
 
     return (

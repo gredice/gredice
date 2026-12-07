@@ -19,6 +19,15 @@ time; the CDN URL is a stable profile value, not a required network fetch.
 Never save build-specific static asset URLs in user profiles. Unknown URLs and
 custom images pass through unchanged.
 
+`assets/thumbnails/` holds a 128px copy of each portrait (resized from the
+512px original with `cwebp -q 82 -alpha_q 90 -m 6 -resize 128 128`). Add one
+there whenever a portrait is added. `AvatarImage` renders built-in portraits
+with a `srcSet` of both files, `sizes` from the avatar size (24, 36 or 48px)
+and matching `width`/`height`, so compact avatars load the thumbnail and never
+shift layout. When a class enlarges an avatar, pass `imageSizes` (for example
+`"(min-width: 640px) 112px, 80px"` on public profiles) so the browser picks
+the 512px file. Custom URLs render as given.
+
 Both `Avatar` and `UserAvatar` use the resolver, so saved selections display in
 Garden, WWW public profiles, Admin and Farm without a data migration. Initials,
 profile links and achievement levels retain their existing behavior.

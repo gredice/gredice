@@ -26,10 +26,7 @@ import { AcceptOperationModal } from './AcceptOperationModal';
 import { AssignOperationModal } from './AssignOperationModal';
 import { BulkApproveRaisedBedButton } from './BulkApproveRaisedBedButton';
 import { BulkAssignRaisedBedButton } from './BulkAssignRaisedBedButton';
-import {
-    BulkCancelRaisedBedButton,
-    buildOperationCancelFormData,
-} from './BulkCancelRaisedBedButton';
+import { BulkCancelRaisedBedButton } from './BulkCancelRaisedBedButton';
 import { BulkRescheduleRaisedBedButton } from './BulkRescheduleRaisedBedButton';
 import { CancelOperationModal } from './CancelOperationModal';
 import { CompleteOperationModal } from './CompleteOperationModal';
@@ -38,10 +35,7 @@ import { OperationRequirementIcons } from './OperationRequirementIcons';
 import { RaisedBedScheduleGroupTitle } from './RaisedBedScheduleGroupTitle';
 import { RescheduleOperationModal } from './RescheduleOperationModal';
 import { ScheduleOperationVisual } from './ScheduleTaskVisual';
-import {
-    resolveScheduleFormVersion,
-    settleScheduleActions,
-} from './scheduleActionQueue';
+import { resolveScheduleFormVersion } from './scheduleActionQueue';
 import { getScheduleOperationHref } from './scheduleOperationLinks';
 import {
     createOperationAssignedUsers,
@@ -164,10 +158,6 @@ export function RaisedBedOperationsScheduleSection({
             ),
         );
 
-    const operationById = new Map(
-        dayOperations.map((operation) => [operation.id, operation]),
-    );
-
     const operationsToApprove = dayOperations
         .filter(
             (operation) =>
@@ -209,8 +199,9 @@ export function RaisedBedOperationsScheduleSection({
         )
         .map((operation) => ({
             id: operation.id,
-            expectedEntityId: operation.entityId,
-            expectedTaskVersionEventId: operation.taskVersionEventId,
+            entityId: operation.entityId,
+            taskVersionEventId: operation.taskVersionEventId,
+            assignedUsers: operation.assignedUsers,
             farmUsers: assignableFarmUsersByOperationId[operation.id] ?? [],
             assignmentRequired: operation.isAccepted,
         }));
@@ -272,180 +263,21 @@ export function RaisedBedOperationsScheduleSection({
                         physicalId={physicalId.toString()}
                         fields={[]}
                         operations={operationsToApprove}
-                        onConfirm={() =>
-                            runOptimisticAction({
-                                operationPatches: operationsToApprove.map(
-                                    (operation) => ({
-                                        id: operation.id,
-                                        patch: { isAccepted: true },
-                                    }),
-                                ),
-                                action: (getVersion) =>
-                                    settleScheduleActions(
-                                        operationsToApprove.map((operation) =>
-                                            acceptOperationAction(
-                                                operation.id,
-                                                operation.entityId,
-                                                getVersion(
-                                                    `operation:${operation.id}`,
-                                                    operation.taskVersionEventId,
-                                                ),
-                                            ),
-                                        ),
-                                    ),
-                                errorLogMessage:
-                                    'Failed to approve all raised bed operation items:',
-                                errorAlertMessage:
-                                    'Skupna potvrda radnji nije uspjela. Promjena je vraćena.',
-                            })
-                        }
                     />
                     <BulkAssignRaisedBedButton
                         physicalId={physicalId.toString()}
                         fields={[]}
                         operations={operationsToAssign}
-                        onSubmit={(assignedUserIds) =>
-                            runOptimisticAction({
-                                operationPatches: operationsToAssign.map(
-                                    (operation) => {
-                                        const currentOperation =
-                                            operationById.get(operation.id);
-                                        const assignedUsers =
-                                            createOperationAssignedUsers(
-                                                assignedUserIds,
-                                                operation.farmUsers,
-                                                currentOperation?.assignedUsers,
-                                            );
-
-                                        return {
-                                            id: operation.id,
-                                            patch: {
-                                                assignedUser:
-                                                    assignedUsers[0] ?? null,
-                                                assignedUserId:
-                                                    assignedUserIds[0] ?? null,
-                                                assignedUserIds,
-                                                assignedUsers,
-                                            },
-                                        };
-                                    },
-                                ),
-                                action: (getVersion) =>
-                                    settleScheduleActions(
-                                        operationsToAssign.map((operation) =>
-                                            assignOperationUserAction(
-                                                operation.id,
-                                                operation.expectedEntityId,
-                                                getVersion(
-                                                    `operation:${operation.id}`,
-                                                    operation.expectedTaskVersionEventId,
-                                                ),
-                                                assignedUserIds,
-                                            ),
-                                        ),
-                                    ),
-                                errorLogMessage:
-                                    'Failed to assign users for all raised bed operation items:',
-                                errorAlertMessage:
-                                    'Skupna dodjela radnji nije uspjela. Promjena je vraćena.',
-                            })
-                        }
                     />
                     <BulkRescheduleRaisedBedButton
                         physicalId={physicalId.toString()}
                         fields={[]}
                         operations={operationsToReschedule}
-                        onSubmit={(scheduledDate) =>
-                            runOptimisticAction({
-                                operationPatches: operationsToReschedule.map(
-                                    (operation) => ({
-                                        id: operation.id,
-                                        patch: {
-                                            scheduledDate:
-                                                parseScheduledDateInput(
-                                                    scheduledDate,
-                                                ),
-                                        },
-                                    }),
-                                ),
-                                action: (getVersion) =>
-                                    settleScheduleActions(
-                                        operationsToReschedule.map(
-                                            (operation) => {
-                                                const formData = new FormData();
-                                                formData.set(
-                                                    'operationId',
-                                                    operation.id.toString(),
-                                                );
-                                                formData.set(
-                                                    'expectedEntityId',
-                                                    operation.entityId.toString(),
-                                                );
-                                                formData.set(
-                                                    'expectedTaskVersionEventId',
-                                                    getVersion(
-                                                        `operation:${operation.id}`,
-                                                        operation.taskVersionEventId,
-                                                    ).toString(),
-                                                );
-                                                formData.set(
-                                                    'scheduledDate',
-                                                    scheduledDate,
-                                                );
-                                                return rescheduleOperationAction(
-                                                    resolveScheduleFormVersion(
-                                                        formData,
-                                                        `operation:${operation.id}`,
-                                                        'expectedTaskVersionEventId',
-                                                        getVersion,
-                                                    ),
-                                                );
-                                            },
-                                        ),
-                                    ),
-                                errorLogMessage:
-                                    'Failed to reschedule all raised bed operation items:',
-                                errorAlertMessage:
-                                    'Skupno zakazivanje radnji nije uspjelo. Promjena je vraćena.',
-                            })
-                        }
                     />
                     <BulkCancelRaisedBedButton
                         physicalId={physicalId.toString()}
                         fields={[]}
                         operations={operationsToCancel}
-                        onSubmit={(formData) =>
-                            runOptimisticAction({
-                                operationPatches: operationsToCancel.map(
-                                    (operation) => ({
-                                        id: operation.id,
-                                        patch: { status: 'canceled' },
-                                    }),
-                                ),
-                                action: (getVersion) =>
-                                    settleScheduleActions(
-                                        operationsToCancel.map((operation) =>
-                                            cancelOperationAction(
-                                                buildOperationCancelFormData(
-                                                    {
-                                                        ...operation,
-                                                        taskVersionEventId:
-                                                            getVersion(
-                                                                `operation:${operation.id}`,
-                                                                operation.taskVersionEventId,
-                                                            ),
-                                                    },
-                                                    formData,
-                                                ),
-                                            ),
-                                        ),
-                                    ),
-                                errorLogMessage:
-                                    'Failed to cancel all raised bed operation items:',
-                                errorAlertMessage:
-                                    'Skupno otkazivanje radnji nije uspjelo. Promjena je vraćena.',
-                            })
-                        }
                     />
                 </Row>
             </Row>

@@ -52,6 +52,14 @@ export function getOperationScheduleActionFailureMessage(
     result: unknown,
 ): string | undefined {
     if (Array.isArray(result)) {
+        const failures = result.filter(isKeyedScheduleFailure);
+        if (failures.length > 0) {
+            const reasons = Array.from(
+                new Set(failures.map(({ message }) => message)),
+            );
+            return `Skupna promjena nije uspjela za ${failures.length} od ${result.length} zadataka. ${reasons.join(' ')}`;
+        }
+
         for (const item of result) {
             const message = getOperationScheduleActionFailureMessage(item);
             if (message) {
@@ -73,4 +81,19 @@ export function getOperationScheduleActionFailureMessage(
     }
 
     return result.message;
+}
+
+export function isKeyedScheduleFailure(
+    result: unknown,
+): result is { success: false; key: string; message: string } {
+    return (
+        typeof result === 'object' &&
+        result !== null &&
+        'key' in result &&
+        typeof result.key === 'string' &&
+        'success' in result &&
+        result.success === false &&
+        'message' in result &&
+        typeof result.message === 'string'
+    );
 }

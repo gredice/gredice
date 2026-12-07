@@ -2,6 +2,7 @@ import { PublicDirectoryPaths } from '@gredice/directory-types';
 import type { Route } from 'next';
 import {
     COMPANION_PLANTING_PATH,
+    PUBLIC_API_DOCS_PATH,
     QUALITY_HARVEST_SAFETY_PATH,
 } from './publicPagePaths';
 
@@ -46,6 +47,7 @@ export const KnownPages = {
         PublicDirectoryPaths.Operation(alias) as Route,
     AboutUs: '/o-nama',
     MCP: '/mcp',
+    PublicApiDocs: PUBLIC_API_DOCS_PATH,
     FAQ: PublicDirectoryPaths.FAQ as Route,
     CompanionPlanting: COMPANION_PLANTING_PATH as Route,
     QualityHarvestSafety: QUALITY_HARVEST_SAFETY_PATH as Route,

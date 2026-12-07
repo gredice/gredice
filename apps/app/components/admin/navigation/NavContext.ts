@@ -11,6 +11,7 @@ export type NavContextType = Awaited<
     pendingAchievementsCount: number;
     pendingApprovalTasksCount: number;
     pendingCommunityEditRequestsCount: number;
+    unconfirmedScheduleTasksCount: number;
     quickActions: DashboardQuickActionOption[];
 };
 

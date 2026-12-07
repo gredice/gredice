@@ -18,6 +18,11 @@ import {
     canonicalLegacyNewsQueryPath,
     canonicalPlantArchiveQueryPath,
 } from './src/canonicalQueryRedirects';
+import {
+    negotiatedHomepageMarkdownPath,
+    negotiateHomepage,
+} from './src/homepageMarkdown';
+import { homepageMarkdownPath } from './src/landingContent';
 import { getMarkdownNotFoundResponse } from './src/markdownNotFound';
 import { canonicalLegacyNewsPathname } from './src/newsPaths';
 import { toPageAlias } from './src/pageAliases';
@@ -144,26 +149,33 @@ const proxyHandler: NextProxy = async (
     request: NextRequest,
     event: NextFetchEvent,
 ) => {
+    const { pathname, searchParams } = request.nextUrl;
+    if (
+        pathname === homepageMarkdownPath ||
+        pathname === negotiatedHomepageMarkdownPath ||
+        pathname === '/openapi.json' ||
+        pathname === '/api' ||
+        pathname === '/api/v1' ||
+        pathname.startsWith('/api/v1/')
+    ) {
+        return NextResponse.next();
+    }
+
+    const homepageResponse =
+        pathname === '/' ? negotiateHomepage(request) : undefined;
     const canonicalQueryPath =
-        canonicalLegacyNewsQueryPath(
-            request.nextUrl.pathname,
-            request.nextUrl.searchParams,
-        ) ??
-        canonicalPlantArchiveQueryPath(
-            request.nextUrl.pathname,
-            request.nextUrl.searchParams,
-        );
-    const canonicalPathname = getCanonicalPathname(request.nextUrl.pathname);
+        canonicalLegacyNewsQueryPath(pathname, searchParams) ??
+        canonicalPlantArchiveQueryPath(pathname, searchParams);
+    const canonicalPathname = getCanonicalPathname(pathname);
     let response: Response;
-    if (canonicalQueryPath) {
+    if (homepageResponse) {
+        response = homepageResponse;
+    } else if (canonicalQueryPath) {
         response = NextResponse.redirect(
             new URL(canonicalQueryPath, request.nextUrl),
             308,
         );
-    } else if (
-        canonicalPathname &&
-        canonicalPathname !== request.nextUrl.pathname
-    ) {
+    } else if (canonicalPathname && canonicalPathname !== pathname) {
         const url = request.nextUrl.clone();
         // Next derives implicit cache tags from the pathname.
         // Redirect slug-backed routes before rendering so headers stay ASCII-safe.
@@ -172,7 +184,7 @@ const proxyHandler: NextProxy = async (
     } else {
         response =
             (await baseProxyHandler(request, event)) ?? NextResponse.next();
-        if (response.headers.has('x-middleware-next')) {
+        if (pathname !== '/' && response.headers.has('x-middleware-next')) {
             response = (await getMarkdownNotFoundResponse(request)) ?? response;
         }
     }
@@ -220,6 +232,9 @@ export default proxyHandler;
 
 export const config = {
     matcher: [
-        '/((?!_next/static|_next/image|_vercel|favicon.ico|assets|api/gredice).*)',
+        // Next strips Flight headers inside Proxy. Let the matcher distinguish
+        // homepage navigations before that normalization takes place.
+        { source: '/', missing: [{ type: 'header', key: 'rsc', value: '1' }] },
+        '/((?!$|_next/static|_next/image|_vercel|favicon.ico|assets|api/gredice).*)',
     ],
 };

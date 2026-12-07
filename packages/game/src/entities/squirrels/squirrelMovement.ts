@@ -1,10 +1,15 @@
 import { Vector3 } from 'three';
 
-function horizontalDistance(left: Vector3, right: Vector3) {
+function horizontalDistance(
+    left: Pick<Vector3, 'x' | 'z'>,
+    right: Pick<Vector3, 'x' | 'z'>,
+) {
     return Math.hypot(left.x - right.x, left.z - right.z);
 }
 
-export function pathHorizontalDistance(path: Vector3[]) {
+export function pathHorizontalDistance(
+    path: readonly Pick<Vector3, 'x' | 'z'>[],
+) {
     let distance = 0;
     for (let index = 1; index < path.length; index += 1) {
         const previous = path[index - 1];

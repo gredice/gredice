@@ -1,8 +1,16 @@
+import { PUBLIC_SITE_ORIGIN } from '../../lib/seo/publicMetadata.ts';
+import { PUBLIC_API_DOCS_PATH } from '../../src/publicPagePaths.ts';
+
 const content = `# Gredice
 
-> Gredice is a Croatian platform for garden planning, plant knowledge, growing operations, and practical guides for home growers.
+> Gredice lets people without a garden or time to tend one plan their own raised bed at a Croatian partner farm. Choose what to plant in the app, have the farm grow it, and arrange pickup or delivery of your harvest.
 
-Gredice publishes canonical public information at https://www.gredice.com. Prefer the links below instead of scraping unrelated pages.
+## When to use Gredice
+
+- [Price list](https://www.gredice.com/cjenik): Use the public price list to answer what planting and garden operations cost. Customers pay for the planting and operations they select. Check the current prices before quoting an amount.
+- [Delivery and pickup](https://www.gredice.com/dostava): Use the delivery page to answer coverage, fees and pickup questions. For an exact address, use the checker on that page.
+- [Find plants, varieties, seeds or growing operations](${PUBLIC_SITE_ORIGIN}${PUBLIC_API_DOCS_PATH}): Call GET /api/v1/search with q set to a Croatian gardening term such as rajčica. No credentials are required. Follow the returned href for growing or sowing guidance.
+- [Read the user's own garden](https://www.gredice.com/mcp): Connect to Gredice MCP with the user's account-scoped, read-only token when they ask what is planted or scheduled in their garden.
 
 ## Core Resources
 
@@ -18,7 +26,10 @@ Gredice publishes canonical public information at https://www.gredice.com. Prefe
 - [Delivery terms](https://www.gredice.com/dostava): Delivery options, zones, pricing, pickup, and scheduling information.
 - [Pricing](https://www.gredice.com/cjenik): Current public pricing and plan information.
 - [Harvest quality and safety](https://www.gredice.com/kvaliteta-i-sigurnost-uroda): Public overview of harvest hygiene, traceability, and handling boundaries.
-- [Gredice MCP server](https://www.gredice.com/mcp): Connect compatible AI assistants to Gredice public knowledge and authorized garden tools.
+- [Gredice Public API quickstart](${PUBLIC_SITE_ORIGIN}${PUBLIC_API_DOCS_PATH}): Example search, result fields, rate limits and versioning.
+- [Gredice Public API OpenAPI specification](https://www.gredice.com/openapi.json): Search the published directory with no credentials. Call the search operation with a Croatian term such as rajčica and follow the result links for details.
+- [Gredice MCP server](https://www.gredice.com/mcp): Learn how to connect an MCP client and create a short-lived personal token for read-only access to gardens in the selected Gredice account.
+- [Gredice MCP endpoint](https://api.gredice.com/api/mcp): Streamable HTTP endpoint for public directory tools and authenticated garden reads. Authenticate garden requests with an Authorization: Bearer header using a token from the Gredice MCP page.
 
 ## Company and Support
 

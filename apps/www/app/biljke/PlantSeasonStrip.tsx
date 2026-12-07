@@ -9,11 +9,6 @@ import {
     plantArchiveMonths,
 } from './plantSeason';
 
-// Child cells carry only data attributes; the lane styles them, which keeps
-// 49+ cards × 24 cells light in the server-rendered HTML.
-const laneClassName =
-    'grid grid-cols-12 gap-0.5 [&>span]:h-2 [&>span]:rounded-xs [&>span]:bg-muted [&>[data-current]]:ring-1 [&>[data-current]]:ring-foreground';
-
 function monthList(active: boolean[]) {
     const names = plantArchiveMonths
         .filter((_, index) => active[index])
@@ -44,9 +39,7 @@ export function PlantSeasonStrip({
             <span className="text-[11px] leading-none text-tertiary-foreground">
                 Sijanje
             </span>
-            <span
-                className={`${laneClassName} [&>[data-active]]:bg-yellow-400`}
-            >
+            <span className="plant-season-lane plant-season-sowing">
                 {plantArchiveMonths.map((month, index) => (
                     <span
                         key={month}
@@ -58,7 +51,7 @@ export function PlantSeasonStrip({
             <span className="text-[11px] leading-none text-tertiary-foreground">
                 Berba
             </span>
-            <span className={`${laneClassName} [&>[data-active]]:bg-lime-400`}>
+            <span className="plant-season-lane plant-season-harvest">
                 {plantArchiveMonths.map((month, index) => (
                     <span
                         key={month}
@@ -68,7 +61,7 @@ export function PlantSeasonStrip({
                 ))}
             </span>
             <span />
-            <span className="grid grid-cols-12 gap-0.5 text-center text-[10px] leading-none text-tertiary-foreground [&>[data-current]]:font-bold [&>[data-current]]:text-foreground">
+            <span className="plant-season-months">
                 {calendarMonthShortNames.map((name, index) => (
                     <span
                         key={name}

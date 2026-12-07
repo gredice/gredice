@@ -10,6 +10,7 @@ export type CurrentUser = {
     avatarUrl?: string | null;
     achievementCount?: number;
     role: string;
+    isTemporary?: boolean;
 };
 
 export const currentUserQueryKey = ['currentUser'];

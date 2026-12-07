@@ -65,6 +65,7 @@ export function AdminDashboardHarness({
                                 pendingCmsPagesReviewCount: 0,
                                 pendingAchievementsCount: 0,
                                 pendingApprovalTasksCount: 0,
+                                unconfirmedScheduleTasksCount: 0,
                             }}
                             initialPeriod={custom ? 'custom' : String(days)}
                             initialFrom={custom ? dates[0] : undefined}

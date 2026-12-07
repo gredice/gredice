@@ -24,18 +24,9 @@ export function LandingPricingCard({
     children: ReactNode;
 }) {
     return (
-        <div className="flex flex-col gap-3 rounded-2xl border border-tertiary border-b-4 bg-background p-6">
-            <div
-                aria-hidden
-                className="mb-1 flex h-32 items-center justify-center rounded-xl bg-muted dark:bg-accent"
-            >
-                <Image
-                    alt=""
-                    className="size-28 object-contain"
-                    src={image}
-                    width={112}
-                    height={112}
-                />
+        <div className="landing-price-card">
+            <div aria-hidden className="landing-price-image">
+                <Image alt="" src={image} width={112} height={112} />
             </div>
             <Typography
                 level="h5"
@@ -44,18 +35,14 @@ export function LandingPricingCard({
             >
                 {title}
             </Typography>
-            <p className="m-0 flex items-baseline gap-2">
+            <p className="landing-price-value">
                 {fromPrice ? (
                     <span className="text-secondary-foreground">od</span>
                 ) : null}
-                <span className="font-[family-name:var(--font-montserrat)] text-4xl font-semibold tabular-nums">
-                    {price}
-                </span>
+                <strong>{price}</strong>
             </p>
             <Typography level="body2">{description}</Typography>
-            <ul className="mt-1 flex flex-col gap-2.5 border-t pt-4 text-sm">
-                {children}
-            </ul>
+            <ul>{children}</ul>
             {/* mt-auto keeps the links on one line across cards of uneven height. */}
             <NavigatingButton
                 variant="link"

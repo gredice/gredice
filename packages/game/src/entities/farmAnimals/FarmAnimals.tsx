@@ -82,6 +82,12 @@ import {
     findCatPath,
 } from '../cats/catPathfinding';
 import {
+    type PathfindingPlan,
+    runLocalPathfindingPlan,
+    runPathfindingPlan,
+} from '../pathfinding/pathfindingPlan';
+import { usePathfindingTask } from '../pathfinding/usePathfinding';
+import {
     getPersistentPetHomePlacement,
     isPersistentPetHomeBlockName,
 } from '../persistentPets/persistentPetHomes';
@@ -996,7 +1002,7 @@ function pathPositionAtDistance(path: Vector3[], distance: number) {
     return path.at(-1)?.clone() ?? first.clone();
 }
 
-function makeMovingState({
+function* planMovingState({
     config,
     habitat,
     from,
@@ -1010,18 +1016,18 @@ function makeMovingState({
     now: number;
     random: () => number;
     target: FarmAnimalTarget;
-}) {
+}): PathfindingPlan<'cat', MovingFarmAnimalState | null> {
     const walkFrom = from.clone();
     const walkTo = target.position.clone();
     walkFrom.y = getAnimalMovementYAt(walkFrom, habitat.groundSurfaces);
     walkTo.y = getAnimalMovementYAt(walkTo, habitat.groundSurfaces);
-    const pathfinding = findCatPath({
+    const pathfinding = yield {
         blockedCells: habitat.blockedCells,
         from: walkFrom,
         surfaces: habitat.groundSurfaces,
         to: walkTo,
-    });
-    if (pathfinding.status === 'unreachable') {
+    };
+    if (!pathfinding || pathfinding.status === 'unreachable') {
         return null;
     }
     const path = pathfinding.points.map(
@@ -1083,7 +1089,7 @@ function makeSettledState({
     } satisfies SettledFarmAnimalState;
 }
 
-export function resolveFarmAnimalRuntimeForTarget({
+function* planFarmAnimalRuntimeForTarget({
     from,
     habitat,
     now,
@@ -1099,7 +1105,7 @@ export function resolveFarmAnimalRuntimeForTarget({
     target: FarmAnimalTarget;
     timeOfDay: number;
     weather: FarmAnimalWeather | null | undefined;
-}) {
+}): PathfindingPlan<'cat', FarmAnimalRuntimeState> {
     if (from.distanceTo(target.position) < 0.08) {
         return makeSettledState({
             habitat,
@@ -1112,7 +1118,7 @@ export function resolveFarmAnimalRuntimeForTarget({
     }
 
     const config = getFarmAnimalConfig(habitat.species);
-    const moving = makeMovingState({
+    const moving = yield* planMovingState({
         config,
         habitat,
         from,
@@ -1136,6 +1142,15 @@ export function resolveFarmAnimalRuntimeForTarget({
         timeOfDay,
         weather,
     });
+}
+
+export function resolveFarmAnimalRuntimeForTarget(
+    input: Parameters<typeof planFarmAnimalRuntimeForTarget>[0],
+) {
+    return runLocalPathfindingPlan(
+        planFarmAnimalRuntimeForTarget(input),
+        findCatPath,
+    );
 }
 
 function facePosition(group: Group, target: Vector3, delta: number) {
@@ -1794,6 +1809,7 @@ function FarmAnimal({
     }>(groupRef);
     const targetDebugRef = useRef<Group>(null);
     const runtimeRef = useRef<FarmAnimalRuntimeState | null>(null);
+    const pathTask = usePathfindingTask(habitat);
     const homePlacementSignatureRef = useRef(
         `${habitat.home.position.x}:${habitat.home.position.y}:${habitat.home.position.z}:${habitat.home.facingYaw ?? 0}`,
     );
@@ -1968,6 +1984,37 @@ function FarmAnimal({
         showSpeechMessage();
     }
 
+    function planMovement(
+        from: Vector3,
+        target: FarmAnimalTarget,
+        now: number,
+        priority: 'background' | 'interaction',
+    ) {
+        pathTask.start(
+            (signal) =>
+                runPathfindingPlan(
+                    'cat',
+                    planFarmAnimalRuntimeForTarget({
+                        from: from.clone(),
+                        habitat,
+                        now,
+                        random: randomRef.current,
+                        target,
+                        timeOfDay,
+                        weather,
+                    }),
+                    signal,
+                    priority,
+                ),
+            (runtime, appliedAt) => {
+                if (!runtime) return;
+                if (runtime.phase === 'moving') runtime.startedAt = appliedAt;
+                else runtime.dwellUntil += appliedAt - now;
+                runtimeRef.current = runtime;
+            },
+        );
+    }
+
     function handleClick(event: ThreeEvent<MouseEvent>) {
         event.stopPropagation();
         const group = groupRef.current;
@@ -1984,15 +2031,7 @@ function FarmAnimal({
             }),
             now,
         );
-        runtimeRef.current = resolveFarmAnimalRuntimeForTarget({
-            from: group.position,
-            habitat,
-            now,
-            random: randomRef.current,
-            target,
-            timeOfDay,
-            weather,
-        });
+        planMovement(group.position, target, now, 'interaction');
     }
 
     useFaunaFrame(({ clock: frameClock }, delta) => {
@@ -2001,6 +2040,7 @@ function FarmAnimal({
             return;
         }
         const now = frameClock.elapsedTime;
+        pathTask.apply(now);
         const random = randomRef.current;
         let runtime = runtimeRef.current;
         if (!runtime) {
@@ -2078,16 +2118,7 @@ function FarmAnimal({
                 ),
                 position,
             } satisfies FarmAnimalTarget;
-            runtime = resolveFarmAnimalRuntimeForTarget({
-                from: group.position,
-                habitat,
-                now,
-                random,
-                target,
-                timeOfDay,
-                weather,
-            });
-            runtimeRef.current = runtime;
+            planMovement(group.position, target, now, 'interaction');
             nextFollowRepathAtRef.current =
                 now + animalAvatarFollowRepathSeconds;
         }
@@ -2111,23 +2142,19 @@ function FarmAnimal({
             timeOfDay,
             weather,
         });
-        if (curiosityReady && gardenAvatarPresence) {
+        if (!pathTask.pending && curiosityReady && gardenAvatarPresence) {
             const curiosityTarget = getGoatCuriosityTarget({
                 avatarPosition: gardenAvatarPresence.position,
                 goatPosition: group.position,
                 habitat,
             });
             if (curiosityTarget) {
-                runtime = resolveFarmAnimalRuntimeForTarget({
-                    from: group.position,
-                    habitat,
+                planMovement(
+                    group.position,
+                    curiosityTarget,
                     now,
-                    random,
-                    target: curiosityTarget,
-                    timeOfDay,
-                    weather,
-                });
-                runtimeRef.current = runtime;
+                    'interaction',
+                );
                 nextCuriosityAtRef.current =
                     now +
                     (curiosityTarget.behavior === 'retreat-avatar'
@@ -2158,17 +2185,13 @@ function FarmAnimal({
                     }),
                     now,
                 );
-                runtime = resolveFarmAnimalRuntimeForTarget({
-                    from: group.position,
-                    habitat,
-                    now,
-                    random,
-                    target,
-                    timeOfDay,
-                    weather,
-                });
-                runtimeRef.current = runtime;
+                planMovement(group.position, target, now, 'interaction');
             }
+        }
+
+        if (pathTask.pending) {
+            if (runtime.phase === 'moving') runtime.startedAt += delta;
+            return;
         }
 
         syncDebugIndicators(runtime);
@@ -2267,15 +2290,7 @@ function FarmAnimal({
                     }),
                     now,
                 );
-                runtimeRef.current = resolveFarmAnimalRuntimeForTarget({
-                    from: group.position,
-                    habitat,
-                    now,
-                    random,
-                    target,
-                    timeOfDay,
-                    weather,
-                });
+                planMovement(group.position, target, now, 'background');
             }
         }
 
