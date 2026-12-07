@@ -54,3 +54,9 @@ export const Week: Story = {
         days: 7,
     },
 };
+
+export const Cards: Story = {
+    args: {
+        divided: false,
+    },
+};

@@ -5,6 +5,8 @@ import { Stack } from '../Stack';
 interface DailyScheduleProps {
     days?: number;
     startDate?: Date;
+    /** Draws a divider between days. Turn off when each day renders its own card. */
+    divided?: boolean;
     renderDay: (options: {
         date: Date;
         isToday: boolean;
@@ -15,6 +17,7 @@ interface DailyScheduleProps {
 export function DailySchedule({
     days = 7,
     startDate,
+    divided = true,
     renderDay,
 }: DailyScheduleProps) {
     const normalizedStartDate = startDate ? new Date(startDate) : new Date();
@@ -38,7 +41,7 @@ export function DailySchedule({
                         isToday: date.toDateString() === today.toDateString(),
                         index,
                     })}
-                    {index < dates.length - 1 && <Divider />}
+                    {divided && index < dates.length - 1 && <Divider />}
                 </Fragment>
             ))}
         </Stack>

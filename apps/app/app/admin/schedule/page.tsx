@@ -1,3 +1,4 @@
+import { Card } from '@gredice/ui/Card';
 import { DailySchedule } from '@gredice/ui/DailySchedule';
 import { ScheduleDateNavigation } from '@gredice/ui/ScheduleDateNavigation';
 import { Stack } from '@gredice/ui/Stack';
@@ -88,19 +89,22 @@ export default async function AdminSchedulePage({
                 />
                 <DailySchedule
                     startDate={startDate}
+                    divided={false}
                     renderDay={({ date, isToday }) => (
-                        <Suspense
-                            fallback={
-                                <Stack className="grow" spacing={4}>
-                                    <ScheduleDayHeaderSkeleton />
-                                    <ScheduleDayPlantingsSkeleton />
-                                    <ScheduleDayOperationsSkeleton />
-                                    <ScheduleDayDeliveriesSkeleton />
-                                </Stack>
-                            }
-                        >
-                            <ScheduleDay isToday={isToday} date={date} />
-                        </Suspense>
+                        <Card className="p-2 sm:p-3 md:p-4">
+                            <Suspense
+                                fallback={
+                                    <Stack className="grow" spacing={4}>
+                                        <ScheduleDayHeaderSkeleton />
+                                        <ScheduleDayPlantingsSkeleton />
+                                        <ScheduleDayOperationsSkeleton />
+                                        <ScheduleDayDeliveriesSkeleton />
+                                    </Stack>
+                                }
+                            >
+                                <ScheduleDay isToday={isToday} date={date} />
+                            </Suspense>
+                        </Card>
                     )}
                 />
             </Stack>
