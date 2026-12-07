@@ -90,7 +90,11 @@ export function AcceptRequestModal({
                     <strong>{label}</strong>?
                 </Typography>
                 {errorMessage ? (
-                    <Typography level="body2" className="text-red-600">
+                    <Typography
+                        role="alert"
+                        level="body2"
+                        className="text-red-600"
+                    >
                         {errorMessage}
                     </Typography>
                 ) : null}

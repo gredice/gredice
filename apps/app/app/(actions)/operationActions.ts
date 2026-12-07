@@ -45,6 +45,7 @@ import { auth } from '../../lib/auth/auth';
 import { KnownPages } from '../../src/KnownPages';
 import { operationDefinitionMatchesTargetScope } from '../admin/operations/operationScope';
 import {
+    type OperationScheduleActionResult,
     OperationScheduleConflictError,
     runOperationScheduleAction,
 } from '../admin/schedule/operationScheduleActionResult';
@@ -1363,5 +1364,5 @@ export async function cancelOperationAction(formData: FormData) {
     }
 
     await revalidateOperationPaths(cancellation.operation);
-    return { success: true };
+    return { success: true } satisfies OperationScheduleActionResult;
 }

@@ -9,7 +9,10 @@ import {
     useRef,
     useState,
 } from 'react';
-import { getOperationScheduleActionFailureMessage } from './operationScheduleActionResult';
+import {
+    getOperationScheduleActionFailureMessage,
+    isKeyedScheduleFailure,
+} from './operationScheduleActionResult';
 import { createScheduleActionQueue } from './scheduleActionQueue';
 import type { Operation, RaisedBedField } from './types';
 
@@ -81,13 +84,19 @@ function addPatchEntries<TPatch>(
 function removePatchToken<TPatch>(
     currentEntriesById: Map<number, PatchEntry<TPatch>[]>,
     token: number,
+    shouldRemove: (id: number) => boolean = () => true,
 ) {
-    const nextEntriesById = new Map<number, PatchEntry<TPatch>[]>();
+    const nextEntriesById = new Map(currentEntriesById);
 
     for (const [id, entries] of currentEntriesById) {
+        if (!shouldRemove(id)) {
+            continue;
+        }
         const nextEntries = entries.filter((entry) => entry.token !== token);
         if (nextEntries.length > 0) {
             nextEntriesById.set(id, nextEntries);
+        } else {
+            nextEntriesById.delete(id);
         }
     }
 
@@ -178,11 +187,30 @@ function useOptimisticScheduleActionState(): OptimisticScheduleActionsContextVal
                         return result;
                     }
 
+                    const failedKeys = new Set(
+                        Array.isArray(result)
+                            ? result
+                                  .filter(isKeyedScheduleFailure)
+                                  .map(({ key }) => key)
+                            : [],
+                    );
                     setOperationEntriesById((currentEntriesById) =>
-                        removePatchToken(currentEntriesById, token),
+                        removePatchToken(
+                            currentEntriesById,
+                            token,
+                            (id) =>
+                                !failedKeys.size ||
+                                failedKeys.has(`operation:${id}`),
+                        ),
                     );
                     setFieldEntriesById((currentEntriesById) =>
-                        removePatchToken(currentEntriesById, token),
+                        removePatchToken(
+                            currentEntriesById,
+                            token,
+                            (id) =>
+                                !failedKeys.size ||
+                                failedKeys.has(`field:${id}`),
+                        ),
                     );
                     return result;
                 })

@@ -7,6 +7,7 @@ import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { useState } from 'react';
+import { getOperationScheduleActionFailureMessage } from './operationScheduleActionResult';
 
 interface CancelRequestModalProps {
     label: string;
@@ -29,14 +30,22 @@ export function CancelRequestModal({
 }: CancelRequestModalProps) {
     const [open, setOpen] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
+    const [errorMessage, setErrorMessage] = useState<string>();
 
     async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
         const formData = new FormData(event.currentTarget);
 
         setIsLoading(true);
+        setErrorMessage(undefined);
         try {
-            await onSubmit(formData);
+            const result = await onSubmit(formData);
+            const failureMessage =
+                getOperationScheduleActionFailureMessage(result);
+            if (failureMessage) {
+                setErrorMessage(failureMessage);
+                return;
+            }
             setOpen(false);
         } catch (error) {
             console.error('Error canceling item:', error);
@@ -46,12 +55,19 @@ export function CancelRequestModal({
         }
     }
 
+    function handleOpenChange(nextOpen: boolean) {
+        setOpen(nextOpen);
+        if (nextOpen) {
+            setErrorMessage(undefined);
+        }
+    }
+
     return (
         <Modal
             trigger={trigger}
             title={`Otkaži: ${label}`}
             open={open}
-            onOpenChange={setOpen}
+            onOpenChange={handleOpenChange}
         >
             <form onSubmit={handleSubmit}>
                 <Stack spacing={4}>
@@ -64,6 +80,16 @@ export function CancelRequestModal({
                     {hiddenFields}
 
                     {additionalFields}
+
+                    {errorMessage ? (
+                        <Typography
+                            role="alert"
+                            level="body2"
+                            className="text-red-600"
+                        >
+                            {errorMessage}
+                        </Typography>
+                    ) : null}
 
                     <Stack spacing={2}>
                         <Typography level="body2">
