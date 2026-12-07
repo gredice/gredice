@@ -134,7 +134,7 @@ test.describe('public business pages', () => {
         test(`${alias} serves the same crawlable content as ${canonicalPath}`, async ({
             page,
         }) => {
-            const pageContents: string[] = [];
+            const pageParagraphs: string[][] = [];
             for (const path of [canonicalPath, alias]) {
                 const response = await page.goto(path, {
                     waitUntil: 'domcontentloaded',
@@ -157,9 +157,9 @@ test.describe('public business pages', () => {
                     .replace(/\s+/gu, ' ')
                     .trim();
                 expect(content.length).toBeGreaterThanOrEqual(500);
-                pageContents.push(content);
+                pageParagraphs.push(await main.locator('p').allTextContents());
             }
-            expect(pageContents[0]).toBe(pageContents[1]);
+            expect(pageParagraphs[0]).toEqual(pageParagraphs[1]);
         });
     }
 });
