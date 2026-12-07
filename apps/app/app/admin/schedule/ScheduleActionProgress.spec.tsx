@@ -71,46 +71,69 @@ test('restores a failed change and clears progress so the task can be retried', 
     );
 });
 
-test('bulk request rejection alerts after every target settles and preserves successful versions', async ({
+test('one bulk request restores only failed rows and hands off successful versions', async ({
     mount,
     page,
 }) => {
     const slow = Promise.withResolvers<void>();
     const started: { id: number; status: string; expectedVersion: number }[] =
         [];
-    const alerts: string[] = [];
-    page.on('dialog', async (dialog) => {
-        alerts.push(dialog.message());
-        await dialog.accept();
+    const batches: unknown[] = [];
+    await page.route('**/bulk-schedule-test-action', async (route) => {
+        batches.push(route.request().postDataJSON());
+        await slow.promise;
+        await route.fulfill({
+            json: [
+                {
+                    key: 'operation:1',
+                    success: false,
+                    message: 'Task changed.',
+                },
+                {
+                    key: 'operation:2',
+                    success: true,
+                    scheduleTaskVersions: [
+                        { key: 'operation:2', previous: 10, current: 14 },
+                    ],
+                },
+            ],
+        });
     });
     await page.route('**/schedule-test-action', async (route) => {
         const body = route.request().postDataJSON();
         started.push(body);
-        if (body.id === 1) {
-            await route.abort('failed');
-            return;
-        }
-        if (body.status === 'completed') await slow.promise;
         await route.fulfill({
-            json: { success: true, taskVersionEventId: 14 },
+            json: { success: true, taskVersionEventId: 15 },
         });
     });
     const component = await mount(<ScheduleActionQueueHarness />);
-    await component.getByRole('button', { name: 'Complete both' }).click();
-    await expect.poll(() => started.length).toBe(2);
-    await component.getByRole('button', { name: '2: canceled' }).click();
-    await expect(page.getByRole('status')).toHaveText('Obrada promjena: 2');
-    expect(alerts).toEqual([]);
+    await component.getByRole('button', { name: 'Cancel both' }).click();
+    await expect.poll(() => batches.length).toBe(1);
+    expect(batches).toEqual([
+        {
+            type: 'cancel',
+            reason: 'Zatvaranje',
+            shouldRefund: true,
+            shouldNotify: false,
+            targets: [1, 2].map((id) => ({
+                kind: 'operation',
+                id,
+                entityId: 55,
+                taskVersionEventId: 10,
+            })),
+        },
+    ]);
+    await expect(component.getByTestId('value-1')).toHaveText('canceled');
+    await expect(component.getByTestId('value-2')).toHaveText('canceled');
+    await expect(page.getByRole('status')).toHaveText('Obrada promjena: 1');
     slow.resolve();
-    await expect.poll(() => alerts).toEqual(['Skupna promjena nije uspjela.']);
-    await expect.poll(() => started.length).toBe(3);
-    expect(started[2]).toEqual({
-        id: 2,
-        status: 'canceled',
-        expectedVersion: 14,
-    });
     await expect(component.getByTestId('value-1')).toHaveText('planned');
     await expect(component.getByTestId('value-2')).toHaveText('canceled');
+    await component.getByRole('button', { name: '2: completed' }).click();
+    await expect
+        .poll(() => started)
+        .toEqual([{ id: 2, status: 'completed', expectedVersion: 14 }]);
+    expect(batches).toHaveLength(1);
     await expect(page.getByRole('status')).toHaveText(
         'Sve promjene rasporeda su obrađene.',
     );

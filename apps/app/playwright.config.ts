@@ -86,13 +86,12 @@ export const config: PlaywrightTestConfig = {
                             );
                         }
                         if (
-                            (source.endsWith('/operationActions') ||
-                                source.endsWith('/raisedBedFieldsActions')) &&
-                            importer?.endsWith('/BulkAssignRaisedBedButton.tsx')
+                            source.endsWith('/bulkScheduleActions') &&
+                            importer?.endsWith('/useBulkScheduleAction.ts')
                         ) {
                             return fileURLToPath(
                                 new URL(
-                                    './playwright/bulkAssignActionsMock.ts',
+                                    './playwright/bulkScheduleActionsMock.ts',
                                     import.meta.url,
                                 ),
                             );

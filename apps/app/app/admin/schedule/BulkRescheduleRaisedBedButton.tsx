@@ -9,31 +9,18 @@ import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { useState } from 'react';
-import { rescheduleOperationAction } from '../../(actions)/operationActions';
-import { rescheduleRaisedBedFieldAction } from '../../(actions)/raisedBedFieldsActions';
+import type {
+    BulkFieldTarget,
+    BulkOperationTarget,
+} from './bulkScheduleActionModel';
 import { getOperationScheduleActionFailureMessage } from './operationScheduleActionResult';
-
-type FieldRescheduleTarget = {
-    id?: number;
-    raisedBedId: number;
-    positionIndex: number;
-    expectedPlantCycleEventId: number;
-    expectedPlantCycleVersionEventId: number;
-    expectedPlantSortId: number;
-};
-
-type OperationRescheduleTarget = {
-    id: number;
-    entityId: number;
-    taskVersionEventId: number;
-};
+import { useBulkScheduleAction } from './useBulkScheduleAction';
 
 interface BulkRescheduleRaisedBedButtonProps {
     physicalId: string;
     targetLabel?: string;
-    fields: FieldRescheduleTarget[];
-    operations: OperationRescheduleTarget[];
-    onSubmit?: (scheduledDate: string) => unknown | Promise<unknown>;
+    fields: BulkFieldTarget[];
+    operations: BulkOperationTarget[];
 }
 
 function formatLocalDate(date: Date): string {
@@ -48,12 +35,12 @@ export function BulkRescheduleRaisedBedButton({
     targetLabel,
     fields,
     operations,
-    onSubmit,
 }: BulkRescheduleRaisedBedButtonProps) {
     const [open, setOpen] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string>();
 
+    const runBulkScheduleAction = useBulkScheduleAction(fields, operations);
     const totalItems = fields.length + operations.length;
     const disabled = totalItems === 0 || isSubmitting;
     const targetText =
@@ -78,15 +65,19 @@ export function BulkRescheduleRaisedBedButton({
         }
 
         const formData = new FormData(event.currentTarget);
-        const scheduledDate = formData.get('scheduledDate') as string;
+        const scheduledDate = formData.get('scheduledDate');
 
-        if (!scheduledDate) {
+        if (typeof scheduledDate !== 'string' || !scheduledDate) {
             return;
         }
 
         setErrorMessage(undefined);
-        if (onSubmit) {
-            const result = await onSubmit(scheduledDate);
+        setIsSubmitting(true);
+        try {
+            const result = await runBulkScheduleAction({
+                type: 'reschedule',
+                scheduledDate,
+            });
             const actionFailureMessage =
                 getOperationScheduleActionFailureMessage(result);
             if (actionFailureMessage) {
@@ -94,65 +85,9 @@ export function BulkRescheduleRaisedBedButton({
                 return;
             }
             setOpen(false);
-            return;
+        } finally {
+            setIsSubmitting(false);
         }
-
-        setIsSubmitting(true);
-        void Promise.all([
-            ...fields.map((field) => {
-                const targetFormData = new FormData();
-                targetFormData.set('raisedBedId', field.raisedBedId.toString());
-                targetFormData.set(
-                    'positionIndex',
-                    field.positionIndex.toString(),
-                );
-                targetFormData.set(
-                    'expectedPlantCycleEventId',
-                    field.expectedPlantCycleEventId.toString(),
-                );
-                targetFormData.set(
-                    'expectedPlantCycleVersionEventId',
-                    field.expectedPlantCycleVersionEventId.toString(),
-                );
-                targetFormData.set(
-                    'expectedPlantSortId',
-                    field.expectedPlantSortId.toString(),
-                );
-                targetFormData.set('scheduledDate', scheduledDate);
-                return rescheduleRaisedBedFieldAction(targetFormData);
-            }),
-            ...operations.map((operation) => {
-                const targetFormData = new FormData();
-                targetFormData.set('operationId', operation.id.toString());
-                targetFormData.set(
-                    'expectedEntityId',
-                    operation.entityId.toString(),
-                );
-                targetFormData.set(
-                    'expectedTaskVersionEventId',
-                    operation.taskVersionEventId.toString(),
-                );
-                targetFormData.set('scheduledDate', scheduledDate);
-                return rescheduleOperationAction(targetFormData);
-            }),
-        ])
-            .then((result) => {
-                const actionFailureMessage =
-                    getOperationScheduleActionFailureMessage(result);
-                if (actionFailureMessage) {
-                    setErrorMessage(actionFailureMessage);
-                    return;
-                }
-                setOpen(false);
-            })
-            .catch((error: unknown) => {
-                console.error(
-                    'Failed to reschedule all raised bed items:',
-                    error,
-                );
-                alert('Skupno zakazivanje zadataka nije uspjelo.');
-            })
-            .finally(() => setIsSubmitting(false));
     }
 
     function handleOpenChange(nextOpen: boolean) {
@@ -188,7 +123,11 @@ export function BulkRescheduleRaisedBedButton({
                         ) {targetText}.
                     </Typography>
                     {errorMessage ? (
-                        <Typography level="body2" className="text-red-600">
+                        <Typography
+                            role="alert"
+                            level="body2"
+                            className="text-red-600"
+                        >
                             {errorMessage}
                         </Typography>
                     ) : null}

@@ -26,10 +26,7 @@ import { AcceptRaisedBedFieldModal } from './AcceptRaisedBedFieldModal';
 import { AssignRaisedBedFieldModal } from './AssignRaisedBedFieldModal';
 import { BulkApproveRaisedBedButton } from './BulkApproveRaisedBedButton';
 import { BulkAssignRaisedBedButton } from './BulkAssignRaisedBedButton';
-import {
-    BulkCancelRaisedBedButton,
-    buildFieldCancelFormData,
-} from './BulkCancelRaisedBedButton';
+import { BulkCancelRaisedBedButton } from './BulkCancelRaisedBedButton';
 import { BulkRescheduleRaisedBedButton } from './BulkRescheduleRaisedBedButton';
 import { CancelRaisedBedFieldModal } from './CancelRaisedBedFieldModal';
 import { CompletePlantingModal } from './CompletePlantingModal';
@@ -38,10 +35,7 @@ import { RaisedBedScheduleGroupTitle } from './RaisedBedScheduleGroupTitle';
 import { RescheduleRaisedBedFieldModal } from './RescheduleRaisedBedFieldModal';
 import { SchedulePlantVisual } from './ScheduleTaskVisual';
 import { SelectedPlantingScheduleTaskRow } from './SelectedPlantingScheduleTaskRow';
-import {
-    resolveScheduleFormVersion,
-    settleScheduleActions,
-} from './scheduleActionQueue';
+import { resolveScheduleFormVersion } from './scheduleActionQueue';
 import { parseScheduledDateInput } from './scheduleOptimisticHelpers';
 import {
     activePlantCycleEventId,
@@ -337,33 +331,6 @@ export function RaisedBedPlantingScheduleSection({
                         physicalId={physicalId.toString()}
                         fields={fieldsToApprove}
                         operations={[]}
-                        onConfirm={() =>
-                            runOptimisticAction({
-                                fieldPatches: fieldsToApprove.map((field) => ({
-                                    id: field.id,
-                                    patch: { plantStatus: 'planned' },
-                                })),
-                                action: (getVersion) =>
-                                    settleScheduleActions(
-                                        fieldsToApprove.map((field) =>
-                                            acceptRaisedBedFieldAction(
-                                                field.raisedBedId,
-                                                field.positionIndex,
-                                                field.expectedPlantCycleEventId,
-                                                field.expectedPlantSortId,
-                                                getVersion(
-                                                    `field:${field.id}`,
-                                                    field.expectedPlantCycleVersionEventId,
-                                                ),
-                                            ),
-                                        ),
-                                    ),
-                                errorLogMessage:
-                                    'Failed to approve all raised bed planting items:',
-                                errorAlertMessage:
-                                    'Skupna potvrda sijanja nije uspjela. Promjena je vraćena.',
-                            })
-                        }
                     />
                     <CopyTasksButton
                         physicalId={physicalId.toString()}
@@ -373,137 +340,16 @@ export function RaisedBedPlantingScheduleSection({
                         physicalId={physicalId.toString()}
                         fields={fieldsToAssign}
                         operations={[]}
-                        onSubmit={(assignedUserIds) =>
-                            runOptimisticAction({
-                                fieldPatches: fieldsToAssign.map((field) => ({
-                                    id: field.id,
-                                    patch: {
-                                        assignedUserId:
-                                            assignedUserIds[0] ?? null,
-                                        assignedUserIds,
-                                    },
-                                })),
-                                action: (getVersion) =>
-                                    settleScheduleActions(
-                                        fieldsToAssign.map((field) =>
-                                            assignRaisedBedFieldUserAction(
-                                                field.id,
-                                                field.expectedPlantCycleEventId,
-                                                field.expectedPlantSortId,
-                                                getVersion(
-                                                    `field:${field.id}`,
-                                                    field.expectedPlantCycleVersionEventId,
-                                                ),
-                                                assignedUserIds,
-                                            ),
-                                        ),
-                                    ),
-                                errorLogMessage:
-                                    'Failed to assign users for all raised bed planting items:',
-                                errorAlertMessage:
-                                    'Skupna dodjela sijanja nije uspjela. Promjena je vraćena.',
-                            })
-                        }
                     />
                     <BulkRescheduleRaisedBedButton
                         physicalId={physicalId.toString()}
                         fields={fieldsToReschedule}
                         operations={[]}
-                        onSubmit={(scheduledDate) =>
-                            runOptimisticAction({
-                                fieldPatches: fieldsToReschedule.map(
-                                    (field) => ({
-                                        id: field.id,
-                                        patch: {
-                                            plantScheduledDate:
-                                                parseScheduledDateInput(
-                                                    scheduledDate,
-                                                ),
-                                        },
-                                    }),
-                                ),
-                                action: (getVersion) =>
-                                    settleScheduleActions(
-                                        fieldsToReschedule.map((field) => {
-                                            const formData = new FormData();
-                                            formData.set(
-                                                'raisedBedId',
-                                                field.raisedBedId.toString(),
-                                            );
-                                            formData.set(
-                                                'positionIndex',
-                                                field.positionIndex.toString(),
-                                            );
-                                            formData.set(
-                                                'expectedPlantCycleEventId',
-                                                field.expectedPlantCycleEventId.toString(),
-                                            );
-                                            formData.set(
-                                                'expectedPlantCycleVersionEventId',
-                                                getVersion(
-                                                    `field:${field.id}`,
-                                                    field.expectedPlantCycleVersionEventId,
-                                                ).toString(),
-                                            );
-                                            formData.set(
-                                                'expectedPlantSortId',
-                                                field.expectedPlantSortId.toString(),
-                                            );
-                                            formData.set(
-                                                'scheduledDate',
-                                                scheduledDate,
-                                            );
-                                            return rescheduleRaisedBedFieldAction(
-                                                resolveScheduleFormVersion(
-                                                    formData,
-                                                    `field:${field.id}`,
-                                                    'expectedPlantCycleVersionEventId',
-                                                    getVersion,
-                                                ),
-                                            );
-                                        }),
-                                    ),
-                                errorLogMessage:
-                                    'Failed to reschedule all raised bed planting items:',
-                                errorAlertMessage:
-                                    'Skupno zakazivanje sijanja nije uspjelo. Promjena je vraćena.',
-                            })
-                        }
                     />
                     <BulkCancelRaisedBedButton
                         physicalId={physicalId.toString()}
                         fields={fieldsToCancel}
                         operations={[]}
-                        onSubmit={(formData) =>
-                            runOptimisticAction({
-                                fieldPatches: fieldsToCancel.map((field) => ({
-                                    id: field.id,
-                                    patch: { isDeleted: true },
-                                })),
-                                action: (getVersion) =>
-                                    settleScheduleActions(
-                                        fieldsToCancel.map((field) =>
-                                            cancelRaisedBedFieldAction(
-                                                buildFieldCancelFormData(
-                                                    {
-                                                        ...field,
-                                                        expectedPlantCycleVersionEventId:
-                                                            getVersion(
-                                                                `field:${field.id}`,
-                                                                field.expectedPlantCycleVersionEventId,
-                                                            ),
-                                                    },
-                                                    formData,
-                                                ),
-                                            ),
-                                        ),
-                                    ),
-                                errorLogMessage:
-                                    'Failed to cancel all raised bed planting items:',
-                                errorAlertMessage:
-                                    'Skupno otkazivanje sijanja nije uspjelo. Promjena je vraćena.',
-                            })
-                        }
                     />
                 </Row>
             </Row>

@@ -3,8 +3,11 @@ import type {
     SelectedRaisedBedPlantingTaskReadModel,
 } from '@gredice/storage';
 import {
+    canAcceptOperationTask,
     FIELD_STATUSES_TO_INCLUDE,
+    isFieldApproved,
     isFieldBlocked,
+    isFieldCompleted,
     isFieldPendingVerification,
     isOperationBlocked,
     isOperationCancelled,
@@ -260,6 +263,36 @@ export function getScheduledOperationsForDay(
 
         return sameDay || isUnscheduledToday || isOverdueToday;
     });
+}
+
+/**
+ * Counts the day's tasks the schedule marks "Nije potvrđeno": sowings still
+ * `new` and operations not yet accepted while they can still be accepted.
+ * Blocked, awaiting-verification, completed and cancelled tasks are not counted.
+ */
+export function countScheduleTasksAwaitingConfirmation({
+    scheduledFields,
+    scheduledOperations,
+}: {
+    scheduledFields: readonly Pick<
+        RaisedBed['fields'][number],
+        'plantStatus'
+    >[];
+    scheduledOperations: readonly Pick<Operation, 'isAccepted' | 'status'>[];
+}) {
+    const fieldCount = scheduledFields.filter(
+        ({ plantStatus }) =>
+            !isFieldApproved(plantStatus) &&
+            !isFieldBlocked(plantStatus) &&
+            !isFieldPendingVerification(plantStatus) &&
+            !isFieldCompleted(plantStatus),
+    ).length;
+    const operationCount = scheduledOperations.filter(
+        (operation) =>
+            !operation.isAccepted && canAcceptOperationTask(operation.status),
+    ).length;
+
+    return fieldCount + operationCount;
 }
 
 export function getDayDeliveryRequests(

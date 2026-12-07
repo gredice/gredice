@@ -4,7 +4,11 @@ import { waitUntil } from '@vercel/functions';
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { verifyAccessJwt } from '../../../lib/auth/auth';
+import {
+    mcpReadScope,
+    verifyAccessJwt,
+    verifyMcpReadJwt,
+} from '../../../lib/auth/auth';
 import { accountCookieName } from '../../../lib/auth/sessionConfig';
 import { resolveMcpAccountId } from '../../../lib/mcp/accountSelection';
 import { mcpPublicDocumentationUrl } from '../../../lib/mcp/publicMetadata';
@@ -21,6 +25,7 @@ import { executeCommerceTool } from './commerce/tools/call/execute';
 import { executeDirectoryTool } from './directories/tools/call/execute';
 import { executeGardenTool } from './gardens/tools/call/execute';
 import { Logger } from './logger';
+import { readMcpResource } from './resources';
 
 const SUPPORTED_PROTOCOL_VERSIONS = ['2025-03-26', '2024-11-05'] as const;
 type SupportedProtocolVersion = (typeof SUPPORTED_PROTOCOL_VERSIONS)[number];
@@ -29,9 +34,10 @@ const PROTECTED_RESOURCE_PATH = '/.well-known/oauth-protected-resource/api/mcp';
 const logger = new Logger('api.mcp.server');
 const MAX_MCP_REQUEST_BODY_BYTES = 256 * 1024;
 const MCP_TOOL_TIMEOUT_MS = 8_000;
+const readResourceParams = z.object({ uri: z.url() });
 
 const MCP_SCOPES = {
-    read: 'mcp:read',
+    read: mcpReadScope,
     write: 'mcp:write',
     admin: 'mcp:admin',
 } as const;
@@ -238,6 +244,7 @@ function buildMcpToolResult(result: unknown) {
 async function authenticateMcpRequest(
     request: NextRequest,
     requiredScope: string,
+    domain: McpToolCatalogEntry['domain'],
 ) {
     const authorizationHeader = request.headers.get('authorization');
     if (!authorizationHeader?.toLowerCase().startsWith('bearer ')) {
@@ -249,27 +256,26 @@ async function authenticateMcpRequest(
         return { ok: false as const, response: unauthorizedResponse(request) };
     }
 
-    const verified = await verifyAccessJwt(token).catch(() => null);
-    if (!verified) {
+    const webUserId = (await verifyAccessJwt(token)).result?.payload.sub;
+    const external = webUserId ? null : await verifyMcpReadJwt(token);
+    const userId = webUserId ?? external?.userId;
+    if (typeof userId !== 'string' || !userId) {
         return { ok: false as const, response: unauthorizedResponse(request) };
     }
 
-    const { result, error } = verified;
-    if (
-        error ||
-        !result?.payload?.sub ||
-        typeof result.payload.sub !== 'string'
-    ) {
-        return { ok: false as const, response: unauthorizedResponse(request) };
-    }
-
-    const dbUser = await getUser(result.payload.sub);
+    const dbUser = await getUser(userId);
     if (!dbUser) {
         return { ok: false as const, response: unauthorizedResponse(request) };
     }
 
     const scopes = roleToScopes[dbUser.role] ?? [];
-    if (!scopes.includes(requiredScope)) {
+    if (
+        !scopes.includes(requiredScope) ||
+        (external &&
+            (dbUser.isTemporary ||
+                requiredScope !== MCP_SCOPES.read ||
+                domain !== 'gardens'))
+    ) {
         return {
             ok: false as const,
             response: forbiddenResponse('Insufficient scope'),
@@ -277,7 +283,10 @@ async function authenticateMcpRequest(
     }
 
     const accountIds = dbUser.accounts.map((account) => account.accountId);
-    const accountId = resolveAccountId(request, accountIds);
+    const availableAccounts = external
+        ? accountIds.filter((accountId) => accountId === external.accountId)
+        : accountIds;
+    const accountId = resolveAccountId(request, availableAccounts);
     if (!accountId) {
         return {
             ok: false as const,
@@ -358,7 +367,8 @@ export async function handleMcpRequest(request: NextRequest) {
         const toolName = body?.params?.name as string | undefined;
 
         const rateClass = method === 'tools/call' ? 'tool-call' : 'metadata';
-        const rateKey = `${clientAddress}:${rateClass}:${toolName ?? method ?? 'unknown'}`;
+        const rateName = rateClass === 'tool-call' ? toolName : method;
+        const rateKey = `${clientAddress}:${rateClass}:${rateName ?? 'unknown'}`;
         const rate = checkRateLimit(
             rateKey,
             method === 'tools/call' ? 60 : 120,
@@ -448,19 +458,71 @@ export async function handleMcpRequest(request: NextRequest) {
         }
 
         if (method === 'resources/templates/list') {
-            const resources = await getMcpResourceTemplates();
             return NextResponse.json(
                 {
                     jsonrpc: '2.0',
                     id,
                     result: {
-                        resourceTemplates: resources.filter(
-                            (resource) => 'uriTemplate' in resource,
-                        ),
+                        resourceTemplates: getMcpResourceTemplates(),
                     },
                 },
                 { headers: { 'x-correlation-id': correlationId } },
             );
+        }
+
+        if (method === 'resources/read') {
+            const params = readResourceParams.safeParse(body?.params);
+            const headers = { 'x-correlation-id': correlationId };
+            if (!params.success) {
+                return NextResponse.json(
+                    {
+                        jsonrpc: '2.0',
+                        id,
+                        error: {
+                            code: -32602,
+                            message: 'A valid resource URI is required',
+                        },
+                    },
+                    { headers },
+                );
+            }
+
+            const { uri } = params.data;
+            try {
+                const result = await readMcpResource(uri);
+                return NextResponse.json(
+                    {
+                        jsonrpc: '2.0',
+                        id,
+                        ...(result
+                            ? { result }
+                            : {
+                                  error: {
+                                      code: -32002,
+                                      message: 'Resource not found',
+                                      data: { uri },
+                                  },
+                              }),
+                    },
+                    { headers },
+                );
+            } catch (error) {
+                logger.error('mcp.resource.read.error', {
+                    correlationId,
+                    errorType: error instanceof Error ? error.name : 'unknown',
+                });
+                return NextResponse.json(
+                    {
+                        jsonrpc: '2.0',
+                        id,
+                        error: {
+                            code: -32603,
+                            message: 'Could not read the resource',
+                        },
+                    },
+                    { headers },
+                );
+            }
         }
 
         if (method === 'prompts/list') {
@@ -521,6 +583,7 @@ export async function handleMcpRequest(request: NextRequest) {
                 const auth = await authenticateMcpRequest(
                     request,
                     requiredScope,
+                    tool.domain,
                 );
                 if (!auth.ok) {
                     return auth.response;

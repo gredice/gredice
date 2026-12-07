@@ -10,7 +10,7 @@ const baseURL = getPlaywrightBaseUrl(getAppByName('www'));
 
 export default defineConfig({
     testDir: './tests',
-    testMatch: 'public-html.spec.ts',
+    testMatch: ['public-html.spec.ts', 'public-api.spec.ts'],
     outputDir: './test-results/public-html',
     reporter: 'list',
     workers: 2,
@@ -22,7 +22,10 @@ export default defineConfig({
     projects: [{ name: 'chromium', use: devices['Desktop Chrome'] }],
     webServer: {
         command: 'node ../../scripts/run-app-command.mjs start',
-        env: { GREDICE_DETACH_CHILD_PROCESS: 'false' },
+        env: {
+            GREDICE_DETACH_CHILD_PROCESS: 'false',
+            GREDICE_PLAYWRIGHT_FEATURED_GARDENS_FIXTURE: 'true',
+        },
         gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
         url: baseURL,
         reuseExistingServer: shouldReusePlaywrightServer(),

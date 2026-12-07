@@ -85,10 +85,11 @@ test.describe('skip navigation', () => {
 
             await page.keyboard.press('Enter');
             await expect(main).toBeFocused();
+            // The next Tab reaches the first link in main, not the site navigation.
             await page.keyboard.press('Tab');
             await expect(
                 main.getByRole('link', {
-                    name: 'Pridruži se našoj WhatsApp zajednici',
+                    name: 'službene podatke o tvrtki',
                 }),
             ).toBeFocused();
         });

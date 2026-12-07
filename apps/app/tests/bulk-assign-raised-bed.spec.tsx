@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/experimental-ct-react';
+import type { Page } from '@playwright/test';
+import type { BulkScheduleRequest } from '../app/admin/schedule/bulkScheduleActionModel';
 import { BulkAssignRaisedBedHarness } from '../playwright/BulkAssignRaisedBedHarness';
 
 // Matches the event the harness listens to for replacing its targets.
@@ -20,17 +22,33 @@ const vesna = {
 function operation(id: number, assignmentRequired = false) {
     return {
         id,
-        expectedEntityId: 10,
-        expectedTaskVersionEventId: 20,
+        entityId: 10,
+        taskVersionEventId: 20,
         farmUsers: [aleks, vesna],
         assignmentRequired,
     };
+}
+
+async function mockAssignments(page: Page) {
+    const requests: BulkScheduleRequest[] = [];
+    await page.route('**/bulk-schedule-test-action', async (route) => {
+        const request: BulkScheduleRequest = route.request().postDataJSON();
+        requests.push(request);
+        await route.fulfill({
+            json: request.targets.map(({ kind, id }) => ({
+                key: `${kind}:${id}`,
+                success: true,
+            })),
+        });
+    });
+    return requests;
 }
 
 test('blocks saving when a selected user stops being eligible', async ({
     mount,
     page,
 }) => {
+    const requests = await mockAssignments(page);
     const component = await mount(
         <BulkAssignRaisedBedHarness
             initialOperations={[operation(1), operation(2)]}
@@ -72,13 +90,26 @@ test('blocks saving when a selected user stops being eligible', async ({
     await dialog.locator('label', { hasText: 'Aleks' }).click();
     await expect(save).toBeEnabled();
     await save.click();
-    await expect(component.getByTestId('submitted')).toHaveText('[aleks]');
+    await expect(dialog).toBeHidden();
+    expect(requests).toEqual([
+        {
+            type: 'assign',
+            assignedUserIds: ['aleks'],
+            targets: [1, 2].map((id) => ({
+                kind: 'operation',
+                id,
+                entityId: 10,
+                taskVersionEventId: 20,
+            })),
+        },
+    ]);
 });
 
 test('requires a user when the group includes confirmed tasks', async ({
     mount,
     page,
 }) => {
+    const requests = await mockAssignments(page);
     const component = await mount(
         <BulkAssignRaisedBedHarness
             initialOperations={[operation(1), operation(2, true)]}
@@ -101,13 +132,26 @@ test('requires a user when the group includes confirmed tasks', async ({
     await dialog.locator('label', { hasText: 'Aleks' }).click();
     await expect(save).toBeEnabled();
     await save.click();
-    await expect(component.getByTestId('submitted')).toHaveText('[aleks]');
+    await expect(dialog).toBeHidden();
+    expect(requests).toEqual([
+        {
+            type: 'assign',
+            assignedUserIds: ['aleks'],
+            targets: [1, 2].map((id) => ({
+                kind: 'operation',
+                id,
+                entityId: 10,
+                taskVersionEventId: 20,
+            })),
+        },
+    ]);
 });
 
 test('allows clearing all assignments when no task is confirmed', async ({
     mount,
     page,
 }) => {
+    const requests = await mockAssignments(page);
     const component = await mount(
         <BulkAssignRaisedBedHarness
             initialOperations={[operation(1), operation(2)]}
@@ -124,5 +168,42 @@ test('allows clearing all assignments when no task is confirmed', async ({
         }),
     ).toBeVisible();
     await dialog.getByRole('button', { name: 'Spremi dodjelu' }).click();
-    await expect(component.getByTestId('submitted')).toHaveText('[]');
+    await expect(dialog).toBeHidden();
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({ type: 'assign', assignedUserIds: [] });
+});
+
+test('reports partial assignment failure in the open dialog', async ({
+    mount,
+    page,
+}) => {
+    let requests = 0;
+    await page.route('**/bulk-schedule-test-action', async (route) => {
+        requests += 1;
+        await route.fulfill({
+            json: [
+                { key: 'operation:1', success: true },
+                {
+                    key: 'operation:2',
+                    success: false,
+                    message: 'Jedan od korisnika nije dostupan za ovu radnju.',
+                },
+            ],
+        });
+    });
+    const component = await mount(
+        <BulkAssignRaisedBedHarness
+            initialOperations={[operation(1), operation(2)]}
+        />,
+    );
+    await component
+        .getByRole('button', { name: 'Dodijeli korisnika svim zadacima' })
+        .click();
+    const dialog = page.getByRole('dialog');
+    await dialog.locator('label', { hasText: 'Aleks' }).click();
+    await dialog.getByRole('button', { name: 'Spremi dodjelu' }).click();
+    await expect(dialog.getByRole('alert')).toHaveText(
+        'Skupna promjena nije uspjela za 1 od 2 zadataka. Jedan od korisnika nije dostupan za ovu radnju.',
+    );
+    expect(requests).toBe(1);
 });

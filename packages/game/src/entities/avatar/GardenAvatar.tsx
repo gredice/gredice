@@ -56,6 +56,8 @@ import {
     fishingBoatOarRotationOrder,
     getFishingBoatOarPose,
 } from '../fishingBoat/fishingBoatRowing';
+import { requestPathfinding } from '../pathfinding/pathfindingClient';
+import { usePathfindingTask } from '../pathfinding/usePathfinding';
 import { GardenAvatarCollisionDebug } from './GardenAvatarCollisionDebug';
 import {
     getGardenAvatarPerspectiveEntryPosition,
@@ -86,7 +88,6 @@ import {
 } from './gardenAvatarInteractions';
 import {
     createGardenAvatarCollisionWorld,
-    findGardenAvatarRoute,
     findGardenAvatarSpawnPoint,
     type GardenAvatarPoint,
     gardenAvatarCrouchingCollisionHeight,
@@ -1473,6 +1474,8 @@ export function GardenAvatar({
         gl.domElement.style.cursor = 'auto';
     }
 
+    const roamPathTask = usePathfindingTask(world);
+
     useFrame(({ clock }, frameDelta) => {
         const actor = actorRef.current;
         if (!actor?.visible) {
@@ -1524,6 +1527,7 @@ export function GardenAvatar({
         }
 
         if (previousViewRef.current !== view) {
+            roamPathTask.cancel();
             if (previousViewRef.current === 'overview') {
                 yawRef.current = actor.rotation.y;
             }
@@ -1532,22 +1536,34 @@ export function GardenAvatar({
 
         if (view === 'overview') {
             const roam = roamRef.current;
-            if (roam.route.length === 0 && now >= roam.waitUntil) {
+            roamPathTask.apply(now);
+            if (
+                !roamPathTask.pending &&
+                roam.route.length === 0 &&
+                now >= roam.waitUntil
+            ) {
                 const random = randomRef.current;
                 const target =
                     roamCandidates[
                         Math.floor(random() * roamCandidates.length)
                     ];
                 if (target) {
-                    roam.route = findGardenAvatarRoute({
-                        from: {
-                            x: actor.position.x,
-                            y: groundYRef.current,
-                            z: actor.position.z,
+                    const from = {
+                        x: actor.position.x,
+                        y: groundYRef.current,
+                        z: actor.position.z,
+                    };
+                    roamPathTask.start(
+                        (signal) =>
+                            requestPathfinding(
+                                'avatar',
+                                { from, to: target, world },
+                                signal,
+                            ),
+                        (route) => {
+                            roam.route = route?.slice(1) ?? [];
                         },
-                        to: target,
-                        world,
-                    }).slice(1);
+                    );
                 }
                 roam.waitUntil = now + 3.5 + random() * 4;
             }

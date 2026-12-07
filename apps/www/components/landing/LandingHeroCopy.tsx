@@ -4,6 +4,7 @@ import { ArrowRight } from '@gredice/ui/icons';
 import { NavigatingButton } from '@gredice/ui/NavigatingButton';
 import { Typography } from '@gredice/ui/Typography';
 import { Suspense } from 'react';
+import { landingHeroCopy } from '../../src/landingContent';
 import { SeasonHighlightChip } from '../shared/SeasonHighlightChip';
 import { LandingCheckItem } from './LandingCheckItem';
 import { landingHowItWorksId } from './LandingHowItWorks';
@@ -25,16 +26,15 @@ export function LandingHeroCopy() {
                 level="h1"
                 className="text-4xl leading-tight sm:text-5xl xl:text-6xl"
             >
-                Tvoj vrt na pravom OPG-u.{' '}
-                <span className="text-brand">Nit oro, nit kopo.</span>
+                {landingHeroCopy.title}{' '}
+                <span className="text-brand">{landingHeroCopy.tagline}</span>
             </Typography>
             <Typography
                 level="body1"
                 secondary
                 className="max-w-xl text-pretty text-lg leading-relaxed"
             >
-                Odaberi povrće u aplikaciji. OPG sadi i njeguje tvoj novi vrt, a
-                plodove ti dostavimo na kućni prag.
+                {landingHeroCopy.description}
             </Typography>
             <div className="flex flex-wrap gap-3">
                 <NavigatingButton

@@ -5,6 +5,7 @@ import { StyledHtml } from '@gredice/ui/StyledHtml';
 import { Typography } from '@gredice/ui/Typography';
 import { createPublicMetadata } from '../../../lib/seo/publicMetadata';
 import { KnownPages } from '../../../src/KnownPages';
+import { publicCompanyDetails } from '../../../src/publicCompanyDetails';
 
 export const metadata = createPublicMetadata({
     title: 'Tvrtka',
@@ -25,7 +26,7 @@ export default function CompanyPage() {
                 <StyledHtml size="md">
                     <h2>Podaci o društvu</h2>
                     <p>
-                        <strong>Gredice d.o.o.</strong>
+                        <strong>{publicCompanyDetails.name}</strong>
                         <br />
                         <small>
                             Gredice društvo s ograničenom odgovornošću za
@@ -34,9 +35,11 @@ export default function CompanyPage() {
                         <br />
                         OIB: <span>86171547809</span>
                         <br />
-                        Ulica Julija Knifera 3,
+                        {publicCompanyDetails.streetAddress},
                         <br />
-                        10000 Zagreb, Hrvatska
+                        {publicCompanyDetails.postalCode}{' '}
+                        {publicCompanyDetails.addressLocality},{' '}
+                        {publicCompanyDetails.countryName}
                     </p>
 
                     <h3>Nadležni sud</h3>
@@ -75,12 +78,16 @@ export default function CompanyPage() {
 
                     <h3>Kontakt i pisani prigovori</h3>
                     <p>
-                        <a href="mailto:kontakt@gredice.com">
-                            kontakt@gredice.com
+                        <a
+                            href={`mailto:${publicCompanyDetails.complaintsEmail}`}
+                        >
+                            {publicCompanyDetails.complaintsEmail}
                         </a>
                         <br />
                         Telefon:{' '}
-                        <a href="tel:+385993447418">+385 99 344 7418</a>
+                        <a href={`tel:${publicCompanyDetails.telephone}`}>
+                            {publicCompanyDetails.formattedTelephone}
+                        </a>
                     </p>
                     <p>
                         Pisani prigovor možeš poslati na navedenu adresu e-pošte

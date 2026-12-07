@@ -5,6 +5,7 @@ import { type APIRequestContext, expect, test } from '@playwright/test';
 const MCP_BASE_URL = '/api/mcp';
 const PROTECTED_RESOURCE_METADATA =
     '/.well-known/oauth-protected-resource/api/mcp';
+const DIRECTORY_ENTITY_TYPES_URI = 'gredice://directories/entity-types';
 const MCP_TEST_BEARER_TOKEN = process.env.GREDICE_MCP_TEST_BEARER_TOKEN;
 const MCP_TEST_ACCOUNT_ID = process.env.GREDICE_MCP_TEST_ACCOUNT_ID;
 
@@ -17,6 +18,18 @@ async function callMcp(
         data: payload,
         headers,
     });
+}
+
+async function readJsonResource(client: Client, uri: string): Promise<unknown> {
+    const { contents } = await client.readResource({ uri });
+    expect(contents).toEqual([
+        expect.objectContaining({ uri, mimeType: 'application/json' }),
+    ]);
+    const [content] = contents;
+    if (!content || !('text' in content)) {
+        throw new Error('Expected text for the JSON resource');
+    }
+    return JSON.parse(content.text);
 }
 
 test.describe('MCP protocol surface', () => {
@@ -133,6 +146,54 @@ test.describe('MCP protocol surface', () => {
                 plants: expect.any(Array),
                 total: expect.any(Number),
             });
+
+            const { resources } = await client.listResources();
+            expect(resources).toEqual([
+                expect.objectContaining({
+                    uri: DIRECTORY_ENTITY_TYPES_URI,
+                    mimeType: 'application/json',
+                }),
+            ]);
+            expect(
+                await readJsonResource(client, DIRECTORY_ENTITY_TYPES_URI),
+            ).toEqual(
+                expect.arrayContaining([
+                    expect.objectContaining({ name: 'plant' }),
+                ]),
+            );
+
+            const { resourceTemplates } = await client.listResourceTemplates();
+            expect(resourceTemplates).toEqual([
+                expect.objectContaining({
+                    uriTemplate: `${DIRECTORY_ENTITY_TYPES_URI}/{entityTypeName}`,
+                    mimeType: 'application/json',
+                }),
+            ]);
+            expect(
+                await readJsonResource(
+                    client,
+                    `${DIRECTORY_ENTITY_TYPES_URI}/plant`,
+                ),
+            ).toMatchObject({
+                $schema: 'https://json-schema.org/draft/2020-12/schema',
+                type: 'object',
+                properties: {
+                    entityType: { properties: { name: { default: 'plant' } } },
+                    health: { $ref: '#/$defs/plant-health' },
+                },
+                $defs: {
+                    'plant-health': { type: 'object' },
+                    image: { type: 'object' },
+                },
+            });
+
+            const missingUri = `${DIRECTORY_ENTITY_TYPES_URI}/no-such-type`;
+            await expect(
+                client.readResource({ uri: missingUri }),
+            ).rejects.toMatchObject({
+                code: -32002,
+                data: { uri: missingUri },
+            });
         } finally {
             await client.close();
         }
@@ -232,6 +293,22 @@ test.describe('MCP protocol surface', () => {
         expect(JSON.parse(payload.result.content[0].text)).toMatchObject({
             plants: expect.any(Array),
             total: expect.any(Number),
+        });
+    });
+
+    test('rejects a malformed resource read', async ({ request }) => {
+        const response = await callMcp(request, {
+            jsonrpc: '2.0',
+            id: 'resource-invalid',
+            method: 'resources/read',
+            params: { uri: 'not-an-absolute-uri' },
+        });
+
+        expect(response.status()).toBe(200);
+        await expect(response.json()).resolves.toMatchObject({
+            jsonrpc: '2.0',
+            id: 'resource-invalid',
+            error: { code: -32602 },
         });
     });
 

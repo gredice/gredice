@@ -13,6 +13,7 @@ async function assertLlmsResponse(response: Response) {
     const body = await response.text();
 
     assert.match(body, /# Gredice/);
+    assert.match(body, /## When to use Gredice/);
     assert.match(body, /## Core Resources/);
     assert.match(body, /## Company and Support/);
     assert.match(body, /## Policies/);
@@ -26,6 +27,21 @@ async function assertLlmsResponse(response: Response) {
         body,
         /\[Gredice MCP server\]\(https:\/\/www\.gredice\.com\/mcp\)/,
     );
+    assert.match(
+        body,
+        /\[Gredice MCP endpoint\]\(https:\/\/api\.gredice\.com\/api\/mcp\)/,
+    );
+    assert.match(body, /short-lived personal token for read-only access/);
+    assert.match(
+        body,
+        /\[Gredice Public API OpenAPI specification\]\(https:\/\/www\.gredice\.com\/openapi\.json\)/,
+    );
+    assert.match(
+        body,
+        /\[Gredice Public API quickstart\]\(https:\/\/www\.gredice\.com\/docs\)/,
+    );
+    assert.match(body, /GET \/api\/v1\/search with q set to .*rajčica/);
+    assert.match(body, /user's account-scoped, read-only token/);
     assert.match(
         body,
         /\[Zagreb vegetable delivery\]\(https:\/\/www\.gredice\.com\/dostava-povrca-zagreb\)/,

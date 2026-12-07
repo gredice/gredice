@@ -136,7 +136,7 @@ function reachablePlan({
     return { pathfinding, target };
 }
 
-export function chooseFrogHopPlan({
+export function rankFrogHopTargets({
     currentTarget,
     from,
     habitat,
@@ -159,23 +159,35 @@ export function chooseFrogHopPlan({
         waterTargets.length > 0 && random() < 0.68
             ? waterTargets
             : nearbyTargets;
-    if (candidatePool.length <= 0) {
-        return null;
-    }
+    if (candidatePool.length === 0) return [];
 
     const startIndex = Math.floor(random() * candidatePool.length);
-    for (let offset = 0; offset < candidatePool.length; offset += 1) {
-        const target =
-            candidatePool[(startIndex + offset) % candidatePool.length];
-        if (!target) {
-            continue;
-        }
+    return [
+        ...candidatePool.slice(startIndex),
+        ...candidatePool.slice(0, startIndex),
+    ];
+}
+
+export function findFrogHopPlan({
+    candidates,
+    from,
+    habitat,
+}: {
+    candidates: FrogTarget[];
+    from: FrogTarget['position'];
+    habitat: FrogHabitat;
+}) {
+    for (const target of candidates) {
         const plan = reachablePlan({ from, habitat, target });
-        if (plan) {
-            return plan;
-        }
+        if (plan) return plan;
     }
     return null;
+}
+
+export function chooseFrogHopPlan(
+    input: Parameters<typeof rankFrogHopTargets>[0],
+) {
+    return findFrogHopPlan({ ...input, candidates: rankFrogHopTargets(input) });
 }
 
 export function chooseFrogEscapePlan({

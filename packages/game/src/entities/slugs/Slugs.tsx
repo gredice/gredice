@@ -26,6 +26,8 @@ import {
     useFaunaRenderFrame,
 } from '../animals/FaunaRuntimeProvider';
 import { useFaunaActorCulling } from '../animals/useFaunaActorCulling';
+import { requestPathfinding } from '../pathfinding/pathfindingClient';
+import { usePathfindingTask } from '../pathfinding/usePathfinding';
 import {
     chooseSlugBehavior,
     getSlugAnimationTargets,
@@ -52,11 +54,7 @@ import {
     updateSlugRainHistory,
 } from './slugEcology';
 import { prepareSlugMesh, type SlugVisibility } from './slugFade';
-import {
-    findSlugPath,
-    type SlugPathCell,
-    type SlugPathResult,
-} from './slugPathfinding';
+import type { SlugPathCell, SlugPathResult } from './slugPathfinding';
 import {
     createSlugRig,
     poseSlugRig,
@@ -141,19 +139,21 @@ function settledState(
     };
 }
 
-function decideNextState({
+async function decideNextState({
     current,
     decisionSequence,
     habitat,
     now,
     seed,
+    signal,
 }: {
     current: SlugHabitatCandidate;
     decisionSequence: number;
     habitat: SlugHabitatCandidate[];
     now: number;
     seed: number;
-}): SlugRuntimeState {
+    signal: AbortSignal;
+}): Promise<SlugRuntimeState> {
     const decision = chooseSlugBehavior({
         current,
         habitat,
@@ -168,13 +168,17 @@ function decideNextState({
         );
     }
 
-    const pathfinding = findSlugPath({
-        habitat,
-        start: current,
-        target: decision.target,
-    });
-    if (pathfinding.status !== 'path' || pathfinding.points.length < 2) {
-        return settledState(current, now, 'pause', 5, pathfinding);
+    const pathfinding = await requestPathfinding(
+        'slug',
+        {
+            habitat,
+            start: current,
+            target: decision.target,
+        },
+        signal,
+    );
+    if (pathfinding?.status !== 'path' || pathfinding.points.length < 2) {
+        return settledState(current, now, 'pause', 5, pathfinding ?? null);
     }
     return {
         behavior: decision.behavior,
@@ -201,17 +205,19 @@ function closestHabitatCell(
     }, null);
 }
 
-function createDebugState({
+async function createDebugState({
     behavior,
     current,
     habitat,
     now,
+    signal,
 }: {
     behavior: string;
     current: SlugHabitatCandidate;
     habitat: SlugHabitatCandidate[];
     now: number;
-}): SlugRuntimeState | null {
+    signal: AbortSignal;
+}): Promise<SlugRuntimeState | null> {
     if (behavior === 'pause' || behavior === 'feed') {
         return settledState(current, now, behavior, 120);
     }
@@ -226,22 +232,23 @@ function createDebugState({
                   left.id.localeCompare(right.id)
                 : left.id.localeCompare(right.id),
         );
-    for (const target of candidates) {
-        const pathfinding = findSlugPath({
-            habitat,
-            start: current,
-            target,
-        });
-        if (pathfinding.status === 'path' && pathfinding.points.length >= 2) {
+    const result = await requestPathfinding(
+        'slugToCandidate',
+        { candidates, habitat, start: current },
+        signal,
+        'interaction',
+    );
+    if (result) {
+        const target = candidates.find(({ id }) => id === result.target.id);
+        if (target)
             return {
                 behavior,
-                path: pathfinding.points,
-                pathfinding,
+                path: result.path.points,
+                pathfinding: result.path,
                 phase: 'moving',
                 target,
                 waypointIndex: 1,
             };
-        }
     }
     return settledState(current, now, 'pause', 8);
 }
@@ -334,6 +341,7 @@ function SlugActor({
     const { enableDebugHudFlag = false } = useGameFlags();
     const groupRef = useRef<Group>(null);
     const runtimeRef = useRef<SlugRuntimeState | null>(null);
+    const pathTask = usePathfindingTask(habitat);
     const decisionSequenceRef = useRef(0);
     const lastDebugUpdateRef = useRef(0);
     const lastDebugCommandSequenceRef = useRef(0);
@@ -399,13 +407,25 @@ function SlugActor({
         [model.materials],
     );
 
+    function applyState(
+        state: SlugRuntimeState | null,
+        appliedAt: number,
+        plannedAt: number,
+    ) {
+        if (!state) return;
+        if (state.phase === 'settled')
+            state.dwellUntil += appliedAt - plannedAt;
+        runtimeRef.current = state;
+    }
+
     useFaunaFrame(({ clock }, delta) => {
         const group = groupRef.current;
+        const now = clock.elapsedTime;
+        pathTask.apply(now);
         let runtime = runtimeRef.current;
         if (!group || !runtime) {
             return;
         }
-        const now = clock.elapsedTime;
         const nowMs = Date.now();
         const lifecycleProgress = getLifecycleProgress(entry, nowMs);
         const animationTargets = getSlugAnimationTargets({
@@ -431,22 +451,22 @@ function SlugActor({
                 animalDebugCommand.targetId === entry.spawn.id
             ) {
                 const current = closestHabitatCell(group.position, habitat);
-                const debugState = current
-                    ? createDebugState({
-                          behavior: animalDebugCommand.behavior,
-                          current,
-                          habitat,
-                          now,
-                      })
-                    : null;
-                if (debugState) {
-                    runtime = debugState;
-                    runtimeRef.current = runtime;
-                }
+                if (current)
+                    pathTask.start(
+                        (signal) =>
+                            createDebugState({
+                                behavior: animalDebugCommand.behavior,
+                                current,
+                                habitat,
+                                now,
+                                signal,
+                            }),
+                        (state, appliedAt) => applyState(state, appliedAt, now),
+                    );
             }
         }
 
-        if (entry.lifecycle === 'active') {
+        if (!pathTask.pending && entry.lifecycle === 'active') {
             if (runtime.phase === 'moving') {
                 const waypoint = runtime.path[runtime.waypointIndex];
                 if (!waypoint) {
@@ -476,14 +496,20 @@ function SlugActor({
                 }
             } else if (now >= runtime.dwellUntil) {
                 decisionSequenceRef.current += 1;
-                runtime = decideNextState({
-                    current: runtime.target,
-                    decisionSequence: decisionSequenceRef.current,
-                    habitat,
-                    now,
-                    seed: entry.spawn.seed,
-                });
-                runtimeRef.current = runtime;
+                const current = runtime.target;
+                const decisionSequence = decisionSequenceRef.current;
+                pathTask.start(
+                    (signal) =>
+                        decideNextState({
+                            current,
+                            decisionSequence,
+                            habitat,
+                            now,
+                            seed: entry.spawn.seed,
+                            signal,
+                        }),
+                    (state, appliedAt) => applyState(state, appliedAt, now),
+                );
             }
         }
 

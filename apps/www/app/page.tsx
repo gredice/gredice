@@ -20,6 +20,7 @@ import { WhatsAppCard } from '../components/social/WhatsAppCard';
 import { WinterModeToggle } from '../components/WinterModeToggle';
 import { PUBLIC_SITE_ORIGIN } from '../lib/seo/publicMetadata';
 import { KnownPages } from '../src/KnownPages';
+import { publicCompanyDetails } from '../src/publicCompanyDetails';
 import { getDailyLandingFeaturedGardens } from './getLandingFeaturedGardens';
 import { LandingFeaturedGardens } from './LandingFeaturedGardens';
 import { LandingGameScene } from './LandingGameScene';
@@ -32,6 +33,8 @@ export const metadata: Metadata = {
     },
 };
 
+const organizationId = `${PUBLIC_SITE_ORIGIN}/#organization`;
+
 export default async function Home() {
     await connection();
     const featuredGardens = await getDailyLandingFeaturedGardens();
@@ -39,6 +42,36 @@ export default async function Home() {
 
     return (
         <Stack>
+            <StructuredDataScript
+                data={{
+                    '@context': 'https://schema.org',
+                    '@type': 'Organization',
+                    '@id': organizationId,
+                    name: publicCompanyDetails.name,
+                    url: new URL(KnownPages.Landing, PUBLIC_SITE_ORIGIN).href,
+                    address: {
+                        '@type': 'PostalAddress',
+                        streetAddress: publicCompanyDetails.streetAddress,
+                        postalCode: publicCompanyDetails.postalCode,
+                        addressLocality: publicCompanyDetails.addressLocality,
+                        addressCountry: publicCompanyDetails.addressCountry,
+                    },
+                    contactPoint: {
+                        '@type': 'ContactPoint',
+                        contactType: 'customer complaints',
+                        email: publicCompanyDetails.complaintsEmail,
+                        telephone: publicCompanyDetails.telephone,
+                        url: new URL(
+                            `${KnownPages.Contact}#pisani-prigovor`,
+                            PUBLIC_SITE_ORIGIN,
+                        ).href,
+                    },
+                    sameAs: [
+                        'https://www.instagram.com/gredice_com',
+                        'https://www.facebook.com/profile.php?id=61572108740169',
+                    ],
+                }}
+            />
             <StructuredDataScript
                 data={{
                     '@context': 'https://schema.org',
@@ -59,16 +92,7 @@ export default async function Home() {
                         availability: 'https://schema.org/InStock',
                         url: KnownPages.GardenApp,
                     },
-                    publisher: {
-                        '@type': 'Organization',
-                        name: 'Gredice d.o.o.',
-                        url: new URL(KnownPages.AboutUs, PUBLIC_SITE_ORIGIN)
-                            .href,
-                        sameAs: [
-                            'https://www.instagram.com/gredice_com',
-                            'https://www.facebook.com/profile.php?id=61572108740169',
-                        ],
-                    },
+                    publisher: { '@id': organizationId },
                 }}
             />
             <div className="relative pb-4">

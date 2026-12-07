@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer';
-import { devices } from '@playwright/test';
+import { devices, type Page } from '@playwright/test';
 import { formatPrice } from '../lib/formatPrice';
 import { installBlobImageFixtures } from './blob-network-fixtures';
 import { expect, test } from './fixtures';
@@ -8,6 +8,132 @@ const warningBudget = 1_000_000;
 const hardBudget = 1_800_000;
 
 const markdownHeaders = { Accept: 'text/markdown' };
+
+test('homepage negotiates Markdown and preserves HTML and its Next.js cache headers', async ({
+    request,
+}) => {
+    const markdown = await request.get('/', { headers: markdownHeaders });
+    expect(markdown.status()).toBe(200);
+    expect(markdown.headers()['content-type']).toBe(
+        'text/markdown; charset=utf-8',
+    );
+    expect(markdown.headers()['content-language']).toBe('hr');
+    expect(markdown.headers()['cache-control']).toContain('no-store');
+    expect(markdown.headers().vary).toMatch(/\baccept\b/i);
+    expect(markdown.headers()['x-robots-tag']).toBeUndefined();
+    const body = await markdown.text();
+    expect(body).toMatch(/^# Tvoj vrt na pravom OPG-u\./u);
+    expect(body).toContain('## Kako funkcionira');
+    expect(body).toContain('bez potrebe za vlastitim zemljištem');
+    expect(body).toContain('Plaćaš odabranu sadnju i naručene radnje.');
+    expect(body).toContain('https://www.gredice.com/cjenik/cjenik.csv');
+    expect(body).toContain('Dostava na adrese u Gradu Zagrebu');
+    expect(body).toContain('(https://vrt.gredice.com)');
+
+    const html = await request.get('/', { headers: { Accept: 'text/html' } });
+    expect(html.status()).toBe(200);
+    expect(html.headers()['content-type']).toMatch(/^text\/html\b/);
+    expect(html.headers()['cache-control']).toContain('no-store');
+    expect(html.headers().vary.toLowerCase().split(/,\s*/)).toEqual(
+        expect.arrayContaining([
+            'rsc',
+            'next-router-state-tree',
+            'next-router-prefetch',
+            'next-router-segment-prefetch',
+        ]),
+    );
+    const htmlBody = await html.text();
+    expect(htmlBody).toMatch(/<main\b/u);
+    const plantingAmount = body.match(/^- Sadnja od (\d+,\d{2} €) po biljci/mu);
+    if (
+        htmlBody.includes('id="landing-pricing-title"') &&
+        htmlBody.includes('po biljci, ovisno o kulturi i sorti')
+    ) {
+        expect(plantingAmount).not.toBeNull();
+        expect(htmlBody).toContain(plantingAmount?.[1]);
+    }
+
+    const alternateLink = '</index.md>; rel="alternate"; type="text/markdown"';
+    expect(html.headers().link).toContain(alternateLink);
+    const alternate = await request.get('/index.md');
+    expect(alternate.status()).toBe(200);
+    expect(alternate.headers()['content-type']).toBe(
+        markdown.headers()['content-type'],
+    );
+    expect(alternate.headers().link).toBe(
+        '<https://www.gredice.com/>; rel="canonical"',
+    );
+    expect(alternate.headers()['x-robots-tag']).toBe('noindex');
+    expect(await alternate.text()).toBe(body);
+
+    for (const path of ['/', '/index.md']) {
+        const head = await request.head(path, { headers: markdownHeaders });
+        expect(head.status()).toBe(200);
+        expect(head.headers()['content-type']).toBe(
+            markdown.headers()['content-type'],
+        );
+        expect(await head.text()).toBe('');
+    }
+});
+
+for (const [accept, contentType] of [
+    ['text/markdown, text/html, */*', 'text/markdown'],
+    ['text/html;q=0.5, text/markdown;q=0.9', 'text/markdown'],
+    ['text/html;q=0, */*;q=0.7', 'text/markdown'],
+    ['text/markdown; charset="UTF-8"', 'text/markdown'],
+    ['text/html;q=0.9, text/markdown;q=0.5', 'text/html'],
+    ['text/markdown;q=0.4, text/*;q=0.8', 'text/html'],
+    ['text/markdown;q=0, */*', 'text/html'],
+    ['*/*', 'text/html'],
+    [
+        'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'text/html',
+    ],
+]) {
+    test(`homepage serves ${contentType} for Accept: ${accept}`, async ({
+        request,
+    }) => {
+        const response = await request.get('/', {
+            headers: { Accept: accept },
+        });
+        expect(response.status()).toBe(200);
+        expect(response.headers()['content-type'].split(';')[0]).toBe(
+            contentType,
+        );
+        if (contentType === 'text/markdown') {
+            expect(response.headers().vary).toMatch(/\baccept\b/i);
+        }
+    });
+}
+
+test('homepage returns 406 when no offered representation is acceptable', async ({
+    request,
+}) => {
+    for (const accept of ['application/pdf', 'text/*;q=0, */*;q=0.8']) {
+        const response = await request.get('/', {
+            headers: { Accept: accept },
+        });
+        expect(response.status()).toBe(406);
+        expect(response.headers().vary).toMatch(/\baccept\b/i);
+        expect(await response.text()).toContain('text/html, text/markdown');
+    }
+    const head = await request.head('/', {
+        headers: { Accept: 'application/pdf' },
+    });
+    expect(head.status()).toBe(406);
+    expect(await head.text()).toBe('');
+});
+
+test('homepage keeps Next.js client navigation in the Flight protocol', async ({
+    request,
+}) => {
+    const flight = await request.get('/', {
+        headers: { ...markdownHeaders, RSC: '1' },
+    });
+    expect(flight.status()).toBe(200);
+    expect(flight.headers()['content-type']).toMatch(/^text\/x-component\b/);
+    expect(flight.headers().vary).toMatch(/\brsc\b/i);
+});
 
 function findJsonLd(html: string, type: string) {
     for (const [, serialized] of html.matchAll(
@@ -188,12 +314,35 @@ for (const device of ['Desktop Chrome', 'Pixel 7']) {
                 );
                 await expect(page.locator('main h1')).toBeVisible();
                 if (path === '/') {
+                    const organizationId =
+                        'https://www.gredice.com/#organization';
+                    expect(findJsonLd(html, 'Organization')).toMatchObject({
+                        '@context': 'https://schema.org',
+                        '@id': organizationId,
+                        name: 'Gredice d.o.o.',
+                        url: 'https://www.gredice.com/',
+                        address: {
+                            '@type': 'PostalAddress',
+                            streetAddress: 'Ulica Julija Knifera 3',
+                            postalCode: '10000',
+                            addressLocality: 'Zagreb',
+                            addressCountry: 'HR',
+                        },
+                        contactPoint: {
+                            '@type': 'ContactPoint',
+                            contactType: 'customer complaints',
+                            email: 'kontakt@gredice.com',
+                            telephone: '+385993447418',
+                            url: 'https://www.gredice.com/kontakt#pisani-prigovor',
+                        },
+                    });
                     expect(
                         findJsonLd(html, 'SoftwareApplication'),
                     ).toMatchObject({
                         name: 'Gredice',
                         description: expect.stringMatching(/\S/u),
                         url: 'https://www.gredice.com/',
+                        publisher: { '@id': organizationId },
                         offers: {
                             '@type': 'Offer',
                             url: 'https://vrt.gredice.com',
@@ -290,6 +439,47 @@ for (const device of ['Desktop Chrome', 'Pixel 7']) {
                     await expect(
                         main.getByRole('heading', { level: 1 }),
                     ).toHaveCount(1);
+                    await expect(
+                        main.getByRole('heading', { level: 1 }),
+                    ).toHaveText(
+                        'Tvoj vrt na pravom OPG-u. Nit oro, nit kopo.',
+                    );
+
+                    // Measure the initial response with script and style payloads removed.
+                    const markup = html.replace(
+                        /<(script|style)\b[^>]*>[\s\S]*?<\/\1>/giu,
+                        '',
+                    );
+                    const text = await page.evaluate((source) => {
+                        const document = new DOMParser().parseFromString(
+                            source.replace(/<[^>]+>/gu, ' '),
+                            'text/html',
+                        );
+                        return (document.body.textContent ?? '')
+                            .replace(/\s+/gu, ' ')
+                            .trim();
+                    }, markup);
+                    expect(text.length / markup.length).toBeGreaterThanOrEqual(
+                        0.05,
+                    );
+
+                    const mainMarkup = markup.match(
+                        /<main\b[^>]*>[\s\S]*?<\/main>/iu,
+                    )?.[0];
+                    expect(mainMarkup).toBeTruthy();
+                    const headingLevels = [
+                        ...(mainMarkup?.matchAll(/<h([1-6])\b/giu) ?? []),
+                    ].map(([, level]) => Number(level));
+                    expect(headingLevels[0]).toBe(1);
+                    for (
+                        let index = 1;
+                        index < headingLevels.length;
+                        index += 1
+                    ) {
+                        expect(headingLevels[index]).toBeLessThanOrEqual(
+                            headingLevels[index - 1] + 1,
+                        );
+                    }
                     // biome-ignore lint/performance/useDomNodeTextContent: Count only text visible with JavaScript disabled.
                     const mainText = (await main.innerText())
                         .replace(/\s+/gu, ' ')
@@ -385,5 +575,140 @@ test.describe('developer documentation', () => {
             'href',
             'https://www.gredice.com/mcp',
         );
+        await expect(
+            page.getByRole('link', { name: 'Otvori MCP adresu' }),
+        ).toHaveAttribute('href', 'https://api.gredice.com/api/mcp');
+        await expect(
+            page.getByRole('link', { name: 'Gredice API dokumentacija' }),
+        ).toHaveAttribute('href', '/docs');
+        await page.getByText('Primjer za Codex CLI', { exact: true }).click();
+        await expect(
+            page.locator('pre').filter({ hasText: '[mcp_servers.gredice]' }),
+        ).toContainText('bearer_token_env_var = "GREDICE_MCP_TOKEN"');
     });
+
+    test('Gredice API quickstart is readable without JavaScript', async ({
+        page,
+    }) => {
+        await page.goto('/docs');
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+            'Gredice API dokumentacija',
+        );
+        await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+            'href',
+            'https://www.gredice.com/docs',
+        );
+        await expect(
+            page.getByRole('link', { name: 'Isprobaj pretragu za rajčicu' }),
+        ).toHaveAttribute('href', '/api/v1/search?q=raj%C4%8Dica&limit=1');
+        await expect(
+            page.getByRole('link', { name: 'OpenAPI specifikacija' }),
+        ).toHaveAttribute('href', '/openapi.json');
+    });
+});
+
+const mcpTokenEndpoint = '**/api/gredice/api/mcp/tokens';
+
+async function mockSignedInMcpUser(page: Page, isTemporary = false) {
+    await page.route('**/api/gredice/api/auth/current-claims**', (route) =>
+        route.fulfill({
+            json: {
+                id: 'mcp-test-user',
+                userName: 'vrtlar',
+                role: 'user',
+                isTemporary,
+            },
+        }),
+    );
+}
+
+for (const visitor of ['anonymous', 'temporary']) {
+    test(`MCP token creation opens sign-in for a ${visitor} visitor`, async ({
+        page,
+    }) => {
+        if (visitor === 'temporary') await mockSignedInMcpUser(page, true);
+
+        let tokenRequests = 0;
+        await page.route(mcpTokenEndpoint, (route) => {
+            tokenRequests += 1;
+            return route.fulfill({ status: 401 });
+        });
+        await page.route('**/api/gredice/api/auth/last-login', (route) =>
+            route.fulfill({ json: { provider: null } }),
+        );
+
+        await page.goto('/mcp');
+        await page
+            .getByRole('button', { name: 'Prijavi se za MCP token' })
+            .click();
+        await expect(
+            page.getByRole('dialog', { name: 'Prijava' }),
+        ).toBeVisible();
+        expect(tokenRequests).toBe(0);
+    });
+}
+
+test('MCP token stays out of the page and expires after it is copied', async ({
+    context,
+    page,
+}) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.clock.install();
+    await mockSignedInMcpUser(page);
+    const token = 'synthetic-personal-mcp-token';
+    await page.route(mcpTokenEndpoint, (route) => {
+        expect(route.request().method()).toBe('POST');
+        expect(route.request().postDataJSON()).toEqual({});
+        return route.fulfill({
+            status: 201,
+            json: {
+                token,
+                expiresAt: new Date(Date.now() + 60_000).toISOString(),
+                scope: 'mcp:read',
+            },
+        });
+    });
+
+    await page.goto('/mcp');
+    const panel = page.getByRole('region', { name: 'Pristup svojem vrtu' });
+    await panel.getByRole('button', { name: 'Izradi MCP token' }).click();
+    await expect(panel.getByText('Token vrijedi do')).toBeVisible();
+    expect(await page.content()).not.toContain(token);
+    const browserStorage = await page.evaluate(() =>
+        JSON.stringify([location.href, localStorage, sessionStorage]),
+    );
+    expect(browserStorage).not.toContain(token);
+    await panel.getByRole('button', { name: 'Kopiraj token' }).click();
+    await expect(panel.getByRole('status')).toContainText('Token je kopiran.');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+        token,
+    );
+
+    await page.clock.fastForward(61_000);
+    await expect(panel.getByRole('status')).toContainText('Token je istekao.');
+    await expect(
+        panel.getByRole('button', { name: 'Kopiraj token' }),
+    ).toHaveCount(0);
+    await expect(
+        panel.getByRole('button', { name: 'Izradi MCP token' }),
+    ).toBeEnabled();
+});
+
+test('MCP token creation reports the account error without displaying the response', async ({
+    page,
+}) => {
+    await mockSignedInMcpUser(page);
+    await page.route(mcpTokenEndpoint, (route) =>
+        route.fulfill({ status: 403, json: { error: 'API error details' } }),
+    );
+
+    await page.goto('/mcp');
+    const panel = page.getByRole('region', { name: 'Pristup svojem vrtu' });
+    const create = panel.getByRole('button', { name: 'Izradi MCP token' });
+    await create.click();
+    await expect(panel.getByRole('status')).toContainText(
+        'Token nije dostupan za ovaj račun.',
+    );
+    await expect(panel.getByText('API error details')).toHaveCount(0);
+    await expect(create).toBeEnabled();
 });

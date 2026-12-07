@@ -28,12 +28,15 @@ value does not restrict origins.
 - Transport: Streamable HTTP JSON-RPC 2.0.
 - Supported versions: `2025-03-26` and `2024-11-05`.
 - Methods: `initialize`, `notifications/initialized`, `tools/list`,
-  `tools/call`, `resources/list`, `resources/templates/list`, and
-  `prompts/list`.
+  `tools/call`, `resources/list`, `resources/templates/list`, `resources/read`,
+  and `prompts/list`.
 - Maximum request body: 256 KiB.
 - Tool timeout: 8 seconds.
 - Rate limits: currently per runtime instance; shared production limits remain
   required before official marketplace publication.
+
+The anonymous directory resources are listed in the
+[MCP server contract](../../docs/mcp-server.md#public-directory-resources).
 
 Example anonymous call:
 
@@ -53,28 +56,34 @@ curl https://api.gredice.com/api/mcp \
 
 ## Authorization
 
-Directory lookups and published product-catalog reads are anonymous. Garden
-state, cart contents, and cart mutations require a standard Gredice API bearer
-token:
+Directory lookups and published product-catalog reads are anonymous. To read
+your gardens in an external MCP client, sign in at
+[Gredice MCP](https://www.gredice.com/mcp), create an access token, and give
+the client this request header:
 
 ```http
 Authorization: Bearer <access-token>
 ```
 
-The unified server validates the token with `GREDICE_JWT_SIGN_SECRET`, derives
-the user and selected account from authorization, verifies ownership, and then
-checks these MCP scopes:
+The external token expires after 15 minutes. It authorizes garden reads for
+the selected account, and the server checks that the user is still a member
+of that account on each call. The token can only be used on the MCP server.
+Create a new token from the same page when it expires. Store it in the
+client's credential settings.
+
+Internal Gredice clients continue to use their existing web access tokens.
+The following scopes apply to tool authorization:
 
 | Exposure | Scope |
 | --- | --- |
 | `public-read` | none |
-| `auth-read` | `mcp:read` |
+| `auth-read` | `mcp:read`. External tokens cover garden tools. |
 | `auth-mutation` | `mcp:write` |
 | `admin-internal` | `mcp:admin` |
 
 Protected-resource metadata is available at
-`/.well-known/oauth-protected-resource/api/mcp`. Official external publication
-additionally requires a complete OAuth 2.1 authorization-code and PKCE flow
+`/.well-known/oauth-protected-resource/api/mcp`. Apps that connect through
+managed OAuth require a complete OAuth 2.1 authorization-code and PKCE flow
 plus authorization-server discovery; see
 [`docs/plugin-marketplaces.md`](../../docs/plugin-marketplaces.md).
 

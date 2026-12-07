@@ -263,7 +263,7 @@ export function resolveHorseMovement({
     };
 }
 
-export function chooseHorseRetreatTarget<T extends CatPathPoint>({
+function rankHorseRetreatTargets<T extends CatPathPoint>({
     avatar,
     candidates,
     current,
@@ -276,33 +276,57 @@ export function chooseHorseRetreatTarget<T extends CatPathPoint>({
         current.x - avatar.x,
         current.z - avatar.z,
     );
-    return (
-        candidates
-            .filter((candidate) => {
-                const travelDistance = Math.hypot(
-                    candidate.x - current.x,
-                    candidate.z - current.z,
-                );
-                const avatarDistance = Math.hypot(
-                    candidate.x - avatar.x,
-                    candidate.z - avatar.z,
-                );
-                return (
-                    travelDistance >= 0.8 &&
-                    travelDistance <= horseMaximumRetreatDistance &&
-                    avatarDistance >= currentAvatarDistance + 0.55
-                );
-            })
-            .sort((left, right) => {
-                const leftDistance = Math.hypot(
-                    left.x - avatar.x,
-                    left.z - avatar.z,
-                );
-                const rightDistance = Math.hypot(
-                    right.x - avatar.x,
-                    right.z - avatar.z,
-                );
-                return rightDistance - leftDistance;
-            })[0] ?? null
-    );
+    return candidates
+        .filter((candidate) => {
+            const travelDistance = Math.hypot(
+                candidate.x - current.x,
+                candidate.z - current.z,
+            );
+            const avatarDistance = Math.hypot(
+                candidate.x - avatar.x,
+                candidate.z - avatar.z,
+            );
+            return (
+                travelDistance >= 0.8 &&
+                travelDistance <= horseMaximumRetreatDistance &&
+                avatarDistance >= currentAvatarDistance + 0.55
+            );
+        })
+        .sort((left, right) => {
+            const leftDistance = Math.hypot(
+                left.x - avatar.x,
+                left.z - avatar.z,
+            );
+            const rightDistance = Math.hypot(
+                right.x - avatar.x,
+                right.z - avatar.z,
+            );
+            return rightDistance - leftDistance;
+        });
+}
+
+export function chooseHorseRetreatTarget<T extends CatPathPoint>(input: {
+    avatar: AnimalMovementCell;
+    candidates: T[];
+    current: AnimalMovementCell;
+}) {
+    return rankHorseRetreatTargets(input)[0] ?? null;
+}
+
+export function findHorseMovement({
+    avatar,
+    candidates,
+    ...input
+}: Omit<Parameters<typeof resolveHorseMovement>[0], 'to'> & {
+    avatar?: AnimalMovementCell;
+    candidates: CatPathPoint[];
+}) {
+    const ranked = avatar
+        ? rankHorseRetreatTargets({ avatar, candidates, current: input.from })
+        : candidates;
+    for (const to of ranked) {
+        const movement = resolveHorseMovement({ ...input, to });
+        if (movement) return { movement, to };
+    }
+    return null;
 }

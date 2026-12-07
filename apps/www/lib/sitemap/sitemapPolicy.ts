@@ -35,8 +35,11 @@ export const excludedSitemapRoutes = [
     '/opengraph-image',
     '/**/opengraph-image',
     // Machine-readable resources stay crawlable but are not pages.
+    '/index.md',
+    '/index.md/negotiated',
     '/llms.txt',
     '/llms-full.txt',
+    '/openapi.json',
     '/.well-known/**',
     // Endpoints, including CMS draft/preview plumbing.
     '/api/**',

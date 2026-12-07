@@ -7,6 +7,7 @@ export const maxDuration = 300;
 
 const sections = {
     auth: ['Auth API', 'auth'],
+    mcp: ['MCP Token API', 'mcp'],
     'ai-operation-notes': ['Operation notes AI API', 'ai/operation-notes'],
     'ai-suncokret': ['Suncokret AI API', 'ai/suncokret'],
     accounts: ['Accounts API', 'accounts'],

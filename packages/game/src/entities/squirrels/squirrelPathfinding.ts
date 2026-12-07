@@ -7,6 +7,8 @@ import {
     findCatPath,
 } from '../cats/catPathfinding';
 
+import { pathHorizontalDistance } from './squirrelMovement';
+
 export type SquirrelPathCell = CatPathCell;
 export type SquirrelPathPoint = CatPathPoint;
 export type SquirrelPathResult = CatPathResult;
@@ -166,4 +168,22 @@ export function findSquirrelPath({
         points: [from],
         status: 'unreachable',
     };
+}
+
+export function findSquirrelPathToCandidate({
+    candidates,
+    ...input
+}: Omit<Parameters<typeof findSquirrelPath>[0], 'to'> & {
+    candidates: SquirrelPathPoint[];
+}) {
+    for (const [index, to] of candidates.entries()) {
+        const path = findSquirrelPath({ ...input, to });
+        if (
+            path.status !== 'unreachable' &&
+            pathHorizontalDistance(path.points) > 0.02
+        ) {
+            return { index, path };
+        }
+    }
+    return null;
 }

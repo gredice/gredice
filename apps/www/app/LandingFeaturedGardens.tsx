@@ -453,22 +453,23 @@ export function LandingFeaturedGardens({
                 />
             </GardenSceneTransitionSurface>
 
-            <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-10 md:top-10 md:right-10 md:bottom-auto md:left-10 lg:top-12 lg:right-16 lg:left-16">
+            {/* One compact bar in a bottom corner keeps the garden visible. */}
+            <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-10 md:right-auto md:bottom-6 md:left-6">
                 <Card
-                    className="pointer-events-auto w-full rounded-2xl border-tertiary/70 bg-card/90 shadow-lg backdrop-blur-md md:w-fit md:max-w-[26rem] md:rounded-[var(--landing-card-radius)] md:border-tertiary md:border-b-4 md:bg-card/95 md:shadow-none"
+                    className="pointer-events-auto w-full rounded-2xl border-tertiary/70 bg-card/90 shadow-lg backdrop-blur-md md:w-fit md:max-w-sm"
                     data-testid="landing-hero-card"
                 >
-                    <CardContent noHeader className="p-3 md:p-6">
-                        <div className="flex items-center gap-3 md:block">
+                    <CardContent noHeader className="p-3">
+                        <div className="flex items-center gap-3">
                             <div className="min-w-0 flex-1">
                                 <Typography
-                                    className="text-xs font-medium tracking-wide text-tertiary-foreground uppercase md:text-2xl md:font-normal md:tracking-normal md:text-foreground md:normal-case"
+                                    className="text-xs font-medium tracking-wide text-tertiary-foreground uppercase"
                                     component="h2"
                                     level="h3"
                                 >
                                     Vrtovi korisnika Gredica
                                 </Typography>
-                                <div className="mt-1 flex min-w-0 items-center gap-2 md:mt-3 md:flex-wrap md:gap-2.5">
+                                <div className="mt-1 flex min-w-0 items-center gap-2">
                                     {displayedGarden.owner ? (
                                         <UserAvatarLink
                                             achievementCount={
@@ -516,21 +517,29 @@ export function LandingFeaturedGardens({
                             </div>
 
                             <NavigatingButton
-                                className="shrink-0 rounded-full bg-background/95 text-primary shadow-sm md:hidden"
+                                className="shrink-0 rounded-full bg-background/95 text-primary shadow-sm"
                                 color="neutral"
                                 href={selectedGardenHref}
                                 prefetch={false}
                                 size="xs"
                                 variant="outlined"
                             >
-                                {displayedGarden.source === 'owned'
-                                    ? 'Otvori'
-                                    : 'Pogledaj'}
+                                {/* Hidden spans leave the accessible name, so it matches the visible label. */}
+                                <span className="md:hidden">
+                                    {displayedGarden.source === 'owned'
+                                        ? 'Otvori'
+                                        : 'Pogledaj'}
+                                </span>
+                                <span className="hidden md:inline">
+                                    {displayedGarden.source === 'owned'
+                                        ? 'Otvori moj vrt'
+                                        : 'Pogledaj vrt'}
+                                </span>
                             </NavigatingButton>
                         </div>
 
                         {gardens.length > 1 ? (
-                            <fieldset className="m-0 mt-2 flex items-center justify-center gap-2 border-0 p-0 md:mt-3 md:justify-start">
+                            <fieldset className="m-0 mt-2 flex items-center justify-center gap-2 border-0 p-0 md:justify-start">
                                 <legend className="sr-only">Odaberi vrt</legend>
                                 <IconButton
                                     aria-label="Prethodni vrt"
@@ -655,21 +664,6 @@ export function LandingFeaturedGardens({
 
             <div className="pointer-events-auto absolute top-3 right-3 z-10 md:top-10 md:right-10 lg:top-12 lg:right-16">
                 <WinterModeToggle />
-            </div>
-
-            <div className="pointer-events-none absolute right-8 bottom-8 z-10 hidden md:flex">
-                <NavigatingButton
-                    className="pointer-events-auto rounded-full bg-background/95 text-primary shadow-lg backdrop-blur-sm"
-                    color="neutral"
-                    endDecorator={<Navigate aria-hidden className="size-4" />}
-                    href={selectedGardenHref}
-                    prefetch={false}
-                    variant="outlined"
-                >
-                    {displayedGarden.source === 'owned'
-                        ? 'Otvori moj vrt'
-                        : 'Pogledaj vrt'}
-                </NavigatingButton>
             </div>
         </section>
     );

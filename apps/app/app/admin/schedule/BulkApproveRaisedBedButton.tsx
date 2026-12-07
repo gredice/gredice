@@ -2,34 +2,18 @@
 
 import { IconButton } from '@gredice/ui/IconButton';
 import { Approved } from '@gredice/ui/icons';
-import { useState } from 'react';
-import { acceptOperationAction } from '../../(actions)/operationActions';
-import { acceptRaisedBedFieldAction } from '../../(actions)/raisedBedFieldsActions';
 import { AcceptRequestModal } from './AcceptRequestModal';
-
-type FieldApprovalTarget = {
-    id?: number;
-    raisedBedId: number;
-    positionIndex: number;
-    expectedPlantCycleEventId: number;
-    expectedPlantCycleVersionEventId: number;
-    expectedPlantSortId: number;
-    label: string;
-};
-
-type OperationApprovalTarget = {
-    id: number;
-    entityId: number;
-    taskVersionEventId: number;
-    label: string;
-};
+import type {
+    BulkFieldTarget,
+    BulkOperationTarget,
+} from './bulkScheduleActionModel';
+import { useBulkScheduleAction } from './useBulkScheduleAction';
 
 interface BulkApproveRaisedBedButtonProps {
     physicalId: string;
     targetLabel?: string;
-    fields: FieldApprovalTarget[];
-    operations: OperationApprovalTarget[];
-    onConfirm?: () => unknown | Promise<unknown>;
+    fields: BulkFieldTarget[];
+    operations: BulkOperationTarget[];
 }
 
 export function BulkApproveRaisedBedButton({
@@ -37,52 +21,25 @@ export function BulkApproveRaisedBedButton({
     targetLabel,
     fields,
     operations,
-    onConfirm,
 }: BulkApproveRaisedBedButtonProps) {
-    const [isSubmitting, setIsSubmitting] = useState(false);
+    const runBulkScheduleAction = useBulkScheduleAction(fields, operations);
 
     const totalItems = fields.length + operations.length;
-    const disabled = totalItems === 0 || isSubmitting;
+    const disabled = totalItems === 0;
     const targetText =
         targetLabel ??
         (physicalId === 'dan' ? 'za dan' : `za gredicu ${physicalId}`);
-
-    const handleConfirm = async () => {
-        if (totalItems === 0) {
-            return;
-        }
-
-        if (onConfirm) {
-            return onConfirm();
-        }
-
-        setIsSubmitting(true);
-        return Promise.all([
-            ...fields.map((field) =>
-                acceptRaisedBedFieldAction(
-                    field.raisedBedId,
-                    field.positionIndex,
-                    field.expectedPlantCycleEventId,
-                    field.expectedPlantSortId,
-                    field.expectedPlantCycleVersionEventId,
-                ),
-            ),
-            ...operations.map((operation) =>
-                acceptOperationAction(
-                    operation.id,
-                    operation.entityId,
-                    operation.taskVersionEventId,
-                ),
-            ),
-        ]).finally(() => setIsSubmitting(false));
-    };
 
     return (
         <AcceptRequestModal
             title="Potvrda zadataka"
             header="Potvrda zadataka"
             label={`sve zadatke (${totalItems}) ${targetText}`}
-            onConfirm={handleConfirm}
+            onConfirm={() => {
+                if (totalItems > 0) {
+                    return runBulkScheduleAction({ type: 'approve' });
+                }
+            }}
             trigger={
                 <IconButton
                     variant="plain"
@@ -90,7 +47,6 @@ export function BulkApproveRaisedBedButton({
                     title="Potvrdi sve zadatke"
                     disabled={disabled}
                     aria-disabled={disabled}
-                    loading={isSubmitting}
                 >
                     <Approved className="size-4 shrink-0" />
                 </IconButton>

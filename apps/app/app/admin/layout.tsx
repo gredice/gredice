@@ -25,6 +25,7 @@ import {
     getDashboardQuickActionsFromConfig,
     getDefaultDashboardQuickActions,
 } from '../../src/dashboardQuickActions';
+import { getScheduleUnconfirmedTaskCount } from './schedule/scheduleData';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,6 +39,7 @@ export default async function AdminLayout({ children }: PropsWithChildren) {
         pendingAchievementsCount,
         pendingApprovalTasksCount,
         pendingCommunityEditRequestsCount,
+        unconfirmedScheduleTasksCount,
         dashboardQuickActionsSetting,
     ] = await Promise.all([
         getEntityTypesOrganizedByCategories(),
@@ -45,6 +47,7 @@ export default async function AdminLayout({ children }: PropsWithChildren) {
         getAdminPendingAchievementsCount(),
         getPendingAdminApprovalTaskCount(),
         getPendingCommunityEditRequestsCount(),
+        getScheduleUnconfirmedTaskCount(),
         getAdminDashboardQuickActionsSetting(),
     ]);
 
@@ -83,6 +86,7 @@ export default async function AdminLayout({ children }: PropsWithChildren) {
                 pendingCommunityEditRequestsCount={
                     pendingCommunityEditRequestsCount
                 }
+                unconfirmedScheduleTasksCount={unconfirmedScheduleTasksCount}
                 quickActions={quickActions}
             >
                 <div className="grow bg-secondary/40" data-gredice-admin-shell>
