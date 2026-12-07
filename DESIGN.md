@@ -37,6 +37,7 @@ Use this guide for visual and interaction design decisions.
 - Public pages must keep the first viewport meaningful on mobile and desktop.
 - Game and canvas views must avoid blank, clipped, or unclickable primary content.
 - Avoid viewport-width font scaling. Use responsive layout constraints instead.
+- The `/pozadine` wallpaper studio (`WallpaperStudioLayout`) is two columns from `lg`: page header and settings on the left, the preview with its download actions on the right, sticky while the viewport is at least `40rem` tall. Below `lg` it stacks header, settings, preview. States without a preview (sign-in, loading, no garden) take the right column, and the preview is at most `70vh` tall for every size.
 
 ## Storybook expectations
 
