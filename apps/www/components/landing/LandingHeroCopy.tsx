@@ -16,7 +16,10 @@ export function LandingHeroCopy() {
             data-testid="landing-hero"
         >
             <Suspense fallback={null}>
-                <SeasonHighlightChip href={`#${landingSeasonalPlantsId}`} />
+                <SeasonHighlightChip
+                    cacheForDay
+                    href={`#${landingSeasonalPlantsId}`}
+                />
             </Suspense>
             <Typography
                 level="h1"
