@@ -1,2 +1,6 @@
 export { Avatar, type AvatarProps } from './Avatar';
-export { farmerAvatarUrls, resolveAvatarSource } from './farmerAvatarSources';
+export {
+    farmerAvatarUrls,
+    resolveAvatarImage,
+    resolveAvatarSource,
+} from './farmerAvatarSources';
