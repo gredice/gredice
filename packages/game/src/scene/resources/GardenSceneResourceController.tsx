@@ -2,6 +2,7 @@
 
 import { useThree } from '@react-three/fiber';
 import { useEffect, useId, useRef, useState } from 'react';
+import type { GardenSceneLoadTelemetry } from '../../analytics/gardenSceneLoadTelemetry';
 import type { GameAssetName } from '../../data/models';
 import { resolveGameAssetModelUrl } from '../../utils/useGameGLTF';
 import { updateGameProfileMetadata } from '../gameProfileMetadata';
@@ -57,12 +58,14 @@ export function GardenSceneResourceController({
     current,
     interactive,
     next,
+    sceneLoadTelemetry,
 }: {
     appBaseUrl: string;
     current: GardenSceneManifest | null;
     /** Scene transition finished and controls are mounted. */
     interactive: boolean;
     next: GardenSceneManifest | null;
+    sceneLoadTelemetry?: GardenSceneLoadTelemetry;
 }) {
     const owner = useId();
     const gl = useThree((state) => state.gl);
@@ -78,6 +81,7 @@ export function GardenSceneResourceController({
         const snapshot = lifecycle.getSnapshot();
         gl.domElement.dataset.gardenSceneLifecycle = snapshot.state;
         updateGameProfileMetadata({ gardenSceneLifecycle: snapshot });
+        sceneLoadTelemetry?.observeLifecycle(snapshot);
     };
     const publishLifecycleRef = useRef(publishLifecycle);
     publishLifecycleRef.current = publishLifecycle;

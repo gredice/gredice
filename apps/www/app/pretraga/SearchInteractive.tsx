@@ -12,7 +12,17 @@ import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import { usePostHog } from '@posthog/next';
 import type { Route } from 'next';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+    type MouseEvent,
+    useCallback,
+    useEffect,
+    useRef,
+    useState,
+} from 'react';
+import {
+    finishSearchPerformance,
+    startSearchPerformance,
+} from './searchPerformance';
 
 type SearchResult = {
     entityId: number;
@@ -99,12 +109,16 @@ export function SearchInteractive({
     results,
     page,
     hasNextPage,
+    hasError = false,
+    performanceTelemetry,
 }: {
     query: string;
     selectedCategory: SearchCategoryValue;
     results: SearchResult[];
     page: number;
     hasNextPage: boolean;
+    hasError?: boolean;
+    performanceTelemetry?: { release?: string };
 }) {
     const posthog = usePostHog();
     const emitted = useRef<string | null>(null);
@@ -121,14 +135,88 @@ export function SearchInteractive({
             queryLength: normalizedQuery.length,
             resultCount: results.length,
         });
-        if (results.length === 0) {
+        if (results.length === 0 && !hasError) {
             posthog?.capture('public_search_no_results', {
                 category: selectedCategory,
                 page,
                 queryLength: normalizedQuery.length,
             });
         }
-    }, [page, posthog, query, results.length, selectedCategory]);
+    }, [hasError, page, posthog, query, results.length, selectedCategory]);
+
+    useEffect(() => {
+        if (!performanceTelemetry || !posthog || query.trim().length < 2) {
+            return;
+        }
+
+        // The results and their sibling empty/error states commit together.
+        // Wait through a paint before reporting the terminal search UI.
+        let nextFrame = 0;
+        const frame = requestAnimationFrame(() => {
+            nextFrame = requestAnimationFrame(() => {
+                // The input can update the URL before older results commit.
+                const currentQuery = new URLSearchParams(location.search).get(
+                    'pretraga',
+                );
+                if (currentQuery !== query) return;
+                const timing = finishSearchPerformance(
+                    { query, category: selectedCategory, page },
+                    hasError,
+                    results.length,
+                );
+                if (!timing) return;
+                try {
+                    posthog.capture('public_search_finished', {
+                        ...timing,
+                        release: performanceTelemetry.release,
+                        $current_url: new URL('/pretraga', location.origin)
+                            .href,
+                        $pathname: '/pretraga',
+                        $referrer: null,
+                        $session_entry_url: null,
+                        $session_entry_referrer: null,
+                        $session_entry_pathname: null,
+                    });
+                } catch {
+                    // Analytics cannot interrupt the search experience.
+                }
+            });
+        });
+        return () => {
+            cancelAnimationFrame(frame);
+            cancelAnimationFrame(nextFrame);
+        };
+    }, [
+        hasError,
+        page,
+        performanceTelemetry,
+        posthog,
+        query,
+        results.length,
+        selectedCategory,
+    ]);
+
+    function trackPagination(
+        event: MouseEvent<HTMLAnchorElement>,
+        targetPage: number,
+    ) {
+        if (
+            !performanceTelemetry ||
+            event.defaultPrevented ||
+            event.button !== 0 ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.shiftKey
+        ) {
+            return;
+        }
+        startSearchPerformance('pagination', {
+            query,
+            category: selectedCategory,
+            page: targetPage,
+        });
+    }
 
     const previousHref =
         page > 1
@@ -204,6 +292,9 @@ export function SearchInteractive({
                     {previousHref ? (
                         <a
                             href={previousHref}
+                            onClick={(event) =>
+                                trackPagination(event, page - 1)
+                            }
                             className="rounded-full border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-muted"
                         >
                             Prethodno
@@ -217,6 +308,9 @@ export function SearchInteractive({
                     {nextHref ? (
                         <a
                             href={nextHref}
+                            onClick={(event) =>
+                                trackPagination(event, page + 1)
+                            }
                             className={cx(
                                 'rounded-full px-4 py-2 text-sm font-medium transition-colors',
                                 'bg-primary text-primary-foreground hover:bg-primary/90',
