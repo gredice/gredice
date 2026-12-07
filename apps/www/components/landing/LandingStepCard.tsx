@@ -40,19 +40,13 @@ export function LandingStepCard({
     linkLabel: string;
     showConnector?: boolean;
 }) {
-    const stepBadgeClassName =
-        'flex size-10 shrink-0 items-center justify-center rounded-full bg-brand font-semibold text-brand-foreground lg:size-9';
-    const actorChipClassName = cx(
-        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold [&>svg]:size-3.5',
-        highlighted
-            ? 'bg-brand text-brand-foreground'
-            : 'border border-tertiary bg-card text-foreground',
-    );
-
     return (
-        <li className="relative grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-4 lg:flex lg:flex-col lg:gap-4 lg:rounded-2xl lg:border lg:border-tertiary lg:border-b-4 lg:bg-card lg:p-6">
+        <li
+            className="landing-step"
+            data-highlighted={highlighted || undefined}
+        >
             <div aria-hidden className="flex flex-col items-center lg:hidden">
-                <span className={stepBadgeClassName}>{step}</span>
+                <span className="landing-step-number">{step}</span>
                 {showConnector ? (
                     <span className="mt-2 w-0 flex-1 border-l-2 border-dashed border-muted-foreground/30" />
                 ) : null}
@@ -63,10 +57,10 @@ export function LandingStepCard({
                     showConnector && 'pb-8',
                 )}
             >
-                <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 lg:min-h-0 lg:flex-nowrap">
+                <div className="landing-step-header">
                     <span
                         aria-hidden
-                        className={cx(stepBadgeClassName, 'hidden lg:flex')}
+                        className="landing-step-number hidden lg:flex"
                     >
                         {step}
                     </span>
@@ -78,7 +72,7 @@ export function LandingStepCard({
                         <span className="sr-only">{`${step.toString()}. korak, `}</span>
                         {timing}
                     </Typography>
-                    <span className={cx(actorChipClassName, 'lg:hidden')}>
+                    <span className="landing-step-actor lg:hidden">
                         {actorIcon}
                         {actor}
                     </span>
@@ -89,23 +83,9 @@ export function LandingStepCard({
                         />
                     ) : null}
                 </div>
-                <div
-                    className={cx(
-                        'flex flex-col gap-3 rounded-2xl border border-b-4 p-4 sm:p-5 lg:contents',
-                        highlighted
-                            ? 'border-brand/40 bg-brand/5'
-                            : 'border-tertiary bg-card',
-                    )}
-                >
+                <div className="landing-step-content">
                     <div className="flex items-center gap-4 lg:contents">
-                        <div
-                            className={cx(
-                                'relative flex size-20 shrink-0 items-center justify-center rounded-xl lg:h-44 lg:w-full',
-                                highlighted
-                                    ? 'bg-brand/10'
-                                    : 'bg-muted dark:bg-accent',
-                            )}
-                        >
+                        <div className="landing-step-image">
                             <Image
                                 alt={imageAlt}
                                 className="size-16 object-contain lg:size-40"
@@ -114,12 +94,7 @@ export function LandingStepCard({
                                 width={160}
                                 height={160}
                             />
-                            <span
-                                className={cx(
-                                    actorChipClassName,
-                                    'absolute top-3 left-3 hidden lg:inline-flex',
-                                )}
-                            >
+                            <span className="landing-step-actor absolute top-3 left-3 hidden lg:inline-flex">
                                 {actorIcon}
                                 {actor}
                             </span>

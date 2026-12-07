@@ -14,9 +14,6 @@ const gridClassName =
 const fourthPlantClassName = 'hidden md:block lg:hidden xl:block';
 /** At md the tile closes the second row by spanning two columns. */
 const allPlantsTileClassName = 'md:col-span-2 lg:col-span-1';
-/** One row of six when the tile is wide and short, a 3×4 mosaic when tall, 6×2 when spanning. */
-const previewGridClassName =
-    'grid grid-cols-6 gap-2 sm:grid-cols-3 md:grid-cols-6 lg:grid-cols-3';
 // Small thumbnails only need the 1x and 2x variants from next/image.
 const previewImageSize = 96;
 /** Matches the grid: one card per row on phones up to five (~250px) from xl. */
@@ -58,21 +55,14 @@ export function PlantsShowcase({
                     allPlantsTileClassName,
                 )}
             >
-                <div aria-hidden className={previewGridClassName}>
-                    {previewPlants.map((plant, previewIndex) => (
-                        <div
-                            key={plant.id}
-                            className={cx(
-                                'relative aspect-square rounded-xl bg-card/80 shadow-xs transition-transform group-hover/all-plants:scale-[1.03] motion-reduce:transition-none',
-                                previewIndex >= 6 && 'hidden sm:block',
-                            )}
-                        >
+                <div aria-hidden className="landing-plant-previews">
+                    {previewPlants.map((plant) => (
+                        <div key={plant.id}>
                             <PlantOrSortImage
                                 plant={plant}
                                 alt=""
                                 width={previewImageSize}
                                 height={previewImageSize}
-                                className="size-full! object-contain p-1.5"
                             />
                         </div>
                     ))}

@@ -9,6 +9,7 @@ import RaisedBedMaintenance from '../../assets/RaisedBedMaintenance.webp';
 import SeedsAndTransplants from '../../assets/SeedsAndTransplants.webp';
 import { formatPrice } from '../../lib/formatPrice';
 import { KnownPages } from '../../src/KnownPages';
+import { landingSteps } from '../../src/landingContent';
 import { LandingCheckItem } from './LandingCheckItem';
 import { LandingStepCard } from './LandingStepCard';
 
@@ -72,9 +73,9 @@ export async function LandingHowItWorks() {
                         actorIcon={<Mobile aria-hidden />}
                         image={SeedsAndTransplants}
                         imageAlt="Sjeme i presadnice"
-                        title="Klikneš"
+                        title={landingSteps.plan.title}
                         tagline="Složiš svoju gredicu u aplikaciji"
-                        description="Odaberi povrće, začine i cvijeće i rasporedi ih po gredici onako kako ti se sviđa."
+                        description={landingSteps.plan.description}
                         facts={
                             <>
                                 <LandingCheckItem>
@@ -103,9 +104,9 @@ export async function LandingHowItWorks() {
                         highlighted
                         image={RaisedBedMaintenance}
                         imageAlt="Održavanje gredice"
-                        title="Mi sadimo"
+                        title={landingSteps.grow.title}
                         tagline="I brinemo o gredici umjesto tebe"
-                        description="Pripremamo tlo, sadimo i njegujemo tvoje biljke na OPG-u. Ti pratiš rast iz fotelje i naručuješ radnje kad želiš."
+                        description={landingSteps.grow.description}
                         facts={
                             <>
                                 <LandingCheckItem>
@@ -130,9 +131,9 @@ export async function LandingHowItWorks() {
                         actorIcon={<Home aria-hidden />}
                         image={DeliveryTruck}
                         imageAlt="Dostava povrća"
-                        title="Ti uživaš"
+                        title={landingSteps.harvest.title}
                         tagline="Svježe ubrano, ravno na tvoj prag"
-                        description="Kad poželiš, klikni za berbu. Uberemo plodove tvoje gredice i dostavimo ih još svježe iz tvog vrta."
+                        description={landingSteps.harvest.description}
                         facts={
                             <>
                                 <LandingCheckItem>

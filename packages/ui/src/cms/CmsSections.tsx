@@ -1327,15 +1327,11 @@ export function Footer1(props: SectionData) {
                                         <Stack spacing={3}>
                                             {feature.ctas?.map((cta) => (
                                                 <a
+                                                    className="cms-footer-link"
                                                     href={cta.href}
                                                     key={cta.label}
                                                 >
-                                                    <Typography
-                                                        className="text-muted-foreground hover:text-foreground/80"
-                                                        level="body2"
-                                                    >
-                                                        {cta.label}
-                                                    </Typography>
+                                                    {cta.label}
                                                 </a>
                                             ))}
                                         </Stack>

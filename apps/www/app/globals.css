@@ -5,6 +5,158 @@
 @source "../../../packages/game/src";
 @source "../../../packages/ui/src";
 
+@layer components {
+    .landing-check-item {
+        @apply flex gap-2.5;
+
+        > span {
+            @apply text-pretty;
+        }
+
+        &::before {
+            content: "";
+            @apply mt-0.5 size-5 shrink-0 bg-brand;
+            mask:
+                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
+                center / contain no-repeat;
+
+            @media (forced-colors: active) {
+                background-color: CanvasText;
+                forced-color-adjust: none;
+            }
+        }
+    }
+
+    .landing-plant-previews {
+        /* One row of six on phones, then a 3×4 or 6×2 mosaic. */
+        @apply grid grid-cols-6 gap-2 sm:grid-cols-3 md:grid-cols-6 lg:grid-cols-3;
+
+        > div {
+            @apply relative aspect-square rounded-xl bg-card/80 shadow-xs transition-transform group-hover/all-plants:scale-[1.03] motion-reduce:transition-none;
+        }
+
+        > :nth-child(n + 7) {
+            @apply hidden sm:block;
+        }
+
+        img {
+            @apply size-full! object-contain p-1.5;
+        }
+    }
+
+    .landing-step {
+        @apply relative grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-4 lg:flex lg:flex-col lg:gap-4 lg:rounded-2xl lg:border lg:border-tertiary lg:border-b-4 lg:bg-card lg:p-6;
+    }
+
+    .landing-step-number {
+        @apply flex size-10 shrink-0 items-center justify-center rounded-full bg-brand font-semibold text-brand-foreground lg:size-9;
+    }
+
+    .landing-step-header {
+        @apply flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 lg:min-h-0 lg:flex-nowrap;
+    }
+
+    .landing-step-actor {
+        @apply inline-flex items-center gap-1.5 rounded-full border border-tertiary bg-card px-2.5 py-1 text-xs font-semibold text-foreground [&>svg]:size-3.5;
+
+        .landing-step[data-highlighted] & {
+            @apply border-0 bg-brand text-brand-foreground;
+        }
+    }
+
+    .landing-step-content {
+        @apply flex flex-col gap-3 rounded-2xl border border-tertiary border-b-4 bg-card p-4 sm:p-5 lg:contents;
+
+        .landing-step[data-highlighted] & {
+            @apply border-brand/40 bg-brand/5;
+        }
+    }
+
+    .landing-step-image {
+        @apply relative flex size-20 shrink-0 items-center justify-center rounded-xl bg-muted lg:h-44 lg:w-full dark:bg-accent;
+
+        .landing-step[data-highlighted] & {
+            @apply bg-brand/10;
+        }
+    }
+
+    .landing-price-card {
+        @apply flex flex-col gap-3 rounded-2xl border border-tertiary border-b-4 bg-background p-6;
+
+        > ul {
+            @apply mt-1 flex flex-col gap-2.5 border-t pt-4 text-sm;
+        }
+    }
+
+    .landing-price-image {
+        @apply mb-1 flex h-32 items-center justify-center rounded-xl bg-muted dark:bg-accent;
+
+        > img {
+            @apply size-28 object-contain;
+        }
+    }
+
+    .landing-price-value {
+        @apply m-0 flex items-baseline gap-2;
+
+        > strong {
+            @apply font-[family-name:var(--font-montserrat)] text-4xl font-semibold tabular-nums;
+        }
+    }
+
+    .plant-card-facts {
+        @apply relative grid grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.3fr)] rounded-md bg-background/70 py-1.5 text-center wrap-break-word;
+
+        > div {
+            @apply flex min-w-0 flex-col items-center gap-0.5;
+
+            + div {
+                @apply border-l;
+            }
+        }
+
+        dt {
+            @apply text-[11px] text-tertiary-foreground;
+        }
+
+        dd {
+            @apply text-xs font-semibold sm:text-sm;
+        }
+    }
+
+    /* A catalogue can render dozens of season strips in the same response. */
+    .plant-season-lane,
+    .plant-season-months {
+        @apply grid grid-cols-12 gap-0.5;
+    }
+
+    .plant-season-lane {
+        > span {
+            @apply h-2 rounded-xs bg-muted;
+        }
+
+        > [data-current] {
+            @apply ring-1 ring-foreground;
+        }
+    }
+
+    .plant-season-sowing > [data-active] {
+        @apply bg-yellow-400;
+    }
+
+    .plant-season-harvest > [data-active] {
+        @apply bg-lime-400;
+    }
+
+    .plant-season-months {
+        @apply text-center text-[10px] leading-none text-tertiary-foreground;
+
+        > [data-current] {
+            @apply font-bold text-foreground;
+        }
+    }
+}
+
 @layer base {
     :root {
         /* Summer hue: 28, Winter hue: 202 */

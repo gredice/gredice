@@ -1,5 +1,24 @@
 @source "../node_modules/streamdown/dist/*.js";
 
+@layer components {
+    .gredice-button {
+        @apply relative inline-flex min-w-0 items-center justify-center gap-2 rounded-md text-sm font-medium transition-[color,background-color,border-color,text-decoration-color,fill,stroke,transform,translate,scale,rotate] duration-150 ease-out focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50;
+    }
+
+    .gredice-navigation-chevron {
+        @apply size-4;
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 2;
+    }
+
+    .cms-footer-link {
+        @apply text-sm text-muted-foreground hover:text-foreground/80;
+    }
+}
+
 /* Gredice brand green, matching the logotype in each theme
    (#2E6F40 light, #68BA7F dark). */
 :root {

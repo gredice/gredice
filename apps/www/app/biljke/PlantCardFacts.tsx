@@ -29,24 +29,16 @@ export function PlantCardFacts({
               : '—';
 
     return (
-        <dl className="relative grid grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.3fr)] rounded-md bg-background/70 py-1.5 text-center wrap-break-word">
-            <div
-                title={`Očekivani prinos po polju ${FIELD_SIZE_LABEL}`}
-                className="flex min-w-0 flex-col items-center gap-0.5"
-            >
-                <dt className="text-[11px] text-tertiary-foreground">Prinos</dt>
-                <dd className="text-xs font-semibold sm:text-sm">
+        <dl className="plant-card-facts">
+            <div title={`Očekivani prinos po polju ${FIELD_SIZE_LABEL}`}>
+                <dt>Prinos</dt>
+                <dd>
                     <PlantYieldTooltip plant={{ information, attributes }} />
                 </dd>
             </div>
-            <div
-                title={`Broj biljaka po polju ${FIELD_SIZE_LABEL}`}
-                className="flex min-w-0 flex-col items-center gap-0.5 border-l"
-            >
-                <dt className="text-[11px] text-tertiary-foreground">
-                    Biljaka
-                </dt>
-                <dd className="inline-flex flex-wrap items-center justify-center gap-1 text-xs font-semibold sm:text-sm">
+            <div title={`Broj biljaka po polju ${FIELD_SIZE_LABEL}`}>
+                <dt>Biljaka</dt>
+                <dd className="inline-flex flex-wrap items-center justify-center gap-1">
                     <PlantGridIcon
                         totalPlants={totalPlants}
                         className="size-5 shrink-0"
@@ -54,12 +46,9 @@ export function PlantCardFacts({
                     {totalPlants}
                 </dd>
             </div>
-            <div
-                title="Vrijeme rasta"
-                className="flex min-w-0 flex-col items-center gap-0.5 border-l"
-            >
-                <dt className="text-[11px] text-tertiary-foreground">Rast</dt>
-                <dd className="text-xs font-semibold sm:text-sm">{growth}</dd>
+            <div title="Vrijeme rasta">
+                <dt>Rast</dt>
+                <dd>{growth}</dd>
             </div>
         </dl>
     );
