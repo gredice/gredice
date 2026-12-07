@@ -12,8 +12,8 @@ import {
     evaluateFixedDeliveryRouteGraph,
     maximumDeliveryRouteGraphNodes,
     pickupNodeServiceSeconds,
+    solveDeliveryRouteGraph,
 } from './deliveryRouteGraph';
-import { solveDeliveryRouteGraphWithGo } from './deliveryRouteGraphGo';
 import {
     buildGoogleGeocodingUrl,
     type DeliveryCoordinates,
@@ -583,14 +583,13 @@ function routePlanningError(
     );
 }
 
-async function solveRouteGraph({
+function solveRouteGraph({
     nodes,
     originKey,
     departureTime,
     legs,
     candidatesByNodeKey,
     maximumNodes,
-    flow,
 }: {
     nodes: DeliveryRouteGraphNode[];
     originKey: string;
@@ -601,19 +600,15 @@ async function solveRouteGraph({
         DeliveryPickupRouteCandidate | PickupAwareDeliveryRouteCandidate
     >;
     maximumNodes?: number;
-    flow: 'preflight' | 'reroute';
 }) {
     try {
-        return await solveDeliveryRouteGraphWithGo(
-            {
-                nodes,
-                originKey,
-                departureAt: departureTime,
-                legs,
-                maximumNodes,
-            },
-            flow,
-        );
+        return solveDeliveryRouteGraph({
+            nodes,
+            originKey,
+            departureAt: departureTime,
+            legs,
+            maximumNodes,
+        });
     } catch (error) {
         if (error instanceof DeliveryRouteGraphPlanningError) {
             throw routePlanningError(error, candidatesByNodeKey);
@@ -1071,13 +1066,12 @@ export async function planPickupAwareDeliveryRoute({
             nodes,
             departureTime,
         });
-        const matrixPlan = await solveRouteGraph({
+        const matrixPlan = solveRouteGraph({
             nodes,
             originKey,
             departureTime,
             legs: matrixLegs,
             candidatesByNodeKey,
-            flow: 'preflight',
         });
         const finalRoute = await computeFixedGoogleRoute({
             graphPlan: matrixPlan,
@@ -1104,13 +1098,12 @@ export async function planPickupAwareDeliveryRoute({
         );
     }
 
-    const localPlan = await solveRouteGraph({
+    const localPlan = solveRouteGraph({
         nodes,
         originKey,
         departureTime,
         legs: localRouteLegs(nodes),
         candidatesByNodeKey,
-        flow: 'preflight',
     });
     return formatPlan({
         graphPlan: localPlan,
@@ -1270,7 +1263,7 @@ async function fixedRemainingRoutePlan({
             retryLaneRankByNodeKey.has(node.key) ? [] : [node.key],
         ),
     );
-    const normalPlan = await solveRouteGraph({
+    const normalPlan = solveRouteGraph({
         nodes: graphNodes.filter((node) => normalNodeKeys.has(node.key)),
         originKey,
         departureTime,
@@ -1281,7 +1274,6 @@ async function fixedRemainingRoutePlan({
         ),
         candidatesByNodeKey,
         maximumNodes: maximumDeliveryRouteGraphNodes + 1,
-        flow: 'reroute',
     });
     const graphNodesByKey = new Map(graphNodes.map((node) => [node.key, node]));
     const orderedNodes = [

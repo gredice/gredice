@@ -71,6 +71,7 @@ import {
     getOperationsPage,
     getOwnedGardenOperationTargets,
     getPreviousPlantStatusChangedAtForUpdate,
+    getPublicGardenRaisedBeds,
     getPublicGardens,
     getPublicGardenWithRaisedBeds,
     getRaisedBed,
@@ -152,7 +153,6 @@ import {
     processGardenPreviewBlobDeletions,
 } from '../../../lib/garden/gardenPreviewBlobDeletion';
 import { patchGardenStacksForAccount } from '../../../lib/garden/gardenStacksPatchService';
-import { createPublicGardenRaisedBedRead } from '../../../lib/garden/publicGardenRaisedBedRead';
 import {
     serializePublicRaisedBedField,
     serializeRaisedBedPlantingsForGardenView,
@@ -1181,8 +1181,6 @@ const app = {
         }),
         async (context) => {
             const publicGardens = await getPublicGardens();
-            const publicGardenIds = publicGardens.map((garden) => garden.id);
-            const likeCounts = await getGardenLikeCounts(publicGardenIds);
 
             return context.json({
                 items: publicGardens.map((garden) => {
@@ -1201,7 +1199,7 @@ const app = {
                             garden.previewImages,
                         ),
                         activePlantCount: garden.activePlantCount,
-                        likeCount: likeCounts.get(garden.id) ?? 0,
+                        likeCount: garden.likeCount,
                         createdAt: garden.createdAt,
                         updatedAt: garden.updatedAt,
                     };
@@ -2221,13 +2219,10 @@ const app = {
                 return context.json({ error: 'Invalid garden ID' }, 400);
             }
 
-            const raisedBeds = createPublicGardenRaisedBedRead(
-                context.req.raw.headers,
-            );
             const [garden, blocks] = await Promise.all([
                 getPublicGardenWithRaisedBeds(
                     gardenIdNumber,
-                    raisedBeds.readRaisedBeds,
+                    getPublicGardenRaisedBeds,
                 ),
                 getGardenBlocks(gardenIdNumber),
             ]);
@@ -2235,12 +2230,13 @@ const app = {
                 return context.json({ error: 'Garden not found' }, 404);
             }
 
-            const [operations, queuedTasks] = await Promise.all([
+            const [operations, queuedTasks, likeCounts] = await Promise.all([
                 readPublicGardenOperationSummaries(
                     garden.accountId,
                     gardenIdNumber,
                 ),
                 getGardenQueuedTasks(garden),
+                getGardenLikeCounts([garden.id]),
             ]);
             const gardenDetails = await serializeGardenDetails(
                 garden,
@@ -2255,16 +2251,10 @@ const app = {
                 previewImages: ownerPreviewImages,
                 ...publicGardenDetails
             } = gardenDetails;
-            const likeCounts = await getGardenLikeCounts([garden.id]);
-
             context.header('Server-Timing', operations.serverTiming, {
                 append: true,
             });
-            if (raisedBeds.serverTiming) {
-                context.header('Server-Timing', raisedBeds.serverTiming, {
-                    append: true,
-                });
-            }
+            context.header('Cache-Control', 'no-store');
             return context.json({
                 ...publicGardenDetails,
                 members: garden.members,

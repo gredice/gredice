@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { getBjelovarForecast, parseBjelovarForecastXml } from './forecast';
+import {
+    fetchBjelovarForecastSnapshot,
+    parseBjelovarForecastXml,
+} from './forecast';
+import forecastFixtures from './forecastFixtures.json' with { type: 'json' };
 
 const currentFeedXml = `<?xml version="1.0" encoding="utf-8"?>
 <sedamdana>
@@ -140,50 +144,66 @@ describe('parseBjelovarForecastXml', () => {
     });
 });
 
-it('logs the selected transport on ordinary loads only during the verification window', async (t) => {
-    const now = new Date('2026-07-05T15:03:00+02:00');
-    t.mock.timers.enable({ apis: ['Date'], now });
-    const config = {
-        VERCEL_ENV: 'production',
-        GREDICE_WEATHER_GO: '1',
-        GREDICE_WEATHER_GO_ORIGIN: 'https://api.gredice.test',
-        GREDICE_WEATHER_GO_SECRET: 'a'.repeat(32),
-        GREDICE_WEATHER_PRODUCTION_VERIFY_TOKEN: 'b'.repeat(32),
-        GREDICE_WEATHER_PRODUCTION_VERIFY_UNTIL: new Date(
-            now.getTime() + 60_000,
-        ).toISOString(),
-    };
-    for (const [name, value] of Object.entries(config)) {
-        const previous = process.env[name];
-        process.env[name] = value;
-        t.after(() => {
-            if (previous === undefined) delete process.env[name];
-            else process.env[name] = previous;
-        });
-    }
-
-    t.mock.method(globalThis, 'fetch', async (url: URL) => {
-        assert.equal(
-            url.href,
-            'https://api.gredice.test/api/internal/weather/forecast',
-        );
-        return new Response(currentFeedXml, {
-            headers: { 'X-Gredice-Weather-Format': 'compact-v1' },
-        });
+for (const fixture of forecastFixtures) {
+    it(`preserves forecast behavior for ${fixture.name}`, async () => {
+        const result = () =>
+            parseBjelovarForecastXml(fixture.xml, new Date(fixture.now));
+        if (fixture.want === null) await assert.rejects(result);
+        else
+            assert.deepEqual(
+                JSON.parse(JSON.stringify(await result())),
+                fixture.want,
+            );
     });
-    const info = t.mock.method(console, 'info', () => {});
-    assert.equal((await getBjelovarForecast()).length, 2);
+}
 
-    const selection =
-        'Bjelovar forecast transport selected for public cache load';
-    const verificationMessages = () =>
-        info.mock.calls
-            .map((call) => call.arguments)
-            .filter(([message]) => message === selection);
-    assert.deepEqual(verificationMessages(), [
-        [selection, { transport: 'go' }],
-    ]);
-    t.mock.timers.tick(60_000);
-    assert.equal((await getBjelovarForecast()).length, 2);
-    assert.equal(verificationMessages().length, 1);
+it('loads the DHMZ feed directly and handles split XML and UTF-8 chunks', async (t) => {
+    const xml = `\uFEFF${currentFeedXml}`;
+    const bytes = new TextEncoder().encode(xml);
+    const read = t.mock.method(
+        globalThis,
+        'fetch',
+        async (url: string, init?: RequestInit) => {
+            assert.equal(url, 'https://meteo.hr/7d_graf_i_simboli.xml');
+            assert.equal(init?.cache, 'no-store');
+            assert.ok(init?.signal);
+            return new Response(
+                new ReadableStream({
+                    start(controller) {
+                        for (
+                            let offset = 0;
+                            offset < bytes.length;
+                            offset += 7
+                        ) {
+                            controller.enqueue(
+                                bytes.subarray(offset, offset + 7),
+                            );
+                        }
+                        controller.close();
+                    },
+                }),
+            );
+        },
+    );
+    const now = new Date('2026-07-05T15:03:00+02:00');
+    const snapshot = await fetchBjelovarForecastSnapshot(now);
+    assert.deepEqual(
+        snapshot.forecast,
+        await parseBjelovarForecastXml(xml, now),
+    );
+    assert.equal(snapshot.issuedAtMs, Date.parse('2026-07-05T13:48:00+02:00'));
+    assert.equal(read.mock.callCount(), 1);
+});
+
+it('rejects oversized forecast streams and upstream errors', async (t) => {
+    const feed = t.mock.method(
+        globalThis,
+        'fetch',
+        async () => new Response(new Uint8Array(16 * 1024 * 1024 + 1)),
+    );
+    await assert.rejects(() => fetchBjelovarForecastSnapshot(), /too large/);
+    feed.mock.mockImplementation(
+        async () => new Response(null, { status: 503 }),
+    );
+    await assert.rejects(() => fetchBjelovarForecastSnapshot(), /503/);
 });

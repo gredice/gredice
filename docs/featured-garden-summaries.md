@@ -3,7 +3,8 @@
 The homepage calls `GET /api/gardens/public/featured/summaries` once. Its ten
 items contain only the garden ID/name, the first permitted public member's
 public ID/display name/avatar/achievement count, and current day/night preview
-URLs. The existing carousel opens a full public scene only when needed.
+URLs. The carousel opens the first scene and scenes selected by the visitor.
+Automatic rotation displays the day or night preview image.
 
 ## Shared read model
 
@@ -17,10 +18,9 @@ Ranking retains the existing likes, canonical active-field plant count, update
 time and ID ordering. Cutoff like ties are resolved before taking ten gardens.
 Counts use the canonical lifecycle reducer: harvested/died fields remain
 occupied until removal, and replanting/reactivation/replacement semantics stay
-unchanged. A cold count-cache rebuild on Vercel uses the native Go public
-garden field projection and its set-based event query. Warm reads never fetch
-that history. Vercel routes GET and HEAD directly to Go. The Next.js TypeScript
-route handles CORS preflight.
+unchanged. A cold count-cache rebuild uses one set-based database query for
+beds, fields and their relevant events. Warm reads skip that history. The
+Next.js TypeScript route handles GET, HEAD and CORS preflight.
 This is a cache-backed projection, not a new database schema or a guarantee of
 zero history work after eviction. Missing/unavailable Redis retains a correct
 uncached fallback, so live cache configuration and hit rates must be verified.
@@ -64,7 +64,7 @@ After the exact API and WWW deployments are ready:
 - Record ten-garden response bytes, `Server-Timing: featured-summaries`,
   configured cache availability, misses/rebuilds and warm SQL reads/bytes.
 - Repeat anonymous homepage loads and confirm no ten public-detail requests
-  occur before opening a garden. Verify current visibility and preview changes
+  occur during automatic rotation. Verify current visibility and preview changes
   through the approved mutation flow.
 - Compare a matching 72-hour window against #5082's audit: featured/detail
   request counts, Postgres reads/bytes, Redis operations and total Vercel/Neon

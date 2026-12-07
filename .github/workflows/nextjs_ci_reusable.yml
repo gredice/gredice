@@ -119,18 +119,6 @@ jobs:
         with:
           node-version: "26.13.1"
 
-      - name: ✨ Setup Go for native routes
-        if: inputs.name == 'api' || inputs.name == 'delivery'
-        uses: actions/setup-go@v7.1.0
-        with:
-          go-version-file: ${{ inputs.path }}/go.mod
-          cache: false
-
-      - name: 🔎 Test native handlers
-        if: inputs.name == 'api' || inputs.name == 'delivery'
-        working-directory: ${{ inputs.path }}
-        run: go test ./...
-
       - name: ✨ Get pnpm store directory
         shell: bash
         run: |

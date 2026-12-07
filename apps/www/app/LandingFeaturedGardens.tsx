@@ -126,6 +126,7 @@ export function LandingFeaturedGardens({
     const [displayedGardenId, setDisplayedGardenId] = useState<number | null>(
         featuredGardens[0]?.garden.id ?? null,
     );
+    const [previewOnly, setPreviewOnly] = useState(false);
     const [sceneVisible, setSceneVisible] = useState(true);
     const [autoplayPaused, setAutoplayPaused] = useState(false);
     const [interactionPaused, setInteractionPaused] = useState(false);
@@ -143,11 +144,14 @@ export function LandingFeaturedGardens({
     }, []);
 
     const showGarden = useCallback(
-        (gardenId: number) => {
+        (gardenId: number, automatic = false) => {
             if (
                 gardenId === pendingGardenIdRef.current &&
                 (gardenId !== displayedGardenId || sceneVisible)
             ) {
+                if (!automatic && gardenId === displayedGardenId) {
+                    setPreviewOnly(false);
+                }
                 return;
             }
 
@@ -162,6 +166,7 @@ export function LandingFeaturedGardens({
             if (prefersReducedMotion) {
                 resetAutoplayCycle();
                 setDisplayedGardenId(gardenId);
+                setPreviewOnly(automatic);
                 setSceneVisible(true);
                 return;
             }
@@ -170,6 +175,7 @@ export function LandingFeaturedGardens({
             transitionTimeoutRef.current = window.setTimeout(() => {
                 resetAutoplayCycle();
                 setDisplayedGardenId(pendingGardenIdRef.current);
+                setPreviewOnly(automatic);
                 transitionFrameRef.current = window.requestAnimationFrame(
                     () => {
                         setSceneVisible(true);
@@ -242,7 +248,7 @@ export function LandingFeaturedGardens({
     );
 
     const moveGarden = useCallback(
-        (direction: -1 | 1) => {
+        (direction: -1 | 1, automatic = false) => {
             if (!displayedGarden || !sceneVisible) {
                 return;
             }
@@ -254,7 +260,7 @@ export function LandingFeaturedGardens({
             );
             const adjacentGarden = gardens[adjacentIndex];
             if (adjacentGarden) {
-                showGarden(adjacentGarden.garden.id);
+                showGarden(adjacentGarden.garden.id, automatic);
             }
         },
         [
@@ -283,7 +289,7 @@ export function LandingFeaturedGardens({
         const timeout = window.setTimeout(() => {
             autoplayRemainingMsRef.current = autoplayDelayMs;
             autoplayStartedAtRef.current = null;
-            moveGarden(1);
+            moveGarden(1, true);
         }, autoplayRemainingMsRef.current);
 
         return () => {
@@ -387,6 +393,7 @@ export function LandingFeaturedGardens({
                 <LandingFeaturedGardenScene
                     key={`${displayedGarden.source}-${displayedGarden.garden.id}`}
                     garden={displayedGarden}
+                    previewOnly={previewOnly}
                 />
             </GardenSceneTransitionSurface>
 
@@ -456,6 +463,7 @@ export function LandingFeaturedGardens({
                                 className="shrink-0 rounded-full bg-background/95 text-primary shadow-sm md:hidden"
                                 color="neutral"
                                 href={selectedGardenHref}
+                                prefetch={false}
                                 size="xs"
                                 variant="outlined"
                             >
@@ -599,6 +607,7 @@ export function LandingFeaturedGardens({
                     color="neutral"
                     endDecorator={<Navigate aria-hidden className="size-4" />}
                     href={selectedGardenHref}
+                    prefetch={false}
                     variant="outlined"
                 >
                     {displayedGarden.source === 'owned'

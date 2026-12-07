@@ -1,4 +1,4 @@
-import corsPolicy from '../../internal/weatherforecast/corsPolicy.json';
+import corsPolicy from './corsPolicy.json';
 
 const allowedProductionOrigins = new Set(corsPolicy.productionOrigins);
 export const corsAllowHeaders = corsPolicy.allowHeaders;
