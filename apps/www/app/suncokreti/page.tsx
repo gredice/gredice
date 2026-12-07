@@ -20,7 +20,11 @@ import {
     CardTitle,
 } from '../../components/shared/Card';
 import { RewardsNav } from '../../components/shared/RewardsNav';
-import { createPublicMetadata } from '../../lib/seo/publicMetadata';
+import { StructuredDataScript } from '../../components/shared/seo/StructuredDataScript';
+import {
+    createPublicMetadata,
+    PUBLIC_SITE_ORIGIN,
+} from '../../lib/seo/publicMetadata';
 import {
     getPublicSunflowerPackages,
     type PublicSunflowerPackage,
@@ -39,8 +43,11 @@ export const metadata = createPublicMetadata({
 const sunflowerFormatter = new Intl.NumberFormat('hr-HR', {
     maximumFractionDigits: 0,
 });
+const priceCurrency = 'EUR';
+const inStock = 'https://schema.org/InStock';
+const limitedAvailability = 'https://schema.org/LimitedAvailability';
 const euroFormatter = new Intl.NumberFormat('hr-HR', {
-    currency: 'EUR',
+    currency: priceCurrency,
     style: 'currency',
 });
 
@@ -123,9 +130,55 @@ export default async function SunflowersPage() {
         (pkg) => pkg.role === 'main' && pkg.showInPrimaryList,
     );
     const upsellPackages = packages.filter((pkg) => pkg.role === 'upsell');
+    const offers = [...initialOffer, ...mainPackages, ...upsellPackages].map(
+        (pkg) => ({
+            '@type': 'Offer',
+            name: pkg.name,
+            description: pkg.descriptionShort ?? undefined,
+            price: pkg.priceCents / 100,
+            priceCurrency,
+            availability:
+                pkg.isOneTime || pkg.upsellTriggerCode
+                    ? limitedAvailability
+                    : inStock,
+            url: packageCtaUrl(),
+        }),
+    );
+    const [firstOffer] = offers;
+    const prices = offers.map((offer) => offer.price);
 
     return (
         <Container maxWidth="lg" padded={false}>
+            {firstOffer && (
+                <StructuredDataScript
+                    data={{
+                        '@context': 'https://schema.org',
+                        '@type': 'Product',
+                        name: 'Paketi suncokreta',
+                        description:
+                            'Unaprijed plaćeni Gredice bodovi za vrtne akcije u tvojoj gredici.',
+                        url: new URL(KnownPages.Sunflowers, PUBLIC_SITE_ORIGIN)
+                            .href,
+                        offers:
+                            offers.length === 1
+                                ? firstOffer
+                                : {
+                                      '@type': 'AggregateOffer',
+                                      lowPrice: Math.min(...prices),
+                                      highPrice: Math.max(...prices),
+                                      offerCount: offers.length,
+                                      priceCurrency,
+                                      availability: offers.some(
+                                          (offer) =>
+                                              offer.availability === inStock,
+                                      )
+                                          ? inStock
+                                          : limitedAvailability,
+                                      offers,
+                                  },
+                    }}
+                />
+            )}
             <Stack spacing={6}>
                 <PageHeader
                     header="Suncokreti"
