@@ -1,6 +1,33 @@
 import type { SVGProps } from 'react';
+import logotypeAsset from '../../../../assets/brand/gredice-logotype.svg';
 
-export function Logotype(props: SVGProps<SVGSVGElement>) {
+const logotypeAssetUrl =
+    typeof logotypeAsset === 'string' ? logotypeAsset : logotypeAsset.src;
+
+export function Logotype({
+    external,
+    ...props
+}: SVGProps<SVGSVGElement> & { external?: boolean }) {
+    if (external) {
+        return (
+            <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 163 44"
+                {...props}
+            >
+                <title>Gredice</title>
+                <rect
+                    className="fill-brand"
+                    height="44"
+                    width="163"
+                    style={{
+                        mask: `url("${logotypeAssetUrl}") center / contain no-repeat`,
+                    }}
+                />
+            </svg>
+        );
+    }
+
     return (
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 163 44" {...props}>
             <title style={{ opacity: 0 }}>Gredice</title>
