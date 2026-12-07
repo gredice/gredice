@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { devices } from '@playwright/test';
+import { formatPrice } from '../lib/formatPrice';
 import { installBlobImageFixtures } from './blob-network-fixtures';
 import { expect, test } from './fixtures';
 
@@ -7,6 +8,19 @@ const warningBudget = 1_000_000;
 const hardBudget = 1_800_000;
 
 const markdownHeaders = { Accept: 'text/markdown' };
+
+function findJsonLd(html: string, type: string) {
+    for (const [, serialized] of html.matchAll(
+        /<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gu,
+    )) {
+        const data = JSON.parse(serialized);
+        if (data['@type'] === type) {
+            return data;
+        }
+    }
+
+    return undefined;
+}
 
 for (const path of [
     '/missing-page-404-contract-test/nested',
@@ -47,6 +61,57 @@ test('Markdown requests preserve published CMS pages and redirects', async ({
     });
     expect(redirect.status()).toBe(308);
     expect(redirect.headers().location).toBe('/llms.txt');
+});
+
+test('sunflower offers match the packages in the initial HTML', async ({
+    page,
+}) => {
+    const response = await page.goto('/suncokreti');
+    expect(response?.status()).toBe(200);
+    const product = findJsonLd((await response?.text()) ?? '', 'Product');
+    const packages = page.getByRole('region', { name: 'Paketi suncokreta' });
+    const packageNames = await packages
+        .getByRole('heading', { level: 3 })
+        .allTextContents();
+    if (packageNames.length === 0) {
+        expect(product).toBeUndefined();
+        return;
+    }
+
+    expect(product).toBeDefined();
+    const offer = product.offers;
+    const offers = offer['@type'] === 'AggregateOffer' ? offer.offers : [offer];
+    expect(offers.map((offer: { name: string }) => offer.name)).toEqual(
+        packageNames,
+    );
+    const format = new Intl.NumberFormat('hr-HR', {
+        style: 'currency',
+        currency: 'EUR',
+    });
+    for (const entry of offers) {
+        expect(entry).toMatchObject({
+            '@type': 'Offer',
+            priceCurrency: 'EUR',
+            availability: expect.stringMatching(
+                /^https:\/\/schema\.org\/(InStock|LimitedAvailability)$/u,
+            ),
+        });
+        await expect(
+            packages
+                .getByText(format.format(entry.price), { exact: true })
+                .first(),
+        ).toBeVisible();
+    }
+    if (packageNames.length > 1) {
+        const prices = offers.map((offer: { price: number }) => offer.price);
+        expect(offer).toMatchObject({
+            '@type': 'AggregateOffer',
+            lowPrice: Math.min(...prices),
+            highPrice: Math.max(...prices),
+            offerCount: packageNames.length,
+            priceCurrency: 'EUR',
+        });
+    }
 });
 
 for (const device of ['Desktop Chrome', 'Pixel 7']) {
@@ -122,8 +187,39 @@ for (const device of ['Desktop Chrome', 'Pixel 7']) {
                     `https://www.gredice.com${path === '/' ? '' : path.split('?')[0]}`,
                 );
                 await expect(page.locator('main h1')).toBeVisible();
-                if (path === '/biljke/rastika') {
+                if (path === '/') {
+                    expect(
+                        findJsonLd(html, 'SoftwareApplication'),
+                    ).toMatchObject({
+                        name: 'Gredice',
+                        description: expect.stringMatching(/\S/u),
+                        url: 'https://www.gredice.com/',
+                        offers: {
+                            '@type': 'Offer',
+                            url: 'https://vrt.gredice.com',
+                            price: 0,
+                            priceCurrency: 'EUR',
+                        },
+                    });
+                } else if (path === '/biljke/rastika') {
                     await expect(page.locator('main h1')).toHaveText('Raštika');
+                    const product = findJsonLd(html, 'Product');
+                    const sowingOffer = page.locator('#ponuda-sijanja');
+                    expect(product).toMatchObject({
+                        name: 'Raštika',
+                        offers: {
+                            '@type': 'Offer',
+                            priceCurrency: 'EUR',
+                            availability: (await sowingOffer
+                                .getByText('Trenutno nije dostupna za sjetvu')
+                                .isVisible())
+                                ? 'https://schema.org/OutOfStock'
+                                : 'https://schema.org/InStock',
+                        },
+                    });
+                    await expect(sowingOffer).toContainText(
+                        formatPrice(Number(product.offers.price)),
+                    );
                     for (const heading of ['Sijanje', 'Rast', 'Berba']) {
                         await expect(
                             page.getByRole('heading', {
