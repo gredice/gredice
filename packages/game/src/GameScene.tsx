@@ -169,6 +169,8 @@ export type GameSceneProps = HTMLAttributes<HTMLDivElement> & {
     /** Optional private autumn activity UI. Server configuration is authoritative. */
     autumnActivityEnabled?: boolean;
     continuousRenderLeasesEnabled?: boolean;
+    /** Capture first overview route timing through the app's analytics provider. */
+    trackAvatarFirstRoute?: boolean;
     /**
      * Keeps a slow or software GPU from blocking the page's main thread: each
      * frame waits until the GPU has finished the previous one, and the WebGL
@@ -333,6 +335,7 @@ export function GameScene({
     weather,
     deferDetails,
     renderDetails: renderDetailsOverride,
+    trackAvatarFirstRoute = false,
     adaptiveHighQuality = true,
     continuousRenderLeasesEnabled,
     enableGameProfileController,
@@ -877,6 +880,13 @@ export function GameScene({
                                     zoom !== 'far' && (
                                         <Suspense fallback={null}>
                                             <GardenAvatar
+                                                firstRouteAnalyticsQualityTier={
+                                                    trackAvatarFirstRoute &&
+                                                    !isMock &&
+                                                    !isLocalSandbox
+                                                        ? qualityProfile.tier
+                                                        : undefined
+                                                }
                                                 interactiveBlockIds={
                                                     fenceGateBlockIds
                                                 }

@@ -52,6 +52,9 @@ async function GardenHome() {
                     }
                     deferDetails
                     suppressOpeningHud={suppressOpeningHud}
+                    trackAvatarFirstRoute={
+                        process.env.VERCEL_ENV === 'production'
+                    }
                 />
             </SignedIn>
             <SignedOut>
