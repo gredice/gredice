@@ -16,6 +16,8 @@ import { createPublicMetadata } from '../../lib/seo/publicMetadata';
 import { KnownPages } from '../../src/KnownPages';
 
 export const revalidate = 3600; // 1 hour
+/** Category sections that can render in the first viewport load their artwork eagerly. */
+const eagerFaqSectionCount = 2;
 const pageEyebrow = 'Pomoć i podrška';
 
 export const metadata = createPublicMetadata({
@@ -49,6 +51,7 @@ export default async function FaqPage() {
                             category={category}
                             size={24}
                             className="size-6"
+                            loading="eager"
                         />
                     ),
                 }))}
@@ -62,11 +65,16 @@ export default async function FaqPage() {
                         </NoDataPlaceholder>
                     </div>
                 )}
-                {sections.map(({ category, entries }) => (
+                {sections.map(({ category, entries }, sectionIndex) => (
                     <FaqCategorySection
                         key={category.information.name}
                         category={category}
                         entries={entries}
+                        imageLoading={
+                            sectionIndex < eagerFaqSectionCount
+                                ? 'eager'
+                                : 'lazy'
+                        }
                     />
                 ))}
                 <Stack spacing={4}>

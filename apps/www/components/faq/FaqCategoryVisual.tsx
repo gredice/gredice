@@ -16,10 +16,13 @@ export function FaqCategoryVisual({
     category,
     size = 64,
     className,
+    loading,
 }: {
     category: Parameters<typeof resolveFaqCategoryImage>[0];
     size?: number;
     className?: string;
+    /** Use `eager` when the artwork renders in the first viewport. */
+    loading?: 'eager' | 'lazy';
 }) {
     const src = resolveFaqCategoryImage(category);
     const [failedSrc, setFailedSrc] = useState<string>();
@@ -46,6 +49,7 @@ export function FaqCategoryVisual({
             width={size}
             height={size}
             className={classes}
+            loading={loading}
             unoptimized
             onError={() => setFailedSrc(src)}
         />

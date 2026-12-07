@@ -7,9 +7,11 @@ import { FaqCategoryVisual } from './FaqCategoryVisual';
 export function FaqCategorySection({
     category,
     entries,
+    imageLoading,
 }: {
     category: FaqData['attributes']['category'];
     entries: FaqData[];
+    imageLoading?: 'eager' | 'lazy';
 }) {
     return (
         <Stack
@@ -21,6 +23,7 @@ export function FaqCategorySection({
                 <FaqCategoryVisual
                     category={category}
                     className="size-14 sm:size-16"
+                    loading={imageLoading}
                 />
                 <Typography level="h4" component="h2">
                     {category.information.label}

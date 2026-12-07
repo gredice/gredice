@@ -109,6 +109,7 @@ export function LandingStepCard({
                             <Image
                                 alt={imageAlt}
                                 className="size-16 object-contain lg:size-40"
+                                loading="eager"
                                 src={image}
                                 width={160}
                                 height={160}
