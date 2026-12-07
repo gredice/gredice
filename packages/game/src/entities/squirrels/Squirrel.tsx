@@ -50,16 +50,22 @@ import {
 } from '../animals/FaunaRuntimeProvider';
 import { useFaunaActorCulling } from '../animals/useFaunaActorCulling';
 import {
+    type PathfindingPlan,
+    runLocalPathfindingPlan,
+    runPathfindingPlan,
+} from '../pathfinding/pathfindingPlan';
+import {
+    usePathfindingResult,
+    usePathfindingTask,
+} from '../pathfinding/usePathfinding';
+import {
     getSquirrelDwellSeconds,
     getSquirrelMovementRange,
     pickSquirrelRoutineBehavior,
     type SquirrelBehavior,
     type SquirrelRoutineBehavior,
 } from './squirrelBehavior';
-import {
-    createSquirrelCachePlan,
-    sampleSquirrelCache,
-} from './squirrelCaching';
+import { sampleSquirrelCache } from './squirrelCaching';
 import type { SquirrelHabitat, SquirrelTarget } from './squirrelHabitat';
 import {
     pathHorizontalDistance,
@@ -67,7 +73,7 @@ import {
 } from './squirrelMovement';
 import { createSquirrelNut } from './squirrelNut';
 import {
-    findSquirrelPath,
+    findSquirrelPathToCandidate,
     type SquirrelPathResult,
 } from './squirrelPathfinding';
 import {
@@ -188,42 +194,41 @@ function squirrelMovementSpeed(behavior: SquirrelMovingBehavior) {
     return 1.02;
 }
 
-function createMovingState({
+type SquirrelMovementCandidate = {
+    target: SquirrelTarget;
+    despawnOnArrival?: boolean;
+};
+
+function* planSquirrelMovement({
     behavior,
-    despawnOnArrival = false,
+    candidates,
     from,
     habitat,
     now,
-    target,
 }: {
     behavior: SquirrelMovingBehavior;
-    despawnOnArrival?: boolean;
+    candidates: SquirrelMovementCandidate[];
     from: Vector3;
     habitat: SquirrelHabitat;
     now: number;
-    target: SquirrelTarget;
-}): MovingSquirrelState | null {
-    const pathfinding = findSquirrelPath({
+}): PathfindingPlan<'squirrelToCandidate', MovingSquirrelState | null> {
+    if (candidates.length === 0) return null;
+    const result = yield {
         blockedCells: habitat.blockedCells,
+        candidates: candidates.map(({ target }) => target.position),
         from,
         surfaces: habitat.groundSurfaces,
-        to: target.position,
-    });
-    if (pathfinding.status === 'unreachable') {
-        return null;
-    }
-
-    const path = pathfinding.points.map(
+    };
+    if (!result) return null;
+    const candidate = candidates[result.index];
+    if (!candidate) return null;
+    const path = result.path.points.map(
         (point) => new Vector3(point.x, point.y, point.z),
     );
     const pathDistance = pathHorizontalDistance(path);
-    if (pathDistance <= 0.02) {
-        return null;
-    }
-
     return {
         behavior,
-        despawnOnArrival,
+        despawnOnArrival: candidate.despawnOnArrival ?? false,
         duration: MathUtils.clamp(
             pathDistance / squirrelMovementSpeed(behavior),
             behavior === 'flee' ? 0.28 : 0.45,
@@ -232,10 +237,10 @@ function createMovingState({
         from,
         path,
         pathDistance,
-        pathfinding,
+        pathfinding: result.path,
         phase: 'moving',
         startedAt: now,
-        target,
+        target: candidate.target,
     };
 }
 
@@ -292,7 +297,7 @@ function createExitingState({
     };
 }
 
-export function createScheduledDepartureState({
+function* planScheduledDeparture({
     from,
     habitat,
     now,
@@ -310,14 +315,15 @@ export function createScheduledDepartureState({
         });
     }
     return (
-        createMovingState({
+        (yield* planSquirrelMovement({
             behavior: 'flee',
-            despawnOnArrival: true,
+            candidates: [
+                { target: habitat.spawnTarget, despawnOnArrival: true },
+            ],
             from: from.clone(),
             habitat,
             now,
-            target: habitat.spawnTarget,
-        }) ?? {
+        })) ?? {
             behavior: 'flee',
             destination: from.clone(),
             from: from.clone(),
@@ -325,6 +331,15 @@ export function createScheduledDepartureState({
             startedAt: now,
             target: habitat.spawnTarget,
         }
+    );
+}
+
+export function createScheduledDepartureState(
+    input: Parameters<typeof planScheduledDeparture>[0],
+) {
+    return runLocalPathfindingPlan(
+        planScheduledDeparture(input),
+        findSquirrelPathToCandidate,
     );
 }
 
@@ -350,7 +365,7 @@ function shuffledTargets(targets: SquirrelTarget[], random: () => number) {
         .map(({ target }) => target);
 }
 
-function chooseRoutineMovement({
+function planRoutineMovement({
     behavior,
     currentTarget,
     from,
@@ -372,23 +387,18 @@ function chooseRoutineMovement({
             horizontalDistance(from, target.position) <= range,
     );
 
-    for (const target of shuffledTargets(candidates, random)) {
-        const moving = createMovingState({
-            behavior,
-            from: from.clone(),
-            habitat,
-            now,
+    return planSquirrelMovement({
+        behavior,
+        candidates: shuffledTargets(candidates, random).map((target) => ({
             target,
-        });
-        if (moving) {
-            return moving;
-        }
-    }
-
-    return null;
+        })),
+        from,
+        habitat,
+        now,
+    });
 }
 
-export function chooseSquirrelFleeState({
+function planSquirrelFlee({
     avatarPosition,
     from,
     habitat,
@@ -400,59 +410,41 @@ export function chooseSquirrelFleeState({
     now: number;
 }) {
     const currentDistance = horizontalDistance(from, avatarPosition);
-    const escapeTargets = [...habitat.escapeTargets].sort(
-        (left, right) =>
-            horizontalDistance(right.position, avatarPosition) -
-                horizontalDistance(left.position, avatarPosition) ||
-            left.id.localeCompare(right.id),
+    const ranked = (targets: SquirrelTarget[], gain: number) =>
+        targets
+            .filter(
+                (target) =>
+                    horizontalDistance(target.position, avatarPosition) >=
+                    currentDistance + gain,
+            )
+            .sort(
+                (left, right) =>
+                    horizontalDistance(right.position, avatarPosition) -
+                        horizontalDistance(left.position, avatarPosition) ||
+                    left.id.localeCompare(right.id),
+            );
+    return planSquirrelMovement({
+        behavior: 'flee',
+        candidates: [
+            ...ranked(habitat.escapeTargets, 0.15).map((target) => ({
+                target,
+                despawnOnArrival: true,
+            })),
+            ...ranked(habitat.roamTargets, 0.25).map((target) => ({ target })),
+        ],
+        from,
+        habitat,
+        now,
+    });
+}
+
+export function chooseSquirrelFleeState(
+    input: Parameters<typeof planSquirrelFlee>[0],
+) {
+    return runLocalPathfindingPlan(
+        planSquirrelFlee(input),
+        findSquirrelPathToCandidate,
     );
-
-    for (const target of escapeTargets) {
-        if (
-            horizontalDistance(target.position, avatarPosition) <
-            currentDistance + 0.15
-        ) {
-            continue;
-        }
-        const moving = createMovingState({
-            behavior: 'flee',
-            despawnOnArrival: true,
-            from: from.clone(),
-            habitat,
-            now,
-            target,
-        });
-        if (moving) {
-            return moving;
-        }
-    }
-
-    const fallbackTargets = [...habitat.roamTargets].sort(
-        (left, right) =>
-            horizontalDistance(right.position, avatarPosition) -
-                horizontalDistance(left.position, avatarPosition) ||
-            left.id.localeCompare(right.id),
-    );
-    for (const target of fallbackTargets) {
-        if (
-            horizontalDistance(target.position, avatarPosition) <
-            currentDistance + 0.25
-        ) {
-            continue;
-        }
-        const moving = createMovingState({
-            behavior: 'flee',
-            from: from.clone(),
-            habitat,
-            now,
-            target,
-        });
-        if (moving) {
-            return moving;
-        }
-    }
-
-    return null;
 }
 
 function createDebugEntry({
@@ -539,13 +531,26 @@ export function Squirrel({
             lastSharedTimeRef.current = null;
         }, []),
     );
-    const cachePlan = useMemo(
-        () =>
-            cachingEnabled
-                ? createSquirrelCachePlan(habitat, spawnSequence)
-                : null,
+    const cacheInput = useMemo(
+        () => (cachingEnabled ? { habitat, sequence: spawnSequence } : null),
         [cachingEnabled, habitat, spawnSequence],
     );
+    const plannedCache = usePathfindingResult('squirrelCache', cacheInput);
+    const cachePlan = useMemo(() => {
+        if (!plannedCache) return null;
+        return {
+            ...plannedCache,
+            path: plannedCache.path.map(({ x, y, z }) => new Vector3(x, y, z)),
+            target: {
+                ...plannedCache.target,
+                position: new Vector3(
+                    plannedCache.target.position.x,
+                    plannedCache.target.position.y,
+                    plannedCache.target.position.z,
+                ),
+            },
+        };
+    }, [plannedCache]);
     const cacheStartedAtRef = useRef<number | null>(null);
     const cacheFinishedRef = useRef(false);
     const groupRef = useRef<Group>(null);
@@ -554,6 +559,7 @@ export function Squirrel({
         createSquirrelRandom(habitat.seed + spawnSequence * 7919),
     );
     const runtimeRef = useRef<SquirrelRuntimeState | null>(null);
+    const pathTask = usePathfindingTask(habitat);
     const activeAnimationRef = useRef<SquirrelAnimationName>('Squirrel_Pause');
     const lastDebugUpdateRef = useRef(0);
     const lastPresenceUpdateRef = useRef(0);
@@ -740,6 +746,40 @@ export function Squirrel({
         showSpeechMessage();
     }
 
+    function requestMovement(
+        plan: PathfindingPlan<
+            'squirrelToCandidate',
+            MovingSquirrelState | ExitingSquirrelState | null
+        >,
+        priority: 'background' | 'interaction',
+        fallback?: SquirrelTarget,
+    ) {
+        pathTask.start(
+            (signal) =>
+                runPathfindingPlan(
+                    'squirrelToCandidate',
+                    plan,
+                    signal,
+                    priority,
+                ),
+            (movement, now) => {
+                if (movement) {
+                    cacheFinishedRef.current = true;
+                    runtimeRef.current = { ...movement, startedAt: now };
+                    if (movement.behavior === 'flee')
+                        lastFleeAtRef.current = now;
+                } else if (fallback) {
+                    runtimeRef.current = createSettledState({
+                        behavior: 'pause',
+                        now,
+                        random: randomRef.current,
+                        target: fallback,
+                    });
+                }
+            },
+        );
+    }
+
     function handleClick(event: ThreeEvent<MouseEvent>) {
         event.stopPropagation();
         const group = groupRef.current;
@@ -753,20 +793,17 @@ export function Squirrel({
         ) {
             return;
         }
-        const currentTarget = runtime.target;
-        const moving = chooseRoutineMovement({
-            behavior: 'bound',
-            currentTarget,
-            from: group.position,
-            habitat,
-            now: elapsedRef.current,
-            random: randomRef.current,
-        });
-        if (moving) {
-            cacheFinishedRef.current = true;
-            runtimeRef.current = moving;
-            syncDebugIndicators(moving);
-        }
+        requestMovement(
+            planRoutineMovement({
+                behavior: 'bound',
+                currentTarget: runtime.target,
+                from: group.position.clone(),
+                habitat,
+                now: elapsedRef.current,
+                random: randomRef.current,
+            }),
+            'interaction',
+        );
     }
 
     useFaunaFrame(
@@ -782,6 +819,7 @@ export function Squirrel({
                 elapsedRef.current +=
                     lastTime === null ? 0 : Math.max(0, sharedTime - lastTime);
             const now = fixedTime ?? elapsedRef.current;
+            pathTask.apply(now);
             const random = randomRef.current;
             let runtime = runtimeRef.current;
 
@@ -818,26 +856,32 @@ export function Squirrel({
                         // The departure route also covers a squirrel still
                         // standing on its spawn spot (no path to run), so the
                         // command always ends the visit instead of being lost.
-                        runtime = createScheduledDepartureState({
-                            from: group.position,
-                            habitat,
-                            now,
-                        });
+                        requestMovement(
+                            planScheduledDeparture({
+                                from: group.position.clone(),
+                                habitat,
+                                now,
+                            }),
+                            'interaction',
+                        );
                     } else if (behavior === 'scamper' || behavior === 'bound') {
-                        runtime =
-                            chooseRoutineMovement({
+                        requestMovement(
+                            planRoutineMovement({
                                 behavior,
                                 currentTarget: runtime.target,
-                                from: group.position,
+                                from: group.position.clone(),
                                 habitat,
                                 now,
                                 random,
-                            }) ?? runtime;
+                            }),
+                            'interaction',
+                        );
                     } else if (
                         behavior === 'sit' ||
                         behavior === 'forage' ||
                         behavior === 'pause'
                     ) {
+                        pathTask.cancel();
                         runtime = createSettledState({
                             behavior,
                             now,
@@ -850,23 +894,24 @@ export function Squirrel({
             }
 
             if (
+                !pathTask.pending &&
                 runtime.phase !== 'exiting' &&
                 runtime.behavior !== 'flee' &&
                 fixedTime === undefined &&
                 performance.now() >= visitDeadlineMs
             ) {
-                const departure = createScheduledDepartureState({
-                    from: group.position,
-                    habitat,
-                    now,
-                });
-                if (departure) {
-                    runtime = departure;
-                    runtimeRef.current = runtime;
-                }
+                requestMovement(
+                    planScheduledDeparture({
+                        from: group.position.clone(),
+                        habitat,
+                        now,
+                    }),
+                    'background',
+                );
             }
 
             if (
+                !pathTask.pending &&
                 runtime.phase !== 'exiting' &&
                 runtime.behavior !== 'flee' &&
                 now - lastFleeAtRef.current >=
@@ -882,18 +927,22 @@ export function Squirrel({
                     horizontalDistance(group.position, avatarPosition) <=
                     squirrelAvatarFleeDistance
                 ) {
-                    const flee = chooseSquirrelFleeState({
-                        avatarPosition,
-                        from: group.position,
-                        habitat,
-                        now,
-                    });
-                    if (flee) {
-                        lastFleeAtRef.current = now;
-                        runtime = flee;
-                        runtimeRef.current = runtime;
-                    }
+                    requestMovement(
+                        planSquirrelFlee({
+                            avatarPosition,
+                            from: group.position.clone(),
+                            habitat,
+                            now,
+                        }),
+                        'interaction',
+                    );
+                    lastFleeAtRef.current = now;
                 }
+            }
+
+            if (pathTask.pending) {
+                if (runtime.phase === 'moving') runtime.startedAt += delta;
+                return;
             }
 
             if (!cachingEnabled && cacheStartedAtRef.current !== null)
@@ -1040,24 +1089,27 @@ export function Squirrel({
                 }
             } else {
                 setAnimation(animationByBehavior[runtime.behavior]);
-                if (now >= runtime.dwellUntil) {
+                if (
+                    now >= runtime.dwellUntil &&
+                    (!cachingEnabled ||
+                        plannedCache !== undefined ||
+                        cacheFinishedRef.current)
+                ) {
                     const behavior = pickSquirrelRoutineBehavior(random);
                     if (behavior === 'scamper' || behavior === 'bound') {
-                        runtime =
-                            chooseRoutineMovement({
+                        cacheFinishedRef.current = true;
+                        requestMovement(
+                            planRoutineMovement({
                                 behavior,
                                 currentTarget: runtime.target,
-                                from: group.position,
+                                from: group.position.clone(),
                                 habitat,
                                 now,
                                 random,
-                            }) ??
-                            createSettledState({
-                                behavior: 'pause',
-                                now,
-                                random,
-                                target: runtime.target,
-                            });
+                            }),
+                            'background',
+                            runtime.target,
+                        );
                     } else {
                         runtime = createSettledState({
                             behavior,

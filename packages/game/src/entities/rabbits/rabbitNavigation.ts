@@ -156,3 +156,16 @@ export function findRabbitFleePath({
 
     return null;
 }
+
+export function findRabbitPathToCandidate({
+    candidates,
+    ...input
+}: Omit<Parameters<typeof findRabbitPath>[0], 'to'> & {
+    candidates: RabbitNavigationPoint[];
+}) {
+    for (const to of candidates) {
+        const path = findRabbitPath({ ...input, to });
+        if (path.status !== 'unreachable') return path;
+    }
+    return null;
+}

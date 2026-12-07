@@ -5,6 +5,7 @@ import {
     useState,
     useSyncExternalStore,
 } from 'react';
+import { Vector3 } from 'three';
 import { useBlockData } from '../../hooks/useBlockData';
 import {
     sceneFrameRates,
@@ -14,9 +15,19 @@ import {
 } from '../../scene/SceneTime';
 import type { Stack } from '../../types/Stack';
 import { useGameState } from '../../useGameState';
+import { usePathfindingResult } from '../pathfinding/usePathfinding';
 import { Squirrel } from './Squirrel';
 import { squirrelCachingEnabled } from './squirrelCaching';
-import { createSquirrelHabitats } from './squirrelHabitat';
+import {
+    isSquirrelHabitatTreeBlockName,
+    type SquirrelTarget,
+} from './squirrelHabitat';
+
+function restoreTarget(target: SquirrelTarget): SquirrelTarget {
+    const { x, y, z } = target.position;
+    return { ...target, position: new Vector3(x, y, z) };
+}
+
 import {
     createSquirrelSpawnPlan,
     getSquirrelCooldownRemainingMs,
@@ -66,9 +77,36 @@ export function Squirrels({
         farmId === null || farmId === undefined
             ? 'local-sandbox'
             : `farm-${farmId.toString()}`;
-    const habitats = useMemo(
-        () => createSquirrelHabitats({ blockData, gardenSeed, stacks }),
+    const habitatInput = useMemo(
+        () =>
+            stacks?.some((stack) => {
+                const block = stack.blocks.at(-1);
+                return block && isSquirrelHabitatTreeBlockName(block.name);
+            })
+                ? { blockData, gardenSeed, stacks }
+                : null,
         [blockData, gardenSeed, stacks],
+    );
+    const plannedHabitats = usePathfindingResult(
+        'squirrelHabitats',
+        habitatInput,
+    );
+    const habitatsPending =
+        habitatInput !== null && plannedHabitats === undefined;
+    const habitats = useMemo(
+        () =>
+            plannedHabitats?.map((habitat) => ({
+                ...habitat,
+                escapeTargets: habitat.escapeTargets.map(restoreTarget),
+                roamTargets: habitat.roamTargets.map(restoreTarget),
+                spawnTarget: restoreTarget(habitat.spawnTarget),
+                treePosition: new Vector3(
+                    habitat.treePosition.x,
+                    habitat.treePosition.y,
+                    habitat.treePosition.z,
+                ),
+            })) ?? [],
+        [plannedHabitats],
     );
     const habitatById = useMemo(
         () => new Map(habitats.map((habitat) => [habitat.id, habitat])),
@@ -95,13 +133,14 @@ export function Squirrels({
     );
 
     useEffect(() => {
+        if (habitatsPending) return;
         setCooldowns((current) =>
             reconcileSquirrelCooldowns({
                 cooldowns: current,
                 habitats,
             }),
         );
-    }, [habitats]);
+    }, [habitats, habitatsPending]);
 
     const nextCooldownDelayMs = useMemo(() => {
         let nextDelay = Number.POSITIVE_INFINITY;

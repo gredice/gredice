@@ -19,7 +19,6 @@ import { HudPlacementDragPreview } from './controls/HudPlacementDragPreview';
 import { PendingHudPlacementPreview } from './controls/PendingHudPlacementPreview';
 import { CosmeticLeafRaking } from './cosmeticLeafRaking/CosmeticLeafRaking';
 import { DetailedInspectionFarmer } from './entities/avatar/DetailedInspectionFarmer';
-import { findDetailedInspectionFarmerTransform } from './entities/avatar/detailedInspectionFarmerPosition';
 import { GardenAvatar } from './entities/avatar/GardenAvatar';
 import type { GardenAvatarInteractionResult } from './entities/avatar/gardenAvatarInteractions';
 import { Bats } from './entities/bats/Bats';
@@ -43,6 +42,7 @@ import { Frogs } from './entities/frogs/Frogs';
 import { Hedgehogs } from './entities/hedgehogs/Hedgehogs';
 import { PlacementGroundingShadows } from './entities/helpers/PlacementGroundingShadows';
 import { Ladybugs } from './entities/ladybugs/Ladybugs';
+import { usePathfindingResult } from './entities/pathfinding/usePathfinding';
 import { HomeSpawnedPersistentPets } from './entities/persistentPets/HomeSpawnedPetActors';
 import { RetainedEntityChunks } from './entities/RetainedEntityChunks';
 import { RaisedBedMulchOverlays } from './entities/raisedBed/RaisedBedMulchOverlays';
@@ -469,14 +469,25 @@ export function GameScene({
     const detailedInspectionTargetBlockId = garden?.raisedBeds.find(
         (raisedBed) => raisedBed.id === detailedInspectionTargetRaisedBedId,
     )?.blockId;
-    const detailedInspectionFarmerTransform = useMemo(
+    const inspectionFarmerInput = useMemo(
         () =>
-            findDetailedInspectionFarmerTransform({
-                blockData,
-                stacks: garden?.stacks,
-                targetBlockId: detailedInspectionTargetBlockId,
-            }),
-        [blockData, detailedInspectionTargetBlockId, garden?.stacks],
+            detailedInspectionFirstReport
+                ? {
+                      blockData,
+                      stacks: garden?.stacks,
+                      targetBlockId: detailedInspectionTargetBlockId,
+                  }
+                : null,
+        [
+            blockData,
+            detailedInspectionFirstReport,
+            detailedInspectionTargetBlockId,
+            garden?.stacks,
+        ],
+    );
+    const detailedInspectionFarmerTransform = usePathfindingResult(
+        'inspection',
+        inspectionFarmerInput,
     );
     const openedDetailedInspectionForCurrentGarden =
         openedDetailedInspection?.gardenId === garden?.id
