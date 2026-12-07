@@ -33,8 +33,8 @@ export function LandingHeroCopy() {
                 secondary
                 className="max-w-xl text-pretty text-lg leading-relaxed"
             >
-                Odaberi povrće u aplikaciji. Tim na partnerskom OPG-u ga posadi
-                i njeguje, a plodove ti dostavimo na kućni prag.
+                Odaberi povrće u aplikaciji. OPG sadi i njeguje tvoj novi vrt, a
+                plodove ti dostavimo na kućni prag.
             </Typography>
             <div className="flex flex-wrap gap-3">
                 <NavigatingButton
