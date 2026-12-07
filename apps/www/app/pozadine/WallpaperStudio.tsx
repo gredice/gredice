@@ -865,7 +865,6 @@ export function WallpaperStudio({ header }: { header: ReactNode }) {
                     <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-end">
                         {supportsMacOSWallpaper ? (
                             <Button
-                                aria-label="Preuzmi gotovu Mac dinamičku HEIC pozadinu"
                                 disabled={!gardenQuery.data || isBusy}
                                 loading={activity === 'macos'}
                                 onClick={handleMacOSDynamicDownload}
@@ -879,7 +878,7 @@ export function WallpaperStudio({ header }: { header: ReactNode }) {
                                     </svg>
                                 }
                             >
-                                Preuzmi Mac HEIC
+                                Preuzmi Mac Dinamička pozadina
                             </Button>
                         ) : null}
                         <Button
