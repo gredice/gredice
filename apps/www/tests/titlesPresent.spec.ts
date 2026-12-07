@@ -5,7 +5,7 @@ import { validateSerializedStructuredData } from '../components/shared/seo/struc
 import { expect, test } from './fixtures';
 
 const publicSiteOrigin = 'https://www.gredice.com';
-const homepageOpenGraphTitle = 'Gredice - vrt po tvom';
+const homepageTitle = 'Gredice vrt – tvoja gredica na pravom OPG-u';
 const externalRewritePrefixes = ['/novosti'];
 const publicOgExactPaths = new Set([
     '/',
@@ -327,9 +327,10 @@ test.describe('public SEO metadata', () => {
                 waitUntil: 'domcontentloaded',
             });
 
-            if (url !== '/') {
-                const title = await page.title();
-                expect(title).not.toBe('Gredice - vrt po tvom');
+            if (sitemapPathname === '/') {
+                await expect(page).toHaveTitle(homepageTitle);
+            } else {
+                expect(await page.title()).not.toBe(homepageTitle);
             }
 
             if (requiresPublicOgCoverage(url)) {
@@ -409,10 +410,10 @@ test.describe('public SEO metadata', () => {
                 const twitterImageContent =
                     await twitterImage.getAttribute('content');
 
-                if (expectedPathname !== '/') {
-                    expect(openGraphTitleContent).not.toBe(
-                        homepageOpenGraphTitle,
-                    );
+                if (expectedPathname === '/') {
+                    expect(openGraphTitleContent).toBe(homepageTitle);
+                } else {
+                    expect(openGraphTitleContent).not.toBe(homepageTitle);
                     expect(twitterImageContent).toBe(openGraphImageContent);
                 }
 

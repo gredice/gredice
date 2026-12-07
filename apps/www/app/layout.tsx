@@ -42,12 +42,13 @@ const gardenModelPreloadUrls = [
     'BlockPolishedStoneStairsCorner',
 ].map((assetName) => `https://vrt.gredice.com/assets/models/${assetName}.glb`);
 
+const homepageTitle = 'Gredice vrt – tvoja gredica na pravom OPG-u';
 const homepageDescription =
-    'Tvoj digitalni vrt s pravim povrćem i besplatnom dostavom. Postavi gredice, zasadi svoje omiljeno povrće, održavaj vrt i uberi plodove, a mi ćemo se pobrinuti o brzoj i besplatnoj dostavi na tvoj kućni prag.';
+    'Gredice je tvoj digitalni vrt. Odaberi povrće za svoju gredicu na partnerskom OPG-u, prati rast u aplikaciji i naruči dostavu svježe ubranih plodova.';
 
 export function generateMetadata(): Metadata {
     const publicMetadata = createPublicMetadata({
-        title: 'Gredice - vrt po tvom',
+        title: homepageTitle,
         description: homepageDescription,
         path: '/',
         eyebrow: 'Tvoj digitalni vrt',
@@ -60,7 +61,7 @@ export function generateMetadata(): Metadata {
         metadataBase: new URL('https://www.gredice.com'),
         title: {
             template: '%s | Gredice',
-            default: 'Gredice - vrt po tvom',
+            default: homepageTitle,
         },
         description: homepageDescription,
         keywords: [
