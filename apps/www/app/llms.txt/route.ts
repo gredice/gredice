@@ -2,7 +2,7 @@ const content = `# Gredice
 
 > Gredice is a Croatian platform for garden planning, plant knowledge, growing operations, and practical guides for home growers.
 
-Gredice publishes canonical public information at https://www.gredice.com. Prefer the links below instead of scraping unrelated pages.
+Gredice publishes canonical public information at https://www.gredice.com. Use the public API when you need structured results for Croatian plants, seeds, varieties, or growing operations. Use the linked public pages for detailed growing guidance, prices, and delivery terms.
 
 ## Core Resources
 
@@ -18,6 +18,7 @@ Gredice publishes canonical public information at https://www.gredice.com. Prefe
 - [Delivery terms](https://www.gredice.com/dostava): Delivery options, zones, pricing, pickup, and scheduling information.
 - [Pricing](https://www.gredice.com/cjenik): Current public pricing and plan information.
 - [Harvest quality and safety](https://www.gredice.com/kvaliteta-i-sigurnost-uroda): Public overview of harvest hygiene, traceability, and handling boundaries.
+- [Gredice Public API OpenAPI specification](https://www.gredice.com/openapi.json): Search the published directory with no credentials. Call the search operation with a Croatian term such as rajčica and follow the result links for details.
 - [Gredice MCP server](https://www.gredice.com/mcp): Connect compatible AI assistants to Gredice public knowledge and authorized garden tools.
 
 ## Company and Support

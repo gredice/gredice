@@ -22,39 +22,36 @@ export type ButtonColor =
     | 'neutral'
     | 'brand';
 
-const buttonClassNames = cva(
-    'relative inline-flex min-w-0 items-center justify-center gap-2 rounded-md text-sm font-medium transition-[color,background-color,border-color,text-decoration-color,fill,stroke,transform,translate,scale,rotate] duration-150 ease-out focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50',
-    {
-        variants: {
-            variant: {
-                plain: 'bg-transparent hover:bg-muted text-foreground',
-                soft: 'bg-muted text-foreground hover:bg-muted/80',
-                solid: 'bg-primary text-primary-foreground hover:bg-primary/90',
-                outlined:
-                    'border border-input bg-background hover:bg-muted text-foreground',
-                link: 'h-auto p-0 text-primary underline-offset-4 hover:underline',
-            },
-            size: {
-                xs: 'h-7 px-2 text-xs',
-                sm: 'h-8 px-3 text-xs',
-                md: 'h-10 px-4',
-                lg: 'h-11 px-5 text-base',
-            },
-            fullWidth: {
-                true: 'w-full',
-                false: '',
-            },
+const buttonClassNames = cva('gredice-button focus-visible:ring-ring', {
+    variants: {
+        variant: {
+            plain: 'bg-transparent hover:bg-muted text-foreground',
+            soft: 'bg-muted text-foreground hover:bg-muted/80',
+            solid: 'bg-primary text-primary-foreground hover:bg-primary/90',
+            outlined:
+                'border border-input bg-background hover:bg-muted text-foreground',
+            link: 'h-auto p-0 text-primary underline-offset-4 hover:underline',
         },
-        // Size classes come after the variant, so without this the link
-        // variant's `p-0` loses to `px-*` and links sit indented.
-        compoundVariants: [{ variant: 'link', className: 'px-0' }],
-        defaultVariants: {
-            variant: 'solid',
-            size: 'md',
-            fullWidth: false,
+        size: {
+            xs: 'h-7 px-2 text-xs',
+            sm: 'h-8 px-3 text-xs',
+            md: 'h-10 px-4',
+            lg: 'h-11 px-5 text-base',
+        },
+        fullWidth: {
+            true: 'w-full',
+            false: '',
         },
     },
-);
+    // Size classes come after the variant, so without this the link
+    // variant's `p-0` loses to `px-*` and links sit indented.
+    compoundVariants: [{ variant: 'link', className: 'px-0' }],
+    defaultVariants: {
+        variant: 'solid',
+        size: 'md',
+        fullWidth: false,
+    },
+});
 
 const buttonPressClassNames =
     'active:scale-[0.98] motion-reduce:active:scale-[0.995] motion-reduce:duration-100';

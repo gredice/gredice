@@ -28,6 +28,10 @@ async function assertLlmsResponse(response: Response) {
     );
     assert.match(
         body,
+        /\[Gredice Public API OpenAPI specification\]\(https:\/\/www\.gredice\.com\/openapi\.json\)/,
+    );
+    assert.match(
+        body,
         /\[Zagreb vegetable delivery\]\(https:\/\/www\.gredice\.com\/dostava-povrca-zagreb\)/,
     );
     assert.match(body, /\[About\]\(https:\/\/www\.gredice\.com\/o-nama\)/);

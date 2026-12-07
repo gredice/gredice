@@ -21,7 +21,10 @@ if (process.env.GREDICE_CI_NETWORK_ISOLATION !== '1') {
     throw new Error('The fixture API may only run in isolated CI.');
 }
 const server = createServer((request, response) => {
-    const path = new URL(request.url, 'http://127.0.0.1').pathname;
+    const { pathname: path, searchParams } = new URL(
+        request.url,
+        'http://127.0.0.1',
+    );
     let body;
     if (request.method !== 'GET') {
         response.writeHead(405).end();
@@ -62,6 +65,33 @@ const server = createServer((request, response) => {
         case '/api/directories/pages':
             body = [ciDeliveryPage];
             break;
+        case '/api/directories/search': {
+            const query = searchParams.get('q');
+            const limit = Number(searchParams.get('limit'));
+            const offset = Number(searchParams.get('offset'));
+            const results =
+                query === 'rajčica' && offset === 0
+                    ? [
+                          {
+                              entityId: 7,
+                              entityType: 'plant',
+                              category: 'plants',
+                              categoryLabel: 'Biljke',
+                              title: 'Rajčica',
+                              summary: 'Rajčica je povrtna biljka.',
+                              imageUrl: null,
+                              imageAlt: null,
+                              visualKey: null,
+                              href: 'https://www.gredice.com/biljke/rajcica',
+                              rank: 1,
+                              publishedAt: null,
+                              updatedAt: '2025-03-01T17:54:33.736Z',
+                          },
+                      ]
+                    : [];
+            body = { query, limit, offset, count: results.length, results };
+            break;
+        }
         case '/api/auth/current-claims':
             body = null;
             break;

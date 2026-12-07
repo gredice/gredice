@@ -1,0 +1,237 @@
+import {
+    openApiPath,
+    publicApiInfo,
+    publicSearchPath,
+} from '../../lib/public-api/publicApi.ts';
+import { PUBLIC_SITE_ORIGIN } from '../../lib/seo/publicMetadata.ts';
+
+const nullableText = { type: ['string', 'null'] };
+const searchResultProperties = {
+    entityId: { type: 'integer' },
+    entityType: { type: 'string' },
+    category: { type: 'string' },
+    categoryLabel: { type: 'string' },
+    title: { type: 'string' },
+    summary: nullableText,
+    imageUrl: { ...nullableText, format: 'uri' },
+    imageAlt: nullableText,
+    visualKey: nullableText,
+    href: { type: 'string', format: 'uri', description: 'Public Gredice page' },
+    rank: { type: 'number' },
+    publishedAt: { ...nullableText, format: 'date-time' },
+    updatedAt: { type: 'string', format: 'date-time' },
+};
+
+const problemContent = {
+    'application/problem+json': {
+        schema: { $ref: '#/components/schemas/Problem' },
+    },
+};
+
+const spec = {
+    openapi: '3.1.1',
+    info: publicApiInfo,
+    servers: [{ url: PUBLIC_SITE_ORIGIN }],
+    security: [],
+    externalDocs: {
+        description: 'Gredice directory API reference',
+        url: 'https://api.gredice.com/docs/directories',
+    },
+    paths: {
+        '/api': {
+            get: {
+                operationId: 'discoverPublicApi',
+                summary: 'Discover the Gredice Public API',
+                description:
+                    'Get the current API version and links to the API description and directory search.',
+                responses: {
+                    200: {
+                        description: 'API discovery information',
+                        content: {
+                            'application/json': {
+                                schema: {
+                                    type: 'object',
+                                    required: [
+                                        'name',
+                                        'version',
+                                        'openApiUrl',
+                                        'searchUrl',
+                                    ],
+                                    properties: {
+                                        name: { type: 'string' },
+                                        version: { type: 'string' },
+                                        openApiUrl: {
+                                            type: 'string',
+                                            format: 'uri-reference',
+                                            example: openApiPath,
+                                        },
+                                        searchUrl: {
+                                            type: 'string',
+                                            format: 'uri-reference',
+                                            example: publicSearchPath,
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+        [publicSearchPath]: {
+            get: {
+                operationId: 'searchPublishedDirectory',
+                summary: 'Search the published gardening directory',
+                description:
+                    'Find published plants, varieties, seeds, gardening operations and other directory entries. Search with Croatian terms for best results. Results include links to their public pages.',
+                parameters: [
+                    {
+                        name: 'q',
+                        in: 'query',
+                        required: true,
+                        description: 'Search term, trimmed before matching.',
+                        schema: {
+                            type: 'string',
+                            minLength: 2,
+                            maxLength: 200,
+                        },
+                        example: 'rajčica',
+                    },
+                    {
+                        name: 'category',
+                        in: 'query',
+                        description:
+                            'Filter by public category. Repeat the parameter to include multiple categories.',
+                        schema: { type: 'array', items: { type: 'string' } },
+                        style: 'form',
+                        explode: true,
+                        example: ['plants', 'sorts'],
+                    },
+                    {
+                        name: 'entityType',
+                        in: 'query',
+                        description:
+                            'Filter by directory entity type. Repeat the parameter to include multiple types.',
+                        schema: { type: 'array', items: { type: 'string' } },
+                        style: 'form',
+                        explode: true,
+                        example: ['plant', 'plantSort'],
+                    },
+                    {
+                        name: 'limit',
+                        in: 'query',
+                        description: 'Maximum number of matches to return.',
+                        schema: {
+                            type: 'integer',
+                            minimum: 1,
+                            maximum: 50,
+                            default: 20,
+                        },
+                    },
+                    {
+                        name: 'offset',
+                        in: 'query',
+                        description: 'Number of matches to skip.',
+                        schema: {
+                            type: 'integer',
+                            minimum: 0,
+                            maximum: 500,
+                            default: 0,
+                        },
+                    },
+                ],
+                responses: {
+                    200: {
+                        description: 'Ranked matches, or an empty result list',
+                        content: {
+                            'application/json': {
+                                schema: {
+                                    $ref: '#/components/schemas/DirectorySearch',
+                                },
+                            },
+                        },
+                    },
+                    400: {
+                        description: 'Missing or invalid search parameters',
+                        content: problemContent,
+                    },
+                    429: {
+                        description: 'The search service is limiting requests',
+                        headers: {
+                            'Retry-After': {
+                                description: 'When to retry, if provided.',
+                                schema: { type: 'string' },
+                            },
+                        },
+                        content: problemContent,
+                    },
+                    503: {
+                        description: 'Search is temporarily unavailable',
+                        content: problemContent,
+                    },
+                },
+            },
+        },
+    },
+    components: {
+        schemas: {
+            DirectorySearch: {
+                type: 'object',
+                required: ['query', 'limit', 'offset', 'count', 'results'],
+                properties: {
+                    query: { type: 'string' },
+                    limit: { type: 'integer' },
+                    offset: { type: 'integer' },
+                    count: {
+                        type: 'integer',
+                        description: 'Matches on this page',
+                    },
+                    results: {
+                        type: 'array',
+                        items: {
+                            $ref: '#/components/schemas/DirectorySearchResult',
+                        },
+                    },
+                },
+            },
+            DirectorySearchResult: {
+                type: 'object',
+                properties: searchResultProperties,
+                required: Object.keys(searchResultProperties),
+            },
+            Problem: {
+                type: 'object',
+                required: [
+                    'type',
+                    'title',
+                    'status',
+                    'detail',
+                    'code',
+                    'resolution',
+                ],
+                properties: {
+                    type: { type: 'string', format: 'uri-reference' },
+                    title: { type: 'string' },
+                    status: { type: 'integer' },
+                    detail: { type: 'string' },
+                    code: {
+                        type: 'string',
+                        description: 'Stable Gredice error code',
+                    },
+                    resolution: {
+                        type: 'string',
+                        description: 'Recovery instructions',
+                    },
+                },
+            },
+        },
+    },
+};
+
+export function GET() {
+    return Response.json(spec, {
+        headers: {
+            'Cache-Control': 'public, max-age=3600',
+        },
+    });
+}

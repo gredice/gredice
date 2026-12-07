@@ -6,6 +6,7 @@ import {
     localAppHostnameUrl,
 } from '../../scripts/app-registry.ts';
 import { getBlockImageAssetVersion } from '../../scripts/block-image-version.ts';
+import { homepageMarkdownPath } from './src/landingContent.ts';
 
 const app = getAppByName('www');
 const apiApp = getAppByName('api');
@@ -54,6 +55,15 @@ const nextConfig: NextConfig = {
     },
     async headers() {
         return [
+            {
+                source: '/',
+                headers: [
+                    {
+                        key: 'Link',
+                        value: `<${homepageMarkdownPath}>; rel="alternate"; type="text/markdown"`,
+                    },
+                ],
+            },
             {
                 source: '/_next/static/:path*',
                 headers: nonIndexableFrameworkAssetHeaders,
