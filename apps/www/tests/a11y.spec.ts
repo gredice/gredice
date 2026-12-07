@@ -82,6 +82,9 @@ test.describe('skip navigation', () => {
             await page.keyboard.press('Tab');
             await expect(skipLink).toBeFocused();
             await expect(skipLink).toBeInViewport();
+            // WCAG 2.4.7: keyboard focus draws a visible outline.
+            await expect(skipLink).toHaveCSS('outline-style', 'solid');
+            await expect(skipLink).toHaveCSS('outline-width', '2px');
 
             await page.keyboard.press('Enter');
             await expect(main).toBeFocused();
