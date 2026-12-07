@@ -31,6 +31,10 @@ async function assertLlmsResponse(response: Response) {
         body,
         /\[Gredice MCP endpoint\]\(https:\/\/api\.gredice\.com\/api\/mcp\)/,
     );
+    assert.match(
+        body,
+        /\[MCP scope metadata\]\(https:\/\/api\.gredice\.com\/\.well-known\/oauth-protected-resource\/api\/mcp\)/,
+    );
     assert.match(body, /short-lived personal token for read-only access/);
     assert.match(
         body,

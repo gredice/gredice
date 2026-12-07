@@ -12,11 +12,11 @@ import {
     CardHeader,
     CardTitle,
 } from '../../components/shared/Card';
+import { mcpEndpoint, mcpScopeMetadataUrl } from '../../lib/publicMcp';
 import { createPublicMetadata } from '../../lib/seo/publicMetadata';
 import { KnownPages } from '../../src/KnownPages';
 import { McpTokenPanel } from './McpTokenPanel';
 
-const mcpEndpoint = 'https://api.gredice.com/api/mcp';
 const clientConfiguration = `{
   "mcpServers": {
     "gredice": {
@@ -63,6 +63,16 @@ const technicalDetails = [
     ['Prijenos', 'Streamable HTTP i JSON-RPC 2.0'],
     ['Autorizacija', 'Authorization: Bearer <token>'],
     ['Dozvola tokena', 'mcp:read'],
+    [
+        'Dozvole alata',
+        <a
+            key="scope-metadata"
+            href={mcpScopeMetadataUrl}
+            className="underline underline-offset-2"
+        >
+            Metapodaci o dozvolama (JSON)
+        </a>,
+    ],
 ] as const;
 
 export default function McpPage() {

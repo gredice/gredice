@@ -62,9 +62,9 @@ from the root Agent Plugins manifest.
   clients. Publish protected-resource and authorization-server metadata,
   preserve the exact `resource` value through authorization and token exchange,
   and support CIMD, DCR, or explicitly registered public clients.
-- [ ] Replace any issuer fallback with the production authorization-server
-  issuer and prove token audience, expiry, scopes, account ownership, refresh,
-  revocation, and `401 WWW-Authenticate` behavior.
+- [ ] Advertise the production authorization-server issuer after the managed
+  OAuth flow is live and prove token audience, expiry, scopes, account
+  ownership, refresh, revocation, and `401 WWW-Authenticate` behavior.
 - [ ] Create a synthetic reviewer account and garden that contain no production
   customer data and can authenticate without MFA, SMS, email confirmation, or
   private-network access.

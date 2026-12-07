@@ -76,12 +76,19 @@ const spec = {
                                     required: [
                                         'name',
                                         'version',
+                                        'authentication',
                                         'openApiUrl',
                                         'searchUrl',
                                     ],
                                     properties: {
                                         name: { type: 'string' },
                                         version: { type: 'string' },
+                                        authentication: {
+                                            type: 'string',
+                                            const: 'none',
+                                            description:
+                                                'The public API requires no credentials.',
+                                        },
                                         openApiUrl: {
                                             type: 'string',
                                             format: 'uri-reference',
