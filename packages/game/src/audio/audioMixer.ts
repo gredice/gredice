@@ -182,14 +182,13 @@ class GameAudioManager {
     private resumePromise: Promise<void> | null = null;
     private hasUnlockedAudio = false;
     private config: GameAudioConfig;
-    private enabled: boolean;
+    private enabled = true;
     private stateSnapshot: GameAudioState;
 
     private persistConfig = true;
 
-    constructor(config: GameAudioConfig, enabled: boolean) {
+    constructor(config: GameAudioConfig) {
         this.config = config;
-        this.enabled = enabled;
         this.stateSnapshot = this.createStateSnapshot();
         this.attachBrowserListeners();
     }
@@ -934,8 +933,8 @@ class GameAudioManager {
     }
 }
 
-export function createGameAudio(config: GameAudioConfig, enabled = true) {
-    return new GameAudioManager(config, enabled);
+export function createGameAudio(config: GameAudioConfig) {
+    return new GameAudioManager(config);
 }
 
 export type GameAudio = ReturnType<typeof createGameAudio>;

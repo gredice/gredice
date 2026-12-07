@@ -1,9 +1,12 @@
 'use client';
 
 import { useFrame, useThree } from '@react-three/fiber';
-import { useLayoutEffect, useRef } from 'react';
+import { createContext, useLayoutEffect, useRef } from 'react';
 import { createGardenStartupShaderPrewarm } from './gardenStartupShaderPrewarm';
 import { useSceneRenderRequest } from './SceneTime';
+
+// The R3F Canvas bridges this context from the surrounding Garden root.
+export const GardenStartupShaderPrewarmContext = createContext(false);
 
 export function useGardenStartupShaderPrewarm(enabled: boolean) {
     const gl = useThree((state) => state.gl);

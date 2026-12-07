@@ -69,7 +69,6 @@ export function GameRuntimeProvider({
     if (!storeRef.current) {
         storeRef.current = createGameState({
             appBaseUrl: appBaseUrl || '',
-            audioEnabled: !noSound,
             authenticatedGardenQueriesEnabled,
             gardenPacksEnabled,
             autumnActivityEnabled,
@@ -84,6 +83,7 @@ export function GameRuntimeProvider({
             visualPlacementEffectsEnabled,
             winterMode: winterMode ?? 'summer',
         });
+        if (noSound) storeRef.current.getState().audio.setEnabled(false);
         if (isLocalHudPreview) {
             keepLocalPreviewPreferencesInMemory(storeRef.current);
         }

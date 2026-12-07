@@ -100,7 +100,6 @@ export type SceneProps = HTMLAttributes<HTMLDivElement> &
         quality?: GameQualityProfile;
         rendererOptions?: WebGLRendererParameters;
         staticOpaqueCacheEnabled?: boolean;
-        startupShaderPrewarm?: boolean;
         suspendWhenOffscreen?: boolean;
         zoom: number;
     }>;
@@ -353,7 +352,6 @@ export function Scene({
     quality,
     rendererOptions,
     staticOpaqueCacheEnabled = false,
-    startupShaderPrewarm = false,
     suspendWhenOffscreen,
     zoom,
     ...rest
@@ -511,7 +509,6 @@ export function Scene({
                             }
                             interactionActive={adaptiveHighInteractionActive}
                             qualityKey={staticOpaqueCacheQualityKey}
-                            startupShaderPrewarm={startupShaderPrewarm}
                             wireframe={Boolean(
                                 debugStats && wireframeDebugVisible,
                             )}

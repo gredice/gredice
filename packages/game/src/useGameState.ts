@@ -687,7 +687,6 @@ export type GameState = {
 
 export function createGameState({
     appBaseUrl,
-    audioEnabled = true,
     authenticatedGardenQueriesEnabled = true,
     gardenPacksEnabled = false,
     autumnActivityEnabled = false,
@@ -705,7 +704,6 @@ export function createGameState({
     winterMode,
 }: {
     appBaseUrl: string;
-    audioEnabled?: boolean;
     authenticatedGardenQueriesEnabled?: boolean;
     gardenPacksEnabled?: boolean;
     autumnActivityEnabled?: boolean;
@@ -759,7 +757,7 @@ export function createGameState({
         setWinterMode: (winterMode) => set({ winterMode }),
         appBaseUrl: appBaseUrl,
         spriteBaseUrl: spriteBaseUrl ?? appBaseUrl,
-        audio: createGameAudio(getAudioConfig(), audioEnabled),
+        audio: createGameAudio(getAudioConfig()),
         localSandboxStorageKey: localSandboxStorageKey ?? null,
         localSandboxInitialStacks: localSandboxInitialStacks ?? null,
         freezeTime,

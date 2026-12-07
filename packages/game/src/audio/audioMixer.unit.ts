@@ -68,7 +68,8 @@ test('creates an audio context only once the scene can play audio', async (t) =>
         });
     }
 
-    const disabled = createGameAudio(DEFAULT_AUDIO_CONFIG, false);
+    const disabled = createGameAudio(DEFAULT_AUDIO_CONFIG);
+    disabled.setEnabled(false);
     const muted = createGameAudio({
         ...DEFAULT_AUDIO_CONFIG,
         masterIsMuted: true,

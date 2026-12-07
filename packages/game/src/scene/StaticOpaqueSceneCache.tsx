@@ -47,6 +47,7 @@ import {
 } from './cloudShadowAttenuation';
 import {
     GardenStartupShaderLiveRenderer,
+    GardenStartupShaderPrewarmContext,
     useGardenStartupShaderPrewarm,
 } from './GardenStartupRender';
 import { gameToneMapping } from './gameArtStyle';
@@ -1913,16 +1914,15 @@ export function StaticOpaqueSceneCacheProvider({
     enabled,
     interactionActive,
     qualityKey,
-    startupShaderPrewarm = false,
     wireframe,
 }: PropsWithChildren<{
     enabled: boolean;
     interactionActive: boolean;
     qualityKey: string;
-    startupShaderPrewarm?: boolean;
     wireframe: boolean;
 }>) {
     const requestRender = useSceneRenderRequest();
+    const startupShaderPrewarm = useContext(GardenStartupShaderPrewarmContext);
     const registry = useMemo(
         () =>
             new StaticOpaqueSceneCacheRegistry(() =>

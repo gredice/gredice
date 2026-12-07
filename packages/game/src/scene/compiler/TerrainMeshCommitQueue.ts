@@ -1,3 +1,5 @@
+import type { RootStore } from '@react-three/fiber';
+
 type TerrainMeshCommit = {
     priority: number;
     commit: () => void;
@@ -64,4 +66,15 @@ export class TerrainMeshCommitQueue {
             this.schedule();
         }
     };
+}
+
+const queues = new WeakMap<RootStore, TerrainMeshCommitQueue>();
+
+export function getTerrainMeshCommitQueue(store: RootStore) {
+    let queue = queues.get(store);
+    if (!queue) {
+        queue = new TerrainMeshCommitQueue();
+        queues.set(store, queue);
+    }
+    return queue;
 }

@@ -100,6 +100,7 @@ import {
 import { useRetainedGardenScene } from './scene/compiler/useRetainedGardenScene';
 import { Environment } from './scene/Environment';
 import { GameProfileController } from './scene/GameProfileController';
+import { GardenStartupShaderPrewarmContext } from './scene/GardenStartupRender';
 import {
     type GameQualityAutoProfileMetrics,
     type GameQualitySetting,
@@ -647,7 +648,6 @@ export function GameScene({
                     position={sceneCameraPosition}
                     quality={qualityProfile}
                     staticOpaqueCacheEnabled={staticOpaqueCacheEnabled}
-                    startupShaderPrewarm
                     zoom={sceneCameraZoom}
                     className={getGardenSceneTransitionClassName(
                         sceneVisible,
@@ -1014,8 +1014,10 @@ export function GameScene({
         </div>
     );
     return (
-        <SceneBlockDataProvider data={blockData}>
-            {content}
-        </SceneBlockDataProvider>
+        <GardenStartupShaderPrewarmContext.Provider value>
+            <SceneBlockDataProvider data={blockData}>
+                {content}
+            </SceneBlockDataProvider>
+        </GardenStartupShaderPrewarmContext.Provider>
     );
 }

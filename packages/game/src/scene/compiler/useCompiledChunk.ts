@@ -14,6 +14,7 @@ import { recordChunkCompilerMetrics } from './chunkCompilerMetrics';
 import { chunkCompilerProfileObserver } from './chunkCompilerProfile';
 import { MeshCompiler } from './MeshCompiler';
 import { meshBufferByteLength, unpackMeshGeometry } from './meshBuffers';
+import { getTerrainMeshCommitQueue } from './TerrainMeshCommitQueue';
 
 let shared: { compiler: MeshCompiler; users: number } | undefined;
 
@@ -63,7 +64,7 @@ export function useCompiledChunkSources(
     terrainChunkKey?: string,
 ) {
     const store = useStore();
-    const { geometryUpdates, terrainMeshCommits } = getSceneRootRuntime(store);
+    const { geometryUpdates } = getSceneRootRuntime(store);
     const requestRender = useSceneRenderRequest();
     const requestRenderRef = useRef(requestRender);
     requestRenderRef.current = requestRender;
@@ -169,7 +170,7 @@ export function useCompiledChunkSources(
                         (z + 0.5) * meshChunkSize,
                     ).project(store.getState().camera);
                     const distance = center.x * center.x + center.y * center.y;
-                    cancelCommit = terrainMeshCommits.enqueue(
+                    cancelCommit = getTerrainMeshCommitQueue(store).enqueue(
                         Number.isFinite(distance) ? distance : 0,
                         commit,
                     );
@@ -195,7 +196,7 @@ export function useCompiledChunkSources(
             }
             lease.release();
         };
-    }, [geometryUpdates, sources, store, terrainChunkKey, terrainMeshCommits]);
+    }, [geometryUpdates, sources, store, terrainChunkKey]);
     const current = result?.sources === sources ? result : undefined;
     useLayoutEffect(() => {
         if (current?.finishGeometryUpdate(true))
