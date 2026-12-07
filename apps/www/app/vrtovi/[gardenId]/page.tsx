@@ -148,13 +148,6 @@ export default async function PublicGardenPage({
                     <PublicGardenStatsAccordion stats={gardenStats} />
                 </div>
             </Card>
-            <Typography
-                level="body3"
-                className="px-1 italic text-muted-foreground"
-            >
-                Tvoj vrtni lik slobodno šeće dok ne odabereš „Prošetaj vrtom”.
-                Tijekom posjeta možeš vidjeti i druge posjetitelje uživo.
-            </Typography>
             <RelatedFaq placement="publicGardens" />
         </Stack>
     );
