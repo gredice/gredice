@@ -10,8 +10,8 @@ import { Button } from '@gredice/ui/Button';
 import { GameLocationIcon } from '@gredice/ui/GameIcons';
 import { Input } from '@gredice/ui/Input';
 import { Check, MapPin, Search, Warning } from '@gredice/ui/icons';
-import { type FormEvent, useState } from 'react';
-import { Card, CardContent, CardHeader } from '../../components/shared/Card';
+import { Typography } from '@gredice/ui/Typography';
+import { type FormEvent, type ReactNode, useState } from 'react';
 import { formatPrice } from '../../lib/formatPrice';
 
 type DeliveryAvailabilityResult = {
@@ -128,7 +128,16 @@ function ResultAlert({ result }: { result: DeliveryAvailabilityResult }) {
     );
 }
 
-export function DeliveryAvailabilityChecker() {
+/**
+ * The address checker in the delivery page hero, framed like the photo of
+ * the other content page heroes.
+ */
+export function DeliveryAvailabilityChecker({
+    visual,
+}: {
+    /** Decorative artwork beside the heading. */
+    visual?: ReactNode;
+}) {
     const [address, setAddress] = useState('');
     const [state, setState] = useState<CheckerState>({ kind: 'idle' });
 
@@ -157,21 +166,28 @@ export function DeliveryAvailabilityChecker() {
     }
 
     return (
-        <Card className="p-3 sm:p-4">
-            <CardHeader>
-                <h2 className="text-xl font-semibold tracking-tight">
-                    <GameLocationIcon
-                        aria-hidden
-                        className="mr-2 inline-block size-7 align-text-bottom"
-                    />{' '}
-                    Provjeri dostupnost i cijenu dostave
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                    Upiši adresu u Hrvatskoj i odmah provjeri dostavljamo li do
-                    tebe te koliko bi dostava koštala.
-                </p>
-            </CardHeader>
-            <CardContent>
+        <div className="overflow-hidden rounded-3xl border border-tertiary/70 bg-card text-card-foreground shadow-2xl shadow-foreground/10 md:rounded-[2rem]">
+            <div className="flex items-center gap-4 bg-muted px-5 py-5 sm:px-8 sm:py-6 dark:bg-accent">
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                    <Typography
+                        level="h4"
+                        component="h2"
+                        className="text-xl lg:text-2xl"
+                    >
+                        <GameLocationIcon
+                            aria-hidden
+                            className="mr-2 inline-block size-7 align-text-bottom"
+                        />{' '}
+                        Provjeri dostupnost i cijenu dostave
+                    </Typography>
+                    <Typography level="body2" secondary className="text-pretty">
+                        Upiši adresu u Hrvatskoj i odmah provjeri dostavljamo li
+                        do tebe te koliko bi dostava koštala.
+                    </Typography>
+                </div>
+                {visual}
+            </div>
+            <div className="p-5 sm:p-8">
                 <form
                     className="flex flex-col gap-3 sm:flex-row sm:items-end"
                     onSubmit={handleSubmit}
@@ -210,7 +226,7 @@ export function DeliveryAvailabilityChecker() {
                     Adresa se koristi samo za ovaj izračun i ne sprema se.
                     Konačna cijena potvrđuje se prilikom naručivanja dostave.
                 </p>
-                <div aria-live="polite" className="mt-4">
+                <div aria-live="polite" className="not-empty:mt-4">
                     {state.kind === 'result' ? (
                         <ResultAlert result={state.result} />
                     ) : null}
@@ -218,7 +234,7 @@ export function DeliveryAvailabilityChecker() {
                         <Alert color="danger">{state.message}</Alert>
                     ) : null}
                 </div>
-            </CardContent>
-        </Card>
+            </div>
+        </div>
     );
 }

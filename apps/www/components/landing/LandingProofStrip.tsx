@@ -1,6 +1,7 @@
 import { clientPublic } from '@gredice/client';
 import { CountingNumber } from '@gredice/ui/CountingNumber';
 import { cacheLandingData } from '../../app/cacheLandingData';
+import { FactStrip } from '../shared/FactStrip';
 
 const readPlantStatistics = cacheLandingData('plant-statistics', async () => {
     const response = await clientPublic().api.data.statistics.plants.$get();
@@ -47,32 +48,24 @@ export async function LandingProofStrip() {
     ];
 
     return (
-        <section aria-label="Gredice u brojkama">
-            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-tertiary border-b-4 bg-border lg:grid-cols-4">
-                {counts.map((count) => (
-                    <div
-                        key={count.key}
-                        className="flex flex-col-reverse gap-1 bg-card p-5 sm:p-6"
-                    >
-                        <dt className="text-sm text-secondary-foreground">
-                            {count.label}
-                        </dt>
-                        <dd className="m-0 font-[family-name:var(--font-montserrat)] text-3xl font-medium tabular-nums sm:text-4xl">
-                            <CountingNumber number={count.value} inView>
-                                {count.value.toString()}
-                            </CountingNumber>
-                        </dd>
-                    </div>
-                ))}
-                <div className="flex flex-col-reverse gap-1 bg-card p-5 sm:p-6">
-                    <dt className="text-sm text-secondary-foreground">
-                        dostava na adrese u Gradu Zagrebu
-                    </dt>
-                    <dd className="m-0 font-[family-name:var(--font-montserrat)] text-3xl font-medium tabular-nums sm:text-4xl">
-                        0 €
-                    </dd>
-                </div>
-            </dl>
-        </section>
+        <FactStrip
+            label="Gredice u brojkama"
+            facts={[
+                ...counts.map((count) => ({
+                    key: count.key,
+                    label: count.label,
+                    value: (
+                        <CountingNumber number={count.value} inView>
+                            {count.value.toString()}
+                        </CountingNumber>
+                    ),
+                })),
+                {
+                    key: 'delivery',
+                    label: 'dostava na adrese u Gradu Zagrebu',
+                    value: '0 €',
+                },
+            ]}
+        />
     );
 }
