@@ -5,24 +5,33 @@ import { KnownPages } from '../../../src/KnownPages';
 export function RaisedBedTaskLink({
     raisedBedId,
     physicalId,
+    label,
 }: {
     raisedBedId: number;
     physicalId?: string | null;
+    label?: string;
 }) {
-    const label = physicalId ? `Gredica ${physicalId}` : 'Gredica';
+    const name = label ?? `Gredica ${physicalId || `#${raisedBedId}`}`;
 
     return (
         <Link
             href={KnownPages.RaisedBed(raisedBedId)}
-            aria-label={`Otvori detalje: ${label}`}
-            title={`Otvori detalje: ${label}`}
-            className="inline-flex h-8 min-w-8 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
+            prefetch={false}
+            aria-label={label ? undefined : `Otvori detalje: ${name}`}
+            title={`Otvori detalje: ${name}`}
+            className={
+                label
+                    ? 'inline-flex items-center gap-2 rounded-sm hover:underline'
+                    : 'inline-flex h-8 min-w-8 items-center justify-center rounded-md text-muted-foreground hover:text-foreground'
+            }
         >
             <RaisedBedIcon
-                physicalId={physicalId ?? null}
+                aria-hidden="true"
+                physicalId={label ? null : (physicalId ?? null)}
                 containerClassName="h-8 min-w-8"
-                className="size-7"
+                className={label ? 'size-5 shrink-0' : 'size-7'}
             />
+            {label}
         </Link>
     );
 }
