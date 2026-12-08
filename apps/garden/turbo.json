@@ -48,6 +48,17 @@
                 "VERCEL_ENV",
                 "VERCEL_GIT_COMMIT_SHA",
                 "VERCEL_OIDC_TOKEN"
+            ],
+            "passThroughEnv": [
+                "$TURBO_EXTENDS$",
+                "POSTGRES_DATABASE_URL",
+                "POSTGRES_DATABASE_URL_UNPOOLED",
+                "POSTGRES_NEON_PROJECT_ID",
+                "POSTGRES_PGDATABASE",
+                "POSTGRES_PGHOST",
+                "POSTGRES_PGHOST_UNPOOLED",
+                "POSTGRES_PGPASSWORD",
+                "POSTGRES_PGUSER"
             ]
         }
     }

@@ -11,6 +11,9 @@ allowBuilds:
   protobufjs: true
   sharp: true
   vue-demi: true
+permissions:
+  ai:
+    skills: false
 packageExtensions:
   '@joshwooding/vite-plugin-react-docgen-typescript@0.7.0':
     dependencies:
