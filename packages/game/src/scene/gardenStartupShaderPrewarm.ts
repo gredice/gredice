@@ -1,8 +1,10 @@
 import {
     BatchedMesh,
     type Camera,
+    DoubleSide,
     Group,
     InstancedMesh,
+    type Material,
     Mesh,
     MeshLambertMaterial,
     MeshStandardMaterial,
@@ -16,14 +18,19 @@ type ShaderCandidate = {
     materialId: number;
     mesh: Mesh;
     terrain: boolean;
+    twoPassMaterial: Material | null;
 };
 
 const startupWindowMs = 1_200;
 const compileTimeoutMs = 300;
 const variantsPerBatch = 4;
+const initialProgramLimit = 16;
 const baseTerrainMaterial = /^Material\.(?:Dirt|Grass|Sand|Snow)(?:\.|$)/;
 
-function getShaderCandidate(mesh: Mesh): ShaderCandidate | null {
+function getShaderCandidate(
+    mesh: Mesh,
+    firstFrame: boolean,
+): ShaderCandidate | null {
     if (mesh instanceof BatchedMesh || mesh instanceof SkinnedMesh) return null;
     const { geometry, material } = mesh;
     if (
@@ -32,11 +39,16 @@ function getShaderCandidate(mesh: Mesh): ShaderCandidate | null {
             material instanceof MeshLambertMaterial
         ) ||
         !material.visible ||
-        material.transparent ||
         Object.keys(geometry.morphAttributes).length > 0
     ) {
         return null;
     }
+
+    const twoPass =
+        material.transparent &&
+        material.side === DoubleSide &&
+        !material.forceSinglePass;
+    if (material.transparent && !(firstFrame && twoPass)) return null;
 
     const instanceMode =
         mesh instanceof InstancedMesh
@@ -55,18 +67,30 @@ function getShaderCandidate(mesh: Mesh): ShaderCandidate | null {
         materialId: material.id,
         mesh,
         terrain: baseTerrainMaterial.test(material.name),
+        twoPassMaterial: twoPass ? material : null,
     };
+}
+
+function createCompileView() {
+    const batch = new Group();
+    // The target scene supplies the lights. Visit only the borrowed meshes
+    // without reparenting them or walking their children.
+    batch.traverse = (visit) => batch.children.forEach(visit);
+    batch.traverseVisible = () => {};
+    return batch;
 }
 
 /** Warm the exact draw objects on their renderer. Borrow their geometry and
  * materials only for Three's synchronous compile traversal. */
 export function createGardenStartupShaderPrewarm({
     compile,
+    linkInitialPrograms,
     requestRender,
     scene,
     shadowMap,
 }: {
     compile: (batch: Group, camera: Camera, scene: Scene) => Promise<unknown>;
+    linkInitialPrograms: (batch: Group, camera: Camera, scene: Scene) => void;
     requestRender: () => void;
     scene: Scene;
     shadowMap: Pick<
@@ -96,32 +120,63 @@ export function createGardenStartupShaderPrewarm({
             return null;
         }
 
+        const firstFrame = firstFrameAt === undefined;
         const pending: ShaderCandidate[] = [];
         scene.traverseVisible((object) => {
             if (!(object instanceof Mesh) || !object.layers.test(camera.layers))
                 return;
-            const candidate = getShaderCandidate(object);
+            const candidate = getShaderCandidate(object, firstFrame);
             if (candidate && !ready.has(candidate.key)) pending.push(candidate);
         });
 
-        if (firstFrameAt === undefined) {
+        if (firstFrame) {
             firstFrameAt = now;
-            // Keep the first presentation on its normal path. Only stage
-            // variants that arrive after the initial scene has drawn.
-            for (const { key } of pending) ready.add(key);
+            const batch = createCompileView();
+            const selected = new Set<string>();
+            const twoPassMaterials = new Set<Material>();
+            let remainingPrograms = initialProgramLimit;
+            // Transparent materials that need a back and front pass can
+            // enqueue both links here, without changing their blend order.
+            for (const { key, mesh, twoPassMaterial } of pending.sort(
+                (left, right) =>
+                    Number(Boolean(right.twoPassMaterial)) -
+                    Number(Boolean(left.twoPassMaterial)),
+            )) {
+                if (!twoPassMaterial) ready.add(key);
+                const programCount = twoPassMaterial ? 2 : 1;
+                if (programCount <= remainingPrograms && !selected.has(key)) {
+                    selected.add(key);
+                    if (twoPassMaterial) twoPassMaterials.add(twoPassMaterial);
+                    batch.children.push(mesh);
+                    remainingPrograms -= programCount;
+                }
+            }
+            // Start the links together before the first draw reflects each
+            // program. Render the first frame in full without a readiness gate.
+            if (batch.children.length) {
+                try {
+                    linkInitialPrograms(batch, camera, scene);
+                } catch {
+                    // Three changes the live material's side during compile.
+                    // Restore both passes if a link callback threw.
+                    for (const material of twoPassMaterials) {
+                        if (material.side === DoubleSide) continue;
+                        material.side = DoubleSide;
+                        material.needsUpdate = true;
+                    }
+                    stop();
+                } finally {
+                    batch.children.length = 0;
+                }
+            }
             return null;
         }
         if (!pending.length) return null;
 
         if (batchTimeout === undefined) {
-            const batch = new Group();
+            const batch = createCompileView();
             const keys = new Set<string>();
             const materialIds = new Set<number>();
-            // The target scene contributes the live lights. The batch visits
-            // only the selected meshes so nested objects cannot add shaders
-            // or duplicate a light already gathered from the target.
-            batch.traverse = (visit) => batch.children.forEach(visit);
-            batch.traverseVisible = () => {};
             // Prefer the ground while preserving scene order within each group.
             for (const { key, materialId, mesh } of pending.sort(
                 (left, right) => Number(right.terrain) - Number(left.terrain),
