@@ -31,6 +31,8 @@ import {
     operations,
     pickupLocations,
     type SelectDeliveryRequest,
+    type SelectRaisedBed,
+    type SelectRaisedBedField,
     TimeSlotStatuses,
     timeSlots,
     users,
@@ -1248,6 +1250,111 @@ export async function getDeliveryRequestsWithEvents(
         toDate,
     });
 
+    return hydrateDeliveryRequestRows(filteredRows);
+}
+
+type CustomerDeliveryRequestPosition = { createdAt: string; id: string };
+
+export async function listCustomerDeliveryRequestsPage(
+    accountId: string,
+    page: { limit: number; after?: CustomerDeliveryRequestPosition },
+) {
+    const db = storage();
+    let after = page.after;
+    const validRows: Awaited<ReturnType<typeof loadRows>> = [];
+
+    function queryRows(
+        after: CustomerDeliveryRequestPosition | undefined,
+        limit: number,
+    ) {
+        return db.query.deliveryRequests.findMany({
+            extras: {
+                cursorCreatedAt:
+                    sql<string>`to_char(${deliveryRequests.createdAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+                        'cursor_created_at',
+                    ),
+            },
+            where: and(
+                inArray(
+                    deliveryRequests.operationId,
+                    db
+                        .select({ id: operations.id })
+                        .from(operations)
+                        .where(
+                            and(
+                                eq(operations.accountId, accountId),
+                                eq(operations.isDeleted, false),
+                            ),
+                        ),
+                ),
+                after
+                    ? sql`(${deliveryRequests.createdAt}, ${deliveryRequests.id}) < (${after.createdAt}::timestamp, ${after.id})`
+                    : undefined,
+            ),
+            orderBy: [
+                desc(deliveryRequests.createdAt),
+                desc(deliveryRequests.id),
+            ],
+            with: {
+                operation: { with: { raisedBed: true, raisedBedField: true } },
+            },
+            limit,
+        });
+    }
+
+    async function loadRows(requests: Awaited<ReturnType<typeof queryRows>>) {
+        return reconstructDeliveryRequestRows(
+            requests,
+            getOperationAccountIds(requests),
+        );
+    }
+
+    while (validRows.length < page.limit) {
+        const batchLimit = page.limit - validRows.length;
+        const requests = await queryRows(after, batchLimit);
+        if (!requests.length) break;
+        const rows = await loadRows(requests);
+        validRows.push(
+            ...rows.filter(
+                ({ projection }) =>
+                    projection.mode === 'delivery' ||
+                    projection.mode === 'pickup',
+            ),
+        );
+        if (requests.length < batchLimit) break;
+        const last = requests.at(-1);
+        if (!last) break;
+        after = { createdAt: last.cursorCreatedAt, id: last.id };
+    }
+
+    const hydrated = await hydrateDeliveryRequestRows(validRows);
+    const positions = new Map(
+        validRows.map(({ request }) => [request.id, request.cursorCreatedAt]),
+    );
+    return hydrated.flatMap((request) => {
+        const createdAt = positions.get(request.id);
+        return createdAt === undefined
+            ? []
+            : [{ request, position: { createdAt, id: request.id } }];
+    });
+}
+
+type DeliveryRequestForHydration = SelectDeliveryRequest & {
+    operation:
+        | (typeof operations.$inferSelect & {
+              raisedBed: SelectRaisedBed | null;
+              raisedBedField: SelectRaisedBedField | null;
+          })
+        | null;
+};
+
+async function hydrateDeliveryRequestRows<
+    TRequest extends DeliveryRequestForHydration,
+>(
+    filteredRows: Awaited<
+        ReturnType<typeof reconstructDeliveryRequestRows<TRequest>>
+    >,
+) {
     if (filteredRows.length === 0) {
         return [];
     }

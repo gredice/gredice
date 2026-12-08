@@ -1,6 +1,8 @@
+import { clientAuthenticated } from '@gredice/client';
 import { getAchievementDefinition } from '@gredice/js/achievements';
 import { AchievementAward } from '@gredice/ui/AchievementAwards';
 import { BlockImage } from '@gredice/ui/BlockImage';
+import { Button } from '@gredice/ui/Button';
 import {
     GameBasketIcon,
     GameBirthdayIcon,
@@ -18,9 +20,13 @@ import { List } from '@gredice/ui/List';
 import { ListItem } from '@gredice/ui/ListItem';
 import { SunflowerPackageVisual } from '@gredice/ui/SunflowerVisuals';
 import { cx } from '@gredice/ui/utils';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import Image from 'next/image';
 import type { ReactNode } from 'react';
-import { useCurrentAccount } from '../../hooks/useCurrentAccount';
+import {
+    currentAccountKeys,
+    useCurrentAccount,
+} from '../../hooks/useCurrentAccount';
 import { formatSunflowers } from '../../utils/sunflowerPricing';
 import { gameChipClassName } from '../game-pieces/GamePieces';
 import { NoSunflowersPlaceholder } from './NoSunflowersPlaceholder';
@@ -304,7 +310,35 @@ export function SunflowersList({
     pendingSunflowers?: number;
 }) {
     const { data: account } = useCurrentAccount();
-    const history = account?.sunflowers.history ?? [];
+    const nextCursor = account?.sunflowers.nextCursor ?? null;
+    const historyQuery = useInfiniteQuery({
+        queryKey: [
+            ...currentAccountKeys,
+            'sunflowers-history',
+            account?.id,
+            nextCursor,
+        ],
+        queryFn: async ({ pageParam }) => {
+            const response =
+                await clientAuthenticated().api.accounts.current.sunflowers.$get(
+                    { query: { cursor: pageParam ?? undefined } },
+                );
+            if (!response.ok)
+                throw new Error('Failed to load sunflower history');
+            return response.json();
+        },
+        initialPageParam: nextCursor,
+        getNextPageParam: (lastPage) => lastPage.nextCursor,
+        enabled: false,
+    });
+    const more = historyQuery.data?.pages;
+    const history = [
+        ...(account?.sunflowers.history ?? []),
+        ...(more?.flatMap((page) => page.items) ?? []),
+    ];
+    const canLoadMore =
+        typeof limit === 'undefined' &&
+        (more ? historyQuery.hasNextPage : Boolean(nextCursor));
     const hasPendingSunflowers = pendingSunflowers > 0;
 
     if (!history.length && !hasPendingSunflowers) {
@@ -384,6 +418,18 @@ export function SunflowersList({
                     />
                 );
             })}
+            {canLoadMore && (
+                <div className="p-2">
+                    <Button
+                        disabled={historyQuery.isFetching}
+                        onClick={() => void historyQuery.fetchNextPage()}
+                    >
+                        {historyQuery.isError
+                            ? 'Pokušaj ponovno'
+                            : 'Učitaj više'}
+                    </Button>
+                </div>
+            )}
         </List>
     );
 }

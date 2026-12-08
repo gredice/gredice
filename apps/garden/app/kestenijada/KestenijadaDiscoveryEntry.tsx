@@ -1,4 +1,4 @@
-import { directoriesClient } from '@gredice/client';
+import { getDirectoryEntities } from '@gredice/client';
 import {
     getKestenijadaAvailability,
     isKestenijadaEventActive,
@@ -18,16 +18,11 @@ export async function KestenijadaDiscoveryEntry() {
     await connection();
     if (!isKestenijadaEventActive(window, Date.now())) return null;
     try {
-        const { data, error } = await directoriesClient().GET(
-            '/entities/block',
-            { signal: AbortSignal.timeout(5000) },
-        );
+        const data = await getDirectoryEntities('/entities/block', {
+            signal: AbortSignal.timeout(5000),
+        });
         // A daytime entry must be usable without a night-only purchasing window.
-        if (
-            error ||
-            !data ||
-            !getKestenijadaAvailability(data, false).every((item) => item.row)
-        )
+        if (!getKestenijadaAvailability(data, false).every((item) => item.row))
             return null;
         return (
             <aside className="absolute top-4 left-4 z-20 rounded-xl bg-background p-3 shadow">

@@ -6,6 +6,7 @@ import {
 import {
     minimumShoppingCartAmountCents,
     minimumShoppingCartAmountEur,
+    newRaisedBedPlantingMinimum,
 } from '@gredice/js/shoppingCart';
 import {
     assertSelectedPlantingOperationPurchase,
@@ -16,6 +17,7 @@ import {
     getEntitiesFormatted,
     getOutletOfferReservationsForCartItems,
     getRaisedBed,
+    type SelectRaisedBed,
     type SelectShoppingCartItem,
 } from '@gredice/storage';
 
@@ -66,8 +68,6 @@ type InventoryAvailabilityItem = Pick<
     'amount' | 'entityId' | 'entityTypeName'
 >;
 
-const RAISED_BED_BLOCKS_PER_BED = 2;
-const REQUIRED_PLANT_ITEMS_PER_NEW_RAISED_BED = 9;
 const stripeMinimumEurChargeCents = 50;
 
 function getInventoryKey(
@@ -168,33 +168,69 @@ export function hasBlockingOpenItemsForRaisedBed(
     );
 }
 
-function getNewRaisedBedCount(newRaisedBedBlockCount: number) {
-    return Math.ceil(newRaisedBedBlockCount / RAISED_BED_BLOCKS_PER_BED);
+function getNewRaisedBedPlantingNote(
+    raisedBedName: string,
+    missingItemsCount: number,
+) {
+    const plantingWord =
+        missingItemsCount === 1
+            ? 'sadnju'
+            : missingItemsCount <= 4
+              ? 'sadnje'
+              : 'sadnji';
+    return `Za postavljanje gredice „${raisedBedName}” dodaj još ${missingItemsCount} ${plantingWord}.`;
 }
 
-export function getNewRaisedBedPlantingNote(
-    missingItemsCount: number,
-    newRaisedBedBlockCount: number,
+export function getNewRaisedBedPlantingNotes(
+    items: readonly Pick<
+        SelectShoppingCartItem,
+        'id' | 'raisedBedId' | 'status' | 'entityTypeName'
+    >[],
+    raisedBeds: readonly (Pick<
+        SelectRaisedBed,
+        'id' | 'name' | 'status'
+    > | null)[],
+    resumableCartItemIds: ReadonlySet<number> = new Set(),
 ) {
-    const newRaisedBedCount = getNewRaisedBedCount(newRaisedBedBlockCount);
-    const neededPlural =
-        missingItemsCount === 1
-            ? 'Potrebna je'
-            : missingItemsCount > 4
-              ? 'Potrebno je'
-              : 'Potrebne su';
-    const plantPlural =
-        missingItemsCount === 1
-            ? 'biljka'
-            : missingItemsCount > 4
-              ? 'biljaka'
-              : 'biljke';
-    const raisedBedsPlural =
-        newRaisedBedCount === 1 ? 'nove gredice' : 'novih gredica';
-    const raisedBedsLocation =
-        newRaisedBedCount === 1 ? 'u ovoj gredici' : 'u novim gredicama';
+    const plantingsByBedId = new Map<
+        number,
+        { count: number; started: number }
+    >();
 
-    return `${neededPlural} još ${missingItemsCount} ${plantPlural} ${raisedBedsLocation} za postavljanje ${raisedBedsPlural}.`;
+    for (const item of items) {
+        const { raisedBedId } = item;
+        if (raisedBedId === null || item.status === 'paid') continue;
+
+        const plantings = plantingsByBedId.get(raisedBedId) ?? {
+            count: 0,
+            started: 0,
+        };
+        if (item.entityTypeName === 'plantSort') {
+            plantings.count++;
+            if (resumableCartItemIds.has(item.id)) plantings.started++;
+        }
+        plantingsByBedId.set(raisedBedId, plantings);
+    }
+
+    const notes: string[] = [];
+    for (const raisedBed of raisedBeds) {
+        if (raisedBed?.status !== 'new') continue;
+
+        const plantings = plantingsByBedId.get(raisedBed.id);
+        if (!plantings) continue;
+        // A direct checkout that already started every planting in this bed
+        // before the per-bed check was introduced must be able to finish.
+        if (plantings.count > 0 && plantings.started === plantings.count)
+            continue;
+
+        const missingItemsCount = newRaisedBedPlantingMinimum - plantings.count;
+        if (missingItemsCount > 0) {
+            notes.push(
+                getNewRaisedBedPlantingNote(raisedBed.name, missingItemsCount),
+            );
+        }
+    }
+    return notes;
 }
 
 export function getAbandonedRaisedBedCartNote(raisedBedName?: string | null) {
@@ -527,16 +563,6 @@ export async function getCartInfo(
         .map((i) => i!)
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
-    // --- Notes logic ---
-    // Group items by raisedBedId, count items per raised bed (excluding paid items)
-    // Find all 'new' raised beds
-    const raisedBedItemCounts: Record<number, number> = {};
-    cartItemsWithShopInfo.forEach((item) => {
-        if (item.raisedBedId && item.status !== 'paid') {
-            raisedBedItemCounts[item.raisedBedId] =
-                (raisedBedItemCounts[item.raisedBedId] || 0) + 1;
-        }
-    });
     const mentionedRaisedBedIds = Array.from(
         new Set(
             cartItemsWithShopInfo
@@ -549,9 +575,6 @@ export async function getCartInfo(
         mentionedRaisedBedIds.map((id) => getRaisedBed(id)),
     );
 
-    const newRaisedBeds = mentionedRaisedBeds.filter(
-        (rb) => rb && rb.status === 'new',
-    );
     const abandonedRaisedBeds = mentionedRaisedBeds.filter(
         (rb) => rb && isRaisedBedAbandoned(rb.status),
     );
@@ -569,26 +592,13 @@ export async function getCartInfo(
         notes.push(getAbandonedRaisedBedCartNote(raisedBed.name));
         allowPurchase = false;
     }
-    const requiredItemsCount =
-        getNewRaisedBedCount(newRaisedBeds.length) *
-        REQUIRED_PLANT_ITEMS_PER_NEW_RAISED_BED;
-
-    const cartItemsInNewRaisedBeds = cartItemsWithShopInfo.filter(
-        (item) =>
-            item.status !== 'paid' &&
-            item.raisedBedId &&
-            item.entityTypeName === 'plantSort' &&
-            newRaisedBeds.some((rb) => rb?.id === item.raisedBedId),
+    const newRaisedBedPlantingNotes = getNewRaisedBedPlantingNotes(
+        cartItemsWithShopInfo,
+        mentionedRaisedBeds,
+        resumableCartItemIds,
     );
-    if (cartItemsInNewRaisedBeds.length < requiredItemsCount) {
-        const missingItemsCount =
-            requiredItemsCount - cartItemsInNewRaisedBeds.length;
-        notes.push(
-            getNewRaisedBedPlantingNote(
-                missingItemsCount,
-                newRaisedBeds.length,
-            ),
-        );
+    if (newRaisedBedPlantingNotes.length > 0) {
+        notes.push(...newRaisedBedPlantingNotes);
         allowPurchase = false;
     }
 
@@ -597,8 +607,6 @@ export async function getCartInfo(
         notes.push(minimumOrderNote);
         allowPurchase = false;
     }
-    // --- End notes logic ---
-
     return {
         notes,
         allowPurchase,

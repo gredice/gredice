@@ -46,12 +46,14 @@ test.describe('Sunflowers HUD', () => {
                 json: {
                     id: 'test-account',
                     name: 'Test Account',
-                    sunflowers: { amount: 9039, history: [] },
+                    sunflowers: { amount: 9039, history: [], nextCursor: null },
                 },
             }),
         );
         await page.route('**/accounts/current/sunflowers', (route) =>
-            route.fulfill({ json: { amount: 9039, history: [] } }),
+            route.fulfill({
+                json: { amount: 9039, items: [], nextCursor: null },
+            }),
         );
         await mount(
             <SunflowersHudStory dailyRewardClaimable cartSunflowers={0} />,

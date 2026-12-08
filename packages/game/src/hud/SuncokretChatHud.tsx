@@ -39,7 +39,6 @@ import {
     resolveRaisedBedNotificationHref,
 } from './notificationNavigation';
 import styles from './SuncokretChat.module.css';
-import { SuncokretChatPanel } from './SuncokretChatPanel';
 import { SuncokretChatPositioner } from './SuncokretChatPositioner';
 import { useSuncokretChat } from './SuncokretChatProvider';
 import { SuncokretChatTrigger } from './SuncokretChatTrigger';
@@ -47,6 +46,10 @@ import {
     resolveSuncokretUiContext,
     suncokretConversationLabel,
 } from './suncokretChatContext';
+
+const SuncokretChatPanel = dynamic(() =>
+    import('./SuncokretChatPanel').then((module) => module.SuncokretChatPanel),
+);
 
 const SuncokretPhotoAnalysisChat = dynamic(() =>
     import('./SuncokretPhotoAnalysisChat').then(
@@ -362,6 +365,7 @@ export function SuncokretChatHud({
     const closeupBlock = useGameState((state) => state.closeupBlock);
     const [medallion, setMedallion] = useState<HTMLButtonElement | null>(null);
     const [triggerArea, setTriggerArea] = useState<HTMLDivElement | null>(null);
+    const [hasOpenedChatPanel, setHasOpenedChatPanel] = useState(false);
     const returnGreeting = useGardenReturnGreeting(
         showGardenUpdates && view !== 'closeup' ? currentGarden : null,
     );
@@ -412,6 +416,11 @@ export function SuncokretChatHud({
         positionIndex: null,
         uiContext: defaultUiContext,
     };
+    const defaultChatOpen = chatOpen && !target.photoAnalysis;
+    // Keep an opened conversation mounted so closing the panel preserves its draft and stream.
+    if (defaultChatOpen && !hasOpenedChatPanel) {
+        setHasOpenedChatPanel(true);
+    }
     const isCloseup = view === 'closeup';
     if (!chat) return null;
     const showGreeting =
@@ -509,15 +518,17 @@ export function SuncokretChatHud({
                     />
                 </div>
             )}
-            <SuncokretChatPanel
-                key={defaultGardenId}
-                open={chat.open && !target.photoAnalysis}
-                target={target}
-                onClose={chat.closeChat}
-                renderPanel={(panel) =>
-                    !target.photoAnalysis ? renderPanel(panel) : null
-                }
-            />
+            {(defaultChatOpen || hasOpenedChatPanel) && (
+                <SuncokretChatPanel
+                    key={defaultGardenId}
+                    open={defaultChatOpen}
+                    target={target}
+                    onClose={chat.closeChat}
+                    renderPanel={(panel) =>
+                        !target.photoAnalysis ? renderPanel(panel) : null
+                    }
+                />
+            )}
             {target.photoAnalysis && (
                 <SuncokretPhotoAnalysisChat
                     key={target.photoAnalysis.key}

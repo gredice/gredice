@@ -2,7 +2,7 @@ import {
     FavoriteEntityNotFoundError,
     type FavoriteEntityType,
     favoriteEntityTypes,
-    listUserFavorites,
+    listUserFavoritesPage,
     type SelectUserFavorite,
     setUserFavorite,
 } from '@gredice/storage';
@@ -23,11 +23,17 @@ import {
     authValidator,
 } from '../../../lib/http/authValidator';
 
+import {
+    paginationQuery,
+    paginationResponse,
+} from '../../../lib/http/pagination';
+
 const route = defineApiRoute<{ Variables: AuthVariables }>();
 
 const favoriteQuerySchema = z
     .object({
         entityType: z.enum(favoriteEntityTypes).optional(),
+        ...paginationQuery(),
     })
     .strict();
 
@@ -45,7 +51,7 @@ type FavoriteAuthValidator = (
 
 export type FavoriteRouteDeps = {
     authValidator: FavoriteAuthValidator;
-    listUserFavorites: typeof listUserFavorites;
+    listUserFavoritesPage: typeof listUserFavoritesPage;
     setUserFavorite: typeof setUserFavorite;
 };
 
@@ -65,7 +71,7 @@ function errorMessage(error: unknown) {
 
 const defaultDeps: FavoriteRouteDeps = {
     authValidator,
-    listUserFavorites,
+    listUserFavoritesPage,
     setUserFavorite,
 };
 
@@ -77,20 +83,32 @@ export function createFavoritesRoutes(deps: FavoriteRouteDeps = defaultDeps) {
                 description:
                     'List the current authenticated user favorites for plants, plant sorts, and operations.',
                 security: authSecurity,
+                responses: paginationResponse({
+                    type: 'object',
+                    properties: {
+                        id: { type: 'integer' },
+                        entityId: { type: 'integer' },
+                        entityType: {
+                            type: 'string',
+                            enum: favoriteEntityTypes,
+                        },
+                    },
+                }),
             }),
             deps.authValidator(['user', 'admin']),
             zValidator('query', favoriteQuerySchema),
             async (context) => {
-                const { entityType } = context.req.valid('query');
+                const query = context.req.valid('query');
                 const { userId } = context.get('authContext');
-                const favorites = await deps.listUserFavorites({
+                const page = await deps.listUserFavoritesPage({
                     userId,
-                    entityType,
+                    ...query,
                 });
 
                 return context.json(
                     {
-                        favorites: favorites.map(serializeFavorite),
+                        items: page.items.map(serializeFavorite),
+                        nextCursor: page.nextCursor,
                     },
                     200,
                 );

@@ -265,7 +265,7 @@ export function isActionableWeatherAlert(
     return isWeatherWarningAlert(alert);
 }
 
-function alertSortKey(alert: DhmzWeatherAlert) {
+export function alertSortKey(alert: DhmzWeatherAlert) {
     return [
         String(4 - weatherAlertSeverityScore(alert)).padStart(2, '0'),
         alert.onset,

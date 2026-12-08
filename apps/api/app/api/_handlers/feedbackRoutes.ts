@@ -1,5 +1,10 @@
-import { createFeedback, getFeedbacks, updateFeedback } from '@gredice/storage';
+import {
+    createFeedback,
+    getFeedbacksPage,
+    updateFeedback,
+} from '@gredice/storage';
 import { z } from 'zod';
+import { authSecurity } from '../../../lib/docs/security';
 import {
     describeRoute,
     validator as zValidator,
@@ -9,6 +14,10 @@ import {
     type AuthVariables,
     authValidator,
 } from '../../../lib/http/authValidator';
+import {
+    paginationQuery,
+    paginationResponse,
+} from '../../../lib/http/pagination';
 import { getPostHogClient } from '../../../lib/posthog-server';
 
 const route = defineApiRoute<{ Variables: AuthVariables }>();
@@ -30,13 +39,21 @@ const app = {
     getRoot: route(
         '/',
         describeRoute({
-            description: 'Get all feedback',
+            description: 'List feedback for administrators, newest first.',
+            security: authSecurity,
+            responses: paginationResponse({
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                    topic: { type: 'string' },
+                    createdAt: { type: 'string', format: 'date-time' },
+                },
+            }),
         }),
         authValidator(['admin']),
-        async (context) => {
-            const feedbacks = await getFeedbacks();
-            return context.json(feedbacks);
-        },
+        zValidator('query', z.object(paginationQuery())),
+        async (context) =>
+            context.json(await getFeedbacksPage(context.req.valid('query'))),
     ),
     postRoot: route(
         '/',

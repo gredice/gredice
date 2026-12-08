@@ -1112,6 +1112,17 @@ test('saved photo analyses are listed and readable before the first follow-up, t
     const continued = await getAiChatConversationsForUser(owner);
     assert.equal(continued.length, 2);
     assert.equal(continued[0]?.title, 'Nastavak analize');
+    const boundary = continued[0];
+    assert.ok(boundary);
+    const older = await getAiChatConversationsForUser({
+        ...owner,
+        limit: 1,
+        after: { id: boundary.id, sortAt: boundary.sortAt },
+    });
+    assert.deepEqual(
+        older.map((item) => item.id),
+        [`analysis-${bedAnalysis.id}-${owner.userId}`],
+    );
     const reopened = await getAiChatConversationForUser({
         ...owner,
         conversationId: id,

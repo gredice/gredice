@@ -22,6 +22,8 @@ import {
     getSurveyResultsAdmin,
     getSurveyVersion,
     getSurveyWorkspaceAdminDetails,
+    listAssignedSurveysForUser,
+    listSurveysAdmin,
     prepareSurveyResponseExportAdmin,
     previewSurveyAudience,
     publishSurveyVersion,
@@ -265,6 +267,30 @@ test('survey assignments are duplicate-safe by version target and context key', 
     assert.equal(send.send.surveyId, surveyId);
     assert.equal(send.createdCount, 1);
     assert.equal(send.preview.targetCount, 1);
+
+    const newest = (
+        await listAssignedSurveysForUser({
+            accountId,
+            userId,
+            page: { limit: 1 },
+        })
+    )[0];
+    assert.ok(newest);
+    assert.equal(newest.sendId, send.send.id);
+    const older = await listAssignedSurveysForUser({
+        accountId,
+        userId,
+        page: { limit: 1, after: { id: newest.id, sortAt: newest.sortAt } },
+    });
+    assert.deepEqual(
+        older.map((assignment) => assignment.id),
+        [first.assignments[0]?.assignment.id],
+    );
+
+    const adminHead = (await listSurveysAdmin({ limit: 1 }))[0];
+    assert.ok(adminHead);
+    assert.equal(adminHead.survey.id, surveyId);
+    assert.equal(adminHead.assignmentCount, 2);
 });
 
 test('draft survey versions update in place without losing supported question settings', async () => {

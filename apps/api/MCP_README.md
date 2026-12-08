@@ -49,7 +49,7 @@ curl https://api.gredice.com/api/mcp \
     "method": "tools/call",
     "params": {
       "name": "directories/get-plants",
-      "arguments": { "limit": 5, "offset": 0 }
+      "arguments": { "limit": 5 }
     }
   }'
 ```
@@ -82,12 +82,18 @@ The following scopes apply to tool authorization:
 | `admin-internal` | `mcp:admin` |
 
 Protected-resource metadata is available at
-`/.well-known/oauth-protected-resource/api/mcp`. Apps that connect through
-managed OAuth require a complete OAuth 2.1 authorization-code and PKCE flow
-plus authorization-server discovery; see
+`/.well-known/oauth-protected-resource/api/mcp`. The MCP discovery response
+links to this document. Gredice currently issues personal bearer tokens
+through the MCP page. Managed OAuth connectors need an authorization-code and
+PKCE flow, which is tracked in
 [`docs/plugin-marketplaces.md`](../../docs/plugin-marketplaces.md).
 
 ## Tool catalog
+
+`tools/list` includes a JSON Schema for each tool's arguments. The
+`properties` entries describe types, array items, limits, and defaults where
+applicable. The `required` array lists the arguments every call must supply and
+is empty for tools that can be called without arguments.
 
 Tool annotations are included in `tools/list`. All read tools use
 `readOnlyHint: true`; cart mutations use `readOnlyHint: false`; all tools use
@@ -115,6 +121,20 @@ quantity zero removes an item.
 | `commerce/add-to-cart` | authenticated mutation | Add a product to the cart. |
 | `commerce/add-operation-to-cart` | authenticated mutation | Add an applicable gardening operation to an owned bed or planted field. |
 | `commerce/update-cart-item` | authenticated mutation | Change quantity or remove a cart item. |
+
+### Tool pagination
+
+The list and search tools advertise an optional integer `limit`, an optional
+`cursor` and an output schema in `tools/list`. Leave `cursor` out of the first
+`tools/call` request. Read `items` and `nextCursor` from `structuredContent`,
+then send `nextCursor` as `cursor` with the same tool, filters and account.
+A `null` cursor marks the final page. The same fields are available in the
+JSON text content for clients that consume text results.
+
+For example, the first arguments for `directories/get-plants` can be
+`{ "limit": 10 }`. The next call can use
+`{ "limit": 10, "cursor": "<nextCursor>" }`. Malformed cursors and cursors
+issued for different filters or accounts return JSON-RPC error `-32602`.
 
 Cart tools derive ownership from the bearer token. Clients must not send or ask
 users for account or user IDs. The catalog exposes only identifiers needed to

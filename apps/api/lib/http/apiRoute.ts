@@ -1,3 +1,4 @@
+import { InvalidCursorError } from '@gredice/js/pagination';
 import type { toOpenAPISchema } from '@standard-community/standard-openapi';
 import {
     corsAllowHeaders,
@@ -471,8 +472,15 @@ export function defineApiRoute<E extends Environment = Environment>({
             try {
                 await dispatch(0);
             } catch (error) {
-                onError(error, path);
-                context.res = context.text('Internal Server Error', 500);
+                if (error instanceof InvalidCursorError) {
+                    context.res = context.json(
+                        { error: error.message, code: 'INVALID_CURSOR' },
+                        400,
+                    );
+                } else {
+                    onError(error, path);
+                    context.res = context.text('Internal Server Error', 500);
+                }
             }
             return context.finish();
         };

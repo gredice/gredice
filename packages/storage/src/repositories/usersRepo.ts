@@ -4,7 +4,7 @@ import {
     pbkdf2Sync,
     randomUUID,
 } from 'node:crypto';
-import { and, asc, desc, eq, lt, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, lt, ne, sql } from 'drizzle-orm';
 import { createAccount, storage } from '..';
 import {
     accountUsers,
@@ -185,6 +185,33 @@ export function getUserWithLogins(userName: string) {
             usersLogins: true,
         },
     });
+}
+
+export async function getUserLoginMethodsPage(
+    userId: string,
+    { afterId, limit }: { afterId?: number; limit: number },
+) {
+    const user = await storage().query.users.findFirst({
+        columns: { id: true },
+        where: eq(users.id, userId),
+        with: {
+            usersLogins: {
+                columns: {
+                    id: true,
+                    loginType: true,
+                    loginId: true,
+                    lastLogin: true,
+                },
+                where:
+                    afterId === undefined
+                        ? undefined
+                        : gt(userLogins.id, afterId),
+                orderBy: asc(userLogins.id),
+                limit: limit + 1,
+            },
+        },
+    });
+    return user?.usersLogins ?? null;
 }
 
 export async function getUserWithLoginsByLogin(

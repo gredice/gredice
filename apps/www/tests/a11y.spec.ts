@@ -67,6 +67,31 @@ test.describe('accessibility axe smoke tests', () => {
     }
 });
 
+test.describe('accessibility in the night theme', () => {
+    test.describe.configure({ timeout: 60_000 });
+
+    for (const url of ['/docs']) {
+        test(`page ${url} has no color contrast violations at night`, async ({
+            page,
+        }) => {
+            // The public sky switches to the dark palette at night. Axe skips
+            // the sky layers, so it reads the root's theme background instead.
+            await page.clock.setFixedTime(new Date('2026-09-23T22:00:00Z'));
+            await page.goto(url, { waitUntil: 'domcontentloaded' });
+            await expect(page.locator('html')).toHaveClass(/dark/u);
+
+            const results = await new AxeBuilder({ page })
+                .withRules(['color-contrast'])
+                .analyze();
+
+            expect(
+                results.violations,
+                JSON.stringify(results.violations, null, 2),
+            ).toEqual([]);
+        });
+    }
+});
+
 test.describe('skip navigation', () => {
     for (const width of [390, 1280]) {
         test(`skips the site navigation at ${width}px`, async ({ page }) => {
@@ -82,6 +107,9 @@ test.describe('skip navigation', () => {
             await page.keyboard.press('Tab');
             await expect(skipLink).toBeFocused();
             await expect(skipLink).toBeInViewport();
+            // WCAG 2.4.7: keyboard focus draws a visible outline.
+            await expect(skipLink).toHaveCSS('outline-style', 'solid');
+            await expect(skipLink).toHaveCSS('outline-width', '2px');
 
             await page.keyboard.press('Enter');
             await expect(main).toBeFocused();

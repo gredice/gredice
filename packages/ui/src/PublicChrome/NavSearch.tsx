@@ -65,7 +65,7 @@ async function fetchSearchResults(
     query: string,
     category: SearchCategoryValue,
     apiBasePath: string,
-): Promise<SearchResult[]> {
+): Promise<{ items: SearchResult[]; nextCursor: string | null }> {
     const params = new URLSearchParams({
         q: query,
         limit: String(navSearchLimit),
@@ -86,8 +86,7 @@ async function fetchSearchResults(
         throw new Error('Search request failed');
     }
 
-    const body = (await response.json()) as { results?: SearchResult[] };
-    return body.results ?? [];
+    return response.json();
 }
 
 function localHref(href: string, linkMode: PublicChromeLinkMode) {
@@ -170,11 +169,13 @@ export function NavSearch({
         staleTime: 60_000,
     });
 
-    const results = debouncedQuery.length >= 2 ? (searchQuery.data ?? []) : [];
+    const results =
+        debouncedQuery.length >= 2 ? (searchQuery.data?.items ?? []) : [];
     const isSearching =
         trimmedQuery.length >= 2 &&
         (searchQuery.isFetching || trimmedQuery !== debouncedQuery);
-    const hasMoreResults = !isSearching && results.length === navSearchLimit;
+    const hasMoreResults =
+        !isSearching && Boolean(searchQuery.data?.nextCursor);
     const moreResultsHref = publicChromeHref(
         searchPageHref({
             query: trimmedQuery,

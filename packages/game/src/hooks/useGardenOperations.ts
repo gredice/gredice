@@ -55,7 +55,7 @@ type GardenOperationsScope = {
 
 type GardenOperationsPage = {
     items: GardenOperationItem[];
-    nextCursor: number | null;
+    nextCursor: string | null;
     total: number;
 };
 
@@ -142,7 +142,7 @@ async function getGardenOperationsPage(
         gardenId: number;
         includeCompleted: boolean;
         pageSize: number;
-        cursor: number;
+        cursor?: string;
     } & GardenOperationsScope,
 ): Promise<GardenOperationsPage> {
     const response = await clientAuthenticated().api.gardens[
@@ -156,7 +156,7 @@ async function getGardenOperationsPage(
             ...(input.plantingId !== undefined
                 ? { plantingId: String(input.plantingId) }
                 : {}),
-            cursor: input.cursor.toString(),
+            cursor: input.cursor,
             limit: input.pageSize.toString(),
             includeCompleted: input.includeCompleted ? 'true' : 'false',
             ...(input.raisedBedId !== undefined
@@ -239,7 +239,7 @@ function getOperationVisualRewardDebugOperationsPage({
     raisedBedId,
 }: {
     currentGarden: CurrentGardenData;
-    cursor: number;
+    cursor?: string;
     includeCompleted: boolean;
     pageSize: number;
 } & GardenOperationsScope): GardenOperationsPage {
@@ -285,9 +285,16 @@ function getOperationVisualRewardDebugOperationsPage({
             return true;
         },
     );
-    const items = matchingItems.slice(cursor, cursor + pageSize);
+    const start =
+        cursor === undefined
+            ? 0
+            : matchingItems.findIndex(({ id }) => String(id) === cursor) + 1;
+    const items = matchingItems.slice(start, start + pageSize);
+    const last = items.at(-1);
     const nextCursor =
-        cursor + pageSize < matchingItems.length ? cursor + pageSize : null;
+        last && start + pageSize < matchingItems.length
+            ? String(last.id)
+            : null;
 
     return {
         items,
@@ -377,7 +384,7 @@ export function useGardenOperations({
                 upcomingFrom,
             });
         },
-        initialPageParam: 0,
+        initialPageParam: undefined as string | undefined,
         getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
         enabled:
             authenticatedGardenQueriesEnabled &&

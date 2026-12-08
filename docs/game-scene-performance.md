@@ -14,6 +14,26 @@ Static inventory refreshed: 2026-08-30
 
 Profiling comparison contract refreshed: 2026-09-02
 
+## Garden startup
+
+The Garden scene hints the versioned grass, soil, and sand models present in
+the selected garden's manifest before mounting their canvas consumers. The
+ground-cover atlas and its instance batches wait for the interactive scene
+frame. The HUD loads its chat, charts and settings when opened, and audio
+activation skips Web Audio setup for disabled or muted playback.
+
+On renderers with parallel shader compilation, Garden stages new opaque
+materials after the initial frame in small batches on the live renderer.
+Terrain chunks keep their instanced fallback while merged geometry commits
+in frame-budgeted groups. The block picker uses the logical terrain data
+throughout both stages.
+
+For startup comparisons, run the medium-quality 625-stack, 661-block fixture
+from a production build. Record the first canvas draw, picker readiness, the
+worst early frame interval, and time to full detail separately. Replay the
+same clicks from picker readiness and again after startup settles. Include
+both fresh browser contexts and reloads with the HTTP cache populated.
+
 ## Summary
 
 The [fauna GPU investigation ledger](./game-fauna-gpu-investigation.md) retains

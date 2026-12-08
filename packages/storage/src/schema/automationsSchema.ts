@@ -231,7 +231,7 @@ export const automationRuns = pgTable(
             table.sourceEventType,
         ),
         index('automation_runs_source_event_id_idx').on(table.sourceEventId),
-        index('automation_runs_created_at_idx').on(table.createdAt),
+        index('automation_runs_timeline_idx').on(table.createdAt, table.id),
     ],
 );
 

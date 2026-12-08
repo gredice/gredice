@@ -123,24 +123,31 @@ async function mockLiveAdvent(page: Page, withGarden: boolean) {
                     json: { id: rewardDestinationAccountId },
                 });
             case '/api/accounts/current/sunflowers':
-                return route.fulfill({ json: { amount: 40 } });
+                return route.fulfill({
+                    json: { amount: 40, items: [], nextCursor: null },
+                });
             case '/api/accounts/gardens':
                 return route.fulfill({
-                    json: [
-                        {
-                            accountId: rewardDestinationAccountId,
-                            isCurrent: true,
-                            gardens: gardenList,
-                        },
-                    ],
+                    json: {
+                        items: [
+                            {
+                                accountId: rewardDestinationAccountId,
+                                isCurrent: true,
+                                gardens: gardenList,
+                            },
+                        ],
+                        nextCursor: null,
+                    },
                 });
             case '/api/gardens':
-                return route.fulfill({ json: gardenList });
+                return route.fulfill({
+                    json: { items: gardenList, nextCursor: null },
+                });
             case '/api/gardens/1':
                 return route.fulfill({ json: garden });
             case '/api/directories/entities/block':
             case '/api/directories/entities/plantSort':
-                return route.fulfill({ json: [] });
+                return route.fulfill({ json: { items: [], nextCursor: null } });
             default:
                 unexpected.push(`${request.method()} ${path}`);
                 return route.abort();

@@ -5,7 +5,7 @@ import {
     getCartMinimumOrderNote,
     getEffectiveInventoryAvailability,
     getMinimumOrderNote,
-    getNewRaisedBedPlantingNote,
+    getNewRaisedBedPlantingNotes,
     getPendingInventoryCartItemIds,
     getTotalCartValueCents,
     hasBlockingOpenItemsForRaisedBed,
@@ -143,18 +143,116 @@ describe('hasEnoughInventoryForCartItem', () => {
     });
 });
 
-describe('getNewRaisedBedPlantingNote', () => {
-    it('uses singular raised-bed copy for two raised-bed blocks', () => {
-        assert.strictEqual(
-            getNewRaisedBedPlantingNote(8, 2),
-            'Potrebno je još 8 biljaka u ovoj gredici za postavljanje nove gredice.',
+describe('getNewRaisedBedPlantingNotes', () => {
+    const first = { id: 21, name: 'Plavi Vjetar', status: 'new' };
+    const second = { id: 22, name: 'Zelena Magla', status: 'new' };
+    const active = { id: 23, name: 'Mirna Sezona', status: 'active' };
+    const beds = [first, second, active];
+
+    function plantings(raisedBedId: number, count: number) {
+        return Array.from({ length: count }, (_item, index) => ({
+            id: raisedBedId * 100 + index,
+            raisedBedId,
+            entityTypeName: 'plantSort',
+            status: 'new',
+        }));
+    }
+
+    it('requires nine planting entries for one new bed', () => {
+        assert.deepEqual(
+            getNewRaisedBedPlantingNotes(plantings(first.id, 8), beds),
+            ['Za postavljanje gredice „Plavi Vjetar” dodaj još 1 sadnju.'],
+        );
+        assert.deepEqual(
+            getNewRaisedBedPlantingNotes(plantings(first.id, 9), beds),
+            [],
         );
     });
 
-    it('uses plural raised-bed copy for multiple raised beds', () => {
-        assert.strictEqual(
-            getNewRaisedBedPlantingNote(18, 4),
-            'Potrebno je još 18 biljaka u novim gredicama za postavljanje novih gredica.',
+    it('does not pool planting entries across beds', () => {
+        assert.deepEqual(
+            getNewRaisedBedPlantingNotes(
+                [...plantings(first.id, 10), ...plantings(second.id, 8)],
+                beds,
+            ),
+            ['Za postavljanje gredice „Zelena Magla” dodaj još 1 sadnju.'],
+        );
+        assert.deepEqual(
+            getNewRaisedBedPlantingNotes(
+                [...plantings(first.id, 5), ...plantings(second.id, 4)],
+                beds,
+            ),
+            [
+                'Za postavljanje gredice „Plavi Vjetar” dodaj još 4 sadnje.',
+                'Za postavljanje gredice „Zelena Magla” dodaj još 5 sadnji.',
+            ],
+        );
+        assert.deepEqual(
+            getNewRaisedBedPlantingNotes(
+                [...plantings(first.id, 9), ...plantings(second.id, 9)],
+                beds,
+            ),
+            [],
+        );
+    });
+
+    it('counts unpaid planting entries only and ignores beds without an open purchase', () => {
+        assert.deepEqual(
+            getNewRaisedBedPlantingNotes(
+                [
+                    ...plantings(first.id, 8),
+                    ...plantings(active.id, 9),
+                    {
+                        id: 1,
+                        raisedBedId: first.id,
+                        entityTypeName: 'operation',
+                        status: 'new',
+                    },
+                    {
+                        id: 2,
+                        raisedBedId: first.id,
+                        entityTypeName: 'plantSort',
+                        status: 'paid',
+                    },
+                    {
+                        id: 3,
+                        raisedBedId: second.id,
+                        entityTypeName: 'plantSort',
+                        status: 'paid',
+                    },
+                ],
+                beds,
+            ),
+            ['Za postavljanje gredice „Plavi Vjetar” dodaj još 1 sadnju.'],
+        );
+    });
+
+    it('resumes a bed only if every planting in that bed already started', () => {
+        const alreadyStarted = plantings(first.id, 4).map((item) => item.id);
+        assert.deepEqual(
+            getNewRaisedBedPlantingNotes(
+                [
+                    ...plantings(first.id, 4),
+                    ...plantings(second.id, 8),
+                    {
+                        id: 4,
+                        raisedBedId: second.id,
+                        entityTypeName: 'operation',
+                        status: 'new',
+                    },
+                ],
+                beds,
+                new Set([...alreadyStarted, 4]),
+            ),
+            ['Za postavljanje gredice „Zelena Magla” dodaj još 1 sadnju.'],
+        );
+        assert.deepEqual(
+            getNewRaisedBedPlantingNotes(
+                plantings(first.id, 5),
+                beds,
+                new Set(alreadyStarted),
+            ),
+            ['Za postavljanje gredice „Plavi Vjetar” dodaj još 4 sadnje.'],
         );
     });
 });

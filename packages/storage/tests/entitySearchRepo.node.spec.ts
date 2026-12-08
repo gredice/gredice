@@ -322,13 +322,12 @@ test('directory entity search paginates after high-priority reranking', async ()
         query,
         entityTypeNames: ['plant'],
         limit: 1,
-        offset: 0,
     });
     const secondPage = await searchDirectoryEntities({
         query,
         entityTypeNames: ['plant'],
         limit: 1,
-        offset: 1,
+        after: firstPage[0]?.position,
     });
 
     assert.equal(firstPage[0]?.entityId, tomatoId);
@@ -1100,7 +1099,6 @@ test('directory entity search returns an empty result set for no matches', async
     const rows = await searchDirectoryEntities({
         query: uniqueToken('nomatch'),
         limit: 10,
-        offset: 0,
     });
 
     assert.deepEqual(rows, []);

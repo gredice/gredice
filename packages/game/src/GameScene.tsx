@@ -54,7 +54,7 @@ import {
 import { Slugs } from './entities/slugs/Slugs';
 import { Squirrels } from './entities/squirrels/Squirrels';
 import type { GameFeatureFlags } from './GameFlagsContext';
-import { GameHud } from './GameHud';
+import { GameHudDynamic } from './GameHudDynamic';
 import { useGameLoading } from './GameLoadingContext';
 import styles from './GameScene.module.css';
 import { GameSceneDetailContext } from './GameSceneDetailContext';
@@ -84,7 +84,7 @@ import { GameThemeScene } from './hooks/useGameThemeScene';
 import { useSceneCurrentGarden } from './hooks/useSceneCurrentGarden';
 import { useSyncGardenBackgroundPalette } from './hooks/useSyncGardenBackgroundPalette';
 import { useWeatherNow } from './hooks/useWeatherNow';
-import { DebugHud } from './hud/DebugHud';
+import { DebugHudDynamic } from './hud/DebugHudDynamic';
 import { DetailedRaisedBedInspectionModal } from './hud/DetailedRaisedBedInspectionModal';
 import { usePendingHudPlacementActive } from './hud/pendingHudPlacement';
 import { RaisedBedNotificationBubbles } from './hud/RaisedBedNotificationBubbles';
@@ -100,6 +100,7 @@ import {
 import { useRetainedGardenScene } from './scene/compiler/useRetainedGardenScene';
 import { Environment } from './scene/Environment';
 import { GameProfileController } from './scene/GameProfileController';
+import { GardenStartupShaderPrewarmContext } from './scene/GardenStartupRender';
 import {
     type GameQualityAutoProfileMetrics,
     type GameQualitySetting,
@@ -109,6 +110,7 @@ import {
 } from './scene/gameQuality';
 import { ModelLodGroup } from './scene/modelLod/ModelLodGroup';
 import { GardenSceneResourceController } from './scene/resources/GardenSceneResourceController';
+import { preloadGardenStarterTerrain } from './scene/resources/preloadGardenStarterTerrain';
 import { useGardenSceneManifests } from './scene/resources/useGardenSceneManifests';
 import { Scene } from './scene/Scene';
 import { SceneBlockDataProvider } from './scene/SceneBlockDataProvider';
@@ -167,6 +169,10 @@ export type GameSceneProps = HTMLAttributes<HTMLDivElement> & {
     /** Optional private autumn activity UI. Server configuration is authoritative. */
     autumnActivityEnabled?: boolean;
     continuousRenderLeasesEnabled?: boolean;
+    /** Capture first overview route timing through the app's analytics provider. */
+    trackAvatarFirstRoute?: boolean;
+    /** Capture scene startup and sampled active rendering performance. */
+    trackGardenPerformance?: boolean;
     /**
      * Keeps a slow or software GPU from blocking the page's main thread: each
      * frame waits until the GPU has finished the previous one, and the WebGL
@@ -331,6 +337,8 @@ export function GameScene({
     weather,
     deferDetails,
     renderDetails: renderDetailsOverride,
+    trackAvatarFirstRoute = false,
+    trackGardenPerformance = false,
     adaptiveHighQuality = true,
     continuousRenderLeasesEnabled,
     enableGameProfileController,
@@ -418,7 +426,11 @@ export function GameScene({
 
     // Start non-critical metadata early, but don't block the first scene frame.
     const { data: blockData } = useBlockData();
-    const { data: gardenData, isLoading: gardenLoading } = useCurrentGarden();
+    const {
+        data: gardenData,
+        isLoading: gardenLoading,
+        isError: gardenError,
+    } = useCurrentGarden();
     const { displayedGarden: transitionedGardenData, sceneVisible } =
         useGardenSceneTransition(gardenData);
     const { isPending: isBlockVariantPending, mutate: updateBlockVariant } =
@@ -437,6 +449,10 @@ export function GameScene({
         incomingGarden: gardenData,
         retainedScene,
     });
+    preloadGardenStarterTerrain(
+        appBaseUrl,
+        sceneManifests.next ?? sceneManifests.current,
+    );
     const sceneFamilies = useMemo(
         () => new Set(sceneManifests.current?.families),
         [sceneManifests.current],
@@ -570,6 +586,24 @@ export function GameScene({
     );
 
     const loadingContext = useGameLoading();
+    const performanceTelemetryEnabled =
+        trackGardenPerformance && !isMock && !isLocalSandbox;
+    const sceneLoadTelemetry = performanceTelemetryEnabled
+        ? loadingContext?.sceneLoadTelemetry
+        : undefined;
+    useEffect(() => {
+        if (!sceneLoadTelemetry) return;
+        if (gardenData) {
+            sceneLoadTelemetry.markDataReady(
+                gardenData.stacks.length,
+                qualityProfile.tier,
+            );
+        } else if (gardenError) {
+            sceneLoadTelemetry.finish('data_error');
+        } else if (gardenData === null) {
+            sceneLoadTelemetry.finish('no_garden');
+        }
+    }, [gardenData, gardenError, qualityProfile.tier, sceneLoadTelemetry]);
     useEffect(() => {
         loadingContext?.setIsReady(!isLoading);
         return () => {
@@ -665,6 +699,7 @@ export function GameScene({
                         current={sceneManifests.current}
                         interactive={sceneVisible}
                         next={sceneManifests.next}
+                        sceneLoadTelemetry={sceneLoadTelemetry}
                     />
                     <ParticleSystemProvider>
                         <BlockInteractionRegistryProvider>
@@ -720,6 +755,7 @@ export function GameScene({
                                         </EntityBlockPresenceGate>
                                     )}
                                     <EntityInstances
+                                        deferGroundDecorations
                                         farmId={garden?.farmId}
                                         gardenId={garden?.id}
                                         quality={qualityProfile}
@@ -870,6 +906,13 @@ export function GameScene({
                                     zoom !== 'far' && (
                                         <Suspense fallback={null}>
                                             <GardenAvatar
+                                                firstRouteAnalyticsQualityTier={
+                                                    trackAvatarFirstRoute &&
+                                                    !isMock &&
+                                                    !isLocalSandbox
+                                                        ? qualityProfile.tier
+                                                        : undefined
+                                                }
                                                 interactiveBlockIds={
                                                     fenceGateBlockIds
                                                 }
@@ -962,6 +1005,11 @@ export function GameScene({
                                 initialTarget={sceneCameraTarget}
                                 initialViewKey={gardenInitialViewKey}
                                 initialZoom={sceneCameraZoom}
+                                interactionPerformanceQualityTier={
+                                    performanceTelemetryEnabled
+                                        ? qualityProfile.tier
+                                        : undefined
+                                }
                             />
                         </BlockInteractionRegistryProvider>
                     </ParticleSystemProvider>
@@ -991,13 +1039,13 @@ export function GameScene({
                 garden={garden}
             />
             {!hideHud && (
-                <GameHud
+                <GameHudDynamic
                     debugHud={showDebugHud}
                     noWeather={noWeather}
                     suppressOpeningHud={suppressOpeningHud}
                 />
             )}
-            {hideHud && showDebugHud && <DebugHud />}
+            {hideHud && showDebugHud && <DebugHudDynamic />}
             {sunflowerDropFlyOrigin && (
                 <SunflowerDropFlyAnimation
                     origin={sunflowerDropFlyOrigin}
@@ -1007,8 +1055,10 @@ export function GameScene({
         </div>
     );
     return (
-        <SceneBlockDataProvider data={blockData}>
-            {content}
-        </SceneBlockDataProvider>
+        <GardenStartupShaderPrewarmContext.Provider value>
+            <SceneBlockDataProvider data={blockData}>
+                {content}
+            </SceneBlockDataProvider>
+        </GardenStartupShaderPrewarmContext.Provider>
     );
 }

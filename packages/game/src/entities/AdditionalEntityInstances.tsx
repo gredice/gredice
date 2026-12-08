@@ -80,6 +80,7 @@ import { RaisedBedFields } from './raisedBed/RaisedBedFields';
 import { RaisedBedFieldVisualBatches } from './raisedBed/RaisedBedFieldVisualBatches';
 import { RaisedBedHarvestBaskets } from './raisedBed/RaisedBedHarvestBasket';
 import { RaisedBedInsectProtectionMeshes } from './raisedBed/RaisedBedInsectProtectionMeshes';
+import { RaisedBedSegmentNumberPlate } from './raisedBed/RaisedBedNumberPlate';
 import {
     getRaisedBedSoilWetPatches,
     resolveRaisedBedWateringVisualRewards,
@@ -1392,6 +1393,21 @@ function RaisedBedInstances({
                 blocks={raisedBedInsectProtectionMeshBlocks}
             />
             <RaisedBedHarvestBaskets />
+            {instances.map((instance) => (
+                <group
+                    key={`Raised_Bed-number-plate-${instance.id}`}
+                    position={instance.position}
+                    rotation={[0, instance.rotation * (Math.PI / 2), 0]}
+                >
+                    <RaisedBedSegmentNumberPlate
+                        physicalId={
+                            raisedBedContextByBlockId.get(instance.block.id)
+                                ?.raisedBed.physicalId
+                        }
+                        shapeRotation={instance.rotation}
+                    />
+                </group>
+            ))}
             <RaisedBedHoverOutlines instances={instances} nodes={nodes} />
         </>
     );

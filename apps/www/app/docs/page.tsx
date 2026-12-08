@@ -17,7 +17,7 @@ import { KnownPages } from '../../src/KnownPages';
 
 const title = 'Gredice API dokumentacija';
 const description =
-    'Upute za korištenje javnog Gredice REST API-ja. Pretraži objavljene biljke, sorte, sjeme i vrtne radnje bez prijave.';
+    'Javni REST API za osobno istraživanje Gredica i hobi projekte. Pretraži objavljene biljke, sorte, sjeme i vrtne radnje bez prijave.';
 const exampleQuery = 'rajčica';
 const examplePath = `${publicSearchPath}?q=${encodeURIComponent(exampleQuery)}&limit=1`;
 const exampleCommand = `curl --get '${PUBLIC_SITE_ORIGIN}${publicSearchPath}' \\
@@ -34,10 +34,7 @@ export default function PublicApiDocsPage() {
     return (
         <Container maxWidth="md" padded={false} className="py-12 md:py-16">
             <Stack spacing={10}>
-                <PageHeader
-                    header={title}
-                    subHeader="Pretraži objavljene biljke, sorte, sjeme i vrtne radnje putem javnog REST API-ja bez prijave."
-                />
+                <PageHeader header={title} subHeader={description} />
 
                 <section aria-labelledby="pretraga">
                     <Stack spacing={4}>
@@ -47,10 +44,12 @@ export default function PublicApiDocsPage() {
                         <Typography level="body1" secondary>
                             Pošalji <code>GET {publicSearchPath}</code> i
                             postavi <code>q</code> na pojam na hrvatskom. Polje{' '}
-                            <code>results</code> sadrži rezultate, a{' '}
+                            <code>items</code> sadrži rezultate, a{' '}
                             <code>href</code> u rezultatu vodi na javnu stranicu
                             s više detalja. Za sljedeću stranicu rezultata
-                            upotrijebi <code>limit</code> i <code>offset</code>.
+                            pošalji <code>nextCursor</code> kao parametar{' '}
+                            <code>cursor</code>. Kad je <code>nextCursor</code>{' '}
+                            jednak <code>null</code>, nema više rezultata.
                         </Typography>
                         <pre className="overflow-x-auto rounded-lg bg-neutral-950 p-4 text-sm leading-6 text-neutral-100">
                             <code>{exampleCommand}</code>
@@ -96,26 +95,25 @@ export default function PublicApiDocsPage() {
                             Verzije i ukidanje podrške
                         </Typography>
                         <Typography level="body1" secondary>
-                            Glavna verzija dio je adrese API-ja, primjerice{' '}
-                            <code>/api/v1</code>. Kompatibilne dopune mogu stići
-                            unutar iste verzije. Promjene koje prekidaju
-                            kompatibilnost objavljujemo na novoj glavnoj
-                            verziji.
+                            Trenutačna verzija dostupna je na putanji{' '}
+                            <code>/api/v1</code>. API se može promijeniti i
+                            unutar iste verzije.
                         </Typography>
-                        <Typography level="body1" secondary>
-                            Prije ukidanja podrške šaljemo zaglavlja{' '}
-                            <code>Deprecation</code> i <code>Link</code> s
-                            uputama za prelazak. Kad je datum ukidanja poznat,
-                            navodimo ga u zaglavlju <code>Sunset</code>. Za v1
-                            trenutačno nije planirano ukidanje podrške.
-                        </Typography>
+                        <div>
+                            <NavigatingButton
+                                href={KnownPages.PublicApiVersionPolicy}
+                                variant="outlined"
+                            >
+                                Pravila o verzijama i podršci
+                            </NavigatingButton>
+                        </div>
                     </Stack>
                 </section>
 
                 <section aria-labelledby="integracije">
                     <Stack spacing={3}>
                         <Typography id="integracije" level="h3" component="h2">
-                            Druge integracije
+                            Dodatni resursi
                         </Typography>
                         <div className="flex flex-wrap gap-3">
                             <NavigatingButton

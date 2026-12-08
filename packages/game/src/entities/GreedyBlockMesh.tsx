@@ -141,15 +141,13 @@ export function GreedyBlockMesh({
     receiveShadow: boolean;
     renderOrder?: number;
 }) {
+    // Ground moves its vertices only to lift snow. Without it the
+    // zero-area strips draw nothing at all.
+    const uv = blockMaterialUvMode(material);
+    const strips = liftsSnowSurface(material) ? 'lift' : 'drop';
     const plan = useMemo(
-        () =>
-            prepareBlockGeometry(geometry, {
-                uv: blockMaterialUvMode(material),
-                // Ground moves its vertices only to lift snow. Without it the
-                // zero-area strips draw nothing at all.
-                strips: liftsSnowSurface(material) ? 'lift' : 'drop',
-            }),
-        [geometry, material],
+        () => prepareBlockGeometry(geometry, { uv, strips }),
+        [geometry, strips, uv],
     );
     const result = useMeshedBlockGeometry(chunkKey, plan, solid);
     const requestRender = useSceneRenderRequest();

@@ -105,7 +105,8 @@ function deps(
         authValidator: () =>
             createTestAuthMiddleware({ accountId: 'account-1' }),
         getAccountBillingInvoice: async () => invoice() as never,
-        getAccountBillingInvoices: async () => [invoice()] as never,
+        getAccountBillingInvoicesPage: async () =>
+            ({ items: [invoice()], nextCursor: null }) as never,
         getAccountBillingReceipt: async () =>
             receipt({ invoice: invoice({ receipt: null }) }) as never,
         ...overrides,
@@ -118,9 +119,9 @@ test('account billing routes reject unauthenticated requests before storage read
         createAccountBillingRoutes(
             deps({
                 authValidator: () => unauthorizedAuth(),
-                getAccountBillingInvoices: async () => {
+                getAccountBillingInvoicesPage: async () => {
                     readCount += 1;
-                    return [] as never;
+                    return { items: [], nextCursor: null };
                 },
             }),
         ),
@@ -157,9 +158,9 @@ test('account billing list serializes current-account invoice summaries', async 
     const app = apiTestApp(
         createAccountBillingRoutes(
             deps({
-                getAccountBillingInvoices: async (accountId) => {
+                getAccountBillingInvoicesPage: async (accountId) => {
                     seenAccountIds.push(accountId);
-                    return [invoice()] as never;
+                    return { items: [invoice()], nextCursor: null } as never;
                 },
             }),
         ),
@@ -170,14 +171,14 @@ test('account billing list serializes current-account invoice summaries', async 
 
     assert.equal(response.status, 200);
     assert.deepEqual(seenAccountIds, ['account-1']);
-    assert.equal(body.invoices[0].invoiceNumber, 'PON-2026-0005');
+    assert.equal(body.items[0].invoiceNumber, 'PON-2026-0005');
     assert.equal(
-        body.invoices[0].documentUrl,
+        body.items[0].documentUrl,
         'http://localhost/api/accounts/current/billing/invoices/10/document',
     );
-    assert.equal(body.invoices[0].receipt.cisStatus, 'confirmed');
-    assert.equal('cisResponse' in body.invoices[0].receipt, false);
-    assert.equal('cisErrorMessage' in body.invoices[0].receipt, false);
+    assert.equal(body.items[0].receipt.cisStatus, 'confirmed');
+    assert.equal('cisResponse' in body.items[0].receipt, false);
+    assert.equal('cisErrorMessage' in body.items[0].receipt, false);
 });
 
 test('account billing detail denies guessed cross-account invoice IDs', async () => {

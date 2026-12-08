@@ -219,7 +219,7 @@ function createQueryClient(returnVisit?: ReturnVisit) {
                 upcomingFrom: '2026-07-01',
             }),
             {
-                pageParams: [0],
+                pageParams: [undefined],
                 pages: [
                     {
                         items:

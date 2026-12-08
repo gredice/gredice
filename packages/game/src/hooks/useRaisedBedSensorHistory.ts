@@ -1,4 +1,5 @@
 import { clientAuthenticated } from '@gredice/client';
+import { collectCursorPages } from '@gredice/js/paginationClient';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { localSandboxGardenId } from '../localSandboxGarden';
 import { raisedBedSensorHistoryQueryKey } from './raisedBedSensorQueryKeys';
@@ -34,38 +35,48 @@ export function useRaisedBedSensorHistory(
                           );
                       }
 
-                      const response = await clientAuthenticated().api.gardens[
-                          ':gardenId'
-                      ]['raised-beds'][':raisedBedId'].sensors[':sensorId'][
-                          ':type'
-                      ].$get(
-                          {
-                              param: {
-                                  gardenId: gardenId.toString(),
-                                  raisedBedId: raisedBedId.toString(),
-                                  sensorId: sensorId.toString(),
-                                  type: type,
-                              },
-                              query: {
-                                  duration: duration?.toString(), // Duration in days, formatted as "X.00:00"
-                              },
+                      const readings = await collectCursorPages(
+                          async (cursor) => {
+                              const response =
+                                  await clientAuthenticated().api.gardens[
+                                      ':gardenId'
+                                  ]['raised-beds'][':raisedBedId'].sensors[
+                                      ':sensorId'
+                                  ][':type'].$get(
+                                      {
+                                          param: {
+                                              gardenId: gardenId.toString(),
+                                              raisedBedId:
+                                                  raisedBedId.toString(),
+                                              sensorId: sensorId.toString(),
+                                              type: type,
+                                          },
+                                          query: {
+                                              duration: duration?.toString(), // Duration in days, formatted as "X.00:00"
+                                              limit: '1000',
+                                              cursor,
+                                          },
+                                      },
+                                      { init: { signal } },
+                                  );
+                              if (response.status !== 200) {
+                                  if (response.status === 404) {
+                                      signal.throwIfAborted();
+                                      // A later transient failure must not restore history for a missing sensor.
+                                      client.setQueryData(queryKey, (cached) =>
+                                          cached === undefined
+                                              ? undefined
+                                              : null,
+                                      );
+                                  }
+                                  throw new RaisedBedSensorHistoryRequestError(
+                                      response.status,
+                                  );
+                              }
+                              return response.json();
                           },
-                          { init: { signal } },
                       );
-                      if (response.status !== 200) {
-                          if (response.status === 404) {
-                              signal.throwIfAborted();
-                              // A later transient failure must not restore history for a missing sensor.
-                              client.setQueryData(queryKey, (cached) =>
-                                  cached === undefined ? undefined : null,
-                              );
-                          }
-                          throw new RaisedBedSensorHistoryRequestError(
-                              response.status,
-                          );
-                      }
-                      const data = await response.json();
-                      const values = data.values.flatMap((item) => {
+                      const values = readings.flatMap((item) => {
                           if (
                               typeof item?.timeStamp !== 'string' ||
                               typeof item.valueSerialized !== 'string' ||
@@ -81,7 +92,8 @@ export function useRaisedBedSensorHistory(
                               : [];
                       });
                       return {
-                          ...data,
+                          id: sensorId,
+                          type,
                           values,
                       };
                   },

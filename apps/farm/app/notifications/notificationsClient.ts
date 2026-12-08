@@ -23,7 +23,6 @@ async function fetchNotificationsResponse({
         query: {
             userId,
             read: filter === 'all' ? 'true' : undefined,
-            page: '0',
             limit: limit.toString(),
         },
     });
@@ -32,7 +31,7 @@ async function fetchNotificationsResponse({
         throw new Error('Failed to fetch farm notifications');
     }
 
-    return response.json();
+    return (await response.json()).items;
 }
 
 type ApiNotification = Awaited<
@@ -57,7 +56,7 @@ function parseFarmNotification(
 
 export function useFarmNotifications(
     filter: FarmNotificationsFilter,
-    limit = 1000,
+    limit = 100,
 ) {
     const { data: currentUser } = useCurrentUser();
     const userId = currentUser?.userId;

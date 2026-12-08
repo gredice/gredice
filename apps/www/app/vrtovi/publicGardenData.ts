@@ -1,4 +1,5 @@
 import { clientPublic } from '@gredice/client';
+import { collectCursorPages } from '@gredice/js/paginationClient';
 import { getGardenActivePlantCounts } from '@gredice/storage';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
@@ -6,18 +7,20 @@ import { getBlocksData } from '../../lib/blocks/getBlocksData';
 import { comparePublicGardensByPopularity } from './publicGardenFormatting';
 
 export async function getPublicGardensForWww() {
-    const response = await clientPublic().api.gardens.public.$get();
-    if (!response.ok) {
-        notFound();
-    }
+    const gardens = await collectCursorPages(async (cursor) => {
+        const response = await clientPublic().api.gardens.public.$get({
+            query: { limit: '100', cursor },
+        });
+        if (!response.ok) notFound();
+        return response.json();
+    });
 
-    const publicGardens = await response.json();
-    const missingIds = publicGardens.items
+    const missingIds = gardens
         .filter((garden) => !Number.isFinite(garden.activePlantCount))
         .map((garden) => garden.id);
     // Older API deployments omitted the count. Fill it in with one query.
     const fallbackCounts = await getGardenActivePlantCounts(missingIds);
-    const items = publicGardens.items.map((garden) => ({
+    const items = gardens.map((garden) => ({
         ...garden,
         activePlantCount: Number.isFinite(garden.activePlantCount)
             ? garden.activePlantCount
@@ -26,10 +29,7 @@ export async function getPublicGardensForWww() {
     }));
     items.sort(comparePublicGardensByPopularity);
 
-    return {
-        ...publicGardens,
-        items,
-    };
+    return { items };
 }
 
 export async function getPublicGardenBlockDataForWww() {

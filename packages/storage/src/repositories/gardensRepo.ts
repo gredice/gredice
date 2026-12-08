@@ -9,6 +9,7 @@ import {
     desc,
     eq,
     getTableColumns,
+    gt,
     inArray,
     max,
     sql,
@@ -452,19 +453,41 @@ export async function getPublicGardenSummaries(gardenIds: number[]) {
     });
 }
 
-export async function getPublicGardens() {
+type PublicGardenCursor = { id: number; sortAt: string };
+
+async function loadPublicGardens(page?: {
+    limit: number;
+    cursor?: PublicGardenCursor;
+}) {
     const db = storage();
-    const publicGardens = await db
+    const cursor = page?.cursor;
+    const query = db
         .select({
             ...getTableColumns(gardens),
+            sortAt: sql<string>`to_char(${gardens.updatedAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
             likeCount: db.$count(
                 gardenLikes,
                 eq(gardenLikes.gardenId, gardens.id),
             ),
         })
         .from(gardens)
-        .where(and(eq(gardens.isDeleted, false), eq(gardens.isPublic, true)))
+        .where(
+            and(
+                sql`${gardens.isPublic} and not ${gardens.isDeleted}`,
+                cursor
+                    ? sql`${gardens.updatedAt} <= ${cursor.sortAt}::timestamp and
+                          (${gardens.updatedAt} < ${cursor.sortAt}::timestamp or ${gardens.id} > ${cursor.id})`
+                    : undefined,
+            ),
+        )
         .orderBy(desc(gardens.updatedAt), asc(gardens.id));
+    const rows = await (page ? query.limit(page.limit + 1) : query);
+    const publicGardens = page ? rows.slice(0, page.limit) : rows;
+    const last = publicGardens.at(-1);
+    const nextCursor =
+        page && rows.length > page.limit && last
+            ? { id: last.id, sortAt: last.sortAt }
+            : null;
     const [previews, membersByAccountId, activePlantCounts] = await Promise.all(
         [
             getGardenPreviewsForGardenIds(
@@ -482,7 +505,7 @@ export async function getPublicGardens() {
     );
     const previewImagesByGardenId = gardenPreviewImagesByGardenId(previews);
 
-    return publicGardens.map((garden) => {
+    const items = publicGardens.map(({ sortAt: _sortAt, ...garden }) => {
         const previewImages =
             previewImagesByGardenId.get(garden.id) ?? toGardenPreviewImages([]);
         const members = membersByAccountId.get(garden.accountId) ?? [];
@@ -495,6 +518,18 @@ export async function getPublicGardens() {
             previewImages,
         };
     });
+    return { items, nextCursor };
+}
+
+export async function getPublicGardens() {
+    return (await loadPublicGardens()).items;
+}
+
+export function getPublicGardensPage(input: {
+    limit: number;
+    cursor?: PublicGardenCursor;
+}) {
+    return loadPublicGardens(input);
 }
 
 export type PublicGardenSitemapSource = {
@@ -675,6 +710,21 @@ export async function getAccountGardensMetadata(accountId: string) {
     });
 }
 
+export function getAccountGardensMetadataPage(
+    accountId: string,
+    { afterId, limit }: { afterId?: number; limit: number },
+) {
+    return storage().query.gardens.findMany({
+        where: and(
+            eq(gardens.accountId, accountId),
+            sql`not ${gardens.isDeleted}`,
+            afterId === undefined ? undefined : gt(gardens.id, afterId),
+        ),
+        orderBy: asc(gardens.id),
+        limit: limit + 1,
+    });
+}
+
 export async function accountHasActiveRaisedBed(
     accountId: string,
     db: DatabaseClient = storage(),
@@ -764,6 +814,74 @@ export async function getGarden(gardenId: number) {
         previewImages,
         raisedBeds,
     };
+}
+
+export function getAccountGardenRaisedBedPlacement(
+    accountId: string,
+    gardenId: number,
+) {
+    return storage().query.gardens.findFirst({
+        columns: { id: true, name: true },
+        where: and(
+            eq(gardens.id, gardenId),
+            eq(gardens.accountId, accountId),
+            eq(gardens.isDeleted, false),
+        ),
+        with: {
+            raisedBeds: {
+                columns: { id: true, blockId: true },
+                where: eq(raisedBeds.isDeleted, false),
+            },
+            stacks: {
+                columns: { blocks: true },
+                where: eq(gardenStacks.isDeleted, false),
+            },
+        },
+    });
+}
+
+export function getOwnedGardenRaisedBedsPage({
+    accountId,
+    afterId,
+    gardenId,
+    limit,
+}: {
+    accountId: string;
+    afterId?: number;
+    gardenId: number;
+    limit: number;
+}) {
+    return storage().query.gardens.findFirst({
+        columns: { id: true },
+        where: and(
+            eq(gardens.id, gardenId),
+            eq(gardens.accountId, accountId),
+            eq(gardens.isDeleted, false),
+        ),
+        with: {
+            raisedBeds: {
+                columns: {
+                    id: true,
+                    blockId: true,
+                    orientation: true,
+                    createdAt: true,
+                    updatedAt: true,
+                },
+                where: and(
+                    eq(raisedBeds.isDeleted, false),
+                    afterId === undefined
+                        ? undefined
+                        : gt(raisedBeds.id, afterId),
+                ),
+                orderBy: asc(raisedBeds.id),
+                limit: limit + 1,
+            },
+            stacks: {
+                columns: { positionX: true, positionY: true, blocks: true },
+                where: eq(gardenStacks.isDeleted, false),
+            },
+        },
+    });
 }
 
 export function getOwnedGardenOperationTargets({
@@ -897,6 +1015,34 @@ export async function getUserLikedGardenIds({
         );
 
     return new Set(likes.map((like) => like.gardenId));
+}
+
+export async function getUserLikedGardenIdsPage({
+    afterId,
+    limit,
+    userId,
+}: {
+    afterId?: number;
+    limit: number;
+    userId: string;
+}) {
+    const rows = await storage()
+        .select({ gardenId: gardenLikes.gardenId })
+        .from(gardenLikes)
+        .innerJoin(gardens, eq(gardenLikes.gardenId, gardens.id))
+        .where(
+            and(
+                eq(gardenLikes.userId, userId),
+                eq(gardens.isDeleted, false),
+                eq(gardens.isPublic, true),
+                afterId === undefined
+                    ? undefined
+                    : gt(gardenLikes.gardenId, afterId),
+            ),
+        )
+        .orderBy(asc(gardenLikes.gardenId))
+        .limit(limit + 1);
+    return rows.map(({ gardenId }) => gardenId);
 }
 
 export async function getGardenLikeCounts(gardenIds: number[]) {

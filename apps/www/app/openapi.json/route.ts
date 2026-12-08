@@ -1,3 +1,4 @@
+import { maximumCursorLength } from '@gredice/js/pagination';
 import {
     openApiPath,
     publicApiInfo,
@@ -5,7 +6,10 @@ import {
     searchRateLimitPolicy,
 } from '../../lib/public-api/publicApi.ts';
 import { PUBLIC_SITE_ORIGIN } from '../../lib/seo/publicMetadata.ts';
-import { PUBLIC_API_DOCS_PATH } from '../../src/publicPagePaths.ts';
+import {
+    PUBLIC_API_DOCS_PATH,
+    PUBLIC_API_VERSION_POLICY_PATH,
+} from '../../src/publicPagePaths.ts';
 
 const nullableText = { type: ['string', 'null'] };
 const searchResultProperties = {
@@ -22,6 +26,25 @@ const searchResultProperties = {
     rank: { type: 'number' },
     publishedAt: { ...nullableText, format: 'date-time' },
     updatedAt: { type: 'string', format: 'date-time' },
+};
+
+const directorySearchSchema = {
+    type: 'object',
+    required: ['query', 'items', 'nextCursor'],
+    properties: {
+        query: { type: 'string' },
+        nextCursor: {
+            type: ['string', 'null'],
+            description:
+                'Pass this token as cursor on the next request. Null means the collection is exhausted.',
+        },
+        items: {
+            type: 'array',
+            items: {
+                $ref: '#/components/schemas/DirectorySearchResult',
+            },
+        },
+    },
 };
 
 const problemContent = {
@@ -46,7 +69,10 @@ const searchQuotaHeaders = {
 
 const spec = {
     openapi: '3.1.1',
-    info: publicApiInfo,
+    info: {
+        ...publicApiInfo,
+        description: `${publicApiInfo.description}\n\n[Versioning, support and deprecation policy](${PUBLIC_SITE_ORIGIN}${PUBLIC_API_VERSION_POLICY_PATH}).`,
+    },
     servers: [{ url: PUBLIC_SITE_ORIGIN }],
     security: [],
     externalDocs: {
@@ -59,7 +85,7 @@ const spec = {
                 operationId: 'discoverPublicApi',
                 summary: 'Discover the Gredice Public API',
                 description:
-                    'Get the current API version and links to the API description and directory search.',
+                    'Get the current public API version and URLs for its OpenAPI document and directory search. Call with no arguments and resolve the returned URLs against the API server origin.',
                 responses: {
                     200: {
                         description: 'API discovery information',
@@ -70,12 +96,19 @@ const spec = {
                                     required: [
                                         'name',
                                         'version',
+                                        'authentication',
                                         'openApiUrl',
                                         'searchUrl',
                                     ],
                                     properties: {
                                         name: { type: 'string' },
                                         version: { type: 'string' },
+                                        authentication: {
+                                            type: 'string',
+                                            const: 'none',
+                                            description:
+                                                'The public API requires no credentials.',
+                                        },
                                         openApiUrl: {
                                             type: 'string',
                                             format: 'uri-reference',
@@ -99,7 +132,7 @@ const spec = {
                 operationId: 'searchPublishedDirectory',
                 summary: 'Search the published gardening directory',
                 description:
-                    'Find published plants, varieties, seeds, gardening operations and other directory entries. Search with Croatian terms for best results. Results include links to their public pages.',
+                    'Find published plants, varieties, seeds, gardening operations and other directory entries. Pass a Croatian search term such as rajčica in q for best results. Follow the returned href links for details. Pass nextCursor as cursor for the next page.',
                 parameters: [
                     {
                         name: 'q',
@@ -145,14 +178,15 @@ const spec = {
                         },
                     },
                     {
-                        name: 'offset',
+                        name: 'cursor',
                         in: 'query',
-                        description: 'Number of matches to skip.',
+                        description:
+                            'Continuation token from nextCursor. Omit for the first page and keep the same search filters while paging.',
                         schema: {
-                            type: 'integer',
-                            minimum: 0,
-                            maximum: 500,
-                            default: 0,
+                            type: 'string',
+                            minLength: 1,
+                            maxLength: maximumCursorLength,
+                            pattern: '^[A-Za-z0-9_-]+$',
                         },
                     },
                 ],
@@ -162,9 +196,8 @@ const spec = {
                         headers: searchQuotaHeaders,
                         content: {
                             'application/json': {
-                                schema: {
-                                    $ref: '#/components/schemas/DirectorySearch',
-                                },
+                                // Keep the response type visible to tool importers.
+                                schema: directorySearchSchema,
                             },
                         },
                     },
@@ -196,25 +229,7 @@ const spec = {
     },
     components: {
         schemas: {
-            DirectorySearch: {
-                type: 'object',
-                required: ['query', 'limit', 'offset', 'count', 'results'],
-                properties: {
-                    query: { type: 'string' },
-                    limit: { type: 'integer' },
-                    offset: { type: 'integer' },
-                    count: {
-                        type: 'integer',
-                        description: 'Matches on this page',
-                    },
-                    results: {
-                        type: 'array',
-                        items: {
-                            $ref: '#/components/schemas/DirectorySearchResult',
-                        },
-                    },
-                },
-            },
+            DirectorySearch: directorySearchSchema,
             DirectorySearchResult: {
                 type: 'object',
                 properties: searchResultProperties,

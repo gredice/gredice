@@ -18,6 +18,7 @@ import { HighlightChip } from '../../components/shared/HighlightChip';
 import { createPublicMetadata } from '../../lib/seo/publicMetadata';
 import raisedBedImage from '../../public/assets/blocks/Raised_Bed.webp';
 import { KnownPages } from '../../src/KnownPages';
+import { raisedBedBilling } from '../../src/raisedBedBilling';
 
 export const metadata = createPublicMetadata({
     title: 'Podignuta gredica',
@@ -110,6 +111,9 @@ export default function RaisedBedPage() {
                             možeš naručiti dostavu prema dostupnim terminima.
                         </li>
                     </ul>
+                    <h2>{raisedBedBilling.heading}</h2>
+                    <p>{raisedBedBilling.starter}</p>
+                    <p>{raisedBedBilling.additional}</p>
                     <div className="grid grid-rows-[auto_1fr] grid-cols-1 sm:grid-rows-1 sm:grid-cols-[1fr_1fr] gap-8 relative">
                         <div>
                             <h2>Tvoja gredica u Gredicama</h2>

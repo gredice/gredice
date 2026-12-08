@@ -62,7 +62,7 @@ export function createOperationsListSearchParams({
     direction,
     fromFilter,
     limit,
-    offset,
+    cursor,
     operationEntityIds,
     recordType,
     sortKey,
@@ -70,7 +70,7 @@ export function createOperationsListSearchParams({
     direction: OperationsListSort['direction'];
     fromFilter: string;
     limit: number;
-    offset: number;
+    cursor?: string;
     operationEntityIds: number[];
     recordType: OperationsListRecordType;
     sortKey: OperationsListSort['key'];
@@ -79,9 +79,9 @@ export function createOperationsListSearchParams({
         direction,
         from: fromFilter,
         limit: String(limit),
-        offset: String(offset),
         sort: sortKey,
     });
+    if (cursor) searchParams.set('cursor', cursor);
     const operationEntityValue =
         serializeOperationsListOperationEntityIds(operationEntityIds);
 

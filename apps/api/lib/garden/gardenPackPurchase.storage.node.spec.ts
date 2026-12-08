@@ -516,7 +516,7 @@ test('owned projection is isolated, persists after withdrawals and paginates tie
         { limit: 1 },
         db,
     );
-    assert.equal(first.purchases.length, 1);
+    assert.equal(first.items.length, 1);
     assert.ok(first.nextCursor);
     const second = await getGardenPackInventoryPage(
         f.accountId,
@@ -531,18 +531,18 @@ test('owned projection is isolated, persists after withdrawals and paginates tie
     );
     assert.equal(
         new Set(
-            [...first.purchases, ...second.purchases, ...third.purchases].map(
+            [...first.items, ...second.items, ...third.items].map(
                 (purchase) => purchase.purchaseId,
             ),
         ).size,
         3,
     );
-    assert.equal(third.hasMore, false);
+    assert.equal(third.nextCursor, null);
     assert.deepEqual(
-        (await getGardenPackInventoryPage(randomUUID(), {}, db)).purchases,
+        (await getGardenPackInventoryPage(randomUUID(), {}, db)).items,
         [],
     );
-    const purchaseId = first.purchases[0]?.purchaseId;
+    const purchaseId = first.items[0]?.purchaseId;
     assert.ok(purchaseId);
     assert.equal(
         await getGardenPackInventoryPurchase(randomUUID(), purchaseId, db),

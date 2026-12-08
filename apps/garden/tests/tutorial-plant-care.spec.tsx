@@ -225,18 +225,21 @@ for (const decision of ['wait', 'water'] as const) {
         await routeRaisedBedCloseupRequests(page);
         await page.route(/\/api\/data\/weather$/, (route) =>
             route.fulfill({
-                json: [
-                    {
-                        date: '2026-06-10',
-                        entries: [],
-                        maxTemp: 20,
-                        minTemp: 16,
-                        rain: 8,
-                        symbol: 3,
-                        windDirection: null,
-                        windStrength: 0,
-                    },
-                ],
+                json: {
+                    items: [
+                        {
+                            date: '2026-06-10',
+                            entries: [],
+                            maxTemp: 20,
+                            minTemp: 16,
+                            rain: 8,
+                            symbol: 3,
+                            windDirection: null,
+                            windStrength: 0,
+                        },
+                    ],
+                    nextCursor: null,
+                },
             }),
         );
         await page.route(

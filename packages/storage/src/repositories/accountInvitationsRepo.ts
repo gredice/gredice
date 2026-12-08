@@ -1,6 +1,8 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { cursorCodec, cursorPage } from '@gredice/js/pagination';
+import { and, desc, eq, gt, lt, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import { accountInvitations, accountUsers, storage } from '..';
 
 const INVITATION_EXPIRY_DAYS = 7;
@@ -43,6 +45,37 @@ export function getAccountInvitationsByEmail(email: string) {
             invitedByUser: true,
         },
     });
+}
+
+export async function getPendingAccountInvitationsPage(
+    owner: { accountId: string } | { email: string },
+    { limit, cursor }: { limit: number; cursor?: string },
+) {
+    const parent =
+        'accountId' in owner
+            ? ['account', owner.accountId]
+            : ['email', owner.email.toLowerCase()];
+    const codec = cursorCodec(
+        JSON.stringify(['account-invitations', ...parent]),
+        z.number().int().positive(),
+    );
+    const beforeId = cursor === undefined ? undefined : codec.decode(cursor);
+    const rows = await storage().query.accountInvitations.findMany({
+        where: and(
+            'accountId' in owner
+                ? eq(accountInvitations.accountId, owner.accountId)
+                : sql`lower(${accountInvitations.email}) = ${owner.email.toLowerCase()}`,
+            eq(accountInvitations.status, 'pending'),
+            gt(accountInvitations.expiresAt, new Date()),
+            beforeId === undefined
+                ? undefined
+                : lt(accountInvitations.id, beforeId),
+        ),
+        with: { invitedByUser: true },
+        orderBy: desc(accountInvitations.id),
+        limit: limit + 1,
+    });
+    return cursorPage(rows, limit, (row) => codec.encode(row.id));
 }
 
 export async function createAccountInvitation(

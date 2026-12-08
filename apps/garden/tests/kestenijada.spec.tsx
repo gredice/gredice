@@ -43,7 +43,7 @@ const offers = getLocalSandboxBlockData()
 test.beforeEach(async ({ page }) => {
     page.on('pageerror', (error) => console.error(error.message));
     await page.route('**/api/directories/entities/block**', (route) =>
-        route.fulfill({ json: offers }),
+        route.fulfill({ json: { items: offers, nextCursor: null } }),
     );
     await page.route('**/assets/**', (route) => {
         const url = new URL(route.request().url());
@@ -119,7 +119,7 @@ test('mobile low/reduced-motion/weather-disabled view remains complete and direc
     await page.route('**/api/directories/entities/block**', (route) =>
         failed
             ? route.fulfill({ status: 503, json: { error: 'unavailable' } })
-            : route.fulfill({ json: offers }),
+            : route.fulfill({ json: { items: offers, nextCursor: null } }),
     );
     const fixture = await mount(<KestenijadaFixture />);
     await expect(fixture).toHaveAttribute('data-ready', /.+/);

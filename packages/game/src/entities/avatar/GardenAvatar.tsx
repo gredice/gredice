@@ -20,13 +20,19 @@ import {
     Vector2,
     Vector3,
 } from 'three';
+import { useGameAnalytics } from '../../analytics/GameAnalyticsContext';
 import { avatarStrideLength } from '../../audio/leafStepState';
 import { useAvatarLeafCrunch } from '../../audio/useAvatarLeafCrunch';
 import { blockInteractionPassthroughUserDataKey } from '../../controls/BlockInteractionResolver';
 import { useBlockData } from '../../hooks/useBlockData';
 import {
+    type GameQualityProfileTier,
+    getGameQualityAutoProfileMetrics,
+} from '../../scene/gameQuality';
+import {
     sceneFrameRates,
     useSceneTimeInvalidation,
+    useSceneWallClockTimeReader,
 } from '../../scene/SceneTime';
 import type { Block } from '../../types/Block';
 import type { Stack } from '../../types/Stack';
@@ -56,7 +62,10 @@ import {
     fishingBoatOarRotationOrder,
     getFishingBoatOarPose,
 } from '../fishingBoat/fishingBoatRowing';
-import { requestPathfinding } from '../pathfinding/pathfindingClient';
+import {
+    requestPathfinding,
+    requestPathfindingResult,
+} from '../pathfinding/pathfindingClient';
 import { usePathfindingTask } from '../pathfinding/usePathfinding';
 import { GardenAvatarCollisionDebug } from './GardenAvatarCollisionDebug';
 import {
@@ -68,6 +77,10 @@ import {
     getGardenAvatarCameraFov,
     normalizeGardenAvatarWheelDeltaY,
 } from './gardenAvatarCameraZoom';
+import {
+    type GardenAvatarFirstRouteAttempt,
+    getGardenAvatarFirstRouteProperties,
+} from './gardenAvatarFirstRouteAnalytics';
 import {
     findGardenAvatarCactusContact,
     findGardenAvatarSeatExit,
@@ -114,6 +127,7 @@ const avatarWalkSpeed = 2.15;
 const avatarRunSpeed = 4.68;
 const avatarCrouchSpeed = 0.63;
 const avatarRoamSpeed = 0.55;
+const initialAvatarRoamDelaySeconds = 4;
 const avatarAcceleration = 28;
 const avatarDeceleration = 22;
 const avatarGravity = 11.8;
@@ -204,8 +218,18 @@ type AvatarRig = {
 type AvatarRoamState = {
     destination?: GardenAvatarPoint;
     route: GardenAvatarPoint[];
-    waitUntil: number;
+    resumeAtSimulationTime?: number;
 };
+
+export function hasGardenAvatarRoamWaitElapsed(
+    resumeAtSimulationTime: number | undefined,
+    simulationSeconds: number,
+    readWallClockSeconds: () => number,
+) {
+    return resumeAtSimulationTime === undefined
+        ? readWallClockSeconds() >= initialAvatarRoamDelaySeconds
+        : simulationSeconds >= resumeAtSimulationTime;
+}
 
 function createRandom(seed: number) {
     let state = seed >>> 0;
@@ -664,6 +688,7 @@ function GardenAvatarCamera({
 
 export function GardenAvatar({
     activationRequest = 0,
+    firstRouteAnalyticsQualityTier,
     initialSpawnPoint,
     interactiveBlockIds,
     onInteractBlock,
@@ -673,6 +698,7 @@ export function GardenAvatar({
     stacks,
 }: {
     activationRequest?: number;
+    firstRouteAnalyticsQualityTier?: GameQualityProfileTier;
     initialSpawnPoint?: Pick<GardenAvatarPoint, 'x' | 'z'>;
     interactiveBlockIds?: ReadonlySet<string>;
     onInteractBlock?: (block: Block) => boolean | GardenAvatarInteractionResult;
@@ -684,6 +710,7 @@ export function GardenAvatar({
     const gltf = useGameGLTF('FarmerAvatar');
     const { data: blockData } = useBlockData();
     const gameStateStore = useGameStateStore();
+    const { track } = useGameAnalytics();
     const leafCrunch = useAvatarLeafCrunch(roamSeed);
     const view = useGameState((state) => state.gardenAvatarView);
     const collisionDebugVisible = useGameState(
@@ -718,6 +745,7 @@ export function GardenAvatar({
     );
     const fishingBoatRegistry = useFishingBoatRegistry();
     const { camera, clock, gl, scene } = useThree();
+    const readWallClockSeconds = useSceneWallClockTimeReader();
     const actorRef = useRef<Group>(null);
     const yawRef = useRef(0);
     const pitchRef = useRef(-0.08);
@@ -748,7 +776,8 @@ export function GardenAvatar({
     const avatarActive = view !== 'overview';
     const roamSeedRef = useRef(hashAvatarSeed(roamSeed));
     const randomRef = useRef(createRandom(roamSeedRef.current));
-    const roamRef = useRef<AvatarRoamState>({ route: [], waitUntil: 4 });
+    const roamRef = useRef<AvatarRoamState>({ route: [] });
+    const firstRouteReadyAt = useRef<number | undefined>(undefined);
     const distanceWalkedRef = useRef(0);
     const gaitAmountRef = useRef(0);
     const crouchingRef = useRef(false);
@@ -1480,17 +1509,41 @@ export function GardenAvatar({
     function planRoamRoute(
         position: GardenAvatarPoint,
         target: GardenAvatarPoint,
+        firstRouteAttempt?: GardenAvatarFirstRouteAttempt,
     ) {
         const roam = roamRef.current;
         const from = { x: position.x, y: groundYRef.current, z: position.z };
+        const input = { from, to: target, world };
         roam.destination = target;
         roamPathTask.start(
-            (signal) =>
-                requestPathfinding(
+            (signal) => {
+                if (!firstRouteAttempt) {
+                    return requestPathfinding('avatar', input, signal);
+                }
+
+                const request = requestPathfindingResult(
                     'avatar',
-                    { from, to: target, world },
+                    input,
                     signal,
-                ),
+                );
+                // Reporting failures must never affect the route handed to the follower.
+                void request
+                    .then((result) => {
+                        track(
+                            'garden_avatar_first_route',
+                            getGardenAvatarFirstRouteProperties({
+                                attempt: firstRouteAttempt,
+                                settledWallSeconds: readWallClockSeconds(),
+                                result,
+                                device: getGameQualityAutoProfileMetrics(),
+                            }),
+                        );
+                    })
+                    .catch(() => undefined);
+                return request.then((result) =>
+                    result.status === 'completed' ? result.output : undefined,
+                );
+            },
             (route) => {
                 roam.route = route?.slice(1) ?? [];
                 if (roam.route.length === 0) roam.destination = undefined;
@@ -1561,6 +1614,14 @@ export function GardenAvatar({
         const terrainChanged = roamPathTask.consumeTerrainChange();
         if (view === 'overview') {
             const roam = roamRef.current;
+            const isFirstRoute = roam.resumeAtSimulationTime === undefined;
+            if (
+                firstRouteAnalyticsQualityTier &&
+                isFirstRoute &&
+                roamCandidates.length > 0
+            ) {
+                firstRouteReadyAt.current ??= readWallClockSeconds();
+            }
             roamPathTask.apply(now);
             if (terrainChanged && roam.destination) {
                 roam.route = [];
@@ -1569,15 +1630,33 @@ export function GardenAvatar({
             if (
                 !roamPathTask.pending &&
                 roam.route.length === 0 &&
-                now >= roam.waitUntil
+                roamCandidates.length > 0 &&
+                hasGardenAvatarRoamWaitElapsed(
+                    roam.resumeAtSimulationTime,
+                    now,
+                    readWallClockSeconds,
+                )
             ) {
                 const random = randomRef.current;
                 const target =
                     roamCandidates[
                         Math.floor(random() * roamCandidates.length)
                     ];
-                if (target) planRoamRoute(actor.position, target);
-                roam.waitUntil = now + 3.5 + random() * 4;
+                if (target) {
+                    const firstRouteAttempt =
+                        isFirstRoute &&
+                        firstRouteAnalyticsQualityTier &&
+                        firstRouteReadyAt.current !== undefined
+                            ? {
+                                  readyWallSeconds: firstRouteReadyAt.current,
+                                  requestedWallSeconds: readWallClockSeconds(),
+                                  requestedSimulationSeconds: now,
+                                  qualityTier: firstRouteAnalyticsQualityTier,
+                              }
+                            : undefined;
+                    planRoamRoute(actor.position, target, firstRouteAttempt);
+                    roam.resumeAtSimulationTime = now + 3.5 + random() * 4;
+                }
             }
 
             const target = roam.route[0];
@@ -1589,7 +1668,8 @@ export function GardenAvatar({
                     roam.route.shift();
                     if (roam.route.length === 0) {
                         roam.destination = undefined;
-                        roam.waitUntil = now + 2.5 + randomRef.current() * 4;
+                        roam.resumeAtSimulationTime =
+                            now + 2.5 + randomRef.current() * 4;
                     }
                 } else {
                     const travel = Math.min(distance, avatarRoamSpeed * delta);
@@ -1621,7 +1701,7 @@ export function GardenAvatar({
                     if (movement.collided && moved < 0.002) {
                         roam.destination = undefined;
                         roam.route = [];
-                        roam.waitUntil = now + 1.5;
+                        roam.resumeAtSimulationTime = now + 1.5;
                     }
                 }
             }

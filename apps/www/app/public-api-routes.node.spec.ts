@@ -63,6 +63,7 @@ test('discovery and the versioned OpenAPI description link to the same API', asy
         /<\/docs>; rel="service-doc"/,
     );
     const entry = await discoveryResponse.json();
+    assert.equal(entry.authentication, 'none');
     assert.equal(entry.openApiUrl, '/openapi.json');
     assert.equal(entry.searchUrl, '/api/v1/search');
 
@@ -74,33 +75,51 @@ test('discovery and the versioned OpenAPI description link to the same API', asy
     assert.equal(spec.info.version, entry.version);
     assert.equal(spec.servers[0].url, origin);
     assert.equal(spec.externalDocs.url, `${origin}/docs`);
+    assert.match(spec.info.description, /hobby projects/);
+    assert.match(spec.info.description, /No authentication is required\./);
+    assert.ok(spec.info.description.includes(`${origin}/docs/api-versioning`));
     assert.deepEqual(spec.security, []);
     const discoveryOperation = spec.paths['/api'].get;
+    const searchOperation = spec.paths[entry.searchUrl].get;
     assert.equal(discoveryOperation.operationId, 'discoverPublicApi');
+    assert.equal(searchOperation.operationId, 'searchPublishedDirectory');
+    for (const operation of [discoveryOperation, searchOperation]) {
+        assert.match(operation.description, /\S/);
+        assert.equal(
+            operation.responses[200].content['application/json'].schema.type,
+            'object',
+        );
+    }
     assert.deepEqual(discoveryOperation.parameters ?? [], []);
     const discoverySchema =
         discoveryOperation.responses[200].content['application/json'].schema;
-    assert.equal(discoverySchema.type, 'object');
     assert.deepEqual(
         discoverySchema.required.toSorted(),
         Object.keys(entry).sort(),
     );
     assert.equal(discoverySchema.properties.searchUrl.type, 'string');
-    const searchOperation = spec.paths[entry.searchUrl].get;
-    assert.equal(searchOperation.operationId, 'searchPublishedDirectory');
+    assert.equal(discoverySchema.properties.authentication.const, 'none');
     const queryParameter = searchOperation.parameters.find(
         (parameter: { name: string }) => parameter.name === 'q',
     );
     assert.equal(queryParameter.required, true);
     assert.equal(queryParameter.schema.type, 'string');
-    const searchSchemaRef =
-        searchOperation.responses[200].content['application/json'].schema.$ref;
-    assert.equal(searchSchemaRef, '#/components/schemas/DirectorySearch');
-    const searchSchema = spec.components.schemas.DirectorySearch;
+    const cursorParameter = searchOperation.parameters.find(
+        (parameter: { name: string }) => parameter.name === 'cursor',
+    );
+    assert.equal(cursorParameter.schema.type, 'string');
+    const searchSchema =
+        searchOperation.responses[200].content['application/json'].schema;
+    assert.deepEqual(searchSchema, spec.components.schemas.DirectorySearch);
     assert.equal(searchSchema.type, 'object');
-    assert.equal(searchSchema.properties.results.type, 'array');
+    assert.equal(searchSchema.properties.items.type, 'array');
+    assert.ok(searchSchema.required.includes('nextCursor'));
+    assert.deepEqual(searchSchema.properties.nextCursor.type, [
+        'string',
+        'null',
+    ]);
     assert.equal(
-        searchSchema.properties.results.items.$ref,
+        searchSchema.properties.items.items.$ref,
         '#/components/schemas/DirectorySearchResult',
     );
     assert.equal(
@@ -124,7 +143,7 @@ test('discovery and the versioned OpenAPI description link to the same API', asy
     );
 });
 
-test('directory search forwards supported parameters only and returns published results', async (context) => {
+test('keyless directory search forwards supported parameters only and returns published results', async (context) => {
     const results = [
         {
             entityType: 'plant',
@@ -134,9 +153,7 @@ test('directory search forwards supported parameters only and returns published 
     ];
     const payload = {
         query: 'rajčica',
-        limit: 1,
-        offset: 0,
-        count: 1,
+        nextCursor: null,
         results,
     };
     const fetch = context.mock.method(
@@ -151,7 +168,7 @@ test('directory search forwards supported parameters only and returns published 
             assert.deepEqual(url.searchParams.getAll('entityType'), ['plant']);
             assert.equal(url.searchParams.get('q'), 'rajčica');
             assert.equal(url.searchParams.get('limit'), '1');
-            assert.equal(url.searchParams.get('offset'), '0');
+            assert.equal(url.searchParams.get('cursor'), 'page-two');
             assert.equal(url.searchParams.has('draft'), false);
             assert.deepEqual(init.headers, { Accept: 'application/json' });
             assert.equal(init.redirect, 'error');
@@ -166,8 +183,10 @@ test('directory search forwards supported parameters only and returns published 
     );
 
     const query =
-        '?q=raj%C4%8Dica&category=plants&category=sorts&entityType=plant&limit=1&offset=0&draft=1';
-    const response = await search.GET(searchRequest(query));
+        '?q=raj%C4%8Dica&category=plants&category=sorts&entityType=plant&limit=1&cursor=page-two&draft=1';
+    const response = await search.GET(
+        new Request(`${origin}/api/v1/search${query}`),
+    );
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('Content-Type'), 'application/json');
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
@@ -246,7 +265,7 @@ test('directory search enforces the shared quota for GET and HEAD and resets it 
         },
     );
     const fetch = context.mock.method(globalThis, 'fetch', async () =>
-        Response.json({ results: [] }),
+        Response.json({ items: [] }),
     );
 
     const clientRequest = (method: string, address = '192.0.2.1') =>

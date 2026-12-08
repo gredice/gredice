@@ -5,12 +5,12 @@ import {
     DeliveryRunAssignmentError,
     deleteDeliveryAddress,
     getDeliveryAddress,
-    getDeliveryAddresses,
-    getDeliveryRequestsWithEvents,
-    getPickupLocations,
     getTimeSlotEffectiveClosesAt,
-    getTimeSlots,
     type InsertDeliveryAddress,
+    listCustomerDeliveryRequestsPage,
+    listDeliveryAddressesPage,
+    listPickupLocationsPage,
+    listTimeSlotsPage,
     type TimeSlotStatus,
     TimeSlotStatuses,
     type UpdateDeliveryAddress,
@@ -21,6 +21,12 @@ import { z } from 'zod';
 import { createDeliveryRequestCalendarEvent } from '../../../lib/delivery/calendarSync';
 import { cancelDeliveryRequestForCurrentAccount } from '../../../lib/delivery/cancelDeliveryRequestForAccount';
 import { customerDeliveryRequest } from '../../../lib/delivery/customerDeliveryRequest';
+import {
+    deliveryAddressListItemSchema,
+    deliveryRequestListItemSchema,
+    pickupLocationListItemSchema,
+    timeSlotListItemSchema,
+} from '../../../lib/delivery/deliveryPaginationSchemas';
 import { authSecurity, publicSecurity } from '../../../lib/docs/security';
 import {
     describeRoute,
@@ -31,6 +37,12 @@ import {
     type AuthVariables,
     authValidator,
 } from '../../../lib/http/authValidator';
+import {
+    cursorCodec,
+    cursorPage,
+    paginationQuery,
+    paginationResponse,
+} from '../../../lib/http/pagination';
 import { getPostHogClient } from '../../../lib/posthog-server';
 
 const route = defineApiRoute<{ Variables: AuthVariables }>();
@@ -60,7 +72,17 @@ const updateAddressSchema = z.object({
     isDefault: z.boolean().optional(),
 });
 
+const createdAtCursorSchema = z.object({
+    id: z.number().int().positive().max(2_147_483_647),
+    createdAt: z.iso.datetime(),
+});
+const pickupLocationCursor = cursorCodec(
+    'delivery/pickup-locations',
+    createdAtCursorSchema,
+);
+
 const slotsQuerySchema = z.object({
+    ...paginationQuery(),
     type: z.enum(['delivery', 'pickup']).optional(),
     from: z.iso.datetime().optional(),
     to: z.iso.datetime().optional(),
@@ -87,15 +109,39 @@ const app = {
     getAddresses: route(
         '/addresses',
         describeRoute({
-            description: 'Get all delivery addresses for the current user',
+            description:
+                'Get active delivery addresses for the current account, default address first and then newest first.',
             security: authSecurity,
             tags: ['Delivery'],
+            responses: paginationResponse(deliveryAddressListItemSchema),
         }),
         authValidator(['user', 'admin']),
+        zValidator('query', z.object(paginationQuery())),
         async (context) => {
             const { accountId } = context.get('authContext');
-            const addresses = await getDeliveryAddresses(accountId);
-            return context.json(addresses);
+            const { limit, cursor } = context.req.valid('query');
+            const codec = cursorCodec(
+                `delivery/addresses/${accountId}`,
+                createdAtCursorSchema.extend({ isDefault: z.boolean() }),
+            );
+            const rows = await listDeliveryAddressesPage(accountId, {
+                limit: limit + 1,
+                after: cursor === undefined ? undefined : codec.decode(cursor),
+            });
+            const page = cursorPage(rows, limit, (row) =>
+                codec.encode({
+                    id: row.id,
+                    createdAt: row.cursorCreatedAt,
+                    isDefault: row.isDefault,
+                }),
+            );
+            return context.json({
+                nextCursor: page.nextCursor,
+                items: page.items.map(
+                    ({ cursorCreatedAt: _cursorCreatedAt, ...address }) =>
+                        address,
+                ),
+            });
         },
     ),
     postAddresses: route(
@@ -243,22 +289,44 @@ const app = {
     getPickupLocations: route(
         '/pickup-locations',
         describeRoute({
-            description: 'Get all active pickup locations',
+            description: 'Get active pickup locations, newest first.',
             security: publicSecurity,
             tags: ['Delivery'],
+            responses: paginationResponse(pickupLocationListItemSchema),
         }),
+        zValidator('query', z.object(paginationQuery())),
         async (context) => {
-            const locations = await getPickupLocations();
-            return context.json(locations);
+            const { limit, cursor } = context.req.valid('query');
+            const rows = await listPickupLocationsPage({
+                limit: limit + 1,
+                after:
+                    cursor === undefined
+                        ? undefined
+                        : pickupLocationCursor.decode(cursor),
+            });
+            const page = cursorPage(rows, limit, (row) =>
+                pickupLocationCursor.encode({
+                    id: row.id,
+                    createdAt: row.cursorCreatedAt,
+                }),
+            );
+            return context.json({
+                nextCursor: page.nextCursor,
+                items: page.items.map(
+                    ({ cursorCreatedAt: _cursorCreatedAt, ...location }) =>
+                        location,
+                ),
+            });
         },
     ),
     getSlots: route(
         '/slots',
         describeRoute({
             description:
-                'Get time slots for delivery or pickup, with optional closed and archived slots',
+                'Get time slots in ascending start-time order, with time range, location, and status filters. When the dates are omitted, the range is the next 14 days from the first request.',
             security: publicSecurity,
             tags: ['Delivery'],
+            responses: paginationResponse(timeSlotListItemSchema),
         }),
         zValidator('query', slotsQuerySchema),
         async (context) => {
@@ -269,13 +337,33 @@ const app = {
                 locationId,
                 includeClosed,
                 includeArchived,
+                limit,
+                cursor,
             } = context.req.valid('query');
-
-            // Default to next 14 days if no date range provided
-            const fromDate = from ? new Date(from) : new Date();
-            const toDate = to
-                ? new Date(to)
-                : new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+            const codec = cursorCodec(
+                JSON.stringify([
+                    'delivery/slots',
+                    type,
+                    from,
+                    to,
+                    locationId,
+                    includeClosed,
+                    includeArchived,
+                ]),
+                z.object({
+                    id: z.number().int().positive().max(2_147_483_647),
+                    startAt: z.iso.datetime(),
+                    from: z.iso.datetime(),
+                    to: z.iso.datetime(),
+                }),
+            );
+            const after =
+                cursor === undefined ? undefined : codec.decode(cursor);
+            const now = Date.now();
+            const fromDate = new Date(from ?? after?.from ?? now);
+            const toDate = new Date(
+                to ?? after?.to ?? now + 14 * 24 * 60 * 60 * 1000,
+            );
             const statuses: TimeSlotStatus[] = [TimeSlotStatuses.SCHEDULED];
 
             if (includeClosed) {
@@ -286,38 +374,67 @@ const app = {
                 statuses.push(TimeSlotStatuses.ARCHIVED);
             }
 
-            const slots = await getTimeSlots({
-                type,
-                locationId,
-                fromDate,
-                toDate,
-                status: statuses,
-            });
-            return context.json(
-                slots.map((slot) => ({
-                    ...slot,
-                    effectiveClosesAt: getTimeSlotEffectiveClosesAt(slot),
-                })),
+            const rows = await listTimeSlotsPage(
+                {
+                    type,
+                    locationId,
+                    fromDate,
+                    toDate,
+                    status: statuses,
+                },
+                { limit: limit + 1, after },
             );
+            const page = cursorPage(rows, limit, (row) =>
+                codec.encode({
+                    id: row.id,
+                    startAt: row.cursorStartAt,
+                    from: fromDate.toISOString(),
+                    to: toDate.toISOString(),
+                }),
+            );
+            return context.json({
+                nextCursor: page.nextCursor,
+                items: page.items.map(
+                    ({ cursorStartAt: _cursorStartAt, ...slot }) => ({
+                        ...slot,
+                        effectiveClosesAt: getTimeSlotEffectiveClosesAt(slot),
+                    }),
+                ),
+            });
         },
     ),
     getRequests: route(
         '/requests',
         describeRoute({
-            description: 'Get delivery requests for the current user',
+            description:
+                'Get delivery requests for the current account, newest first.',
             security: authSecurity,
             tags: ['Delivery'],
+            responses: paginationResponse(deliveryRequestListItemSchema),
         }),
         authValidator(['user', 'admin']),
+        zValidator('query', z.object(paginationQuery())),
         async (context) => {
             const { accountId } = context.get('authContext');
-            const requests = await getDeliveryRequestsWithEvents(accountId);
-            return context.json(
-                requests.flatMap((request) => {
-                    const customerRequest = customerDeliveryRequest(request);
-                    return customerRequest ? [customerRequest] : [];
-                }),
+            const { limit, cursor } = context.req.valid('query');
+            const codec = cursorCodec(
+                `delivery/requests/${accountId}`,
+                createdAtCursorSchema.extend({ id: z.string().min(1) }),
             );
+            const rows = await listCustomerDeliveryRequestsPage(accountId, {
+                limit: limit + 1,
+                after: cursor === undefined ? undefined : codec.decode(cursor),
+            });
+            const page = cursorPage(rows, limit, (row) =>
+                codec.encode(row.position),
+            );
+            return context.json({
+                nextCursor: page.nextCursor,
+                items: page.items.flatMap(({ request }) => {
+                    const publicRequest = customerDeliveryRequest(request);
+                    return publicRequest ? [publicRequest] : [];
+                }),
+            });
         },
     ),
     postRequests: route(

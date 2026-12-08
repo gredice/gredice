@@ -141,25 +141,53 @@ export function indexBlockFaces(
     return index;
 }
 
+const faceVisibility = new WeakMap<
+    BlockBoundaryFace,
+    { groups: readonly (readonly Polygon[])[]; hidden: boolean }
+>();
+
+function hasFullCoverage(
+    polygon: Polygon,
+    groups: readonly (readonly Polygon[])[],
+) {
+    const seen = new Set<Polygon>();
+    let remaining = [polygon];
+    for (const group of groups)
+        for (const blocker of group) {
+            if (seen.has(blocker)) continue;
+            seen.add(blocker);
+            remaining = remaining.flatMap((piece) => subtract(piece, blocker));
+            if (!remaining.length) return true;
+        }
+    return false;
+}
+
 export function isBlockFaceHidden(
     face: BlockBoundaryFace,
     neighbors: readonly BlockFaceCoverage[],
 ) {
     if (!neighbors.length) return false;
-    const seen = new Set<Polygon>();
-    let remaining = [face.polygon];
+    const groups: (readonly Polygon[])[] = [];
     for (const bin of face.bins) {
         const key = `${face.plane}/${!face.positive}/${bin}`;
         for (const index of neighbors) {
-            for (const blocker of index.get(key) ?? []) {
-                if (seen.has(blocker)) continue;
-                seen.add(blocker);
-                remaining = remaining.flatMap((polygon) =>
-                    subtract(polygon, blocker),
-                );
-                if (!remaining.length) return true;
-            }
+            const group = index.get(key);
+            if (group?.length) groups.push(group);
         }
     }
-    return false;
+    if (!groups.length) {
+        faceVisibility.delete(face);
+        return false;
+    }
+    // Registering a new chunk changes the neighborhood snapshot. An unchanged
+    // set of actual blocker lists can still reuse the earlier clipping result.
+    const cached = faceVisibility.get(face);
+    if (
+        cached?.groups.length === groups.length &&
+        groups.every((group, i) => group === cached.groups[i])
+    )
+        return cached.hidden;
+    const hidden = hasFullCoverage(face.polygon, groups);
+    faceVisibility.set(face, { groups, hidden });
+    return hidden;
 }

@@ -1,4 +1,4 @@
-import { directoriesClient } from '@gredice/client';
+import { getDirectoryEntities } from '@gredice/client';
 import { useQuery } from '@tanstack/react-query';
 import { withInternalSceneBlockData } from '../internalSceneBlockData';
 import { getLocalSandboxBlockData } from '../localSandboxBlockData';
@@ -19,9 +19,10 @@ export function useBlockData() {
                 return withInternalSceneBlockData(getLocalSandboxBlockData());
             }
 
-            const blockData = (await directoriesClient().GET('/entities/block'))
-                .data;
-            return blockData ? withInternalSceneBlockData(blockData) : null;
+            const blockData = await getDirectoryEntities('/entities/block');
+            return blockData.length
+                ? withInternalSceneBlockData(blockData)
+                : null;
         },
         staleTime: 1000 * 60 * 60, // 1 hour
     });

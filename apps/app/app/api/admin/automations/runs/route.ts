@@ -1,3 +1,7 @@
+import {
+    InvalidCursorError,
+    readPaginationQuery,
+} from '@gredice/js/pagination';
 import { withAuth } from '../../../../../lib/auth/auth';
 import {
     normalizeAutomationRunStatusFilter,
@@ -6,6 +10,7 @@ import {
 import {
     automationQueuePageSize,
     listAutomationRunsPage,
+    maxAutomationQueuePageSize,
 } from '../../../../admin/automations/automationRunsData';
 
 export const dynamic = 'force-dynamic';
@@ -20,33 +25,33 @@ function parseAutomationRunStatus(value: string | null) {
     );
 }
 
-function parseInteger(value: string | null, fallback: number) {
-    if (!value) {
-        return fallback;
-    }
-
-    const parsed = Number(value);
-
-    return Number.isInteger(parsed) ? parsed : fallback;
-}
-
 export async function GET(request: Request) {
     return await withAuth(['admin'], async () => {
         const searchParams = new URL(request.url).searchParams;
-        const page = await listAutomationRunsPage({
-            failedOnly: searchParams.get('failedOnly') === '1',
-            limit: parseInteger(
-                searchParams.get('limit'),
-                automationQueuePageSize,
-            ),
-            offset: Math.max(0, parseInteger(searchParams.get('offset'), 0)),
-            status: parseAutomationRunStatus(searchParams.get('runStatus')),
-        });
-
-        return Response.json(page, {
-            headers: {
-                'Cache-Control': 'no-store',
-            },
-        });
+        const pagination = readPaginationQuery(
+            searchParams,
+            automationQueuePageSize,
+            maxAutomationQueuePageSize,
+        );
+        const headers = { 'Cache-Control': 'no-store' };
+        if (!pagination)
+            return Response.json(
+                { error: 'Invalid pagination query.' },
+                { status: 400, headers },
+            );
+        try {
+            const page = await listAutomationRunsPage({
+                ...pagination,
+                failedOnly: searchParams.get('failedOnly') === '1',
+                status: parseAutomationRunStatus(searchParams.get('runStatus')),
+            });
+            return Response.json(page, { headers });
+        } catch (error) {
+            if (!(error instanceof InvalidCursorError)) throw error;
+            return Response.json(
+                { error: error.message, code: 'INVALID_CURSOR' },
+                { status: 400, headers },
+            );
+        }
     });
 }

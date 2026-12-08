@@ -1,11 +1,11 @@
-import { directoriesClient } from '@gredice/client';
+import { getDirectoryEntities } from '@gredice/client';
 import { useQuery } from '@tanstack/react-query';
 import { isDeterministicEmptyMockGardenProfile } from '../mockGardenProfilePolicy';
 import { useOptionalGameState } from '../useGameState';
 
 async function getPlantSorts() {
-    const sorts = await directoriesClient().GET('/entities/plantSort');
-    return sorts.data?.sort((a, b) =>
+    const sorts = await getDirectoryEntities('/entities/plantSort');
+    return sorts.sort((a, b) =>
         a.information.name.localeCompare(b.information.name),
     );
 }

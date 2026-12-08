@@ -1,3 +1,4 @@
+import { Card } from '@gredice/ui/Card';
 import { DailySchedule } from '@gredice/ui/DailySchedule';
 import { ScheduleDateNavigation } from '@gredice/ui/ScheduleDateNavigation';
 import { Stack } from '@gredice/ui/Stack';
@@ -7,7 +8,6 @@ import { auth } from '../../../lib/auth/auth';
 import { ScheduleActionProgress } from './ScheduleActionProgress';
 import { ScheduleDay } from './ScheduleDay';
 import { ScheduleDayDeliveriesSkeleton } from './ScheduleDayDeliveriesSkeleton';
-import { ScheduleDayHeaderSection } from './ScheduleDayHeaderSection';
 import { ScheduleDayHeaderSkeleton } from './ScheduleDayHeaderSkeleton';
 import { ScheduleDayOperationsSkeleton } from './ScheduleDayOperationsSkeleton';
 import { ScheduleDayPlantingsSkeleton } from './ScheduleDayPlantingsSkeleton';
@@ -57,10 +57,6 @@ export default async function AdminSchedulePage({
 
     const navigationDate = startDate ?? new Date();
     navigationDate.setHours(0, 0, 0, 0);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const isNavigationToday =
-        navigationDate.toDateString() === today.toDateString();
 
     return (
         <OptimisticScheduleActionsProvider>
@@ -69,38 +65,32 @@ export default async function AdminSchedulePage({
                 <AdminPageHeader
                     heading="Raspored"
                     actions={
-                        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-                            <ScheduleDateNavigation
-                                date={navigationDate}
-                                basePath="/admin/schedule"
-                                compact
-                            />
-                            <Suspense
-                                fallback={<ScheduleDayHeaderSkeleton compact />}
-                            >
-                                <ScheduleDayHeaderSection
-                                    date={navigationDate}
-                                    isToday={isNavigationToday}
-                                />
-                            </Suspense>
-                        </div>
+                        <ScheduleDateNavigation
+                            date={navigationDate}
+                            basePath="/admin/schedule"
+                            compact
+                            datePicker
+                        />
                     }
                 />
                 <DailySchedule
                     startDate={startDate}
+                    divided={false}
                     renderDay={({ date, isToday }) => (
-                        <Suspense
-                            fallback={
-                                <Stack className="grow" spacing={4}>
-                                    <ScheduleDayHeaderSkeleton />
-                                    <ScheduleDayPlantingsSkeleton />
-                                    <ScheduleDayOperationsSkeleton />
-                                    <ScheduleDayDeliveriesSkeleton />
-                                </Stack>
-                            }
-                        >
-                            <ScheduleDay isToday={isToday} date={date} />
-                        </Suspense>
+                        <Card className="p-2 sm:p-3 md:p-4">
+                            <Suspense
+                                fallback={
+                                    <Stack className="grow" spacing={4}>
+                                        <ScheduleDayHeaderSkeleton />
+                                        <ScheduleDayPlantingsSkeleton />
+                                        <ScheduleDayOperationsSkeleton />
+                                        <ScheduleDayDeliveriesSkeleton />
+                                    </Stack>
+                                }
+                            >
+                                <ScheduleDay isToday={isToday} date={date} />
+                            </Suspense>
+                        </Card>
                     )}
                 />
             </Stack>

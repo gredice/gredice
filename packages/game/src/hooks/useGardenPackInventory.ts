@@ -69,7 +69,7 @@ export function useGardenPackInventory(open: boolean) {
     });
     const visible = eligible && query.data?.pages[0]?.enabled !== false;
     const purchases = visible
-        ? (query.data?.pages.flatMap((page) => page.purchases) ?? [])
+        ? (query.data?.pages.flatMap((page) => page.items) ?? [])
         : [];
     return { ...query, visible, purchases };
 }

@@ -1,6 +1,6 @@
 import {
     getAccountBillingInvoice,
-    getAccountBillingInvoices,
+    getAccountBillingInvoicesPage,
     getAccountBillingReceipt,
 } from '@gredice/storage';
 import { z } from 'zod';
@@ -19,6 +19,11 @@ import {
     type AuthVariables,
     authValidator,
 } from '../../../lib/http/authValidator';
+
+import {
+    paginationQuery,
+    paginationResponse,
+} from '../../../lib/http/pagination';
 
 const route = defineApiRoute<{ Variables: AuthVariables }>();
 
@@ -39,14 +44,14 @@ type AccountBillingAuthValidator = (
 export type AccountBillingRouteDeps = {
     authValidator: AccountBillingAuthValidator;
     getAccountBillingInvoice: typeof getAccountBillingInvoice;
-    getAccountBillingInvoices: typeof getAccountBillingInvoices;
+    getAccountBillingInvoicesPage: typeof getAccountBillingInvoicesPage;
     getAccountBillingReceipt: typeof getAccountBillingReceipt;
 };
 
 const defaultDeps: AccountBillingRouteDeps = {
     authValidator,
     getAccountBillingInvoice,
-    getAccountBillingInvoices,
+    getAccountBillingInvoicesPage,
     getAccountBillingReceipt,
 };
 
@@ -251,17 +256,31 @@ export function createAccountBillingRoutes(
                     'List invoices and receipt status for the current authenticated account.',
                 security: authSecurity,
                 tags: ['Accounts'],
+                responses: paginationResponse({
+                    type: 'object',
+                    properties: {
+                        id: { type: 'integer' },
+                        invoiceNumber: { type: 'string' },
+                        documentUrl: { type: 'string' },
+                        receipt: { type: ['object', 'null'] },
+                    },
+                }),
             }),
             deps.authValidator(['user', 'admin']),
+            zValidator('query', z.object(paginationQuery())),
             async (context) => {
                 const { accountId } = context.get('authContext');
-                const invoices =
-                    await deps.getAccountBillingInvoices(accountId);
+                const page = await deps.getAccountBillingInvoicesPage(
+                    accountId,
+                    context.req.valid('query'),
+                );
 
                 return context.json({
-                    invoices: invoices.map((invoice) =>
-                        serializeInvoice(context, invoice),
-                    ),
+                    nextCursor: page.nextCursor,
+                    items: page.items.flatMap((invoice) => {
+                        const item = serializeInvoice(context, invoice);
+                        return item ? [item] : [];
+                    }),
                 });
             },
         ),

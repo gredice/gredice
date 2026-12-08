@@ -9,7 +9,7 @@ export const publicApiInfo = {
     title: 'Gredice Public API',
     version: '1.0.0',
     description:
-        'Read-only access to the published Gredice gardening directory. No authentication is required.',
+        'Read-only access to the published Gredice gardening directory for hobby projects and personal exploration. No authentication is required. Availability and compatibility may change within a version, and consumers maintain their own integrations.',
 };
 export const openApiLink = `<${openApiPath}>; rel="service-desc"; type="application/json", <${PUBLIC_API_DOCS_PATH}>; rel="service-doc"; type="text/html"`;
 
@@ -20,7 +20,7 @@ const problems = {
         title: 'Bad Request',
         detail: 'The directory search query is missing or invalid.',
         resolution:
-            'Provide q with 2 to 200 characters. Use an integer limit from 1 to 50 and an integer offset from 0 to 500.',
+            'Provide q with 2 to 200 characters. Use an integer limit from 1 to 50 and pass a cursor from the previous page when continuing.',
     },
     api_route_not_found: {
         status: 404,

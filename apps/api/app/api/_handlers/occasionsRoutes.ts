@@ -21,6 +21,12 @@ import {
     authValidator,
 } from '../../../lib/http/authValidator';
 import {
+    cursorCodec,
+    cursorPage,
+    paginationQuery,
+    paginationResponse,
+} from '../../../lib/http/pagination';
+import {
     ADVENT_CALENDAR_2025_ID,
     ADVENT_TOTAL_DAYS,
     getAdventCalendar2025Status,
@@ -92,12 +98,28 @@ export function createOccasionsRoutes(
         getRoot: route(
             '/',
             describeRoute({
-                description: 'Popis prigoda',
-            }),
-            (context) =>
-                context.json({
-                    prigode: [getAdventOccasionOverview()],
+                description: 'List public occasions.',
+                responses: paginationResponse({
+                    type: 'object',
+                    properties: {
+                        id: { type: 'string' },
+                        naziv: { type: 'string' },
+                    },
                 }),
+            }),
+            zValidator('query', z.object(paginationQuery())),
+            (context) => {
+                const { cursor, limit } = context.req.valid('query');
+                const codec = cursorCodec('occasions', z.string());
+                const afterId =
+                    cursor === undefined ? undefined : codec.decode(cursor);
+                const items = [getAdventOccasionOverview()].filter(
+                    (item) => afterId === undefined || item.id > afterId,
+                );
+                return context.json(
+                    cursorPage(items, limit, (item) => codec.encode(item.id)),
+                );
+            },
         ),
         getAdvent: route(
             '/advent',

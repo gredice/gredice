@@ -26,6 +26,8 @@ import {
     getTimeSlot,
     knownEvents,
     knownEventTypes,
+    listCustomerDeliveryRequestsPage,
+    listDeliveryAddressesPage,
     operations,
     raisedBedFields,
     raisedBeds,
@@ -483,6 +485,57 @@ test('legacy request reconstruction uses the operation owner and hides foreign a
     assert.equal(
         foreignRequests.some((item) => item.id === requestId),
         false,
+    );
+    const validNewerRequestId = randomUUID();
+    await storage()
+        .insert(deliveryRequests)
+        .values([
+            { id: validNewerRequestId, operationId: operation.id },
+            {
+                id: randomUUID(),
+                operationId: operation.id,
+                createdAt: new Date('2099-01-01T00:00:00.000Z'),
+            },
+        ]);
+    await createEvent(
+        knownEvents.delivery.requestCreatedV1(validNewerRequestId, {
+            operationId: operation.id,
+            slotId,
+            mode: 'delivery',
+            addressId: foreignAddressId,
+            accountId: foreignAccountId,
+        }),
+    );
+    const firstPage = await listCustomerDeliveryRequestsPage(ownerAccountId, {
+        limit: 1,
+    });
+    assert.equal(firstPage[0]?.request.id, validNewerRequestId);
+    const secondPage = await listCustomerDeliveryRequestsPage(ownerAccountId, {
+        limit: 1,
+        after: firstPage[0]?.position,
+    });
+    assert.equal(secondPage[0]?.request.id, requestId);
+    assert.equal(secondPage[0]?.request.address, undefined);
+    assert.deepEqual(
+        await listCustomerDeliveryRequestsPage(foreignAccountId, { limit: 1 }),
+        [],
+    );
+
+    const [foreignAddress] = await listDeliveryAddressesPage(foreignAccountId, {
+        limit: 1,
+    });
+    assert.ok(foreignAddress);
+    assert.equal(foreignAddress.id, foreignAddressId);
+    assert.deepEqual(
+        await listDeliveryAddressesPage(foreignAccountId, {
+            limit: 1,
+            after: {
+                id: foreignAddress.id,
+                isDefault: foreignAddress.isDefault,
+                createdAt: foreignAddress.cursorCreatedAt,
+            },
+        }),
+        [],
     );
 });
 

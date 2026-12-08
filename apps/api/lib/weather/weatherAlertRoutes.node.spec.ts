@@ -62,17 +62,23 @@ test('weather routes serve no-store during an alert outage and revalidate before
         '../../app/api/_handlers/data/weatherRoutes'
     );
     const weatherRoutes = apiTestApp(routeDefinitions);
-    for (const path of ['/alerts', '/now']) {
+    for (const [path, field] of [
+        ['/alerts', 'items'],
+        ['/now', 'alerts'],
+    ]) {
         const response = await weatherRoutes.request(path);
         assert.equal(response.status, 200);
         assert.equal(response.headers.get('Cache-Control'), 'no-store');
-        assert.deepEqual((await response.json()).alerts, []);
+        assert.deepEqual((await response.json())[field], []);
     }
 
     outage = false;
-    for (const path of ['/alerts', '/now']) {
+    for (const [path, field] of [
+        ['/alerts', 'items'],
+        ['/now', 'alerts'],
+    ]) {
         const recovered = await weatherRoutes.request(path);
-        assert.equal((await recovered.json()).alerts.length, 1);
+        assert.equal((await recovered.json())[field].length, 1);
         assert.equal(
             recovered.headers.get('Cache-Control'),
             'public, max-age=60, s-maxage=60, must-revalidate',
@@ -81,5 +87,7 @@ test('weather routes serve no-store during an alert outage and revalidate before
 
     t.mock.timers.setTime(Date.parse('2026-12-01T10:01:00Z'));
     const expired = await weatherRoutes.request('/alerts');
-    assert.deepEqual((await expired.json()).alerts, []);
+    const expiredPage = await expired.json();
+    assert.deepEqual(expiredPage.items, []);
+    assert.equal(expiredPage.nextCursor, null);
 });

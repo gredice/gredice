@@ -7,3 +7,4 @@ export const QUALITY_HARVEST_SAFETY_PATH = `/${QUALITY_HARVEST_SAFETY_SLUG}`;
 export const QUALITY_HARVEST_SAFETY_LAST_REVIEWED = '2026-06-03';
 
 export const PUBLIC_API_DOCS_PATH = '/docs';
+export const PUBLIC_API_VERSION_POLICY_PATH = '/docs/api-versioning';

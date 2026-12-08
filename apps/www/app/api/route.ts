@@ -10,6 +10,7 @@ export function GET() {
         {
             name: publicApiInfo.title,
             version: publicApiInfo.version,
+            authentication: 'none',
             openApiUrl: openApiPath,
             searchUrl: publicSearchPath,
         },

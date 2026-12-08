@@ -127,12 +127,14 @@ test('Outlet Redis hits skip database and catalogue reads and respect expiry and
     t.mock.timers.setTime(now.getTime() + 5_000);
     assert.deepEqual(await (await api.request('/offers')).json(), {
         items: [],
+        nextCursor: null,
     });
     assert.deepEqual(listReads, [false, true]);
     await bustPublicOutletOffersCache();
     assert.equal(stored.size, 0);
     assert.deepEqual(await (await api.request('/offers')).json(), {
         items: [],
+        nextCursor: null,
     });
     assert.deepEqual(listReads, [false, true, false]);
 });

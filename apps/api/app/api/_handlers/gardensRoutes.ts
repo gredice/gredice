@@ -56,7 +56,7 @@ import {
     type GardenPreviewImage,
     type GardenPreviewImages,
     getAccount,
-    getAccountGardensMetadata,
+    getAccountGardensMetadataPage,
     getAllEvents,
     getAppliedRaisedBedOperationSummariesForGarden,
     getEntityFormatted,
@@ -70,24 +70,26 @@ import {
     getOperationsByIds,
     getOperationsPage,
     getOwnedGardenOperationTargets,
+    getOwnedGardenRaisedBedsPage,
     getPreviousPlantStatusChangedAtForUpdate,
     getPublicGardenRaisedBeds,
-    getPublicGardens,
+    getPublicGardensPage,
     getPublicGardenWithRaisedBeds,
     getRaisedBed,
-    getRaisedBedAiHistoryEntries,
+    getRaisedBedAiHistoryEntriesPage,
     getRaisedBedDiaryEntries,
     getRaisedBedFieldDiaryEntries,
     getRaisedBedFieldsWithEvents,
     getRaisedBedIdsByAccount,
     getRaisedBedPlanting,
+    getRaisedBedScope,
     getRaisedBedSensors,
     getSandboxGardenDeletionCandidate,
     getSelectedPlantingDiaryEntries,
     getUnreadNotificationsByType,
     getUnreadRaisedBedImageNotificationIdsForGarden,
     getUnreadRaisedBedNotificationsForGarden,
-    getUserLikedGardenIds,
+    getUserLikedGardenIdsPage,
     isPlantStatusEffectiveDateAllowed,
     knownEvents,
     knownEventTypes,
@@ -190,6 +192,12 @@ import {
     type AuthVariables,
     authValidator,
 } from '../../../lib/http/authValidator';
+import {
+    cursorCodec,
+    cursorPage,
+    paginationQuery,
+    paginationResponse,
+} from '../../../lib/http/pagination';
 import { queryBooleanSchema } from '../../../lib/http/queryBoolean';
 import {
     getAdventGiftBoxStatus,
@@ -682,18 +690,12 @@ function serializeGardenOperation(
 async function loadDetailedRaisedBedInspectionReports({
     accountId,
     garden,
-    userId,
+    notifications,
 }: {
     accountId: string;
     garden: NonNullable<Awaited<ReturnType<typeof getGarden>>>;
-    userId: string;
+    notifications: Awaited<ReturnType<typeof getUnreadNotificationsByType>>;
 }) {
-    const notifications = await getUnreadNotificationsByType({
-        accountId,
-        gardenId: garden.id,
-        type: detailedRaisedBedInspectionNotificationType,
-        userId,
-    });
     const operationIds = notifications.flatMap((notification) => {
         const operationId = detailedInspectionOperationId(
             notification.metadata,
@@ -1120,18 +1122,119 @@ export const featuredPublicGardenSummariesRouteDefinition =
 export const raisedBedSensorHistoryRouteDefinition =
     raisedBedSensorHistoryRoute();
 
+const gardenIdCursorSchema = z.number().int().positive();
+const gardenTimestampCursorSchema = z.object({
+    id: gardenIdCursorSchema,
+    sortAt: z.iso.datetime(),
+});
+const publicGardenCursor = cursorCodec(
+    'public-gardens',
+    gardenTimestampCursorSchema,
+);
+const gardenPageQuery = z.object(paginationQuery());
+const gardenDateSchema = { type: 'string', format: 'date-time' };
+const gardenIdApiSchema = { type: 'integer' };
+const gardenCameraApiSchema = {
+    type: ['object', 'null'],
+    properties: {
+        position: {
+            type: 'array',
+            items: { type: 'number' },
+            minItems: 3,
+            maxItems: 3,
+        },
+        target: {
+            type: 'array',
+            items: { type: 'number' },
+            minItems: 3,
+            maxItems: 3,
+        },
+        zoom: { type: 'number' },
+    },
+};
+const gardenListFields = {
+    id: gardenIdApiSchema,
+    name: { type: 'string' },
+    isSandbox: { type: 'boolean' },
+    backgroundPalette: { type: 'string' },
+    homeCamera: gardenCameraApiSchema,
+    createdAt: gardenDateSchema,
+};
+const gardenDiaryCursorSchema = z.object({
+    id: z.number().int(),
+    key: z.string().regex(/^[A-Za-z0-9:-]+$/),
+    sortAt: z.number().int(),
+});
+
+function compareDiaryBoundary(
+    a: z.infer<typeof gardenDiaryCursorSchema>,
+    b: z.infer<typeof gardenDiaryCursorSchema>,
+) {
+    return (
+        b.sortAt - a.sortAt ||
+        b.id - a.id ||
+        (a.key === b.key ? 0 : a.key < b.key ? 1 : -1)
+    );
+}
+
+function gardenDiaryPage<T extends { id: number; timestamp: Date }>(
+    entries: T[],
+    getKey: (entry: T) => string,
+    scope: string,
+    { cursor, limit }: z.infer<typeof gardenPageQuery>,
+) {
+    const codec = cursorCodec(scope, gardenDiaryCursorSchema);
+    const after = cursor ? codec.decode(cursor) : null;
+    const candidates = entries
+        .map((entry) => ({
+            entry,
+            id: entry.id,
+            key: getKey(entry),
+            sortAt: entry.timestamp.getTime(),
+        }))
+        .filter((entry) => !after || compareDiaryBoundary(entry, after) > 0)
+        .sort(compareDiaryBoundary);
+    const page = cursorPage(candidates, limit, ({ id, key, sortAt }) =>
+        codec.encode({ id, key, sortAt }),
+    );
+    return {
+        items: page.items.map(({ entry }) => entry),
+        nextCursor: page.nextCursor,
+    };
+}
+
 const app = {
     getRoot: route(
         '/',
         describeRoute({
-            description: 'Get gardens authorized for account',
+            description:
+                'List gardens authorized for the current account, ordered by garden ID.',
+            security: authSecurity,
+            responses: paginationResponse({
+                type: 'object',
+                properties: {
+                    ...gardenListFields,
+                    isPublic: { type: 'boolean' },
+                },
+            }),
         }),
+        zValidator('query', gardenPageQuery),
         authValidator(['user', 'admin']),
         async (context) => {
             const { accountId } = context.get('authContext');
-            const gardens = await getAccountGardensMetadata(accountId);
-            return context.json(
-                gardens.map((garden) => ({
+            const { cursor, limit } = context.req.valid('query');
+            const codec = cursorCodec(
+                `owned-gardens:${accountId}`,
+                gardenIdCursorSchema,
+            );
+            const rows = await getAccountGardensMetadataPage(accountId, {
+                afterId: cursor ? codec.decode(cursor) : undefined,
+                limit,
+            });
+            const page = cursorPage(rows, limit, ({ id }) => codec.encode(id));
+            return context.json({
+                nextCursor: page.nextCursor,
+                items: page.items.map((garden) => ({
                     id: garden.id,
                     name: garden.name,
                     isSandbox: garden.isSandbox,
@@ -1140,7 +1243,7 @@ const app = {
                     homeCamera: garden.homeCamera ?? null,
                     createdAt: garden.createdAt,
                 })),
-            );
+            });
         },
     ),
     postRoot: route(
@@ -1176,14 +1279,35 @@ const app = {
         '/public',
         describeRoute({
             description:
-                'Get public gardens with the public profiles of their account members.',
+                'List public gardens with public profiles of their account members, most recently updated first.',
             security: publicSecurity,
+            responses: paginationResponse({
+                type: 'object',
+                properties: {
+                    ...gardenListFields,
+                    updatedAt: gardenDateSchema,
+                    owner: { type: ['object', 'null'] },
+                    members: { type: 'array', items: { type: 'object' } },
+                    previewImage: { type: ['object', 'null'] },
+                    previewImages: { type: 'object' },
+                    activePlantCount: gardenIdApiSchema,
+                    likeCount: gardenIdApiSchema,
+                },
+            }),
         }),
+        zValidator('query', gardenPageQuery),
         async (context) => {
-            const publicGardens = await getPublicGardens();
+            const { cursor, limit } = context.req.valid('query');
+            const page = await getPublicGardensPage({
+                cursor: cursor ? publicGardenCursor.decode(cursor) : undefined,
+                limit,
+            });
 
             return context.json({
-                items: publicGardens.map((garden) => {
+                nextCursor: page.nextCursor
+                    ? publicGardenCursor.encode(page.nextCursor)
+                    : null,
+                items: page.items.map((garden) => {
                     return {
                         id: garden.id,
                         name: garden.name,
@@ -1211,20 +1335,25 @@ const app = {
         '/likes',
         describeRoute({
             description:
-                'List visible gardens liked by the current authenticated user.',
+                'List the IDs of visible gardens liked by the current authenticated user, ordered by garden ID.',
             security: authSecurity,
+            responses: paginationResponse(gardenIdApiSchema),
         }),
+        zValidator('query', gardenPageQuery),
         authValidator(['user', 'admin']),
         async (context) => {
             const { userId } = context.get('authContext');
-            const likedGardenIds = await getUserLikedGardenIds({ userId });
-
-            return context.json(
-                {
-                    gardenIds: Array.from(likedGardenIds),
-                },
-                200,
+            const { cursor, limit } = context.req.valid('query');
+            const codec = cursorCodec(
+                `garden-likes:${userId}`,
+                gardenIdCursorSchema,
             );
+            const rows = await getUserLikedGardenIdsPage({
+                userId,
+                limit,
+                afterId: cursor ? codec.decode(cursor) : undefined,
+            });
+            return context.json(cursorPage(rows, limit, codec.encode), 200);
         },
     ),
     putByGardenIdLike: route(
@@ -1281,6 +1410,17 @@ const app = {
             description:
                 'Get operations for an owned garden with cursor pagination and optional raised bed or field filters. With upcomingFrom, return planned work on placed, active beds on or after that calendar date in Europe/Zagreb, earliest first.',
             security: authSecurity,
+            responses: paginationResponse(
+                { type: 'object' },
+                {
+                    total: {
+                        type: 'integer',
+                        minimum: 0,
+                        description:
+                            'Number of matching operations across all pages.',
+                    },
+                },
+            ),
         }),
         zValidator(
             'param',
@@ -1291,8 +1431,7 @@ const app = {
         zValidator(
             'query',
             z.object({
-                cursor: z.coerce.number().int().min(0).optional(),
-                limit: z.coerce.number().int().min(1).max(50).optional(),
+                ...paginationQuery(20, 50),
                 includeCompleted: queryBooleanSchema.optional(),
                 upcomingFrom: z.iso.date().optional(),
                 raisedBedId: z.coerce.number().int().min(1).optional(),
@@ -1321,6 +1460,21 @@ const app = {
             }
 
             const { accountId } = context.get('authContext');
+            const codec = cursorCodec(
+                JSON.stringify([
+                    'garden-operations',
+                    accountId,
+                    gardenIdNumber,
+                    includeCompleted ?? false,
+                    upcomingFrom,
+                    raisedBedId,
+                    raisedBedFieldId,
+                    positionIndex,
+                    plantingId,
+                ]),
+                gardenTimestampCursorSchema,
+            );
+            const after = cursor ? codec.decode(cursor) : undefined;
             const garden = await getOwnedGardenOperationTargets({
                 accountId,
                 gardenId: gardenIdNumber,
@@ -1376,7 +1530,7 @@ const app = {
                 raisedBedId,
                 raisedBedFieldIds,
                 plantingId,
-                cursor,
+                cursor: after,
                 limit,
                 includeCompleted,
                 upcoming: upcomingFrom
@@ -1407,7 +1561,9 @@ const app = {
                         targetsByRaisedBedId,
                     ),
                 ),
-                nextCursor: operationsPage.nextCursor,
+                nextCursor: operationsPage.nextCursor
+                    ? codec.encode(operationsPage.nextCursor)
+                    : null,
                 total: operationsPage.total,
             });
         },
@@ -1559,9 +1715,11 @@ const app = {
         '/:gardenId/detailed-inspection-reports',
         describeRoute({
             description:
-                'Get unread detailed raised bed inspection reports for the current account and garden.',
+                'List unread detailed raised bed inspection reports for the current account and garden, newest notification first. A page may contain fewer reports than the requested limit when an associated inspection is no longer available.',
             security: authSecurity,
+            responses: paginationResponse(),
         }),
+        zValidator('query', gardenPageQuery),
         zValidator(
             'param',
             z.object({
@@ -1577,17 +1735,50 @@ const app = {
             }
 
             const { accountId, userId } = context.get('authContext');
+            const { cursor, limit } = context.req.valid('query');
+            const codec = cursorCodec(
+                JSON.stringify([
+                    'garden-inspection-reports',
+                    accountId,
+                    userId,
+                    gardenIdNumber,
+                ]),
+                z.object({
+                    id: z.string().min(1),
+                    timestamp: z.iso.datetime(),
+                    createdAt: z.iso.datetime(),
+                }),
+            );
+            const after = cursor ? codec.decode(cursor) : undefined;
             const garden = await getGarden(gardenIdNumber);
             if (!garden || garden.accountId !== accountId) {
                 return context.json({ error: 'Garden not found' }, 404);
             }
 
-            const reports = await loadDetailedRaisedBedInspectionReports({
+            const rows = await getUnreadNotificationsByType({
                 accountId,
-                garden,
+                cursor: after,
+                gardenId: gardenIdNumber,
+                limit: limit + 1,
+                type: detailedRaisedBedInspectionNotificationType,
                 userId,
             });
-            return context.json({ reports }, 200);
+            const page = cursorPage(
+                rows,
+                limit,
+                ({ id, cursorTimestamp, cursorCreatedAt }) =>
+                    codec.encode({
+                        id,
+                        timestamp: cursorTimestamp,
+                        createdAt: cursorCreatedAt,
+                    }),
+            );
+            const items = await loadDetailedRaisedBedInspectionReports({
+                accountId,
+                garden,
+                notifications: page.items,
+            });
+            return context.json({ items, nextCursor: page.nextCursor }, 200);
         },
     ),
     postByGardenIdDetailedInspectionReportsSeen: route(
@@ -1619,10 +1810,17 @@ const app = {
                 return context.json({ error: 'Garden not found' }, 404);
             }
 
+            const notifications = await getUnreadNotificationsByType({
+                accountId,
+                gardenId: gardenIdNumber,
+                ids: notificationIds,
+                type: detailedRaisedBedInspectionNotificationType,
+                userId,
+            });
             const reports = await loadDetailedRaisedBedInspectionReports({
                 accountId,
                 garden,
-                userId,
+                notifications,
             });
             const unreadReportIds = new Set(
                 reports.map((report) => report.notificationId),
@@ -2863,8 +3061,11 @@ const app = {
     getByGardenIdRaisedBeds: route(
         '/:gardenId/raised-beds',
         describeRoute({
-            description: 'Get raised beds in a garden',
+            description: 'List raised beds in an owned garden by ID.',
+            security: authSecurity,
+            responses: paginationResponse(),
         }),
+        zValidator('query', gardenPageQuery),
         zValidator(
             'param',
             z.object({
@@ -2879,13 +3080,19 @@ const app = {
                 return context.json({ error: 'Invalid garden ID' }, 400);
             }
 
-            // Check garden exists and is owned by user
             const { accountId } = context.get('authContext');
-            const [garden, blocks] = await Promise.all([
-                getGarden(gardenIdNumber),
-                getGardenBlocks(gardenIdNumber),
-            ]);
-            if (!garden || garden.accountId !== accountId) {
+            const { cursor, limit } = context.req.valid('query');
+            const codec = cursorCodec(
+                `garden-raised-beds:${accountId}:${gardenIdNumber}`,
+                gardenIdCursorSchema,
+            );
+            const garden = await getOwnedGardenRaisedBedsPage({
+                accountId,
+                afterId: cursor ? codec.decode(cursor) : undefined,
+                gardenId: gardenIdNumber,
+                limit,
+            });
+            if (!garden) {
                 return context.json(
                     {
                         error: 'Garden not found',
@@ -2894,16 +3101,21 @@ const app = {
                 );
             }
 
+            const page = cursorPage(garden.raisedBeds, limit, ({ id }) =>
+                codec.encode(id),
+            );
+            const blocks = await getGardenBlocks(gardenIdNumber);
             const blockNameById = new Map(
                 blocks.map((block) => [block.id, block.name] as const),
             );
             const validityMap = calculateRaisedBedsValidity(
-                garden.raisedBeds,
+                page.items,
                 garden.stacks,
                 blockNameById,
             );
-            return context.json(
-                garden.raisedBeds.map((raisedBed) => ({
+            return context.json({
+                nextCursor: page.nextCursor,
+                items: page.items.map((raisedBed) => ({
                     id: raisedBed.id,
                     blockId: raisedBed.blockId,
                     orientation: raisedBed.orientation,
@@ -2911,7 +3123,7 @@ const app = {
                     updatedAt: raisedBed.updatedAt,
                     isValid: validityMap.get(raisedBed.id) ?? false,
                 })),
-            );
+            });
         },
     ),
     getByGardenIdRaisedBedsByRaisedBedId: route(
@@ -3090,8 +3302,12 @@ const app = {
     getByGardenIdRaisedBedsByRaisedBedIdDiaryEntries: route(
         '/:gardenId/raised-beds/:raisedBedId/diary-entries',
         describeRoute({
-            description: 'Get diary entries for a raised bed',
+            description:
+                'List diary entries for an owned raised bed, newest first.',
+            security: authSecurity,
+            responses: paginationResponse(),
         }),
+        zValidator('query', gardenPageQuery),
         zValidator(
             'param',
             z.object({
@@ -3112,7 +3328,7 @@ const app = {
             }
 
             const { accountId } = context.get('authContext');
-            const raisedBed = await getRaisedBed(raisedBedIdNumber);
+            const raisedBed = await getRaisedBedScope(raisedBedIdNumber);
             if (
                 !raisedBed ||
                 raisedBed.gardenId !== gardenIdNumber ||
@@ -3125,15 +3341,29 @@ const app = {
                 raisedBedIdNumber,
                 { includeUnverifiedOperationEvidence: false },
             );
-            return context.json(diaryEntries);
+            const page = gardenDiaryPage(
+                diaryEntries,
+                ({ cursorKey }) => cursorKey,
+                `garden-bed-diary:${accountId}:${gardenIdNumber}:${raisedBedIdNumber}`,
+                context.req.valid('query'),
+            );
+            return context.json({
+                nextCursor: page.nextCursor,
+                items: page.items.map(
+                    ({ cursorKey: _cursorKey, ...entry }) => entry,
+                ),
+            });
         },
     ),
     getByGardenIdRaisedBedsByRaisedBedIdAiHistory: route(
         '/:gardenId/raised-beds/:raisedBedId/ai-history',
         describeRoute({
             description:
-                'Get the combined AI analysis history for a raised bed and all of its fields',
+                'List the combined AI analysis history for an owned raised bed and all of its fields, newest first.',
+            security: authSecurity,
+            responses: paginationResponse(),
         }),
+        zValidator('query', gardenPageQuery),
         zValidator(
             'param',
             z.object({
@@ -3154,7 +3384,7 @@ const app = {
             }
 
             const { accountId } = context.get('authContext');
-            const raisedBed = await getRaisedBed(raisedBedIdNumber);
+            const raisedBed = await getRaisedBedScope(raisedBedIdNumber);
             if (
                 !raisedBed ||
                 raisedBed.gardenId !== gardenIdNumber ||
@@ -3163,9 +3393,25 @@ const app = {
                 return context.json({ error: 'Raised bed not found' }, 404);
             }
 
-            const entries =
-                await getRaisedBedAiHistoryEntries(raisedBedIdNumber);
-            return context.json(entries);
+            const { cursor, limit } = context.req.valid('query');
+            const codec = cursorCodec(
+                `garden-bed-ai-history:${accountId}:${gardenIdNumber}:${raisedBedIdNumber}`,
+                gardenTimestampCursorSchema,
+            );
+            const entries = await getRaisedBedAiHistoryEntriesPage(
+                raisedBedIdNumber,
+                {
+                    cursor: cursor ? codec.decode(cursor) : undefined,
+                    limit,
+                },
+            );
+            const page = cursorPage(entries, limit, ({ id, sortAt }) =>
+                codec.encode({ id, sortAt }),
+            );
+            return context.json({
+                nextCursor: page.nextCursor,
+                items: page.items.map(({ sortAt: _sortAt, ...entry }) => entry),
+            });
         },
     ),
     postByGardenIdRaisedBedsByRaisedBedIdAnalyzeImage: route(
@@ -3282,7 +3528,25 @@ const app = {
     getByGardenIdRaisedBedsByRaisedBedIdSensors: route(
         '/:gardenId/raised-beds/:raisedBedId/sensors',
         describeRoute({
-            description: 'Get sensors for a raised bed',
+            description:
+                'List current readings for sensors on an owned raised bed, by sensor ID and reading type.',
+            security: authSecurity,
+            responses: paginationResponse({
+                type: 'object',
+                properties: {
+                    id: gardenIdApiSchema,
+                    status: { type: 'string' },
+                    type: {
+                        type: 'string',
+                        enum: ['soil_moisture', 'soil_temperature'],
+                    },
+                    value: { type: ['string', 'null'] },
+                    updatedAt: {
+                        type: ['string', 'null'],
+                        format: 'date-time',
+                    },
+                },
+            }),
         }),
         zValidator(
             'param',
@@ -3291,6 +3555,7 @@ const app = {
                 raisedBedId: z.string(),
             }),
         ),
+        zValidator('query', gardenPageQuery),
         authValidator(['user', 'admin']),
         async (context) => {
             const { gardenId, raisedBedId } = context.req.valid('param');
@@ -3304,7 +3569,7 @@ const app = {
             }
 
             const { accountId } = context.get('authContext');
-            const raisedBed = await getRaisedBed(raisedBedIdNumber);
+            const raisedBed = await getRaisedBedScope(raisedBedIdNumber);
             if (
                 !raisedBed ||
                 raisedBed.gardenId !== gardenIdNumber ||
@@ -3313,71 +3578,85 @@ const app = {
                 return context.json({ error: 'Raised bed not found' }, 404);
             }
 
-            // Retrieve sensor for raised bed
-            const sensors = await getRaisedBedSensors(raisedBedIdNumber);
-
-            // Fetch sensor data from Signalco
-            const data = await Promise.all(
-                sensors.map((sensor) => {
-                    if (!sensor.sensorSignalcoId) {
-                        return null;
-                    }
-                    return signalcoClient().GET('/entity/{id}', {
-                        params: { path: { id: sensor.sensorSignalcoId } },
-                    });
+            const { cursor, limit } = context.req.valid('query');
+            const codec = cursorCodec(
+                `garden-bed-sensors:${accountId}:${gardenIdNumber}:${raisedBedIdNumber}`,
+                z.object({
+                    id: gardenIdCursorSchema,
+                    contactIndex: z.number().int().min(0).max(1),
                 }),
             );
-
-            return context.json(
-                sensors.flatMap((sensor) => [
-                    {
-                        id: sensor.id,
-                        status: sensor.status,
-                        type: 'soil_moisture',
-                        value:
-                            data
-                                .find(
-                                    (d) =>
-                                        d?.data?.id === sensor.sensorSignalcoId,
-                                )
-                                ?.data?.contacts?.find(
-                                    (c) => c.contactName === 'soil_moisture',
-                                )?.valueSerialized ?? null,
-                        updatedAt:
-                            data
-                                .find(
-                                    (d) =>
-                                        d?.data?.id === sensor.sensorSignalcoId,
-                                )
-                                ?.data?.contacts?.find(
-                                    (c) => c.contactName === 'soil_moisture',
-                                )?.timeStamp ?? null,
-                    },
-                    {
-                        id: sensor.id,
-                        status: sensor.status,
-                        type: 'soil_temperature',
-                        value:
-                            data
-                                .find(
-                                    (d) =>
-                                        d?.data?.id === sensor.sensorSignalcoId,
-                                )
-                                ?.data?.contacts?.find(
-                                    (c) => c.contactName === 'temperature',
-                                )?.valueSerialized ?? null,
-                        updatedAt:
-                            data
-                                .find(
-                                    (d) =>
-                                        d?.data?.id === sensor.sensorSignalcoId,
-                                )
-                                ?.data?.contacts?.find(
-                                    (c) => c.contactName === 'temperature',
-                                )?.timeStamp ?? null,
-                    },
-                ]),
+            const after = cursor ? codec.decode(cursor) : null;
+            const contacts = [
+                { name: 'soil_moisture', type: 'soil_moisture' },
+                { name: 'temperature', type: 'soil_temperature' },
+            ] as const;
+            const sensors = await getRaisedBedSensors(raisedBedIdNumber);
+            const readings = sensors.flatMap((sensor) =>
+                contacts.map((contact, contactIndex) => ({
+                    sensor,
+                    contact,
+                    contactIndex,
+                })),
             );
+            const page = cursorPage(
+                readings.filter(
+                    ({ sensor, contactIndex }) =>
+                        !after ||
+                        sensor.id > after.id ||
+                        (sensor.id === after.id &&
+                            contactIndex > after.contactIndex),
+                ),
+                limit,
+                ({ sensor, contactIndex }) =>
+                    codec.encode({ id: sensor.id, contactIndex }),
+            );
+
+            const signalcoIds = Array.from(
+                new Set(
+                    page.items.flatMap(({ sensor }) =>
+                        sensor.sensorSignalcoId
+                            ? [sensor.sensorSignalcoId]
+                            : [],
+                    ),
+                ),
+            );
+            const signals = new Map(
+                await Promise.all(
+                    signalcoIds.map(async (id) => {
+                        const response = await signalcoClient().GET(
+                            '/entity/{id}',
+                            {
+                                params: { path: { id } },
+                            },
+                        );
+                        return [
+                            id,
+                            response.data?.id === id ? response.data : null,
+                        ] as const;
+                    }),
+                ),
+            );
+
+            return context.json({
+                nextCursor: page.nextCursor,
+                items: page.items.map(({ sensor, contact }) => {
+                    const reading = sensor.sensorSignalcoId
+                        ? signals
+                              .get(sensor.sensorSignalcoId)
+                              ?.contacts?.find(
+                                  (value) => value.contactName === contact.name,
+                              )
+                        : undefined;
+                    return {
+                        id: sensor.id,
+                        status: sensor.status,
+                        type: contact.type,
+                        value: reading?.valueSerialized ?? null,
+                        updatedAt: reading?.timeStamp ?? null,
+                    };
+                }),
+            });
         },
     ),
     getByGardenIdRaisedBedsByRaisedBedIdPlantingsByPlantingIdDiaryEntries:
@@ -3387,7 +3666,9 @@ const app = {
                 description:
                     'Get customer-safe lifecycle and operation history for one selected planting owned by the current account',
                 security: authSecurity,
+                responses: paginationResponse(),
             }),
+            zValidator('query', gardenPageQuery),
             zValidator(
                 'param',
                 z.object({
@@ -3411,12 +3692,18 @@ const app = {
                 )
                     return context.json({ error: 'Planting not found' }, 404);
                 try {
+                    const entries = await getSelectedPlantingDiaryEntries({
+                        plantingId,
+                        raisedBedId,
+                        owner: { accountId, userId },
+                    });
                     return context.json(
-                        await getSelectedPlantingDiaryEntries({
-                            plantingId,
-                            raisedBedId,
-                            owner: { accountId, userId },
-                        }),
+                        gardenDiaryPage(
+                            entries,
+                            ({ id }) => String(id),
+                            `garden-planting-diary:${accountId}:${gardenId}:${raisedBedId}:${plantingId}`,
+                            context.req.valid('query'),
+                        ),
                     );
                 } catch (error) {
                     if (error instanceof ScheduleTaskSubmissionError)
@@ -4279,8 +4566,12 @@ const app = {
         route(
             '/:gardenId/raised-beds/:raisedBedId/fields/:positionIndex/diary-entries',
             describeRoute({
-                description: 'Get diary entries for a raised bed field',
+                description:
+                    'List diary entries for an owned raised bed field, newest first.',
+                security: authSecurity,
+                responses: paginationResponse(),
             }),
+            zValidator('query', gardenPageQuery),
             zValidator(
                 'param',
                 z.object({
@@ -4316,7 +4607,7 @@ const app = {
                 }
 
                 const { accountId } = context.get('authContext');
-                const raisedBed = await getRaisedBed(raisedBedIdNumber);
+                const raisedBed = await getRaisedBedScope(raisedBedIdNumber);
                 if (
                     !raisedBed ||
                     raisedBed.gardenId !== gardenIdNumber ||
@@ -4330,7 +4621,18 @@ const app = {
                     positionIndexNumber,
                     { includeUnverifiedOperationEvidence: false },
                 );
-                return context.json(diaryEntries);
+                const page = gardenDiaryPage(
+                    diaryEntries,
+                    ({ cursorKey }) => cursorKey,
+                    `garden-field-diary:${accountId}:${gardenIdNumber}:${raisedBedIdNumber}:${positionIndexNumber}`,
+                    context.req.valid('query'),
+                );
+                return context.json({
+                    nextCursor: page.nextCursor,
+                    items: page.items.map(
+                        ({ cursorKey: _cursorKey, ...entry }) => entry,
+                    ),
+                });
             },
         ),
 };

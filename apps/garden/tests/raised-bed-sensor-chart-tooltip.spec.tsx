@@ -38,13 +38,16 @@ async function stubSensorHistory(page: Page) {
         const url = new URL(route.request().url());
         if (url.pathname.endsWith('/sensors')) {
             return route.fulfill({
-                json: sensors.map((sensor) => ({
-                    id: 31,
-                    status: 'active',
-                    type: sensor.type,
-                    value: sensor.value,
-                    updatedAt: new Date().toISOString(),
-                })),
+                json: {
+                    items: sensors.map((sensor) => ({
+                        id: 31,
+                        status: 'active',
+                        type: sensor.type,
+                        value: sensor.value,
+                        updatedAt: new Date().toISOString(),
+                    })),
+                    nextCursor: null,
+                },
             });
         }
         const sensor = sensors.find((candidate) =>
@@ -57,7 +60,8 @@ async function stubSensorHistory(page: Page) {
                 json: {
                     id: 31,
                     type: sensor.type,
-                    values: Array.from({ length: count }, (_, index) => ({
+                    nextCursor: null,
+                    items: Array.from({ length: count }, (_, index) => ({
                         timeStamp: new Date(
                             now - (count - 1 - index) * hourMs,
                         ).toISOString(),

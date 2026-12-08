@@ -9,7 +9,7 @@ export type GardenPackInventoryResponse = InferResponseType<
     200
 >;
 export type GardenPackInventoryPurchase =
-    GardenPackInventoryResponse['purchases'][number];
+    GardenPackInventoryResponse['items'][number];
 export type GardenPackInventoryLine =
     GardenPackInventoryPurchase['lines'][number];
 export type GardenPackPurchaseInput = InferRequestType<

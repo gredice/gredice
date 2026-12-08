@@ -9,6 +9,7 @@ import { Stack } from '@gredice/ui/Stack';
 import { sunflowerMascotArtwork } from '@gredice/ui/SunflowerVisuals';
 import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
+import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import type { ReactNode } from 'react';
 import { isDiaryCancelTargetEligible } from '../../hooks/useCancelDiaryEntry';
@@ -19,10 +20,15 @@ import {
     isDiaryRescheduleTargetEligible,
 } from '../../hooks/useRescheduleDiaryEntry';
 import { GameModal } from '../../shared-ui/game-modal';
-import { RaisedBedAiOperationMarkdown } from './RaisedBedAiOperationMarkdown';
 import { RaisedBedDiaryAiAction } from './RaisedBedDiaryAiAction';
 import { RaisedBedDiaryCancelAction } from './RaisedBedDiaryCancelAction';
 import { RaisedBedDiaryRescheduleAction } from './RaisedBedDiaryRescheduleAction';
+
+const RaisedBedAiOperationMarkdown = dynamic(() =>
+    import('./RaisedBedAiOperationMarkdown').then(
+        (module) => module.RaisedBedAiOperationMarkdown,
+    ),
+);
 
 type DiaryEntry = {
     id: number;

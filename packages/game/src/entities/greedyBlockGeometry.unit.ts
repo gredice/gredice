@@ -135,6 +135,26 @@ test('mixed materials and neighboring chunks hide the exact contact and restore 
     );
 });
 
+test('retained plans recheck coverage when an occluding neighbor is removed', () => {
+    const left = blocks([[7, 0, 0]]);
+    const right = blocks([[8, 0, 0]], 1);
+    const plan = prepareBlockGeometry(left);
+    const leftFaces = coverage(left);
+    const rightFaces = coverage(right);
+    const first = hiddenBlockFaces(plan, [leftFaces, rightFaces]);
+    assert.equal(first.size, 2);
+    const unrelated = coverage(blocks([[9, 0, 4]]));
+    assert.deepEqual(
+        hiddenBlockFaces(plan, [leftFaces, rightFaces, unrelated]),
+        first,
+    );
+    assert.deepEqual(hiddenBlockFaces(plan, [leftFaces, unrelated]), new Set());
+    assert.deepEqual(
+        hiddenBlockFaces(plan, [leftFaces, unrelated, rightFaces]),
+        first,
+    );
+});
+
 test('preserves tiled texture phase and refuses discontinuous UVs and vertex colors', () => {
     const source = blocks([
         [0, 0, 0],

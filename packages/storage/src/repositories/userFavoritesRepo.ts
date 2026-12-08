@@ -1,6 +1,8 @@
 import 'server-only';
 
-import { and, desc, eq } from 'drizzle-orm';
+import { cursorCodec, cursorPage } from '@gredice/js/pagination';
+import { and, desc, eq, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import { storage } from '..';
 import {
     entities,
@@ -73,26 +75,79 @@ async function ensureFavoriteTarget({
     }
 }
 
-export async function listUserFavorites({
-    entityType,
-    userId,
-}: {
-    userId: string;
-    entityType?: FavoriteEntityType;
-}): Promise<SelectUserFavorite[]> {
-    const filters = [eq(userFavorites.userId, userId)];
-    if (entityType) {
-        filters.push(eq(userFavorites.entityType, entityType));
-    }
+type FavoriteListFilter = { userId: string; entityType?: FavoriteEntityType };
 
+async function readUserFavorites(
+    { userId, entityType }: FavoriteListFilter,
+    boundary?: { updatedAt: string; createdAt: string; id: number },
+    limit?: number,
+) {
     return storage().query.userFavorites.findMany({
-        where: and(...filters),
+        where: and(
+            eq(userFavorites.userId, userId),
+            entityType ? eq(userFavorites.entityType, entityType) : undefined,
+            boundary
+                ? sql`(${userFavorites.updatedAt}, ${userFavorites.createdAt}, ${userFavorites.id}) < (${boundary.updatedAt}::timestamp, ${boundary.createdAt}::timestamp, ${boundary.id})`
+                : undefined,
+        ),
+        extras: {
+            cursorUpdatedAt:
+                sql<string>`to_char(${userFavorites.updatedAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+                    'cursor_updated_at',
+                ),
+            cursorCreatedAt:
+                sql<string>`to_char(${userFavorites.createdAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+                    'cursor_created_at',
+                ),
+        },
         orderBy: [
             desc(userFavorites.updatedAt),
             desc(userFavorites.createdAt),
             desc(userFavorites.id),
         ],
+        limit,
     });
+}
+
+export async function listUserFavorites(
+    filter: FavoriteListFilter,
+): Promise<SelectUserFavorite[]> {
+    return (await readUserFavorites(filter)).map(
+        ({ cursorUpdatedAt, cursorCreatedAt, ...row }) => row,
+    );
+}
+
+export async function listUserFavoritesPage({
+    limit,
+    cursor,
+    ...filter
+}: FavoriteListFilter & { limit: number; cursor?: string }) {
+    const codec = cursorCodec(
+        JSON.stringify(['favorites', filter.userId, filter.entityType ?? null]),
+        z.object({
+            updatedAt: z.iso.datetime(),
+            createdAt: z.iso.datetime(),
+            id: z.number().int().positive(),
+        }),
+    );
+    const rows = await readUserFavorites(
+        filter,
+        cursor === undefined ? undefined : codec.decode(cursor),
+        limit + 1,
+    );
+    const page = cursorPage(rows, limit, (row) =>
+        codec.encode({
+            updatedAt: row.cursorUpdatedAt,
+            createdAt: row.cursorCreatedAt,
+            id: row.id,
+        }),
+    );
+    return {
+        items: page.items.map(
+            ({ cursorUpdatedAt, cursorCreatedAt, ...row }) => row,
+        ),
+        nextCursor: page.nextCursor,
+    };
 }
 
 export async function setUserFavorite({

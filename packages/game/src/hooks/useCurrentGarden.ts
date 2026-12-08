@@ -429,7 +429,8 @@ function createProfileRaisedBed(
         id,
         name: `Profile raised bed ${id}`,
         blockId,
-        physicalId: `profile-raised-bed:${id}`,
+        // A farm position, as on real beds, so the bed shows its number plate.
+        physicalId: id.toString(),
         fields: mockRaisedBedFields(id, fieldOffset, now),
         appliedOperations: [],
         weedState: null,

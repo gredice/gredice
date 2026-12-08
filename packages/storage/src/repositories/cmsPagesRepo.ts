@@ -1,6 +1,19 @@
 import 'server-only';
+import { cursorCodec, cursorPage } from '@gredice/js/pagination';
 import { slugify } from '@gredice/js/slug';
-import { and, count, desc, eq, gt, isNotNull, ne, sql } from 'drizzle-orm';
+import {
+    and,
+    count,
+    desc,
+    eq,
+    getTableColumns,
+    gt,
+    isNotNull,
+    lt,
+    ne,
+    sql,
+} from 'drizzle-orm';
+import { z } from 'zod';
 import {
     cmsPageRevisions,
     cmsPages,
@@ -449,6 +462,45 @@ export async function getCmsPages(options: GetCmsPagesOptions = {}) {
     return directoriesCached(cacheKeys.cmsPagesList(stateKey), query, 300);
 }
 
+export function listPublishedCmsPages(page: {
+    beforeId?: number;
+    limit: number;
+}) {
+    return storage()
+        .select({
+            id: cmsPages.id,
+            slug: cmsPages.slug,
+            title: cmsPages.title,
+            contentKind: cmsPages.contentKind,
+            category: cmsPages.category,
+            tags: cmsPages.tags,
+            state: cmsPages.state,
+            publishedAt: cmsPages.publishedAt,
+            metaTitle: cmsPages.metaTitle,
+            metaDescription: cmsPages.metaDescription,
+            metaImageUrl: cmsPages.metaImageUrl,
+            metaImagePoiX: cmsPages.metaImagePoiX,
+            metaImagePoiY: cmsPages.metaImagePoiY,
+            seoImageUrl: cmsPages.seoImageUrl,
+            canonicalPath: cmsPages.canonicalPath,
+            noIndex: cmsPages.noIndex,
+            updatedAt: cmsPages.updatedAt,
+        })
+        .from(cmsPages)
+        .where(
+            and(
+                sql`${cmsPages.isDeleted} = false`,
+                sql`${cmsPages.state} = 'published'`,
+                isNotNull(cmsPages.publishedAt),
+                page.beforeId === undefined
+                    ? undefined
+                    : lt(cmsPages.id, page.beforeId),
+            ),
+        )
+        .orderBy(desc(cmsPages.id))
+        .limit(page.limit);
+}
+
 export async function getCmsPagesReadyForReviewCount() {
     const result = await storage()
         .select({ count: count() })
@@ -505,6 +557,53 @@ export async function getPublishedCmsNewsPages(
         .limit(limit);
 
     return rows;
+}
+
+export async function getPublishedCmsNewsPageOfResults(
+    options: GetPublishedCmsNewsPagesOptions & {
+        cursor?: string;
+        limit: number;
+    },
+) {
+    const codec = cursorCodec(
+        JSON.stringify([
+            'cms-news',
+            options.contentKind ?? null,
+            lowerTaxonomyValue(options.category),
+            lowerTaxonomyValue(options.tag),
+            options.publishedAfter?.toISOString() ?? null,
+        ]),
+        z.object({
+            publishedAt: z.iso.datetime(),
+            id: z.number().int().positive(),
+        }),
+    );
+    const boundary =
+        options.cursor === undefined ? undefined : codec.decode(options.cursor);
+    const rows = await storage()
+        .select({
+            ...getTableColumns(cmsPages),
+            cursorTimestamp: sql<string>`to_char(${cmsPages.publishedAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+        })
+        .from(cmsPages)
+        .where(
+            and(
+                newsPagePublicWhere(options),
+                isNotNull(cmsPages.publishedAt),
+                boundary
+                    ? sql`(${cmsPages.publishedAt}, ${cmsPages.id}) < (${boundary.publishedAt}::timestamp, ${boundary.id})`
+                    : undefined,
+            ),
+        )
+        .orderBy(desc(cmsPages.publishedAt), desc(cmsPages.id))
+        .limit(options.limit + 1);
+    const page = cursorPage(rows, options.limit, (row) =>
+        codec.encode({ publishedAt: row.cursorTimestamp, id: row.id }),
+    );
+    return {
+        items: page.items.map(({ cursorTimestamp, ...row }) => row),
+        nextCursor: page.nextCursor,
+    };
 }
 
 /** Direct durable source for Next's tagged public News cache. */

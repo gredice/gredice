@@ -26,6 +26,10 @@ test('homepage negotiates Markdown and preserves HTML and its Next.js cache head
     expect(body).toContain('## Kako funkcionira');
     expect(body).toContain('bez potrebe za vlastitim zemljištem');
     expect(body).toContain('Plaćaš odabranu sadnju i naručene radnje.');
+    expect(body).toMatch(
+        /Prva podignuta gredica uključena je uz narudžbu najmanje 9 sadnji/u,
+    );
+    expect(body).toContain('Dodatnu gredicu kupuješ suncokretima');
     expect(body).toContain('https://www.gredice.com/cjenik/cjenik.csv');
     expect(body).toContain('Dostava na adrese u Gradu Zagrebu');
     expect(body).toContain('(https://vrt.gredice.com)');
@@ -73,6 +77,23 @@ test('homepage negotiates Markdown and preserves HTML and its Next.js cache head
             markdown.headers()['content-type'],
         );
         expect(await head.text()).toBe('');
+    }
+});
+
+test('raised-bed and price-list HTML explain the first bed and extra beds', async ({
+    request,
+}) => {
+    for (const path of ['/podignuta-gredica', '/cjenik']) {
+        const response = await request.get(path);
+        expect(response.status()).toBe(200);
+        const body = await response.text();
+        expect(body).toContain('Cijena postavljanja gredice');
+        expect(body).toMatch(
+            /Prva podignuta gredica uključena je uz narudžbu najmanje 9 sadnji/u,
+        );
+        expect(body).toMatch(
+            /Dodatnu gredicu kupuješ suncokretima.+naruči najmanje 9 sadnji/u,
+        );
     }
 });
 
@@ -187,6 +208,86 @@ test('Markdown requests preserve published CMS pages and redirects', async ({
     });
     expect(redirect.status()).toBe(308);
     expect(redirect.headers().location).toBe('/llms.txt');
+});
+
+for (const [path, title, content] of [
+    [
+        '/docs',
+        'Gredice API dokumentacija',
+        '[OpenAPI specifikacija](https://www.gredice.com/openapi.json)',
+    ],
+    [
+        '/docs/api-versioning',
+        'Verzije i podrška za Gredice API',
+        '## Namjena API-ja',
+    ],
+    [
+        '/dostava-povrca-zagreb',
+        'Dostava svježeg povrća u Zagrebu',
+        'https://www.gredice.com/dostava',
+    ],
+    [
+        '/blokovi/kutne-kamene-stube',
+        'Kutne kamene stube',
+        'stubišta pod pravim kutom',
+    ],
+]) {
+    test(`${path}.md serves the public page as Markdown`, async ({
+        request,
+    }) => {
+        const markdown = await request.get(`${path}.md`, {
+            headers: { Accept: 'text/html' },
+        });
+        expect(markdown.status()).toBe(200);
+        expect(markdown.headers()['content-type']).toBe(
+            'text/markdown; charset=utf-8',
+        );
+        expect(markdown.headers().link).toBe(
+            `<https://www.gredice.com${path}>; rel="canonical"`,
+        );
+        expect(markdown.headers()['x-robots-tag']).toBe('noindex');
+        const body = await markdown.text();
+        expect(body.split('\n')[0]).toBe(`# ${title}`);
+        expect(body).toContain(content);
+        expect(body).not.toMatch(
+            /<script\b|<main\b|Preskoči na glavni sadržaj/u,
+        );
+    });
+}
+
+test('Markdown page twins support HEAD and preserve canonical redirects', async ({
+    request,
+}) => {
+    const head = await request.head('/docs.md');
+    expect(head.status()).toBe(200);
+    expect(head.headers()['content-type']).toBe('text/markdown; charset=utf-8');
+    expect(head.headers().link).toBe(
+        '<https://www.gredice.com/docs>; rel="canonical"',
+    );
+    expect(await head.text()).toBe('');
+
+    const markdown = await request.get('/blokovi/kamene-polustube.md', {
+        maxRedirects: 0,
+    });
+    expect(markdown.status()).toBe(308);
+    expect(markdown.headers().location).toBe('/blokovi/kutne-kamene-stube.md');
+});
+
+test('Markdown page twins return 404 for missing pages and non-content routes', async ({
+    request,
+}) => {
+    for (const path of [
+        '/missing-page-404-contract-test/nested.md',
+        '/openapi.json.md',
+        '/trag/grupa/test.md',
+    ]) {
+        const markdown = await request.get(path);
+        expect(markdown.status()).toBe(404);
+        expect(markdown.headers()['content-type']).toBe(
+            'text/markdown; charset=utf-8',
+        );
+        expect(await markdown.text()).toMatch(/^# 404\b/u);
+    }
 });
 
 test('sunflower offers match the packages in the initial HTML', async ({
@@ -554,7 +655,7 @@ test.describe('developer documentation', () => {
         const footer = page.locator('.site-footer');
         await expect(
             footer.getByRole('link', { name: 'API dokumentacija' }),
-        ).toHaveAttribute('href', 'https://api.gredice.com/');
+        ).toHaveAttribute('href', '/docs');
         await expect(
             footer.getByRole('link', { name: 'Gredice MCP server' }),
         ).toHaveAttribute('href', '/mcp');
@@ -604,6 +705,23 @@ test.describe('developer documentation', () => {
         await expect(
             page.getByRole('link', { name: 'OpenAPI specifikacija' }),
         ).toHaveAttribute('href', '/openapi.json');
+
+        const versionPolicy = page.getByRole('link', {
+            name: 'Pravila o verzijama i podršci',
+        });
+        await expect(versionPolicy).toHaveAttribute(
+            'href',
+            '/docs/api-versioning',
+        );
+        await versionPolicy.click();
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+            'Verzije i podrška za Gredice API',
+        );
+        await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+            'href',
+            'https://www.gredice.com/docs/api-versioning',
+        );
+        await expect(page.getByText('Sunset', { exact: true })).toBeVisible();
     });
 });
 

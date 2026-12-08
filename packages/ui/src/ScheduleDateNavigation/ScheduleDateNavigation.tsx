@@ -3,6 +3,7 @@ import { Link } from '../Link';
 import { Row } from '../Row';
 import { Typography } from '../Typography';
 import { cx } from '../utils';
+import { ScheduleDatePicker } from './ScheduleDatePicker';
 
 function formatDateParam(date: Date) {
     const year = date.getFullYear();
@@ -31,6 +32,8 @@ export interface ScheduleDateNavigationProps {
     paramName?: string;
     /** Reduces spacing and text size on narrow schedule headers. */
     compact?: boolean;
+    /** Makes the date label open a calendar to jump to any day. */
+    datePicker?: boolean;
 }
 
 /**
@@ -41,6 +44,7 @@ export function ScheduleDateNavigation({
     date,
     basePath,
     compact = false,
+    datePicker = false,
     paramName = 'date',
 }: ScheduleDateNavigationProps) {
     const dayOfWeek = new Intl.DateTimeFormat('hr-HR', {
@@ -58,6 +62,33 @@ export function ScheduleDateNavigation({
     const prevHref = buildHref(basePath, paramName, getOffsetDate(date, -1));
     const nextHref = buildHref(basePath, paramName, getOffsetDate(date, 1));
 
+    const dateLabel = (
+        <>
+            <Typography
+                level="body2"
+                component="span"
+                semiBold
+                className={cx(
+                    'block capitalize',
+                    compact && 'text-xs leading-tight sm:text-sm',
+                )}
+            >
+                {isToday ? 'Danas' : dayOfWeek}
+            </Typography>
+            <Typography
+                level="body2"
+                component="span"
+                className={cx(
+                    'block text-muted-foreground',
+                    compact && 'text-xs leading-tight sm:text-sm',
+                )}
+            >
+                {dateFormatted}
+            </Typography>
+        </>
+    );
+    const labelClassName = compact ? 'min-w-16 sm:min-w-20' : 'min-w-20';
+
     return (
         <Row
             spacing={compact ? undefined : 2}
@@ -73,32 +104,20 @@ export function ScheduleDateNavigation({
             >
                 <Left className="size-4 shrink-0" />
             </Link>
-            <div
-                className={cx(
-                    'text-center',
-                    compact ? 'min-w-16 sm:min-w-20' : 'min-w-20',
-                )}
-            >
-                <Typography
-                    level="body2"
-                    semiBold
-                    className={cx(
-                        'capitalize',
-                        compact && 'text-xs leading-tight sm:text-sm',
-                    )}
+            {datePicker ? (
+                <ScheduleDatePicker
+                    value={formatDateParam(date)}
+                    basePath={basePath}
+                    paramName={paramName}
+                    className={labelClassName}
                 >
-                    {isToday ? 'Danas' : dayOfWeek}
-                </Typography>
-                <Typography
-                    level="body2"
-                    className={cx(
-                        'text-muted-foreground',
-                        compact && 'text-xs leading-tight sm:text-sm',
-                    )}
-                >
-                    {dateFormatted}
-                </Typography>
-            </div>
+                    {dateLabel}
+                </ScheduleDatePicker>
+            ) : (
+                <div className={cx('text-center', labelClassName)}>
+                    {dateLabel}
+                </div>
+            )}
             <Link
                 href={nextHref}
                 title="Sljedeći dan"

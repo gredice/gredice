@@ -89,7 +89,8 @@ test('rollout default-off and partial readiness never touch absent pack tables',
             enabled: false,
             accountId: null,
             purchaseId,
-            layouts: [],
+            items: [],
+            nextCursor: null,
         });
         assert.equal(
             (await app.request(path, request(body()))).status,

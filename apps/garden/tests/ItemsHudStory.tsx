@@ -923,6 +923,7 @@ function createItemsHudQueryClient({
         sunflowers: {
             amount: accountSunflowers,
             history: [],
+            nextCursor: null,
         },
     });
     queryClient.setQueryData(['gardens'], [{ id: 1, isSandbox }]);

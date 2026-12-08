@@ -10,8 +10,12 @@ import {
     verifyMcpReadJwt,
 } from '../../../lib/auth/auth';
 import { accountCookieName } from '../../../lib/auth/sessionConfig';
+import { InvalidCursorError } from '../../../lib/http/pagination';
 import { resolveMcpAccountId } from '../../../lib/mcp/accountSelection';
-import { mcpPublicDocumentationUrl } from '../../../lib/mcp/publicMetadata';
+import {
+    mcpProtectedResourcePath,
+    mcpPublicDocumentationUrl,
+} from '../../../lib/mcp/publicMetadata';
 import { McpOperationNotApplicableError } from '../../../lib/mcp/toolErrors';
 import {
     getMcpResources,
@@ -30,7 +34,6 @@ import { readMcpResource } from './resources';
 const SUPPORTED_PROTOCOL_VERSIONS = ['2025-03-26', '2024-11-05'] as const;
 type SupportedProtocolVersion = (typeof SUPPORTED_PROTOCOL_VERSIONS)[number];
 const DEFAULT_PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[0];
-const PROTECTED_RESOURCE_PATH = '/.well-known/oauth-protected-resource/api/mcp';
 const logger = new Logger('api.mcp.server');
 const MAX_MCP_REQUEST_BODY_BYTES = 256 * 1024;
 const MCP_TOOL_TIMEOUT_MS = 8_000;
@@ -139,7 +142,7 @@ function baseUrlFromRequest(request: NextRequest) {
 }
 
 function buildChallenge(request: NextRequest, error = 'invalid_token') {
-    const metadataUrl = `${baseUrlFromRequest(request)}${PROTECTED_RESOURCE_PATH}`;
+    const metadataUrl = `${baseUrlFromRequest(request)}${mcpProtectedResourcePath}`;
     return `Bearer realm="gredice-mcp", error="${error}", scope="${MCP_SCOPES.read}", resource_metadata="${metadataUrl}"`;
 }
 
@@ -645,7 +648,9 @@ export async function handleMcpRequest(request: NextRequest) {
                         { headers: { 'x-correlation-id': correlationId } },
                     );
                 }
-                const isInvalidParams = error instanceof z.ZodError;
+                const isInvalidParams =
+                    error instanceof z.ZodError ||
+                    error instanceof InvalidCursorError;
                 const isTimeout = error instanceof ToolExecutionTimeoutError;
                 const errorType = isInvalidParams
                     ? 'invalid_params'
@@ -674,16 +679,20 @@ export async function handleMcpRequest(request: NextRequest) {
                         id,
                         error: {
                             code: isInvalidParams ? -32602 : -32603,
-                            message: isInvalidParams
-                                ? 'Invalid params'
-                                : isTimeout
-                                  ? 'Tool execution timed out'
-                                  : error instanceof Error
+                            message:
+                                error instanceof InvalidCursorError
                                     ? error.message
-                                    : 'Tool execution failed',
-                            data: isInvalidParams
-                                ? error.issues
-                                : { category: errorType },
+                                    : isInvalidParams
+                                      ? 'Invalid params'
+                                      : isTimeout
+                                        ? 'Tool execution timed out'
+                                        : error instanceof Error
+                                          ? error.message
+                                          : 'Tool execution failed',
+                            data:
+                                error instanceof z.ZodError
+                                    ? error.issues
+                                    : { category: errorType },
                         },
                     },
                     {
@@ -716,11 +725,9 @@ export async function handleMcpRequest(request: NextRequest) {
 
 export function getProtectedResourceMetadata(request: NextRequest) {
     const resource = `${baseUrlFromRequest(request)}/api/mcp`;
-    const issuer = process.env.AUTH_ISSUER_URL ?? baseUrlFromRequest(request);
 
     return NextResponse.json({
         resource,
-        authorization_servers: [issuer],
         bearer_methods_supported: ['header'],
         resource_documentation: mcpPublicDocumentationUrl,
         scopes_supported: [MCP_SCOPES.read, MCP_SCOPES.write, MCP_SCOPES.admin],

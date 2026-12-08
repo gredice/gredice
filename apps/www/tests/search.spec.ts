@@ -31,10 +31,8 @@ test.describe('public search filters', () => {
                     contentType: 'application/json',
                     json: {
                         query: 'rajcica',
-                        limit: 8,
-                        offset: 0,
-                        count: 2,
-                        results: [
+                        nextCursor: null,
+                        items: [
                             {
                                 entityId: 1,
                                 entityType: 'plant',
@@ -132,10 +130,8 @@ test.describe('public search filters', () => {
                     contentType: 'application/json',
                     json: {
                         query: 'snow',
-                        limit: 8,
-                        offset: 0,
-                        count: 8,
-                        results: Array.from({ length: 8 }, (_, index) => ({
+                        nextCursor: 'page-two',
+                        items: Array.from({ length: 8 }, (_, index) => ({
                             entityId: index + 1,
                             entityType: 'block',
                             category: 'blocks',
@@ -198,10 +194,8 @@ test.describe('public search filters', () => {
                     contentType: 'application/json',
                     json: {
                         query: 'luk',
-                        limit: 8,
-                        offset: 0,
-                        count: category === 'operations' ? 1 : 3,
-                        results:
+                        nextCursor: null,
+                        items:
                             category === 'operations'
                                 ? [
                                       {

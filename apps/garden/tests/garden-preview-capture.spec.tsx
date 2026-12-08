@@ -124,7 +124,9 @@ test('captures the real offscreen 3D garden as one nonblank 2400x1260 WebP', asy
                 return;
             }
 
-            await route.fulfill({ json: response });
+            await route.fulfill({
+                json: { items: response, nextCursor: null },
+            });
         },
     );
     await page.route('**/api/gredice/api/data/weather/now**', (route) =>

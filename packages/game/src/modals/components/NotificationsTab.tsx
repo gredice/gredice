@@ -1,4 +1,4 @@
-import { clientAuthenticated } from '@gredice/client';
+import { clientAuthenticated, listPushDevices } from '@gredice/client';
 import { GameMailboxIcon } from '@gredice/ui/GameIcons';
 import {
     Approved,
@@ -368,13 +368,7 @@ export function NotificationsTab({
 
     const devicesQuery = useQuery({
         queryKey: notificationDevicesKey,
-        queryFn: async () => {
-            const response =
-                await clientAuthenticated().api.notifications.devices.$get();
-            if (!response.ok)
-                throw new Error('Uređaji za obavijesti nisu učitani');
-            return (await response.json()).devices;
-        },
+        queryFn: listPushDevices,
     });
 
     const pushStatusQuery = useQuery({

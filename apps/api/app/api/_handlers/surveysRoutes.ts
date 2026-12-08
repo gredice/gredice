@@ -25,8 +25,43 @@ import {
     type AuthVariables,
     authValidator,
 } from '../../../lib/http/authValidator';
+import {
+    cursorCodec,
+    cursorPage,
+    paginationQuery,
+    paginationResponse,
+} from '../../../lib/http/pagination';
 
 const route = defineApiRoute<{ Variables: AuthVariables }>();
+
+const SurveyListQuery = z.object(paginationQuery());
+const SurveyListPosition = z.object({
+    id: z.string().min(1),
+    sortAt: z.iso.datetime(),
+});
+
+const SurveyAssignmentResponse = {
+    type: 'object',
+    required: ['id', 'surveyId', 'versionId', 'status', 'createdAt'],
+    properties: {
+        id: { type: 'string' },
+        surveyId: { type: 'string' },
+        versionId: { type: 'string' },
+        status: { type: 'string', enum: ['pending', 'started'] },
+        createdAt: { type: 'string', format: 'date-time' },
+    },
+};
+
+const SurveyAdminResponse = {
+    type: 'object',
+    required: ['survey', 'versions', 'assignmentCount', 'responseCount'],
+    properties: {
+        survey: { type: 'object' },
+        versions: { type: 'array', items: { type: 'object' } },
+        assignmentCount: { type: 'integer', minimum: 0 },
+        responseCount: { type: 'integer', minimum: 0 },
+    },
+};
 
 export const questionSettingsSchema = z
     .discriminatedUnion('type', [
@@ -185,15 +220,35 @@ const app = {
             description:
                 'List pending and started surveys assigned to the current user and account.',
             security: authSecurity,
+            responses: paginationResponse(SurveyAssignmentResponse),
         }),
+        zValidator('query', SurveyListQuery),
         authValidator(['user', 'admin']),
         async (context) => {
             const { accountId, userId } = context.get('authContext');
+            const { limit, cursor } = context.req.valid('query');
+            const codec = cursorCodec(
+                JSON.stringify(['survey-assignments', accountId, userId]),
+                SurveyListPosition,
+            );
             const assignments = await listAssignedSurveysForUser({
                 accountId,
                 userId,
+                page: {
+                    limit,
+                    after:
+                        cursor === undefined ? undefined : codec.decode(cursor),
+                },
             });
-            return context.json({ assignments }, 200);
+            const page = cursorPage(assignments, limit, ({ id, sortAt }) =>
+                codec.encode({ id, sortAt }),
+            );
+            return context.json({
+                items: page.items.map(
+                    ({ sortAt: _sortAt, ...assignment }) => assignment,
+                ),
+                nextCursor: page.nextCursor,
+            });
         },
     ),
     getAssignmentsByAssignmentId: route(
@@ -300,11 +355,26 @@ const app = {
             description:
                 'List survey definitions with version, assignment, and response counts for admins.',
             security: authSecurity,
+            responses: paginationResponse(SurveyAdminResponse),
         }),
+        zValidator('query', SurveyListQuery),
         authValidator(['admin']),
         async (context) => {
-            const surveys = await listSurveysAdmin();
-            return context.json({ surveys }, 200);
+            const { limit, cursor } = context.req.valid('query');
+            const codec = cursorCodec('surveys-admin', SurveyListPosition);
+            const rows = await listSurveysAdmin({
+                limit,
+                after: cursor === undefined ? undefined : codec.decode(cursor),
+            });
+            const page = cursorPage(rows, limit, ({ survey, sortAt }) =>
+                codec.encode({ id: survey.id, sortAt }),
+            );
+            return context.json({
+                items: page.items.map(
+                    ({ sortAt: _sortAt, ...survey }) => survey,
+                ),
+                nextCursor: page.nextCursor,
+            });
         },
     ),
     postAdminDefinitions: route(

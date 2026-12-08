@@ -3,7 +3,7 @@
 import { cx } from '@gredice/ui/utils';
 import { useMemo } from 'react';
 import { useGameFlags } from './GameFlagsContext';
-import { GameHud } from './GameHud';
+import { GameHudDynamic } from './GameHudDynamic';
 import styles from './GameScene.module.css';
 import { GardenOverview2DMap } from './GardenOverview2DMap';
 import { useBlockData } from './hooks/useBlockData';
@@ -72,7 +72,7 @@ export function GardenOverview2DContent({
     const isLoading = gardenLoading || blockDataLoading;
     const showDebugHud = debugHud ?? Boolean(flags.enableDebugHudFlag);
     const hud = !hideHud ? (
-        <GameHud
+        <GameHudDynamic
             debugHud={showDebugHud}
             noWeather={noWeather}
             suppressOpeningHud={suppressOpeningHud}

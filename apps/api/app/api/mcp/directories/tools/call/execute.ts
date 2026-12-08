@@ -3,6 +3,12 @@ import {
     normalizeDirectorySearchText,
 } from '@gredice/storage';
 import { z } from 'zod';
+import {
+    mcpListId,
+    mcpListScope,
+    paginateMcpList,
+} from '../../../../../../lib/mcp/listPagination';
+import { type McpToolInput, mcpToolInputs } from '../../../toolInputs';
 import { handleSearchEntities } from '../../searchEntities';
 
 type EntityStandardized = {
@@ -25,42 +31,6 @@ type EntityStandardized = {
     };
     [key: string]: unknown;
 };
-
-const GetPlantsSchema = z.object({
-    limit: z.number().int().min(1).max(100).default(50),
-    offset: z.number().int().min(0).default(0),
-    category: z.string().optional(),
-});
-
-const GetPlantSchema = z.object({
-    plantName: z.string().min(1),
-    includeSorts: z.boolean().default(false),
-});
-
-const SearchEntitiesSchema = z.object({
-    query: z.string().min(1),
-    entityTypes: z.array(z.string()).optional(),
-    limit: z.number().int().min(1).max(100).default(20),
-});
-
-const GetPlantSortsSchema = z.object({
-    plant_type: z.string().optional(),
-    limit: z.number().int().min(1).max(100).default(50),
-    offset: z.number().int().min(0).default(0),
-});
-
-const GetOperationsSchema = z.object({
-    category: z.string().optional(),
-    limit: z.number().int().min(1).max(100).default(50),
-    offset: z.number().int().min(0).default(0),
-});
-
-const GetSeedsSchema = z.object({
-    plant_type: z.string().optional(),
-    variety: z.string().optional(),
-    limit: z.number().int().min(1).max(100).default(50),
-    offset: z.number().int().min(0).default(0),
-});
 
 const DIRECTORY_ENTITY_TYPES = {
     plant: 'plant',
@@ -110,8 +80,33 @@ function extractSeedSortName(seed: EntityStandardized): string {
     return plantSort?.information?.name ?? '';
 }
 
-function paginate<T>(values: T[], limit: number, offset: number) {
-    return values.slice(offset, offset + limit);
+const directoryListPosition = z.object({ name: z.string(), id: mcpListId });
+
+function directoryListKey(entity: EntityStandardized) {
+    return { name: entityName(entity), id: entity.id };
+}
+
+function compareDirectoryListKeys(
+    a: z.infer<typeof directoryListPosition>,
+    b: z.infer<typeof directoryListPosition>,
+) {
+    return a.name.localeCompare(b.name, 'hr') || a.id - b.id;
+}
+
+function pageDirectoryEntities(
+    entities: EntityStandardized[],
+    input: { cursor?: string; limit: number },
+    name: string,
+    ...filter: (string | null)[]
+) {
+    return paginateMcpList(
+        entities,
+        input,
+        mcpListScope(name, ...filter),
+        directoryListPosition,
+        directoryListKey,
+        compareDirectoryListKeys,
+    );
 }
 
 async function getDirectoryEntities(
@@ -123,9 +118,7 @@ async function getDirectoryEntities(
         const entities =
             await getEntitiesFormatted<EntityStandardized>(entityTypeName);
         signal?.throwIfAborted();
-        return [...(entities ?? [])].sort((a, b) =>
-            entityName(a).localeCompare(entityName(b), 'hr'),
-        );
+        return entities ?? [];
     } catch {
         return [];
     }
@@ -148,35 +141,41 @@ export async function executeDirectoryTool(
     switch (name) {
         case 'directories/get-plants':
             return handleGetPlants(
-                GetPlantsSchema.parse(args),
+                mcpToolInputs[name].parse(args),
                 options?.signal,
             );
         case 'directories/get-plant':
-            return handleGetPlant(GetPlantSchema.parse(args), options?.signal);
+            return handleGetPlant(
+                mcpToolInputs[name].parse(args),
+                options?.signal,
+            );
         case 'directories/get-plant-sorts':
             return handleGetPlantSorts(
-                GetPlantSortsSchema.parse(args),
+                mcpToolInputs[name].parse(args),
                 options?.signal,
             );
         case 'directories/search-entities':
             return handleSearchEntities(
-                SearchEntitiesSchema.parse(args),
+                mcpToolInputs[name].parse(args),
                 options?.signal,
             );
         case 'directories/get-operations':
             return handleGetOperations(
-                GetOperationsSchema.parse(args),
+                mcpToolInputs[name].parse(args),
                 options?.signal,
             );
         case 'directories/get-seeds':
-            return handleGetSeeds(GetSeedsSchema.parse(args), options?.signal);
+            return handleGetSeeds(
+                mcpToolInputs[name].parse(args),
+                options?.signal,
+            );
         default:
             throw new DirectoryToolNotFoundError(name);
     }
 }
 
 async function handleGetPlants(
-    input: z.infer<typeof GetPlantsSchema>,
+    input: McpToolInput<'directories/get-plants'>,
     signal?: AbortSignal,
 ) {
     const allPlants = await getDirectoryEntities(
@@ -192,8 +191,15 @@ async function handleGetPlants(
           )
         : allPlants;
 
+    const page = pageDirectoryEntities(
+        filtered,
+        input,
+        'directories/get-plants',
+        input.category?.toLowerCase() || null,
+    );
     return {
-        plants: paginate(filtered, input.limit, input.offset).map((plant) => ({
+        ...page,
+        items: page.items.map((plant) => ({
             id: plant.id.toString(),
             name: entityName(plant),
             nameLatin: plant.information?.shortDescription || '',
@@ -201,13 +207,11 @@ async function handleGetPlants(
             category: plant.attributes?.category ?? null,
         })),
         total: filtered.length,
-        limit: input.limit,
-        offset: input.offset,
     };
 }
 
 async function handleGetPlant(
-    input: z.infer<typeof GetPlantSchema>,
+    input: McpToolInput<'directories/get-plant'>,
     signal?: AbortSignal,
 ) {
     const allPlants = await getDirectoryEntities(
@@ -216,9 +220,11 @@ async function handleGetPlant(
     );
     signal?.throwIfAborted();
     const term = normalizeDirectorySearchText(input.plantName);
-    const plant = allPlants.find((item) =>
-        entityMatchesPlantSearch(item, term),
-    );
+    const plant = allPlants
+        .filter((item) => entityMatchesPlantSearch(item, term))
+        .sort((a, b) =>
+            compareDirectoryListKeys(directoryListKey(a), directoryListKey(b)),
+        )[0];
 
     if (!plant) {
         return { error: `Biljka "${input.plantName}" nije pronađena` };
@@ -248,6 +254,9 @@ async function handleGetPlant(
                 sortPlantName === plant.information?.name
             );
         })
+        .sort((a, b) =>
+            compareDirectoryListKeys(directoryListKey(a), directoryListKey(b)),
+        )
         .map((sort) => ({
             id: sort.id.toString(),
             name: entityName(sort),
@@ -261,7 +270,7 @@ async function handleGetPlant(
 }
 
 async function handleGetPlantSorts(
-    input: z.infer<typeof GetPlantSortsSchema>,
+    input: McpToolInput<'directories/get-plant-sorts'>,
     signal?: AbortSignal,
 ) {
     const allSorts = await getDirectoryEntities(
@@ -277,20 +286,25 @@ async function handleGetPlantSorts(
           )
         : allSorts;
 
+    const page = pageDirectoryEntities(
+        filtered,
+        input,
+        'directories/get-plant-sorts',
+        input.plant_type?.toLowerCase() || null,
+    );
     return {
-        sorts: paginate(filtered, input.limit, input.offset).map((sort) => ({
+        ...page,
+        items: page.items.map((sort) => ({
             id: sort.id.toString(),
             name: entityName(sort),
             description: sort.information?.description || '',
         })),
         total: filtered.length,
-        limit: input.limit,
-        offset: input.offset,
     };
 }
 
 async function handleGetOperations(
-    input: z.infer<typeof GetOperationsSchema>,
+    input: McpToolInput<'directories/get-operations'>,
     signal?: AbortSignal,
 ) {
     const allOperations = await getDirectoryEntities(
@@ -306,28 +320,31 @@ async function handleGetOperations(
           )
         : allOperations;
 
+    const page = pageDirectoryEntities(
+        filtered,
+        input,
+        'directories/get-operations',
+        input.category?.toLowerCase() || null,
+    );
     return {
-        operations: paginate(filtered, input.limit, input.offset).map(
-            (operation) => ({
-                id: operation.id.toString(),
-                name: entityName(operation),
-                category:
-                    operation.attributes?.application ??
-                    operation.attributes?.frequency ??
-                    null,
-                description: operation.information?.description || '',
-                steps: operation.attributes?.steps ?? [],
-                tools: operation.attributes?.tools ?? [],
-            }),
-        ),
+        ...page,
+        items: page.items.map((operation) => ({
+            id: operation.id.toString(),
+            name: entityName(operation),
+            category:
+                operation.attributes?.application ??
+                operation.attributes?.frequency ??
+                null,
+            description: operation.information?.description || '',
+            steps: operation.attributes?.steps ?? [],
+            tools: operation.attributes?.tools ?? [],
+        })),
         total: filtered.length,
-        limit: input.limit,
-        offset: input.offset,
     };
 }
 
 async function handleGetSeeds(
-    input: z.infer<typeof GetSeedsSchema>,
+    input: McpToolInput<'directories/get-seeds'>,
     signal?: AbortSignal,
 ) {
     const allSeeds = await getDirectoryEntities(
@@ -351,8 +368,16 @@ async function handleGetSeeds(
         );
     }
 
+    const page = pageDirectoryEntities(
+        filtered,
+        input,
+        'directories/get-seeds',
+        input.plant_type?.toLowerCase() || null,
+        input.variety?.toLowerCase() || null,
+    );
     return {
-        seeds: paginate(filtered, input.limit, input.offset).map((seed) => ({
+        ...page,
+        items: page.items.map((seed) => ({
             id: seed.id.toString(),
             name: entityName(seed),
             plant_type: extractPlantName(seed) || null,
@@ -360,7 +385,5 @@ async function handleGetSeeds(
             description: seed.information?.description || '',
         })),
         total: filtered.length,
-        limit: input.limit,
-        offset: input.offset,
     };
 }

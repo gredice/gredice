@@ -93,16 +93,30 @@ test.describe('operation cover public surfaces', () => {
     test.setTimeout(360_000);
 
     test.beforeAll(async ({ request }) => {
-        const [illustrations, response] = await Promise.all([
-            readOperationCoverIllustrations(),
-            request.get(
-                `https://api.gredice.com/api/directories/entities/operation?operationCoverQa=${Date.now()}`,
-            ),
-        ]);
-        expect(response.ok()).toBe(true);
+        const illustrations = await readOperationCoverIllustrations();
         expect(illustrations.size).toBeGreaterThan(0);
 
-        const operations: DirectoryOperation[] = await response.json();
+        const url = new URL(
+            'https://api.gredice.com/api/directories/entities/operation',
+        );
+        url.searchParams.set('operationCoverQa', Date.now().toString());
+        url.searchParams.set('limit', '100');
+        const operations: DirectoryOperation[] = [];
+        for (;;) {
+            const response = await request.get(url.toString());
+            expect(response.ok()).toBe(true);
+            const page:
+                | DirectoryOperation[]
+                | { items: DirectoryOperation[]; nextCursor: string | null } =
+                await response.json();
+            if (Array.isArray(page)) {
+                operations.push(...page);
+                break;
+            }
+            operations.push(...page.items);
+            if (!page.nextCursor) break;
+            url.searchParams.set('cursor', page.nextCursor);
+        }
         const operationsById = new Map(
             operations.map((operation) => [operation.id, operation]),
         );

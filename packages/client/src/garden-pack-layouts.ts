@@ -1,3 +1,4 @@
+import { collectCursorPages } from '@gredice/js/paginationClient';
 import {
     gardenPackGroupPlacementBodySchema,
     gardenPackGroupPlacementPublicResponseSchema,
@@ -18,10 +19,11 @@ const layoutEndpoint = () =>
     clientAuthenticated().api.accounts.current['garden-packs'][':purchaseId']
         .layouts;
 type Endpoint = ReturnType<typeof layoutEndpoint>;
-export type GardenPackLayoutsResponse = InferResponseType<
-    Endpoint['$get'],
-    200
->;
+type GardenPackLayoutsPage = InferResponseType<Endpoint['$get'], 200>;
+export type GardenPackLayoutsResponse = Omit<
+    GardenPackLayoutsPage,
+    'items' | 'nextCursor'
+> & { layouts: GardenPackLayoutsPage['items'] };
 export type GardenPackGroupPlacementBody = InferRequestType<
     Endpoint[':layoutId']['place']['$post']
 >['json'];
@@ -53,23 +55,38 @@ export async function getGardenPackLayouts(
     purchaseId: string,
     options: { signal?: AbortSignal } = {},
 ) {
-    const response = await layoutEndpoint().$get(
-        { param: { purchaseId } },
-        { init: { signal: options.signal } },
-    );
-    const result = await response.json().catch(() => null);
-    const parsed = gardenPackLayoutsResponseSchema.safeParse(result);
-    if (
-        !response.ok ||
-        !parsed.success ||
-        parsed.data.purchaseId !== purchaseId
-    )
-        throw new GardenPackGroupPlacementRequestError(
-            response.status || 500,
-            'LAYOUT_READ_FAILED',
-            'Rasporede trenutačno nije moguće učitati.',
+    const loadPage = async (cursor?: string) => {
+        const response = await layoutEndpoint().$get(
+            { param: { purchaseId }, query: { cursor } },
+            { init: { signal: options.signal } },
         );
-    return parsed.data;
+        const result = await response.json().catch(() => null);
+        const parsed = gardenPackLayoutsResponseSchema.safeParse(result);
+        if (
+            !response.ok ||
+            !parsed.success ||
+            parsed.data.purchaseId !== purchaseId
+        )
+            throw new GardenPackGroupPlacementRequestError(
+                response.status || 500,
+                'LAYOUT_READ_FAILED',
+                'Rasporede trenutačno nije moguće učitati.',
+            );
+        return parsed.data;
+    };
+    const first = await loadPage();
+    const layouts = await collectCursorPages(async (cursor) => {
+        const page = cursor ? await loadPage(cursor) : first;
+        if (page.accountId !== first.accountId)
+            throw new Error('Account changed while loading pack layouts.');
+        return page;
+    });
+    return {
+        enabled: first.enabled,
+        accountId: first.accountId,
+        purchaseId,
+        layouts,
+    };
 }
 export async function placeGardenPackLayout(
     input: GardenPackGroupPlacementBody & {

@@ -52,6 +52,16 @@ async function GardenHome() {
                     }
                     deferDetails
                     suppressOpeningHud={suppressOpeningHud}
+                    trackAvatarFirstRoute={
+                        process.env.VERCEL_ENV === 'production'
+                    }
+                    trackGardenPerformance={
+                        process.env.VERCEL_ENV === 'production'
+                    }
+                    performanceRelease={process.env.VERCEL_GIT_COMMIT_SHA?.slice(
+                        0,
+                        12,
+                    )}
                 />
             </SignedIn>
             <SignedOut>

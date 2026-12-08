@@ -54,6 +54,13 @@ export function SuncokretChatTrigger({
     const medallionSize = size ?? (variant === 'hud' ? 'xl' : 'sm');
     const artworkSize = medallionPixels[medallionSize];
 
+    function preloadChat() {
+        const panel = target?.photoAnalysis
+            ? import('./SuncokretPhotoAnalysisChat')
+            : import('./SuncokretChatPanel');
+        void panel.catch(() => undefined);
+    }
+
     return (
         <span
             className={cx(
@@ -71,6 +78,8 @@ export function SuncokretChatTrigger({
                     action === 'toggle-default' ? chat.open : undefined
                 }
                 aria-haspopup="dialog"
+                onFocus={preloadChat}
+                onPointerEnter={preloadChat}
                 onClick={(event) => {
                     if (action === 'toggle-default') {
                         chat.toggleDefaultChat(event.currentTarget);

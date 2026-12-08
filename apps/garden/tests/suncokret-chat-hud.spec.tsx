@@ -37,6 +37,7 @@ function requestRecord(value: unknown): Record<string, unknown> | null {
 async function mockSuncokretRoutes(
     page: Page,
     status: typeof statusResponse = statusResponse,
+    paginateConversations = false,
 ) {
     page.on('pageerror', (error) => console.error(error));
     page.on('console', (message) => {
@@ -57,13 +58,19 @@ async function mockSuncokretRoutes(
             },
         }),
     );
-    await page.route('**/api/ai/suncokret/conversations?*', (route) =>
-        route.fulfill({
+    await page.route('**/api/ai/suncokret/conversations?*', (route) => {
+        const nextPage =
+            new URL(route.request().url()).searchParams.get('cursor') ===
+            'older';
+        return route.fulfill({
             json: {
-                conversations: [
+                nextCursor: paginateConversations && !nextPage ? 'older' : null,
+                items: [
                     {
-                        id: 'conversation-1',
-                        title: 'Priprema vrta za kišu',
+                        id: nextPage ? 'conversation-older' : 'conversation-1',
+                        title: nextPage
+                            ? 'Planiranje sjetve'
+                            : 'Priprema vrta za kišu',
                         model: 'openai/gpt-5.5',
                         gardenId: 1,
                         raisedBedId: null,
@@ -72,8 +79,8 @@ async function mockSuncokretRoutes(
                     },
                 ],
             },
-        }),
-    );
+        });
+    });
     await page.route(
         '**/api/ai/suncokret/conversations/conversation-1?*',
         (route) =>
@@ -382,12 +389,13 @@ test('the closed chat greets from a bubble that opens the chat once per session'
     ).toBeVisible();
     await expect(greeting).toHaveCount(0);
 
+    const composer = chat.getByRole('textbox', { name: 'Pitaj Suncokret' });
+    await composer.fill('Kako pripremiti vrt za kišu?');
     await chat.getByRole('button', { name: 'Zatvori' }).click();
     await expect(chat).toHaveCount(0);
     await expect(greeting).toHaveCount(0);
-    await expect(
-        page.getByRole('button', { name: 'Suncokret AI' }),
-    ).toBeVisible();
+    await page.getByRole('button', { name: 'Suncokret AI' }).click();
+    await expect(composer).toHaveValue('Kako pripremiti vrt za kišu?');
 });
 
 test('debug chat exposes the model picker', async ({ mount, page }) => {
@@ -441,7 +449,7 @@ test('exhausted daily and weekly usage is red and blocks sending', async ({
 });
 
 test('chat lists, opens, and starts conversations', async ({ mount, page }) => {
-    await mockSuncokretRoutes(page);
+    await mockSuncokretRoutes(page, statusResponse, true);
     await mount(<SuncokretChatHudStory />);
     await page.getByRole('button', { name: 'Suncokret AI' }).click();
 
@@ -449,6 +457,12 @@ test('chat lists, opens, and starts conversations', async ({ mount, page }) => {
     await expect(page.locator('[data-suncokret-conversations]')).toContainText(
         'Priprema vrta za kišu',
     );
+    const loadMore = page.getByRole('button', { name: 'Učitaj još razgovora' });
+    await loadMore.click();
+    const conversations = page.locator('[data-suncokret-conversations]');
+    await expect(conversations).toContainText('Planiranje sjetve');
+    await expect(conversations).toContainText('Priprema vrta za kišu');
+    await expect(loadMore).toHaveCount(0);
 
     await page.getByRole('button', { name: /Priprema vrta za kišu/ }).click();
     const chat = page.getByRole('dialog', {

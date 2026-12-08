@@ -18,6 +18,7 @@ export function GameSceneWrapper({
     enableGameProfileController,
     mockGarden,
     mockGardenProfile,
+    noSound,
     localHudPreview,
     localSandboxStorageKey,
     localSandboxInitialStacks,
@@ -48,12 +49,14 @@ export function GameSceneWrapper({
             localSandboxStorageKey={localSandboxStorageKey}
             mockGarden={mockGarden}
             mockGardenProfile={mockGardenProfile}
+            noSound={noSound}
             spriteBaseUrl={spriteBaseUrl}
             winterMode={winterMode}
         >
             <GameScene
                 enableGameProfileController={enableGameProfileController}
                 flags={flags}
+                noSound={noSound}
                 {...rest}
             />
         </GameRuntimeProvider>

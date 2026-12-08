@@ -27,8 +27,8 @@ function deps(
         isStorageEnabled: () => false,
         isStorageReady: async () => true,
         getPage: async () => ({
-            purchases: [],
-            hasMore: false,
+            items: [],
+
             nextCursor: null,
         }),
         getPurchase: async () => undefined,
@@ -85,8 +85,8 @@ test('default-off and missing guards return hidden inventory without pack-table 
     assert.deepEqual(await disabled.json(), {
         enabled: false,
         accountId: null,
-        purchases: [],
-        hasMore: false,
+        items: [],
+
         nextCursor: null,
     });
     assert.equal(accessed, false);
@@ -104,7 +104,7 @@ test('route owner derives from session, foreign detail is 404, pagination valida
                 isStorageEnabled: () => true,
                 getPage: async (accountId) => {
                     owners.push(accountId);
-                    return { purchases: [], hasMore: false, nextCursor: null };
+                    return { items: [], nextCursor: null };
                 },
                 getPurchase: async (accountId) => {
                     owners.push(accountId);

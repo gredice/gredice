@@ -1,4 +1,4 @@
-import { relations } from 'drizzle-orm';
+import { relations, sql } from 'drizzle-orm';
 import {
     boolean,
     index,
@@ -41,6 +41,12 @@ export const aiChatConversations = pgTable(
         index('ai_chat_conversations_account_idx').on(table.accountId),
         index('ai_chat_conversations_user_idx').on(table.userId),
         index('ai_chat_conversations_last_message_idx').on(table.lastMessageAt),
+        index('ai_chat_conversations_owner_activity_id_idx').on(
+            table.accountId,
+            table.userId,
+            sql`coalesce(${table.lastMessageAt}, ${table.createdAt})`,
+            sql`${table.id} collate "C"`,
+        ),
     ],
 );
 
