@@ -1,8 +1,9 @@
 'use client';
 
+import { SelectItems } from '@gredice/ui/SelectItems';
 import { Spinner } from '@gredice/ui/Spinner';
 import { unstable_rethrow, useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { AdminApprovalTask } from '../../../src/approvalTasks';
 import { getOperationScheduleActionFailureMessage } from '../schedule/operationScheduleActionResult';
 import { ApprovalTaskRow } from './ApprovalTaskRow';
@@ -27,6 +28,30 @@ function taskKey(task: AdminApprovalTask) {
     }
 }
 
+const allRaisedBeds = 'all';
+
+function raisedBedOptions(items: ApprovalTaskListItem[]) {
+    const beds = new Map<number, string | null | undefined>();
+    for (const { task } of items) {
+        if (task.raisedBedId != null && !beds.has(task.raisedBedId)) {
+            beds.set(task.raisedBedId, task.raisedBedPhysicalId);
+        }
+    }
+    return Array.from(beds, ([id, physicalId]) => ({
+        value: String(id),
+        label: physicalId ? `Gredica ${physicalId}` : `Gredica #${id}`,
+        physicalId,
+    })).sort((a, b) => {
+        if (a.physicalId && b.physicalId) {
+            return a.physicalId.localeCompare(b.physicalId, 'hr', {
+                numeric: true,
+            });
+        }
+        if (a.physicalId || b.physicalId) return a.physicalId ? -1 : 1;
+        return Number(a.value) - Number(b.value);
+    });
+}
+
 export function ApprovalTaskList({ items }: { items: ApprovalTaskListItem[] }) {
     const router = useRouter();
     const [hiddenKeys, setHiddenKeys] = useState<Set<string>>(() => new Set());
@@ -35,8 +60,24 @@ export function ApprovalTaskList({ items }: { items: ApprovalTaskListItem[] }) {
     const pendingKeys = useRef(new Set<string>());
     const listRef = useRef<HTMLUListElement>(null);
     const statusRef = useRef<HTMLDivElement>(null);
+    const [selectedRaisedBed, setSelectedRaisedBed] = useState(allRaisedBeds);
+    const bedOptions = useMemo(() => raisedBedOptions(items), [items]);
+    // Filtering helps only when the queue spans more than one choice.
+    const showRaisedBedFilter =
+        bedOptions.length > 1 ||
+        (bedOptions.length === 1 &&
+            items.some(({ task }) => task.raisedBedId == null));
+    // A bed drops out of the options once its requests are gone after a refresh.
+    const raisedBedFilter =
+        showRaisedBedFilter &&
+        bedOptions.some((option) => option.value === selectedRaisedBed)
+            ? selectedRaisedBed
+            : allRaisedBeds;
     const visibleItems = items.filter(
-        ({ task }) => !hiddenKeys.has(taskKey(task)),
+        ({ task }) =>
+            !hiddenKeys.has(taskKey(task)) &&
+            (raisedBedFilter === allRaisedBeds ||
+                String(task.raisedBedId) === raisedBedFilter),
     );
 
     async function resolveTask(
@@ -54,7 +95,10 @@ export function ApprovalTaskList({ items }: { items: ApprovalTaskListItem[] }) {
         );
         if (focusedIndex >= 0) {
             const nextRow = rows[focusedIndex + 1] ?? rows[focusedIndex - 1];
-            const nextButton = nextRow?.querySelector('button');
+            const nextButton =
+                nextRow?.querySelector<HTMLElement>(
+                    '[data-approval-primary-action]',
+                ) ?? nextRow?.querySelector('button');
             (nextButton ?? statusRef.current)?.focus({ preventScroll: true });
         }
 
@@ -101,6 +145,23 @@ export function ApprovalTaskList({ items }: { items: ApprovalTaskListItem[] }) {
 
     return (
         <>
+            {showRaisedBedFilter ? (
+                <div className="border-b px-3 py-3 sm:px-4">
+                    <SelectItems
+                        className="w-full sm:w-60"
+                        label="Gredica"
+                        value={raisedBedFilter}
+                        onValueChange={setSelectedRaisedBed}
+                        items={[
+                            { value: allRaisedBeds, label: 'Sve gredice' },
+                            ...bedOptions.map(({ value, label }) => ({
+                                value,
+                                label,
+                            })),
+                        ]}
+                    />
+                </div>
+            ) : null}
             <div
                 ref={statusRef}
                 role="status"
@@ -123,7 +184,11 @@ export function ApprovalTaskList({ items }: { items: ApprovalTaskListItem[] }) {
                         Obrada zahtjeva: {pendingCount}
                     </>
                 ) : visibleItems.length === 0 ? (
-                    'Nema zahtjeva za odobrenje.'
+                    raisedBedFilter === allRaisedBeds ? (
+                        'Nema zahtjeva za odobrenje.'
+                    ) : (
+                        'Nema zahtjeva za odobrenje za odabranu gredicu.'
+                    )
                 ) : (
                     `Zahtjevi za odobrenje: ${visibleItems.length}`
                 )}
