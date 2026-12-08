@@ -81,7 +81,7 @@ export function GardenVisitorAvatar({
         [model.shadowOnlyMaterial],
     );
 
-    useFrame(({ gl }, frameDelta) => {
+    useFrame(({ clock, gl }, frameDelta) => {
         const actor = actorRef.current;
         if (!actor) {
             return;
@@ -136,6 +136,7 @@ export function GardenVisitorAvatar({
             crouchAmount: crouchAmountRef.current,
             delta,
             distanceWalked: distanceWalkedRef.current,
+            elapsed: clock.elapsedTime,
             grounded: targetGroundedRef.current,
             headPitch: targetHeadPitchRef.current,
             rig: model.rig,

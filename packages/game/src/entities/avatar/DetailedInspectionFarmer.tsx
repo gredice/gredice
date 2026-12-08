@@ -165,6 +165,7 @@ export function DetailedInspectionFarmer({
             crouchAmount: 0,
             delta,
             distanceWalked: distanceWalkedRef.current,
+            elapsed: clock.elapsedTime,
             grounded: true,
             headPitch: Math.sin(clock.elapsedTime * 0.7) * 0.035,
             rig: model.rig,

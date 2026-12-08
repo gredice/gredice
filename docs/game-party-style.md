@@ -832,14 +832,35 @@ tier.
   old figure wore a red shirt and blue overalls.
 - The rig is unchanged: the same nodes, transforms, parents, mesh names and
   17 material names, one material per node, so `GardenAvatar.tsx` needed no
-  change. `farmerAvatarAsset.unit.ts` pins it.
+  change. `gardenAvatarModels.unit.ts` pins it.
 - 6,806 triangles against 3,020, and the GLB grew from 105,160 to 153,640
   bytes. The figure is 1.65 game units tall against 1.54.
 - `assets/scripts/party-animals.py -- --asset FarmerAvatar` runs
-  `party_animals/farmeravatar.py`; a rerun gives a byte-identical GLB. It
+  `party_avatars/farmeravatar.py`; a rerun gives a byte-identical GLB. It
   was saved and exported with Blender 5.3.0.
 - `docs/farmer-avatar-2026` holds the captures, checked by
   `playwright.farmer-avatar.config.ts`.
+
+## Garden avatars
+
+Done 2026-12-08. Every built-in profile portrait now has its own figure,
+and the game puts the player in the one that matches their portrait
+(GAME_ART.md, "Avatar"). `FarmerAvatar` stays the default.
+
+- 29 avatars, each built from scratch in its own module in
+  `assets/scripts/party_avatars/` on the shared `figure.py` kit. Groups of
+  figures share helpers: creatures, costumes, outfits, robots and bugs.
+- 25 are two-legged figures on the default rig. At the owner's request the
+  bumblebee and the butterfly are hovering bugs, the ladybug crawls on six
+  legs, and the garden frog hops. Each of the four has its own rig kind and
+  motion (GAME_ART.md, "Kinds").
+- 5,056 to 7,500 triangles each (mean 6,650). The GLBs are 111 to 171 KB,
+  4.0 MB in all, and each loads only when it is worn.
+- Each figure was designed against its portrait and reviewed by a separate
+  art director. Anything that did not pass was revised, then checked again
+  against the review.
+- `docs/garden-avatars-2026` holds each figure's capture next to its
+  portrait, checked by `playwright.garden-avatars.config.ts`.
 
 ## Not done yet
 

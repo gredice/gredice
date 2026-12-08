@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import {
-    FarmerAvatarFixture,
-    type FarmerAvatarShot,
-} from '../../../packages/game/tests/FarmerAvatarFixture';
+    GardenAvatarFixture,
+    type GardenAvatarShot,
+} from '../../../packages/game/tests/GardenAvatarFixture';
 
-const shots: { name: string; night?: boolean; shot: FarmerAvatarShot }[] = [
+const shots: { name: string; night?: boolean; shot: GardenAvatarShot }[] = [
     { name: 'turnaround', shot: 'turnaround' },
     { name: 'turnaround-night', night: true, shot: 'turnaround' },
     { name: 'action', shot: 'action' },
@@ -34,7 +34,7 @@ for (const { name, night, shot } of shots) {
             return route.continue();
         });
         const fixture = await mount(
-            <FarmerAvatarFixture night={night} shot={shot} />,
+            <GardenAvatarFixture night={night} shot={shot} />,
         );
         await expect(fixture).toHaveAttribute('data-ready', 'true');
         await expect(fixture).toHaveScreenshot(`${name}.png`, {

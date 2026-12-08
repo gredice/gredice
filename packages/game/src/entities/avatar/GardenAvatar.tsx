@@ -7,6 +7,7 @@ import {
     useLayoutEffect,
     useMemo,
     useRef,
+    useState,
 } from 'react';
 import {
     type Group,
@@ -24,11 +25,13 @@ import { useGameAnalytics } from '../../analytics/GameAnalyticsContext';
 import { avatarStrideLength } from '../../audio/leafStepState';
 import { useAvatarLeafCrunch } from '../../audio/useAvatarLeafCrunch';
 import { blockInteractionPassthroughUserDataKey } from '../../controls/BlockInteractionResolver';
+import type { GameAssetName } from '../../data/models';
 import { useBlockData } from '../../hooks/useBlockData';
 import {
     type GameQualityProfileTier,
     getGameQualityAutoProfileMetrics,
 } from '../../scene/gameQuality';
+import { loadGameGLTF } from '../../scene/resources/gameGLTFResources';
 import {
     sceneFrameRates,
     useSceneTimeInvalidation,
@@ -41,7 +44,7 @@ import {
     useGameState,
     useGameStateStore,
 } from '../../useGameState';
-import { useGameGLTF } from '../../utils/useGameGLTF';
+import { resolveGameAssetModelUrl, useGameGLTF } from '../../utils/useGameGLTF';
 import { useActorGroundingShadow } from '../animals/ActorGroundingShadows';
 import {
     ActorSpeechBubble,
@@ -68,6 +71,16 @@ import {
 } from '../pathfinding/pathfindingClient';
 import { usePathfindingTask } from '../pathfinding/usePathfinding';
 import { GardenAvatarCollisionDebug } from './GardenAvatarCollisionDebug';
+import {
+    defaultGardenAvatarAsset,
+    type GardenAvatarKind,
+    getGardenAvatarConfig,
+} from './gardenAvatarAssets';
+import {
+    animateGardenAvatarBugRig,
+    type GardenAvatarBugRig,
+    prepareGardenAvatarBugRig,
+} from './gardenAvatarBugRig';
 import {
     getGardenAvatarPerspectiveEntryPosition,
     getGardenAvatarThirdPersonCameraDistance,
@@ -120,9 +133,37 @@ import {
 import type { GardenAvatarPresenceState } from './gardenVisitorPresence';
 
 export const avatarModelScale = 0.697;
-const avatarEyeHeight = 1.2;
-const avatarSpeechBubbleOffsetY = 1.85;
-const avatarCrouchEyeHeight = 0.9;
+// Game units above the avatar's feet. `framed` kinds are small enough that
+// the third-person camera comes in closer, in proportion to the eye height.
+const avatarKindHeights = {
+    figure: {
+        standing: 1.2,
+        crouching: 0.9,
+        speechBubble: 1.85,
+        framed: false,
+    },
+    flyer: { standing: 1, crouching: 0.8, speechBubble: 1.85, framed: false },
+    crawler: {
+        standing: 0.42,
+        crouching: 0.34,
+        speechBubble: 0.8,
+        framed: true,
+    },
+    hopper: {
+        standing: 0.5,
+        crouching: 0.45,
+        speechBubble: 0.95,
+        framed: true,
+    },
+} satisfies Record<
+    GardenAvatarKind,
+    {
+        standing: number;
+        crouching: number;
+        speechBubble: number;
+        framed: boolean;
+    }
+>;
 const avatarWalkSpeed = 2.15;
 const avatarRunSpeed = 4.68;
 const avatarCrouchSpeed = 0.63;
@@ -194,7 +235,8 @@ function applyFishingBoatOarPose({
     }
 }
 
-type AvatarRig = {
+type GardenAvatarFigureRig = {
+    kind: 'figure';
     armLeft: Object3D | undefined;
     armRight: Object3D | undefined;
     body: Object3D | undefined;
@@ -214,6 +256,9 @@ type AvatarRig = {
         legRight: number;
     };
 };
+
+type GardenAvatarRig = GardenAvatarFigureRig | GardenAvatarBugRig;
+const posedGardenAvatarRigs = new WeakSet<GardenAvatarRig>();
 
 type AvatarRoamState = {
     destination?: GardenAvatarPoint;
@@ -279,7 +324,10 @@ export function dampGardenAvatarAngle(
     return current + difference * (1 - Math.exp(-damping * delta));
 }
 
-export function prepareGardenAvatarModel(root: Object3D) {
+export function prepareGardenAvatarModel(
+    root: Object3D,
+    assetName: GameAssetName = defaultGardenAvatarAsset,
+) {
     const meshes: Mesh[] = [];
     const materials = new Map<Mesh, Mesh['material']>();
     root.traverse((object) => {
@@ -293,13 +341,7 @@ export function prepareGardenAvatarModel(root: Object3D) {
         materials.set(object, object.material);
     });
 
-    const armLeft = root.getObjectByName('FarmerAvatar_ArmPivot_L');
-    const armRight = root.getObjectByName('FarmerAvatar_ArmPivot_R');
-    const body = root.getObjectByName('FarmerAvatar_BodyPivot');
-    const head = root.getObjectByName('FarmerAvatar_HeadPivot');
-    const legLeft = root.getObjectByName('FarmerAvatar_LegPivot_L');
-    const legRight = root.getObjectByName('FarmerAvatar_LegPivot_R');
-
+    const config = getGardenAvatarConfig(assetName);
     return {
         meshes,
         materials,
@@ -308,26 +350,44 @@ export function prepareGardenAvatarModel(root: Object3D) {
             colorWrite: false,
             depthWrite: false,
         }),
-        rig: {
-            armLeft,
-            armRight,
-            body,
-            elbowLeft: root.getObjectByName('FarmerAvatar_ElbowPivot_L'),
-            elbowRight: root.getObjectByName('FarmerAvatar_ElbowPivot_R'),
-            head,
-            kneeLeft: root.getObjectByName('FarmerAvatar_KneePivot_L'),
-            kneeRight: root.getObjectByName('FarmerAvatar_KneePivot_R'),
-            legLeft,
-            legRight,
-            restY: {
-                armLeft: armLeft?.position.y ?? 0,
-                armRight: armRight?.position.y ?? 0,
-                body: body?.position.y ?? 0,
-                head: head?.position.y ?? 0,
-                legLeft: legLeft?.position.y ?? 0,
-                legRight: legRight?.position.y ?? 0,
-            },
-        } satisfies AvatarRig,
+        rig:
+            config.kind === 'figure'
+                ? prepareGardenAvatarFigureRig(root, assetName)
+                : prepareGardenAvatarBugRig(root, assetName, config),
+    };
+}
+
+function prepareGardenAvatarFigureRig(
+    root: Object3D,
+    assetName: GameAssetName,
+): GardenAvatarFigureRig {
+    const armLeft = root.getObjectByName(`${assetName}_ArmPivot_L`);
+    const armRight = root.getObjectByName(`${assetName}_ArmPivot_R`);
+    const body = root.getObjectByName(`${assetName}_BodyPivot`);
+    const head = root.getObjectByName(`${assetName}_HeadPivot`);
+    const legLeft = root.getObjectByName(`${assetName}_LegPivot_L`);
+    const legRight = root.getObjectByName(`${assetName}_LegPivot_R`);
+
+    return {
+        kind: 'figure',
+        armLeft,
+        armRight,
+        body,
+        elbowLeft: root.getObjectByName(`${assetName}_ElbowPivot_L`),
+        elbowRight: root.getObjectByName(`${assetName}_ElbowPivot_R`),
+        head,
+        kneeLeft: root.getObjectByName(`${assetName}_KneePivot_L`),
+        kneeRight: root.getObjectByName(`${assetName}_KneePivot_R`),
+        legLeft,
+        legRight,
+        restY: {
+            armLeft: armLeft?.position.y ?? 0,
+            armRight: armRight?.position.y ?? 0,
+            body: body?.position.y ?? 0,
+            head: head?.position.y ?? 0,
+            legLeft: legLeft?.position.y ?? 0,
+            legRight: legRight?.position.y ?? 0,
+        },
     };
 }
 
@@ -335,6 +395,7 @@ export function animateGardenAvatarRig({
     crouchAmount,
     delta,
     distanceWalked,
+    elapsed,
     grounded,
     headPitch,
     walkAmount,
@@ -344,12 +405,39 @@ export function animateGardenAvatarRig({
     crouchAmount: number;
     delta: number;
     distanceWalked: number;
+    elapsed: number;
     grounded: boolean;
     headPitch: number;
     walkAmount: number;
-    rig: AvatarRig;
+    rig: GardenAvatarRig;
     seated?: boolean;
 }) {
+    // A rig's first frame takes the pose outright: a model put on mid-walk,
+    // on a seat or in a jump must not ease in from its rest pose.
+    const poseDamping = posedGardenAvatarRigs.has(rig)
+        ? 1 - Math.exp(-12 * delta)
+        : 1;
+    posedGardenAvatarRigs.add(rig);
+    const clampedHeadPitch = MathUtils.clamp(
+        headPitch,
+        -avatarHeadPitchLimit,
+        avatarHeadPitchLimit,
+    );
+    if (rig.kind !== 'figure') {
+        animateGardenAvatarBugRig({
+            crouchAmount,
+            distanceWalked,
+            elapsed,
+            grounded,
+            headPitch: clampedHeadPitch,
+            poseDamping,
+            rig,
+            seated,
+            walkAmount,
+        });
+        return;
+    }
+
     const walkPhase = (distanceWalked / avatarStrideLength) * Math.PI * 2;
     const phaseSine = Math.sin(walkPhase);
     const legSwing = grounded ? phaseSine * 0.44 * walkAmount : -0.2;
@@ -370,7 +458,6 @@ export function animateGardenAvatarRig({
     const rightLegRotation = seated ? 1.02 : -legSwing;
     const leftArmRotation = seated ? -0.46 : -armSwing;
     const rightArmRotation = seated ? -0.46 : armSwing;
-    const poseDamping = 1 - Math.exp(-12 * delta);
     const crouchLegDrop =
         avatarCrouchLowerLegLength * (1 - Math.cos(crouchAmount * 0.82));
 
@@ -484,11 +571,7 @@ export function animateGardenAvatarRig({
         );
         rig.head.rotation.x = MathUtils.lerp(
             rig.head.rotation.x,
-            MathUtils.clamp(
-                headPitch,
-                -avatarHeadPitchLimit,
-                avatarHeadPitchLimit,
-            ),
+            clampedHeadPitch,
             poseDamping,
         );
         rig.head.rotation.z = MathUtils.lerp(
@@ -512,6 +595,7 @@ type AvatarCameraEntryPose = {
 
 function GardenAvatarCamera({
     actorRef,
+    avatarKind,
     crouchAmountRef,
     entryPose,
     groundYRef,
@@ -521,6 +605,7 @@ function GardenAvatarCamera({
     zoomingRef,
 }: {
     actorRef: RefObject<Group | null>;
+    avatarKind: GardenAvatarKind;
     crouchAmountRef: RefObject<number>;
     entryPose: AvatarCameraEntryPose;
     groundYRef: RefObject<number>;
@@ -581,22 +666,27 @@ function GardenAvatarCamera({
             Math.sin(pitch),
             horizontalForward.z * Math.cos(pitch),
         );
+        const { standing, crouching, framed } = avatarKindHeights[avatarKind];
 
         if (view === 'first-person') {
             desiredPositionRef.current.set(
                 actor.position.x,
                 actor.position.y +
-                    MathUtils.lerp(
-                        avatarEyeHeight,
-                        avatarCrouchEyeHeight,
-                        crouchAmount,
-                    ),
+                    MathUtils.lerp(standing, crouching, crouchAmount),
                 actor.position.z,
             );
             lookTargetRef.current
                 .copy(desiredPositionRef.current)
                 .addScaledVector(lookDirection, 4);
         } else {
+            const framingScale = framed
+                ? MathUtils.lerp(standing, crouching, crouchAmount) /
+                  MathUtils.lerp(
+                      avatarKindHeights.figure.standing,
+                      avatarKindHeights.figure.crouching,
+                      crouchAmount,
+                  )
+                : 1;
             const orbitDirection = orbitDirectionRef.current.set(
                 horizontalForward.x * Math.cos(pitch),
                 Math.sin(pitch),
@@ -605,7 +695,8 @@ function GardenAvatarCamera({
             lookTargetRef.current.set(
                 actor.position.x,
                 actor.position.y +
-                    getGardenAvatarThirdPersonCameraTargetHeight(crouchAmount),
+                    getGardenAvatarThirdPersonCameraTargetHeight(crouchAmount) *
+                        framingScale,
                 actor.position.z,
             );
             desiredPositionRef.current
@@ -615,7 +706,7 @@ function GardenAvatarCamera({
                     -getGardenAvatarThirdPersonCameraDistance({
                         aspect: camera.aspect,
                         crouchAmount,
-                    }),
+                    }) * framingScale,
                 );
             desiredPositionRef.current.y = Math.max(
                 desiredPositionRef.current.y,
@@ -686,8 +777,39 @@ function GardenAvatarCamera({
     );
 }
 
+/**
+ * The model the avatar wears. A newly picked model replaces the worn one
+ * only once its GLB has loaded, so the actor, its pose and the camera carry
+ * on meanwhile, and a load that fails leaves the worn model on. Loading
+ * through `loadGameGLTF` registers the GLB with the resource cache even when
+ * a later pick wins the race, so the cache can evict it.
+ */
+function useWornGardenAvatarAsset(assetName: GameAssetName) {
+    const appBaseUrl = useGameState((state) => state.appBaseUrl);
+    const [wornAssetName, setWornAssetName] = useState(assetName);
+    useEffect(() => {
+        if (assetName === wornAssetName) {
+            return;
+        }
+        let current = true;
+        loadGameGLTF(resolveGameAssetModelUrl(appBaseUrl, assetName)).then(
+            () => {
+                if (current) {
+                    setWornAssetName(assetName);
+                }
+            },
+            () => undefined,
+        );
+        return () => {
+            current = false;
+        };
+    }, [appBaseUrl, assetName, wornAssetName]);
+    return wornAssetName;
+}
+
 export function GardenAvatar({
     activationRequest = 0,
+    assetName = defaultGardenAvatarAsset,
     firstRouteAnalyticsQualityTier,
     initialSpawnPoint,
     interactiveBlockIds,
@@ -698,6 +820,7 @@ export function GardenAvatar({
     stacks,
 }: {
     activationRequest?: number;
+    assetName?: GameAssetName;
     firstRouteAnalyticsQualityTier?: GameQualityProfileTier;
     initialSpawnPoint?: Pick<GardenAvatarPoint, 'x' | 'z'>;
     interactiveBlockIds?: ReadonlySet<string>;
@@ -707,7 +830,8 @@ export function GardenAvatar({
     showActivationPrompt?: boolean;
     stacks: Stack[] | undefined;
 }) {
-    const gltf = useGameGLTF('FarmerAvatar');
+    const wornAssetName = useWornGardenAvatarAsset(assetName);
+    const gltf = useGameGLTF(wornAssetName);
     const { data: blockData } = useBlockData();
     const gameStateStore = useGameStateStore();
     const { track } = useGameAnalytics();
@@ -817,8 +941,8 @@ export function GardenAvatar({
     }, [setView]);
     const model = useMemo(() => {
         const scene = gltf.scene.clone(true);
-        return { ...prepareGardenAvatarModel(scene), scene };
-    }, [gltf.scene]);
+        return { ...prepareGardenAvatarModel(scene, wornAssetName), scene };
+    }, [gltf.scene, wornAssetName]);
     const world = useMemo(
         () => createGardenAvatarCollisionWorld({ blockData, stacks }),
         [blockData, stacks],
@@ -1102,13 +1226,13 @@ export function GardenAvatar({
                     : (model.materials.get(mesh) ?? mesh.material);
         }
         gl.shadowMap.needsUpdate = true;
-    }, [gl, model.materials, model.meshes, model.shadowOnlyMaterial, view]);
+    }, [gl, model, view]);
 
     useEffect(
         () => () => {
             model.shadowOnlyMaterial.dispose();
         },
-        [model.shadowOnlyMaterial],
+        [model],
     );
 
     useEffect(
@@ -2138,6 +2262,7 @@ export function GardenAvatar({
             crouchAmount: crouchAmountRef.current,
             delta,
             distanceWalked: distanceWalkedRef.current,
+            elapsed: now,
             grounded: groundedRef.current,
             headPitch: view === 'overview' ? 0 : pitchRef.current,
             rig: model.rig,
@@ -2236,7 +2361,7 @@ export function GardenAvatar({
                 <ActorSpeechBubble
                     actorRef={actorRef}
                     message={speechMessage}
-                    offsetY={avatarSpeechBubbleOffsetY}
+                    offsetY={avatarKindHeights[model.rig.kind].speechBubble}
                 />
             ) : null}
             {collisionDebugVisible ? (
@@ -2249,6 +2374,7 @@ export function GardenAvatar({
             {view !== 'overview' ? (
                 <GardenAvatarCamera
                     actorRef={actorRef}
+                    avatarKind={model.rig.kind}
                     crouchAmountRef={crouchAmountRef}
                     entryPose={cameraEntryPoseRef.current}
                     groundYRef={groundYRef}

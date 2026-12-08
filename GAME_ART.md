@@ -1265,7 +1265,7 @@ Animals are rebuilt from scratch, never smoothed in place.
 `party_animals/kit.py`: primitives with clean topology, the face kit, leg,
 foot, wing and tail builders, markings, and the checks below. All 18 animals
 have a module; Cow and Cat are the templates. A new animal gets its own
-module. The farmer avatar has one too (`farmeravatar.py`, see
+module. The garden avatars have theirs in `party_avatars/` (see
 [Avatar](#avatar)). `party-pass-animals.py`, the earlier in-place pass, is
 retired.
 
@@ -1867,15 +1867,40 @@ Known exceptions, from the clips and code rather than the models:
 
 ## Avatar
 
-Rebuilt 2026-12-07, the owner's pick from three options. The farmer avatar
-(`FarmerAvatar`), the figure players walk round their garden, is the gardener
-of the profile portraits (`packages/ui/src/Avatar/assets/farmer-male.webp`)
-as a toy figure. It follows the [Animals](#animals) rules where they apply
-to a person: built from scratch on the kit, one soft form per mass, the face
-kit, flat colour, nothing under 0.03 game units.
+Every profile avatar a player can pick (`packages/ui/src/Avatar/assets`) has
+a figure the player walks round the garden as: the portrait come to life as
+a toy. `FarmerAvatar`, the gardener of the `farmer-male` portrait, is the
+default, for players with no avatar, a custom picture or an unknown one, and
+for the farm's own farmer. The figures follow the
+[Animals](#animals) rules where they apply to a person: built from scratch
+on the kit, one soft form per mass, the face kit, flat colour, nothing under
+0.03 game units.
 
-- About 2.5 heads tall. A big head with fuller cheeks, 0.65 game units
-  wide, overlaps a pear-shaped body, with no neck.
+- Recognisable first. A player must match the figure to the portrait at a
+  glance from the game camera: the silhouette (hat, hair, ears, wings,
+  beard) and the portrait's colours carry it, then the outfit and the face.
+- One family. Every figure shares the rig, the proportions (about 2.5 heads
+  tall, a big head with fuller cheeks overlapping a pear-shaped body, no
+  neck), the face kit and the finish, so a cat, a robot and a grandma stand
+  together. Animals are toys on two legs, like their portraits, except the
+  bugs and the frog, which move as what they are (see [Kinds](#kinds)).
+- The top of the figure carries it. The camera sees the crown, hat, hair,
+  ears and shoulders first.
+- Round limbs. Each segment starts on a ball centred on its pivot, so no
+  pose opens a joint.
+- The portraits' face in the game's face kit: oval ink eyes set wide with a
+  glint at the viewer's upper left, big blush, a small ink smile, a round
+  nose, short brows or none. Tune it to the game camera:
+  - The smile is about as wide as the nose and well below it. A wide smile
+    close under the nose reads as a moustache from above.
+  - The inner end of each brow is the higher one. Level or lower, the brows
+    read as a frown under the fringe.
+  - Glasses are thin rims round the eyes, never over them.
+
+### The default figure
+
+Rebuilt 2026-12-07, the owner's pick from three options.
+
 - The portraits' sun hat, worn far back: a tall soft crown, half of it
   under the green band, and a wide brim that slopes down all round and
   frames the head from behind. It is tipped 24° back, so the front of the
@@ -1885,23 +1910,55 @@ kit, flat colour, nothing under 0.03 game units.
   comes down over it; hair standing through a brim shows as a brown patch.
 - Round bib overalls with one wide pocket, straps over the shoulders and
   down the back, square gold buckles, and the portraits' open collar. Long
-  sleeves and mitten hands.
-- Round limbs. Each segment starts on a ball centred on its pivot, so no
-  pose opens a joint. Tall wellingtons on a sole: the trousers' knee ball
-  sits in the boot's open top, so the boot turns about the knee.
-- The portraits' face in the game's face kit: oval ink eyes set wide with a
-  glint at the viewer's upper left, a round nose, big blush, short brows and
-  a small ink smile. Tune it to the game camera:
-  - The smile is about as wide as the nose and well below it. A wide smile
-    close under the nose reads as a moustache from above.
-  - The inner end of each brow is the higher one. Level or lower, the brows
-    read as a frown under the fringe.
+  sleeves and mitten hands. Tall wellingtons on a sole: the trousers' knee
+  ball sits in the boot's open top, so the boot turns about the knee.
+
+These parts are the shared builders in `party_avatars/figure.py`
+(`overalls`, `limbs`, `head`, `face`, `sun_hat`), and the gardeners reuse
+them.
+
+### The avatars
+
+Every built-in portrait has its figure, captured next to its portrait in
+`docs/garden-avatars-2026/<avatar id>.png`.
+
+| Avatar | Asset | Kind | Reads as |
+| --- | --- | --- | --- |
+| `farmer-male` | `FarmerAvatar` | figure | The default: straw sun hat worn far back, chestnut hair, green bib overalls |
+| `farmer-female` | `FarmerFemaleAvatar` | figure | The template for new figures: sun hat, two plaits with ties, overalls |
+| `bearded-farmer` | `BeardedFarmerAvatar` | figure | Big chestnut beard and moustache, red gingham shirt |
+| `grandpa-gardener` | `GrandpaGardenerAvatar` | figure | White drooping moustache, silver tufts under the brim, a little belly |
+| `grandma-gardener` | `GrandmaGardenerAvatar` | figure | Red-orange flowered headscarf knotted behind the ear, grey-white curls |
+| `flower-gardener` | `FlowerGardenerAvatar` | figure | Wreath of white and pink flowers, long wavy dark hair |
+| `orchard-keeper` | `OrchardKeeperAvatar` | figure | Red apple on the hat band, long dark curls, warm brown skin |
+| `young-farmer-boy` | `YoungFarmerBoyAvatar` | figure | Child proportions, tousled sandy hair, freckles |
+| `young-farmer-girl` | `YoungFarmerGirlAvatar` | figure | Child proportions, two low bunches, big blush |
+| `teen-gardener` | `TeenGardenerAvatar` | figure | Green baseball cap worn backwards |
+| `braided-gardener` | `BraidedGardenerAvatar` | figure | Terracotta zigzag headband, two thick plaits to the chest |
+| `bald-gardener` | `BaldGardenerAvatar` | figure | Bare crown with a horseshoe of hair, round green glasses |
+| `rain-gardener` | `RainGardenerAvatar` | figure | Yellow sou'wester and raincoat |
+| `winter-gardener` | `WinterGardenerAvatar` | figure | Green ribbed beanie, chestnut beard |
+| `beekeeper` | `BeekeeperAvatar` | figure | Cream hat with a veil round the sides and back, the face left open |
+| `botanist` | `BotanistAvatar` | figure | Big round head of brown curls, a leaf above the ear, round glasses |
+| `garden-chef` | `GardenChefAvatar` | figure | Tall pleated toque with a herb sprig, dark moustache |
+| `garden-robot` | `GardenRobotAvatar` | figure | Ivory helmet, violet visor with amber eyes, a sprout on top |
+| `wooden-robot` | `WoodenRobotAvatar` | figure | Blocky honey-wood head, moss on the crown, a wind-up key |
+| `butterfly` | `ButterflyAvatar` | flyer | Hovers on big orange, yellow and teal wings with dotted borders |
+| `bumblebee` | `BumblebeeAvatar` | flyer | Round striped bee in a brown hood, buzzing cream wings |
+| `ladybug` | `LadybugAvatar` | crawler | Red spotted dome on six plum legs, upright antennae |
+| `garden-frog` | `GardenFrogAvatar` | hopper | Squat green frog in a leaf-green bucket hat, cream chin and belly |
+| `hedgehog` | `HedgehogAvatar` | figure | Crown and back of soft spines round a beige face, a leaf on top |
+| `rabbit` | `RabbitAvatar` | figure | Tall pink-lined ears through the brim of a sun hat |
+| `garden-cat` | `GardenCatAvatar` | figure | Marmalade tabby with a green neckerchief, ringed tail |
+| `fox-gardener` | `FoxGardenerAvatar` | figure | Tall pointed ears either side of a green cap, bushy tail |
+| `mushroom-sprite` | `MushroomSpriteAvatar` | figure | Huge red toadstool cap with cream spots, a leaf collar |
+| `garden-gnome` | `GardenGnomeAvatar` | figure | Tall pointed red hat, big cream beard, belted green tunic |
 
 ### Colours
 
-The gardener portraits' colours, as the colour a sunlit face shows on
-screen. `COLOURS` in `assets/scripts/party_animals/farmeravatar.py` holds
-them.
+Colours are the on-screen colour of a sunlit face, authored in each
+module's `COLOURS`. The gardener portraits' palette, shared by every figure
+that wears it:
 
 | Role | On screen | Roughness |
 | --- | --- | --- |
@@ -1916,28 +1973,39 @@ them.
 | Eye ink and smile, glint | `#5c4590`, `#fff4dc` | 0.35 |
 
 - The portraits paint their green and chestnut at a value of 0.31 to 0.46,
-  darker than [Colour](#colour) lets a surface be. The avatar keeps the hues
-  and lifts the value to about 0.6, the guide's darkest. That is under the
-  0.7 of main surfaces on purpose: it is the portraits' green, and it stands
-  apart from the lawn.
+  darker than [Colour](#colour) lets a surface be. The figures keep the
+  hues and lift the value to about 0.6, the guide's darkest. That is under
+  the 0.7 of main surfaces on purpose: it is the portraits' green, and it
+  stands apart from the lawn.
 - The eyes are ink violet like every face in the game, not the portraits'
-  dark brown.
+  dark brown. Dark markings (spots, stripes, a visor) are ink violet or a
+  rich dark brown, never black.
+- Creatures take their colours from the garden animal of the same kind
+  where there is one (`party_animals/`), so a cat avatar and a garden cat
+  read as the same cat.
 
 ### Rig
 
 `entities/avatar/GardenAvatar.tsx` poses ten pivots in code (body, head,
-shoulders, elbows, hips, knees) and reads their rest heights from the model.
-No code names a mesh node or a material. The rig is the old figure's and
-does not change: node names, transforms, parents, mesh names and the 17
-material names stay, with one material per node
-(`farmerAvatarAsset.unit.ts`). So some names no longer describe what they
-hold:
+shoulders, elbows, hips, knees) and reads their rest heights from the
+model. Every figure has the same pivots, named after its asset
+(`<Asset>_BodyPivot` and so on) at the positions in `RIG` in
+`party_avatars/figure.py`, under `<Asset>_Root`. No code names a mesh node
+or a material: they are each design's own, named for what they hold, under
+the pivot whose motion they follow (head, hair, hats and antennae under the
+head; clothes, wings, shells and tails under the body).
+`gardenAvatarModels.unit.ts` pins the pivots for every figure.
+
+`FarmerAvatar` predates the family and keeps the old figure's node and
+material names (17 materials, one per node), so some no longer describe
+what they hold:
 
 | Node or material | Holds |
 | --- | --- |
 | `Mouth_L`, `Mouth_R` | The blush |
 | `Mouth_C` | The smile |
 | `Neckerchief` | The collar |
+| `OverallWaist`, `OverallLeg_*`, `LowerLeg_*` | Trousers, thighs, shins |
 | `ShirtRed`, `ShirtPlaid` | The cream shirt, the collar |
 | `OverallsNavy`, `OverallsLight` | The green overalls, the pocket |
 | `SkinShadow` | The pink of blush and nose |
@@ -1947,36 +2015,103 @@ hold:
 Renaming these and dropping the nubs is possible, since no code names them.
 It changes `assets/game-assets.json` and the generated `GameAssets.tsx`.
 
+### Kinds
+
+Four avatars are not two-legged figures (the owner's call, 2026-12-08):
+the bugs move as bugs and the frog hops. Each kind has its own pivots
+(`FLYER_RIG`, `CRAWLER_RIG`, `HOPPER_RIG` in `party_avatars/figure.py`)
+and its own motion (`entities/avatar/gardenAvatarBugRig.ts`). Pivot names
+and parents are the contract; each design places its own pivots, since the
+code moves every pivot relative to its rest transform.
+
+| Kind | Avatars | Pivots under the body | At rest | Motion |
+| --- | --- | --- | --- | --- |
+| `flyer` | `bumblebee`, `butterfly` | head, `WingPivot_L/R` | Hovering, the lowest point at least 0.25 above the ground, at most 1.70 tall | Wings beat by species (the bee buzzes, the butterfly flaps slowly), the body bobs and tips forward when moving; perched, the wings beat slowly and the butterfly folds them up |
+| `crawler` | `ladybug` | head, `ElytraPivot_L/R`, `LegPivot_L1`–`R3` | On six feet, 0.40 to 0.60 tall | Alternating tripods; the legs splay under a crouch and tuck in seated; the shell opens in the air |
+| `hopper` | `garden-frog` | head, `FrontLegPivot_L/R`, `HindLegPivot_L/R` | Sitting on four feet, 0.50 to 0.85 tall with its hat | One hop per game unit: the body rises 0.28 model units, the hind legs kick back and the hands reach forward; it sits up when seated |
+
+- Seated poses stand on their own: the game crouches a seated avatar, but
+  these kinds ignore the crouch on a seat. On a bench, a beach chair or the
+  boat, the code lifts the body 0.2 model units, onto the seat where a
+  seated figure's seat rests.
+- The camera follows the kind: the first-person eye is at 1.0 for a flyer,
+  0.42 for the ladybug and 0.5 for the frog (1.2 for a figure); the
+  third-person camera comes in closer to the two small kinds, in
+  proportion; the speech bubble floats lower over them.
+- Each kind's module returns its kind's poses from `poses()`
+  (`flyer_poses`, `crawler_poses`, `hopper_poses`), and `check` calls
+  `kind_check`. Keep those poses in step with the code.
+
 ### Size and budget
 
-- At its runtime scale of 0.697 the avatar is 1.65 game units tall, 7% more
-  than the figure it replaced (1.54), 0.84 wide across the brim (0.65) and
-  0.75 deep (0.53). The collision radius is set in code and does not
-  change.
-- 6,806 triangles, up from 3,020, 96 of them in the eight hidden nubs. The
-  budget is about 6,000, never more than 15% over (6,900): more than an
-  animal's, because the avatar views show the figure from two tiles away.
-- The glint nodes hold 27 triangles each, under the 60 the model LOD starts
-  to simplify at.
+- At its runtime scale of 0.697 the default figure is 1.65 game units tall,
+  0.84 wide across the brim and 0.75 deep. Every figure stands 1.39 to 1.70
+  tall with its lowest point on the ground; wings or a big hat may be
+  wider. The collision radius is set in code and is the same for all.
+- About 7,000 triangles, never more than 8,000: more than an animal's,
+  because the avatar views show the figure from two tiles away. The default
+  has 6,806.
+- Eye glint nodes stay under the 60 triangles the model LOD starts to
+  simplify at.
+
+### Switching
+
+`gardenAvatarAssets.ts` maps each profile avatar id to its asset;
+`resolveGardenAvatarAsset` turns the stored `avatarUrl` into the asset and
+falls back to `FarmerAvatar`. Each GLB loads only when it is worn.
+
+- `GameScene` reads the signed-in player's profile (the query the HUD
+  shares) and mounts the avatar once it has it, so a returning player loads
+  only the model they wear.
+- `GardenAvatar` puts a newly picked model on only once its GLB has loaded.
+  The worn one stays on screen meanwhile, and a load that fails leaves it
+  on. The new rig takes the current pose on its first frame (seated,
+  mid-stride or mid-jump), so changing the avatar never resets the walk.
+- In a public garden a signed-in visitor walks as their own avatar. Other
+  visitors see them as `FarmerAvatar`: visitor presence does not carry the
+  avatar.
+
+### Adding an avatar
+
+1. Add the portrait to the catalogue (`packages/ui/src/Avatar`).
+2. Add `<Name>Avatar` to `assets/game-assets.json` (lazy) and map the
+   avatar id to it in `gardenAvatarAssets.ts`.
+3. Write `assets/scripts/party_avatars/<name>avatar.py` with `PREFIX`,
+   `PORTRAIT`, `FROM_SCRATCH = True`, `COLOURS`, `build` and `check`.
+   `farmerfemaleavatar.py` is the template: `Figure(kit, PREFIX,
+   create=True, colours=COLOURS)` makes the rig and the materials, and
+   `fig.part(name, pivot)` makes each node. Reuse the builders in
+   `figure.py`; keep a helper one figure needs in its module. An avatar of
+   another kind passes `kind=` (and `pivots=` to place its pivots), sets
+   its kind in `gardenAvatarAssets.ts` and defines `poses()`.
+4. Build and check it, then follow [Verify](#verify).
 
 ### Verify
 
-1. Run `assets/scripts/party-animals.py -- --asset FarmerAvatar`. It prints
-   the size against the replaced figure, the triangles, the thickness and,
-   for every pose `animateGardenAvatarRig` reaches (idle, both stride
-   extremes, in the air, crouching, seated, looking 47° down and up), how
-   deep each joint stays closed. Fix every `JOINT GAP` and `LEG GAP`.
-2. Export with `export-game-assets.py -- --asset FarmerAvatar`, set the
+1. Run `assets/scripts/party-animals.py -- --asset <Name>Avatar`. It
+   prints the size, the triangles, the thickness and, for every pose
+   `animateGardenAvatarRig` reaches (for a figure: idle, both stride
+   extremes, in the air, crouching, seated, looking 47° down and up; for the
+   other kinds, their `poses()`), how deep each joint stays closed and where
+   the feet are. Fix every `JOINT GAP` and `LEG GAP`.
+2. Look at it next to its portrait while designing:
+   `assets/scripts/party-avatar-preview.py -- --asset <Name>Avatar --out
+   <png>` renders views and poses in Blender (`--views poses` for every
+   code pose, `face` for close-ups).
+3. Export with `export-game-assets.py -- --asset <Name>Avatar`, set the
    asset's version to the first 12 characters of the GLB's sha256 and
-   regenerate the model registry. Run the asset test.
-3. Capture it in the game renderer:
-   `pnpm --dir apps/garden exec playwright test --config playwright.farmer-avatar.config.ts`
-   compares five shots with `docs/farmer-avatar-2026` (a turnaround by day
-   and at night, the action poses, a close-up, and the default zoom beside
-   a raised bed). Pass `--update-snapshots` after a change that is meant to
-   show.
-4. Walk it in the game: `/debug/sandbox` has the avatar on. Check the
-   overview and the third-person view, where the camera is behind the hat.
+   regenerate the model registry. Run `gardenAvatarModels.unit.ts`.
+4. Capture it in the game renderer next to its portrait:
+   `pnpm --dir apps/garden exec playwright test --config playwright.garden-avatars.config.ts --grep "<avatar id>$"`
+   compares with `docs/garden-avatars-2026/<avatar id>.png` (front,
+   three-quarter, side, back and mid-stride). The default figure also has
+   `playwright.farmer-avatar.config.ts` (`docs/farmer-avatar-2026`: day and
+   night turnarounds, the action poses, a close-up and the default zoom
+   beside a raised bed). Pass `--update-snapshots` after a change that is
+   meant to show.
+5. Walk it in the game: `/debug/sandbox?avatar=<avatar id>` has the avatar
+   on, wearing that figure. Check the overview and the third-person view,
+   where the camera is behind the head.
 
 ## Generated images
 

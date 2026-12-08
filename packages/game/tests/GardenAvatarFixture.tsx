@@ -1,14 +1,20 @@
+import { resolveAvatarSource } from '@gredice/ui/Avatar';
 import { useFrame, useThree } from '@react-three/fiber';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NuqsAdapter } from 'nuqs/adapters/react';
 import { Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Vector3 } from 'three';
+import type { GameAssetName } from '../src/data/models';
 import { useActorGroundingShadow } from '../src/entities/animals/ActorGroundingShadows';
 import {
     animateGardenAvatarRig,
     avatarModelScale,
     prepareGardenAvatarModel,
 } from '../src/entities/avatar/GardenAvatar';
+import {
+    type GardenAvatarKind,
+    getGardenAvatarConfig,
+} from '../src/entities/avatar/gardenAvatarAssets';
 import { EntityFactory } from '../src/entities/EntityFactory';
 import { EntityInstances } from '../src/entities/EntityInstances';
 import { createMockGarden } from '../src/hooks/useCurrentGarden';
@@ -24,8 +30,13 @@ import {
 } from '../src/useGameState';
 import { useGameGLTF } from '../src/utils/useGameGLTF';
 
-/** Art captures of the farmer avatar in the game renderer. */
-export type FarmerAvatarShot = 'turnaround' | 'action' | 'closeup' | 'garden';
+/** Art captures of a garden avatar in the game renderer. */
+export type GardenAvatarShot =
+    | 'turnaround'
+    | 'action'
+    | 'closeup'
+    | 'garden'
+    | 'review';
 
 type AvatarPose = {
     crouchAmount?: number;
@@ -55,16 +66,15 @@ const towardCamera = new Vector3(-Math.SQRT1_2, 0, -Math.SQRT1_2);
 // One stride is 0.82 (audio/leafStepState.ts); a quarter in is its extreme.
 const strideExtreme = 0.82 / 4;
 
-const shots: Record<
-    FarmerAvatarShot,
-    {
-        figures: AvatarFigure[];
-        height: number;
-        target: [number, number, number];
-        width: number;
-        zoom: number;
-    }
-> = {
+type AvatarShot = {
+    figures: AvatarFigure[];
+    height: number;
+    target: [number, number, number];
+    width: number;
+    zoom: number;
+};
+
+const shots: Record<GardenAvatarShot, AvatarShot> = {
     turnaround: {
         figures: [
             { id: 'front', right: -2.3, turn: 0 },
@@ -108,6 +118,21 @@ const shots: Record<
         width: 560,
         zoom: 400,
     },
+    // One avatar next to its profile portrait: front, three-quarter, side,
+    // back and mid-stride.
+    review: {
+        figures: [
+            { id: 'front', right: -2, turn: 0 },
+            { id: 'three-quarter', right: -1, turn: -0.66 },
+            { id: 'side', right: 0, turn: -Math.PI / 2 },
+            { id: 'back', right: 1, turn: Math.PI },
+            { id: 'walk', right: 2, turn: -0.66, pose: { stride: 1 } },
+        ],
+        height: 400,
+        target: [0, groundY + 0.82, 0],
+        width: 860,
+        zoom: 165,
+    },
     garden: {
         figures: [
             { id: 'standing', right: -0.75, near: 0.9, turn: -0.5 },
@@ -126,12 +151,53 @@ const shots: Record<
     },
 };
 
-function PosedAvatar({ figure }: { figure: AvatarFigure }) {
-    const gltf = useGameGLTF('FarmerAvatar');
+// The other kinds keep a shot readable: the small ones (a ladybug, a frog)
+// are drawn larger, and wide ones (a butterfly's wings) stand further
+// apart. The canvas widens to keep the row in frame. The garden shot keeps
+// the world's scale.
+const kindFraming: Record<GardenAvatarKind, { zoom: number; spacing: number }> =
+    {
+        figure: { zoom: 1, spacing: 1 },
+        flyer: { zoom: 1, spacing: 1.45 },
+        crawler: { zoom: 1.6, spacing: 1 },
+        hopper: { zoom: 1.5, spacing: 1.1 },
+    };
+
+function framedShot(shot: GardenAvatarShot, asset: GameAssetName): AvatarShot {
+    const view = shots[shot];
+    const { zoom, spacing } = kindFraming[getGardenAvatarConfig(asset).kind];
+    if (shot === 'garden' || (zoom === 1 && spacing === 1)) {
+        return view;
+    }
+    return {
+        ...view,
+        figures: view.figures.map((figure) => ({
+            ...figure,
+            near: (figure.near ?? 0) * spacing,
+            right: (figure.right ?? 0) * spacing,
+        })),
+        target: [
+            view.target[0],
+            groundY + (view.target[1] - groundY) / zoom,
+            view.target[2],
+        ],
+        width: Math.round(view.width * zoom * spacing),
+        zoom: view.zoom * zoom,
+    };
+}
+
+function PosedAvatar({
+    asset,
+    figure,
+}: {
+    asset: GameAssetName;
+    figure: AvatarFigure;
+}) {
+    const gltf = useGameGLTF(asset);
     const model = useMemo(() => {
         const scene = gltf.scene.clone(true);
-        return { ...prepareGardenAvatarModel(scene), scene };
-    }, [gltf.scene]);
+        return { ...prepareGardenAvatarModel(scene, asset), scene };
+    }, [asset, gltf.scene]);
     const position = useMemo(
         () =>
             new Vector3(0, groundY + (figure.pose?.lift ?? 0), 0)
@@ -141,7 +207,7 @@ function PosedAvatar({ figure }: { figure: AvatarFigure }) {
     );
     const yaw = facingCamera + figure.turn;
     const updateShadow = useActorGroundingShadow({
-        id: `farmer-avatar-${figure.id}`,
+        id: `garden-avatar-${figure.id}`,
         primaryCasterCount: 0,
         species: 'avatar',
     });
@@ -158,6 +224,7 @@ function PosedAvatar({ figure }: { figure: AvatarFigure }) {
                     : pose.stride > 0
                       ? strideExtreme
                       : strideExtreme * 3,
+            elapsed: 0,
             grounded: pose.grounded ?? true,
             headPitch: 0,
             rig: model.rig,
@@ -196,7 +263,7 @@ function ReadyProbe({
     const { camera } = useThree();
     const frames = useRef(0);
     const reported = useRef(false);
-    useSceneTimeInvalidation('test:farmer-avatar-ready', !reported.current);
+    useSceneTimeInvalidation('test:garden-avatar-ready', !reported.current);
     useLayoutEffect(() => {
         camera.position.set(target[0] - 100, target[1] + 100, target[2] - 100);
         camera.lookAt(...target);
@@ -210,15 +277,22 @@ function ReadyProbe({
     return null;
 }
 
-export function FarmerAvatarFixture({
+export function GardenAvatarFixture({
+    asset = 'FarmerAvatar',
+    avatarUrl,
     night = false,
     shot,
 }: {
+    asset?: GameAssetName;
+    /** A profile avatar's stored URL: its portrait shows left of the scene. */
+    avatarUrl?: string;
     night?: boolean;
-    shot: FarmerAvatarShot;
+    shot: GardenAvatarShot;
 }) {
+    const portrait = avatarUrl ? resolveAvatarSource(avatarUrl) : undefined;
     const [ready, setReady] = useState(false);
-    const view = shots[shot];
+    const [portraitLoaded, setPortraitLoaded] = useState(false);
+    const view = useMemo(() => framedShot(shot, asset), [asset, shot]);
     const stacks = useMemo(() => {
         const props: Record<string, { name: string; rotation: number }> =
             shot === 'garden'
@@ -295,61 +369,85 @@ export function FarmerAvatarFixture({
             <QueryClientProvider client={client}>
                 <GameStateContext.Provider value={store}>
                     <div
-                        data-ready={ready ? 'true' : 'false'}
-                        data-testid="farmer-avatar"
-                        style={{
-                            height: view.height,
-                            position: 'relative',
-                            width: view.width,
-                        }}
+                        data-ready={
+                            ready && (!portrait || portraitLoaded)
+                                ? 'true'
+                                : 'false'
+                        }
+                        data-testid="garden-avatar"
+                        style={{ display: 'flex', width: 'fit-content' }}
                     >
-                        <Scene
-                            animateSprings={false}
-                            fixedTimeSeconds={12}
-                            frameloop="always"
-                            pixelRatio={1}
-                            position={[-100, 100, -100]}
-                            quality={quality}
-                            style={{ height: '100%', width: '100%' }}
-                            zoom={view.zoom}
-                        >
-                            <Environment
-                                noSound
-                                quality={quality}
-                                weather={weather}
+                        {portrait ? (
+                            // biome-ignore lint/performance/noImgElement: a component-test fixture, rendered outside Next.js
+                            <img
+                                alt="Profile portrait"
+                                height={view.height}
+                                onLoad={() => setPortraitLoaded(true)}
+                                src={portrait}
+                                style={{
+                                    background: '#dfe8f5',
+                                    objectFit: 'contain',
+                                    padding: 24,
+                                }}
+                                width={view.height}
                             />
-                            <Suspense fallback={null}>
-                                <EntityInstances
+                        ) : null}
+                        <div
+                            style={{
+                                height: view.height,
+                                position: 'relative',
+                                width: view.width,
+                            }}
+                        >
+                            <Scene
+                                animateSprings={false}
+                                fixedTimeSeconds={12}
+                                frameloop="always"
+                                pixelRatio={1}
+                                position={[-100, 100, -100]}
+                                quality={quality}
+                                style={{ height: '100%', width: '100%' }}
+                                zoom={view.zoom}
+                            >
+                                <Environment
+                                    noSound
                                     quality={quality}
-                                    stacks={stacks}
                                     weather={weather}
                                 />
-                                {stacks.flatMap((stack) =>
-                                    stack.blocks
-                                        .slice(1)
-                                        .map((block) => (
-                                            <EntityFactory
-                                                block={block}
-                                                key={block.id}
-                                                name={block.name}
-                                                noControl
-                                                rotation={block.rotation}
-                                                stack={stack}
-                                            />
-                                        )),
-                                )}
-                                {view.figures.map((figure) => (
-                                    <PosedAvatar
-                                        figure={figure}
-                                        key={figure.id}
+                                <Suspense fallback={null}>
+                                    <EntityInstances
+                                        quality={quality}
+                                        stacks={stacks}
+                                        weather={weather}
                                     />
-                                ))}
-                                <ReadyProbe
-                                    onReady={() => setReady(true)}
-                                    target={view.target}
-                                />
-                            </Suspense>
-                        </Scene>
+                                    {stacks.flatMap((stack) =>
+                                        stack.blocks
+                                            .slice(1)
+                                            .map((block) => (
+                                                <EntityFactory
+                                                    block={block}
+                                                    key={block.id}
+                                                    name={block.name}
+                                                    noControl
+                                                    rotation={block.rotation}
+                                                    stack={stack}
+                                                />
+                                            )),
+                                    )}
+                                    {view.figures.map((figure) => (
+                                        <PosedAvatar
+                                            asset={asset}
+                                            figure={figure}
+                                            key={figure.id}
+                                        />
+                                    ))}
+                                    <ReadyProbe
+                                        onReady={() => setReady(true)}
+                                        target={view.target}
+                                    />
+                                </Suspense>
+                            </Scene>
+                        </div>
                     </div>
                 </GameStateContext.Provider>
             </QueryClientProvider>
