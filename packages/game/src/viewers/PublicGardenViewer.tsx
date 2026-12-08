@@ -88,6 +88,7 @@ import { PublicGardenBlockInteractions } from './PublicGardenBlockInteractions';
 import {
     type PublicGardenCaptureOutput,
     PublicGardenCaptureProbe,
+    type PublicGardenCaptureProcessor,
     resolvePublicGardenCapturePixelRatio,
 } from './PublicGardenCaptureProbe';
 import { PublicGardenRaisedBedDetails } from './PublicGardenRaisedBedDetails';
@@ -154,6 +155,7 @@ export type PublicGardenCapture = {
     onError: (error: Error) => void;
     output?: PublicGardenCaptureOutput;
     phase?: PublicGardenCapturePhase;
+    processPixels?: PublicGardenCaptureProcessor;
     transparent?: boolean;
     dayNightCycleDisabled?: boolean;
     winterMode?: 'summer' | 'winter' | 'holiday';
@@ -933,6 +935,7 @@ function PublicGardenScene({
                                     onCapture={capture.onCapture}
                                     onError={capture.onError}
                                     output={capture.output}
+                                    processPixels={capture.processPixels}
                                     queriesIdle={fetchingQueryCount === 0}
                                 />
                             ) : null}

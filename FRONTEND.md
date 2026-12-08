@@ -46,6 +46,11 @@ compatibility, and dependency-audit decisions.
 - Preserve existing route, layout, error boundary, and loading conventions.
 - WWW public profiles (`/korisnici/[publicId]`) load their data on the server for every request and are never cached, so a renamed gardener or a garden that stops being public disappears with the next visit. Keep `loading.tsx` out of that route and its parent segment: the leaderboard's loading state lives in the `korisnici/(ljestvica)` route group so the profile response waits for its data, shows no loading text and answers a missing profile with a real `404`.
 - Links between WWW and News cross a Next.js app boundary even on the same domain. Use native anchors (or `Button` with `navigation="document"`) across that boundary; keep Next.js links for routes within the same app. Disabling prefetch alone still allows an incompatible RSC navigation on click.
+- WWW wallpaper previews, PNG downloads and Mac HEIC frames share the same
+  capture path. The React Three Fiber scene and WebGL readback run in the page.
+  Transfer the captured pixels to the wallpaper worker for composition and PNG
+  encoding. The HTML canvas fallback handles browsers where the worker or
+  OffscreenCanvas is unavailable. The Mac HEIC conversion remains server-side.
 
 ## TypeScript
 

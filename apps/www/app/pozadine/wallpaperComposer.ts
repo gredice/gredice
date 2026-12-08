@@ -90,6 +90,19 @@ export const wallpaperTemplateLabels = {
     standard: 'U vrtu',
 } satisfies Record<WallpaperTemplate, string>;
 
+export type WallpaperComposition = {
+    branding: WallpaperBranding;
+    height: number;
+    phase: WallpaperPhase;
+    template: WallpaperTemplate;
+    theme: WallpaperTheme;
+    width: number;
+};
+
+type WallpaperContext =
+    | CanvasRenderingContext2D
+    | OffscreenCanvasRenderingContext2D;
+
 type WallpaperPalette = {
     end: string;
     field: string;
@@ -231,7 +244,7 @@ function ditherNoise(x: number, y: number) {
 }
 
 function drawDitheredGradient(
-    context: CanvasRenderingContext2D,
+    context: WallpaperContext,
     width: number,
     height: number,
     start: string,
@@ -266,11 +279,7 @@ function drawDitheredGradient(
     context.putImageData(image, 0, 0);
 }
 
-function applyDither(
-    context: CanvasRenderingContext2D,
-    width: number,
-    height: number,
-) {
+function applyDither(context: WallpaperContext, width: number, height: number) {
     const image = context.getImageData(0, 0, width, height);
     for (let y = 0; y < height; y += 1) {
         for (let x = 0; x < width; x += 1) {
@@ -306,7 +315,7 @@ async function loadBlobImage(blob: Blob) {
     }
 }
 
-async function loadLogo(color: string) {
+export async function loadWallpaperLogo(color: string) {
     const sourceElement = document.querySelector(
         '[data-wallpaper-logo-source]',
     );
@@ -372,23 +381,83 @@ function canvasToPng(canvas: HTMLCanvasElement) {
     });
 }
 
-export async function composeWallpaper({
-    branding,
+export function drawWallpaper(
+    context: WallpaperContext,
+    sceneImage: CanvasImageSource,
+    { height, phase, template, theme, width }: WallpaperComposition,
+) {
+    context.imageSmoothingQuality = 'high';
+    const palette = resolveWallpaperPalette(theme, phase);
+    if (template === 'minimal') {
+        drawDitheredGradient(
+            context,
+            width,
+            height,
+            palette.start,
+            palette.end,
+        );
+
+        context.save();
+        context.globalAlpha = 0.68;
+        context.fillStyle = palette.field;
+        context.beginPath();
+        context.ellipse(
+            width * 0.5,
+            height * 0.72,
+            width * 0.36,
+            height * 0.28,
+            0,
+            0,
+            Math.PI * 2,
+        );
+        context.fill();
+        context.globalAlpha = 0.42;
+        context.strokeStyle = palette.ring;
+        context.lineWidth = Math.max(1, width / 2400);
+        context.beginPath();
+        context.ellipse(
+            width * 0.5,
+            height * 0.72,
+            width * 0.31,
+            height * 0.225,
+            0,
+            0,
+            Math.PI * 2,
+        );
+        context.stroke();
+        context.restore();
+
+        const { offsetX, offsetY } = getMinimalGardenPlacement({
+            height,
+            width,
+        });
+        context.drawImage(sceneImage, offsetX, offsetY, width, height);
+    } else {
+        context.drawImage(sceneImage, 0, 0, width, height);
+        applyDither(context, width, height);
+    }
+}
+
+export function getWallpaperLogoBounds({
     height,
-    phase,
-    scene,
-    template,
-    theme,
     width,
-}: {
-    branding: WallpaperBranding;
-    height: number;
-    phase: WallpaperPhase;
-    scene: Blob;
-    template: WallpaperTemplate;
-    theme: WallpaperTheme;
-    width: number;
-}) {
+}: WallpaperComposition) {
+    const logoWidth = Math.round(width * 0.24);
+    const logoHeight = Math.round((logoWidth * 44) / 163);
+    const left = width - width * 0.04 - logoWidth;
+    const top = height - height * 0.04 - logoHeight;
+    return { height: logoHeight, left, top, width: logoWidth };
+}
+
+export function wallpaperLogoOpacity(phase: WallpaperPhase) {
+    return phase === 'night' ? 0.86 : 0.72;
+}
+
+export async function composeWallpaper(
+    scene: Blob,
+    composition: WallpaperComposition,
+) {
+    const { branding, height, phase, theme, width } = composition;
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
@@ -396,60 +465,10 @@ export async function composeWallpaper({
     if (!context) {
         throw new Error('Tvoj preglednik ne podržava izradu pozadine.');
     }
-    context.imageSmoothingQuality = 'high';
 
-    const palette = resolveWallpaperPalette(theme, phase);
     const sceneImage = await loadBlobImage(scene);
-
     try {
-        if (template === 'minimal') {
-            drawDitheredGradient(
-                context,
-                width,
-                height,
-                palette.start,
-                palette.end,
-            );
-
-            context.save();
-            context.globalAlpha = 0.68;
-            context.fillStyle = palette.field;
-            context.beginPath();
-            context.ellipse(
-                width * 0.5,
-                height * 0.72,
-                width * 0.36,
-                height * 0.28,
-                0,
-                0,
-                Math.PI * 2,
-            );
-            context.fill();
-            context.globalAlpha = 0.42;
-            context.strokeStyle = palette.ring;
-            context.lineWidth = Math.max(1, width / 2400);
-            context.beginPath();
-            context.ellipse(
-                width * 0.5,
-                height * 0.72,
-                width * 0.31,
-                height * 0.225,
-                0,
-                0,
-                Math.PI * 2,
-            );
-            context.stroke();
-            context.restore();
-
-            const { offsetX, offsetY } = getMinimalGardenPlacement({
-                height,
-                width,
-            });
-            context.drawImage(sceneImage, offsetX, offsetY, width, height);
-        } else {
-            context.drawImage(sceneImage, 0, 0, width, height);
-            applyDither(context, width, height);
-        }
+        drawWallpaper(context, sceneImage, composition);
     } finally {
         if (
             typeof ImageBitmap !== 'undefined' &&
@@ -460,16 +479,18 @@ export async function composeWallpaper({
     }
 
     if (branding === 'gredice') {
-        const logo = await loadLogo(palette.logo);
-        const logoWidth = Math.round(width * 0.24);
-        const logoHeight = Math.round((logoWidth * 44) / 163);
-        const horizontalMargin = width * 0.04;
-        const verticalMargin = height * 0.04;
-        const logoLeft = width - horizontalMargin - logoWidth;
-        const logoTop = height - verticalMargin - logoHeight;
-        context.globalAlpha = phase === 'night' ? 0.86 : 0.72;
-        context.drawImage(logo, logoLeft, logoTop, logoWidth, logoHeight);
-        context.globalAlpha = 1;
+        const logo = await loadWallpaperLogo(
+            resolveWallpaperPalette(theme, phase).logo,
+        );
+        const bounds = getWallpaperLogoBounds(composition);
+        context.globalAlpha = wallpaperLogoOpacity(phase);
+        context.drawImage(
+            logo,
+            bounds.left,
+            bounds.top,
+            bounds.width,
+            bounds.height,
+        );
     }
 
     return canvasToPng(canvas);

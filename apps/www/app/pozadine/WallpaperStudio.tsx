@@ -44,10 +44,10 @@ import {
 } from './WallpaperCaptureRenderer';
 import { WallpaperStudioLayout } from './WallpaperStudioLayout';
 import {
-    composeWallpaper,
     getWallpaperCaptureSize,
     getWallpaperPreviewSize,
     type WallpaperBranding,
+    type WallpaperComposition,
     type WallpaperPhase,
     type WallpaperSizeKey,
     type WallpaperTemplate,
@@ -285,29 +285,20 @@ export function WallpaperStudio({ header }: { header: ReactNode }) {
     }, []);
 
     const requestSceneCapture = useCallback(
-        ({
-            garden,
-            height,
-            phase: capturePhase,
-            width,
-        }: {
-            garden: GardenResponse;
-            height: number;
-            phase: WallpaperPhase;
-            width: number;
-        }) => {
+        (garden: GardenResponse, composition: WallpaperComposition) => {
             if (pendingCaptureRef.current) {
                 return Promise.reject(
                     new Error('Prethodna pozadina još se izrađuje.'),
                 );
             }
 
+            const { height, width } = getWallpaperCaptureSize(composition);
             captureSequenceRef.current += 1;
             const key = [
                 garden.id.toString(),
                 wallpaperTemplate,
                 wallpaperTheme,
-                capturePhase,
+                composition.phase,
                 width.toString(),
                 height.toString(),
                 captureSequenceRef.current.toString(),
@@ -316,10 +307,10 @@ export function WallpaperStudio({ header }: { header: ReactNode }) {
             return new Promise<Blob>((resolve, reject) => {
                 pendingCaptureRef.current = { reject, resolve };
                 setCaptureRequest({
+                    composition,
                     garden,
                     height,
                     key,
-                    phase: capturePhase,
                     transparent: false,
                     width,
                 });
@@ -357,17 +348,10 @@ export function WallpaperStudio({ header }: { header: ReactNode }) {
                 throw new Error('Najprije odaberi vrt.');
             }
 
-            const captureSize = getWallpaperCaptureSize({ height, width });
-            const scene = await requestSceneCapture({
-                garden,
-                ...captureSize,
-                phase: wallpaperPhase,
-            });
-            return composeWallpaper({
+            return requestSceneCapture(garden, {
                 branding,
                 height,
                 phase: wallpaperPhase,
-                scene,
                 template: wallpaperTemplate,
                 theme: wallpaperTheme,
                 width,

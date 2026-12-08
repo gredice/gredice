@@ -13,6 +13,10 @@ import {
     gardenPreviewWidth,
 } from '../gardenPreview';
 import { useScenePostRenderFlush } from '../scene/SceneTime';
+import {
+    flipCapturePixelRows,
+    type PublicGardenCaptureFrame,
+} from './publicGardenCapturePixels';
 
 const minimumWarmupMs = 1500;
 const minimumStableMs = 500;
@@ -34,6 +38,13 @@ export type PublicGardenCaptureOutput = {
     quality?: number;
     width?: number;
 };
+
+/** Optional processing after WebGL readback. The fallback can re-read transferred pixels. */
+export type PublicGardenCaptureProcessor = (
+    frame: PublicGardenCaptureFrame,
+    encodeScene: (returnedPixels?: Uint8Array<ArrayBuffer>) => Promise<Blob>,
+    signal: AbortSignal,
+) => Promise<Blob>;
 
 /**
  * Captures at the default preview size render at the shared preview pixel
@@ -58,6 +69,7 @@ type PublicGardenCaptureProbeProps = {
     onCapture: (blob: Blob) => void;
     onError: (error: Error) => void;
     output?: PublicGardenCaptureOutput;
+    processPixels?: PublicGardenCaptureProcessor;
     queriesIdle: boolean;
 };
 
@@ -299,96 +311,50 @@ function withTimeout<T>(
     operation: (signal: AbortSignal) => Promise<T>,
     timeoutMs: number,
     timeoutMessage: string,
+    lifetime?: AbortSignal,
 ) {
     return new Promise<T>((resolve, reject) => {
         const abortController = new AbortController();
+        const cancel = () => {
+            cleanup();
+            abortController.abort();
+            reject(lifetime?.reason);
+        };
+        const cleanup = () => {
+            window.clearTimeout(timeout);
+            lifetime?.removeEventListener('abort', cancel);
+        };
         const timeout = window.setTimeout(() => {
+            cleanup();
             abortController.abort();
             reject(new Error(timeoutMessage));
         }, timeoutMs);
+        if (lifetime?.aborted) {
+            cancel();
+            return;
+        }
+        lifetime?.addEventListener('abort', cancel, { once: true });
 
         let promise: Promise<T>;
         try {
             promise = operation(abortController.signal);
         } catch (error) {
-            window.clearTimeout(timeout);
+            cleanup();
             reject(toError(error));
             return;
         }
 
         void promise.then(
             (value) => {
-                window.clearTimeout(timeout);
+                cleanup();
                 resolve(value);
             },
             (error: unknown) => {
-                window.clearTimeout(timeout);
+                cleanup();
                 reject(toError(error));
             },
         );
     });
-}
-
-export function flipCapturePixelRows(
-    source: Uint8Array,
-    width: number,
-    height: number,
-    unpremultiplyAlpha: boolean,
-) {
-    const bytesPerRow = width * 4;
-    if (
-        !Number.isSafeInteger(width) ||
-        !Number.isSafeInteger(height) ||
-        width < 1 ||
-        height < 1 ||
-        source.byteLength !== bytesPerRow * height
-    ) {
-        throw new Error('Garden preview pixel buffer has invalid dimensions.');
-    }
-
-    const flipped = new Uint8ClampedArray(source.byteLength);
-    for (let targetRow = 0; targetRow < height; targetRow += 1) {
-        const sourceRow = height - targetRow - 1;
-        const sourceOffset = sourceRow * bytesPerRow;
-        const targetOffset = targetRow * bytesPerRow;
-        for (let column = 0; column < width; column += 1) {
-            const sourcePixelOffset = sourceOffset + column * 4;
-            const targetPixelOffset = targetOffset + column * 4;
-            const alpha = source[sourcePixelOffset + 3] ?? 0;
-            if (unpremultiplyAlpha && alpha > 0 && alpha < 255) {
-                flipped[targetPixelOffset] = Math.min(
-                    255,
-                    Math.round(
-                        ((source[sourcePixelOffset] ?? 0) * 255) / alpha,
-                    ),
-                );
-                flipped[targetPixelOffset + 1] = Math.min(
-                    255,
-                    Math.round(
-                        ((source[sourcePixelOffset + 1] ?? 0) * 255) / alpha,
-                    ),
-                );
-                flipped[targetPixelOffset + 2] = Math.min(
-                    255,
-                    Math.round(
-                        ((source[sourcePixelOffset + 2] ?? 0) * 255) / alpha,
-                    ),
-                );
-            } else if (alpha === 0) {
-                flipped[targetPixelOffset] = 0;
-                flipped[targetPixelOffset + 1] = 0;
-                flipped[targetPixelOffset + 2] = 0;
-            } else {
-                flipped[targetPixelOffset] = source[sourcePixelOffset] ?? 0;
-                flipped[targetPixelOffset + 1] =
-                    source[sourcePixelOffset + 1] ?? 0;
-                flipped[targetPixelOffset + 2] =
-                    source[sourcePixelOffset + 2] ?? 0;
-            }
-            flipped[targetPixelOffset + 3] = alpha;
-        }
-    }
-    return flipped;
 }
 
 export type CaptureFencePollOutcome = 'failed' | 'ready' | 'waiting';
@@ -633,43 +599,23 @@ function canvasElementToBlob(
     });
 }
 
-async function encodeCapture(
-    sourceCanvas: HTMLCanvasElement,
-    context: WebGL2RenderingContext,
+async function encodeCaptureOnMainThread(
+    frame: PublicGardenCaptureFrame,
     output: ResolvedCaptureOutput,
 ) {
-    validateSourceCanvas(sourceCanvas, output);
-    const unpremultiplyAlpha = resolveCaptureContextUnpremultiplyAlpha(
-        context.getContextAttributes(),
-    );
-    const pixels = await withTimeout(
-        (signal) =>
-            readCapturePixels(
-                context,
-                sourceCanvas.width,
-                sourceCanvas.height,
-                signal,
-            ),
-        snapshotTimeoutMs,
-        'Garden preview snapshot timed out.',
-    );
+    const { height, pixels, unpremultiplyAlpha, width } = frame;
     const encodingCanvas = document.createElement('canvas');
-    encodingCanvas.width = output.width;
-    encodingCanvas.height = output.height;
+    encodingCanvas.width = width;
+    encodingCanvas.height = height;
     const encodingContext = encodingCanvas.getContext('2d');
     if (!encodingContext) {
         throw new Error('Garden preview encoder is unavailable.');
     }
     encodingContext.putImageData(
         new ImageData(
-            flipCapturePixelRows(
-                pixels,
-                output.width,
-                output.height,
-                unpremultiplyAlpha,
-            ),
-            output.width,
-            output.height,
+            flipCapturePixelRows(pixels, width, height, unpremultiplyAlpha),
+            width,
+            height,
         ),
         0,
         0,
@@ -682,6 +628,51 @@ async function encodeCapture(
     return validateEncodedBlob(blob, output);
 }
 
+async function encodeCapture(
+    sourceCanvas: HTMLCanvasElement,
+    context: WebGL2RenderingContext,
+    output: ResolvedCaptureOutput,
+    processPixels: PublicGardenCaptureProcessor | undefined,
+    signal: AbortSignal,
+) {
+    validateSourceCanvas(sourceCanvas, output);
+    const { height, width } = output;
+    const unpremultiplyAlpha = resolveCaptureContextUnpremultiplyAlpha(
+        context.getContextAttributes(),
+    );
+    const readPixels = () =>
+        withTimeout(
+            (timeoutSignal) =>
+                readCapturePixels(context, width, height, timeoutSignal),
+            snapshotTimeoutMs,
+            'Garden preview snapshot timed out.',
+            signal,
+        );
+    const pixels = await readPixels();
+    signal.throwIfAborted();
+    const frame = { height, pixels, unpremultiplyAlpha, width };
+    const encodeScene = async (returnedPixels?: Uint8Array<ArrayBuffer>) => {
+        signal.throwIfAborted();
+        // A worker can hand the bytes back for fallback. If it crashed after
+        // transfer, read once more from this capture's preserved framebuffer.
+        return encodeCaptureOnMainThread(
+            {
+                ...frame,
+                pixels:
+                    returnedPixels ??
+                    (pixels.byteLength === 0 ? await readPixels() : pixels),
+            },
+            output,
+        );
+    };
+    return processPixels
+        ? validateEncodedBlob(
+              await processPixels(frame, encodeScene, signal),
+              output,
+          )
+        : encodeScene();
+}
+
 export function PublicGardenCaptureProbe({
     enabled,
     fitSceneObjectName,
@@ -689,6 +680,7 @@ export function PublicGardenCaptureProbe({
     onCapture,
     onError,
     output,
+    processPixels,
     queriesIdle,
 }: PublicGardenCaptureProbeProps) {
     const attemptedRef = useRef(false);
@@ -698,6 +690,7 @@ export function PublicGardenCaptureProbe({
     const mountedRef = useRef(false);
     const nextStabilityFrameAtRef = useRef<number | null>(null);
     const secondFrameRef = useRef<number | null>(null);
+    const processingRef = useRef<AbortController | null>(null);
     const stabilityRef = useRef(createCaptureStabilityState());
     const fitBoundsSignatureRef = useRef<string | null>(null);
     const fitBoxRef = useRef(new Box3());
@@ -742,6 +735,7 @@ export function PublicGardenCaptureProbe({
         }, maximumCaptureWaitMs);
         return () => {
             mountedRef.current = false;
+            processingRef.current?.abort();
             window.clearTimeout(timeout);
             captureRootAdvanceScheduler.cancel();
             if (firstFrameRef.current !== null) {
@@ -930,7 +924,15 @@ export function PublicGardenCaptureProbe({
                     );
                     return;
                 }
-                void encodeCapture(gl.domElement, context, resolvedOutput)
+                const processing = new AbortController();
+                processingRef.current = processing;
+                void encodeCapture(
+                    gl.domElement,
+                    context,
+                    resolvedOutput,
+                    processPixels,
+                    processing.signal,
+                )
                     .then((blob) => {
                         if (mountedRef.current) {
                             onCaptureRef.current(blob);

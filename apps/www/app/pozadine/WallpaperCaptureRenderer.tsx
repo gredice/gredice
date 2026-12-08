@@ -1,11 +1,12 @@
 'use client';
 
 import type {
-    PublicGardenCapturePhase,
     PublicGardenDetail,
     PublicGardenViewerProps,
 } from '@gredice/game';
 import dynamic from 'next/dynamic';
+import { renderWallpaper } from './renderWallpaper';
+import type { WallpaperComposition } from './wallpaperComposer';
 
 const PublicGardenViewerDynamic = dynamic<PublicGardenViewerProps>(
     () => import('@gredice/game').then((module) => module.PublicGardenViewer),
@@ -13,10 +14,10 @@ const PublicGardenViewerDynamic = dynamic<PublicGardenViewerProps>(
 );
 
 export type WallpaperCaptureRequest = {
+    composition: WallpaperComposition;
     garden: PublicGardenDetail;
     height: number;
     key: string;
-    phase: PublicGardenCapturePhase;
     transparent: boolean;
     width: number;
 };
@@ -58,7 +59,14 @@ export function WallpaperCaptureRenderer({
                         height: request.height,
                         width: request.width,
                     },
-                    phase: request.phase,
+                    phase: request.composition.phase,
+                    processPixels: (frame, encodeScene, signal) =>
+                        renderWallpaper(
+                            frame,
+                            request.composition,
+                            encodeScene,
+                            signal,
+                        ),
                     transparent: request.transparent,
                 }}
                 className="size-full"

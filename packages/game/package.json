@@ -11,6 +11,7 @@
         ".": "./src/index.ts",
         "./seasonal-debug": "./src/scene/seasonDebugDates.ts",
         "./analytics": "./src/analytics/GameAnalyticsContext.tsx",
+        "./capture-pixels": "./src/viewers/publicGardenCapturePixels.ts",
         "./game-modal": "./src/shared-ui/game-modal/index.ts",
         "./game-pieces": "./src/shared-ui/game-pieces/GamePieces.tsx",
         "./garden-2d": "./src/GardenOverview2DDynamic.tsx",
