@@ -95,7 +95,10 @@ test('desktop shell integrates macOS traffic lights into the admin navigation', 
         'utf8',
     );
     const desktopNavSource = fs.readFileSync(
-        resolve(repoRoot, 'apps/app/components/admin/navigation/DesktopNav.tsx'),
+        resolve(
+            repoRoot,
+            'apps/app/components/admin/navigation/DesktopNav.tsx',
+        ),
         'utf8',
     );
     const navSource = fs.readFileSync(
