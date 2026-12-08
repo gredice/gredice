@@ -2,11 +2,13 @@
 
 import { SelectItems } from '@gredice/ui/SelectItems';
 import { Spinner } from '@gredice/ui/Spinner';
+import { Typography } from '@gredice/ui/Typography';
 import { unstable_rethrow, useRouter } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
 import type { AdminApprovalTask } from '../../../src/approvalTasks';
 import { getOperationScheduleActionFailureMessage } from '../schedule/operationScheduleActionResult';
 import { ApprovalTaskRow } from './ApprovalTaskRow';
+import { RaisedBedTaskLink } from './RaisedBedTaskLink';
 
 type ApprovalTaskListItem = {
     task: AdminApprovalTask;
@@ -28,28 +30,49 @@ function taskKey(task: AdminApprovalTask) {
     }
 }
 
-const allRaisedBeds = 'all';
+const all = '';
+const noRaisedBed = 'no-raised-bed';
+const bedOrder = new Intl.Collator('hr', { numeric: true });
 
-function raisedBedOptions(items: ApprovalTaskListItem[]) {
-    const beds = new Map<number, string | null | undefined>();
-    for (const { task } of items) {
-        if (task.raisedBedId != null && !beds.has(task.raisedBedId)) {
-            beds.set(task.raisedBedId, task.raisedBedPhysicalId);
+function groupByRaisedBed(items: ApprovalTaskListItem[]) {
+    const groups = new Map<
+        string,
+        {
+            value: string;
+            label: string;
+            order: number;
+            raisedBedIds: Set<number>;
+            items: ApprovalTaskListItem[];
         }
+    >();
+    for (const item of items) {
+        const { raisedBedId, raisedBedPhysicalId } = item.task;
+        const value = raisedBedPhysicalId
+            ? `physical:${raisedBedPhysicalId}`
+            : raisedBedId != null
+              ? `bed:${raisedBedId}`
+              : noRaisedBed;
+        let group = groups.get(value);
+        if (!group) {
+            group = {
+                value,
+                label: raisedBedPhysicalId
+                    ? `Gredica ${raisedBedPhysicalId}`
+                    : raisedBedId != null
+                      ? `Gredica #${raisedBedId}`
+                      : 'Bez gredice',
+                order: raisedBedPhysicalId ? 0 : raisedBedId != null ? 1 : 2,
+                raisedBedIds: new Set(),
+                items: [],
+            };
+            groups.set(value, group);
+        }
+        group.items.push(item);
+        if (raisedBedId != null) group.raisedBedIds.add(raisedBedId);
     }
-    return Array.from(beds, ([id, physicalId]) => ({
-        value: String(id),
-        label: physicalId ? `Gredica ${physicalId}` : `Gredica #${id}`,
-        physicalId,
-    })).sort((a, b) => {
-        if (a.physicalId && b.physicalId) {
-            return a.physicalId.localeCompare(b.physicalId, 'hr', {
-                numeric: true,
-            });
-        }
-        if (a.physicalId || b.physicalId) return a.physicalId ? -1 : 1;
-        return Number(a.value) - Number(b.value);
-    });
+    return Array.from(groups.values()).sort(
+        (a, b) => a.order - b.order || bedOrder.compare(a.label, b.label),
+    );
 }
 
 export function ApprovalTaskList({ items }: { items: ApprovalTaskListItem[] }) {
@@ -58,26 +81,55 @@ export function ApprovalTaskList({ items }: { items: ApprovalTaskListItem[] }) {
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [pendingCount, setPendingCount] = useState(0);
     const pendingKeys = useRef(new Set<string>());
-    const listRef = useRef<HTMLUListElement>(null);
+    const listRef = useRef<HTMLDivElement>(null);
     const statusRef = useRef<HTMLDivElement>(null);
-    const [selectedRaisedBed, setSelectedRaisedBed] = useState(allRaisedBeds);
-    const bedOptions = useMemo(() => raisedBedOptions(items), [items]);
-    // Filtering helps only when the queue spans more than one choice.
-    const showRaisedBedFilter =
-        bedOptions.length > 1 ||
-        (bedOptions.length === 1 &&
-            items.some(({ task }) => task.raisedBedId == null));
-    // A bed drops out of the options once its requests are gone after a refresh.
+    const [selectedRaisedBed, setSelectedRaisedBed] = useState(all);
+    const [selectedRequester, setSelectedRequester] = useState(all);
+    const groups = useMemo(() => groupByRaisedBed(items), [items]);
+    const bedOptions = groups
+        .filter(({ value }) => value !== noRaisedBed)
+        .map(({ value, label }) => ({ value, label }));
+    const requesterOptions = useMemo(() => {
+        const requesters = new Set<string>();
+        for (const { task } of items) {
+            if (task.kind === 'plantStatusRequest' && task.requestedBy) {
+                requesters.add(task.requestedBy);
+            }
+        }
+        return Array.from(requesters)
+            .sort((a, b) => a.localeCompare(b, 'hr'))
+            .map((label) => ({ value: label, label }));
+    }, [items]);
+    const showRaisedBedFilter = groups.length > 1 && bedOptions.length > 0;
+    // Keep selections while resolving rows locally. Recheck them on refresh.
     const raisedBedFilter =
         showRaisedBedFilter &&
         bedOptions.some((option) => option.value === selectedRaisedBed)
             ? selectedRaisedBed
-            : allRaisedBeds;
-    const visibleItems = items.filter(
-        ({ task }) =>
-            !hiddenKeys.has(taskKey(task)) &&
-            (raisedBedFilter === allRaisedBeds ||
-                String(task.raisedBedId) === raisedBedFilter),
+            : all;
+    const requesterFilter = requesterOptions.some(
+        ({ value }) => value === selectedRequester,
+    )
+        ? selectedRequester
+        : all;
+    const visibleGroups = groups.flatMap((group) => {
+        if (raisedBedFilter !== all && group.value !== raisedBedFilter) {
+            return [];
+        }
+        const visibleItems = group.items.filter(
+            ({ task }) =>
+                !hiddenKeys.has(taskKey(task)) &&
+                (requesterFilter === all ||
+                    (task.kind === 'plantStatusRequest' &&
+                        task.requestedBy === requesterFilter)),
+        );
+        return visibleItems.length > 0
+            ? [{ ...group, items: visibleItems }]
+            : [];
+    });
+    const visibleCount = visibleGroups.reduce(
+        (count, group) => count + group.items.length,
+        0,
     );
 
     async function resolveTask(
@@ -89,16 +141,17 @@ export function ApprovalTaskList({ items }: { items: ApprovalTaskListItem[] }) {
         pendingKeys.current.add(key);
 
         // Keep keyboard focus in the queue when its current row disappears.
-        const rows = Array.from(listRef.current?.children ?? []);
+        const rows = Array.from(
+            listRef.current?.querySelectorAll('[data-approval-row]') ?? [],
+        );
         const focusedIndex = rows.findIndex((row) =>
             row.contains(document.activeElement),
         );
         if (focusedIndex >= 0) {
             const nextRow = rows[focusedIndex + 1] ?? rows[focusedIndex - 1];
-            const nextButton =
-                nextRow?.querySelector<HTMLElement>(
-                    '[data-approval-primary-action]',
-                ) ?? nextRow?.querySelector('button');
+            const nextButton = nextRow?.querySelector<HTMLButtonElement>(
+                '[data-approval-primary-action]',
+            );
             (nextButton ?? statusRef.current)?.focus({ preventScroll: true });
         }
 
@@ -145,21 +198,32 @@ export function ApprovalTaskList({ items }: { items: ApprovalTaskListItem[] }) {
 
     return (
         <>
-            {showRaisedBedFilter ? (
-                <div className="border-b px-3 py-3 sm:px-4">
-                    <SelectItems
-                        className="w-full sm:w-60"
-                        label="Gredica"
-                        value={raisedBedFilter}
-                        onValueChange={setSelectedRaisedBed}
-                        items={[
-                            { value: allRaisedBeds, label: 'Sve gredice' },
-                            ...bedOptions.map(({ value, label }) => ({
-                                value,
-                                label,
-                            })),
-                        ]}
-                    />
+            {showRaisedBedFilter || requesterOptions.length > 0 ? (
+                <div className="flex flex-wrap gap-3 border-b px-3 py-3 sm:px-4">
+                    {showRaisedBedFilter ? (
+                        <SelectItems
+                            className="w-full sm:w-60"
+                            label="Gredica"
+                            value={raisedBedFilter}
+                            onValueChange={setSelectedRaisedBed}
+                            items={[
+                                { value: all, label: 'Sve gredice' },
+                                ...bedOptions,
+                            ]}
+                        />
+                    ) : null}
+                    {requesterOptions.length > 0 ? (
+                        <SelectItems
+                            className="w-full sm:w-60"
+                            label="Zatražio"
+                            value={requesterFilter}
+                            onValueChange={setSelectedRequester}
+                            items={[
+                                { value: all, label: 'Svi podnositelji' },
+                                ...requesterOptions,
+                            ]}
+                        />
+                    ) : null}
                 </div>
             ) : null}
             <div
@@ -170,7 +234,7 @@ export function ApprovalTaskList({ items }: { items: ApprovalTaskListItem[] }) {
                 className={
                     pendingCount > 0
                         ? 'pointer-events-none fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border bg-background px-4 py-3 text-sm text-muted-foreground shadow-lg'
-                        : visibleItems.length === 0
+                        : visibleCount === 0
                           ? 'flex items-center justify-center gap-2 p-4 text-sm text-muted-foreground'
                           : 'sr-only'
                 }
@@ -183,41 +247,80 @@ export function ApprovalTaskList({ items }: { items: ApprovalTaskListItem[] }) {
                         />
                         Obrada zahtjeva: {pendingCount}
                     </>
-                ) : visibleItems.length === 0 ? (
-                    raisedBedFilter === allRaisedBeds ? (
-                        'Nema zahtjeva za odobrenje.'
-                    ) : (
+                ) : visibleCount === 0 ? (
+                    requesterFilter !== all ? (
+                        'Nema zahtjeva za odobrenje za odabrane filtre.'
+                    ) : raisedBedFilter !== all ? (
                         'Nema zahtjeva za odobrenje za odabranu gredicu.'
+                    ) : (
+                        'Nema zahtjeva za odobrenje.'
                     )
                 ) : (
-                    `Zahtjevi za odobrenje: ${visibleItems.length}`
+                    `Zahtjevi za odobrenje: ${visibleCount}`
                 )}
             </div>
-            {visibleItems.length > 0 ? (
-                <ul
+            {visibleCount > 0 ? (
+                <section
                     ref={listRef}
                     className="divide-y"
                     aria-label="Zahtjevi za odobrenje"
                 >
-                    {visibleItems.map((item) => {
-                        const rejectAction = item.rejectAction;
+                    {visibleGroups.map((group) => {
+                        const { items, label, raisedBedIds, value } = group;
+                        const raisedBedId = raisedBedIds.values().next().value;
                         return (
-                            <ApprovalTaskRow
-                                key={taskKey(item.task)}
-                                task={item.task}
-                                error={errors[taskKey(item.task)]}
-                                onApprove={() =>
-                                    resolveTask(item, item.approveAction)
-                                }
-                                onReject={
-                                    rejectAction
-                                        ? () => resolveTask(item, rejectAction)
-                                        : undefined
-                                }
-                            />
+                            <div key={value}>
+                                <Typography
+                                    component="h2"
+                                    level="body2"
+                                    semiBold
+                                    className="border-b bg-muted/60 px-3 py-2 sm:px-4"
+                                >
+                                    {raisedBedIds.size === 1 &&
+                                    raisedBedId != null ? (
+                                        <RaisedBedTaskLink
+                                            raisedBedId={raisedBedId}
+                                            label={label}
+                                        />
+                                    ) : (
+                                        label
+                                    )}
+                                </Typography>
+                                <ul className="divide-y" aria-label={label}>
+                                    {items.map((item) => {
+                                        const { task, rejectAction } = item;
+                                        const key = taskKey(task);
+                                        return (
+                                            <ApprovalTaskRow
+                                                key={key}
+                                                task={task}
+                                                error={errors[key]}
+                                                showRaisedBedLink={
+                                                    raisedBedIds.size > 1
+                                                }
+                                                onApprove={() =>
+                                                    resolveTask(
+                                                        item,
+                                                        item.approveAction,
+                                                    )
+                                                }
+                                                onReject={
+                                                    rejectAction
+                                                        ? () =>
+                                                              resolveTask(
+                                                                  item,
+                                                                  rejectAction,
+                                                              )
+                                                        : undefined
+                                                }
+                                            />
+                                        );
+                                    })}
+                                </ul>
+                            </div>
                         );
                     })}
-                </ul>
+                </section>
             ) : null}
         </>
     );

@@ -32,11 +32,13 @@ const taskKinds = {
 export function ApprovalTaskRow({
     task,
     error,
+    showRaisedBedLink,
     onApprove,
     onReject,
 }: {
     task: AdminApprovalTask;
     error?: string;
+    showRaisedBedLink: boolean;
     onApprove: () => void;
     onReject?: () => void;
 }) {
@@ -46,7 +48,7 @@ export function ApprovalTaskRow({
     );
 
     return (
-        <li className="transition-colors hover:bg-muted/40">
+        <li data-approval-row className="transition-colors hover:bg-muted/40">
             <div className="flex min-w-0 flex-col gap-3 px-3 py-3 sm:px-4 xl:flex-row xl:items-start">
                 <div className="grid min-w-0 flex-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(12rem,0.8fr)]">
                     <div className="flex min-w-0 items-start gap-3">
@@ -86,7 +88,8 @@ export function ApprovalTaskRow({
                                 >
                                     {label}
                                 </Chip>
-                                {task.raisedBedId != null ? (
+                                {showRaisedBedLink &&
+                                task.raisedBedId != null ? (
                                     <RaisedBedTaskLink
                                         raisedBedId={task.raisedBedId}
                                         physicalId={task.raisedBedPhysicalId}

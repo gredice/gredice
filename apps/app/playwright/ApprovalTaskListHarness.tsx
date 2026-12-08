@@ -3,6 +3,23 @@ import { useState } from 'react';
 import { ApprovalTaskList } from '../app/admin/approvals/ApprovalTaskList';
 import type { AdminApprovalTask } from '../src/approvalTasks';
 
+const wateringTask: AdminApprovalTask = {
+    id: 'operation:water',
+    kind: 'scheduleOperationVerification',
+    operationId: 42,
+    expectedEntityId: 5,
+    expectedTaskVersionEventId: 10,
+    operationDefinition: {
+        information: { label: 'Zalijevanje gredice' },
+        attributes: { category: { information: { name: 'watering' } } },
+        image: null,
+    },
+    title: 'Verifikacija radnje',
+    description: 'Zalijevanje gredice',
+    completedBy: 'Vrtlar',
+    receivedAt: new Date('2026-09-08T19:00:00Z'),
+};
+
 const tasks: AdminApprovalTask[] = [
     {
         id: 'approval:bean',
@@ -25,6 +42,8 @@ const tasks: AdminApprovalTask[] = [
         requestId: 'tomato',
         title: 'Promjena stanja biljke',
         description: 'Polje 18: Rajčica saint pierre',
+        raisedBedId: 301,
+        raisedBedPhysicalId: '2',
         currentStatus: 'sprouted',
         requestedStatus: 'firstFlowers',
         requestedBy: 'AI analiza gredice',
@@ -39,22 +58,7 @@ const tasks: AdminApprovalTask[] = [
         ].join('\n'),
         receivedAt: new Date('2026-09-08T19:11:00Z'),
     },
-    {
-        id: 'operation:water',
-        kind: 'scheduleOperationVerification',
-        operationId: 42,
-        expectedEntityId: 5,
-        expectedTaskVersionEventId: 10,
-        operationDefinition: {
-            information: { label: 'Zalijevanje gredice' },
-            attributes: { category: { information: { name: 'watering' } } },
-            image: null,
-        },
-        title: 'Verifikacija radnje',
-        description: 'Zalijevanje gredice',
-        completedBy: 'Vrtlar',
-        receivedAt: new Date('2026-09-08T19:00:00Z'),
-    },
+    { ...wateringTask, raisedBedId: 118 },
     {
         id: 'planting:carrot',
         kind: 'schedulePlantingVerification',
@@ -69,14 +73,47 @@ const tasks: AdminApprovalTask[] = [
     },
 ];
 
+const harvestedSpinach: AdminApprovalTask = {
+    id: 'approval:spinach',
+    kind: 'plantStatusRequest',
+    requestId: 'spinach',
+    title: 'Promjena stanja biljke',
+    description: 'Polje 6: Špinat matador',
+    raisedBedId: 320,
+    raisedBedPhysicalId: '2',
+    currentStatus: 'readyForHarvest',
+    requestedStatus: 'harvested',
+    requestedBy: 'Automatizacija nakon berbe',
+    receivedAt: new Date('2026-09-03T19:00:00Z'),
+};
+
 export function ApprovalTaskListHarness({
     single = false,
+    grouped = false,
 }: {
     single?: boolean;
+    grouped?: boolean;
 }) {
     const [version, setVersion] = useState(0);
     const [refreshCount, setRefreshCount] = useState(0);
-    const visibleTasks = single ? tasks.slice(2, 3) : tasks;
+    const visibleTasks = single
+        ? [wateringTask]
+        : grouped
+          ? [
+                {
+                    ...harvestedSpinach,
+                    id: 'approval:lettuce',
+                    requestId: 'lettuce',
+                    description: 'Polje 1: Salata',
+                    raisedBedId: 400,
+                    raisedBedPhysicalId: '10',
+                    receivedAt: new Date('2026-09-12T19:00:00Z'),
+                },
+                ...tasks,
+                harvestedSpinach,
+                { ...wateringTask, id: 'operation:farm', operationId: 43 },
+            ]
+          : tasks;
     return (
         <AppRouterContext.Provider
             value={{
