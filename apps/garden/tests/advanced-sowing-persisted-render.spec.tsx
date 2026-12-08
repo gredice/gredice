@@ -722,16 +722,19 @@ test('advanced greenhouse planting reuses the seedling HUD without legacy action
 }) => {
     await page.route('**/plantings/901/diary-entries', (route) =>
         route.fulfill({
-            json: [
-                {
-                    id: 601,
-                    name: 'Biljka je posijana',
-                    description: '',
-                    timestamp: '2026-08-12T08:00:00Z',
-                    status: null,
-                    imageUrls: [],
-                },
-            ],
+            json: {
+                items: [
+                    {
+                        id: 601,
+                        name: 'Biljka je posijana',
+                        description: '',
+                        timestamp: '2026-08-12T08:00:00Z',
+                        status: null,
+                        imageUrls: [],
+                    },
+                ],
+                nextCursor: null,
+            },
         }),
     );
     await mount(
@@ -856,24 +859,27 @@ for (const width of [390, 1024]) {
             if (url.pathname.endsWith('/diary-entries')) {
                 diaryPlantingIds.push(url.pathname);
                 return route.fulfill({
-                    json: [
-                        {
-                            id: 601,
-                            name: 'Biljka je posijana',
-                            description: 'Potvrđeno sijanje',
-                            timestamp: '2026-09-01T08:00:00Z',
-                            status: null,
-                            imageUrls: [],
-                        },
-                        {
-                            id: -602,
-                            name: 'Okopavanje',
-                            description: '',
-                            status: 'Dovršeno',
-                            timestamp: '2026-09-02T08:00:00Z',
-                            imageUrls: [],
-                        },
-                    ],
+                    json: {
+                        items: [
+                            {
+                                id: 601,
+                                name: 'Biljka je posijana',
+                                description: 'Potvrđeno sijanje',
+                                timestamp: '2026-09-01T08:00:00Z',
+                                status: null,
+                                imageUrls: [],
+                            },
+                            {
+                                id: -602,
+                                name: 'Okopavanje',
+                                description: '',
+                                status: 'Dovršeno',
+                                timestamp: '2026-09-02T08:00:00Z',
+                                imageUrls: [],
+                            },
+                        ],
+                        nextCursor: null,
+                    },
                 });
             }
             if (

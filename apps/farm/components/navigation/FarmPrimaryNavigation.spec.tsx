@@ -475,7 +475,10 @@ test('does not remount or recount Today when authentication resolves', async ({
 }) => {
     await page.setViewportSize(phoneViewports[0]);
     await page.route('**/api/gredice/api/notifications**', async (route) => {
-        await route.fulfill({ json: [], status: 200 });
+        await route.fulfill({
+            json: { items: [], nextCursor: null },
+            status: 200,
+        });
     });
     const component = await mount(
         <AppRouterContext.Provider value={nextNavigationRouter}>

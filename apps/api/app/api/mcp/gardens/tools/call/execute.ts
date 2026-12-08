@@ -1,18 +1,27 @@
 import type { BlockData } from '@gredice/directory-types';
 import {
-    getAccountGardens,
+    getAccountGardenRaisedBedPlacement,
+    getAccountGardensMetadataPage,
     getEntitiesFormatted,
     getGarden,
     getGardenBlocks,
-    getOperations,
-    getRaisedBedAiHistoryEntries,
+    getGardenOperationsByTimestampPage,
+    getRaisedBedAiHistoryEntriesPage,
+    getRaisedBedCountsByGardenIds,
+    getRaisedBedsForGardens,
 } from '@gredice/storage';
 import { normalizeOperationNote } from '../../../../../../lib/ai/operationNotes';
 import {
     buildGardenCompositionContext,
-    visibleOperationsForGarden,
     visibleRaisedBedsForGarden,
 } from '../../../../../../lib/ai/suncokretGardenContext';
+import { cursorCodec, cursorPage } from '../../../../../../lib/http/pagination';
+import {
+    mcpListId,
+    mcpListScope,
+    mcpTimePosition,
+    paginateMcpList,
+} from '../../../../../../lib/mcp/listPagination';
 import { mcpToolInputs } from '../../../toolInputs';
 
 type McpAuthContext = {
@@ -50,6 +59,25 @@ async function getOwnedGardenOrThrow(auth: McpAuthContext, gardenId: number) {
     return garden;
 }
 
+async function getOwnedGardenPlacementOrThrow(
+    auth: McpAuthContext,
+    gardenId: number,
+) {
+    const garden = await getAccountGardenRaisedBedPlacement(
+        auth.accountId,
+        gardenId,
+    );
+    if (!garden) {
+        throw new Error('Garden not found for authenticated account');
+    }
+
+    return garden;
+}
+
+function timePositionFor(row: { sortAt: string; id: number }) {
+    return { sortAt: row.sortAt, id: row.id };
+}
+
 export async function executeGardenTool(
     name: string,
     args: unknown,
@@ -58,40 +86,83 @@ export async function executeGardenTool(
     switch (name) {
         case 'gardens/list-gardens': {
             const input = mcpToolInputs[name].parse(args ?? {});
-            const gardens = await getAccountGardens(auth.accountId);
+            const codec = cursorCodec(
+                mcpListScope(name, auth.accountId),
+                mcpListId,
+            );
+            const gardens = await getAccountGardensMetadataPage(
+                auth.accountId,
+                {
+                    limit: input.limit,
+                    afterId:
+                        input.cursor === undefined
+                            ? undefined
+                            : codec.decode(input.cursor),
+                },
+            );
+            const page = cursorPage(gardens, input.limit, (garden) =>
+                codec.encode(garden.id),
+            );
+            const raisedBedCounts = await getRaisedBedCountsByGardenIds(
+                page.items.map((garden) => garden.id),
+            );
+
             return {
-                items: gardens
-                    .slice(input.offset, input.offset + input.limit)
-                    .map((garden) => ({
-                        id: garden.id,
-                        name: garden.name,
-                        isSandbox: garden.isSandbox,
-                        createdAt: garden.createdAt,
-                        raisedBedsCount: garden.raisedBeds.length,
-                    })),
-                total: gardens.length,
-                limit: input.limit,
-                offset: input.offset,
+                ...page,
+                items: page.items.map((garden) => ({
+                    id: garden.id,
+                    name: garden.name,
+                    isSandbox: garden.isSandbox,
+                    createdAt: garden.createdAt,
+                    raisedBedsCount: raisedBedCounts.get(garden.id) ?? 0,
+                })),
             };
         }
         case 'gardens/list-raised-beds': {
             const input = mcpToolInputs[name].parse(args);
-            const garden = await getOwnedGardenOrThrow(auth, input.gardenId);
+            const garden = await getOwnedGardenPlacementOrThrow(
+                auth,
+                input.gardenId,
+            );
             const visibleRaisedBeds = visibleRaisedBedsForGarden(garden);
+            const page = paginateMcpList(
+                visibleRaisedBeds,
+                input,
+                mcpListScope(name, auth.accountId, garden.id),
+                mcpListId,
+                (bed) => bed.id,
+                (a, b) => a - b,
+            );
+            const raisedBedIds = page.items.map((bed) => bed.id);
+            const hydratedBeds =
+                (
+                    await getRaisedBedsForGardens([garden.id], { raisedBedIds })
+                ).get(garden.id) ?? [];
+            const hydratedBedsById = new Map(
+                hydratedBeds.map((bed) => [bed.id, bed]),
+            );
             return {
+                ...page,
                 gardenId: garden.id,
                 gardenName: garden.name,
-                items: visibleRaisedBeds.map((bed) => ({
-                    id: bed.id,
-                    name: bed.name,
-                    physicalId: bed.physicalId,
-                    status: bed.status,
-                    weedState: bed.weedState,
-                    fieldsCount: bed.fields.length,
-                    activeFieldsCount: bed.fields.filter(
-                        (field) => field.active,
-                    ).length,
-                })),
+                items: raisedBedIds.flatMap((id) => {
+                    const bed = hydratedBedsById.get(id);
+                    return bed
+                        ? [
+                              {
+                                  id: bed.id,
+                                  name: bed.name,
+                                  physicalId: bed.physicalId,
+                                  status: bed.status,
+                                  weedState: bed.weedState,
+                                  fieldsCount: bed.fields.length,
+                                  activeFieldsCount: bed.fields.filter(
+                                      (field) => field.active,
+                                  ).length,
+                              },
+                          ]
+                        : [];
+                }),
             };
         }
         case 'gardens/get-garden-composition': {
@@ -154,30 +225,47 @@ export async function executeGardenTool(
         }
         case 'gardens/list-operations': {
             const input = mcpToolInputs[name].parse(args);
-            const garden = await getOwnedGardenOrThrow(auth, input.gardenId);
+            const codec = cursorCodec(
+                mcpListScope(
+                    name,
+                    auth.accountId,
+                    input.gardenId,
+                    input.raisedBedId ?? null,
+                ),
+                mcpTimePosition,
+            );
+            const cursor =
+                input.cursor === undefined
+                    ? undefined
+                    : codec.decode(input.cursor);
+            const garden = await getOwnedGardenPlacementOrThrow(
+                auth,
+                input.gardenId,
+            );
+            const visibleRaisedBedIds = visibleRaisedBedsForGarden(garden).map(
+                (bed) => bed.id,
+            );
             if (
                 input.raisedBedId &&
-                !visibleRaisedBedsForGarden(garden).some(
-                    (raisedBed) => raisedBed.id === input.raisedBedId,
-                )
+                !visibleRaisedBedIds.includes(input.raisedBedId)
             ) {
                 throw new Error('Raised bed not found in garden');
             }
-            const operations = visibleOperationsForGarden(
-                garden,
-                await getOperations(
-                    auth.accountId,
-                    garden.id,
-                    input.raisedBedId,
-                ),
-            );
-            const sliced = operations.slice(
-                input.offset,
-                input.offset + input.limit,
+            const operations = await getGardenOperationsByTimestampPage({
+                accountId: auth.accountId,
+                gardenId: garden.id,
+                raisedBedId: input.raisedBedId,
+                visibleRaisedBedIds,
+                limit: input.limit,
+                cursor,
+            });
+            const page = cursorPage(operations, input.limit, (operation) =>
+                codec.encode(timePositionFor(operation)),
             );
             return {
+                ...page,
                 gardenId: garden.id,
-                items: sliced.map((operation) => ({
+                items: page.items.map((operation) => ({
                     id: operation.id,
                     status: operation.status,
                     entityId: operation.entityId,
@@ -196,9 +284,6 @@ export async function executeGardenTool(
                     ),
                     blockNote: normalizeOperationNote(operation.blockNote),
                 })),
-                total: operations.length,
-                limit: input.limit,
-                offset: input.offset,
             };
         }
         case 'gardens/get-lifecycle-context': {
@@ -218,7 +303,23 @@ export async function executeGardenTool(
         }
         case 'gardens/get-raised-bed-ai-history': {
             const input = mcpToolInputs[name].parse(args);
-            const garden = await getOwnedGardenOrThrow(auth, input.gardenId);
+            const codec = cursorCodec(
+                mcpListScope(
+                    name,
+                    auth.accountId,
+                    input.gardenId,
+                    input.raisedBedId,
+                ),
+                mcpTimePosition,
+            );
+            const cursor =
+                input.cursor === undefined
+                    ? undefined
+                    : codec.decode(input.cursor);
+            const garden = await getOwnedGardenPlacementOrThrow(
+                auth,
+                input.gardenId,
+            );
             const raisedBed = visibleRaisedBedsForGarden(garden).find(
                 (bed) => bed.id === input.raisedBedId,
             );
@@ -226,11 +327,21 @@ export async function executeGardenTool(
                 throw new Error('Raised bed not found in garden');
             }
 
-            const entries = await getRaisedBedAiHistoryEntries(raisedBed.id);
+            const entries = await getRaisedBedAiHistoryEntriesPage(
+                raisedBed.id,
+                {
+                    limit: input.limit,
+                    cursor,
+                },
+            );
+            const page = cursorPage(entries, input.limit, (entry) =>
+                codec.encode(timePositionFor(entry)),
+            );
             return {
+                ...page,
                 gardenId: garden.id,
                 raisedBedId: raisedBed.id,
-                items: entries.slice(0, input.limit),
+                items: page.items.map(({ sortAt: _sortAt, ...entry }) => entry),
             };
         }
         default:

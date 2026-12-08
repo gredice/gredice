@@ -141,10 +141,10 @@ export default async function AutomationsPage({
             summary,
         ]),
     );
-    const queuedRunsCount = runs.runs.filter(
+    const queuedRunsCount = runs.items.filter(
         (run) => run.status === 'queued' || run.status === 'retrying',
     ).length;
-    const runningRunsCount = runs.runs.filter(
+    const runningRunsCount = runs.items.filter(
         (run) => run.status === 'running',
     ).length;
     const definitionItems = definitions.map((definition) =>
@@ -213,9 +213,9 @@ export default async function AutomationsPage({
                             Učitani poslovi
                         </Typography>
                         <Typography level="h4">
-                            {runs.hasMore
-                                ? `${runs.runs.length}+`
-                                : runs.runs.length}
+                            {runs.nextCursor
+                                ? `${runs.items.length}+`
+                                : runs.items.length}
                         </Typography>
                     </CardContent>
                 </Card>
@@ -242,7 +242,7 @@ export default async function AutomationsPage({
                         </Typography>
                         <Typography level="h4">
                             {
-                                runs.runs.filter(
+                                runs.items.filter(
                                     (run) => run.status === 'failed',
                                 ).length
                             }

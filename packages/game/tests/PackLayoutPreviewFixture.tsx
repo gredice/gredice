@@ -115,8 +115,7 @@ export function PackLayoutPreviewFixture({
                     {
                         enabled: true,
                         accountId: packLayoutFixtureAccountId,
-                        purchases: [pack],
-                        hasMore: false,
+                        items: [pack],
                         nextCursor: null,
                     },
                 ],

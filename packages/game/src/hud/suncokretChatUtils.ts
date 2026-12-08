@@ -70,13 +70,16 @@ export function isUiMessage(value: unknown): value is UIMessage {
 }
 
 export function parseConversationListPayload(value: unknown) {
-    if (!isRecord(value) || !Array.isArray(value.conversations)) {
+    if (
+        !isRecord(value) ||
+        !Array.isArray(value.items) ||
+        !isNullableString(value.nextCursor) ||
+        !value.items.every(isSuncokretConversationSummary)
+    ) {
         return null;
     }
 
-    return value.conversations.every(isSuncokretConversationSummary)
-        ? value.conversations
-        : null;
+    return { items: value.items, nextCursor: value.nextCursor };
 }
 
 export function parseConversationDetailPayload(

@@ -192,6 +192,30 @@ describe('MCP catalog contract scaffold', () => {
         assert.deepEqual(tools.get('commerce/get-cart')?.properties, {});
     });
 
+    test('describes limit, cursor and page output on each paginated tool', () => {
+        const paginatedTools = getMcpTools().filter(
+            (tool) => tool.outputSchema,
+        );
+        assert.equal(paginatedTools.length, 11);
+        for (const tool of paginatedTools) {
+            assert.partialDeepStrictEqual(tool.inputSchema.properties.limit, {
+                type: 'integer',
+            });
+            assert.partialDeepStrictEqual(tool.inputSchema.properties.cursor, {
+                type: 'string',
+            });
+            assert.equal(tool.inputSchema.required.includes('cursor'), false);
+            assert.equal(tool.inputSchema.required.includes('limit'), false);
+            assert.equal(tool.inputSchema.properties.offset, undefined);
+            assert.ok(tool.outputSchema?.required.includes('items'));
+            assert.ok(tool.outputSchema?.required.includes('nextCursor'));
+            assert.deepEqual(tool.outputSchema?.properties.nextCursor.type, [
+                'string',
+                'null',
+            ]);
+        }
+    });
+
     test('derives cart ownership from authentication instead of public inputs', () => {
         for (const toolName of [
             'commerce/get-cart',

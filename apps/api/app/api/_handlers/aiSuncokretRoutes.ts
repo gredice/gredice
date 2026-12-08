@@ -69,6 +69,13 @@ import {
     type AuthVariables,
     authValidator,
 } from '../../../lib/http/authValidator';
+import {
+    cursorCodec,
+    cursorPage,
+    paginationQuery,
+    paginationResponse,
+} from '../../../lib/http/pagination';
+import { mcpCursorSchema } from '../../../lib/mcp/listPagination';
 
 const route = defineApiRoute<{ Variables: ChatVariables }>();
 
@@ -166,6 +173,34 @@ const StatusQuerySchema = z.object({
     modelId: z.string().optional(),
     enableSuncokretDebugFlag: z.string().optional(),
 });
+
+const ConversationListQuery = StatusQuerySchema.extend(paginationQuery());
+const ConversationListPosition = z.object({
+    id: z.string().min(1),
+    sortAt: z.iso.datetime(),
+});
+
+const ConversationSummarySchema = {
+    type: 'object',
+    required: [
+        'id',
+        'title',
+        'model',
+        'gardenId',
+        'raisedBedId',
+        'createdAt',
+        'lastMessageAt',
+    ],
+    properties: {
+        id: { type: 'string' },
+        title: { type: ['string', 'null'] },
+        model: { type: ['string', 'null'] },
+        gardenId: { type: ['integer', 'null'] },
+        raisedBedId: { type: ['integer', 'null'] },
+        createdAt: { type: 'string', format: 'date-time' },
+        lastMessageAt: { type: ['string', 'null'], format: 'date-time' },
+    },
+};
 
 const ConversationParamsSchema = z.object({
     conversationId: z.string().trim().min(1).max(128),
@@ -495,6 +530,9 @@ function buildTools({
             token,
             toolCallId: options.toolCallId,
         });
+    const cursor = mcpCursorSchema.describe(
+        'Za sljedeću stranicu proslijedi nextCursor iz prethodnog odgovora uz iste filtre.',
+    );
 
     const raisedBedDetailsTool = tool({
         description:
@@ -519,20 +557,24 @@ function buildTools({
             description: 'Dohvati vrtove za trenutni Gredice račun.',
             inputSchema: z.object({
                 limit: z.number().int().min(1).max(20).default(10),
+                cursor,
             }),
-            execute: ({ limit }, options) =>
-                mcp('gardens/list-gardens', { limit, offset: 0 }, options),
+            execute: (input, options) =>
+                mcp('gardens/list-gardens', input, options),
         }),
         listRaisedBeds: tool({
             description: 'Dohvati gredice za vrt.',
             inputSchema: z.object({
                 gardenId: z.number().int().positive().optional(),
+                limit: z.number().int().min(1).max(100).default(50),
+                cursor,
             }),
-            execute: ({ gardenId }, options) =>
+            execute: ({ gardenId, ...pagination }, options) =>
                 mcp(
                     'gardens/list-raised-beds',
                     {
                         gardenId: gardenId ?? contextGardenId,
+                        ...pagination,
                     },
                     options,
                 ),
@@ -573,12 +615,12 @@ function buildTools({
                 days: z.number().int().min(1).max(7).default(5),
             }),
             execute: async ({ days }) => {
-                const forecast = await callPublicJson(
-                    new URL('/api/data/weather', origin),
-                );
-                return Array.isArray(forecast)
-                    ? { days: forecast.slice(0, days) }
-                    : { days: [] };
+                const url = new URL('/api/data/weather', origin);
+                url.searchParams.set('limit', String(days));
+                const forecast = z
+                    .object({ items: z.array(z.unknown()) })
+                    .safeParse(await callPublicJson(url));
+                return { days: forecast.success ? forecast.data.items : [] };
             },
         }),
         getDeliverySlots: tool({
@@ -593,15 +635,15 @@ function buildTools({
                 gardenId: z.number().int().positive().optional(),
                 raisedBedId: z.number().int().positive().optional(),
                 limit: z.number().int().min(1).max(30).default(12),
+                cursor,
             }),
-            execute: ({ gardenId, limit, raisedBedId }, options) =>
+            execute: ({ gardenId, raisedBedId, ...pagination }, options) =>
                 mcp(
                     'gardens/list-operations',
                     {
                         gardenId: gardenId ?? contextGardenId,
                         raisedBedId: raisedBedId ?? contextRaisedBedId,
-                        limit,
-                        offset: 0,
+                        ...pagination,
                     },
                     options,
                 ),
@@ -612,14 +654,15 @@ function buildTools({
                 gardenId: z.number().int().positive().optional(),
                 raisedBedId: z.number().int().positive().optional(),
                 limit: z.number().int().min(1).max(10).default(5),
+                cursor,
             }),
-            execute: ({ gardenId, limit, raisedBedId }, options) =>
+            execute: ({ gardenId, raisedBedId, ...pagination }, options) =>
                 mcp(
                     'gardens/get-raised-bed-ai-history',
                     {
                         gardenId: gardenId ?? contextGardenId,
                         raisedBedId: raisedBedId ?? contextRaisedBedId,
-                        limit,
+                        ...pagination,
                     },
                     options,
                 ),
@@ -630,6 +673,7 @@ function buildTools({
                 query: z.string().min(1),
                 entityTypes: z.array(z.string()).optional(),
                 limit: z.number().int().min(1).max(20).default(8),
+                cursor,
             }),
             execute: (input, options) =>
                 mcp('directories/search-entities', input, options),
@@ -639,30 +683,20 @@ function buildTools({
             inputSchema: z.object({
                 category: z.string().optional(),
                 limit: z.number().int().min(1).max(30).default(12),
+                cursor,
             }),
-            execute: ({ category, limit }, options) =>
-                mcp(
-                    'directories/get-operations',
-                    {
-                        category,
-                        limit,
-                        offset: 0,
-                    },
-                    options,
-                ),
+            execute: (input, options) =>
+                mcp('directories/get-operations', input, options),
         }),
         searchProducts: tool({
             description: 'Pretraži proizvode koje je moguće dodati u košaricu.',
             inputSchema: z.object({
                 query: z.string().optional(),
                 limit: z.number().int().min(1).max(20).default(8),
+                cursor,
             }),
-            execute: ({ limit, query }, options) =>
-                mcp(
-                    'commerce/search-products',
-                    { query, limit, offset: 0 },
-                    options,
-                ),
+            execute: (input, options) =>
+                mcp('commerce/search-products', input, options),
         }),
         getCart: tool({
             description: 'Dohvati trenutnu košaricu korisnika.',
@@ -883,19 +917,35 @@ const app = {
     getConversations: route(
         '/conversations',
         describeRoute({
-            description: 'List the current user Suncokret AI conversations',
+            description:
+                'List the current user’s Suncokret conversations by most recent activity.',
             security: authSecurity,
+            responses: paginationResponse(ConversationSummarySchema),
         }),
-        zValidator('query', StatusQuerySchema),
+        zValidator('query', ConversationListQuery),
         authValidator(['user', 'admin']),
         async (context) => {
             const auth = context.get('authContext');
+            const { cursor, limit } = context.req.valid('query');
+            const codec = cursorCodec(
+                JSON.stringify([
+                    'suncokret-conversations',
+                    auth.accountId,
+                    auth.userId,
+                ]),
+                ConversationListPosition,
+            );
             const conversations = await getAiChatConversationsForUser({
                 accountId: auth.accountId,
                 userId: auth.userId,
+                limit: limit + 1,
+                after: cursor === undefined ? undefined : codec.decode(cursor),
             });
+            const page = cursorPage(conversations, limit, ({ id, sortAt }) =>
+                codec.encode({ id, sortAt }),
+            );
             const legacyTitleBackfillIds = new Set(
-                conversations
+                page.items
                     .filter((conversation) =>
                         conversationNeedsGeneratedTitle(conversation.title),
                     )
@@ -903,7 +953,7 @@ const app = {
                     .map((conversation) => conversation.id),
             );
             const titledConversations = await Promise.all(
-                conversations.map(async (conversation) => {
+                page.items.map(async (conversation) => {
                     if (!legacyTitleBackfillIds.has(conversation.id)) {
                         return conversation;
                     }
@@ -954,14 +1004,16 @@ const app = {
             );
 
             return context.json({
-                conversations: titledConversations.map((conversation) => ({
+                nextCursor: page.nextCursor,
+                items: titledConversations.map((conversation) => ({
                     id: conversation.id,
                     title: conversation.title,
                     model: conversation.model,
                     gardenId: conversation.gardenId,
                     raisedBedId: conversation.raisedBedId,
                     createdAt: conversation.createdAt.toISOString(),
-                    lastMessageAt: conversation.lastMessageAt?.toISOString(),
+                    lastMessageAt:
+                        conversation.lastMessageAt?.toISOString() ?? null,
                 })),
             });
         },

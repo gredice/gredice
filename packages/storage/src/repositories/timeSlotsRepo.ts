@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, desc, eq, gte, inArray, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import { bustDeliveryRequestsCache } from '../cache/scheduleCache';
 import { assertTimeSlotClosesBeforeStart } from '../helpers/timeSlotAutomation';
 import {
@@ -224,9 +224,41 @@ export interface GetTimeSlotsParams {
     status?: TimeSlotStatus | TimeSlotStatus[];
 }
 
-export async function getTimeSlots(
-    params: GetTimeSlotsParams = {},
-): Promise<SelectTimeSlot[]> {
+export async function getTimeSlots(params: GetTimeSlotsParams = {}) {
+    return storage().query.timeSlots.findMany({
+        where: and(...timeSlotConditions(params)),
+        orderBy: [asc(timeSlots.startAt), asc(timeSlots.id)],
+        with: { location: true },
+    });
+}
+
+export function listTimeSlotsPage(
+    params: GetTimeSlotsParams,
+    page: {
+        limit: number;
+        after?: { id: number; startAt: string };
+    },
+) {
+    return storage().query.timeSlots.findMany({
+        extras: {
+            cursorStartAt:
+                sql<string>`to_char(${timeSlots.startAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+                    'cursor_start_at',
+                ),
+        },
+        where: and(
+            ...timeSlotConditions(params),
+            page.after
+                ? sql`(${timeSlots.startAt}, ${timeSlots.id}) > (${page.after.startAt}::timestamp, ${page.after.id})`
+                : undefined,
+        ),
+        orderBy: [asc(timeSlots.startAt), asc(timeSlots.id)],
+        with: { location: true },
+        limit: page.limit,
+    });
+}
+
+function timeSlotConditions(params: GetTimeSlotsParams) {
     const {
         type,
         locationId,
@@ -254,13 +286,7 @@ export async function getTimeSlots(
         conditions.push(lte(timeSlots.startAt, toDate));
     }
 
-    return storage().query.timeSlots.findMany({
-        where: and(...conditions),
-        orderBy: [asc(timeSlots.startAt)],
-        with: {
-            location: true,
-        },
-    });
+    return conditions;
 }
 
 // Archive past slots (helper for cleanup)

@@ -37,6 +37,7 @@ import {
     getPublicGarden,
     getPublicGardenSitemapSources,
     getPublicGardens,
+    getPublicGardensPage,
     getRaisedBedFieldsWithEvents,
     getRaisedBedFieldsWithEventsForBeds,
     getRaisedBedMetadataByIds,
@@ -59,10 +60,11 @@ import {
     upsertRaisedBedField,
     users,
 } from '@gredice/storage';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import {
     gardenBlocks,
     gardenStacks,
+    gardens,
     raisedBedFields,
     raisedBeds as raisedBedsTable,
 } from '../src/schema';
@@ -317,6 +319,47 @@ test('gardens are public by default and can be unlisted', async () => {
     assert.strictEqual(
         (await getPublicGarden(publicGardenId))?.name,
         'Public Garden',
+    );
+});
+
+test('public garden pages preserve full timestamp precision and ties when the anchor is unlisted', async () => {
+    createTestDb();
+    const accountId = await createAccount();
+    const farmId = await ensureFarmId();
+    const createGarden = (name: string) =>
+        createTestGarden({ name, accountId, farmId });
+    const firstTie = await createGarden('First tie');
+    const secondTie = await createGarden('Second tie');
+    const newest = await createGarden('Newest');
+    for (const { id, sortAt } of [
+        { id: firstTie, sortAt: '2099-05-01T10:00:00.123456Z' },
+        { id: secondTie, sortAt: '2099-05-01T10:00:00.123456Z' },
+        { id: newest, sortAt: '2099-05-01T10:00:00.123457Z' },
+    ]) {
+        await storage()
+            .update(gardens)
+            .set({ updatedAt: sql`${sortAt}::timestamp` })
+            .where(eq(gardens.id, id));
+    }
+
+    const firstPage = await getPublicGardensPage({ limit: 2 });
+    assert.deepEqual(
+        firstPage.items.map(({ id }) => id),
+        [newest, firstTie],
+    );
+    assert.deepEqual(firstPage.nextCursor, {
+        id: firstTie,
+        sortAt: '2099-05-01T10:00:00.123456Z',
+    });
+
+    await updateGarden({ id: firstTie, isPublic: false });
+    const nextPage = await getPublicGardensPage({
+        cursor: firstPage.nextCursor,
+        limit: 1,
+    });
+    assert.deepEqual(
+        nextPage.items.map(({ id }) => id),
+        [secondTie],
     );
 });
 

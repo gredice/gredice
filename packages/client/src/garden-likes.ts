@@ -1,3 +1,4 @@
+import { collectCursorPages } from '@gredice/js/paginationClient';
 import { clientAuthenticated } from './api-client';
 
 export type SetGardenLikeInput = {
@@ -11,13 +12,13 @@ export type GardenLikeState = {
 };
 
 export async function listGardenLikeIds(): Promise<number[]> {
-    const response = await clientAuthenticated().api.gardens.likes.$get();
-
-    if (!response.ok) {
-        throw new Error('Failed to fetch liked gardens');
-    }
-
-    return (await response.json()).gardenIds;
+    return collectCursorPages(async (cursor) => {
+        const response = await clientAuthenticated().api.gardens.likes.$get({
+            query: { cursor },
+        });
+        if (!response.ok) throw new Error('Failed to fetch liked gardens');
+        return response.json();
+    });
 }
 
 export async function setGardenLike({

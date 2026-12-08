@@ -2,7 +2,7 @@ import {
     type CmsNewsContentKind,
     cmsPagePublicPath,
     getCmsPageBySlug,
-    getPublishedCmsNewsPages,
+    getPublishedCmsNewsPageOfResults,
     parseCmsPageContent,
     type SelectCmsPage,
 } from '@gredice/storage';
@@ -18,6 +18,11 @@ import {
     setCacheControl,
 } from '../../../lib/http/cacheControl';
 
+import {
+    paginationQuery,
+    paginationResponse,
+} from '../../../lib/http/pagination';
+
 const route = defineApiRoute();
 
 const blogSlugPrefix = 'novosti/';
@@ -27,7 +32,19 @@ const newsListQuerySchema = z.object({
     category: z.string().trim().min(1).max(80).optional(),
     tag: z.string().trim().min(1).max(80).optional(),
     since: z.string().datetime().optional(),
-    limit: z.coerce.number().int().min(1).max(50).optional(),
+    ...paginationQuery(50, 50),
+});
+
+const newsPageResponse = paginationResponse({
+    type: 'object',
+    required: ['id', 'slug', 'path', 'title', 'publishedAt'],
+    properties: {
+        id: { type: 'integer' },
+        slug: { type: 'string' },
+        path: { type: 'string' },
+        title: { type: 'string' },
+        publishedAt: { type: 'string', format: 'date-time' },
+    },
 });
 
 function parsePublishedAfter(value: string | undefined) {
@@ -174,23 +191,26 @@ const app = {
         '/blog',
         describeRoute({
             description:
-                'List published Novosti blog posts managed through CMS pages.',
+                'List published Novosti blog posts managed through CMS pages, newest first.',
+            responses: newsPageResponse,
             security: publicSecurity,
             tags: ['News'],
         }),
         zValidator('query', newsListQuerySchema),
         async (context) => {
             const query = context.req.valid('query');
-            const pages = await getPublishedCmsNewsPages({
+            const page = await getPublishedCmsNewsPageOfResults({
                 contentKind: 'blog',
                 category: query.category,
                 tag: query.tag,
                 publishedAfter: parsePublishedAfter(query.since),
                 limit: query.limit,
+                cursor: query.cursor,
             });
             setCacheControl(context, cacheControlPresets.directories);
             return context.json({
-                items: pages.map(newsPageSummary),
+                items: page.items.map(newsPageSummary),
+                nextCursor: page.nextCursor,
             });
         },
     ),
@@ -221,22 +241,25 @@ const app = {
         '/changelog',
         describeRoute({
             description:
-                'List published Novosti changelog entries managed through CMS pages.',
+                'List published Novosti changelog entries managed through CMS pages, newest first.',
+            responses: newsPageResponse,
             security: publicSecurity,
             tags: ['News'],
         }),
         zValidator('query', newsListQuerySchema.omit({ category: true })),
         async (context) => {
             const query = context.req.valid('query');
-            const pages = await getPublishedCmsNewsPages({
+            const page = await getPublishedCmsNewsPageOfResults({
                 contentKind: 'changelog',
                 tag: query.tag,
                 publishedAfter: parsePublishedAfter(query.since),
                 limit: query.limit,
+                cursor: query.cursor,
             });
             setCacheControl(context, cacheControlPresets.directories);
             return context.json({
-                items: pages.map(newsPageSummary),
+                items: page.items.map(newsPageSummary),
+                nextCursor: page.nextCursor,
             });
         },
     ),

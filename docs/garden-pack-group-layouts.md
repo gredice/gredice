@@ -36,7 +36,7 @@ existing blocks' rotations. No same-model directory dimensions are rewritten.
 Both routes live under `/api/accounts/current/garden-packs` and require a user or
 admin session. Responses use `Cache-Control: private, no-store`.
 
-- `GET /:purchaseId/layouts` returns `{ enabled, accountId, purchaseId, layouts }`.
+- `GET /:purchaseId/layouts` returns `{ items, nextCursor, enabled, accountId, purchaseId }`.
   Each layout has `id`, `versionId`, localized `name`, exact `placements` and
   `availableUnits`. Disabled/incomplete storage returns an empty disabled shape
   before optional pack-table access. Foreign purchases return 404. Unsupported

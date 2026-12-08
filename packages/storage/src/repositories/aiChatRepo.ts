@@ -15,6 +15,7 @@ import {
 } from '../schema';
 import { storage } from '../storage';
 import {
+    type AiChatConversationPosition,
     getAiPhotoConversations,
     photoAnalysisIdForUser,
 } from './aiPhotoConversations';
@@ -798,14 +799,18 @@ export async function ensureAiChatConversation({
 
 export async function getAiChatConversationsForUser({
     accountId,
+    after,
     limit = 50,
     userId,
 }: {
     accountId: string;
+    after?: AiChatConversationPosition;
     limit?: number;
     userId: string;
 }) {
-    const count = Math.min(100, Math.max(1, limit));
+    const count = Math.min(101, Math.max(1, limit));
+    const sortAt = sql`coalesce(${aiChatConversations.lastMessageAt}, ${aiChatConversations.createdAt})`;
+    const id = sql`${aiChatConversations.id} collate "C"`;
     const [persisted, analyses] = await Promise.all([
         storage().query.aiChatConversations.findMany({
             columns: {
@@ -817,6 +822,11 @@ export async function getAiChatConversationsForUser({
                 createdAt: true,
                 lastMessageAt: true,
             },
+            extras: {
+                sortAt: sql<string>`to_char(${sortAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+                    'sort_at',
+                ),
+            },
             where: and(
                 eq(aiChatConversations.accountId, accountId),
                 eq(aiChatConversations.userId, userId),
@@ -826,8 +836,11 @@ export async function getAiChatConversationsForUser({
                     SELECT 1 FROM ${aiChatMessages} AS persisted_messages
                     WHERE persisted_messages.conversation_id = ${aiChatConversations.id}
                 ))`,
+                after
+                    ? sql`(${sortAt}, ${id}) < (${after.sortAt}::timestamp, ${after.id}::text collate "C")`
+                    : undefined,
             ),
-            orderBy: desc(aiChatConversations.lastMessageAt),
+            orderBy: [desc(sortAt), desc(id)],
             limit: count,
             with: {
                 messages: {
@@ -841,29 +854,27 @@ export async function getAiChatConversationsForUser({
                 },
             },
         }),
-        getAiPhotoConversations({ accountId, userId, limit: count }),
+        getAiPhotoConversations({
+            accountId,
+            userId,
+            limit: count,
+            page: { after },
+        }),
     ]);
-    const byId = new Map<string, (typeof persisted)[number]>(
-        analyses.map((conversation) => [
-            conversation.id,
-            {
-                ...conversation,
-                messages: conversation.messages.map(({ role, parts }) => ({
-                    role,
-                    parts,
-                })),
-            },
-        ]),
+    const analysesWithMessages = analyses.map(
+        (conversation): (typeof persisted)[number] => ({
+            ...conversation,
+            messages: conversation.messages.map(({ role, parts }) => ({
+                role,
+                parts,
+            })),
+        }),
     );
-    // Continued chats own their title and latest activity; each analysis appears only once.
-    for (const conversation of persisted)
-        byId.set(conversation.id, conversation);
-    return [...byId.values()]
+    return [...persisted, ...analysesWithMessages]
         .sort(
             (a, b) =>
-                (b.lastMessageAt ?? b.createdAt).getTime() -
-                    (a.lastMessageAt ?? a.createdAt).getTime() ||
-                b.id.localeCompare(a.id),
+                (a.sortAt < b.sortAt ? 1 : a.sortAt > b.sortAt ? -1 : 0) ||
+                Buffer.compare(Buffer.from(b.id), Buffer.from(a.id)),
         )
         .slice(0, count);
 }

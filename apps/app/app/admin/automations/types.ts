@@ -28,9 +28,8 @@ export type AutomationRunListItem = {
 };
 
 export type AutomationRunsPage = {
-    runs: AutomationRunListItem[];
-    hasMore: boolean;
-    nextOffset: number | null;
+    items: AutomationRunListItem[];
+    nextCursor: string | null;
     pageSize: number;
 };
 

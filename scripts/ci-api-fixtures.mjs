@@ -54,23 +54,22 @@ const server = createServer((request, response) => {
             };
             break;
         case '/api/outlet/offers':
-            body = { items: [] };
+            body = { items: [], nextCursor: null };
             break;
         case '/api/gardens/public':
-            body = { items: [] };
+            body = { items: [], nextCursor: null };
             break;
         case '/api/directories/pages/dostava-povrca-zagreb':
             body = ciDeliveryPage;
             break;
         case '/api/directories/pages':
-            body = [ciDeliveryPage];
+            body = { items: [ciDeliveryPage], nextCursor: null };
             break;
         case '/api/directories/search': {
             const query = searchParams.get('q');
-            const limit = Number(searchParams.get('limit'));
-            const offset = Number(searchParams.get('offset'));
+            const cursor = searchParams.get('cursor');
             const results =
-                query === 'rajčica' && offset === 0
+                query === 'rajčica' && !cursor
                     ? [
                           {
                               entityId: 7,
@@ -89,7 +88,7 @@ const server = createServer((request, response) => {
                           },
                       ]
                     : [];
-            body = { query, limit, offset, count: results.length, results };
+            body = { query, items: results, nextCursor: null };
             break;
         }
         case '/api/auth/current-claims':

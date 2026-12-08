@@ -46,8 +46,9 @@ export const communityEditRequests = pgTable(
             table.entityTypeName,
         ),
         index('community_edit_requests_entity_id_idx').on(table.entityId),
-        index('community_edit_requests_submitter_idx').on(
+        index('community_edit_requests_submitter_id_idx').on(
             table.submitterUserId,
+            table.id,
         ),
         index('community_edit_requests_created_at_idx').on(table.createdAt),
     ],

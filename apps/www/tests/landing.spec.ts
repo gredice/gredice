@@ -429,14 +429,17 @@ test('logged-in landing links the owned garden and its owner to their destinatio
         const pathname = new URL(route.request().url()).pathname;
         if (pathname.endsWith('/gardens')) {
             await route.fulfill({
-                body: JSON.stringify([
-                    {
-                        createdAt: '2026-08-29T12:00:00.000Z',
-                        id: 37,
-                        isSandbox: false,
-                        name: 'Testov vrt',
-                    },
-                ]),
+                body: JSON.stringify({
+                    items: [
+                        {
+                            createdAt: '2026-08-29T12:00:00.000Z',
+                            id: 37,
+                            isSandbox: false,
+                            name: 'Testov vrt',
+                        },
+                    ],
+                    nextCursor: null,
+                }),
                 contentType: 'application/json',
                 status: 200,
             });

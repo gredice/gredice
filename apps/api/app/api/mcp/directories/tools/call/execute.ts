@@ -2,6 +2,12 @@ import {
     getEntitiesFormatted,
     normalizeDirectorySearchText,
 } from '@gredice/storage';
+import { z } from 'zod';
+import {
+    mcpListId,
+    mcpListScope,
+    paginateMcpList,
+} from '../../../../../../lib/mcp/listPagination';
 import { type McpToolInput, mcpToolInputs } from '../../../toolInputs';
 import { handleSearchEntities } from '../../searchEntities';
 
@@ -74,8 +80,33 @@ function extractSeedSortName(seed: EntityStandardized): string {
     return plantSort?.information?.name ?? '';
 }
 
-function paginate<T>(values: T[], limit: number, offset: number) {
-    return values.slice(offset, offset + limit);
+const directoryListPosition = z.object({ name: z.string(), id: mcpListId });
+
+function directoryListKey(entity: EntityStandardized) {
+    return { name: entityName(entity), id: entity.id };
+}
+
+function compareDirectoryListKeys(
+    a: z.infer<typeof directoryListPosition>,
+    b: z.infer<typeof directoryListPosition>,
+) {
+    return a.name.localeCompare(b.name, 'hr') || a.id - b.id;
+}
+
+function pageDirectoryEntities(
+    entities: EntityStandardized[],
+    input: { cursor?: string; limit: number },
+    name: string,
+    ...filter: (string | null)[]
+) {
+    return paginateMcpList(
+        entities,
+        input,
+        mcpListScope(name, ...filter),
+        directoryListPosition,
+        directoryListKey,
+        compareDirectoryListKeys,
+    );
 }
 
 async function getDirectoryEntities(
@@ -87,9 +118,7 @@ async function getDirectoryEntities(
         const entities =
             await getEntitiesFormatted<EntityStandardized>(entityTypeName);
         signal?.throwIfAborted();
-        return [...(entities ?? [])].sort((a, b) =>
-            entityName(a).localeCompare(entityName(b), 'hr'),
-        );
+        return entities ?? [];
     } catch {
         return [];
     }
@@ -162,8 +191,15 @@ async function handleGetPlants(
           )
         : allPlants;
 
+    const page = pageDirectoryEntities(
+        filtered,
+        input,
+        'directories/get-plants',
+        input.category?.toLowerCase() || null,
+    );
     return {
-        plants: paginate(filtered, input.limit, input.offset).map((plant) => ({
+        ...page,
+        items: page.items.map((plant) => ({
             id: plant.id.toString(),
             name: entityName(plant),
             nameLatin: plant.information?.shortDescription || '',
@@ -171,8 +207,6 @@ async function handleGetPlants(
             category: plant.attributes?.category ?? null,
         })),
         total: filtered.length,
-        limit: input.limit,
-        offset: input.offset,
     };
 }
 
@@ -186,9 +220,11 @@ async function handleGetPlant(
     );
     signal?.throwIfAborted();
     const term = normalizeDirectorySearchText(input.plantName);
-    const plant = allPlants.find((item) =>
-        entityMatchesPlantSearch(item, term),
-    );
+    const plant = allPlants
+        .filter((item) => entityMatchesPlantSearch(item, term))
+        .sort((a, b) =>
+            compareDirectoryListKeys(directoryListKey(a), directoryListKey(b)),
+        )[0];
 
     if (!plant) {
         return { error: `Biljka "${input.plantName}" nije pronađena` };
@@ -218,6 +254,9 @@ async function handleGetPlant(
                 sortPlantName === plant.information?.name
             );
         })
+        .sort((a, b) =>
+            compareDirectoryListKeys(directoryListKey(a), directoryListKey(b)),
+        )
         .map((sort) => ({
             id: sort.id.toString(),
             name: entityName(sort),
@@ -247,15 +286,20 @@ async function handleGetPlantSorts(
           )
         : allSorts;
 
+    const page = pageDirectoryEntities(
+        filtered,
+        input,
+        'directories/get-plant-sorts',
+        input.plant_type?.toLowerCase() || null,
+    );
     return {
-        sorts: paginate(filtered, input.limit, input.offset).map((sort) => ({
+        ...page,
+        items: page.items.map((sort) => ({
             id: sort.id.toString(),
             name: entityName(sort),
             description: sort.information?.description || '',
         })),
         total: filtered.length,
-        limit: input.limit,
-        offset: input.offset,
     };
 }
 
@@ -276,23 +320,26 @@ async function handleGetOperations(
           )
         : allOperations;
 
+    const page = pageDirectoryEntities(
+        filtered,
+        input,
+        'directories/get-operations',
+        input.category?.toLowerCase() || null,
+    );
     return {
-        operations: paginate(filtered, input.limit, input.offset).map(
-            (operation) => ({
-                id: operation.id.toString(),
-                name: entityName(operation),
-                category:
-                    operation.attributes?.application ??
-                    operation.attributes?.frequency ??
-                    null,
-                description: operation.information?.description || '',
-                steps: operation.attributes?.steps ?? [],
-                tools: operation.attributes?.tools ?? [],
-            }),
-        ),
+        ...page,
+        items: page.items.map((operation) => ({
+            id: operation.id.toString(),
+            name: entityName(operation),
+            category:
+                operation.attributes?.application ??
+                operation.attributes?.frequency ??
+                null,
+            description: operation.information?.description || '',
+            steps: operation.attributes?.steps ?? [],
+            tools: operation.attributes?.tools ?? [],
+        })),
         total: filtered.length,
-        limit: input.limit,
-        offset: input.offset,
     };
 }
 
@@ -321,8 +368,16 @@ async function handleGetSeeds(
         );
     }
 
+    const page = pageDirectoryEntities(
+        filtered,
+        input,
+        'directories/get-seeds',
+        input.plant_type?.toLowerCase() || null,
+        input.variety?.toLowerCase() || null,
+    );
     return {
-        seeds: paginate(filtered, input.limit, input.offset).map((seed) => ({
+        ...page,
+        items: page.items.map((seed) => ({
             id: seed.id.toString(),
             name: entityName(seed),
             plant_type: extractPlantName(seed) || null,
@@ -330,7 +385,5 @@ async function handleGetSeeds(
             description: seed.information?.description || '',
         })),
         total: filtered.length,
-        limit: input.limit,
-        offset: input.offset,
     };
 }

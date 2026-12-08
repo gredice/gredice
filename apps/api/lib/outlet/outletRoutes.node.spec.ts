@@ -46,7 +46,10 @@ test('empty offer variants skip catalogue work while checking current availabili
     for (const query of ['', '?includeSoldOut=true']) {
         const response = await route.request(`/offers${query}`);
         assert.equal(response.status, 200);
-        assert.deepEqual(await response.json(), { items: [] });
+        assert.deepEqual(await response.json(), {
+            items: [],
+            nextCursor: null,
+        });
         assert.match(response.headers.get('cache-control') ?? '', /s-maxage=0/);
     }
     assert.deepEqual(includes, [false, true]);

@@ -243,7 +243,11 @@ async function mockNotificationSettingsApi(
         ) {
             recorded.deviceReads += 1;
             const response = await resolveEndpoint(devices);
-            await fulfillJson(route, response.body, response.status);
+            const body =
+                'devices' in response.body
+                    ? { items: response.body.devices, nextCursor: null }
+                    : response.body;
+            await fulfillJson(route, body, response.status);
             return;
         }
 
@@ -293,7 +297,7 @@ async function mockNotificationSettingsApi(
             recorded.notificationReads.push(
                 new URL(request.url()).searchParams.get('read'),
             );
-            await fulfillJson(route, []);
+            await fulfillJson(route, { items: [], nextCursor: null });
             return;
         }
 

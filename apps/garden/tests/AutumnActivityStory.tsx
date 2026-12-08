@@ -60,7 +60,7 @@ export function AutumnActivityStory({
             timeZone: 'Europe/Zagreb',
             createdAt: '2026-10-01T00:00:00Z',
             updatedAt: '2026-10-01T00:00:00Z',
-            sunflowers: { amount: 0, history: [] },
+            sunflowers: { amount: 0, history: [], nextCursor: null },
         } satisfies NonNullable<ReturnType<typeof useCurrentAccount>['data']>;
         queryClient.setQueryData(currentAccountKeys, account);
         queryClient.setQueryData(gardenAccountGroupsKeys, [

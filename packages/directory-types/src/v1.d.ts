@@ -13,25 +13,37 @@ export interface paths {
         };
         /**
          * /pages
-         * @description Get published CMS pages.
+         * @description Get published CMS pages in descending page ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["page-summary"][];
+                        "application/json": components["schemas"]["cms-page-list"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -60,8 +72,10 @@ export interface paths {
                     q: string;
                     category?: string | string[];
                     entityType?: string | string[];
+                    /** @description Maximum number of items on this page. */
                     limit?: number;
-                    offset?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
                 };
                 header?: never;
                 path?: never;
@@ -69,7 +83,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -77,6 +91,13 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["directory-search-response"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -267,25 +288,37 @@ export interface paths {
         };
         /**
          * /entities/sunflowerPackage
-         * @description Get all entities of type sunflowerPackage.
+         * @description Get published entities of type sunflowerPackage in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-sunflowerPackage"][];
+                        "application/json": components["schemas"]["entity-sunflowerPackage-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -306,25 +339,37 @@ export interface paths {
         };
         /**
          * /entities/environmentAnimal
-         * @description Get all entities of type environmentAnimal.
+         * @description Get published entities of type environmentAnimal in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-environmentAnimal"][];
+                        "application/json": components["schemas"]["entity-environmentAnimal-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -345,25 +390,37 @@ export interface paths {
         };
         /**
          * /entities/plant
-         * @description Get all entities of type plant.
+         * @description Get published entities of type plant in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-plant"][];
+                        "application/json": components["schemas"]["entity-plant-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -384,25 +441,37 @@ export interface paths {
         };
         /**
          * /entities/plantSort
-         * @description Get all entities of type plantSort.
+         * @description Get published entities of type plantSort in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-plantSort"][];
+                        "application/json": components["schemas"]["entity-plantSort-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -423,25 +492,37 @@ export interface paths {
         };
         /**
          * /entities/plantStage
-         * @description Get all entities of type plantStage.
+         * @description Get published entities of type plantStage in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-plantStage"][];
+                        "application/json": components["schemas"]["entity-plantStage-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -462,25 +543,37 @@ export interface paths {
         };
         /**
          * /entities/seed
-         * @description Get all entities of type seed.
+         * @description Get published entities of type seed in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-seed"][];
+                        "application/json": components["schemas"]["entity-seed-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -501,25 +594,37 @@ export interface paths {
         };
         /**
          * /entities/brand
-         * @description Get all entities of type brand.
+         * @description Get published entities of type brand in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-brand"][];
+                        "application/json": components["schemas"]["entity-brand-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -540,25 +645,37 @@ export interface paths {
         };
         /**
          * /entities/liquidPreparation
-         * @description Get all entities of type liquidPreparation.
+         * @description Get published entities of type liquidPreparation in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-liquidPreparation"][];
+                        "application/json": components["schemas"]["entity-liquidPreparation-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -579,25 +696,37 @@ export interface paths {
         };
         /**
          * /entities/operation
-         * @description Get all entities of type operation.
+         * @description Get published entities of type operation in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-operation"][];
+                        "application/json": components["schemas"]["entity-operation-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -618,25 +747,37 @@ export interface paths {
         };
         /**
          * /entities/operationFrequency
-         * @description Get all entities of type operationFrequency.
+         * @description Get published entities of type operationFrequency in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-operationFrequency"][];
+                        "application/json": components["schemas"]["entity-operationFrequency-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -657,25 +798,37 @@ export interface paths {
         };
         /**
          * /entities/faq
-         * @description Get all entities of type faq.
+         * @description Get published entities of type faq in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-faq"][];
+                        "application/json": components["schemas"]["entity-faq-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -696,25 +849,37 @@ export interface paths {
         };
         /**
          * /entities/faq-category
-         * @description Get all entities of type faq-category.
+         * @description Get published entities of type faq-category in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-faq-category"][];
+                        "application/json": components["schemas"]["entity-faq-category-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -735,25 +900,37 @@ export interface paths {
         };
         /**
          * /entities/block
-         * @description Get all entities of type block.
+         * @description Get published entities of type block in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-block"][];
+                        "application/json": components["schemas"]["entity-block-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -774,25 +951,37 @@ export interface paths {
         };
         /**
          * /entities/farmSupply
-         * @description Get all entities of type farmSupply.
+         * @description Get published entities of type farmSupply in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-farmSupply"][];
+                        "application/json": components["schemas"]["entity-farmSupply-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -813,25 +1002,37 @@ export interface paths {
         };
         /**
          * /entities/plantDisease
-         * @description Get all entities of type plantDisease.
+         * @description Get published entities of type plantDisease in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-plantDisease"][];
+                        "application/json": components["schemas"]["entity-plantDisease-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -852,25 +1053,37 @@ export interface paths {
         };
         /**
          * /entities/plantPest
-         * @description Get all entities of type plantPest.
+         * @description Get published entities of type plantPest in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-plantPest"][];
+                        "application/json": components["schemas"]["entity-plantPest-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -891,25 +1104,37 @@ export interface paths {
         };
         /**
          * /entities/occasions
-         * @description Get all entities of type occasions.
+         * @description Get published entities of type occasions in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-occasions"][];
+                        "application/json": components["schemas"]["entity-occasions-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -930,25 +1155,95 @@ export interface paths {
         };
         /**
          * /entities/hqLocations
-         * @description Get all entities of type hqLocations.
+         * @description Get published entities of type hqLocations in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-hqLocations"][];
+                        "application/json": components["schemas"]["entity-hqLocations-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/community-edits/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * /community-edits/mine
+         * @description Get the signed-in user's edit requests and entity suggestions, newest first. The accepted count covers their entire history.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One page of results. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["community-edit-history-response"];
+                    };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Authentication is required. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -1068,10 +1363,9 @@ export interface components {
         };
         "directory-search-response": {
             query: string;
-            limit: number;
-            offset: number;
-            count: number;
-            results: components["schemas"]["directory-search-result"][];
+            items: components["schemas"]["directory-search-result"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
         };
         "community-edit-field": {
             entityTypeName: string;
@@ -2855,6 +3149,124 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        "cms-page-list": {
+            items: components["schemas"]["page-summary"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "community-edit-history-response": {
+            acceptedCount: number;
+            items: {
+                id: number;
+                /** @enum {string} */
+                status: "pending" | "approved" | "applied" | "canceled" | "conflicted" | "rejected";
+                /** @enum {string} */
+                kind: "edit" | "suggestion";
+                title: string;
+                context: string | null;
+                changeLabels: string[];
+                publicPath: string;
+                submitterMessage: string | null;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                reviewedAt: string | null;
+                /** Format: date-time */
+                appliedAt: string | null;
+            }[];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-sunflowerPackage-page": {
+            items: components["schemas"]["entity-sunflowerPackage"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-environmentAnimal-page": {
+            items: components["schemas"]["entity-environmentAnimal"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-plant-page": {
+            items: components["schemas"]["entity-plant"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-plantSort-page": {
+            items: components["schemas"]["entity-plantSort"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-plantStage-page": {
+            items: components["schemas"]["entity-plantStage"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-seed-page": {
+            items: components["schemas"]["entity-seed"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-brand-page": {
+            items: components["schemas"]["entity-brand"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-liquidPreparation-page": {
+            items: components["schemas"]["entity-liquidPreparation"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-operation-page": {
+            items: components["schemas"]["entity-operation"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-operationFrequency-page": {
+            items: components["schemas"]["entity-operationFrequency"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-faq-page": {
+            items: components["schemas"]["entity-faq"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-faq-category-page": {
+            items: components["schemas"]["entity-faq-category"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-block-page": {
+            items: components["schemas"]["entity-block"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-farmSupply-page": {
+            items: components["schemas"]["entity-farmSupply"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-plantDisease-page": {
+            items: components["schemas"]["entity-plantDisease"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-plantPest-page": {
+            items: components["schemas"]["entity-plantPest"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-occasions-page": {
+            items: components["schemas"]["entity-occasions"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-hqLocations-page": {
+            items: components["schemas"]["entity-hqLocations"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
         };
     };
     responses: never;

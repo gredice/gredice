@@ -275,6 +275,7 @@ test('actual remote loading, cached refetch error and successful null preserve b
     body =
         (await root.getByTestId('scene-query-remote-response').textContent()) ??
         'null';
+    body = JSON.stringify({ items: JSON.parse(body) ?? [], nextCursor: null });
     finish?.();
     await expectHeight(root, 3);
     await expect
@@ -296,7 +297,7 @@ test('actual remote loading, cached refetch error and successful null preserve b
     await page.unroute(pattern);
     await page.route(pattern, (route) =>
         route.fulfill({
-            body: 'null',
+            body: JSON.stringify({ items: [], nextCursor: null }),
             contentType: 'application/json',
             headers: { 'access-control-allow-origin': '*' },
         }),

@@ -130,7 +130,7 @@ function createScenarioQueryClient(
                     total: operationHistoryItems.length,
                 },
             ],
-            pageParams: [0],
+            pageParams: [undefined],
         },
     );
 
@@ -168,7 +168,7 @@ function createScenarioQueryClient(
                         total: fieldOperationHistoryItems.length,
                     },
                 ],
-                pageParams: [0],
+                pageParams: [undefined],
             },
         );
     }

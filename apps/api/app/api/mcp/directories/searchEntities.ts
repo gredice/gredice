@@ -1,9 +1,16 @@
-import { searchDirectoryEntities } from '@gredice/storage';
+import {
+    normalizeDirectorySearchText,
+    searchDirectoryEntities,
+} from '@gredice/storage';
+import { directorySearchPositionSchema } from '../../../../lib/http/directoryPagination';
+import { cursorCodec, cursorPage } from '../../../../lib/http/pagination';
+import { mcpListScope } from '../../../../lib/mcp/listPagination';
 
 export type SearchEntitiesInput = {
     query: string;
     entityTypes?: string[];
     limit: number;
+    cursor?: string;
 };
 
 function normalizeEntityTypeName(entityTypeName: string) {
@@ -22,17 +29,34 @@ export async function handleSearchEntities(
     signal?: AbortSignal,
 ) {
     signal?.throwIfAborted();
-    const entityTypeNames = input.entityTypes?.length
-        ? input.entityTypes.map(normalizeEntityTypeName)
-        : undefined;
-    const rows = await getSearchRows({
+    const entityTypeNames = [
+        ...new Set(
+            (input.entityTypes ?? [])
+                .map((type) => normalizeEntityTypeName(type.trim()))
+                .filter(Boolean),
+        ),
+    ].sort();
+    const codec = cursorCodec(
+        mcpListScope(
+            'directories/search-entities',
+            normalizeDirectorySearchText(input.query),
+            ...entityTypeNames,
+        ),
+        directorySearchPositionSchema,
+    );
+    const rows = await searchDirectoryEntities({
         query: input.query,
         entityTypeNames,
-        limit: input.limit,
+        limit: input.limit + 1,
+        after:
+            input.cursor === undefined ? undefined : codec.decode(input.cursor),
     });
     signal?.throwIfAborted();
 
-    const results = rows.map((row) => ({
+    const page = cursorPage(rows, input.limit, (row) =>
+        codec.encode(row.position),
+    );
+    const items = page.items.map((row) => ({
         id: row.entityId.toString(),
         type: row.entityTypeName,
         publicCategory: row.publicCategory,
@@ -47,25 +71,9 @@ export async function handleSearchEntities(
     }));
 
     return {
-        results,
-        total: results.length,
+        ...page,
+        items,
         query: input.query,
-        limit: input.limit,
         entityTypes: input.entityTypes ?? null,
     };
-}
-
-async function getSearchRows(input: {
-    query: string;
-    entityTypeNames: string[] | undefined;
-    limit: number;
-}) {
-    try {
-        return await searchDirectoryEntities(input);
-    } catch (error) {
-        const message =
-            error instanceof Error ? error.message : 'Unknown error';
-        console.warn(`Directory search data not available: ${message}`);
-        return [];
-    }
 }

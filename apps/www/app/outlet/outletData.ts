@@ -1,4 +1,5 @@
 import { clientPublic } from '@gredice/client';
+import { collectCursorPages } from '@gredice/js/paginationClient';
 
 export type OutletOffer = {
     id: number;
@@ -27,16 +28,17 @@ export type OutletOffer = {
 };
 
 export async function readOutletOffers() {
-    const response = await clientPublic().api.outlet.offers.$get(
-        { query: {} },
-        { init: { cache: 'no-store' } },
-    );
-    if (response.status !== 200) {
-        throw new Error(`Outlet offers request failed with ${response.status}`);
-    }
-
-    const data = await response.json();
-    return data.items satisfies OutletOffer[];
+    return collectCursorPages<OutletOffer>(async (cursor) => {
+        const response = await clientPublic().api.outlet.offers.$get(
+            { query: { cursor } },
+            { init: { cache: 'no-store' } },
+        );
+        if (!response.ok)
+            throw new Error(
+                `Outlet offers request failed with ${response.status}`,
+            );
+        return response.json();
+    });
 }
 
 export async function getOutletOffers(read = readOutletOffers) {

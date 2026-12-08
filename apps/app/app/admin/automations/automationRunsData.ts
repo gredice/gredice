@@ -3,7 +3,7 @@ import 'server-only';
 import {
     type AutomationDefinitionRunSummary,
     type AutomationRunStatus,
-    listAutomationRuns,
+    getAutomationRunsPage,
     type SelectAutomationDefinition,
     type SelectAutomationRun,
 } from '@gredice/storage';
@@ -14,7 +14,7 @@ import type {
 } from './types';
 
 export const automationQueuePageSize = 50;
-const maxAutomationQueuePageSize = 100;
+export const maxAutomationQueuePageSize = 100;
 
 function dateToIso(value: Date | null) {
     return value ? value.toISOString() : null;
@@ -82,30 +82,26 @@ function normalizeLimit(limit: number | undefined) {
 }
 
 export async function listAutomationRunsPage({
+    cursor,
     failedOnly,
     limit,
-    offset = 0,
     status,
 }: {
+    cursor?: string;
     failedOnly?: boolean;
     limit?: number;
-    offset?: number;
     status?: AutomationRunStatus | AutomationRunStatus[];
 }): Promise<AutomationRunsPage> {
     const pageSize = normalizeLimit(limit);
-    const rows = await listAutomationRuns({
+    const page = await getAutomationRunsPage({
         failedOnly,
         status,
-        limit: pageSize + 1,
-        offset,
+        limit: pageSize,
+        cursor,
     });
-    const hasMore = rows.length > pageSize;
-    const runs = rows.slice(0, pageSize).map(serializeAutomationRun);
-
     return {
-        runs,
-        hasMore,
-        nextOffset: hasMore ? offset + pageSize : null,
+        items: page.items.map(serializeAutomationRun),
+        nextCursor: page.nextCursor,
         pageSize,
     };
 }

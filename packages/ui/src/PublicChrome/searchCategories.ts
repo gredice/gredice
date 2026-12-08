@@ -41,11 +41,11 @@ export function normalizeSearchCategory(
 export function searchPageHref({
     query,
     category,
-    page,
+    cursors,
 }: {
     query: string;
     category: SearchCategoryValue;
-    page?: number;
+    cursors?: readonly string[];
 }) {
     const params = new URLSearchParams();
     const trimmedQuery = query.trim();
@@ -57,8 +57,8 @@ export function searchPageHref({
     if (categoryParam) {
         params.set('kategorija', categoryParam);
     }
-    if (page && page > 1) {
-        params.set('stranica', String(page));
+    for (const cursor of cursors ?? []) {
+        params.append('cursor', cursor);
     }
 
     const search = params.toString();

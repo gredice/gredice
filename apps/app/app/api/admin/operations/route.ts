@@ -1,7 +1,12 @@
+import {
+    InvalidCursorError,
+    readPaginationQuery,
+} from '@gredice/js/pagination';
 import { withAuth } from '../../../../lib/auth/auth';
 import { getDateFromTimeFilter } from '../../../../lib/utils/timeFilters';
 import {
     listOperationsPage,
+    maxOperationsListPageSize,
     normalizeOperationsListSortDirection,
     normalizeOperationsListSortKey,
     operationsListPageSize,
@@ -13,46 +18,48 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-function parseInteger(value: string | null, fallback: number) {
-    if (!value) {
-        return fallback;
-    }
-
-    const parsed = Number(value);
-
-    return Number.isInteger(parsed) ? parsed : fallback;
-}
-
 export async function GET(request: Request) {
     return await withAuth(['admin'], async () => {
         const searchParams = new URL(request.url).searchParams;
-        const page = await listOperationsPage({
-            fromDate: getDateFromTimeFilter(
-                searchParams.get('from') ?? 'last-14-days',
-            ),
-            sort: {
-                key: normalizeOperationsListSortKey(searchParams.get('sort')),
-                direction: normalizeOperationsListSortDirection(
-                    searchParams.get('direction'),
+        const pagination = readPaginationQuery(
+            searchParams,
+            operationsListPageSize,
+            maxOperationsListPageSize,
+        );
+        const headers = { 'Cache-Control': 'no-store' };
+        if (!pagination)
+            return Response.json(
+                { error: 'Invalid pagination query.' },
+                { status: 400, headers },
+            );
+        try {
+            const page = await listOperationsPage({
+                fromDate: getDateFromTimeFilter(
+                    searchParams.get('from') ?? 'last-14-days',
                 ),
-            },
-            operationEntityIds: parseOperationsListOperationEntityIds(
-                searchParams.get('operations') ?? undefined,
-            ),
-            recordType: normalizeOperationsListRecordType(
-                searchParams.get('type'),
-            ),
-            limit: parseInteger(
-                searchParams.get('limit'),
-                operationsListPageSize,
-            ),
-            offset: Math.max(0, parseInteger(searchParams.get('offset'), 0)),
-        });
-
-        return Response.json(page, {
-            headers: {
-                'Cache-Control': 'no-store',
-            },
-        });
+                sort: {
+                    key: normalizeOperationsListSortKey(
+                        searchParams.get('sort'),
+                    ),
+                    direction: normalizeOperationsListSortDirection(
+                        searchParams.get('direction'),
+                    ),
+                },
+                operationEntityIds: parseOperationsListOperationEntityIds(
+                    searchParams.get('operations') ?? undefined,
+                ),
+                recordType: normalizeOperationsListRecordType(
+                    searchParams.get('type'),
+                ),
+                ...pagination,
+            });
+            return Response.json(page, { headers });
+        } catch (error) {
+            if (!(error instanceof InvalidCursorError)) throw error;
+            return Response.json(
+                { error: error.message, code: 'INVALID_CURSOR' },
+                { status: 400, headers },
+            );
+        }
     });
 }

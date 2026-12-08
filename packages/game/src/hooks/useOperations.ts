@@ -1,4 +1,4 @@
-import { directoriesClient } from '@gredice/client';
+import { getDirectoryEntities } from '@gredice/client';
 import { useQuery } from '@tanstack/react-query';
 import { isDeterministicEmptyMockGardenProfile } from '../mockGardenProfilePolicy';
 import {
@@ -18,8 +18,8 @@ export const operationDefinitionsQueryKey = {
 };
 
 async function getOperations({ includeInternal = false } = {}) {
-    const operations = await directoriesClient().GET('/entities/operation');
-    return (operations.data ?? [])
+    const operations = await getDirectoryEntities('/entities/operation');
+    return operations
         .filter(
             (operation) =>
                 includeInternal || operation.attributes.internal !== true,

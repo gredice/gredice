@@ -1,5 +1,7 @@
 import 'server-only';
+import { cursorCodec, cursorPage } from '@gredice/js/pagination';
 import { and, desc, eq, gte, isNull, like, lte, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import {
     type InsertInvoice,
     type InsertInvoiceItem,
@@ -543,6 +545,50 @@ export async function getAccountBillingInvoices(accountId: string) {
             receipt: await getReceiptByInvoice(invoice.id),
         })),
     );
+}
+
+export async function getAccountBillingInvoicesPage(
+    accountId: string,
+    { limit, cursor }: { limit: number; cursor?: string },
+) {
+    const codec = cursorCodec(
+        JSON.stringify(['billing-invoices', accountId]),
+        z.object({
+            issueDate: z.iso.datetime(),
+            id: z.number().int().positive(),
+        }),
+    );
+    const boundary = cursor === undefined ? undefined : codec.decode(cursor);
+    const rows = await storage().query.invoices.findMany({
+        where: and(
+            eq(invoices.accountId, accountId),
+            eq(invoices.isDeleted, false),
+            boundary
+                ? sql`(${invoices.issueDate}, ${invoices.id}) < (${boundary.issueDate}::timestamp, ${boundary.id})`
+                : undefined,
+        ),
+        with: { invoiceItems: true, transaction: true },
+        extras: {
+            cursorTimestamp:
+                sql<string>`to_char(${invoices.issueDate}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+                    'cursor_timestamp',
+                ),
+        },
+        orderBy: [desc(invoices.issueDate), desc(invoices.id)],
+        limit: limit + 1,
+    });
+    const page = cursorPage(rows, limit, (row) =>
+        codec.encode({ issueDate: row.cursorTimestamp, id: row.id }),
+    );
+    return {
+        items: await Promise.all(
+            page.items.map(async ({ cursorTimestamp, ...invoice }) => ({
+                ...invoice,
+                receipt: await getReceiptByInvoice(invoice.id),
+            })),
+        ),
+        nextCursor: page.nextCursor,
+    };
 }
 
 export async function getAccountBillingInvoice(

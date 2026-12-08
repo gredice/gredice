@@ -10,6 +10,7 @@ import {
     verifyMcpReadJwt,
 } from '../../../lib/auth/auth';
 import { accountCookieName } from '../../../lib/auth/sessionConfig';
+import { InvalidCursorError } from '../../../lib/http/pagination';
 import { resolveMcpAccountId } from '../../../lib/mcp/accountSelection';
 import {
     mcpProtectedResourcePath,
@@ -647,7 +648,9 @@ export async function handleMcpRequest(request: NextRequest) {
                         { headers: { 'x-correlation-id': correlationId } },
                     );
                 }
-                const isInvalidParams = error instanceof z.ZodError;
+                const isInvalidParams =
+                    error instanceof z.ZodError ||
+                    error instanceof InvalidCursorError;
                 const isTimeout = error instanceof ToolExecutionTimeoutError;
                 const errorType = isInvalidParams
                     ? 'invalid_params'
@@ -676,16 +679,20 @@ export async function handleMcpRequest(request: NextRequest) {
                         id,
                         error: {
                             code: isInvalidParams ? -32602 : -32603,
-                            message: isInvalidParams
-                                ? 'Invalid params'
-                                : isTimeout
-                                  ? 'Tool execution timed out'
-                                  : error instanceof Error
+                            message:
+                                error instanceof InvalidCursorError
                                     ? error.message
-                                    : 'Tool execution failed',
-                            data: isInvalidParams
-                                ? error.issues
-                                : { category: errorType },
+                                    : isInvalidParams
+                                      ? 'Invalid params'
+                                      : isTimeout
+                                        ? 'Tool execution timed out'
+                                        : error instanceof Error
+                                          ? error.message
+                                          : 'Tool execution failed',
+                            data:
+                                error instanceof z.ZodError
+                                    ? error.issues
+                                    : { category: errorType },
                         },
                     },
                     {

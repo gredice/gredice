@@ -43,7 +43,7 @@ export function SearchPageControls({
         } else {
             nextParams.set('kategorija', nextCategory);
         }
-        nextParams.delete('stranica');
+        nextParams.delete('cursor');
 
         const nextHref = (
             nextParams.toString() ? `${pathname}?${nextParams}` : pathname
@@ -76,7 +76,7 @@ export function SearchPageControls({
                     const value = event.target.value;
                     if (
                         value === (params.get('pretraga') ?? '') &&
-                        !params.has('stranica')
+                        !params.has('cursor')
                     ) {
                         return;
                     }
@@ -101,7 +101,7 @@ export function SearchPageControls({
                     });
                 }}
                 placeholder="Pretraga..."
-                resetSearchParamNamesOnChange={['stranica']}
+                resetSearchParamNamesOnChange={['cursor']}
             />
             <SearchCategoryFilters
                 activeCategory={selectedCategory}

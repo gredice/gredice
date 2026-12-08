@@ -51,7 +51,11 @@ export const gardenPackPurchases = pgTable(
         createdAt: timestamp('created_at').notNull().defaultNow(),
     },
     (table) => [
-        index('garden_pack_purchases_account_idx').on(table.accountId),
+        index('garden_pack_purchases_account_timeline_idx').on(
+            table.accountId,
+            table.createdAt,
+            table.id,
+        ),
         uniqueIndex('garden_pack_purchase_operation_unique').on(
             table.accountId,
             table.operationId,

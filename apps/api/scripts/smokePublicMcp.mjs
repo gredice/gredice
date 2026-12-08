@@ -66,7 +66,7 @@ async function verifyProtectedToolChallenge() {
             method: 'tools/call',
             params: {
                 name: 'gardens/list-gardens',
-                arguments: { limit: 1, offset: 0 },
+                arguments: { limit: 1 },
             },
         }),
     });
@@ -153,13 +153,13 @@ async function verifyOfficialClient() {
 
         const plants = await client.callTool({
             name: 'directories/get-plants',
-            arguments: { limit: 1, offset: 0 },
+            arguments: { limit: 1 },
         });
         verifyToolResult(plants, 'directories/get-plants');
 
         const products = await client.callTool({
             name: 'commerce/get-products',
-            arguments: { limit: 1, offset: 0 },
+            arguments: { limit: 1 },
         });
         verifyToolResult(products, 'commerce/get-products');
 

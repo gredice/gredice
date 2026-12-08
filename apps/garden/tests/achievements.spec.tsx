@@ -35,7 +35,9 @@ test('shows unavailable state instead of locked families when the account cannot
         sunflowerRequests++;
         if (sunflowerRequests === 1)
             return route.fulfill({ status: 500, json: {} });
-        return route.fulfill({ json: { amount: 0 } });
+        return route.fulfill({
+            json: { amount: 0, items: [], nextCursor: null },
+        });
     });
     await page.route('**/api/accounts/current/achievements', (route) =>
         route.fulfill({

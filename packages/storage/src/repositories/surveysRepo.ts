@@ -8,6 +8,7 @@ import {
     eq,
     gte,
     inArray,
+    isNull,
     lte,
     or,
     sql,
@@ -904,36 +905,62 @@ export async function getPublishedSurveyVersionByKey(key: string) {
     return { survey, version, questions };
 }
 
-export async function listSurveysAdmin() {
+type SurveyListPosition = { id: string; sortAt: string };
+type SurveyListPage = { limit: number; after?: SurveyListPosition };
+
+export async function listSurveysAdmin(page?: SurveyListPage) {
     const surveyRows = await storage().query.surveys.findMany({
-        orderBy: desc(surveys.updatedAt),
+        extras: {
+            sortAt: sql<string>`to_char(${surveys.updatedAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+                'sort_at',
+            ),
+        },
+        where: page?.after
+            ? sql`(${surveys.updatedAt}, ${surveys.id}) < (${page.after.sortAt}::timestamp, ${page.after.id})`
+            : undefined,
+        orderBy: [desc(surveys.updatedAt), desc(surveys.id)],
+        limit: page ? page.limit + 1 : undefined,
     });
 
-    return await Promise.all(
-        surveyRows.map(async (survey) => {
-            const [versions, assignmentCountRows, responseCountRows] =
-                await Promise.all([
-                    storage().query.surveyVersions.findMany({
-                        where: eq(surveyVersions.surveyId, survey.id),
-                        orderBy: desc(surveyVersions.versionNumber),
-                    }),
-                    storage()
-                        .select({ count: sql<number>`count(*)::int` })
-                        .from(surveyAssignments)
-                        .where(eq(surveyAssignments.surveyId, survey.id)),
-                    storage()
-                        .select({ count: sql<number>`count(*)::int` })
-                        .from(surveyResponses)
-                        .where(eq(surveyResponses.surveyId, survey.id)),
-                ]);
-            return {
-                survey,
-                versions,
-                assignmentCount: Number(assignmentCountRows[0]?.count ?? 0),
-                responseCount: Number(responseCountRows[0]?.count ?? 0),
-            };
+    if (surveyRows.length === 0) return [];
+
+    const surveyIds = surveyRows.map((survey) => survey.id);
+    const [versions, assignmentCounts, responseCounts] = await Promise.all([
+        storage().query.surveyVersions.findMany({
+            where: inArray(surveyVersions.surveyId, surveyIds),
+            orderBy: desc(surveyVersions.versionNumber),
         }),
+        storage()
+            .select({ id: surveyAssignments.surveyId, count: count() })
+            .from(surveyAssignments)
+            .where(inArray(surveyAssignments.surveyId, surveyIds))
+            .groupBy(surveyAssignments.surveyId),
+        storage()
+            .select({ id: surveyResponses.surveyId, count: count() })
+            .from(surveyResponses)
+            .where(inArray(surveyResponses.surveyId, surveyIds))
+            .groupBy(surveyResponses.surveyId),
+    ]);
+    const versionsBySurvey = new Map<string, SelectSurveyVersion[]>();
+    for (const version of versions) {
+        const values = versionsBySurvey.get(version.surveyId);
+        if (values) values.push(version);
+        else versionsBySurvey.set(version.surveyId, [version]);
+    }
+    const assignmentsBySurvey = new Map(
+        assignmentCounts.map(({ id, count }) => [id, count]),
     );
+    const responsesBySurvey = new Map(
+        responseCounts.map(({ id, count }) => [id, count]),
+    );
+
+    return surveyRows.map(({ sortAt, ...survey }) => ({
+        survey,
+        versions: versionsBySurvey.get(survey.id) ?? [],
+        assignmentCount: assignmentsBySurvey.get(survey.id) ?? 0,
+        responseCount: responsesBySurvey.get(survey.id) ?? 0,
+        sortAt,
+    }));
 }
 
 async function membershipRowsForAudience(audience: SurveySendAudience) {
@@ -1466,21 +1493,36 @@ export async function getSurveyAssignmentRuntime({
 
 export async function listAssignedSurveysForUser({
     accountId,
+    page,
     userId,
 }: {
     accountId: string;
+    page: SurveyListPage;
     userId: string;
 }) {
-    const rows = await storage().query.surveyAssignments.findMany({
+    return storage().query.surveyAssignments.findMany({
+        extras: {
+            sortAt: sql<string>`to_char(${surveyAssignments.createdAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+                'sort_at',
+            ),
+        },
         where: and(
             eq(surveyAssignments.accountId, accountId),
-            inArray(surveyAssignments.status, ['pending', 'started']),
+            sql`${surveyAssignments.status} in ('pending', 'started')`,
+            or(
+                isNull(surveyAssignments.userId),
+                eq(surveyAssignments.userId, userId),
+            ),
+            page.after
+                ? sql`(${surveyAssignments.createdAt}, ${surveyAssignments.id}) < (${page.after.sortAt}::timestamp, ${page.after.id})`
+                : undefined,
         ),
-        orderBy: desc(surveyAssignments.createdAt),
+        orderBy: [
+            desc(surveyAssignments.createdAt),
+            desc(surveyAssignments.id),
+        ],
+        limit: page.limit + 1,
     });
-    return rows.filter(
-        (assignment) => !assignment.userId || assignment.userId === userId,
-    );
 }
 
 export async function startSurveyAssignment({

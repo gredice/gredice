@@ -12,7 +12,7 @@ const offers = getLocalSandboxBlockData()
 const server = createServer((req, res) => {
     res.setHeader('Content-Type', 'application/json');
     if (req.url?.startsWith('/api/directories/entities/block'))
-        res.end(JSON.stringify(offers));
+        res.end(JSON.stringify({ items: offers, nextCursor: null }));
     else {
         res.statusCode = 404;
         res.end('{}');

@@ -29,6 +29,12 @@ import {
     authValidator,
 } from '../../../lib/http/authValidator';
 import {
+    cursorCodec,
+    cursorPage,
+    paginationQuery,
+    paginationResponse,
+} from '../../../lib/http/pagination';
+import {
     sanitizeGrediceLinkUrl,
     validateHostedImageUrl,
 } from '../../../lib/http/safeUrls';
@@ -572,6 +578,34 @@ const app = {
         describeRoute({
             description:
                 'Get notifications for a user. This will return a list of notifications for the specified user and current account.',
+            security: authSecurity,
+            responses: {
+                ...paginationResponse({
+                    type: 'object',
+                    required: [
+                        'id',
+                        'header',
+                        'content',
+                        'timestamp',
+                        'createdAt',
+                    ],
+                    properties: {
+                        id: { type: 'string' },
+                        header: { type: 'string' },
+                        content: { type: 'string' },
+                        timestamp: { type: 'string', format: 'date-time' },
+                        createdAt: { type: 'string', format: 'date-time' },
+                        readAt: {
+                            type: ['string', 'null'],
+                            format: 'date-time',
+                        },
+                    },
+                }),
+                403: {
+                    description:
+                        'The requested user differs from the signed-in user.',
+                },
+            },
         }),
         authValidator([...notificationCenterRoles]),
         zValidator(
@@ -588,14 +622,7 @@ const app = {
                               ? false
                               : undefined,
                     ),
-                page: z
-                    .string()
-                    .optional()
-                    .transform((val) => (val ? parseInt(val, 10) : 0)),
-                limit: z
-                    .string()
-                    .optional()
-                    .transform((val) => (val ? parseInt(val, 10) : 10)),
+                ...paginationQuery(10),
             }),
         ),
         async (context) => {
@@ -603,7 +630,7 @@ const app = {
             const {
                 userId: reqUser,
                 read,
-                page,
+                cursor,
                 limit,
             } = context.req.valid('query');
             if (reqUser && reqUser !== userId) {
@@ -617,7 +644,7 @@ const app = {
                 accountId,
                 userId,
                 read: read ?? false,
-                page,
+                cursor,
                 limit,
             });
             return context.json(notifications, 200);
@@ -926,30 +953,50 @@ const app = {
         '/devices',
         describeRoute({
             description:
-                'List push devices for the current authenticated user/account.',
+                'List push devices for the current authenticated user and account, most recently updated first.',
             security: authSecurity,
+            responses: paginationResponse(),
         }),
+        zValidator('query', z.object(paginationQuery())),
         authValidator([...notificationCenterRoles]),
         async (context) => {
             const { userId, accountId } = context.get('authContext');
+            const { cursor, limit } = context.req.valid('query');
+            const codec = cursorCodec(
+                JSON.stringify(['notification-devices', userId, accountId]),
+                z.object({ id: z.string().min(1), sortAt: z.iso.datetime() }),
+            );
+            const after = cursor ? codec.decode(cursor) : null;
             const devices = await storage().query.webPushSubscriptions.findMany(
                 {
                     where: (subscription, { and, eq }) =>
                         and(
                             eq(subscription.userId, userId),
                             eq(subscription.accountId, accountId),
+                            after
+                                ? sql`(${subscription.updatedAt}, ${subscription.id}) < (${after.sortAt}::timestamp, ${after.id})`
+                                : undefined,
                         ),
                     orderBy: (subscription, { desc }) => [
                         desc(subscription.updatedAt),
+                        desc(subscription.id),
                     ],
+                    extras: (subscription) => ({
+                        sortAt: sql<string>`to_char(${subscription.updatedAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+                            'sort_at',
+                        ),
+                    }),
+                    limit: limit + 1,
                 },
+            );
+            const page = cursorPage(devices, limit, ({ id, sortAt }) =>
+                codec.encode({ id, sortAt }),
             );
 
             return context.json(
                 {
-                    devices: devices.map((device) =>
-                        pushDeviceResponse(device),
-                    ),
+                    items: page.items.map(pushDeviceResponse),
+                    nextCursor: page.nextCursor,
                 },
                 200,
             );

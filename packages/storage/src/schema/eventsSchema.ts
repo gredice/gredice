@@ -9,6 +9,7 @@
 //   - Load last snapshot
 //   - Load events after snapshot and replay them
 
+import { sql } from 'drizzle-orm';
 import {
     index,
     integer,
@@ -33,5 +34,15 @@ export const events = pgTable(
         index('events_e_type_idx').on(table.type),
         index('events_e_aggregate_id_idx').on(table.aggregateId),
         index('events_e_created_at_idx').on(table.createdAt),
+        index('events_aggregate_created_id_idx').on(
+            table.aggregateId,
+            table.createdAt.desc(),
+            table.id.desc(),
+        ),
+        index('events_photo_analysis_account_created_idx')
+            .on(sql`(${table.data}->>'accountId')`, table.createdAt)
+            .where(
+                sql`${table.type} in ('raisedBed.aiAnalysis', 'raisedBedField.aiAnalysis')`,
+            ),
     ],
 );

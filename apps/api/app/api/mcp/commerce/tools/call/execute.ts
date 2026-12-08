@@ -17,6 +17,11 @@ import {
 import { z } from 'zod';
 import { upsertCartItemWithDefaultCurrency } from '../../../../../../lib/checkout/defaultCartItemCurrency';
 import {
+    mcpListScope,
+    mcpTimePosition,
+    paginateMcpList,
+} from '../../../../../../lib/mcp/listPagination';
+import {
     assertOperationCartTarget,
     resolveOperationCartTarget,
 } from '../../../../../../lib/mcp/operationCartTarget';
@@ -32,6 +37,7 @@ type McpAuthContext = {
 type CommerceEntity = EntityStandardized & {
     description?: string;
     name?: string;
+    updatedAt?: Date | string;
 };
 
 type PlantEntity = EntityStandardized & {
@@ -106,7 +112,10 @@ function formatProduct(product: CommerceEntity) {
     };
 }
 
-async function listProducts(input: McpToolInput<'commerce/get-products'>) {
+async function listProducts(
+    name: 'commerce/get-products' | 'commerce/search-products',
+    input: McpToolInput<'commerce/get-products'>,
+) {
     const products =
         (await getEntitiesFormatted<CommerceEntity>('plantSort')) ?? [];
     const query = input.query?.trim().toLowerCase();
@@ -122,13 +131,21 @@ async function listProducts(input: McpToolInput<'commerce/get-products'>) {
           )
         : products;
 
+    const page = paginateMcpList(
+        filtered,
+        input,
+        mcpListScope(name, query || null),
+        mcpTimePosition,
+        (product) => ({
+            id: product.id,
+            sortAt: new Date(product.updatedAt ?? 0).toISOString(),
+        }),
+        (a, b) => b.sortAt.localeCompare(a.sortAt) || b.id - a.id,
+    );
     return {
-        items: filtered
-            .slice(input.offset, input.offset + input.limit)
-            .map(formatProduct),
+        ...page,
+        items: page.items.map(formatProduct),
         total: filtered.length,
-        limit: input.limit,
-        offset: input.offset,
     };
 }
 
@@ -288,7 +305,7 @@ export async function executeCommerceTool(
     switch (name) {
         case 'commerce/get-products':
         case 'commerce/search-products': {
-            return listProducts(mcpToolInputs[name].parse(args ?? {}));
+            return listProducts(name, mcpToolInputs[name].parse(args ?? {}));
         }
         case 'commerce/get-product': {
             const input = mcpToolInputs[name].parse(args);

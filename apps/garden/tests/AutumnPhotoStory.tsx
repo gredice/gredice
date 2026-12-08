@@ -62,7 +62,7 @@ const fixtureAccount = {
     timeZone: 'Europe/Zagreb',
     createdAt: '2026-10-15T00:00:00Z',
     updatedAt: '2026-10-15T00:00:00Z',
-    sunflowers: { amount: 0, history: [] },
+    sunflowers: { amount: 0, history: [], nextCursor: null },
 } satisfies FixtureAccount;
 
 export function AutumnPhotoStory({

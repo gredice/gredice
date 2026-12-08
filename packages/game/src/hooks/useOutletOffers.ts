@@ -1,4 +1,5 @@
 import { clientPublic } from '@gredice/client';
+import { collectCursorPages } from '@gredice/js/paginationClient';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useGameSceneRuntimeActive } from '../scene/sceneRuntimeActivity';
@@ -30,18 +31,19 @@ export type OutletOfferData = {
 };
 
 async function getOutletOffers(includeSoldOut: boolean, signal: AbortSignal) {
-    const response = await clientPublic().api.outlet.offers.$get(
-        includeSoldOut ? { query: { includeSoldOut: 'true' } } : { query: {} },
-        {
-            init: { cache: 'no-store', signal },
-        },
-    );
-    if (response.status !== 200) {
-        throw new Error('Failed to fetch outlet offers');
-    }
-
-    const data = await response.json();
-    return data.items satisfies OutletOfferData[];
+    return collectCursorPages<OutletOfferData>(async (cursor) => {
+        const response = await clientPublic().api.outlet.offers.$get(
+            {
+                query: {
+                    includeSoldOut: includeSoldOut ? 'true' : undefined,
+                    cursor,
+                },
+            },
+            { init: { cache: 'no-store', signal } },
+        );
+        if (!response.ok) throw new Error('Failed to fetch outlet offers');
+        return response.json();
+    });
 }
 
 export const useOutletOffersQueryKey = ['outlet-offers'];

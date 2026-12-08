@@ -31,6 +31,13 @@ import {
     authValidator,
 } from '../../../lib/http/authValidator';
 
+import {
+    cursorCodec,
+    cursorPage,
+    paginationQuery,
+    paginationResponse,
+} from '../../../lib/http/pagination';
+
 const route = defineApiRoute<{ Variables: AuthVariables }>();
 
 const gardenBoxInventoryParamsSchema = z.object({
@@ -103,6 +110,41 @@ async function enrichInventoryItems(
     );
 }
 
+const inventoryItemSchema = {
+    type: 'object',
+    required: ['entityId', 'entityTypeName', 'amount'],
+    properties: {
+        entityId: { type: 'string' },
+        entityTypeName: { type: 'string' },
+        amount: { type: 'integer' },
+        name: { type: 'string' },
+    },
+};
+
+function inventoryPage<
+    T extends Pick<InventoryItem, 'entityTypeName' | 'entityId'>,
+>(
+    items: T[],
+    { cursor, limit }: { cursor?: string; limit: number },
+    scope: string,
+    getKey: (item: T) => string = (item) =>
+        JSON.stringify([item.entityTypeName, item.entityId]),
+) {
+    const codec = cursorCodec(scope, z.string().min(1));
+    const boundary = cursor === undefined ? undefined : codec.decode(cursor);
+    const matching = items
+        .map((item) => ({ item, key: getKey(item) }))
+        .filter(({ key }) => boundary === undefined || key > boundary)
+        .sort((left, right) =>
+            left.key < right.key ? -1 : Number(left.key > right.key),
+        );
+    const page = cursorPage(matching, limit, ({ key }) => codec.encode(key));
+    return {
+        items: page.items.map(({ item }) => item),
+        nextCursor: page.nextCursor,
+    };
+}
+
 async function getGardenBoxForAccount(
     accountId: string,
     gardenId: number,
@@ -136,13 +178,31 @@ const app = {
                 'Get account inventory and inventory stored in garden boxes for the current account.',
             security: authSecurity,
             tags: ['Inventory'],
+            responses: paginationResponse(inventoryItemSchema, {
+                gardenBoxes: {
+                    type: 'array',
+                    items: { type: 'object' },
+                    description:
+                        'Garden box snapshot, included on the first inventory page.',
+                },
+            }),
         }),
         authValidator(['user', 'admin']),
+        zValidator('query', z.object(paginationQuery())),
         async (context) => {
+            const query = context.req.valid('query');
             const { accountId } = context.get('authContext');
             const { items: inventory, adventPlaceableEntityIds } =
                 await getInventoryWithAdventPlacement(accountId);
-            const gardenBoxes = await getGardenBoxBlocksForAccount(accountId);
+            const page = inventoryPage(
+                inventory,
+                query,
+                JSON.stringify(['account-inventory', accountId]),
+            );
+            const gardenBoxes =
+                query.cursor === undefined
+                    ? await getGardenBoxBlocksForAccount(accountId)
+                    : [];
             const gardenBoxInventories = await Promise.all(
                 gardenBoxes.map((gardenBox) =>
                     getGardenBoxInventory(
@@ -162,11 +222,12 @@ const app = {
                 ),
             );
             const [items, ...gardenBoxItems] = await enrichInventoryItems([
-                inventory,
+                page.items,
                 ...gardenBoxInventories,
             ]);
 
             return context.json({
+                nextCursor: page.nextCursor,
                 items: (items ?? []).map((item) => ({
                     ...item,
                     adventPlaceable:
@@ -205,9 +266,18 @@ const app = {
                 'Get inventory stored in one garden box owned by the current account.',
             security: authSecurity,
             tags: ['Inventory'],
+            responses: {
+                ...paginationResponse(inventoryItemSchema, {
+                    gardenId: { type: 'integer' },
+                    blockId: { type: 'string' },
+                    gardenName: { type: 'string' },
+                }),
+                404: { description: 'Garden box not found.' },
+            },
         }),
         authValidator(['user', 'admin']),
         zValidator('param', gardenBoxInventoryParamsSchema),
+        zValidator('query', z.object(paginationQuery())),
         async (context) => {
             const { accountId } = context.get('authContext');
             const { gardenId, blockId } = context.req.valid('param');
@@ -232,25 +302,44 @@ const app = {
                 gardenId,
                 blockId,
             );
-            return context.json({
-                ...gardenBox,
-                items: [
-                    ...(items ?? []),
-                    ...stored.map((unit) => ({
-                        entityTypeName: 'block',
-                        entityId: unit.entityId,
-                        amount: 1,
-                        name: unit.modelName,
-                        packUnit: {
-                            purchaseId: unit.purchaseId,
-                            lineId: unit.lineId,
-                            unitOrdinal: unit.unitOrdinal,
-                        },
-                        blockId: unit.blockId,
-                        variant: unit.variant,
-                    })),
-                ],
-            });
+            const inventoryItems = [
+                ...(items ?? []),
+                ...stored.map((unit) => ({
+                    entityTypeName: 'block',
+                    entityId: unit.entityId,
+                    amount: 1,
+                    name: unit.modelName,
+                    packUnit: {
+                        purchaseId: unit.purchaseId,
+                        lineId: unit.lineId,
+                        unitOrdinal: unit.unitOrdinal,
+                    },
+                    blockId: unit.blockId,
+                    variant: unit.variant,
+                })),
+            ];
+            const page = inventoryPage(
+                inventoryItems,
+                context.req.valid('query'),
+                JSON.stringify([
+                    'garden-box-inventory',
+                    accountId,
+                    gardenId,
+                    blockId,
+                ]),
+                (item) =>
+                    JSON.stringify(
+                        'packUnit' in item && item.packUnit
+                            ? [
+                                  1,
+                                  item.packUnit.purchaseId,
+                                  item.packUnit.lineId,
+                                  item.packUnit.unitOrdinal,
+                              ]
+                            : [0, item.entityTypeName, item.entityId],
+                    ),
+            );
+            return context.json({ ...gardenBox, ...page });
         },
     ),
     putGardenBoxesByGardenIdByBlockId: route(

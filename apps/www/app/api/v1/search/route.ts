@@ -11,7 +11,7 @@ const searchParameters = new Set([
     'category',
     'entityType',
     'limit',
-    'offset',
+    'cursor',
 ]);
 
 export async function GET(request: Request) {

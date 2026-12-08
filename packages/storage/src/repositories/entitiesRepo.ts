@@ -2,7 +2,7 @@ import { users } from '../schema/usersSchema';
 import { userAchievementExtras } from './userAchievementProgress';
 import 'server-only';
 import { slugify } from '@gredice/js/slug';
-import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import {
     attributeDefinitions,
     attributeValues,
@@ -263,19 +263,19 @@ export async function getEntitiesRaw(
     entityTypeName: string,
     state?: string,
     db: DatabaseClient = storage(),
+    page?: { afterId?: number; limit: number },
 ) {
     const entityRows = await db.query.entities.findMany({
-        where: state
-            ? and(
-                  eq(entities.entityTypeName, entityTypeName),
-                  eq(entities.state, state),
-                  eq(entities.isDeleted, false),
-              )
-            : and(
-                  eq(entities.entityTypeName, entityTypeName),
-                  eq(entities.isDeleted, false),
-              ),
-        orderBy: desc(entities.updatedAt),
+        where: and(
+            eq(entities.entityTypeName, entityTypeName),
+            state ? eq(entities.state, state) : undefined,
+            sql`${entities.isDeleted} = false`,
+            page?.afterId === undefined
+                ? undefined
+                : gt(entities.id, page.afterId),
+        ),
+        orderBy: page ? asc(entities.id) : desc(entities.updatedAt),
+        limit: page?.limit,
     });
 
     if (entityRows.length === 0) {
@@ -987,6 +987,46 @@ export async function getEntitiesFormatted<T>(entityTypeName: string) {
             );
         },
         entityCacheTtl,
+    );
+}
+
+export async function getPublishedEntitiesFormattedPage(
+    entityTypeName: string,
+    page: { afterId?: number; limit: number },
+) {
+    const entities = await getEntitiesRaw(
+        entityTypeName,
+        'published',
+        storage(),
+        page,
+    );
+    if (entities.length === 0) return [];
+
+    const cache: EntityTypeCache = new Map();
+    const formatted = (
+        await Promise.all(entities.map((entity) => expandEntity(entity, cache)))
+    ).filter((entity) => entity !== null);
+    if (entityTypeName === 'plant') {
+        // Companion and antagonist links are reciprocal across all published
+        // plants, including sources and targets outside the current page.
+        const allPlants = await getEntitiesRaw('plant', 'published');
+        const withRelationships = applyPlantRelationshipReadModel(
+            formatted,
+            allPlants,
+        );
+        const health =
+            await buildPlantHealthReadModelForPublishedPlants(entities);
+        return applyPlantHealthReadModel(withRelationships, entities, health);
+    }
+    if (entityTypeName === 'plantSort') {
+        return applyEntityRelationshipReadModels(
+            entityTypeName,
+            formatted,
+            entities,
+        );
+    }
+    return formatted.map((entity) =>
+        applyPlantHealthIssueFormatting(entityTypeName, entity),
     );
 }
 

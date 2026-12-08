@@ -1,4 +1,5 @@
 import { clientPublic } from '@gredice/client';
+import { collectCursorPages } from '@gredice/js/paginationClient';
 import { Container } from '@gredice/ui/Container';
 import {
     GameCalendarIcon,
@@ -50,7 +51,7 @@ interface TimeSlot {
         id: number;
         name: string;
         street1: string;
-        street2?: string;
+        street2?: string | null;
         city: string;
         postalCode: string;
     };
@@ -95,23 +96,32 @@ async function fetchTimeSlots({
     toDate,
 }: SlotRange): Promise<TimeSlot[]> {
     try {
-        const response = await clientPublic().api.delivery.slots.$get({
-            query: {
-                from: fromDate.toISOString(),
-                to: toDate.toISOString(),
-                includeClosed: 'true',
-                includeArchived: 'true',
-            },
+        const slots = await collectCursorPages(async (cursor) => {
+            const response = await clientPublic().api.delivery.slots.$get({
+                query: {
+                    from: fromDate.toISOString(),
+                    to: toDate.toISOString(),
+                    includeClosed: 'true',
+                    includeArchived: 'true',
+                    limit: 100,
+                    cursor,
+                },
+            });
+            if (response.status !== 200) {
+                throw new Error(`Failed to fetch slots: ${response.status}`);
+            }
+            return response.json();
         });
-
-        if (!response.ok) {
-            console.error('Failed to fetch slots:', response.status);
-            return [];
-        }
-
-        const slots = await response.json();
-        // Type assertion since we know the API contract matches our interface
-        return slots as TimeSlot[];
+        return slots.flatMap((slot): TimeSlot[] => {
+            if (slot.type !== 'delivery' && slot.type !== 'pickup') return [];
+            return [
+                {
+                    ...slot,
+                    type: slot.type,
+                    location: slot.location ?? undefined,
+                },
+            ];
+        });
     } catch (error) {
         console.error('Error fetching slots:', error);
         return [];

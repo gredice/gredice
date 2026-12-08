@@ -1,4 +1,4 @@
-import { relations } from 'drizzle-orm';
+import { relations, sql } from 'drizzle-orm';
 import {
     type AnyPgColumn,
     boolean,
@@ -57,7 +57,11 @@ export const accountUsers = pgTable(
             .$onUpdate(() => new Date()),
     },
     (table) => [
-        index('users_au_account_id_idx').on(table.accountId),
+        index('account_users_account_timeline_idx').on(
+            table.accountId,
+            table.createdAt,
+            table.id,
+        ),
         index('users_au_user_id_idx').on(table.userId),
     ],
 );
@@ -245,6 +249,16 @@ export const accountInvitations = pgTable(
     (table) => [
         index('account_invitations_account_id_idx').on(table.accountId),
         index('account_invitations_email_idx').on(table.email),
+        index('account_invitations_account_page_idx').on(
+            table.accountId,
+            table.status,
+            table.id,
+        ),
+        index('account_invitations_email_page_idx').on(
+            sql`lower(${table.email})`,
+            table.status,
+            table.id,
+        ),
         index('account_invitations_token_idx').on(table.token),
     ],
 );

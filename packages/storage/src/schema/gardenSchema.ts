@@ -55,6 +55,12 @@ export const gardens = pgTable(
         index('garden_g_is_deleted_idx').on(table.isDeleted),
         index('garden_g_is_public_idx').on(table.isPublic),
         index('garden_g_is_sandbox_idx').on(table.isSandbox),
+        index('garden_public_updated_id_idx')
+            .on(table.updatedAt.desc(), table.id.asc())
+            .where(sql`${table.isPublic} and not ${table.isDeleted}`),
+        index('garden_account_active_id_idx')
+            .on(table.accountId, table.id)
+            .where(sql`not ${table.isDeleted}`),
     ],
 );
 

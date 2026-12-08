@@ -7,6 +7,8 @@ import {
     createTimeSlot,
     getTimeSlot,
     getTimeSlots,
+    listPickupLocationsPage,
+    listTimeSlotsPage,
     TimeSlotStatuses,
 } from '@gredice/storage';
 import { createTestDb } from './testDb';
@@ -116,15 +118,35 @@ test('getTimeSlots can include scheduled and closed slots without archived slots
         ),
     );
 
-    const visibleSlots = await getTimeSlots({
+    const filter = {
         locationId,
         fromDate: new Date('2026-08-03T00:00:00.000Z'),
         toDate: new Date('2026-08-04T00:00:00.000Z'),
         status: [TimeSlotStatuses.SCHEDULED, TimeSlotStatuses.CLOSED],
-    });
+    };
+    const visibleSlots = await getTimeSlots(filter);
 
     assert.deepEqual(
         visibleSlots.map((slot) => slot.id),
         slotIds.slice(0, 2),
     );
+    const [firstSlot] = await listTimeSlotsPage(filter, { limit: 1 });
+    assert.ok(firstSlot);
+    assert.equal(firstSlot.id, slotIds[0]);
+    const [secondSlot] = await listTimeSlotsPage(filter, {
+        limit: 1,
+        after: { id: firstSlot.id, startAt: firstSlot.cursorStartAt },
+    });
+    assert.equal(secondSlot?.id, slotIds[1]);
+    const [firstLocation] = await listPickupLocationsPage({ limit: 1 });
+    assert.ok(firstLocation);
+    assert.equal(firstLocation.id, locationId);
+    const [secondLocation] = await listPickupLocationsPage({
+        limit: 1,
+        after: {
+            id: firstLocation.id,
+            createdAt: firstLocation.cursorCreatedAt,
+        },
+    });
+    assert.notEqual(secondLocation?.id, locationId);
 });

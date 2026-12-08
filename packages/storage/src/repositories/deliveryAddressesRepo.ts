@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import {
     deliveryAddresses,
     type InsertDeliveryAddress,
@@ -54,6 +54,36 @@ export function getDeliveryAddresses(
             desc(deliveryAddresses.isDefault),
             desc(deliveryAddresses.createdAt),
         ],
+    });
+}
+
+export function listDeliveryAddressesPage(
+    accountId: string,
+    page: {
+        limit: number;
+        after?: { id: number; isDefault: boolean; createdAt: string };
+    },
+) {
+    return storage().query.deliveryAddresses.findMany({
+        extras: {
+            cursorCreatedAt:
+                sql<string>`to_char(${deliveryAddresses.createdAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+                    'cursor_created_at',
+                ),
+        },
+        where: and(
+            eq(deliveryAddresses.accountId, accountId),
+            isNull(deliveryAddresses.deletedAt),
+            page.after
+                ? sql`(${deliveryAddresses.isDefault}, ${deliveryAddresses.createdAt}, ${deliveryAddresses.id}) < (${page.after.isDefault}, ${page.after.createdAt}::timestamp, ${page.after.id})`
+                : undefined,
+        ),
+        orderBy: [
+            desc(deliveryAddresses.isDefault),
+            desc(deliveryAddresses.createdAt),
+            desc(deliveryAddresses.id),
+        ],
+        limit: page.limit,
     });
 }
 

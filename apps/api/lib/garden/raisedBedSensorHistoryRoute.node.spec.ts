@@ -83,7 +83,8 @@ test('authorized moisture history retries a TLS reset and a gateway error, prese
     assert.deepEqual(await response.json(), {
         id: 31,
         type: 'soil_moisture',
-        values: upstreamValues,
+        items: upstreamValues,
+        nextCursor: null,
     });
     assert.equal(requests.length, 3);
     for (const url of requests) {
@@ -97,6 +98,53 @@ test('authorized moisture history retries a TLS reset and a gateway error, prese
         });
     }
     assert.equal(recovered.mock.callCount(), 1);
+});
+
+test('sensor history pages keep duplicate readings and precise timestamps across reordered provider responses', async (t) => {
+    const earliest = {
+        timeStamp: '2026-11-17T09:42:00.1234001Z',
+        valueSerialized: '0',
+    };
+    const tied = {
+        timeStamp: '2026-11-17T10:42:00.1234567+01:00',
+        valueSerialized: '34.5',
+    };
+    const newest = {
+        timeStamp: '2026-11-17T09:42:00.1234999Z',
+        valueSerialized: '38',
+    };
+    const readings = [newest, tied, earliest, tied, { valueSerialized: null }];
+    let reversed = false;
+    const fetch = t.mock.method(globalThis, 'fetch', async () => {
+        reversed = !reversed;
+        return Response.json({
+            values: reversed ? readings : readings.toReversed(),
+        });
+    });
+    const app = appWithHistory();
+    const first = await app.request(`${moisturePath}?limit=2`);
+    const firstPage = await first.json();
+    assert.deepEqual(firstPage.items, [earliest, tied]);
+    assert.ok(firstPage.nextCursor);
+    const invalid = await app.request(
+        `${moisturePath}?duration=10&cursor=${firstPage.nextCursor}`,
+    );
+    assert.equal(invalid.status, 400);
+    assert.equal(fetch.mock.callCount(), 1);
+    const second = await app.request(
+        `${moisturePath}?limit=2&cursor=${firstPage.nextCursor}`,
+    );
+    const secondPage = await second.json();
+    assert.deepEqual(secondPage.items, [tied, newest]);
+    const third = await app.request(
+        `${moisturePath}?limit=2&cursor=${secondPage.nextCursor}`,
+    );
+    assert.deepEqual(await third.json(), {
+        id: 31,
+        type: 'soil_moisture',
+        items: [{ valueSerialized: null }],
+        nextCursor: null,
+    });
 });
 
 test('persistent TLS resets stop after three attempts and return a private 503 without readings', async (t) => {
@@ -252,7 +300,8 @@ test('an explicit empty temperature history succeeds and keeps the selected rang
     assert.deepEqual(await response.json(), {
         id: 31,
         type: 'soil_temperature',
-        values: [],
+        items: [],
+        nextCursor: null,
     });
     assert.equal(fetch.mock.callCount(), 1);
 });

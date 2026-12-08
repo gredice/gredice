@@ -179,7 +179,9 @@ test('the claim button claims the reward and waits on one line', async ({
                 });
             }
             if (pathname.endsWith('/sunflowers')) {
-                return route.fulfill({ json: { amount: 9049, history: [] } });
+                return route.fulfill({
+                    json: { amount: 9049, items: [], nextCursor: null },
+                });
             }
             return route.fulfill({
                 json: { id: 'test-account', name: 'Test Account' },

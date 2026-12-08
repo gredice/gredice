@@ -1,4 +1,5 @@
 import type { paths } from '@gredice/directory-types';
+import { collectCursorPages } from '@gredice/js/paginationClient';
 import createClient from 'openapi-fetch';
 import { createDevSafeFetch, getAppUrl } from './shared';
 
@@ -75,4 +76,34 @@ export function directoriesClient() {
         baseUrl,
         fetch: withBlockDirectoryCacheVersion(createDevSafeFetch()),
     });
+}
+
+type DirectoryCollectionPath = Extract<keyof paths, `/entities/${string}`>;
+type DirectoryCollectionItem<Path extends DirectoryCollectionPath> =
+    paths[Path]['get']['responses'][200]['content']['application/json']['items'][number];
+
+/** Load a complete directory when the caller uses its entries as a lookup. */
+export function getDirectoryEntities<Path extends DirectoryCollectionPath>(
+    path: Path,
+    options?: { signal?: AbortSignal },
+): Promise<DirectoryCollectionItem<Path>[]>;
+export function getDirectoryEntities(
+    path: DirectoryCollectionPath,
+    options?: { signal?: AbortSignal },
+) {
+    const client = directoriesClient();
+    return collectCursorPages<DirectoryCollectionItem<DirectoryCollectionPath>>(
+        async (cursor) => {
+            const { data, response } = await client.GET(path, {
+                params: { query: { cursor, limit: 100 } },
+                signal: options?.signal,
+            });
+            if (!data) {
+                throw new Error(
+                    `Directory ${path} returned HTTP ${response.status}.`,
+                );
+            }
+            return data;
+        },
+    );
 }

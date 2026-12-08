@@ -1,8 +1,21 @@
 import 'server-only';
 
 import { createHash } from 'node:crypto';
-import { and, asc, desc, eq, gt, inArray, lte, or, sql } from 'drizzle-orm';
+import { cursorCodec, cursorPage } from '@gredice/js/pagination';
+import {
+    and,
+    asc,
+    desc,
+    eq,
+    getTableColumns,
+    gt,
+    inArray,
+    lte,
+    or,
+    sql,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { z } from 'zod';
 import { signalDueWork } from '../dueWork';
 import {
     type AutomationDefinitionStatus,
@@ -577,14 +590,18 @@ export async function startAutomationRun(
     return updated ?? null;
 }
 
-export async function listAutomationRuns(filters?: {
+type AutomationRunListFilters = {
     automationDefinitionId?: number;
     status?: AutomationRunStatus | AutomationRunStatus[];
     sourceEventId?: number;
     failedOnly?: boolean;
     limit?: number;
-    offset?: number;
-}): Promise<SelectAutomationRun[]> {
+};
+
+async function readAutomationRuns(
+    filters?: AutomationRunListFilters,
+    boundary?: { createdAt: string; id: number },
+) {
     const statuses = filters?.failedOnly
         ? ['failed' as const]
         : Array.isArray(filters?.status)
@@ -594,10 +611,17 @@ export async function listAutomationRuns(filters?: {
             : undefined;
 
     return storage()
-        .select()
+
+        .select({
+            ...getTableColumns(automationRuns),
+            cursorTimestamp: sql<string>`to_char(${automationRuns.createdAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+        })
         .from(automationRuns)
         .where(
             and(
+                boundary
+                    ? sql`(${automationRuns.createdAt}, ${automationRuns.id}) < (${boundary.createdAt}::timestamp, ${boundary.id})`
+                    : undefined,
                 filters?.automationDefinitionId
                     ? eq(
                           automationRuns.automationDefinitionId,
@@ -613,8 +637,47 @@ export async function listAutomationRuns(filters?: {
             ),
         )
         .orderBy(desc(automationRuns.createdAt), desc(automationRuns.id))
-        .offset(filters?.offset ?? 0)
         .limit(filters?.limit ?? defaultRunLimit);
+}
+
+export async function listAutomationRuns(
+    filters?: AutomationRunListFilters,
+): Promise<SelectAutomationRun[]> {
+    const rows = await readAutomationRuns(filters);
+    return rows.map(({ cursorTimestamp, ...row }) => row);
+}
+
+export async function getAutomationRunsPage({
+    cursor,
+    limit = defaultRunLimit,
+    ...filters
+}: AutomationRunListFilters & { cursor?: string }) {
+    const scope = JSON.stringify([
+        'automation-runs',
+        filters.automationDefinitionId ?? null,
+        filters.sourceEventId ?? null,
+        filters.failedOnly
+            ? ['failed']
+            : [filters.status ?? []].flat().toSorted(),
+    ]);
+    const codec = cursorCodec(
+        scope,
+        z.object({
+            createdAt: z.iso.datetime(),
+            id: z.number().int().positive(),
+        }),
+    );
+    const rows = await readAutomationRuns(
+        { ...filters, limit: limit + 1 },
+        cursor ? codec.decode(cursor) : undefined,
+    );
+    const page = cursorPage(rows, limit, (row) =>
+        codec.encode({ createdAt: row.cursorTimestamp, id: row.id }),
+    );
+    return {
+        items: page.items.map(({ cursorTimestamp, ...row }) => row),
+        nextCursor: page.nextCursor,
+    };
 }
 
 export type AutomationDefinitionRunSummary = {

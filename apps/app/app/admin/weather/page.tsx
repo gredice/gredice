@@ -1,4 +1,5 @@
 import { clientPublic } from '@gredice/client';
+import { collectCursorPages } from '@gredice/js/paginationClient';
 import { getDefaultWeatherRange } from '@gredice/js/weather';
 import { getWeatherHistory, getWeatherHistoryBounds } from '@gredice/storage';
 import { Stack } from '@gredice/ui/Stack';
@@ -9,8 +10,14 @@ export const dynamic = 'force-dynamic';
 
 async function getForecast() {
     try {
-        const response = await clientPublic().api.data.weather.$get();
-        return response.ok ? await response.json() : [];
+        return await collectCursorPages(async (cursor) => {
+            const response = await clientPublic().api.data.weather.$get({
+                query: { cursor },
+            });
+            if (!response.ok)
+                throw new Error(`Forecast unavailable (${response.status})`);
+            return response.json();
+        });
     } catch (error) {
         console.error('Failed to load weather forecast for admin page:', error);
         return [];

@@ -1,7 +1,6 @@
 import { z } from 'zod';
+import { mcpListInput } from '../../../lib/mcp/listPagination';
 
-const pageLimit = z.number().int().min(1).max(100);
-const pageOffset = z.number().int().min(0).default(0);
 const positiveId = z.number().int().positive();
 const coercibleId = z.coerce.number().int().positive();
 const fieldPositionIndex = z.number().int().min(0);
@@ -9,10 +8,9 @@ const fieldPositionIndex = z.number().int().min(0);
 const gardenScope = z.object({ gardenId: coercibleId });
 const raisedBedScope = gardenScope.extend({ raisedBedId: coercibleId });
 
-const getProductsInput = z.object({
+const getProductsInput = z.strictObject({
     query: z.string().optional(),
-    limit: z.number().int().min(1).max(50).default(20),
-    offset: pageOffset,
+    ...mcpListInput(20, 50),
 });
 const productId = z
     .string()
@@ -33,21 +31,19 @@ const addCartItemInput = z.object({
 });
 
 export const mcpToolInputs = {
-    'directories/get-plants': z.object({
-        limit: pageLimit.default(50),
-        offset: pageOffset,
+    'directories/get-plants': z.strictObject({
+        ...mcpListInput(50, 100),
         category: z.string().optional(),
     }),
     'directories/get-plant': z.object({
         plantName: z.string().min(1),
         includeSorts: z.boolean().default(false),
     }),
-    'directories/get-plant-sorts': z.object({
+    'directories/get-plant-sorts': z.strictObject({
         plant_type: z.string().describe('Plant name to filter by.').optional(),
-        limit: pageLimit.default(50),
-        offset: pageOffset,
+        ...mcpListInput(50, 100),
     }),
-    'directories/search-entities': z.object({
+    'directories/search-entities': z.strictObject({
         query: z.string().min(1),
         entityTypes: z
             .array(z.string())
@@ -55,37 +51,36 @@ export const mcpToolInputs = {
                 'Directory entity type names, such as plant or plantSort.',
             )
             .optional(),
-        limit: pageLimit.default(20),
+        ...mcpListInput(20, 100),
     }),
-    'directories/get-operations': z.object({
+    'directories/get-operations': z.strictObject({
         category: z.string().optional(),
-        limit: pageLimit.default(50),
-        offset: pageOffset,
+        ...mcpListInput(50, 100),
     }),
-    'directories/get-seeds': z.object({
+    'directories/get-seeds': z.strictObject({
         plant_type: z.string().describe('Plant name to filter by.').optional(),
         variety: z
             .string()
             .describe('Plant sort name to filter by.')
             .optional(),
-        limit: pageLimit.default(50),
-        offset: pageOffset,
+        ...mcpListInput(50, 100),
     }),
-    'gardens/list-gardens': z.object({
-        limit: pageLimit.default(20),
-        offset: pageOffset,
+    'gardens/list-gardens': z.strictObject(mcpListInput(20, 100)),
+    'gardens/list-raised-beds': z.strictObject({
+        ...gardenScope.shape,
+        ...mcpListInput(50, 100),
     }),
-    'gardens/list-raised-beds': gardenScope,
     'gardens/get-garden-composition': gardenScope,
     'gardens/get-raised-bed-fields': raisedBedScope,
-    'gardens/list-operations': gardenScope.extend({
+    'gardens/list-operations': z.strictObject({
+        ...gardenScope.shape,
         raisedBedId: coercibleId.optional(),
-        limit: pageLimit.default(20),
-        offset: pageOffset,
+        ...mcpListInput(20, 100),
     }),
     'gardens/get-lifecycle-context': gardenScope,
-    'gardens/get-raised-bed-ai-history': raisedBedScope.extend({
-        limit: z.number().int().min(1).max(20).default(5),
+    'gardens/get-raised-bed-ai-history': z.strictObject({
+        ...raisedBedScope.shape,
+        ...mcpListInput(5, 20),
     }),
     'commerce/get-products': getProductsInput,
     'commerce/search-products': getProductsInput,
@@ -122,10 +117,14 @@ export type McpToolInput<Name extends McpToolName> = z.output<
 >;
 
 export function toMcpInputSchema(schema: z.ZodObject) {
-    const { properties, required } = z.toJSONSchema(schema, { io: 'input' });
+    const { additionalProperties, properties, required } = z.toJSONSchema(
+        schema,
+        { io: 'input' },
+    );
     return {
         type: 'object' as const,
         properties: properties ?? {},
         required: required ?? [],
+        ...(additionalProperties === false ? { additionalProperties } : {}),
     };
 }

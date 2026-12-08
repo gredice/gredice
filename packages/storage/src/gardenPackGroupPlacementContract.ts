@@ -114,5 +114,6 @@ export const gardenPackLayoutsResponseSchema = z.strictObject({
     enabled: z.boolean(),
     accountId: z.string().uuid().nullable(),
     purchaseId: z.string().uuid(),
-    layouts: z.array(gardenPackLayoutSchema).max(3),
+    items: z.array(gardenPackLayoutSchema).max(3),
+    nextCursor: z.string().nullable(),
 });

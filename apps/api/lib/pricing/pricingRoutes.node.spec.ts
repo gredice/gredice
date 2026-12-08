@@ -23,7 +23,10 @@ test('public pricing responds without authentication and preserves unknown refer
         createPricingRoutes(async () => entries),
     ).request('/');
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), entries);
+    assert.deepEqual(await response.json(), {
+        items: entries,
+        nextCursor: null,
+    });
 });
 
 test('failed pricing loads do not become a successful empty catalog', async (t) => {

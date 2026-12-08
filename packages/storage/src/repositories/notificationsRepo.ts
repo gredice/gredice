@@ -6,6 +6,7 @@ import {
     raisedBedFieldPhotoCompletedNotificationType,
     raisedBedPhotoCompletedNotificationType,
 } from '@gredice/js/notifications';
+import { cursorCodec, cursorPage } from '@gredice/js/pagination';
 import {
     and,
     asc,
@@ -24,6 +25,7 @@ import {
     type SQL,
     sql,
 } from 'drizzle-orm';
+import { z } from 'zod';
 import { storage } from '..';
 import { isAdventReminderCategory } from '../adventReminderContract';
 import {
@@ -4242,24 +4244,30 @@ function deliveryLifecycleNotificationIsVisibleInCenter({
 
 export async function getNotificationsForCenter({
     accountId,
+    cursor,
     limit,
     now = new Date(),
-    page,
     read,
     userId,
 }: {
     accountId: string;
+    cursor?: string;
     limit: number;
     now?: Date;
-    page: number;
     read: boolean;
     userId: string;
 }) {
-    if (!Number.isSafeInteger(page) || page < 0 || page > 100) return [];
-    const boundedPage = page;
     const boundedLimit =
         Number.isSafeInteger(limit) && limit > 0 ? Math.min(limit, 100) : 10;
-    const targetStart = boundedPage * boundedLimit;
+    const codec = cursorCodec(
+        JSON.stringify(['notifications', accountId, userId, read]),
+        z.object({
+            timestamp: z.iso.datetime(),
+            createdAt: z.iso.datetime(),
+            id: z.string().min(1),
+        }),
+    );
+    const boundary = cursor === undefined ? undefined : codec.decode(cursor);
     const preferences =
         await storage().query.notificationUserChannelPreferences.findMany({
             where: and(
@@ -4277,9 +4285,23 @@ export async function getNotificationsForCenter({
             now,
             preferences,
         });
-    return await storage().query.notifications.findMany({
+    const rows = await storage().query.notifications.findMany({
+        extras: {
+            cursorTimestamp:
+                sql<string>`to_char(${notifications.timestamp}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+                    'cursor_timestamp',
+                ),
+            cursorCreatedAt:
+                sql<string>`to_char(${notifications.createdAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+                    'cursor_created_at',
+                ),
+        },
         where: and(
             eq(notifications.accountId, accountId),
+            boundary
+                ? sql`(${notifications.timestamp}, ${notifications.createdAt}, ${notifications.id})
+                    < (${boundary.timestamp}::timestamp, ${boundary.createdAt}::timestamp, ${boundary.id})`
+                : undefined,
             or(eq(notifications.userId, userId), isNull(notifications.userId)),
             read ? undefined : isNull(notifications.readAt),
             or(
@@ -4350,20 +4372,36 @@ export async function getNotificationsForCenter({
             desc(notifications.createdAt),
             desc(notifications.id),
         ],
-        limit: boundedLimit,
-        offset: targetStart,
+        limit: boundedLimit + 1,
     });
+    const page = cursorPage(rows, boundedLimit, (row) =>
+        codec.encode({
+            timestamp: row.cursorTimestamp,
+            createdAt: row.cursorCreatedAt,
+            id: row.id,
+        }),
+    );
+    return {
+        items: page.items.map(
+            ({ cursorTimestamp, cursorCreatedAt, ...row }) => row,
+        ),
+        nextCursor: page.nextCursor,
+    };
 }
 
 export async function getUnreadNotificationsByType({
     accountId,
+    cursor,
     gardenId,
+    ids,
     limit = maxNotificationReadBatchSize,
     type,
     userId,
 }: {
     accountId: string;
+    cursor?: { id: string; timestamp: string; createdAt: string };
     gardenId?: number;
+    ids?: string[];
     limit?: number;
     type: string;
     userId: string;
@@ -4382,12 +4420,27 @@ export async function getUnreadNotificationsByType({
                 : eq(notifications.gardenId, gardenId),
             eq(notifications.type, type),
             isNull(notifications.readAt),
+            ids ? inArray(notifications.id, ids) : undefined,
+            cursor
+                ? sql`(${notifications.timestamp}, ${notifications.createdAt}, ${notifications.id})
+                      < (${cursor.timestamp}::timestamp, ${cursor.createdAt}::timestamp, ${cursor.id})`
+                : undefined,
         ),
         orderBy: [
             desc(notifications.timestamp),
             desc(notifications.createdAt),
             desc(notifications.id),
         ],
+        extras: {
+            cursorTimestamp:
+                sql<string>`to_char(${notifications.timestamp}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+                    'cursor_timestamp',
+                ),
+            cursorCreatedAt:
+                sql<string>`to_char(${notifications.createdAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+                    'cursor_created_at',
+                ),
+        },
         limit: boundedLimit,
     });
 }
