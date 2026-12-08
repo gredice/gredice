@@ -6,6 +6,7 @@ import {
     GardenSceneTransitionSurface,
     gardenSceneTransitionDelayMs,
 } from '@gredice/game/garden-scene-transition';
+import { collectCursorPages } from '@gredice/js/paginationClient';
 import { getGardenBaseUrl } from '@gredice/js/urls';
 import { safeUserDisplayName } from '@gredice/js/userDisplayName';
 import { Chip } from '@gredice/ui/Chip';
@@ -54,15 +55,14 @@ function toPublicGardenDetail(garden: GardenResponse): PublicGardenDetail {
 }
 
 async function getOwnedGardens() {
-    const gardensResponse = await clientAuthenticated().api.gardens.$get();
-    if (gardensResponse.status === 401) {
-        return [];
-    }
-    if (!gardensResponse.ok) {
-        throw new Error('Failed to load owned gardens.');
-    }
-
-    const gardens = await gardensResponse.json();
+    const gardens = await collectCursorPages(async (cursor) => {
+        const response = await clientAuthenticated().api.gardens.$get({
+            query: { cursor },
+        });
+        if (response.status === 401) return { items: [], nextCursor: null };
+        if (!response.ok) throw new Error('Failed to load owned gardens.');
+        return response.json();
+    });
     const gardenDetails = await Promise.all(
         gardens.map(async (garden) => {
             const response = await clientAuthenticated().api.gardens[

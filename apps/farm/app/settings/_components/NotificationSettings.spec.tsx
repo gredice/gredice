@@ -151,7 +151,7 @@ async function mockNotificationSettingsApi(
                 route,
                 options.failDevices
                     ? { error: 'Mock device failure' }
-                    : { devices },
+                    : { items: devices, nextCursor: null },
                 options.failDevices ? 500 : 200,
             );
             return;

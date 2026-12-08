@@ -1,5 +1,5 @@
 import 'server-only';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import {
     type InsertPickupLocation,
     pickupLocations,
@@ -19,6 +19,28 @@ export function getPickupLocations(): Promise<SelectPickupLocation[]> {
     return storage().query.pickupLocations.findMany({
         where: eq(pickupLocations.isActive, true),
         orderBy: [desc(pickupLocations.createdAt)],
+    });
+}
+
+export function listPickupLocationsPage(page: {
+    limit: number;
+    after?: { id: number; createdAt: string };
+}) {
+    return storage().query.pickupLocations.findMany({
+        extras: {
+            cursorCreatedAt:
+                sql<string>`to_char(${pickupLocations.createdAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+                    'cursor_created_at',
+                ),
+        },
+        where: and(
+            eq(pickupLocations.isActive, true),
+            page.after
+                ? sql`(${pickupLocations.createdAt}, ${pickupLocations.id}) < (${page.after.createdAt}::timestamp, ${page.after.id})`
+                : undefined,
+        ),
+        orderBy: [desc(pickupLocations.createdAt), desc(pickupLocations.id)],
+        limit: page.limit,
     });
 }
 

@@ -1,4 +1,7 @@
-import { PUBLIC_API_DOCS_PATH } from '../../src/publicPagePaths.ts';
+import {
+    PUBLIC_API_DOCS_PATH,
+    PUBLIC_API_VERSION_POLICY_PATH,
+} from '../../src/publicPagePaths.ts';
 import {
     mergeSitemapEntries,
     type SitemapEntry,
@@ -31,6 +34,7 @@ export const appRouterHubPaths = [
     '/cesta-pitanja',
     '/cjenik',
     PUBLIC_API_DOCS_PATH,
+    PUBLIC_API_VERSION_POLICY_PATH,
     '/dostava',
     '/dostava/termini',
     '/kontakt',

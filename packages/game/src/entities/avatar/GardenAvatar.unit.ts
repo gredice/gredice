@@ -1,7 +1,32 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Object3D, Vector3 } from 'three';
-import { animateGardenAvatarRig } from './GardenAvatar';
+import {
+    animateGardenAvatarRig,
+    hasGardenAvatarRoamWaitElapsed,
+} from './GardenAvatar';
+
+test('initial roaming does not wait for the capped animation clock', () => {
+    assert.equal(
+        hasGardenAvatarRoamWaitElapsed(undefined, 0.5, () => 3.999),
+        false,
+    );
+    assert.equal(
+        hasGardenAvatarRoamWaitElapsed(undefined, 0.5, () => 4),
+        true,
+    );
+});
+
+test('roaming cooldowns after the first request use simulation time', () => {
+    assert.equal(
+        hasGardenAvatarRoamWaitElapsed(6, 5, () => 20),
+        false,
+    );
+    assert.equal(
+        hasGardenAvatarRoamWaitElapsed(6, 6, () => 20),
+        true,
+    );
+});
 
 function createAvatarRig() {
     const armLeft = new Object3D();

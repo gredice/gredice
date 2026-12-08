@@ -8,6 +8,7 @@ import { FactStrip } from '../../components/shared/FactStrip';
 import { FeedbackModal } from '../../components/shared/feedback/FeedbackModal';
 import { createPublicMetadata } from '../../lib/seo/publicMetadata';
 import { KnownPages } from '../../src/KnownPages';
+import { RaisedBedBilling } from './RaisedBedBilling';
 import { RaisedBedHero } from './RaisedBedHero';
 import { RaisedBedHowItWorks } from './RaisedBedHowItWorks';
 import { RaisedBedLocation } from './RaisedBedLocation';
@@ -53,6 +54,7 @@ export default function RaisedBedPage() {
                 />
             </div>
             <RaisedBedHowItWorks />
+            <RaisedBedBilling />
             <RaisedBedLocation />
             <RelatedFaq placement="raisedBed" layout="split" />
             <CtaBand

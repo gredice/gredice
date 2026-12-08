@@ -75,6 +75,40 @@ test('weather popover includes time of day on desktop', async ({
     expect(popoverBox?.width ?? 0).toBeGreaterThan(360);
 });
 
+test('weather history loads only when the graph opens', async ({
+    mount,
+    page,
+}) => {
+    let historyRequests = 0;
+    await page.route(
+        /\/api\/data\/weather\/history(?:\/range)?(?:\?|$)/,
+        (route) => {
+            historyRequests++;
+            const isRange = new URL(route.request().url()).pathname.endsWith(
+                '/range',
+            );
+            return route.fulfill({
+                json: isRange
+                    ? { from: null, to: null }
+                    : { items: [], nextCursor: null },
+                headers: { 'access-control-allow-origin': '*' },
+            });
+        },
+    );
+    await mount(<WeatherHudStory />);
+    await page.getByTitle('Vrijeme', { exact: true }).click();
+
+    const graph = page.getByRole('button', { name: 'Graf' });
+    const dateRange = page.getByRole('button', { name: 'Odaberi raspon' });
+    await graph.focus();
+    await expect(dateRange).toHaveCount(0);
+    expect(historyRequests).toBe(0);
+
+    await graph.press('Enter');
+    await expect(dateRange).toBeVisible();
+    await expect.poll(() => historyRequests).toBeGreaterThan(0);
+});
+
 test('the weather card is one button without a clock', async ({
     mount,
     page,

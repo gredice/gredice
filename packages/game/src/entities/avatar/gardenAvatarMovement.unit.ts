@@ -1129,11 +1129,11 @@ for (const supportName of ['Block_Grass', 'Block_Water', 'Block_Swamp_Water']) {
                 position: new Vector3(x, 0, 0),
             })),
         });
-        const route = findGardenAvatarRoute({
-            from: { x: -1, y: 0.4, z: 0 },
-            to: { x: 1, y: 0.4, z: 0 },
-            world,
-        });
+        const targets = getGardenAvatarRoamTargets(world);
+        const from = targets.find((point) => point.x === -1);
+        const to = targets.find((point) => point.x === 1);
+        assert.ok(from && to);
+        const route = findGardenAvatarRoute({ from, to, world });
 
         assert.deepEqual(
             route.map(({ x, z }) => ({ x, z })),
@@ -1252,6 +1252,52 @@ test('routes a roaming avatar back from the base plane', () => {
     assert.deepEqual(route[0], { x: 4, y: 0, z: 1 });
     assert.deepEqual(route[1], { x: 2, y: 0, z: 1 });
     assert.deepEqual(route.at(-1), { x: 0, y: 0, z: 1 });
+});
+
+test('re-enters through the island connected to the destination', () => {
+    const world: GardenAvatarCollisionWorld = {
+        blockedCells: [],
+        surfaces: [ground(0, 0), ground(3, 0), ground(4, 0)],
+    };
+    const from = { x: 1.2, y: 0, z: 0 };
+    const to = { x: 4, y: 0, z: 0 };
+    const route = findGardenAvatarRoute({ from, to, world });
+
+    assert.deepEqual(route, [from, { x: 3, y: 0, z: 0 }, to]);
+});
+
+test('rejects a lip that the movement collider cannot climb from a descending slope', () => {
+    const world: GardenAvatarCollisionWorld = {
+        blockedCells: [],
+        surfaces: [
+            {
+                ...ground(0, 0, 0.8),
+                bottomY: 0,
+                slopeBlockName: 'Block_Grass_Angle',
+                rotation: Math.PI,
+            },
+            ground(1, 0, 0.8),
+        ],
+    };
+    const from = { x: 0, y: 0.4, z: 0 };
+    const to = { x: 1, y: 0.8, z: 0 };
+
+    assert.equal(
+        resolveGardenAvatarHorizontalMovement({
+            deltaX: 1,
+            deltaZ: 0,
+            position: from,
+            world,
+        }).collided,
+        true,
+    );
+    assert.deepEqual(findGardenAvatarRoute({ from, to, world }), [from]);
+
+    // The failed edge should not prevent a route through another approach.
+    world.surfaces.push(ground(0, 1, 0.4), ground(1, 1, 0.8));
+    const detour = findGardenAvatarRoute({ from, to, world });
+    assert.ok(detour.length > 2);
+    assert.deepEqual(detour.at(-1), to);
 });
 
 test('routes base-plane re-entry around a blocked garden edge', () => {

@@ -20,7 +20,9 @@ export function useCurrentAccount(enabled = true) {
         queryFn: async () => {
             const [accountResponse, sunflowersResponse] = await Promise.all([
                 clientAuthenticated().api.accounts.current.$get(),
-                clientAuthenticated().api.accounts.current.sunflowers.$get(),
+                clientAuthenticated().api.accounts.current.sunflowers.$get({
+                    query: {},
+                }),
             ]);
             if (accountResponse.status === 401) {
                 return null;
@@ -46,7 +48,11 @@ export function useCurrentAccount(enabled = true) {
             const sunflowers = await sunflowersResponse.json();
             return {
                 ...account,
-                sunflowers,
+                sunflowers: {
+                    amount: sunflowers.amount,
+                    history: sunflowers.items,
+                    nextCursor: sunflowers.nextCursor,
+                },
             };
         },
         retry: false,

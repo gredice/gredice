@@ -142,4 +142,28 @@ describe('squirrel ground pathfinding', () => {
 
         assert.equal(path.status, 'unreachable');
     });
+
+    it('recomputes slope and blocker lookups when the terrain inputs change', () => {
+        const from = { x: -1, y: 0.42, z: 0 };
+        const to = { x: 1, y: 0.42, z: 0 };
+        const surfaces = groundGrid({ minX: -1, maxX: 1, minZ: 0, maxZ: 0 });
+        const input = { blockedCells: [], from, surfaces, to };
+
+        assert.equal(findSquirrelPath(input).status, 'direct');
+        assert.equal(
+            findSquirrelPath({ ...input, blockedCells: [{ x: 0, z: 0 }] })
+                .status,
+            'unreachable',
+        );
+        assert.equal(
+            findSquirrelPath({
+                ...input,
+                surfaces: surfaces.map((surface) =>
+                    surface.x === 0 ? { ...surface, y: 5 } : surface,
+                ),
+            }).status,
+            'unreachable',
+        );
+        assert.equal(findSquirrelPath(input).status, 'direct');
+    });
 });

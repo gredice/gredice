@@ -1,4 +1,10 @@
 import { getEntityTypes } from '@gredice/storage';
+import { paginationSchema } from '../../../lib/http/pagination';
+import {
+    type McpToolName,
+    mcpToolInputs,
+    toMcpInputSchema,
+} from './toolInputs';
 
 type McpExposure =
     | 'public-read'
@@ -9,19 +15,13 @@ type McpExposure =
 
 export type { McpExposure };
 
-type JsonSchemaObject = {
-    type: 'object';
-    properties: Record<string, { type: string }>;
-};
-
-type McpToolCatalogEntry = {
-    name: string;
+type McpToolMetadata = {
+    outputSchema?: ReturnType<typeof paginationSchema>;
+    name: McpToolName;
     description: string;
     domain: 'directories' | 'gardens' | 'commerce';
     exposure: McpExposure;
-    inputSchema: JsonSchemaObject;
 };
-
 type McpToolAnnotations = {
     destructiveHint: boolean;
     openWorldHint: boolean;
@@ -46,34 +46,44 @@ type McpResourceCatalogEntry =
 
 export type { McpResourceCatalogEntry, McpToolCatalogEntry };
 
-const TOOL_CATALOG: readonly McpToolCatalogEntry[] = [
+function listOutput(
+    idType: 'integer' | 'string',
+    metadata?: Record<string, object>,
+) {
+    return paginationSchema(
+        {
+            type: 'object',
+            required: ['id'],
+            properties: { id: { type: idType } },
+        },
+        metadata,
+    );
+}
+
+const totalMetadata = {
+    total: {
+        type: 'integer',
+        minimum: 0,
+        description: 'Total matching items.',
+    },
+};
+
+const gardenIdMetadata = { gardenId: { type: 'integer' } };
+
+const TOOL_METADATA: readonly McpToolMetadata[] = [
     {
         name: 'directories/get-plants',
         description:
             'Get Croatian plant catalog with attributes and calendar data.',
         domain: 'directories',
         exposure: 'public-read',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                limit: { type: 'number' },
-                offset: { type: 'number' },
-                category: { type: 'string' },
-            },
-        },
+        outputSchema: listOutput('string', totalMetadata),
     },
     {
         name: 'directories/get-plant',
         description: 'Get one plant by name and optional sorts.',
         domain: 'directories',
         exposure: 'public-read',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                plantName: { type: 'string' },
-                includeSorts: { type: 'boolean' },
-            },
-        },
     },
     {
         name: 'directories/get-plant-sorts',
@@ -81,14 +91,7 @@ const TOOL_CATALOG: readonly McpToolCatalogEntry[] = [
             'List plant sorts with optional plant filter and pagination.',
         domain: 'directories',
         exposure: 'public-read',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                plant_type: { type: 'string' },
-                limit: { type: 'number' },
-                offset: { type: 'number' },
-            },
-        },
+        outputSchema: listOutput('string', totalMetadata),
     },
     {
         name: 'directories/search-entities',
@@ -96,68 +99,41 @@ const TOOL_CATALOG: readonly McpToolCatalogEntry[] = [
             'Search directory entities by free text and optional type filters.',
         domain: 'directories',
         exposure: 'public-read',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                query: { type: 'string' },
-                entityTypes: { type: 'array' },
-                limit: { type: 'number' },
-            },
-        },
+        outputSchema: listOutput('string', {
+            query: { type: 'string' },
+            entityTypes: { type: ['array', 'null'], items: { type: 'string' } },
+        }),
     },
     {
         name: 'directories/get-operations',
         description: 'List gardening operations with optional category filter.',
         domain: 'directories',
         exposure: 'public-read',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                category: { type: 'string' },
-                limit: { type: 'number' },
-                offset: { type: 'number' },
-            },
-        },
+        outputSchema: listOutput('string', totalMetadata),
     },
     {
         name: 'directories/get-seeds',
         description: 'List seeds with optional plant and variety filters.',
         domain: 'directories',
         exposure: 'public-read',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                plant_type: { type: 'string' },
-                variety: { type: 'string' },
-                limit: { type: 'number' },
-                offset: { type: 'number' },
-            },
-        },
+        outputSchema: listOutput('string', totalMetadata),
     },
     {
         name: 'gardens/list-gardens',
         description: 'List gardens for the authenticated account.',
         domain: 'gardens',
         exposure: 'auth-read',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                limit: { type: 'number' },
-                offset: { type: 'number' },
-            },
-        },
+        outputSchema: listOutput('integer'),
     },
     {
         name: 'gardens/list-raised-beds',
         description: 'List raised beds for an authenticated account garden.',
         domain: 'gardens',
         exposure: 'auth-read',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                gardenId: { type: 'number' },
-            },
-        },
+        outputSchema: listOutput('integer', {
+            ...gardenIdMetadata,
+            gardenName: { type: 'string' },
+        }),
     },
     {
         name: 'gardens/get-garden-composition',
@@ -165,25 +141,12 @@ const TOOL_CATALOG: readonly McpToolCatalogEntry[] = [
             'Summarize placed blocks, entities, decorations, and special reward mechanics for an authenticated account garden.',
         domain: 'gardens',
         exposure: 'auth-read',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                gardenId: { type: 'number' },
-            },
-        },
     },
     {
         name: 'gardens/get-raised-bed-fields',
         description: 'Get field and plant lifecycle state for one raised bed.',
         domain: 'gardens',
         exposure: 'auth-read',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                gardenId: { type: 'number' },
-                raisedBedId: { type: 'number' },
-            },
-        },
     },
     {
         name: 'gardens/list-operations',
@@ -191,108 +154,55 @@ const TOOL_CATALOG: readonly McpToolCatalogEntry[] = [
             'List scheduled and completed operations for a garden, including gardener notes left on completed or blocked operations.',
         domain: 'gardens',
         exposure: 'auth-read',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                gardenId: { type: 'number' },
-                raisedBedId: { type: 'number' },
-                limit: { type: 'number' },
-                offset: { type: 'number' },
-            },
-        },
+        outputSchema: listOutput('integer', gardenIdMetadata),
     },
     {
         name: 'gardens/get-lifecycle-context',
         description: 'Summarize active plant lifecycle state for a garden.',
         domain: 'gardens',
         exposure: 'auth-read',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                gardenId: { type: 'number' },
-            },
-        },
     },
     {
         name: 'gardens/get-raised-bed-ai-history',
         description: 'Get previous AI suggestions saved for a raised bed.',
         domain: 'gardens',
         exposure: 'auth-read',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                gardenId: { type: 'number' },
-                raisedBedId: { type: 'number' },
-                limit: { type: 'number' },
-            },
-        },
+        outputSchema: listOutput('integer', {
+            ...gardenIdMetadata,
+            raisedBedId: { type: 'integer' },
+        }),
     },
     {
         name: 'commerce/get-products',
         description: 'List plant-sort products available for cart actions.',
         domain: 'commerce',
         exposure: 'public-read',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                query: { type: 'string' },
-                limit: { type: 'number' },
-                offset: { type: 'number' },
-            },
-        },
+        outputSchema: listOutput('string', totalMetadata),
     },
     {
         name: 'commerce/search-products',
         description: 'Search plant-sort products available for cart actions.',
         domain: 'commerce',
         exposure: 'public-read',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                query: { type: 'string' },
-                limit: { type: 'number' },
-                offset: { type: 'number' },
-            },
-        },
+        outputSchema: listOutput('string', totalMetadata),
     },
     {
         name: 'commerce/get-product',
         description: 'Get one plant-sort product by product id.',
         domain: 'commerce',
         exposure: 'public-read',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                productId: { type: 'string' },
-            },
-        },
     },
     {
         name: 'commerce/get-cart',
         description: 'Get the authenticated account shopping cart.',
         domain: 'commerce',
         exposure: 'auth-read',
-        inputSchema: {
-            type: 'object',
-            properties: {},
-        },
     },
     {
         name: 'commerce/add-to-cart',
         description: 'Add a product to the authenticated account cart.',
         domain: 'commerce',
         exposure: 'auth-mutation',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                productId: { type: 'string' },
-                quantity: { type: 'number' },
-                gardenId: { type: 'number' },
-                raisedBedId: { type: 'number' },
-                positionIndex: { type: 'number' },
-                scheduledDate: { type: 'string' },
-            },
-        },
     },
     {
         name: 'commerce/add-operation-to-cart',
@@ -300,32 +210,21 @@ const TOOL_CATALOG: readonly McpToolCatalogEntry[] = [
             'Add an applicable raised-bed or plant-field operation to the authenticated account cart.',
         domain: 'commerce',
         exposure: 'auth-mutation',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                operationId: { type: 'number' },
-                quantity: { type: 'number' },
-                gardenId: { type: 'number' },
-                raisedBedId: { type: 'number' },
-                positionIndex: { type: 'number' },
-                scheduledDate: { type: 'string' },
-            },
-        },
     },
     {
         name: 'commerce/update-cart-item',
         description: 'Update or remove an authenticated account cart item.',
         domain: 'commerce',
         exposure: 'auth-mutation',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                cartItemId: { type: 'number' },
-                quantity: { type: 'number' },
-            },
-        },
     },
-] as const;
+];
+
+const TOOL_CATALOG = TOOL_METADATA.map((tool) => ({
+    ...tool,
+    inputSchema: toMcpInputSchema(mcpToolInputs[tool.name]),
+}));
+
+type McpToolCatalogEntry = (typeof TOOL_CATALOG)[number];
 
 export const directoryEntityTypesUri = 'gredice://directories/entity-types';
 
@@ -370,6 +269,7 @@ export function getMcpTools() {
         name: tool.name,
         description: tool.description,
         inputSchema: tool.inputSchema,
+        outputSchema: tool.outputSchema,
         annotations: getMcpToolAnnotations(tool),
     }));
 }

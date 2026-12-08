@@ -685,24 +685,27 @@ test.describe('shopping cart item presence', () => {
             '**/api/gredice/api/delivery/addresses**',
             async (route) => {
                 await route.fulfill({
-                    body: JSON.stringify([
-                        {
-                            id: 7,
-                            accountId: 'test-account',
-                            label: 'Dom',
-                            contactName: 'Test User',
-                            phone: '+385991234567',
-                            street1: 'Ilica 1',
-                            street2: null,
-                            city: 'Zagreb',
-                            postalCode: '10000',
-                            countryCode: 'HR',
-                            isDefault: true,
-                            deletedAt: null,
-                            createdAt: startAt.toISOString(),
-                            updatedAt: startAt.toISOString(),
-                        },
-                    ]),
+                    body: JSON.stringify({
+                        items: [
+                            {
+                                id: 7,
+                                accountId: 'test-account',
+                                label: 'Dom',
+                                contactName: 'Test User',
+                                phone: '+385991234567',
+                                street1: 'Ilica 1',
+                                street2: null,
+                                city: 'Zagreb',
+                                postalCode: '10000',
+                                countryCode: 'HR',
+                                isDefault: true,
+                                deletedAt: null,
+                                createdAt: startAt.toISOString(),
+                                updatedAt: startAt.toISOString(),
+                            },
+                        ],
+                        nextCursor: null,
+                    }),
                     contentType: 'application/json',
                     status: 200,
                 });
@@ -712,7 +715,7 @@ test.describe('shopping cart item presence', () => {
             '**/api/gredice/api/delivery/pickup-locations**',
             async (route) => {
                 await route.fulfill({
-                    body: '[]',
+                    json: { items: [], nextCursor: null },
                     contentType: 'application/json',
                     status: 200,
                 });
@@ -722,21 +725,25 @@ test.describe('shopping cart item presence', () => {
             '**/api/gredice/api/delivery/slots**',
             async (route) => {
                 await route.fulfill({
-                    body: JSON.stringify([
-                        {
-                            id: 41,
-                            locationId: null,
-                            type: 'delivery',
-                            startAt: startAt.toISOString(),
-                            endAt: endAt.toISOString(),
-                            closesAt: null,
-                            effectiveClosesAt: effectiveClosesAt.toISOString(),
-                            status: 'scheduled',
-                            createdAt: startAt.toISOString(),
-                            updatedAt: startAt.toISOString(),
-                            location: null,
-                        },
-                    ]),
+                    body: JSON.stringify({
+                        items: [
+                            {
+                                id: 41,
+                                locationId: null,
+                                type: 'delivery',
+                                startAt: startAt.toISOString(),
+                                endAt: endAt.toISOString(),
+                                closesAt: null,
+                                effectiveClosesAt:
+                                    effectiveClosesAt.toISOString(),
+                                status: 'scheduled',
+                                createdAt: startAt.toISOString(),
+                                updatedAt: startAt.toISOString(),
+                                location: null,
+                            },
+                        ],
+                        nextCursor: null,
+                    }),
                     contentType: 'application/json',
                     status: 200,
                 });

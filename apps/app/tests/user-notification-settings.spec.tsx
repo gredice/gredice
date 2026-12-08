@@ -20,7 +20,9 @@ test('shows only the error of the last device action', async ({
         route.fulfill({ json: { status: 'unsubscribed' } }),
     );
     await page.route('**/api/notifications/devices', (route) =>
-        route.fulfill({ json: { devices: [{ ...device, enabled }] } }),
+        route.fulfill({
+            json: { items: [{ ...device, enabled }], nextCursor: null },
+        }),
     );
     await page.route('**/api/notifications/devices/*', (route) => {
         const method = route.request().method();

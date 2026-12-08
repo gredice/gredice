@@ -35,6 +35,7 @@ import {
     canAnimalSettleAt,
     createAnimalBlockedCells,
     createAnimalMovementSurfaces,
+    getAnimalMovementSurfaceAt,
     getAnimalMovementYAt,
 } from '../animals/animalMovementTerrain';
 import { animalPresenceUpdateIntervalSeconds } from '../animals/animalPresence';
@@ -81,6 +82,7 @@ type SettledFrogState = {
     nextBlinkAt: number;
     nextCroakAt: number;
     phase: 'settled';
+    position?: FrogTarget['position'];
     target: FrogTarget;
 };
 
@@ -127,10 +129,12 @@ function prepareFrogMesh(mesh: Mesh) {
 
 function makeSettledState({
     now,
+    position,
     random,
     target,
 }: {
     now: number;
+    position?: FrogTarget['position'];
     random: () => number;
     target: FrogTarget;
 }): SettledFrogState {
@@ -140,6 +144,7 @@ function makeSettledState({
         nextBlinkAt: now + getFrogBlinkDelaySeconds(random),
         nextCroakAt: now + getFrogCroakDelaySeconds(random),
         phase: 'settled',
+        position,
         target,
     };
 }
@@ -424,6 +429,14 @@ function Frog({ candidate }: { candidate: FrogSpawnCandidate }) {
         );
     }
 
+    function restingPosition(position: Vector3) {
+        const surface = getAnimalMovementSurfaceAt(
+            position,
+            candidate.habitat.surfaces,
+        );
+        return position.clone().setY(surface?.y ?? position.y);
+    }
+
     function planHop(target: FrogTarget, from: Vector3, debug: boolean) {
         const origin = from.clone();
         const habitat = candidate.habitat;
@@ -452,6 +465,7 @@ function Frog({ candidate }: { candidate: FrogSpawnCandidate }) {
                 else if (!debug)
                     runtimeRef.current = makeSettledState({
                         now,
+                        position: restingPosition(origin),
                         random,
                         target,
                     });
@@ -492,19 +506,63 @@ function Frog({ candidate }: { candidate: FrogSpawnCandidate }) {
             runtimeRef.current = runtime;
         }
 
+        const terrainChange = pathTask.consumeTerrainChange();
         const reconciledTarget = reconcileFrogTarget(candidate, runtime.target);
-        if (reconciledTarget.requiresReset) {
-            pathTask.cancel();
-            group.position.set(
-                reconciledTarget.target.position.x,
-                reconciledTarget.target.position.y,
-                reconciledTarget.target.position.z,
-            );
+        const currentSurface =
+            terrainChange && runtime.phase === 'moving'
+                ? getAnimalMovementSurfaceAt(
+                      group.position,
+                      candidate.habitat.surfaces,
+                  )
+                : null;
+        if (terrainChange && runtime.phase === 'moving' && currentSurface) {
+            const { escape: isEscape, target } = runtime;
+            const origin = group.position.clone().setY(currentSurface.y);
             runtime = makeSettledState({
                 now,
+                position: origin,
                 random,
                 target: reconciledTarget.target,
             });
+            runtimeRef.current = runtime;
+            group.position.copy(origin);
+            setPathDebugPoints([]);
+            if (
+                !terrainChange.interrupted &&
+                reconciledTarget.target.id === target.id
+            ) {
+                pathTask.start(
+                    (signal) =>
+                        requestPathfinding(
+                            'frogHop',
+                            {
+                                from: origin,
+                                habitat: candidate.habitat,
+                                candidates: [reconciledTarget.target],
+                            },
+                            signal,
+                            isEscape ? 'interaction' : 'background',
+                        ),
+                    (plan, appliedAt) => {
+                        if (plan) beginPlan(plan, isEscape, origin, appliedAt);
+                    },
+                );
+            }
+        } else if (
+            reconciledTarget.requiresReset ||
+            (terrainChange && runtime.phase === 'moving')
+        ) {
+            pathTask.cancel();
+            const recoveryTarget =
+                runtime.phase === 'moving'
+                    ? candidate.startTarget
+                    : reconciledTarget.target;
+            group.position.set(
+                recoveryTarget.position.x,
+                recoveryTarget.position.y,
+                recoveryTarget.position.z,
+            );
+            runtime = makeSettledState({ now, random, target: recoveryTarget });
             runtimeRef.current = runtime;
             setPathDebugPoints([]);
         } else if (reconciledTarget.target !== runtime.target) {
@@ -520,6 +578,7 @@ function Frog({ candidate }: { candidate: FrogSpawnCandidate }) {
                 frog: group.position,
             }) &&
             now >= nextEscapeAtRef.current &&
+            !(terrainChange && pathTask.pending) &&
             !(runtime.phase === 'moving' && runtime.escape)
         ) {
             planEscape(
@@ -546,6 +605,7 @@ function Frog({ candidate }: { candidate: FrogSpawnCandidate }) {
                     runtime = {
                         ...makeSettledState({
                             now,
+                            position: restingPosition(group.position),
                             random,
                             target: runtime.target,
                         }),
@@ -557,6 +617,7 @@ function Frog({ candidate }: { candidate: FrogSpawnCandidate }) {
                     runtime = {
                         ...makeSettledState({
                             now,
+                            position: restingPosition(group.position),
                             random,
                             target: runtime.target,
                         }),
@@ -637,11 +698,8 @@ function Frog({ candidate }: { candidate: FrogSpawnCandidate }) {
             return;
         }
 
-        group.position.set(
-            runtime.target.position.x,
-            runtime.target.position.y,
-            runtime.target.position.z,
-        );
+        const position = runtime.position ?? runtime.target.position;
+        group.position.set(position.x, position.y, position.z);
         const croaking = now < runtime.croakingUntil;
         setAnimation(croaking ? 'Frog_Croak' : 'Frog_Idle');
         setCroakVisible(croaking);
@@ -675,6 +733,7 @@ function Frog({ candidate }: { candidate: FrogSpawnCandidate }) {
         if (!planHop(runtime.target, group.position, false)) {
             runtimeRef.current = makeSettledState({
                 now,
+                position: runtime.position,
                 random,
                 target: runtime.target,
             });

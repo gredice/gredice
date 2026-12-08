@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { cursorCodec, cursorPage } from '@gredice/js/pagination';
+
 import {
     getAttributeDefinition,
     getAttributeDefinitions,
@@ -39,7 +41,7 @@ export type DirectoryEntityListContext = DirectoryEntityListBaseContext & {
 };
 
 export const directoryEntityListPageSize = 40;
-const maxDirectoryEntityListPageSize = 100;
+export const maxDirectoryEntityListPageSize = 100;
 
 export function parseDirectoryEntityOperationIds(value: string | undefined) {
     if (!value) {
@@ -181,7 +183,7 @@ function attributeSortValue(
 
     if (definition?.dataType === 'number') {
         const numberValue = Number(value);
-        return Number.isNaN(numberValue) ? null : numberValue;
+        return Number.isFinite(numberValue) ? numberValue : null;
     }
 
     if (definition?.dataType === 'boolean') {
@@ -233,44 +235,40 @@ function compareSortValues(
     });
 }
 
-function compareEntities(
-    left: RawEntity,
-    right: RawEntity,
-    sort: DirectoryEntityListSort,
-    definitions: DirectoryAttributeDefinition[],
-    inventoryByEntityId: Map<number, DirectoryEntityInventoryItem>,
+type DirectoryEntitySortPosition = {
+    id: number;
+    value: ReturnType<typeof entitySortValue>;
+};
+
+function compareDirectoryEntityPositions(
+    left: DirectoryEntitySortPosition,
+    right: DirectoryEntitySortPosition,
+    direction: DirectoryEntityListSortDirection,
 ) {
-    const leftValue = entitySortValue(
-        left,
-        sort.key,
-        definitions,
-        inventoryByEntityId,
+    if (left.value === null && right.value === null) return left.id - right.id;
+    if (left.value === null) return 1;
+    if (right.value === null) return -1;
+
+    const compared = compareSortValues(left.value, right.value);
+    return (direction === 'asc' ? compared : -compared) || left.id - right.id;
+}
+
+function isDirectoryEntitySortPosition(
+    value: unknown,
+): value is DirectoryEntitySortPosition {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        'id' in value &&
+        typeof value.id === 'number' &&
+        Number.isSafeInteger(value.id) &&
+        value.id > 0 &&
+        'value' in value &&
+        (value.value === null ||
+            typeof value.value === 'boolean' ||
+            typeof value.value === 'string' ||
+            (typeof value.value === 'number' && Number.isFinite(value.value)))
     );
-    const rightValue = entitySortValue(
-        right,
-        sort.key,
-        definitions,
-        inventoryByEntityId,
-    );
-
-    if (leftValue === null && rightValue === null) {
-        return left.id - right.id;
-    }
-
-    if (leftValue === null) {
-        return 1;
-    }
-
-    if (rightValue === null) {
-        return -1;
-    }
-
-    const compared = compareSortValues(leftValue, rightValue);
-    if (compared === 0) {
-        return left.id - right.id;
-    }
-
-    return sort.direction === 'asc' ? compared : -compared;
 }
 
 async function getInventoryContext(entityTypeName: string) {
@@ -474,7 +472,7 @@ export async function listDirectoryEntitiesPageFromContext({
     context,
     entityTypeName,
     limit,
-    offset = 0,
+    cursor,
     operationIds,
     search,
     sort = defaultDirectoryEntityListSort,
@@ -484,13 +482,32 @@ export async function listDirectoryEntitiesPageFromContext({
     context: DirectoryEntityListBaseContext;
     entityTypeName: string;
     limit?: number;
-    offset?: number;
+    cursor?: string;
     operationIds?: number[];
     search?: string;
     sort?: DirectoryEntityListSort;
     state?: string;
 }): Promise<DirectoryEntityListPage> {
     const pageSize = normalizeLimit(limit);
+    const codec = cursorCodec(
+        JSON.stringify([
+            'admin/directories/entities',
+            entityTypeName,
+            completion ?? '',
+            state ?? '',
+            search?.trim().toLocaleLowerCase('hr') ?? '',
+            [...new Set(operationIds ?? [])].sort((a, b) => a - b),
+            sort.key,
+            sort.direction,
+        ]),
+        {
+            safeParse: (input) =>
+                isDirectoryEntitySortPosition(input)
+                    ? { success: true, data: input }
+                    : { success: false },
+        },
+    );
+    const after = cursor === undefined ? undefined : codec.decode(cursor);
     const entities = await getEntitiesRaw(entityTypeName);
     const inventoryByEntityId = new Map(
         context.inventoryItems
@@ -512,34 +529,48 @@ export async function listDirectoryEntitiesPageFromContext({
         search,
         state,
     });
-    const sortedEntities = filteredEntities.toSorted((left, right) =>
-        compareEntities(
-            left,
-            right,
-            sort,
-            context.attributeDefinitions,
-            inventoryByEntityId,
-        ),
+    const rows = filteredEntities
+        .map((entity) => ({
+            entity,
+            position: {
+                id: entity.id,
+                value: entitySortValue(
+                    entity,
+                    sort.key,
+                    context.attributeDefinitions,
+                    inventoryByEntityId,
+                ),
+            },
+        }))
+        .filter(
+            ({ position }) =>
+                !after ||
+                compareDirectoryEntityPositions(
+                    position,
+                    after,
+                    sort.direction,
+                ) > 0,
+        )
+        .sort((left, right) =>
+            compareDirectoryEntityPositions(
+                left.position,
+                right.position,
+                sort.direction,
+            ),
+        )
+        .slice(0, pageSize + 1);
+    const page = cursorPage(rows, pageSize, ({ position }) =>
+        codec.encode(position),
     );
-    const safeOffset = Math.max(0, Math.trunc(offset));
-    const pageEntities = sortedEntities.slice(
-        safeOffset,
-        safeOffset + pageSize + 1,
-    );
-    const hasMore = pageEntities.length > pageSize;
-    const visibleEntities = pageEntities.slice(0, pageSize);
-    const visibleEntityIds = new Set(
-        visibleEntities.map((entity) => entity.id),
-    );
+    const visibleEntityIds = new Set(page.items.map(({ entity }) => entity.id));
 
     return {
-        entities: visibleEntities.map(serializeEntity),
+        items: page.items.map(({ entity }) => serializeEntity(entity)),
+        nextCursor: page.nextCursor,
         inventoryItems: context.inventoryItems.filter(
             (item) =>
                 item.entityId !== null && visibleEntityIds.has(item.entityId),
         ),
-        hasMore,
-        nextOffset: hasMore ? safeOffset + pageSize : null,
         pageSize,
         totalCount: filteredEntities.length,
     };

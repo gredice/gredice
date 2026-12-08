@@ -46,7 +46,9 @@ test.beforeEach(async ({ page }) => {
     await page.route('**/api/auth/current-claims**', (route) =>
         route.fulfill({ status: 401, json: {} }),
     );
-    await page.route('**/api/gardens', (route) => route.fulfill({ json: [] }));
+    await page.route('**/api/gardens', (route) =>
+        route.fulfill({ json: { items: [], nextCursor: null } }),
+    );
 });
 
 test('loads only the displayed public scene and reuses it when navigating back', async ({
@@ -219,7 +221,7 @@ test('links owned gardens to the current user profile on mobile', async ({
         route.fulfill({ json: currentUser }),
     );
     await page.route('**/api/gardens', (route) =>
-        route.fulfill({ json: [{ id: 3 }] }),
+        route.fulfill({ json: { items: [{ id: 3 }], nextCursor: null } }),
     );
     await page.route('**/api/gardens/3', (route) =>
         route.fulfill({

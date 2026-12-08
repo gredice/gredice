@@ -324,14 +324,18 @@ test('a freshly completed analysis uses its saved review identity', async ({
     );
     await page.route('**/ai-history', (route) =>
         route.fulfill({
-            json: [
-                {
-                    id: 501,
-                    description: '## Sažetak stanja\nGrah ima zrele mahune.',
-                    timestamp: '2026-09-22T12:00:00Z',
-                    imageUrls: ['/web-app-manifest-192x192.png'],
-                },
-            ],
+            json: {
+                items: [
+                    {
+                        id: 501,
+                        description:
+                            '## Sažetak stanja\nGrah ima zrele mahune.',
+                        timestamp: '2026-09-22T12:00:00Z',
+                        imageUrls: ['/web-app-manifest-192x192.png'],
+                    },
+                ],
+                nextCursor: null,
+            },
         }),
     );
     await mount(<SuncokretChatHudStory review freshReview />);
@@ -369,14 +373,18 @@ test('new analysis survives closing its source diary and finishes inside the reg
     });
     await page.route('**/ai-history', (route) =>
         route.fulfill({
-            json: [
-                {
-                    id: 501,
-                    description: '## Sažetak stanja\nGrah ima zrele mahune.',
-                    timestamp: '2026-09-22T12:00:00Z',
-                    imageUrls: ['/web-app-manifest-192x192.png'],
-                },
-            ],
+            json: {
+                items: [
+                    {
+                        id: 501,
+                        description:
+                            '## Sažetak stanja\nGrah ima zrele mahune.',
+                        timestamp: '2026-09-22T12:00:00Z',
+                        imageUrls: ['/web-app-manifest-192x192.png'],
+                    },
+                ],
+                nextCursor: null,
+            },
         }),
     );
     const component = await mount(
@@ -437,14 +445,17 @@ test('a failed scan retries in the same chat without losing the photos', async (
     });
     await page.route('**/ai-history', (route) =>
         route.fulfill({
-            json: [
-                {
-                    id: 501,
-                    description: 'Grah raste.',
-                    timestamp: '2026-09-22T12:00:00Z',
-                    imageUrls: ['/web-app-manifest-192x192.png'],
-                },
-            ],
+            json: {
+                items: [
+                    {
+                        id: 501,
+                        description: 'Grah raste.',
+                        timestamp: '2026-09-22T12:00:00Z',
+                        imageUrls: ['/web-app-manifest-192x192.png'],
+                    },
+                ],
+                nextCursor: null,
+            },
         }),
     );
     await mount(<SuncokretChatHudStory review freshReview />);
@@ -496,7 +507,7 @@ test('ordinary chat history restores review photos and can start a fresh convers
         route.fulfill({ json: status }),
     );
     await page.route('**/api/ai/suncokret/conversations?*', (route) =>
-        route.fulfill({ json: { conversations: [conversation] } }),
+        route.fulfill({ json: { items: [conversation], nextCursor: null } }),
     );
     await page.route('**/api/ai/suncokret/conversations/*', (route) =>
         route.fulfill({ json: { conversation } }),
@@ -608,7 +619,7 @@ for (const review of [true, false]) {
             route.fulfill({ json: status }),
         );
         await page.route('**/api/ai/suncokret/conversations?*', (route) =>
-            route.fulfill({ json: { conversations: [other] } }),
+            route.fulfill({ json: { items: [other], nextCursor: null } }),
         );
         await page.route('**/api/ai/suncokret/conversations/*', (route) =>
             route.fulfill(
@@ -746,7 +757,9 @@ for (const review of [true, false]) {
             route.fulfill({ json: status }),
         );
         await page.route('**/api/ai/suncokret/conversations?*', (route) =>
-            route.fulfill({ json: { conversations: [conversation] } }),
+            route.fulfill({
+                json: { items: [conversation], nextCursor: null },
+            }),
         );
         await page.route('**/api/ai/suncokret/conversations/*', (route) =>
             route.fulfill({ json: { conversation } }),

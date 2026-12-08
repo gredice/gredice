@@ -1,10 +1,40 @@
-import { getRaisedBed, getRaisedBedSensors } from '@gredice/storage';
+import { createHash } from 'node:crypto';
+import { getRaisedBedScope, getRaisedBedSensors } from '@gredice/storage';
 import { z } from 'zod';
 import { authSecurity } from '../docs/security';
 import { describeRoute, validator as zValidator } from '../http/apiOpenApi';
 import { defineApiRoute, type MiddlewareHandler } from '../http/apiRoute';
 import { type AuthVariables, authValidator } from '../http/authValidator';
+import {
+    cursorCodec,
+    cursorPage,
+    paginationQuery,
+    paginationResponse,
+} from '../http/pagination';
 import { readRaisedBedSensorHistory } from './readRaisedBedSensorHistory';
+
+const sensorHistoryKeySchema = z.object({
+    time: z.number().int().nullable(),
+    fraction: z.string().regex(/^\d*$/),
+    digest: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+    occurrence: z.number().int().nonnegative(),
+});
+
+type SensorHistoryKey = z.infer<typeof sensorHistoryKeySchema>;
+
+function compareSensorHistoryKeys(a: SensorHistoryKey, b: SensorHistoryKey) {
+    return (
+        (a.time ?? Number.MAX_SAFE_INTEGER) -
+            (b.time ?? Number.MAX_SAFE_INTEGER) ||
+        compareText(a.fraction, b.fraction) ||
+        compareText(a.digest, b.digest) ||
+        a.occurrence - b.occurrence
+    );
+}
+
+function compareText(a: string, b: string) {
+    return a === b ? 0 : a < b ? -1 : 1;
+}
 
 export function raisedBedSensorHistoryRoute(
     dependencies: {
@@ -14,7 +44,7 @@ export function raisedBedSensorHistoryRoute(
         getRaisedBed: (
             id: number,
         ) => Promise<Pick<
-            NonNullable<Awaited<ReturnType<typeof getRaisedBed>>>,
+            NonNullable<Awaited<ReturnType<typeof getRaisedBedScope>>>,
             'gardenId' | 'accountId'
         > | null>;
         getRaisedBedSensors: (
@@ -25,19 +55,29 @@ export function raisedBedSensorHistoryRoute(
                 'id' | 'sensorSignalcoId'
             >[]
         >;
-    } = { auth: authValidator, getRaisedBed, getRaisedBedSensors },
+    } = {
+        auth: authValidator,
+        getRaisedBed: async (id) => (await getRaisedBedScope(id)) ?? null,
+        getRaisedBedSensors,
+    },
 ) {
     return defineApiRoute<{ Variables: AuthVariables }>()(
         '/:gardenId/raised-beds/:raisedBedId/sensors/:sensorId/:type',
         describeRoute({
             description:
-                'Get reading history for a sensor on an owned raised bed',
+                'List the reading history for a sensor on an owned raised bed, oldest first. Readings without timestamps are last. The provider updates the requested rolling duration on each request.',
             security: authSecurity,
             responses: {
-                200: {
-                    description: 'Sensor history returned by the provider.',
-                },
-                400: { description: 'Invalid garden or raised bed ID.' },
+                ...paginationResponse(
+                    {
+                        type: 'object',
+                        properties: {
+                            timeStamp: { type: 'string', format: 'date-time' },
+                            valueSerialized: { type: ['string', 'null'] },
+                        },
+                    },
+                    { id: { type: 'integer' }, type: { type: 'string' } },
+                ),
                 401: { description: 'Authentication required.' },
                 404: { description: 'Raised bed or sensor not found.' },
                 502: {
@@ -61,13 +101,16 @@ export function raisedBedSensorHistoryRoute(
         ),
         zValidator(
             'query',
-            z.object({ duration: z.string().optional().default('5') }),
+            z.object({
+                ...paginationQuery(50, 1000),
+                duration: z.string().optional().default('5'),
+            }),
         ),
         dependencies.auth(['user', 'admin']),
         async (context) => {
             const { gardenId, raisedBedId, sensorId, type } =
                 context.req.valid('param');
-            const { duration } = context.req.valid('query');
+            const { cursor, duration, limit } = context.req.valid('query');
             const gardenIdNumber = parseInt(gardenId, 10);
             if (Number.isNaN(gardenIdNumber)) {
                 return context.json({ error: 'Invalid garden ID' }, 400);
@@ -97,6 +140,20 @@ export function raisedBedSensorHistoryRoute(
             }
 
             context.header('Cache-Control', 'private, no-store');
+            const codec = cursorCodec(
+                JSON.stringify([
+                    'raised-bed-sensor-history',
+                    accountId,
+                    gardenIdNumber,
+                    raisedBedIdNumber,
+                    sensor.id,
+                    sensor.sensorSignalcoId,
+                    type,
+                    duration,
+                ]),
+                sensorHistoryKeySchema,
+            );
+            const after = cursor ? codec.decode(cursor) : null;
             const history = await readRaisedBedSensorHistory(
                 sensor.sensorSignalcoId,
                 type,
@@ -110,10 +167,52 @@ export function raisedBedSensorHistoryRoute(
                 );
             }
 
+            const occurrences = new Map<string, number>();
+            const candidates = history.values
+                .map((reading) => {
+                    const time = reading.timeStamp
+                        ? Date.parse(reading.timeStamp)
+                        : null;
+                    const fraction =
+                        reading.timeStamp
+                            ?.match(/\.(\d+)/)?.[1]
+                            ?.slice(3)
+                            .replace(/0+$/, '') ?? '';
+                    const providerId =
+                        'id' in reading &&
+                        (typeof reading.id === 'number' ||
+                            typeof reading.id === 'string')
+                            ? reading.id
+                            : null;
+                    const digest = createHash('sha256')
+                        .update(
+                            JSON.stringify({
+                                providerId,
+                                timeStamp: reading.timeStamp,
+                                value: reading.valueSerialized,
+                            }),
+                        )
+                        .digest('base64url');
+                    const occurrence = occurrences.get(digest) ?? 0;
+                    occurrences.set(digest, occurrence + 1);
+                    return {
+                        reading,
+                        key: { time, fraction, digest, occurrence },
+                    };
+                })
+                .filter(
+                    ({ key }) =>
+                        !after || compareSensorHistoryKeys(key, after) > 0,
+                )
+                .sort((a, b) => compareSensorHistoryKeys(a.key, b.key));
+            const page = cursorPage(candidates, limit, ({ key }) =>
+                codec.encode(key),
+            );
             return context.json({
                 id: sensor.id,
                 type,
-                values: history.values,
+                items: page.items.map(({ reading }) => reading),
+                nextCursor: page.nextCursor,
             });
         },
     );

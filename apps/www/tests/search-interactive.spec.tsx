@@ -16,8 +16,8 @@ test('search result summary fade appears only for clipped content', async ({
             <SearchInteractive
                 query="pa"
                 selectedCategory="all"
-                page={1}
-                hasNextPage={false}
+                cursors={[]}
+                nextCursor={null}
                 results={[
                     {
                         entityId: 1,

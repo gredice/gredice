@@ -101,6 +101,10 @@ test('desktop shell integrates macOS traffic lights into the admin navigation', 
         ),
         'utf8',
     );
+    const navPanelSource = fs.readFileSync(
+        resolve(repoRoot, 'apps/app/components/admin/navigation/NavPanel.tsx'),
+        'utf8',
+    );
 
     assert.match(
         mainSource,
@@ -119,7 +123,7 @@ test('desktop shell integrates macOS traffic lights into the admin navigation', 
     assert.match(adminLayoutSource, /data-gredice-admin-shell/);
     assert.match(adminLayoutSource, /data-gredice-admin-content-panel/);
     assert.match(desktopNavSource, /data-gredice-admin-nav/);
-    assert.match(desktopNavSource, /data-gredice-admin-nav-panel/);
+    assert.match(navPanelSource, /data-gredice-admin-nav-panel/);
 });
 
 test('desktop shell hands OAuth login to the system browser', () => {

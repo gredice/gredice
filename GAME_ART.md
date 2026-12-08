@@ -292,6 +292,38 @@ options; wood stays as built.
   `packages/game/src/entities/raisedBed/mulchPatchGeometry.ts` lays the
   pieces on the bed.
 
+## Raised bed number plate
+
+Built 2026-12-07 (owner request: show the bed's physical id as on the real
+beds at the farm).
+
+- A raised bed with a physical id carries a grey plate with that number, in
+  the upper right corner of a wall, like the plates on the real beds: the
+  number right-aligned over a line that runs in from the left.
+- The plate hangs on the wall that faces the lower right of the screen. On a
+  bed that runs away from the camera that is its short end, on a bed turned
+  a quarter it is the long side. It moves with the camera's quarter turns,
+  so the number is readable from all four rotations. A bed without a
+  physical id has no plate.
+- The plate is plate grey with rounded corners (radius 0.03) and bevelled
+  edges, 0.24 high and 0.03 proud of the planks. A strip of wood shows below
+  it and above it, under the wall top, and a gap of 0.02 separates it from
+  the corner post. It is 0.38 wide for one or two characters, 0.5 for three
+  and 0.58 for four or more, where the number shrinks to fit.
+- The number and its line are Montserrat 800 in cream, painted into the
+  texture of the plate's face and lit like the plate. The digits are about
+  0.125 high: 11 pixels at the default zoom and 8 at the far zoom of 75.
+  Check both zooms when changing the size.
+- The owner picked this plate on 2026-12-07 from four options. The others
+  were a blue enamel plate with a cream rim, a cream plaque with a dark
+  number and a green pill badge.
+- The plate has no snow or wet overlay and casts no shadow.
+- Code: `raisedBedNumberPlatePlacement.ts` places it and
+  `RaisedBedNumberPlate.tsx` draws it, both in
+  `packages/game/src/entities/raisedBed/`, for the placed bed in
+  `entities/RaisedBed.tsx` and the instanced beds in
+  `entities/AdditionalEntityInstances.tsx`.
+
 ## Water
 
 Built 2026-11-26 (user request: waterfalls on the edges of water blocks).
@@ -394,6 +426,7 @@ Colour roles, as the sRGB colour a sunlit face shows on screen:
 | Stone | `#b3bdd3` | 0.6 |
 | Steel, tinted blue | `#8fc0ee` | 0.3 |
 | Galvanised zinc (neutral) | `#bfd2b0` | 0.4 |
+| Plate grey (neutral) | `#938b82` | 0.4 |
 | Water | `#35b4ff` | 0.12 |
 | Ripe red | `#f23b2c` | 0.25 |
 | Carrot orange | `#ff8a1c` | 0.4 |
@@ -405,6 +438,12 @@ role is needed instead of inventing a one-off colour.
 Galvanised zinc is a pale sage neutral, greener and quieter than steel, for
 dull weathered metal such as the [watering can](#watering-can). Steel stays
 the role for bright tools and blades.
+
+Plate grey is the painted metal of the
+[raised bed number plate](#raised-bed-number-plate): a warm dark neutral at
+the dark end of the value range, so a cream number reads on it. It is warm
+because the plate mostly hangs on a shaded wall, where the shade veil turns
+a cool grey such as iron bright blue.
 
 Moss is softer and lighter than the canopy, so a moss cushion reads apart
 from leaves and lawn. End grain is the cut face of a round log, with nut

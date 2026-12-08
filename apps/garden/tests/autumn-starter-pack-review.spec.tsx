@@ -25,7 +25,8 @@ for (const { snapshot } of prepared.offers) {
                     body: JSON.stringify({
                         enabled: true,
                         accountId: '00000000-0000-4000-8000-000000000010',
-                        offers: [
+                        nextCursor: null,
+                        items: [
                             {
                                 productId: snapshot.productId,
                                 productVersionId: snapshot.productVersionId,

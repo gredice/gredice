@@ -64,15 +64,22 @@ for (const signedIn of [false, true]) {
         await page.route('**/api/gredice/**', (route) => {
             const path = new URL(route.request().url()).pathname;
             if (path.includes('/directories/entities/block'))
-                return route.fulfill({ json: getLocalSandboxBlockData() });
+                return route.fulfill({
+                    json: {
+                        items: getLocalSandboxBlockData(),
+                        nextCursor: null,
+                    },
+                });
             if (path.includes('/directories/'))
-                return route.fulfill({ json: [] });
+                return route.fulfill({ json: { items: [], nextCursor: null } });
             if (path.endsWith('/data/weather/now'))
                 return route.fulfill({
                     json: { cloudy: 0, temperature: 15, windSpeed: 0 },
                 });
+            if (path.endsWith('/data/weather/history/range'))
+                return route.fulfill({ json: { from: null, to: null } });
             if (path.includes('/data/weather'))
-                return route.fulfill({ json: [] });
+                return route.fulfill({ json: { items: [], nextCursor: null } });
             privateRequests.push(path);
             if (path.endsWith('/auth/current-claims'))
                 return route.fulfill({
@@ -82,11 +89,13 @@ for (const signedIn of [false, true]) {
             if (path.endsWith('/users/current'))
                 return route.fulfill({ json: user });
             if (path.endsWith('/api/gardens'))
-                return route.fulfill({ json: [garden] });
+                return route.fulfill({
+                    json: { items: [garden], nextCursor: null },
+                });
             if (path.endsWith('/api/gardens/1'))
                 return route.fulfill({ json: garden });
             if (path.endsWith('/accounts/gardens'))
-                return route.fulfill({ json: [] });
+                return route.fulfill({ json: { items: [], nextCursor: null } });
             if (path.endsWith('/accounts/current'))
                 return route.fulfill({ status: 404, json: {} });
             return route.fulfill({
@@ -185,8 +194,9 @@ test('direct public route and real Link transition fence private reads while pre
             heldRequests -= 1;
         }
         if (url.includes('/directories/entities/block'))
-            return route.fulfill({ json: offers });
-        if (url.includes('/directories/')) return route.fulfill({ json: [] });
+            return route.fulfill({ json: { items: offers, nextCursor: null } });
+        if (url.includes('/directories/'))
+            return route.fulfill({ json: { items: [], nextCursor: null } });
         if (url.endsWith('/data/weather/now'))
             return route.fulfill({
                 json: {
@@ -198,7 +208,10 @@ test('direct public route and real Link transition fence private reads while pre
                     windSpeed: 0,
                 },
             });
-        if (url.includes('/data/weather')) return route.fulfill({ json: [] });
+        if (url.endsWith('/data/weather/history/range'))
+            return route.fulfill({ json: { from: null, to: null } });
+        if (url.includes('/data/weather'))
+            return route.fulfill({ json: { items: [], nextCursor: null } });
         privateRequests.push(url);
         if (url.endsWith('/api/auth/temporary')) {
             temporaryAccountCreated = true;
@@ -215,11 +228,10 @@ test('direct public route and real Link transition fence private reads while pre
             return route.fulfill({ json: {} });
         // Home may render its private scene after guest bootstrap. Keep its
         // empty garden list valid rather than returning an error object as data.
-        if (
-            url.endsWith('/api/gardens') ||
-            url.endsWith('/api/accounts/gardens')
-        )
-            return route.fulfill({ json: [] });
+        if (url.endsWith('/api/gardens'))
+            return route.fulfill({ json: { items: [], nextCursor: null } });
+        if (url.endsWith('/api/accounts/gardens'))
+            return route.fulfill({ json: { items: [], nextCursor: null } });
         if (temporaryAccountCreated) {
             if (pathname.endsWith('/api/users/current'))
                 return route.fulfill({ json: guest });
@@ -228,7 +240,9 @@ test('direct public route and real Link transition fence private reads while pre
                     json: { id: 'guest-account', name: 'Test visitor' },
                 });
             if (pathname.endsWith('/api/accounts/current/sunflowers'))
-                return route.fulfill({ json: { amount: 0 } });
+                return route.fulfill({
+                    json: { amount: 0, items: [], nextCursor: null },
+                });
             if (pathname.endsWith('/api/accounts/current/tutorial-checklist'))
                 return route.fulfill({
                     json: {

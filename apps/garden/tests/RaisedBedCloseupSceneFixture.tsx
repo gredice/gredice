@@ -204,7 +204,7 @@ function RaisedBedCloseupFixtureProviders({
             timeZone: 'Europe/Zagreb',
             createdAt: '2026-05-01T08:00:00Z',
             updatedAt: '2026-05-01T08:00:00Z',
-            sunflowers: { amount: sunflowers, history: [] },
+            sunflowers: { amount: sunflowers, history: [], nextCursor: null },
         });
         client.setQueryData(useShoppingCartQueryKey, {
             id: 1,

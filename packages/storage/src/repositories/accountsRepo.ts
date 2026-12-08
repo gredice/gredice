@@ -1,7 +1,9 @@
 import { userAchievementExtras } from './userAchievementProgress';
 import 'server-only';
 import { randomUUID } from 'node:crypto';
+import { cursorCodec, cursorPage } from '@gredice/js/pagination';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import {
     accounts,
     accountUsers,
@@ -297,6 +299,44 @@ export function getAccountUsers(accountId: string) {
     });
 }
 
+export async function getAccountUsersPage(
+    accountId: string,
+    { limit, cursor }: { limit: number; cursor?: string },
+) {
+    const codec = cursorCodec(
+        JSON.stringify(['account-users', accountId]),
+        z.object({
+            createdAt: z.iso.datetime(),
+            id: z.number().int().positive(),
+        }),
+    );
+    const boundary = cursor === undefined ? undefined : codec.decode(cursor);
+    const rows = await storage().query.accountUsers.findMany({
+        where: and(
+            eq(accountUsers.accountId, accountId),
+            boundary
+                ? sql`(${accountUsers.createdAt}, ${accountUsers.id}) > (${boundary.createdAt}::timestamp, ${boundary.id})`
+                : undefined,
+        ),
+        extras: {
+            cursorTimestamp:
+                sql<string>`to_char(${accountUsers.createdAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+                    'cursor_timestamp',
+                ),
+        },
+        with: { user: { extras: userAchievementExtras } },
+        orderBy: [asc(accountUsers.createdAt), asc(accountUsers.id)],
+        limit: limit + 1,
+    });
+    const page = cursorPage(rows, limit, (row) =>
+        codec.encode({ createdAt: row.cursorTimestamp, id: row.id }),
+    );
+    return {
+        items: page.items.map(({ cursorTimestamp, ...row }) => row),
+        nextCursor: page.nextCursor,
+    };
+}
+
 export async function createAccount(
     timeZone?: string,
     db: DatabaseClient = storage(),
@@ -476,34 +516,75 @@ export async function grantBirthdaySunflowers({
     });
 }
 
+function sunflowerHistoryFilter(accountId: string) {
+    return and(
+        eq(events.aggregateId, accountId),
+        inArray(events.type, [
+            knownEventTypes.accounts.earnSunflowers,
+            knownEventTypes.accounts.earnSunflowerDrop,
+            knownEventTypes.accounts.spendSunflowers,
+        ]),
+        sql<boolean>`not (${events.type} in (${knownEventTypes.accounts.earnSunflowers}, ${knownEventTypes.accounts.spendSunflowers}) and ${events.data}->>'amount' = '0')`,
+    );
+}
+
+function projectSunflowerEvent<T extends { data: unknown }>(event: T) {
+    const { amount, reason } = parseSunflowerEventData(event.data);
+    return { ...event, amount, reason };
+}
+
 export async function getSunflowersHistory(
     accountId: string,
-    offset: number = 0,
-    limit: number = 10,
+    offset = 0,
+    limit = 10,
     db: DatabaseClient = storage(),
 ) {
-    const earnEvents = await db.query.events.findMany({
-        where: and(
-            eq(events.aggregateId, accountId),
-            inArray(events.type, [
-                knownEventTypes.accounts.earnSunflowers,
-                knownEventTypes.accounts.earnSunflowerDrop,
-                knownEventTypes.accounts.spendSunflowers,
-            ]),
-            sql<boolean>`not (${events.type} in (${knownEventTypes.accounts.earnSunflowers}, ${knownEventTypes.accounts.spendSunflowers}) and ${events.data}->>'amount' = '0')`,
-        ),
+    const rows = await db.query.events.findMany({
+        where: sunflowerHistoryFilter(accountId),
         orderBy: [desc(events.createdAt), desc(events.id)],
         offset,
         limit,
     });
-    return earnEvents.map((event) => {
-        const { amount, reason } = parseSunflowerEventData(event.data);
-        return {
-            ...event,
-            amount,
-            reason,
-        };
+    return rows.map(projectSunflowerEvent);
+}
+
+export async function getSunflowersHistoryPage(
+    accountId: string,
+    { cursor, limit }: { cursor?: string; limit: number },
+) {
+    const codec = cursorCodec(
+        JSON.stringify(['sunflower-history', accountId]),
+        z.object({
+            createdAt: z.iso.datetime(),
+            id: z.number().int().positive(),
+        }),
+    );
+    const boundary = cursor === undefined ? undefined : codec.decode(cursor);
+    const rows = await storage().query.events.findMany({
+        where: and(
+            sunflowerHistoryFilter(accountId),
+            boundary
+                ? sql`(${events.createdAt}, ${events.id}) < (${boundary.createdAt}::timestamp, ${boundary.id})`
+                : undefined,
+        ),
+        extras: {
+            cursorTimestamp:
+                sql<string>`to_char(${events.createdAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+                    'cursor_timestamp',
+                ),
+        },
+        orderBy: [desc(events.createdAt), desc(events.id)],
+        limit: limit + 1,
     });
+    const page = cursorPage(rows, limit, (row) =>
+        codec.encode({ id: row.id, createdAt: row.cursorTimestamp }),
+    );
+    return {
+        items: page.items.map(({ cursorTimestamp, ...row }) =>
+            projectSunflowerEvent(row),
+        ),
+        nextCursor: page.nextCursor,
+    };
 }
 
 export async function earnSunflowers(

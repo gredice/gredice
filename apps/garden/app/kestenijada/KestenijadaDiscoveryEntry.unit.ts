@@ -55,16 +55,13 @@ test('discovery keeps disabled config static and reads event time only after the
         '@gredice/client',
         {
             exports: {
-                directoriesClient: () => ({
-                    // biome-ignore lint/correctness/noComponentHookFactories: GET is an HTTP client mock method.
-                    GET: async (path: string) => {
-                        assert.ok(connected);
-                        assert.equal(path, '/entities/block');
-                        directoryCalls++;
-                        if (failDirectory) throw new Error('offline fixture');
-                        return { data: availableOffers };
-                    },
-                }),
+                getDirectoryEntities: async (path: string) => {
+                    assert.ok(connected);
+                    assert.equal(path, '/entities/block');
+                    directoryCalls++;
+                    if (failDirectory) throw new Error('offline fixture');
+                    return availableOffers;
+                },
             },
         },
     ]);

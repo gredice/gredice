@@ -1,6 +1,6 @@
 'use client';
 
-import { clientAuthenticated, directoriesClient } from '@gredice/client';
+import { clientAuthenticated, getDirectoryEntities } from '@gredice/client';
 import { Alert } from '@gredice/ui/Alert';
 import { Button } from '@gredice/ui/Button';
 import { Input } from '@gredice/ui/Input';
@@ -56,15 +56,11 @@ export function ExistingPlantHealthSuggestionForm({
     const issues = useQuery({
         queryKey: ['community-plant-health-options', kind],
         queryFn: async () => {
-            const response = await directoriesClient().GET(
+            return getDirectoryEntities(
                 kind === 'disease'
                     ? '/entities/plantDisease'
                     : '/entities/plantPest',
             );
-            if (!response.response.ok || !response.data) {
-                throw new Error('Učitavanje postojećih zapisa nije uspjelo.');
-            }
-            return response.data;
         },
     });
     const availableIssues = (issues.data ?? []).filter(

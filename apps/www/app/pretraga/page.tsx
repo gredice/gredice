@@ -40,18 +40,13 @@ function getStringParam(value: string | string[] | undefined) {
     return value ?? '';
 }
 
-function getPageParam(value: string | string[] | undefined) {
-    const page = Number.parseInt(getStringParam(value), 10);
-    return Number.isFinite(page) && page > 1 ? page : 1;
-}
-
 async function loadResults(
     query: string,
     category: ReturnType<typeof normalizeSearchCategory>,
-    page: number,
+    cursor?: string,
 ) {
     if (query.trim().length < 2) {
-        return { results: [] as SearchResult[], error: null as string | null };
+        return { results: [] as SearchResult[], nextCursor: null, error: null };
     }
 
     try {
@@ -61,7 +56,7 @@ async function loadResults(
                     q: query,
                     category: searchCategoryParam(category),
                     limit: searchPageLimit,
-                    offset: (page - 1) * searchPageLimit,
+                    cursor,
                 },
             },
         });
@@ -69,14 +64,20 @@ async function loadResults(
         if (error) {
             return {
                 results: [],
+                nextCursor: null,
                 error: 'Nešto nije u redu s pretragom. Pokušaj ponovno za nekoliko trenutaka.',
             };
         }
 
-        return { results: data?.results ?? [], error: null };
+        return {
+            results: data?.items ?? [],
+            nextCursor: data?.nextCursor ?? null,
+            error: null,
+        };
     } catch {
         return {
             results: [],
+            nextCursor: null,
             error: 'Nešto nije u redu s pretragom. Pokušaj ponovno za nekoliko trenutaka.',
         };
     }
@@ -88,10 +89,17 @@ export default async function SearchPage({
     const params = await searchParams;
     const query = getStringParam(params.pretraga);
     const selectedCategory = normalizeSearchCategory(params.kategorija);
-    const page = getPageParam(params.stranica);
-    const { results, error } = await loadResults(query, selectedCategory, page);
+    const cursors = [params.cursor ?? []].flat();
+    const { results, nextCursor, error } = await loadResults(
+        query,
+        selectedCategory,
+        cursors.at(-1),
+    );
     const trimmedQuery = query.trim();
-    const hasNextPage = results.length === searchPageLimit;
+    const performanceTelemetry =
+        process.env.VERCEL_ENV === 'production'
+            ? { release: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 8) }
+            : undefined;
 
     return (
         <Stack spacing={5} className="py-4">
@@ -101,6 +109,7 @@ export default async function SearchPage({
                 <SearchPageControls
                     query={query}
                     selectedCategory={selectedCategory}
+                    trackPerformance={Boolean(performanceTelemetry)}
                 />
 
                 {error ? (
@@ -116,8 +125,10 @@ export default async function SearchPage({
                     query={query}
                     selectedCategory={selectedCategory}
                     results={trimmedQuery.length >= 2 ? results : []}
-                    page={page}
-                    hasNextPage={trimmedQuery.length >= 2 && hasNextPage}
+                    cursors={cursors}
+                    nextCursor={trimmedQuery.length >= 2 ? nextCursor : null}
+                    hasError={Boolean(error)}
+                    performanceTelemetry={performanceTelemetry}
                 />
 
                 {!trimmedQuery ? (

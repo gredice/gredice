@@ -50,6 +50,7 @@ test('Advent gift block placement refreshes inventory and replays its operation 
                               },
                           ]
                         : [],
+                nextCursor: null,
                 gardenBoxes: [],
             },
         }),
@@ -355,6 +356,7 @@ test('exact stored units stay separate from ordinary blocks and retain retry ide
             contentType: 'application/json',
             body: JSON.stringify({
                 items: [],
+                nextCursor: null,
                 gardenBoxes: [
                     {
                         blockId: 'garden-box-1',

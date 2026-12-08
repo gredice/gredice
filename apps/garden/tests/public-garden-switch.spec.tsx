@@ -9,7 +9,10 @@ test('switches gardens while preserving the one R3F canvas', async ({
     test.setTimeout(45_000);
     await page.route(
         '**/api/gredice/api/directories/entities/block**',
-        (route) => route.fulfill({ json: getLocalSandboxBlockData() }),
+        (route) =>
+            route.fulfill({
+                json: { items: getLocalSandboxBlockData(), nextCursor: null },
+            }),
     );
 
     const fixture = await mount(<PublicGardenSwitchFixture />);

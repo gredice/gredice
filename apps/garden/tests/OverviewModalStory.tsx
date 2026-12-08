@@ -34,7 +34,7 @@ function createOverviewModalQueryClient(dailyRewardDay?: number) {
         queryClient.setQueryData(currentAccountKeys, {
             id: 'test-account',
             name: 'Test Account',
-            sunflowers: { amount: 9034, history: [] },
+            sunflowers: { amount: 9034, history: [], nextCursor: null },
         });
         // The days before `dailyRewardDay` are claimed and it is due today.
         queryClient.setQueryData(dailyRewardKeys, {

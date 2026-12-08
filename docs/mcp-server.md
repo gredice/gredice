@@ -15,8 +15,8 @@ flag. Access control is defined per tool in
 | Route | Purpose |
 | --- | --- |
 | `/api/mcp` | MCP discovery and JSON-RPC requests. |
-| `/.well-known/oauth-protected-resource/api/mcp` | OAuth protected-resource metadata for authenticated tools. |
-| `/test` | Developer documentation and JSON-RPC test console. |
+| `/.well-known/oauth-protected-resource/api/mcp` | Supported bearer scopes for authenticated tools. |
+| `/test` | Developer documentation and JSON-RPC console for the live service. |
 
 The former domain-specific handlers below were retired and removed:
 
@@ -26,8 +26,9 @@ The former domain-specific handlers below were retired and removed:
 - `/api/mcp/commerce`
 - `/api/mcp/.well-known/oauth-protected-resource`
 
-Clients must use `/api/mcp`; the canonical protected-resource metadata route is
-the root `/.well-known/oauth-protected-resource/api/mcp` path.
+Clients must use `/api/mcp`. Its discovery response and bearer challenges link
+to the canonical protected-resource metadata at
+`/.well-known/oauth-protected-resource/api/mcp`.
 
 ## Connect an external client
 

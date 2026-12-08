@@ -45,6 +45,11 @@ import {
     getCloudShadowAttenuationMaterialUniforms,
     isCloudShadowLayerActive,
 } from './cloudShadowAttenuation';
+import {
+    GardenStartupShaderLiveRenderer,
+    GardenStartupShaderPrewarmContext,
+    useGardenStartupShaderPrewarm,
+} from './GardenStartupRender';
 import { gameToneMapping } from './gameArtStyle';
 import {
     type StaticOpaqueSceneCacheLayerState,
@@ -1218,17 +1223,21 @@ function StaticOpaqueSceneCacheRenderer({
     interactionActive,
     qualityKey,
     registry,
+    startupShaderPrewarm,
     wireframe,
 }: {
     enabled: boolean;
     interactionActive: boolean;
     qualityKey: string;
     registry: StaticOpaqueSceneCacheRegistry;
+    startupShaderPrewarm: boolean;
     wireframe: boolean;
 }) {
     const camera = useThree((state) => state.camera);
     const gl = useThree((state) => state.gl);
     const scene = useThree((state) => state.scene);
+    const prepareStartupShaders =
+        useGardenStartupShaderPrewarm(startupShaderPrewarm);
     const drawingBufferSize = useMemo(() => new Vector2(), []);
     const cacheSampleCount = useMemo(() => {
         const context = gl.getContext();
@@ -1782,22 +1791,28 @@ function StaticOpaqueSceneCacheRenderer({
     };
 
     useFrame(() => {
+        const now = performance.now();
+        const stageStartupMeshes = prepareStartupShaders(now);
         renderStaticOpaqueSceneCacheFrame({
             enabled,
             canRenderCache: (nowMs) =>
+                !stageStartupMeshes &&
                 isStaticOpaqueSceneCacheBenefitAllowed(
                     benefitRef.current,
                     nowMs,
                 ),
             gpuTimer,
-            nowMs: performance.now(),
+            nowMs: now,
             consumeGpuSamples,
             renderCache: renderCacheFrame,
             prepareLive: () => {
                 // Switching back to live releases cache targets without any
                 // registry, lighting, geometry or material traversal.
                 releaseStaticOpaqueSceneCacheTargets(cacheTargets);
-                if (!enabled && cacheWasEnabledRef.current) {
+                if (
+                    (!enabled || stageStartupMeshes) &&
+                    cacheWasEnabledRef.current
+                ) {
                     runtimeRef.current = createStaticOpaqueSceneCacheRuntime();
                     benefitRef.current = restartStaticOpaqueSceneCacheBenefit(
                         benefitRef.current,
@@ -1811,9 +1826,11 @@ function StaticOpaqueSceneCacheRenderer({
                 const previousInfoAutoReset = gl.info.autoReset;
                 gl.info.autoReset = false;
                 gl.info.reset();
+                const restoreStartupMeshes = stageStartupMeshes?.();
                 try {
                     renderLiveScene({ camera, gl, scene });
                 } finally {
+                    restoreStartupMeshes?.();
                     gl.info.autoReset = previousInfoAutoReset;
                 }
                 countersRef.current.liveFrames += 1;
@@ -1905,6 +1922,7 @@ export function StaticOpaqueSceneCacheProvider({
     wireframe: boolean;
 }>) {
     const requestRender = useSceneRenderRequest();
+    const startupShaderPrewarm = useContext(GardenStartupShaderPrewarmContext);
     const registry = useMemo(
         () =>
             new StaticOpaqueSceneCacheRegistry(() =>
@@ -1927,15 +1945,18 @@ export function StaticOpaqueSceneCacheProvider({
     return (
         <StaticOpaqueSceneCacheContext.Provider value={registry}>
             {children}
-            {(enabled || profileObserved) && (
+            {enabled || profileObserved ? (
                 <StaticOpaqueSceneCacheRenderer
                     enabled={enabled}
                     interactionActive={interactionActive}
                     qualityKey={qualityKey}
                     registry={registry}
+                    startupShaderPrewarm={startupShaderPrewarm}
                     wireframe={wireframe}
                 />
-            )}
+            ) : startupShaderPrewarm ? (
+                <GardenStartupShaderLiveRenderer />
+            ) : null}
         </StaticOpaqueSceneCacheContext.Provider>
     );
 }

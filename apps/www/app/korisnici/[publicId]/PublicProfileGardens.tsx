@@ -1,6 +1,6 @@
 'use client';
 
-import { clientPublic, directoriesClient } from '@gredice/client';
+import { clientPublic, getDirectoryEntities } from '@gredice/client';
 import {
     GardenSceneTransitionSurface,
     useGardenSceneTransition,
@@ -32,8 +32,7 @@ export function PublicProfileGardens({
     const blockDataQuery = useQuery({
         queryKey: ['public-garden-stat-blocks'],
         enabled: Boolean(activeGarden),
-        queryFn: async () =>
-            (await directoriesClient().GET('/entities/block')).data ?? null,
+        queryFn: async () => getDirectoryEntities('/entities/block'),
         staleTime: 60 * 60 * 1000,
         retry: false,
     });

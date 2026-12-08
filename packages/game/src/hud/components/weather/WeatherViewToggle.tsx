@@ -33,10 +33,12 @@ export function WeatherViewToggle({
     hasCurrent = true,
     value,
     onValueChange,
+    onGraphIntent,
 }: {
     hasCurrent?: boolean;
     value: WeatherPopoverView;
     onValueChange: (value: WeatherPopoverView) => void;
+    onGraphIntent?: () => void;
 }) {
     return (
         <WeatherChipGroup legend="Prikaz vremena">
@@ -65,6 +67,8 @@ export function WeatherViewToggle({
                 title="Graf"
                 className={cx(gameChipTabClassName, 'justify-center')}
                 onClick={() => onValueChange('graph')}
+                onFocus={onGraphIntent}
+                onPointerEnter={onGraphIntent}
             >
                 <Graph className="size-4" />
             </button>

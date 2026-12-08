@@ -13,25 +13,37 @@ export interface paths {
         };
         /**
          * /pages
-         * @description Get published CMS pages.
+         * @description Get published CMS pages in descending page ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["page-summary"][];
+                        "application/json": components["schemas"]["cms-page-list"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -60,8 +72,10 @@ export interface paths {
                     q: string;
                     category?: string | string[];
                     entityType?: string | string[];
+                    /** @description Maximum number of items on this page. */
                     limit?: number;
-                    offset?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
                 };
                 header?: never;
                 path?: never;
@@ -69,7 +83,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -77,6 +91,13 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["directory-search-response"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -258,6 +279,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/entities/sunflowerPackage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * /entities/sunflowerPackage
+         * @description Get published entities of type sunflowerPackage in ascending entity ID order.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One page of results. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["entity-sunflowerPackage-page"];
+                    };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entities/environmentAnimal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * /entities/environmentAnimal
+         * @description Get published entities of type environmentAnimal in ascending entity ID order.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One page of results. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["entity-environmentAnimal-page"];
+                    };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entities/plant": {
         parameters: {
             query?: never;
@@ -267,25 +390,37 @@ export interface paths {
         };
         /**
          * /entities/plant
-         * @description Get all entities of type plant.
+         * @description Get published entities of type plant in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-plant"][];
+                        "application/json": components["schemas"]["entity-plant-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -306,25 +441,37 @@ export interface paths {
         };
         /**
          * /entities/plantSort
-         * @description Get all entities of type plantSort.
+         * @description Get published entities of type plantSort in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-plantSort"][];
+                        "application/json": components["schemas"]["entity-plantSort-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -345,25 +492,37 @@ export interface paths {
         };
         /**
          * /entities/plantStage
-         * @description Get all entities of type plantStage.
+         * @description Get published entities of type plantStage in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-plantStage"][];
+                        "application/json": components["schemas"]["entity-plantStage-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -384,25 +543,37 @@ export interface paths {
         };
         /**
          * /entities/seed
-         * @description Get all entities of type seed.
+         * @description Get published entities of type seed in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-seed"][];
+                        "application/json": components["schemas"]["entity-seed-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -423,25 +594,37 @@ export interface paths {
         };
         /**
          * /entities/brand
-         * @description Get all entities of type brand.
+         * @description Get published entities of type brand in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-brand"][];
+                        "application/json": components["schemas"]["entity-brand-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -462,25 +645,37 @@ export interface paths {
         };
         /**
          * /entities/liquidPreparation
-         * @description Get all entities of type liquidPreparation.
+         * @description Get published entities of type liquidPreparation in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-liquidPreparation"][];
+                        "application/json": components["schemas"]["entity-liquidPreparation-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -501,25 +696,37 @@ export interface paths {
         };
         /**
          * /entities/operation
-         * @description Get all entities of type operation.
+         * @description Get published entities of type operation in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-operation"][];
+                        "application/json": components["schemas"]["entity-operation-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -540,25 +747,37 @@ export interface paths {
         };
         /**
          * /entities/operationFrequency
-         * @description Get all entities of type operationFrequency.
+         * @description Get published entities of type operationFrequency in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-operationFrequency"][];
+                        "application/json": components["schemas"]["entity-operationFrequency-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -579,25 +798,37 @@ export interface paths {
         };
         /**
          * /entities/faq
-         * @description Get all entities of type faq.
+         * @description Get published entities of type faq in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-faq"][];
+                        "application/json": components["schemas"]["entity-faq-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -618,25 +849,37 @@ export interface paths {
         };
         /**
          * /entities/faq-category
-         * @description Get all entities of type faq-category.
+         * @description Get published entities of type faq-category in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-faq-category"][];
+                        "application/json": components["schemas"]["entity-faq-category-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -657,25 +900,37 @@ export interface paths {
         };
         /**
          * /entities/block
-         * @description Get all entities of type block.
+         * @description Get published entities of type block in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-block"][];
+                        "application/json": components["schemas"]["entity-block-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -696,25 +951,37 @@ export interface paths {
         };
         /**
          * /entities/farmSupply
-         * @description Get all entities of type farmSupply.
+         * @description Get published entities of type farmSupply in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-farmSupply"][];
+                        "application/json": components["schemas"]["entity-farmSupply-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -735,25 +1002,37 @@ export interface paths {
         };
         /**
          * /entities/plantDisease
-         * @description Get all entities of type plantDisease.
+         * @description Get published entities of type plantDisease in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-plantDisease"][];
+                        "application/json": components["schemas"]["entity-plantDisease-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -774,25 +1053,37 @@ export interface paths {
         };
         /**
          * /entities/plantPest
-         * @description Get all entities of type plantPest.
+         * @description Get published entities of type plantPest in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-plantPest"][];
+                        "application/json": components["schemas"]["entity-plantPest-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -813,25 +1104,37 @@ export interface paths {
         };
         /**
          * /entities/occasions
-         * @description Get all entities of type occasions.
+         * @description Get published entities of type occasions in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-occasions"][];
+                        "application/json": components["schemas"]["entity-occasions-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -852,25 +1155,95 @@ export interface paths {
         };
         /**
          * /entities/hqLocations
-         * @description Get all entities of type hqLocations.
+         * @description Get published entities of type hqLocations in ascending entity ID order.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Successful response */
+                /** @description One page of results. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["entity-hqLocations"][];
+                        "application/json": components["schemas"]["entity-hqLocations-page"];
                     };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/community-edits/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * /community-edits/mine
+         * @description Get the signed-in user's edit requests and entity suggestions, newest first. The accepted count covers their entire history.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Maximum number of items on this page. */
+                    limit?: number;
+                    /** @description Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging. */
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One page of results. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["community-edit-history-response"];
+                    };
+                };
+                /** @description Invalid page limit, cursor, or query filters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Authentication is required. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -990,10 +1363,9 @@ export interface components {
         };
         "directory-search-response": {
             query: string;
-            limit: number;
-            offset: number;
-            count: number;
-            results: components["schemas"]["directory-search-result"][];
+            items: components["schemas"]["directory-search-result"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
         };
         "community-edit-field": {
             entityTypeName: string;
@@ -1052,6 +1424,125 @@ export interface components {
             requestStatus: "pending";
             changeCount: number;
         };
+        "entity-sunflowerPackage": {
+            id: number;
+            entityType: {
+                /** @default 23 */
+                id: number;
+                /** @default sunflowerPackage */
+                name: string;
+                /** @default Paket suncokreta */
+                label: string;
+            };
+            slug: string;
+            presentation: {
+                /** @description Stabilni tehnički kod paketa. Koristi se za checkout, eligibility i ledger povezivanje. */
+                code: string;
+                name: string;
+                /** @description Kratka marketinška oznaka poput Najpopularnije. */
+                tag?: string;
+                descriptionShort?: string;
+                descriptionLong?: string;
+                cta?: string;
+                displayOrder: number;
+            };
+            pricing: {
+                /** @description Decimalna EUR cijena, bez lokaliziranog formatiranja. */
+                priceEur: number;
+                currency: string;
+                /** @description Ukupan broj suncokreta koji paket dodaje na Gredice saldo. */
+                sunflowers: number;
+                baseSunflowers: number;
+                bonusSunflowers: number;
+                bonusPercentage: number;
+            };
+            availability: {
+                /** @description Neaktivni paketi ostaju u adminu, ali se ne prikazuju kupcima. */
+                isActive: boolean;
+                /** @description initial_one_time, main ili upsell. */
+                packageRole: string;
+                isOneTime: boolean;
+                /** @description Za MVP je podržan account. */
+                oneTimeScope?: string;
+                upsellTriggerCode?: string;
+                showInPrimaryList: boolean;
+            };
+            operations?: {
+                /** @description Opcionalna veza na unaprijed kreiranu Stripe cijenu. Ako je prazno, checkout smije koristiti entity cijenu. */
+                stripeLookupKey?: string;
+            };
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        "entity-environmentAnimal": {
+            id: number;
+            entityType: {
+                /** @default 24 */
+                id: number;
+                /** @default environmentAnimal */
+                name: string;
+                /** @default Životinje okoliša */
+                label: string;
+            };
+            slug: string;
+            information: {
+                name: string;
+                label: string;
+                shortDescription: string;
+                fullDescription: string;
+            };
+            habitat: {
+                spawnMode: string;
+                hosts: string;
+                minimumTemperature: number;
+                maximumTemperature: number;
+                timeOfDay: string;
+                persistence: string;
+                eligibility: string;
+                allowedTerrain: string;
+                maxWaterDepth: number;
+                minimumCells?: number;
+            };
+            spawn: {
+                maxPopulation: number;
+                maxPopulationPerHabitat: number;
+                cooldownMinSeconds: number;
+                cooldownMaxSeconds: number;
+                maxGroupsPerScene?: number;
+                maxGlobal?: number;
+            };
+            activity?: {
+                dawnEnd?: number;
+                duskStart?: number;
+            };
+            behavior: {
+                movement: string;
+                cropImpact: string;
+                purchasable: boolean;
+                animationStates: string;
+                avatarReaction: string;
+                placeable?: boolean;
+            };
+            weather?: {
+                maxFog?: number;
+                maxRain?: number;
+                maxSnow?: number;
+                maxThunder?: number;
+                maxWindSpeed?: number;
+            };
+            model?: {
+                assetName?: string;
+            };
+            image?: {
+                cover?: components["schemas"]["image"];
+            };
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
         "entity-plant": {
             id: number;
             entityType: {
@@ -1063,6 +1554,49 @@ export interface components {
                 label: string;
             };
             slug: string;
+            attributes: {
+                /** @description Najmanji podržani razmak između biljaka u centimetrima. Ako je prazno, minimalni razmak jednak je preporučenom; izbor gustoće isključen je samo kada su obje granice prazne. */
+                seedingDistanceMin?: number;
+                /** @description Najveći podržani razmak između biljaka u centimetrima. Ako je prazno, maksimalni razmak jednak je preporučenom; izbor gustoće isključen je samo kada su obje granice prazne. */
+                seedingDistanceMax?: number;
+                /** @description (u danima) */
+                harvestWindowMin: number;
+                /** @description (u gramima) */
+                yieldMax: number;
+                /** @description (u danima) */
+                germinationWindowMax: number;
+                /** @description Optimalni razmak između biljaka u centimetrima. Ovo je zadani izbor pri sjetvi. */
+                seedingDistance: number;
+                /** @description (u centimetrima) */
+                seedingDepth: number;
+                /** @description (u stupnjevima °C) */
+                gernimationTemperature: number;
+                /** @description (Klijanje pod svijetlosti, Klijanje u mraku) */
+                germinationType: string;
+                /** @description (Lagano (pješčano), Srednje (ilovasto), Teško (glineno)) */
+                soil: string;
+                germinationWindowMin: number;
+                /** @description (u danima) */
+                growthWindowMin: number;
+                /** @description (u danima) */
+                growthWindowMax: number;
+                /** @description (u gramima) */
+                yieldMin: number;
+                /** @description (u danima) */
+                harvestWindowMax: number;
+                /** @description ('perPlant' ako je mjera po biljci ili 'perField' ako je mjera za jedno polje gredice) */
+                yieldType: string;
+                /** @description (od 0 do 1 gdje 0 označava potpuni hlad a 1 direktno sunce) */
+                light: number;
+                /** @description (Niske potrebe, Srednje potrebe, Visoke potrebe) */
+                nutrients: string;
+                /** @description (Suho tlo, Vlažno tlo, Mokro tlo) */
+                water: string;
+                /** @description (da li je polje čisto nakon branja biljke; u suprotnom je pokrebna radnja uklanjanja biljke) */
+                cleanHarvest: boolean;
+                /** @description Maksimalan broj cijelih dana prije datuma dostave ili preuzimanja kada se biljka smije ubrati. 0 znači da se mora ubrati isti kalendarski dan. */
+                maxHarvestDaysBeforeDelivery: number;
+            };
             information: {
                 name: string;
                 /** @description (alternativni nazivi za biljku, iz naroda, druga nariječja) */
@@ -1090,7 +1624,7 @@ export interface components {
                 operations: {
                     id: number;
                     attributes: {
-                        /** @description Controls the exact in-game visual reward a completed operation creates. Supported values: watering, weeding, mulch, removeMulch, agrotextile, removeAgrotextile, supports, harvest, photographyUpdate. */
+                        /** @description Controls the exact in-game visual reward a completed operation creates. Supported values: watering, weeding, mulch, removeMulch, agrotextile, removeAgrotextile, insectMesh, removeInsectMesh, supports, harvest. */
                         visualReward?: string;
                         /** @description (jedno od: optional, once, periodic, daily, weekly, biweekly, monthly) */
                         frequency?: string;
@@ -1170,6 +1704,8 @@ export interface components {
                         }[];
                         /** @description When true, the operation applies to every target covered by its application (for example, every plant when application is plant). */
                         appliesToAllTargets?: boolean;
+                        /** @description When true, the operation can be offered for an empty raised-bed field without a planted crop. */
+                        appliesToEmptyFields?: boolean;
                     };
                     information: {
                         /** @description (puni opis operacije) */
@@ -1190,6 +1726,8 @@ export interface components {
                         discounted?: number;
                         /** @description (opis popusta npr. "Za kupnju 18 biljaka") */
                         discountDescription?: string;
+                        /** @description Procijenjeni trošak materijala u EUR potreban za izvršavanje jedne operacije. */
+                        materialCost?: number;
                     };
                     image: {
                         cover: components["schemas"]["image"];
@@ -1221,7 +1759,7 @@ export interface components {
                     end: number;
                 }[];
                 /** @description vrijeme sijanja na otvorenom (upisati mjesec pocetka i kraja; npr. 1.5 naznacava sredinu siječnja) */
-                sowing?: {
+                sowing: {
                     start: number;
                     end: number;
                 }[];
@@ -1230,43 +1768,6 @@ export interface components {
                     start: number;
                     end: number;
                 }[];
-            };
-            attributes: {
-                /** @description (u danima) */
-                harvestWindowMin: number;
-                /** @description (u gramima) */
-                yieldMax: number;
-                /** @description (u danima) */
-                germinationWindowMax: number;
-                /** @description (u centimetrima) */
-                seedingDistance: number;
-                /** @description (u centimetrima) */
-                seedingDepth: number;
-                /** @description (u stupnjevima °C) */
-                gernimationTemperature: number;
-                /** @description (Klijanje pod svijetlosti, Klijanje u mraku) */
-                germinationType: string;
-                /** @description (Lagano (pješčano), Srednje (ilovasto), Teško (glineno)) */
-                soil: string;
-                germinationWindowMin: number;
-                /** @description (u danima) */
-                growthWindowMin: number;
-                /** @description (u danima) */
-                growthWindowMax: number;
-                /** @description (u gramima) */
-                yieldMin: number;
-                /** @description (u danima) */
-                harvestWindowMax: number;
-                /** @description ('perPlant' ako je mjera po biljci ili 'perField' ako je mjera za jedno polje gredice) */
-                yieldType: string;
-                /** @description (od 0 do 1 gdje 0 označava potpuni hlad a 1 direktno sunce) */
-                light: number;
-                /** @description (Niske potrebe, Srednje potrebe, Visoke potrebe) */
-                nutrients: string;
-                /** @description (Suho tlo, Vlažno tlo, Mokro tlo) */
-                water: string;
-                /** @description (da li je polje čisto nakon branja biljke; u suprotnom je pokrebna radnja uklanjanja biljke) */
-                cleanHarvest: boolean;
             };
             relationships?: {
                 /** @description Biljke koje se preporučuju kao dobri susjedi u gredici. Veza se prikazuje obostrano, pa ju treba unijeti samo na jednoj biljci. */
@@ -1304,6 +1805,49 @@ export interface components {
             information: {
                 plant: {
                     id: number;
+                    attributes: {
+                        /** @description Najmanji podržani razmak između biljaka u centimetrima. Ako je prazno, minimalni razmak jednak je preporučenom; izbor gustoće isključen je samo kada su obje granice prazne. */
+                        seedingDistanceMin?: number;
+                        /** @description Najveći podržani razmak između biljaka u centimetrima. Ako je prazno, maksimalni razmak jednak je preporučenom; izbor gustoće isključen je samo kada su obje granice prazne. */
+                        seedingDistanceMax?: number;
+                        /** @description (u danima) */
+                        harvestWindowMin: number;
+                        /** @description (u gramima) */
+                        yieldMax: number;
+                        /** @description (u danima) */
+                        germinationWindowMax: number;
+                        /** @description Optimalni razmak između biljaka u centimetrima. Ovo je zadani izbor pri sjetvi. */
+                        seedingDistance: number;
+                        /** @description (u centimetrima) */
+                        seedingDepth: number;
+                        /** @description (u stupnjevima °C) */
+                        gernimationTemperature: number;
+                        /** @description (Klijanje pod svijetlosti, Klijanje u mraku) */
+                        germinationType: string;
+                        /** @description (Lagano (pješčano), Srednje (ilovasto), Teško (glineno)) */
+                        soil: string;
+                        germinationWindowMin: number;
+                        /** @description (u danima) */
+                        growthWindowMin: number;
+                        /** @description (u danima) */
+                        growthWindowMax: number;
+                        /** @description (u gramima) */
+                        yieldMin: number;
+                        /** @description (u danima) */
+                        harvestWindowMax: number;
+                        /** @description ('perPlant' ako je mjera po biljci ili 'perField' ako je mjera za jedno polje gredice) */
+                        yieldType: string;
+                        /** @description (od 0 do 1 gdje 0 označava potpuni hlad a 1 direktno sunce) */
+                        light: number;
+                        /** @description (Niske potrebe, Srednje potrebe, Visoke potrebe) */
+                        nutrients: string;
+                        /** @description (Suho tlo, Vlažno tlo, Mokro tlo) */
+                        water: string;
+                        /** @description (da li je polje čisto nakon branja biljke; u suprotnom je pokrebna radnja uklanjanja biljke) */
+                        cleanHarvest: boolean;
+                        /** @description Maksimalan broj cijelih dana prije datuma dostave ili preuzimanja kada se biljka smije ubrati. 0 znači da se mora ubrati isti kalendarski dan. */
+                        maxHarvestDaysBeforeDelivery: number;
+                    };
                     information: {
                         name: string;
                         /** @description (alternativni nazivi za biljku, iz naroda, druga nariječja) */
@@ -1331,7 +1875,7 @@ export interface components {
                         operations: {
                             id: number;
                             attributes: {
-                                /** @description Controls the exact in-game visual reward a completed operation creates. Supported values: watering, weeding, mulch, removeMulch, agrotextile, removeAgrotextile, supports, harvest, photographyUpdate. */
+                                /** @description Controls the exact in-game visual reward a completed operation creates. Supported values: watering, weeding, mulch, removeMulch, agrotextile, removeAgrotextile, insectMesh, removeInsectMesh, supports, harvest. */
                                 visualReward?: string;
                                 /** @description (jedno od: optional, once, periodic, daily, weekly, biweekly, monthly) */
                                 frequency?: string;
@@ -1411,6 +1955,8 @@ export interface components {
                                 }[];
                                 /** @description When true, the operation applies to every target covered by its application (for example, every plant when application is plant). */
                                 appliesToAllTargets?: boolean;
+                                /** @description When true, the operation can be offered for an empty raised-bed field without a planted crop. */
+                                appliesToEmptyFields?: boolean;
                             };
                             information: {
                                 /** @description (puni opis operacije) */
@@ -1431,6 +1977,8 @@ export interface components {
                                 discounted?: number;
                                 /** @description (opis popusta npr. "Za kupnju 18 biljaka") */
                                 discountDescription?: string;
+                                /** @description Procijenjeni trošak materijala u EUR potreban za izvršavanje jedne operacije. */
+                                materialCost?: number;
                             };
                             image: {
                                 cover: components["schemas"]["image"];
@@ -1462,7 +2010,7 @@ export interface components {
                             end: number;
                         }[];
                         /** @description vrijeme sijanja na otvorenom (upisati mjesec pocetka i kraja; npr. 1.5 naznacava sredinu siječnja) */
-                        sowing?: {
+                        sowing: {
                             start: number;
                             end: number;
                         }[];
@@ -1471,43 +2019,6 @@ export interface components {
                             start: number;
                             end: number;
                         }[];
-                    };
-                    attributes: {
-                        /** @description (u danima) */
-                        harvestWindowMin: number;
-                        /** @description (u gramima) */
-                        yieldMax: number;
-                        /** @description (u danima) */
-                        germinationWindowMax: number;
-                        /** @description (u centimetrima) */
-                        seedingDistance: number;
-                        /** @description (u centimetrima) */
-                        seedingDepth: number;
-                        /** @description (u stupnjevima °C) */
-                        gernimationTemperature: number;
-                        /** @description (Klijanje pod svijetlosti, Klijanje u mraku) */
-                        germinationType: string;
-                        /** @description (Lagano (pješčano), Srednje (ilovasto), Teško (glineno)) */
-                        soil: string;
-                        germinationWindowMin: number;
-                        /** @description (u danima) */
-                        growthWindowMin: number;
-                        /** @description (u danima) */
-                        growthWindowMax: number;
-                        /** @description (u gramima) */
-                        yieldMin: number;
-                        /** @description (u danima) */
-                        harvestWindowMax: number;
-                        /** @description ('perPlant' ako je mjera po biljci ili 'perField' ako je mjera za jedno polje gredice) */
-                        yieldType: string;
-                        /** @description (od 0 do 1 gdje 0 označava potpuni hlad a 1 direktno sunce) */
-                        light: number;
-                        /** @description (Niske potrebe, Srednje potrebe, Visoke potrebe) */
-                        nutrients: string;
-                        /** @description (Suho tlo, Vlažno tlo, Mokro tlo) */
-                        water: string;
-                        /** @description (da li je polje čisto nakon branja biljke; u suprotnom je pokrebna radnja uklanjanja biljke) */
-                        cleanHarvest: boolean;
                     };
                     relationships?: {
                         /** @description Biljke koje se preporučuju kao dobri susjedi u gredici. Veza se prikazuje obostrano, pa ju treba unijeti samo na jednoj biljci. */
@@ -1598,12 +2109,57 @@ export interface components {
                     information: {
                         name: string;
                         website?: string;
+                        logo?: components["schemas"]["image"];
+                        country?: string;
                     };
                 };
                 barcode: string;
                 name: string;
                 plant: {
                     id: number;
+                    attributes: {
+                        /** @description Najmanji podržani razmak između biljaka u centimetrima. Ako je prazno, minimalni razmak jednak je preporučenom; izbor gustoće isključen je samo kada su obje granice prazne. */
+                        seedingDistanceMin?: number;
+                        /** @description Najveći podržani razmak između biljaka u centimetrima. Ako je prazno, maksimalni razmak jednak je preporučenom; izbor gustoće isključen je samo kada su obje granice prazne. */
+                        seedingDistanceMax?: number;
+                        /** @description (u danima) */
+                        harvestWindowMin: number;
+                        /** @description (u gramima) */
+                        yieldMax: number;
+                        /** @description (u danima) */
+                        germinationWindowMax: number;
+                        /** @description Optimalni razmak između biljaka u centimetrima. Ovo je zadani izbor pri sjetvi. */
+                        seedingDistance: number;
+                        /** @description (u centimetrima) */
+                        seedingDepth: number;
+                        /** @description (u stupnjevima °C) */
+                        gernimationTemperature: number;
+                        /** @description (Klijanje pod svijetlosti, Klijanje u mraku) */
+                        germinationType: string;
+                        /** @description (Lagano (pješčano), Srednje (ilovasto), Teško (glineno)) */
+                        soil: string;
+                        germinationWindowMin: number;
+                        /** @description (u danima) */
+                        growthWindowMin: number;
+                        /** @description (u danima) */
+                        growthWindowMax: number;
+                        /** @description (u gramima) */
+                        yieldMin: number;
+                        /** @description (u danima) */
+                        harvestWindowMax: number;
+                        /** @description ('perPlant' ako je mjera po biljci ili 'perField' ako je mjera za jedno polje gredice) */
+                        yieldType: string;
+                        /** @description (od 0 do 1 gdje 0 označava potpuni hlad a 1 direktno sunce) */
+                        light: number;
+                        /** @description (Niske potrebe, Srednje potrebe, Visoke potrebe) */
+                        nutrients: string;
+                        /** @description (Suho tlo, Vlažno tlo, Mokro tlo) */
+                        water: string;
+                        /** @description (da li je polje čisto nakon branja biljke; u suprotnom je pokrebna radnja uklanjanja biljke) */
+                        cleanHarvest: boolean;
+                        /** @description Maksimalan broj cijelih dana prije datuma dostave ili preuzimanja kada se biljka smije ubrati. 0 znači da se mora ubrati isti kalendarski dan. */
+                        maxHarvestDaysBeforeDelivery: number;
+                    };
                     information: {
                         name: string;
                         /** @description (alternativni nazivi za biljku, iz naroda, druga nariječja) */
@@ -1631,7 +2187,7 @@ export interface components {
                         operations: {
                             id: number;
                             attributes: {
-                                /** @description Controls the exact in-game visual reward a completed operation creates. Supported values: watering, weeding, mulch, removeMulch, agrotextile, removeAgrotextile, supports, harvest, photographyUpdate. */
+                                /** @description Controls the exact in-game visual reward a completed operation creates. Supported values: watering, weeding, mulch, removeMulch, agrotextile, removeAgrotextile, insectMesh, removeInsectMesh, supports, harvest. */
                                 visualReward?: string;
                                 /** @description (jedno od: optional, once, periodic, daily, weekly, biweekly, monthly) */
                                 frequency?: string;
@@ -1711,6 +2267,8 @@ export interface components {
                                 }[];
                                 /** @description When true, the operation applies to every target covered by its application (for example, every plant when application is plant). */
                                 appliesToAllTargets?: boolean;
+                                /** @description When true, the operation can be offered for an empty raised-bed field without a planted crop. */
+                                appliesToEmptyFields?: boolean;
                             };
                             information: {
                                 /** @description (puni opis operacije) */
@@ -1731,6 +2289,8 @@ export interface components {
                                 discounted?: number;
                                 /** @description (opis popusta npr. "Za kupnju 18 biljaka") */
                                 discountDescription?: string;
+                                /** @description Procijenjeni trošak materijala u EUR potreban za izvršavanje jedne operacije. */
+                                materialCost?: number;
                             };
                             image: {
                                 cover: components["schemas"]["image"];
@@ -1762,7 +2322,7 @@ export interface components {
                             end: number;
                         }[];
                         /** @description vrijeme sijanja na otvorenom (upisati mjesec pocetka i kraja; npr. 1.5 naznacava sredinu siječnja) */
-                        sowing?: {
+                        sowing: {
                             start: number;
                             end: number;
                         }[];
@@ -1771,43 +2331,6 @@ export interface components {
                             start: number;
                             end: number;
                         }[];
-                    };
-                    attributes: {
-                        /** @description (u danima) */
-                        harvestWindowMin: number;
-                        /** @description (u gramima) */
-                        yieldMax: number;
-                        /** @description (u danima) */
-                        germinationWindowMax: number;
-                        /** @description (u centimetrima) */
-                        seedingDistance: number;
-                        /** @description (u centimetrima) */
-                        seedingDepth: number;
-                        /** @description (u stupnjevima °C) */
-                        gernimationTemperature: number;
-                        /** @description (Klijanje pod svijetlosti, Klijanje u mraku) */
-                        germinationType: string;
-                        /** @description (Lagano (pješčano), Srednje (ilovasto), Teško (glineno)) */
-                        soil: string;
-                        germinationWindowMin: number;
-                        /** @description (u danima) */
-                        growthWindowMin: number;
-                        /** @description (u danima) */
-                        growthWindowMax: number;
-                        /** @description (u gramima) */
-                        yieldMin: number;
-                        /** @description (u danima) */
-                        harvestWindowMax: number;
-                        /** @description ('perPlant' ako je mjera po biljci ili 'perField' ako je mjera za jedno polje gredice) */
-                        yieldType: string;
-                        /** @description (od 0 do 1 gdje 0 označava potpuni hlad a 1 direktno sunce) */
-                        light: number;
-                        /** @description (Niske potrebe, Srednje potrebe, Visoke potrebe) */
-                        nutrients: string;
-                        /** @description (Suho tlo, Vlažno tlo, Mokro tlo) */
-                        water: string;
-                        /** @description (da li je polje čisto nakon branja biljke; u suprotnom je pokrebna radnja uklanjanja biljke) */
-                        cleanHarvest: boolean;
                     };
                     relationships?: {
                         /** @description Biljke koje se preporučuju kao dobri susjedi u gredici. Veza se prikazuje obostrano, pa ju treba unijeti samo na jednoj biljci. */
@@ -1831,6 +2354,49 @@ export interface components {
                     information: {
                         plant: {
                             id: number;
+                            attributes: {
+                                /** @description Najmanji podržani razmak između biljaka u centimetrima. Ako je prazno, minimalni razmak jednak je preporučenom; izbor gustoće isključen je samo kada su obje granice prazne. */
+                                seedingDistanceMin?: number;
+                                /** @description Najveći podržani razmak između biljaka u centimetrima. Ako je prazno, maksimalni razmak jednak je preporučenom; izbor gustoće isključen je samo kada su obje granice prazne. */
+                                seedingDistanceMax?: number;
+                                /** @description (u danima) */
+                                harvestWindowMin: number;
+                                /** @description (u gramima) */
+                                yieldMax: number;
+                                /** @description (u danima) */
+                                germinationWindowMax: number;
+                                /** @description Optimalni razmak između biljaka u centimetrima. Ovo je zadani izbor pri sjetvi. */
+                                seedingDistance: number;
+                                /** @description (u centimetrima) */
+                                seedingDepth: number;
+                                /** @description (u stupnjevima °C) */
+                                gernimationTemperature: number;
+                                /** @description (Klijanje pod svijetlosti, Klijanje u mraku) */
+                                germinationType: string;
+                                /** @description (Lagano (pješčano), Srednje (ilovasto), Teško (glineno)) */
+                                soil: string;
+                                germinationWindowMin: number;
+                                /** @description (u danima) */
+                                growthWindowMin: number;
+                                /** @description (u danima) */
+                                growthWindowMax: number;
+                                /** @description (u gramima) */
+                                yieldMin: number;
+                                /** @description (u danima) */
+                                harvestWindowMax: number;
+                                /** @description ('perPlant' ako je mjera po biljci ili 'perField' ako je mjera za jedno polje gredice) */
+                                yieldType: string;
+                                /** @description (od 0 do 1 gdje 0 označava potpuni hlad a 1 direktno sunce) */
+                                light: number;
+                                /** @description (Niske potrebe, Srednje potrebe, Visoke potrebe) */
+                                nutrients: string;
+                                /** @description (Suho tlo, Vlažno tlo, Mokro tlo) */
+                                water: string;
+                                /** @description (da li je polje čisto nakon branja biljke; u suprotnom je pokrebna radnja uklanjanja biljke) */
+                                cleanHarvest: boolean;
+                                /** @description Maksimalan broj cijelih dana prije datuma dostave ili preuzimanja kada se biljka smije ubrati. 0 znači da se mora ubrati isti kalendarski dan. */
+                                maxHarvestDaysBeforeDelivery: number;
+                            };
                             information: {
                                 name: string;
                                 /** @description (alternativni nazivi za biljku, iz naroda, druga nariječja) */
@@ -1858,7 +2424,7 @@ export interface components {
                                 operations: {
                                     id: number;
                                     attributes: {
-                                        /** @description Controls the exact in-game visual reward a completed operation creates. Supported values: watering, weeding, mulch, removeMulch, agrotextile, removeAgrotextile, supports, harvest, photographyUpdate. */
+                                        /** @description Controls the exact in-game visual reward a completed operation creates. Supported values: watering, weeding, mulch, removeMulch, agrotextile, removeAgrotextile, insectMesh, removeInsectMesh, supports, harvest. */
                                         visualReward?: string;
                                         /** @description (jedno od: optional, once, periodic, daily, weekly, biweekly, monthly) */
                                         frequency?: string;
@@ -1938,6 +2504,8 @@ export interface components {
                                         }[];
                                         /** @description When true, the operation applies to every target covered by its application (for example, every plant when application is plant). */
                                         appliesToAllTargets?: boolean;
+                                        /** @description When true, the operation can be offered for an empty raised-bed field without a planted crop. */
+                                        appliesToEmptyFields?: boolean;
                                     };
                                     information: {
                                         /** @description (puni opis operacije) */
@@ -1958,6 +2526,8 @@ export interface components {
                                         discounted?: number;
                                         /** @description (opis popusta npr. "Za kupnju 18 biljaka") */
                                         discountDescription?: string;
+                                        /** @description Procijenjeni trošak materijala u EUR potreban za izvršavanje jedne operacije. */
+                                        materialCost?: number;
                                     };
                                     image: {
                                         cover: components["schemas"]["image"];
@@ -1989,7 +2559,7 @@ export interface components {
                                     end: number;
                                 }[];
                                 /** @description vrijeme sijanja na otvorenom (upisati mjesec pocetka i kraja; npr. 1.5 naznacava sredinu siječnja) */
-                                sowing?: {
+                                sowing: {
                                     start: number;
                                     end: number;
                                 }[];
@@ -1998,43 +2568,6 @@ export interface components {
                                     start: number;
                                     end: number;
                                 }[];
-                            };
-                            attributes: {
-                                /** @description (u danima) */
-                                harvestWindowMin: number;
-                                /** @description (u gramima) */
-                                yieldMax: number;
-                                /** @description (u danima) */
-                                germinationWindowMax: number;
-                                /** @description (u centimetrima) */
-                                seedingDistance: number;
-                                /** @description (u centimetrima) */
-                                seedingDepth: number;
-                                /** @description (u stupnjevima °C) */
-                                gernimationTemperature: number;
-                                /** @description (Klijanje pod svijetlosti, Klijanje u mraku) */
-                                germinationType: string;
-                                /** @description (Lagano (pješčano), Srednje (ilovasto), Teško (glineno)) */
-                                soil: string;
-                                germinationWindowMin: number;
-                                /** @description (u danima) */
-                                growthWindowMin: number;
-                                /** @description (u danima) */
-                                growthWindowMax: number;
-                                /** @description (u gramima) */
-                                yieldMin: number;
-                                /** @description (u danima) */
-                                harvestWindowMax: number;
-                                /** @description ('perPlant' ako je mjera po biljci ili 'perField' ako je mjera za jedno polje gredice) */
-                                yieldType: string;
-                                /** @description (od 0 do 1 gdje 0 označava potpuni hlad a 1 direktno sunce) */
-                                light: number;
-                                /** @description (Niske potrebe, Srednje potrebe, Visoke potrebe) */
-                                nutrients: string;
-                                /** @description (Suho tlo, Vlažno tlo, Mokro tlo) */
-                                water: string;
-                                /** @description (da li je polje čisto nakon branja biljke; u suprotnom je pokrebna radnja uklanjanja biljke) */
-                                cleanHarvest: boolean;
                             };
                             relationships?: {
                                 /** @description Biljke koje se preporučuju kao dobri susjedi u gredici. Veza se prikazuje obostrano, pa ju treba unijeti samo na jednoj biljci. */
@@ -2113,6 +2646,8 @@ export interface components {
             information: {
                 name: string;
                 website?: string;
+                logo?: components["schemas"]["image"];
+                country?: string;
             };
             /** Format: date-time */
             createdAt: string;
@@ -2170,7 +2705,7 @@ export interface components {
             };
             slug: string;
             attributes: {
-                /** @description Controls the exact in-game visual reward a completed operation creates. Supported values: watering, weeding, mulch, removeMulch, agrotextile, removeAgrotextile, supports, harvest, photographyUpdate. */
+                /** @description Controls the exact in-game visual reward a completed operation creates. Supported values: watering, weeding, mulch, removeMulch, agrotextile, removeAgrotextile, insectMesh, removeInsectMesh, supports, harvest. */
                 visualReward?: string;
                 /** @description (jedno od: optional, once, periodic, daily, weekly, biweekly, monthly) */
                 frequency?: string;
@@ -2250,6 +2785,8 @@ export interface components {
                 }[];
                 /** @description When true, the operation applies to every target covered by its application (for example, every plant when application is plant). */
                 appliesToAllTargets?: boolean;
+                /** @description When true, the operation can be offered for an empty raised-bed field without a planted crop. */
+                appliesToEmptyFields?: boolean;
             };
             information: {
                 /** @description (puni opis operacije) */
@@ -2270,6 +2807,8 @@ export interface components {
                 discounted?: number;
                 /** @description (opis popusta npr. "Za kupnju 18 biljaka") */
                 discountDescription?: string;
+                /** @description Procijenjeni trošak materijala u EUR potreban za izvršavanje jedne operacije. */
+                materialCost?: number;
             };
             image: {
                 cover: components["schemas"]["image"];
@@ -2327,6 +2866,10 @@ export interface components {
             attributes: {
                 category: {
                     id: number;
+                    image?: {
+                        /** @description Ilustracija kategorije za naslove i istaknute točke čestih pitanja. */
+                        cover?: components["schemas"]["image"];
+                    };
                     information: {
                         name: string;
                         label: string;
@@ -2350,6 +2893,10 @@ export interface components {
                 label: string;
             };
             slug: string;
+            image?: {
+                /** @description Ilustracija kategorije za naslove i istaknute točke čestih pitanja. */
+                cover?: components["schemas"]["image"];
+            };
             information: {
                 name: string;
                 label: string;
@@ -2602,6 +3149,124 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        "cms-page-list": {
+            items: components["schemas"]["page-summary"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "community-edit-history-response": {
+            acceptedCount: number;
+            items: {
+                id: number;
+                /** @enum {string} */
+                status: "pending" | "approved" | "applied" | "canceled" | "conflicted" | "rejected";
+                /** @enum {string} */
+                kind: "edit" | "suggestion";
+                title: string;
+                context: string | null;
+                changeLabels: string[];
+                publicPath: string;
+                submitterMessage: string | null;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                reviewedAt: string | null;
+                /** Format: date-time */
+                appliedAt: string | null;
+            }[];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-sunflowerPackage-page": {
+            items: components["schemas"]["entity-sunflowerPackage"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-environmentAnimal-page": {
+            items: components["schemas"]["entity-environmentAnimal"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-plant-page": {
+            items: components["schemas"]["entity-plant"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-plantSort-page": {
+            items: components["schemas"]["entity-plantSort"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-plantStage-page": {
+            items: components["schemas"]["entity-plantStage"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-seed-page": {
+            items: components["schemas"]["entity-seed"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-brand-page": {
+            items: components["schemas"]["entity-brand"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-liquidPreparation-page": {
+            items: components["schemas"]["entity-liquidPreparation"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-operation-page": {
+            items: components["schemas"]["entity-operation"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-operationFrequency-page": {
+            items: components["schemas"]["entity-operationFrequency"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-faq-page": {
+            items: components["schemas"]["entity-faq"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-faq-category-page": {
+            items: components["schemas"]["entity-faq-category"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-block-page": {
+            items: components["schemas"]["entity-block"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-farmSupply-page": {
+            items: components["schemas"]["entity-farmSupply"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-plantDisease-page": {
+            items: components["schemas"]["entity-plantDisease"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-plantPest-page": {
+            items: components["schemas"]["entity-plantPest"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-occasions-page": {
+            items: components["schemas"]["entity-occasions"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
+        };
+        "entity-hqLocations-page": {
+            items: components["schemas"]["entity-hqLocations"][];
+            /** @description Pass this opaque token as cursor on the next request. Null means the collection is exhausted. */
+            nextCursor: string | null;
         };
     };
     responses: never;

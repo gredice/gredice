@@ -42,17 +42,20 @@ test('favorites route lists current-user favorites with optional entity type fil
     const calls: Array<{ userId: string; entityType?: string }> = [];
     const deps: FavoriteRouteDeps = {
         authValidator: () => createTestAuthMiddleware(),
-        listUserFavorites: async (input) => {
+        listUserFavoritesPage: async (input) => {
             calls.push(input);
             const favorites = [
                 favorite({ entityId: 10, entityType: 'plant' }),
                 favorite({ entityId: 20, entityType: 'operation' }),
             ];
-            return input.entityType
-                ? favorites.filter(
-                      (item) => item.entityType === input.entityType,
-                  )
-                : favorites;
+            return {
+                items: input.entityType
+                    ? favorites.filter(
+                          (item) => item.entityType === input.entityType,
+                      )
+                    : favorites,
+                nextCursor: null,
+            };
         },
         setUserFavorite: async (input) => ({
             favorited: input.favorited,
@@ -72,10 +75,12 @@ test('favorites route lists current-user favorites with optional entity type fil
         {
             userId: 'test-user',
             entityType: 'operation',
+            limit: 50,
         },
     ]);
     assert.deepEqual(await response.json(), {
-        favorites: [
+        nextCursor: null,
+        items: [
             {
                 id: 20,
                 entityType: 'operation',
@@ -91,7 +96,7 @@ test('favorites route sets and unsets favorite state for the current user', asyn
     const inputs: unknown[] = [];
     const deps: FavoriteRouteDeps = {
         authValidator: () => createTestAuthMiddleware(),
-        listUserFavorites: async () => [],
+        listUserFavoritesPage: async () => ({ items: [], nextCursor: null }),
         setUserFavorite: async (input) => {
             inputs.push(input);
             return {
@@ -159,7 +164,7 @@ test('favorites route sets and unsets favorite state for the current user', asyn
 test('favorites route rejects invalid entity types and maps missing targets to 404', async () => {
     const deps: FavoriteRouteDeps = {
         authValidator: () => createTestAuthMiddleware(),
-        listUserFavorites: async () => [],
+        listUserFavoritesPage: async () => ({ items: [], nextCursor: null }),
         setUserFavorite: async () => {
             throw new FavoriteEntityNotFoundError('plant', 999);
         },

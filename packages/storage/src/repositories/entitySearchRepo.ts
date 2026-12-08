@@ -4,8 +4,9 @@ import {
     resolveDirectoryEntityPublicPathFromParts,
 } from '@gredice/directory-types';
 import { getBlockImageUrl } from '@gredice/js/blocks';
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import {
+    attributeDefinitions,
     attributeValues,
     entities,
     entitySearchDocuments,
@@ -17,7 +18,7 @@ import { getEntityRaw } from './entitiesRepo';
 
 const minSearchQueryLength = 2;
 const defaultSearchLimit = 20;
-const maxSearchLimit = 50;
+const maxSearchLimit = 101;
 const exactSearchMatchBoost = 10;
 const highPriorityPrefixBoost = 100;
 const highPriorityContainsBoost = 25;
@@ -57,7 +58,14 @@ export type SearchDirectoryEntitiesOptions = {
     entityTypeNames?: string[];
     publicCategories?: string[];
     limit?: number;
-    offset?: number;
+    after?: DirectorySearchPosition;
+};
+
+export type DirectorySearchPosition = {
+    boost: number;
+    score: number;
+    entityType: string;
+    id: number;
 };
 
 export type DirectoryEntitySearchRow = {
@@ -75,6 +83,7 @@ export type DirectoryEntitySearchRow = {
     publishedAt: Date | null;
     updatedAt: Date;
     score: number;
+    position: DirectorySearchPosition;
 };
 
 export function normalizeDirectorySearchText(value: string | null | undefined) {
@@ -105,13 +114,6 @@ function searchLimit(value: number | undefined) {
         Math.max(Math.trunc(value ?? defaultSearchLimit), 1),
         maxSearchLimit,
     );
-}
-
-function searchOffset(value: number | undefined) {
-    if (!Number.isFinite(value)) {
-        return 0;
-    }
-    return Math.max(Math.trunc(value ?? 0), 0);
 }
 
 function searchPrefixQueryText(value: string) {
@@ -240,8 +242,7 @@ function entitySummary(entity: EntitySearchSource) {
     );
 }
 
-function isSearchableAttribute(attribute: EntitySearchAttribute) {
-    const dataType = attribute.attributeDefinition.dataType;
+function isSearchableAttribute(dataType: string) {
     return (
         !dataType.startsWith('ref:') &&
         dataType !== 'image' &&
@@ -265,12 +266,12 @@ function jsonTextValues(value: unknown): string[] {
     return [];
 }
 
-function attributeSearchText(attribute: EntitySearchAttribute) {
-    const rawValue = attribute.value?.trim();
-    if (!rawValue || !isSearchableAttribute(attribute)) {
+function searchableValues(value: string | null, dataType: string) {
+    const rawValue = value?.trim();
+    if (!rawValue || !isSearchableAttribute(dataType)) {
         return [];
     }
-    if (attribute.attributeDefinition.dataType.startsWith('json')) {
+    if (dataType.startsWith('json')) {
         try {
             return jsonTextValues(JSON.parse(rawValue));
         } catch {
@@ -278,6 +279,13 @@ function attributeSearchText(attribute: EntitySearchAttribute) {
         }
     }
     return [rawValue];
+}
+
+function attributeSearchText(attribute: EntitySearchAttribute) {
+    return searchableValues(
+        attribute.value,
+        attribute.attributeDefinition.dataType,
+    );
 }
 
 function highPriorityAttributeSearchText(entity: EntitySearchSource) {
@@ -298,15 +306,14 @@ function highPrioritySearchText(entity: EntitySearchSource) {
 }
 
 function highPrioritySearchBoost(
-    entity: EntitySearchSource,
+    highPriorityText: string,
     normalizedQuery: string,
+    queryTokens: string[],
 ) {
-    const queryTokens = searchTokens(normalizedQuery);
     if (queryTokens.length === 0) {
         return 0;
     }
 
-    const highPriorityText = highPrioritySearchText(entity);
     const highPriorityTokens = searchTokens(highPriorityText);
     const allQueryTokensStartHighPriorityToken = queryTokens.every(
         (queryToken) =>
@@ -747,7 +754,7 @@ export async function searchDirectoryEntities({
     entityTypeNames,
     publicCategories,
     limit,
-    offset,
+    after,
 }: SearchDirectoryEntitiesOptions): Promise<DirectoryEntitySearchRow[]> {
     const normalizedQuery = normalizeDirectorySearchText(query);
     if (normalizedQuery.length < minSearchQueryLength) {
@@ -772,12 +779,6 @@ export async function searchDirectoryEntities({
             (ts_rank_cd(${entitySearchDocuments.searchVector}, ${prefixTsQuery}) * 0.5)
         `
         : exactRank;
-    const highPriorityRank = prefixTsQuery
-        ? sql<number>`
-            ts_rank_cd(array[0,0,0,1]::real[], ${entitySearchDocuments.searchVector}, ${exactTsQuery}) +
-            ts_rank_cd(array[0,0,0,1]::real[], ${entitySearchDocuments.searchVector}, ${prefixTsQuery})
-        `
-        : sql<number>`ts_rank_cd(array[0,0,0,1]::real[], ${entitySearchDocuments.searchVector}, ${exactTsQuery})`;
     const conditions = [
         eq(entitySearchDocuments.state, 'published'),
         prefixTsQuery
@@ -799,94 +800,138 @@ export async function searchDirectoryEntities({
         );
     }
 
-    const requestedLimit = searchLimit(limit);
-    const requestedOffset = searchOffset(offset);
-    const selectedRows = {
-        entityId: entitySearchDocuments.entityId,
-        entityTypeName: entitySearchDocuments.entityTypeName,
-        publicCategory: entitySearchDocuments.publicCategory,
-        publicCategoryLabel: entitySearchDocuments.publicCategoryLabel,
-        title: entitySearchDocuments.title,
-        summary: entitySearchDocuments.summary,
-        imageUrl: entitySearchDocuments.imageUrl,
-        imageAlt: entitySearchDocuments.imageAlt,
-        state: entitySearchDocuments.state,
-        publishedAt: entitySearchDocuments.publishedAt,
-        updatedAt: entitySearchDocuments.updatedAt,
-        score: score.mapWith(Number),
-    };
-    const baseRows = await storage()
+    const db = storage();
+    // Full-text rank is query-dependent. Rank lightweight candidates first and
+    // expand the entities and their linked imagery only for the requested page.
+    const candidates = await db
         .select({
-            ...selectedRows,
+            id: entitySearchDocuments.entityId,
+            entityType: entitySearchDocuments.entityTypeName,
+            title: entitySearchDocuments.title,
+            score: score.mapWith(Number),
+            alternativeNames: sql<
+                Array<{ value: string | null; dataType: string }>
+            >`
+                coalesce((
+                    select jsonb_agg(jsonb_build_object(
+                        'value', case when ${attributeValues.id} is null
+                            then ${attributeDefinitions.defaultValue}
+                            else ${attributeValues.value} end,
+                        'dataType', ${attributeDefinitions.dataType}
+                    ) order by ${attributeDefinitions.order})
+                    from ${attributeDefinitions}
+                    left join ${attributeValues}
+                        on ${attributeValues.attributeDefinitionId} = ${attributeDefinitions.id}
+                        and ${attributeValues.entityId} = ${entitySearchDocuments.entityId}
+                        and ${attributeValues.isDeleted} = false
+                    where ${attributeDefinitions.entityTypeName} = ${entitySearchDocuments.entityTypeName}
+                        and ${attributeDefinitions.category} = 'information'
+                        and ${attributeDefinitions.name} = 'alternativeName'
+                        and (${attributeValues.id} is not null or ${attributeDefinitions.isDeleted} = false)
+                ), '[]'::jsonb)
+            `,
         })
         .from(entitySearchDocuments)
-        .where(and(...conditions))
-        .orderBy(
-            desc(score),
-            asc(entitySearchDocuments.entityTypeName),
-            asc(entitySearchDocuments.entityId),
+        .innerJoin(
+            entities,
+            and(
+                eq(entities.id, entitySearchDocuments.entityId),
+                eq(entities.state, 'published'),
+                eq(entities.isDeleted, false),
+            ),
         )
-        .limit(requestedOffset + requestedLimit);
-    const highPriorityRows = await storage()
-        .select({
-            ...selectedRows,
+        .where(and(...conditions));
+    const queryTokens = searchTokens(normalizedQuery);
+    const positions = candidates
+        .map(({ alternativeNames, id, entityType, score, title }) => {
+            const text = compactText([
+                title,
+                ...alternativeNames.flatMap(({ value, dataType }) =>
+                    searchableValues(value, dataType),
+                ),
+            ]);
+            const boost = highPrioritySearchBoost(
+                text,
+                normalizedQuery,
+                queryTokens,
+            );
+            return { id, entityType, score: score + boost, boost };
         })
-        .from(entitySearchDocuments)
-        .where(and(...conditions, sql`${highPriorityRank} > 0`));
-    const rowsByEntityId = new Map<number, (typeof baseRows)[number]>();
-    for (const row of baseRows) {
-        rowsByEntityId.set(row.entityId, row);
-    }
-    for (const row of highPriorityRows) {
-        rowsByEntityId.set(row.entityId, row);
-    }
+        .filter(
+            (position) => !after || compareSearchPositions(position, after) > 0,
+        )
+        .sort(compareSearchPositions);
 
-    const rowsWithPublicUrls: Array<
-        DirectoryEntitySearchRow & { highPriorityBoost: number }
-    > = [];
-    for (const row of rowsByEntityId.values()) {
-        const entity = await getEntityRaw(row.entityId);
-        if (!entity) {
-            continue;
-        }
-
-        const publicUrl = await resolveEntitySearchPublicUrl(entity);
-        if (!publicUrl) {
-            continue;
-        }
-
-        const image = await entityImageMetadata(entity);
-        const visualKey = await entityVisualKey(entity);
-        const highPriorityBoost = highPrioritySearchBoost(
-            entity,
-            normalizedQuery,
-        );
-        rowsWithPublicUrls.push({
-            ...row,
-            publicUrl,
-            imageUrl: image?.url ?? null,
-            imageAlt: image?.alt ?? null,
-            visualKey,
-            score: row.score + highPriorityBoost,
-            highPriorityBoost,
+    const requestedLimit = searchLimit(limit);
+    const results: DirectoryEntitySearchRow[] = [];
+    // A public URL can disappear between candidate selection and expansion.
+    // Refill past such rows so the route can still detect the next page.
+    for (
+        let start = 0;
+        start < positions.length && results.length < requestedLimit;
+    ) {
+        const batchSize = Math.min(requestedLimit - results.length, 16);
+        const batch = positions.slice(start, start + batchSize);
+        start += batch.length;
+        const documents = await db.query.entitySearchDocuments.findMany({
+            where: inArray(
+                entitySearchDocuments.entityId,
+                batch.map(({ id }) => id),
+            ),
+            columns: {
+                entityId: true,
+                entityTypeName: true,
+                publicCategory: true,
+                publicCategoryLabel: true,
+                title: true,
+                summary: true,
+                state: true,
+                publishedAt: true,
+                updatedAt: true,
+            },
         });
-    }
+        const documentsById = new Map(
+            documents.map((row) => [row.entityId, row]),
+        );
+        const rows = await Promise.all(
+            batch.map(async (position) => {
+                const row = documentsById.get(position.id);
+                if (!row) return null;
+                const entity = await getEntityRaw(row.entityId);
+                if (entity?.state !== 'published') return null;
+                const [publicUrl, image, visualKey] = await Promise.all([
+                    resolveEntitySearchPublicUrl(entity),
+                    entityImageMetadata(entity),
+                    entityVisualKey(entity),
+                ]);
+                if (!publicUrl) return null;
 
-    return rowsWithPublicUrls
-        .toSorted((a, b) => {
-            if (b.highPriorityBoost !== a.highPriorityBoost) {
-                return b.highPriorityBoost - a.highPriorityBoost;
-            }
-            if (b.score !== a.score) {
-                return b.score - a.score;
-            }
-            if (a.entityTypeName !== b.entityTypeName) {
-                return a.entityTypeName.localeCompare(b.entityTypeName);
-            }
-            return a.entityId - b.entityId;
-        })
-        .slice(requestedOffset, requestedOffset + requestedLimit)
-        .map(({ highPriorityBoost: _highPriorityBoost, ...row }) => row);
+                return {
+                    ...row,
+                    publicUrl,
+                    imageUrl: image?.url ?? null,
+                    imageAlt: image?.alt ?? null,
+                    visualKey,
+                    score: position.score,
+                    position,
+                };
+            }),
+        );
+        results.push(...rows.filter((row) => row !== null));
+    }
+    return results;
+}
+
+function compareSearchPositions(
+    a: DirectorySearchPosition,
+    b: DirectorySearchPosition,
+) {
+    return (
+        b.boost - a.boost ||
+        b.score - a.score ||
+        a.entityType.localeCompare(b.entityType) ||
+        a.id - b.id
+    );
 }
 
 export function publicSearchCategoryForEntityType(entityTypeName: string) {

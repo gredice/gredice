@@ -1,7 +1,11 @@
 import 'server-only';
 import { plantFieldStatusLabel } from '@gredice/js/plants';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { getEntitiesFormatted, getOperations } from '..';
 import type { EntityStandardized } from '../@types/EntityStandardized';
+import { events as eventTable } from '../schema/eventsSchema';
+import { raisedBedFields, raisedBeds } from '../schema/gardenSchema';
+import { storage } from '../storage';
 import {
     getAllEvents,
     knownEventTypes,
@@ -94,6 +98,7 @@ export async function getRaisedBedDiaryEntries(
 
             return {
                 id: event.id,
+                cursorKey: `event:${event.id}`,
                 name,
                 description,
                 status: null,
@@ -116,6 +121,7 @@ export async function getRaisedBedDiaryEntries(
         .filter((op) => !op.raisedBedFieldId) // Filter out operations with raisedBedFieldId
         .map((op) => ({
             id: op.id,
+            cursorKey: `operation:${op.id}`,
             name:
                 operationsData?.find((opData) => opData.id === op.entityId)
                     ?.information?.label ?? 'Nepoznato',
@@ -269,6 +275,7 @@ export async function getRaisedBedFieldDiaryEntries(
 
             return {
                 id: event.id,
+                cursorKey: `event:${event.id}`,
                 name,
                 description,
                 status: null,
@@ -295,6 +302,7 @@ export async function getRaisedBedFieldDiaryEntries(
         .filter((operation) => operation.status !== 'blocked')
         .map((op) => ({
             id: op.id,
+            cursorKey: `operation:${op.id}`,
             name:
                 operationsData?.find((opData) => opData.id === op.entityId)
                     ?.information?.label ?? 'Nepoznato',
@@ -394,6 +402,7 @@ function buildOperationBlockDiaryEntries(
         return [
             {
                 id: event.id,
+                cursorKey: `blocked:${event.id}`,
                 name:
                     operationsData?.find(
                         (operationData) =>
@@ -482,6 +491,7 @@ function fieldPlantDiaryEntry(
 
     return {
         id: -field.id,
+        cursorKey: `field:${field.id}`,
         name: 'Planirano sijanje',
         description: 'Sijanje biljke je planirano za odabrani datum.',
         status: 'Planirano',
@@ -499,8 +509,20 @@ function fieldPlantDiaryEntry(
     };
 }
 
-export async function getRaisedBedAiHistoryEntries(raisedBedId: number) {
-    const raisedBed = await getRaisedBed(raisedBedId);
+async function getRaisedBedAiHistoryAggregateIds(raisedBedId: number) {
+    const raisedBed = await storage().query.raisedBeds.findFirst({
+        columns: { id: true },
+        where: and(
+            eq(raisedBeds.id, raisedBedId),
+            eq(raisedBeds.isDeleted, false),
+        ),
+        with: {
+            fields: {
+                columns: { positionIndex: true },
+                where: eq(raisedBedFields.isDeleted, false),
+            },
+        },
+    });
     if (!raisedBed) {
         return [];
     }
@@ -508,44 +530,91 @@ export async function getRaisedBedAiHistoryEntries(raisedBedId: number) {
     const fieldPositionIndexes = Array.from(
         new Set(raisedBed.fields.map((field) => field.positionIndex)),
     );
-    const aggregateIds = [
+    return [
         raisedBedId.toString(),
         ...fieldPositionIndexes.map(
             (positionIndex) =>
                 `${raisedBedId.toString()}|${positionIndex.toString()}`,
         ),
     ];
+}
 
-    const events = await getAllEvents(
-        [
-            knownEventTypes.raisedBeds.aiAnalysis,
-            knownEventTypes.raisedBedFields.aiAnalysis,
-        ],
-        aggregateIds,
-    );
+const aiHistoryEventTypes = [
+    knownEventTypes.raisedBeds.aiAnalysis,
+    knownEventTypes.raisedBedFields.aiAnalysis,
+];
 
+function serializeAiHistoryEntry(event: {
+    id: number;
+    data: unknown;
+    createdAt: Date;
+}) {
+    const data =
+        typeof event.data === 'object' && event.data !== null ? event.data : {};
+    const imageUrls =
+        'imageUrls' in data && Array.isArray(data.imageUrls)
+            ? data.imageUrls.filter(
+                  (url: unknown): url is string => typeof url === 'string',
+              )
+            : 'imageUrl' in data && typeof data.imageUrl === 'string'
+              ? [data.imageUrl]
+              : undefined;
+    return {
+        id: event.id,
+        description:
+            'markdown' in data && typeof data.markdown === 'string'
+                ? data.markdown
+                : undefined,
+        timestamp: event.createdAt,
+        imageUrls,
+        isMarkdown: true,
+    };
+}
+
+export async function getRaisedBedAiHistoryEntries(raisedBedId: number) {
+    const aggregateIds = await getRaisedBedAiHistoryAggregateIds(raisedBedId);
+    if (!aggregateIds.length) return [];
+    const events = await getAllEvents(aiHistoryEventTypes, aggregateIds);
     return events
-        .map((event) => {
-            const data = event.data as Record<string, unknown> | undefined;
-            const imageUrls = Array.isArray(data?.imageUrls)
-                ? data.imageUrls.filter(
-                      (url: unknown): url is string => typeof url === 'string',
-                  )
-                : typeof data?.imageUrl === 'string'
-                  ? [data.imageUrl]
-                  : undefined;
-            return {
-                id: event.id,
-                description:
-                    typeof data?.markdown === 'string'
-                        ? data.markdown
-                        : undefined,
-                timestamp: event.createdAt,
-                imageUrls,
-                isMarkdown: true,
-            };
+        .map(serializeAiHistoryEntry)
+        .sort(
+            (a, b) =>
+                b.timestamp.getTime() - a.timestamp.getTime() || b.id - a.id,
+        );
+}
+
+export async function getRaisedBedAiHistoryEntriesPage(
+    raisedBedId: number,
+    {
+        limit,
+        cursor,
+    }: { limit: number; cursor?: { id: number; sortAt: string } },
+) {
+    const aggregateIds = await getRaisedBedAiHistoryAggregateIds(raisedBedId);
+    if (!aggregateIds.length) return [];
+    const rows = await storage()
+        .select({
+            id: eventTable.id,
+            createdAt: eventTable.createdAt,
+            data: eventTable.data,
+            sortAt: sql<string>`to_char(${eventTable.createdAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
         })
-        .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+        .from(eventTable)
+        .where(
+            and(
+                inArray(eventTable.aggregateId, aggregateIds),
+                inArray(eventTable.type, aiHistoryEventTypes),
+                cursor
+                    ? sql`(${eventTable.createdAt}, ${eventTable.id}) < (${cursor.sortAt}::timestamp, ${cursor.id})`
+                    : undefined,
+            ),
+        )
+        .orderBy(desc(eventTable.createdAt), desc(eventTable.id))
+        .limit(limit + 1);
+    return rows.map((row) => ({
+        ...serializeAiHistoryEntry(row),
+        sortAt: row.sortAt,
+    }));
 }
 
 function operationStatusToLabel(status: string) {

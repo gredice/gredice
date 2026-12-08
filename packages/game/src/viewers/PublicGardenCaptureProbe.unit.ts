@@ -4,7 +4,6 @@ import { gardenPreviewPixelRatio } from '../gardenPreview';
 import {
     createCaptureRootAdvanceScheduler,
     createCaptureStabilityState,
-    flipCapturePixelRows,
     getNextCaptureStabilityFrameDelay,
     observeCaptureStability,
     pollCaptureFence,
@@ -14,6 +13,7 @@ import {
     resolveCaptureFencePollOutcome,
     resolvePublicGardenCapturePixelRatio,
 } from './PublicGardenCaptureProbe';
+import { flipCapturePixelRows } from './publicGardenCapturePixels';
 
 function createFrameQueue() {
     let nextHandle = 1;

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { directoriesClient } from '../src/directories-api';
+import {
+    directoriesClient,
+    getDirectoryEntities,
+} from '../src/directories-api';
 
 const originalFetch = globalThis.fetch;
 
@@ -9,7 +12,7 @@ afterEach(() => {
 });
 
 function response() {
-    return new Response(JSON.stringify([]), {
+    return new Response(JSON.stringify({ items: [], nextCursor: null }), {
         headers: { 'content-type': 'application/json' },
         status: 200,
     });
@@ -47,4 +50,26 @@ describe('directoriesClient block catalogue version', () => {
             'https://api.gredice.com/api/directories/entities/plant',
         );
     });
+});
+
+it('collects a complete directory through the returned cursor', async () => {
+    const requests: URL[] = [];
+    globalThis.fetch = async (input) => {
+        requests.push(new URL(input instanceof Request ? input.url : input));
+        return Response.json({
+            items: [{ id: requests.length }],
+            nextCursor: requests.length === 1 ? 'page-two' : null,
+        });
+    };
+
+    const rows = await getDirectoryEntities('/entities/block');
+    assert.deepEqual(
+        rows.map((item) => item.id),
+        [1, 2],
+    );
+    assert.deepEqual(
+        requests.map((url) => url.searchParams.get('cursor')),
+        [null, 'page-two'],
+    );
+    assert.ok(requests.every((url) => url.searchParams.get('limit') === '100'));
 });

@@ -11,6 +11,7 @@
         ".": "./src/index.ts",
         "./seasonal-debug": "./src/scene/seasonDebugDates.ts",
         "./analytics": "./src/analytics/GameAnalyticsContext.tsx",
+        "./capture-pixels": "./src/viewers/publicGardenCapturePixels.ts",
         "./game-modal": "./src/shared-ui/game-modal/index.ts",
         "./game-pieces": "./src/shared-ui/game-pieces/GamePieces.tsx",
         "./garden-2d": "./src/GardenOverview2DDynamic.tsx",
@@ -71,7 +72,7 @@
         "react-confetti-boom": "2.0.1",
         "react-dom": "19.3.1",
         "react-markdown": "10.1.0",
-        "recharts": "3.11.2",
+        "recharts": "3.11.3",
         "suncalc": "2.1.4",
         "tailwindcss": "4.3.5",
         "tailwindcss-animate": "1.0.7",
@@ -93,9 +94,9 @@
         "tailwindcss-animate": ">=1"
     },
     "dependencies": {
-        "@ai-sdk/react": "4.0.189",
+        "@ai-sdk/react": "4.0.192",
         "@vvo/tzdb": "6.208.0",
-        "ai": "7.0.184",
+        "ai": "7.0.187",
         "nuqs": "2.10.3"
     }
 }

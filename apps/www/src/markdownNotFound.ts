@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { PUBLIC_SITE_ORIGIN } from '../lib/seo/publicMetadata';
+import { getPublicHtmlOrigin } from './publicHtmlOrigin';
 
 const notFoundMarkdown = `# 404: Stranica nije pronađena
 
@@ -30,18 +31,23 @@ function acceptsMarkdown(accept: string) {
 }
 
 function getProbeUrl(request: NextRequest) {
-    const deploymentHost = process.env.VERCEL_URL;
-    const port = process.env.PORT;
-    const origin =
-        !deploymentHost && port
-            ? `http://127.0.0.1:${port}`
-            : deploymentHost && request.nextUrl.origin !== PUBLIC_SITE_ORIGIN
-              ? `https://${deploymentHost}`
-              : PUBLIC_SITE_ORIGIN;
-    const url = new URL(origin);
+    const url = new URL(getPublicHtmlOrigin(request.nextUrl.origin));
     url.pathname = request.nextUrl.pathname;
     url.search = request.nextUrl.search;
     return url;
+}
+
+export function markdownNotFoundResponse(method: string, varyOnAccept = false) {
+    return new Response(method === 'HEAD' ? null : notFoundMarkdown, {
+        status: 404,
+        headers: {
+            'Cache-Control': 'private, no-store',
+            'Content-Language': 'hr',
+            'Content-Type': 'text/markdown; charset=utf-8',
+            'X-Robots-Tag': 'noindex',
+            ...(varyOnAccept ? { Vary: 'Accept' } : {}),
+        },
+    });
 }
 
 export async function getMarkdownNotFoundResponse(request: NextRequest) {
@@ -66,18 +72,6 @@ export async function getMarkdownNotFoundResponse(request: NextRequest) {
     }).catch(() => undefined);
 
     if (probe?.status === 404) {
-        return new Response(
-            request.method === 'HEAD' ? null : notFoundMarkdown,
-            {
-                status: 404,
-                headers: {
-                    'Cache-Control': 'private, no-store',
-                    'Content-Language': 'hr',
-                    'Content-Type': 'text/markdown; charset=utf-8',
-                    Vary: 'Accept',
-                    'X-Robots-Tag': 'noindex',
-                },
-            },
-        );
+        return markdownNotFoundResponse(request.method, true);
     }
 }

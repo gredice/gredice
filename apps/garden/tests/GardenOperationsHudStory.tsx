@@ -374,7 +374,7 @@ function createQueryClient({
                 total: pendingOperationItems.length,
             },
         ],
-        pageParams: [0],
+        pageParams: [undefined],
     };
     const historyOperationPage = {
         pages: [
@@ -384,7 +384,7 @@ function createQueryClient({
                 total: historyOperationItems.length,
             },
         ],
-        pageParams: [0],
+        pageParams: [undefined],
     };
 
     queryClient.setQueryData(['currentUser'], { id: 'test-user' });

@@ -52,6 +52,9 @@ export const operations = pgTable(
         index('operations_raised_bed_id_idx').on(table.raisedBedId),
         index('operations_raised_bed_field_id_idx').on(table.raisedBedFieldId),
         index('operations_timestamp_idx').on(table.timestamp),
+        index('operations_garden_account_timestamp_id_idx')
+            .on(table.gardenId, table.accountId, table.timestamp, table.id)
+            .where(sql`${table.isDeleted} = false`),
         index('operations_is_deleted_idx').on(table.isDeleted),
         index('operations_is_accepted_idx').on(table.isAccepted),
     ],

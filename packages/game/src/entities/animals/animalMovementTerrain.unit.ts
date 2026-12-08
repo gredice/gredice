@@ -7,6 +7,7 @@ import type { Stack } from '../../types/Stack';
 import {
     canAnimalSettleAt,
     createAnimalBlockedCells,
+    createAnimalMovementSurfaceQuery,
     createAnimalMovementSurfaces,
     getAnimalMovementSurfaceAt,
     getAnimalMovementYAt,
@@ -58,6 +59,32 @@ describe('animal movement terrain', () => {
             assert.equal(isAnimalGroundBlockName(name), true, name);
         }
         assert.equal(isAnimalGroundBlockName('Raised_Bed'), false);
+    });
+
+    it('uses the rotated authored angle above ground under a decoration', () => {
+        const [surface] = createAnimalMovementSurfaces({
+            blockData: getLocalSandboxBlockData(),
+            groundLift: 0.02,
+            stacks: [
+                stack(1, 2, [
+                    block('ground', 'Block_Grass'),
+                    block('angle', 'Block_Grass_Angle', 1),
+                    block('tree', 'Tree'),
+                ]),
+            ],
+            swimDepth: 0,
+        });
+        assert.ok(surface);
+        assert.equal(Number(surface.y.toFixed(2)), 0.62);
+
+        const query = createAnimalMovementSurfaceQuery([surface]);
+        for (const [z, y] of [
+            [1.6, 0.78],
+            [2, 0.62],
+            [2.4, 0.46],
+        ]) {
+            assert.equal(Number(query({ x: 1, z })?.y.toFixed(2)), y);
+        }
     });
 
     it('keeps water traversable at swimming depth but never settleable', () => {

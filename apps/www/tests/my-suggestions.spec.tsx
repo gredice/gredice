@@ -95,7 +95,11 @@ for (const width of [375, 1280]) {
         await page.route(mineRoute, (route) =>
             route.fulfill({
                 status: 200,
-                json: { acceptedCount: 3, items: suggestions },
+                json: {
+                    acceptedCount: 3,
+                    nextCursor: null,
+                    items: suggestions,
+                },
             }),
         );
 
@@ -170,10 +174,10 @@ test('loads older suggestions on demand', async ({ mount, page }) => {
     await page.route(mineRoute, (route) =>
         route.fulfill({
             status: 200,
-            json: { acceptedCount: 3, nextCursor: 14, items: [newest] },
+            json: { acceptedCount: 3, nextCursor: 'page-two', items: [newest] },
         }),
     );
-    await page.route(`${mineRoute}?before=14`, (route) =>
+    await page.route(`${mineRoute}?cursor=page-two`, (route) =>
         route.fulfill({
             status: 200,
             json: { acceptedCount: 3, nextCursor: null, items: [older] },
@@ -228,7 +232,10 @@ test('explains how to contribute when nothing was sent yet', async ({
 }) => {
     await mockUser(page, true);
     await page.route(mineRoute, (route) =>
-        route.fulfill({ status: 200, json: { acceptedCount: 0, items: [] } }),
+        route.fulfill({
+            status: 200,
+            json: { acceptedCount: 0, nextCursor: null, items: [] },
+        }),
     );
 
     await mount(<MySuggestionsHarness />);
@@ -256,7 +263,11 @@ test('recovers from a failed load', async ({ mount, page }) => {
             ? route.fulfill({ status: 500, json: { error: 'Server error' } })
             : route.fulfill({
                   status: 200,
-                  json: { acceptedCount: 0, items: [suggestions[0]] },
+                  json: {
+                      acceptedCount: 0,
+                      nextCursor: null,
+                      items: [suggestions[0]],
+                  },
               }),
     );
 

@@ -218,8 +218,7 @@ export function NotificationList({
     const { data: notifications, error } = useNotifications(
         currentUser?.id,
         read,
-        0,
-        short ? 10 : 1000,
+        short ? 10 : 100,
     );
     const isLoading = false;
     if (isLoading) {

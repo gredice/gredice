@@ -1,4 +1,5 @@
 import { clientPublic } from '@gredice/client';
+import { collectCursorPages } from '@gredice/js/paginationClient';
 import { useQuery } from '@tanstack/react-query';
 
 /**
@@ -10,19 +11,27 @@ export function useWeatherHistory(from?: Date, to?: Date, enabled = true) {
     return useQuery({
         queryKey: ['weather', 'history', fromIso ?? null, toIso ?? null],
         queryFn: async () => {
-            const query: Record<string, string> = {};
-            if (fromIso) query.from = fromIso;
-            if (toIso) query.to = toIso;
-            const response = await clientPublic().api.data.weather.history.$get(
-                { query },
-            );
-            if (!response.ok) {
-                console.debug('Weather history unavailable', {
-                    status: response.status,
+            try {
+                return await collectCursorPages(async (cursor) => {
+                    const response =
+                        await clientPublic().api.data.weather.history.$get({
+                            query: {
+                                from: fromIso,
+                                to: toIso,
+                                cursor,
+                                limit: 500,
+                            },
+                        });
+                    if (!response.ok)
+                        throw new Error(
+                            `Weather history unavailable (${response.status})`,
+                        );
+                    return response.json();
                 });
+            } catch (error) {
+                console.debug('Weather history unavailable', { error });
                 return [];
             }
-            return await response.json();
         },
         staleTime: 5 * 60 * 1000, // 5 minutes
         enabled,

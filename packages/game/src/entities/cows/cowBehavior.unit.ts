@@ -4,6 +4,7 @@ import {
     cowAvatarResponseSpeed,
     cowHerdMinimumDistance,
     cowHerdSpacingMaxStallSeconds,
+    cowHerdStepIsSafe,
     cowTrotSpeed,
     cowWalkSpeed,
     getCowDwellSeconds,
@@ -99,4 +100,36 @@ describe('cow behavior', () => {
             true,
         );
     });
+});
+
+it('holds the final cow step at an occupied destination and permits outward recovery', () => {
+    const neighbors = [{ id: 'other', position: { x: 0, z: 0 } }];
+    const ownId = 'cow';
+    assert.equal(
+        cowHerdStepIsSafe({
+            from: { x: 1.2, z: 0 },
+            to: { x: 1.1, z: 0 },
+            neighbors,
+            ownId,
+        }),
+        false,
+    );
+    assert.equal(
+        cowHerdStepIsSafe({
+            from: { x: 1.2, z: 0 },
+            to: { x: -1.2, z: 0 },
+            neighbors,
+            ownId,
+        }),
+        false,
+    );
+    assert.equal(
+        cowHerdStepIsSafe({
+            from: { x: 1, z: 0 },
+            to: { x: 1.08, z: 0 },
+            neighbors,
+            ownId,
+        }),
+        true,
+    );
 });

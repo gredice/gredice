@@ -3,7 +3,6 @@ import {
     type AnimalMovementCell,
     type AnimalMovementSurface,
     createAnimalMovementSurfaceQuery,
-    getAnimalMovementSurfaceAt,
 } from '../animals/animalMovementTerrain';
 import {
     type CatPathCell,
@@ -11,7 +10,7 @@ import {
     findCatPath,
 } from '../cats/catPathfinding';
 
-const rabbitPathSampleStep = 0.12;
+const rabbitMaximumStepHeight = 0.2;
 const minimumFleeDistanceGain = 0.35;
 
 export type RabbitNavigationPoint = {
@@ -20,6 +19,28 @@ export type RabbitNavigationPoint = {
     z: number;
 };
 
+type RabbitPathInput = {
+    blockedCells: AnimalMovementCell[];
+    from: RabbitNavigationPoint;
+    groundSurfaces: AnimalMovementSurface[];
+    to: RabbitNavigationPoint;
+};
+
+const cardinalDirections = [
+    { x: 1, z: 0 },
+    { x: -1, z: 0 },
+    { x: 0, z: 1 },
+    { x: 0, z: -1 },
+];
+
+function roundCell({ x, z }: CatPathCell): CatPathCell {
+    return { x: Math.round(x), z: Math.round(z) };
+}
+
+function cellKey({ x, z }: CatPathCell) {
+    return `${x}:${z}`;
+}
+
 function horizontalDistance(
     left: Pick<RabbitNavigationPoint, 'x' | 'z'>,
     right: Pick<RabbitNavigationPoint, 'x' | 'z'>,
@@ -27,39 +48,67 @@ function horizontalDistance(
     return Math.hypot(left.x - right.x, left.z - right.z);
 }
 
-function groundCells(surfaces: AnimalMovementSurface[]): CatPathCell[] {
-    return surfaces
+function createRabbitTerrain({
+    blockedCells,
+    groundSurfaces,
+}: Pick<RabbitPathInput, 'blockedCells' | 'groundSurfaces'>) {
+    const traversableCells = groundSurfaces
         .filter((surface) => surface.kind === 'ground')
-        .map(({ x, z }) => ({ x: Math.round(x), z: Math.round(z) }));
+        .map(roundCell);
+    let querySurface:
+        | ReturnType<typeof createAnimalMovementSurfaceQuery>
+        | undefined;
+    return {
+        blockedCells,
+        blockedTargetKeys: new Set(
+            blockedCells.map((cell) => cellKey(roundCell(cell))),
+        ),
+        groundSurfaces,
+        traversableCells,
+        getSurface(position: CatPathCell) {
+            querySurface ??= createAnimalMovementSurfaceQuery(groundSurfaces);
+            return querySurface(position);
+        },
+    };
 }
 
-function pathStaysOnGround(
-    points: RabbitNavigationPoint[],
-    surfaces: AnimalMovementSurface[],
-) {
-    const querySurface = createAnimalMovementSurfaceQuery(surfaces);
-    for (let index = 1; index < points.length; index += 1) {
-        const from = points[index - 1];
-        const to = points[index];
-        if (!from || !to) {
-            continue;
-        }
+type RabbitTerrain = ReturnType<typeof createRabbitTerrain>;
 
-        const distance = horizontalDistance(from, to);
-        const steps = Math.max(1, Math.ceil(distance / rabbitPathSampleStep));
-        for (let step = 0; step <= steps; step += 1) {
-            const progress = step / steps;
-            const surface = querySurface({
-                x: from.x + (to.x - from.x) * progress,
-                z: from.z + (to.z - from.z) * progress,
-            });
-            if (surface?.kind !== 'ground') {
-                return false;
+function createRabbitReachability(
+    from: RabbitNavigationPoint,
+    terrain: RabbitTerrain,
+) {
+    const start = roundCell(from);
+    const startKey = cellKey(start);
+    const walkable = new Set(terrain.traversableCells.map(cellKey));
+    // Both side cells must be traversable for a diagonal, so a four-way flood
+    // fill has the same connectivity. A supported, occupied start may depart.
+    const pending = walkable.has(startKey) ? [start] : [];
+    const reached = new Set(pending.map(cellKey));
+    for (const cell of terrain.blockedCells) walkable.delete(cellKey(cell));
+    let cursor = 0;
+
+    return (target: RabbitNavigationPoint) => {
+        const targetKey = cellKey(roundCell(target));
+        if (targetKey !== startKey && !walkable.has(targetKey)) return false;
+        // Continue the same flood fill across candidates while their order and
+        // the route solver's height and footprint checks remain authoritative.
+        while (cursor < pending.length && !reached.has(targetKey)) {
+            const current = pending[cursor++];
+            if (!current) break;
+            for (const direction of cardinalDirections) {
+                const next = {
+                    x: current.x + direction.x,
+                    z: current.z + direction.z,
+                };
+                const key = cellKey(next);
+                if (!walkable.has(key) || reached.has(key)) continue;
+                reached.add(key);
+                pending.push(next);
             }
         }
-    }
-
-    return true;
+        return reached.has(targetKey);
+    };
 }
 
 function unreachablePath(
@@ -74,41 +123,39 @@ function unreachablePath(
     };
 }
 
-export function findRabbitPath({
-    blockedCells,
-    from,
-    groundSurfaces,
-    to,
-}: {
-    blockedCells: AnimalMovementCell[];
-    from: RabbitNavigationPoint;
-    groundSurfaces: AnimalMovementSurface[];
-    to: RabbitNavigationPoint;
-}) {
-    const targetCell = `${Math.round(to.x)}:${Math.round(to.z)}`;
-    const startCell = `${Math.round(from.x)}:${Math.round(from.z)}`;
-    const targetIsBlocked = blockedCells.some(
-        (cell) => `${Math.round(cell.x)}:${Math.round(cell.z)}` === targetCell,
+function findRabbitPathOnTerrain(
+    from: RabbitNavigationPoint,
+    to: RabbitNavigationPoint,
+    terrain: RabbitTerrain,
+) {
+    const targetCell = cellKey(roundCell(to));
+    const startCell = cellKey(roundCell(from));
+    const path = findCatPath(
+        {
+            allowBlockedTarget: targetCell === startCell,
+            blockedCells: terrain.blockedCells,
+            from,
+            maxGroundStepHeight: rabbitMaximumStepHeight,
+            surfaces: terrain.groundSurfaces,
+            to,
+            traversableCells: terrain.traversableCells,
+        },
+        terrain.getSurface,
     );
-    const targetSurface = getAnimalMovementSurfaceAt(to, groundSurfaces);
-    const path = findCatPath({
-        blockedCells,
-        from,
-        surfaces: groundSurfaces,
-        to,
-        traversableCells: groundCells(groundSurfaces),
-    });
 
-    if (
-        (targetIsBlocked && targetCell !== startCell) ||
-        targetSurface?.kind !== 'ground' ||
-        path.status === 'unreachable' ||
-        !pathStaysOnGround(path.points, groundSurfaces)
-    ) {
+    if (terrain.blockedTargetKeys.has(targetCell) && targetCell !== startCell) {
         return unreachablePath(path, from);
     }
 
     return path;
+}
+
+export function findRabbitPath(input: RabbitPathInput) {
+    return findRabbitPathOnTerrain(
+        input.from,
+        input.to,
+        createRabbitTerrain(input),
+    );
 }
 
 export function findRabbitFleePath({
@@ -142,29 +189,28 @@ export function findRabbitFleePath({
                 horizontalDistance(left, avatar),
         );
 
-    for (const candidate of rankedCandidates) {
-        const path = findRabbitPath({
-            blockedCells,
-            from,
-            groundSurfaces,
-            to: candidate,
-        });
-        if (path.status !== 'unreachable') {
-            return path;
-        }
-    }
-
-    return null;
+    return findRabbitPathToCandidate({
+        blockedCells,
+        candidates: rankedCandidates,
+        from,
+        groundSurfaces,
+    });
 }
 
 export function findRabbitPathToCandidate({
     candidates,
     ...input
-}: Omit<Parameters<typeof findRabbitPath>[0], 'to'> & {
+}: Omit<RabbitPathInput, 'to'> & {
     candidates: RabbitNavigationPoint[];
 }) {
+    const terrain = createRabbitTerrain(input);
+    const canReach =
+        candidates.length > 1
+            ? createRabbitReachability(input.from, terrain)
+            : undefined;
     for (const to of candidates) {
-        const path = findRabbitPath({ ...input, to });
+        if (canReach && !canReach(to)) continue;
+        const path = findRabbitPathOnTerrain(input.from, to, terrain);
         if (path.status !== 'unreachable') return path;
     }
     return null;

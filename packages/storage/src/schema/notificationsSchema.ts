@@ -249,6 +249,12 @@ export const notifications = pgTable(
     },
     (table) => [
         index('notifications_account_id_idx').on(table.accountId),
+        index('notifications_account_timeline_idx').on(
+            table.accountId,
+            table.timestamp,
+            table.createdAt,
+            table.id,
+        ),
         index('notifications_user_id_idx').on(table.userId),
         index('notifications_readAt_idx').on(table.readAt),
         index('notifications_created_at_idx').on(table.createdAt),

@@ -16,6 +16,12 @@ import {
 } from '../../../lib/http/apiOpenApi';
 import { defineApiRoute } from '../../../lib/http/apiRoute';
 import { setCacheControl } from '../../../lib/http/cacheControl';
+import {
+    cursorCodec,
+    cursorPage,
+    paginationQuery,
+    paginationResponse,
+} from '../../../lib/http/pagination';
 import { queryBooleanSchema } from '../../../lib/http/queryBoolean';
 
 const route = defineApiRoute();
@@ -29,6 +35,7 @@ const outletCacheControl = {
 
 const outletOffersQuerySchema = z.object({
     includeSoldOut: queryBooleanSchema.optional().default(false),
+    ...paginationQuery(),
 });
 
 function wwwOrigin() {
@@ -119,10 +126,28 @@ export function createOutletRoutes({
                     'List active discounted Outlet seedling offers, optionally including sold-out offers for the garden display.',
                 security: publicSecurity,
                 tags: ['Outlet'],
+                responses: paginationResponse({
+                    type: 'object',
+                    properties: {
+                        id: { type: 'integer' },
+                        endAt: { type: 'string', format: 'date-time' },
+                        plantSort: { type: 'object' },
+                    },
+                }),
             }),
             zValidator('query', outletOffersQuerySchema),
             async (context) => {
-                const { includeSoldOut } = context.req.valid('query');
+                const { includeSoldOut, cursor, limit } =
+                    context.req.valid('query');
+                const codec = cursorCodec(
+                    `outlet-offers:${includeSoldOut}`,
+                    z.object({
+                        endAt: z.iso.datetime(),
+                        id: z.number().int().positive(),
+                    }),
+                );
+                const boundary =
+                    cursor === undefined ? undefined : codec.decode(cursor);
                 const items = await grediceCached(
                     grediceCacheKeys.publicOutletOffers(includeSoldOut),
                     async () => {
@@ -144,11 +169,25 @@ export function createOutletRoutes({
 
                 const now = Date.now();
                 setCacheControl(context, outletCacheControl);
-                return context.json({
-                    items: items.filter(
-                        (offer) => Date.parse(offer.endAt) > now,
+                const after = items
+                    .filter(
+                        (offer) =>
+                            Date.parse(offer.endAt) > now &&
+                            (!boundary ||
+                                offer.endAt > boundary.endAt ||
+                                (offer.endAt === boundary.endAt &&
+                                    offer.id < boundary.id)),
+                    )
+                    .sort(
+                        (left, right) =>
+                            left.endAt.localeCompare(right.endAt) ||
+                            right.id - left.id,
+                    );
+                return context.json(
+                    cursorPage(after, limit, (row) =>
+                        codec.encode({ id: row.id, endAt: row.endAt }),
                     ),
-                });
+                );
             },
         ),
         getOffersByOfferId: route(

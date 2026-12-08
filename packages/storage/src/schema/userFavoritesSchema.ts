@@ -44,7 +44,12 @@ export const userFavorites = pgTable(
             table.entityType,
             table.entityId,
         ),
-        index('user_favorites_user_id_idx').on(table.userId),
+        index('user_favorites_user_timeline_idx').on(
+            table.userId,
+            table.updatedAt,
+            table.createdAt,
+            table.id,
+        ),
         index('user_favorites_entity_type_idx').on(table.entityType),
         index('user_favorites_entity_id_idx').on(table.entityId),
     ],

@@ -6,13 +6,14 @@ import {
     createCommunityEntitySuggestion,
     type EntityStandardized,
     getCmsPageBySlug,
-    getCmsPages,
     getCommunityEditableFieldsForEntity,
-    getEntitiesFormatted,
     getEntityDisplayLabels,
     getEntityFormatted,
+    getPublishedEntitiesFormattedPage,
     getUser,
     listCommunityEditRequestsForSubmitter,
+    listPublishedCmsPages,
+    normalizeDirectorySearchText,
     parseCmsPageContent,
     searchDirectoryEntities,
 } from '@gredice/storage';
@@ -21,6 +22,7 @@ import {
     communityEditRequestStatus,
     presentCommunityEditRequest,
 } from '../../../lib/communityEdits/communityEditPresentation';
+import { communityEditHistoryItemSchema } from '../../../lib/docs/directoryPaginationSchemas';
 import { authSecurity } from '../../../lib/docs/security';
 import {
     describeRoute,
@@ -36,7 +38,27 @@ import {
     setCacheControl,
 } from '../../../lib/http/cacheControl';
 
+import { directorySearchPositionSchema } from '../../../lib/http/directoryPagination';
+import {
+    cursorCodec,
+    cursorPage,
+    paginationQuery,
+    paginationResponse,
+} from '../../../lib/http/pagination';
+
 const route = defineApiRoute<{ Variables: AuthVariables }>();
+const idCursorSchema = z.number().int().positive().max(2_147_483_647);
+const pagesCursor = cursorCodec('directories/pages', idCursorSchema);
+
+function filterValues(values: string | string[] | undefined) {
+    return Array.isArray(values) ? values : values ? [values] : [];
+}
+
+function normalizedFilters(values: string[]) {
+    return [
+        ...new Set(values.map((value) => value.trim()).filter(Boolean)),
+    ].sort();
+}
 
 const localCmsPagePreviewSecret = 'local-preview-secret';
 
@@ -136,41 +158,46 @@ const app = {
                 entityType: z
                     .union([z.string(), z.array(z.string())])
                     .optional(),
-                limit: z.coerce.number().int().min(1).max(50).optional(),
-                offset: z.coerce.number().int().min(0).max(500).optional(),
+                ...paginationQuery(20, 50),
             }),
         ),
         async (context) => {
             const query = context.req.valid('query');
-            const limit = query.limit ?? 20;
-            const offset = query.offset ?? 0;
-            const categoriesRaw = Array.isArray(query.category)
-                ? query.category
-                : query.category
-                  ? [query.category]
-                  : [];
-            const categories = categoriesRaw.map((value) =>
-                value === 'operation' ? 'operations' : value,
+            const categories = normalizedFilters(
+                filterValues(query.category).map((value) =>
+                    value.trim() === 'operation' ? 'operations' : value,
+                ),
             );
-            const entityTypes = Array.isArray(query.entityType)
-                ? query.entityType
-                : query.entityType
-                  ? [query.entityType]
-                  : [];
+            const entityTypes = normalizedFilters(
+                filterValues(query.entityType),
+            );
+            const codec = cursorCodec(
+                JSON.stringify([
+                    'directories/search',
+                    normalizeDirectorySearchText(query.q),
+                    categories,
+                    entityTypes,
+                ]),
+                directorySearchPositionSchema,
+            );
             const rows = await searchDirectoryEntities({
                 query: query.q,
                 publicCategories: categories,
                 entityTypeNames: entityTypes,
-                limit,
-                offset,
+                limit: query.limit + 1,
+                after:
+                    query.cursor === undefined
+                        ? undefined
+                        : codec.decode(query.cursor),
             });
+            const page = cursorPage(rows, query.limit, (row) =>
+                codec.encode(row.position),
+            );
             setCacheControl(context, cacheControlPresets.directories);
             return context.json({
+                nextCursor: page.nextCursor,
                 query: query.q,
-                limit,
-                offset,
-                count: rows.length,
-                results: rows.map((row) => ({
+                items: page.items.map((row) => ({
                     entityId: row.entityId,
                     entityType: row.entityTypeName,
                     category: row.publicCategory,
@@ -188,32 +215,28 @@ const app = {
             });
         },
     ),
-    getPages: route('/pages', async (context) => {
-        const pages = await getCmsPages({ state: 'published' });
-        setCacheControl(context, cacheControlPresets.directories);
-        return context.json(
-            pages
-                .filter((page) => page.publishedAt)
-                .map((page) => ({
-                    slug: page.slug,
-                    title: page.title,
-                    contentKind: page.contentKind,
-                    category: page.category,
-                    tags: page.tags,
-                    state: page.state,
-                    publishedAt: page.publishedAt,
-                    metaTitle: page.metaTitle,
-                    metaDescription: page.metaDescription,
-                    metaImageUrl: page.metaImageUrl,
-                    metaImagePoiX: page.metaImagePoiX,
-                    metaImagePoiY: page.metaImagePoiY,
-                    seoImageUrl: page.seoImageUrl,
-                    canonicalPath: page.canonicalPath,
-                    noIndex: page.noIndex,
-                    updatedAt: page.updatedAt,
-                })),
-        );
-    }),
+    getPages: route(
+        '/pages',
+        zValidator('query', z.object(paginationQuery())),
+        async (context) => {
+            const { limit, cursor } = context.req.valid('query');
+            const pages = await listPublishedCmsPages({
+                limit: limit + 1,
+                beforeId:
+                    cursor === undefined
+                        ? undefined
+                        : pagesCursor.decode(cursor),
+            });
+            const page = cursorPage(pages, limit, (row) =>
+                pagesCursor.encode(row.id),
+            );
+            setCacheControl(context, cacheControlPresets.directories);
+            return context.json({
+                nextCursor: page.nextCursor,
+                items: page.items.map(({ id: _id, ...summary }) => summary),
+            });
+        },
+    ),
     getPagesBySlug: route(
         '/pages/:slug{.+}',
         zValidator(
@@ -295,11 +318,26 @@ const app = {
                 entityType: z.string(),
             }),
         ),
+        zValidator('query', z.object(paginationQuery())),
         async (context) => {
             const { entityType } = context.req.valid('param');
-            const entities = await getEntitiesFormatted(entityType);
+            const { limit, cursor } = context.req.valid('query');
+            const codec = cursorCodec(
+                `directories/entities/${entityType}`,
+                idCursorSchema,
+            );
+            const entities = await getPublishedEntitiesFormattedPage(
+                entityType,
+                {
+                    limit: limit + 1,
+                    afterId:
+                        cursor === undefined ? undefined : codec.decode(cursor),
+                },
+            );
             setCacheControl(context, cacheControlPresets.directories);
-            return context.json(entities);
+            return context.json(
+                cursorPage(entities, limit, (row) => codec.encode(row.id)),
+            );
         },
     ),
     getEntitiesByEntityTypeByEntityId: route(
@@ -383,36 +421,39 @@ const app = {
         '/community-edits/mine',
         describeRoute({
             description:
-                "List the authenticated user's own community edit requests and entity suggestions, newest first, 50 per page, with their review status and the moderator's reply. Pass `nextCursor` back as `before` to read the next older page; it is `null` on the last page. `acceptedCount` is the number of the user's requests that were accepted and applied. Internal reviewer notes, reviewer identity and e-mail addresses are never returned.",
+                "List the authenticated user's own community edit requests and entity suggestions, newest first, with their review status and the moderator's reply.",
             security: authSecurity,
+            responses: paginationResponse(communityEditHistoryItemSchema, {
+                acceptedCount: { type: 'integer', minimum: 0 },
+            }),
         }),
         authValidator(['user', 'admin']),
         zValidator(
             'query',
-            z.object({
-                before: z.coerce.number().int().positive().optional(),
-            }),
+            z.object(paginationQuery(communityEditMinePageSize)),
         ),
         async (context) => {
             const { userId } = context.get('authContext');
-            const { before } = context.req.valid('query');
-            // One extra row tells whether an older page exists.
+            const { limit, cursor } = context.req.valid('query');
+            const codec = cursorCodec(
+                `directories/community-edits/mine/${userId}`,
+                idCursorSchema,
+            );
             const [listedRequests, acceptedCount] = await Promise.all([
                 listCommunityEditRequestsForSubmitter(userId, {
-                    limit: communityEditMinePageSize + 1,
-                    beforeId: before,
+                    limit: limit + 1,
+                    beforeId:
+                        cursor === undefined ? undefined : codec.decode(cursor),
                 }),
                 countAcceptedCommunityEditRequests(userId),
             ]);
-            const requests = listedRequests.slice(0, communityEditMinePageSize);
-            const nextCursor =
-                listedRequests.length > communityEditMinePageSize
-                    ? (requests.at(-1)?.id ?? null)
-                    : null;
+            const page = cursorPage(listedRequests, limit, (row) =>
+                codec.encode(row.id),
+            );
             const entityLabels = new Map(
                 (
                     await getEntityDisplayLabels(
-                        requests.map((request) => request.entityId),
+                        page.items.map((request) => request.entityId),
                     )
                 ).map((entity) => [entity.id, entity.label]),
             );
@@ -420,8 +461,8 @@ const app = {
             context.header('Cache-Control', 'no-store');
             return context.json({
                 acceptedCount,
-                nextCursor,
-                items: requests.map((request) => ({
+                nextCursor: page.nextCursor,
+                items: page.items.map((request) => ({
                     id: request.id,
                     status: communityEditRequestStatus(request.status),
                     ...presentCommunityEditRequest(request, entityLabels),

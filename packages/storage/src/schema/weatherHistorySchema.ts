@@ -24,7 +24,9 @@ export const weatherHistory = pgTable(
         foggy: real('foggy').notNull().default(0),
         thundery: real('thundery').notNull().default(0),
     },
-    (table) => [index('weather_history_recorded_at_idx').on(table.recordedAt)],
+    (table) => [
+        index('weather_history_timeline_idx').on(table.recordedAt, table.id),
+    ],
 );
 
 export type InsertWeatherHistory = Omit<

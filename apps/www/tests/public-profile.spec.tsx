@@ -66,13 +66,16 @@ test.beforeEach(async ({ page }) => {
     );
     await page.route('**/api/directories/entities/block**', (route) =>
         route.fulfill({
-            json: [
-                {
-                    information: { name: 'Block_Grass' },
-                    attributes: {},
-                    prices: { sunflowers: 2 },
-                },
-            ],
+            json: {
+                items: [
+                    {
+                        information: { name: 'Block_Grass' },
+                        attributes: {},
+                        prices: { sunflowers: 2 },
+                    },
+                ],
+                nextCursor: null,
+            },
         }),
     );
     await page.route('**/api/gardens/*/public', (route) => {
@@ -281,7 +284,7 @@ test('keeps a pending like on its original garden while switching gardens', asyn
         }),
     );
     await page.route('**/api/gardens/likes', (route) =>
-        route.fulfill({ json: { gardenIds: [] } }),
+        route.fulfill({ json: { items: [], nextCursor: null } }),
     );
     let release = () => {};
     const blocked = new Promise<void>((resolve) => {

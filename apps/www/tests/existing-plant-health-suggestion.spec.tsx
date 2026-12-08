@@ -10,25 +10,28 @@ async function mockIssues(
     linked = false,
 ) {
     const entityType = kind === 'disease' ? 'plantDisease' : 'plantPest';
-    await page.route(`**/api/directories/entities/${entityType}`, (route) =>
+    await page.route(`**/api/directories/entities/${entityType}**`, (route) =>
         route.fulfill({
-            json: [
-                {
-                    id: 20,
-                    information: { name: 'Već povezano' },
-                    relationships: { affectedPlants: [{ id: 7 }] },
-                },
-                {
-                    id: 21,
-                    information: {
-                        name: 'Postojeći problem',
-                        shortDescription: 'Prepoznatljiv opis problema.',
+            json: {
+                items: [
+                    {
+                        id: 20,
+                        information: { name: 'Već povezano' },
+                        relationships: { affectedPlants: [{ id: 7 }] },
                     },
-                    relationships: {
-                        affectedPlants: [{ id: linked ? 7 : 11 }],
+                    {
+                        id: 21,
+                        information: {
+                            name: 'Postojeći problem',
+                            shortDescription: 'Prepoznatljiv opis problema.',
+                        },
+                        relationships: {
+                            affectedPlants: [{ id: linked ? 7 : 11 }],
+                        },
                     },
-                },
-            ],
+                ],
+                nextCursor: null,
+            },
         }),
     );
     await page.route(
@@ -202,7 +205,7 @@ test('recovers from catalogue and submission errors without losing the selected 
 }) => {
     await mockIssues(page, 'disease');
     await page.route(
-        '**/api/directories/entities/plantDisease',
+        '**/api/directories/entities/plantDisease**',
         (route) => route.fulfill({ status: 500 }),
         { times: 1 },
     );

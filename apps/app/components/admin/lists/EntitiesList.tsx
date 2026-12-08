@@ -95,7 +95,7 @@ async function fetchDirectoryEntitiesPage({
     direction,
     entityTypeName,
     limit,
-    offset,
+    cursor,
     operationIds,
     search,
     sortKey,
@@ -105,7 +105,7 @@ async function fetchDirectoryEntitiesPage({
     direction: DirectoryEntityListSort['direction'];
     entityTypeName: string;
     limit: number;
-    offset: number;
+    cursor?: string;
     operationIds: number[];
     search: string;
     sortKey: DirectoryEntityListSortKey;
@@ -113,11 +113,13 @@ async function fetchDirectoryEntitiesPage({
 }) {
     const searchParams = new URLSearchParams({
         limit: String(limit),
-        offset: String(offset),
         sort: sortKey,
         direction,
     });
 
+    if (cursor) {
+        searchParams.set('cursor', cursor);
+    }
     if (completionFilter) {
         searchParams.set('completion', completionFilter);
     }
@@ -211,7 +213,7 @@ export function EntitiesList({
                 direction: sort.direction,
                 entityTypeName,
                 limit: initialPage.pageSize,
-                offset: pageParam,
+                cursor: pageParam,
                 operationIds,
                 search: normalizedSearch,
                 sortKey: sort.key,
@@ -220,16 +222,16 @@ export function EntitiesList({
         initialData: shouldUseInitialPage
             ? {
                   pages: [initialPage],
-                  pageParams: [0],
+                  pageParams: [undefined],
               }
             : undefined,
-        initialPageParam: 0,
-        getNextPageParam: (lastPage) => lastPage.nextOffset ?? undefined,
+        initialPageParam: undefined as string | undefined,
+        getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
         staleTime: 5000,
     });
     const pages = entitiesQuery.data?.pages ?? [];
     const entities = useMemo(
-        () => pages.flatMap((page) => page.entities),
+        () => pages.flatMap((page) => page.items),
         [pages],
     );
     const inventoryItems = useMemo(

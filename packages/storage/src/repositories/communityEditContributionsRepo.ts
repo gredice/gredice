@@ -45,7 +45,7 @@ export type CommunityContributionPage = {
 const defaultContributionPageLimit = 6;
 const maxContributionPageLimit = 24;
 const defaultSubmitterRequestLimit = 50;
-const maxSubmitterRequestLimit = 100;
+const maxSubmitterRequestLimit = 101;
 const defaultEditorLeaderboardLimit = 5;
 const maxEditorLeaderboardLimit = 25;
 

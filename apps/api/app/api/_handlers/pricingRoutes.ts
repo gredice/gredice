@@ -1,8 +1,19 @@
 import { getPublicPriceCatalog } from '@gredice/storage';
 import { z } from 'zod';
 import { publicSecurity } from '../../../lib/docs/security';
-import { describeRoute, resolver } from '../../../lib/http/apiOpenApi';
+import {
+    describeRoute,
+    resolver,
+    validator,
+} from '../../../lib/http/apiOpenApi';
 import { defineApiRoute } from '../../../lib/http/apiRoute';
+
+import {
+    cursorCodec,
+    cursorPage,
+    paginationQuery,
+    paginationResponse,
+} from '../../../lib/http/pagination';
 
 const route = defineApiRoute();
 
@@ -21,6 +32,8 @@ const priceSchema = z.object({
         .nullable(),
 });
 
+const priceCursor = cursorCodec('pricing', z.string().min(1));
+
 export function createPricingRoutes(loadCatalog = getPublicPriceCatalog) {
     return {
         getRoot: route(
@@ -29,18 +42,22 @@ export function createPricingRoutes(loadCatalog = getPublicPriceCatalog) {
                 description:
                     'Published service prices and recorded reference prices. Missing historical evidence is returned as null.',
                 security: publicSecurity,
-                responses: {
-                    200: {
-                        description: 'Public price catalog',
-                        content: {
-                            'application/json': {
-                                schema: resolver(z.array(priceSchema)),
-                            },
-                        },
-                    },
-                },
+                responses: paginationResponse(resolver(priceSchema)),
             }),
-            async (context) => context.json(await loadCatalog()),
+            validator('query', z.object(paginationQuery())),
+            async (context) => {
+                const { limit, cursor } = context.req.valid('query');
+                const afterKey =
+                    cursor === undefined
+                        ? undefined
+                        : priceCursor.decode(cursor);
+                const rows = await loadCatalog({ afterKey, limit: limit + 1 });
+                return context.json(
+                    cursorPage(rows, limit, (row) =>
+                        priceCursor.encode(row.key),
+                    ),
+                );
+            },
         ),
     };
 }

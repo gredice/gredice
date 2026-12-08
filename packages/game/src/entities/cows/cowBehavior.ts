@@ -125,19 +125,39 @@ export function resolveCowHerdSpacingTarget({
     };
 }
 
-export function cowHerdSpacingIsSafe(
-    position: { x: number; z: number },
-    neighbors: readonly CowHerdNeighbor[],
-    ownId: string,
-) {
-    return neighbors.every(
-        (neighbor) =>
-            neighbor.id === ownId ||
-            Math.hypot(
-                position.x - neighbor.position.x,
-                position.z - neighbor.position.z,
-            ) >= cowHerdMinimumDistance,
-    );
+export function cowHerdStepIsSafe({
+    from,
+    to,
+    neighbors,
+    ownId,
+}: {
+    from: { x: number; z: number };
+    to: { x: number; z: number };
+    neighbors: readonly CowHerdNeighbor[];
+    ownId: string;
+}) {
+    const stepX = to.x - from.x;
+    const stepZ = to.z - from.z;
+    const stepSquared = stepX ** 2 + stepZ ** 2;
+    const minimumSquared = cowHerdMinimumDistance ** 2;
+    return neighbors.every(({ id, position }) => {
+        if (id === ownId) return true;
+        const dx = from.x - position.x;
+        const dz = from.z - position.z;
+        const outward = dx * stepX + dz * stepZ;
+        if (dx ** 2 + dz ** 2 < minimumSquared) {
+            // Moving away is safe even if this step alone cannot clear the herd.
+            return stepSquared > 0 && outward >= 0;
+        }
+        const closest =
+            stepSquared === 0
+                ? 0
+                : Math.max(0, Math.min(1, -outward / stepSquared));
+        return (
+            (dx + closest * stepX) ** 2 + (dz + closest * stepZ) ** 2 >=
+            minimumSquared
+        );
+    });
 }
 
 export function shouldCowYieldBlockedHerdPath(stalledSeconds: number) {

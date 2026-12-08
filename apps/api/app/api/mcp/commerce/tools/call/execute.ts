@@ -17,10 +17,16 @@ import {
 import { z } from 'zod';
 import { upsertCartItemWithDefaultCurrency } from '../../../../../../lib/checkout/defaultCartItemCurrency';
 import {
+    mcpListScope,
+    mcpTimePosition,
+    paginateMcpList,
+} from '../../../../../../lib/mcp/listPagination';
+import {
     assertOperationCartTarget,
     resolveOperationCartTarget,
 } from '../../../../../../lib/mcp/operationCartTarget';
 import { McpOperationNotApplicableError } from '../../../../../../lib/mcp/toolErrors';
+import { type McpToolInput, mcpToolInputs } from '../../../toolInputs';
 
 type McpAuthContext = {
     accountId: string;
@@ -31,6 +37,7 @@ type McpAuthContext = {
 type CommerceEntity = EntityStandardized & {
     description?: string;
     name?: string;
+    updatedAt?: Date | string;
 };
 
 type PlantEntity = EntityStandardized & {
@@ -47,41 +54,16 @@ type PlantSortEntity = EntityStandardized & {
     };
 };
 
-const GetProductsSchema = z.object({
-    query: z.string().optional(),
-    limit: z.number().int().min(1).max(50).default(20),
-    offset: z.number().int().min(0).default(0),
-});
-
-const GetCartSchema = z.object({
-    userId: z.string().optional(),
-});
-
-const AddToCartSchema = z.object({
-    userId: z.string().optional(),
-    productId: z.string().min(1),
-    quantity: z.number().int().min(1).max(100).default(1),
-    gardenId: z.number().int().positive().optional(),
-    raisedBedId: z.number().int().positive().optional(),
-    positionIndex: z.number().int().min(0).optional(),
-    scheduledDate: z.string().optional(),
-});
-
-const AddOperationToCartSchema = z.object({
-    userId: z.string().optional(),
-    operationId: z.coerce.number().int().positive(),
-    quantity: z.number().int().min(1).max(100).default(1),
-    gardenId: z.number().int().positive().optional(),
-    raisedBedId: z.number().int().positive().optional(),
-    positionIndex: z.number().int().min(0).optional(),
-    scheduledDate: z.string().optional(),
-});
-
-const UpdateCartItemSchema = z.object({
-    userId: z.string().optional(),
-    cartItemId: z.coerce.number().int().positive(),
-    quantity: z.number().min(0),
-});
+const legacyCartUser = { userId: z.string().optional() };
+const GetCartSchema = mcpToolInputs['commerce/get-cart'].extend(legacyCartUser);
+const AddToCartSchema =
+    mcpToolInputs['commerce/add-to-cart'].extend(legacyCartUser);
+// Keep the operation-specific error when a caller omits its required raised bed.
+const AddOperationToCartSchema = mcpToolInputs['commerce/add-operation-to-cart']
+    .partial({ raisedBedId: true })
+    .extend(legacyCartUser);
+const UpdateCartItemSchema =
+    mcpToolInputs['commerce/update-cart-item'].extend(legacyCartUser);
 
 function assertUser(inputUserId: string | undefined, auth: McpAuthContext) {
     if (inputUserId && inputUserId !== auth.userId) {
@@ -130,7 +112,10 @@ function formatProduct(product: CommerceEntity) {
     };
 }
 
-async function listProducts(input: z.infer<typeof GetProductsSchema>) {
+async function listProducts(
+    name: 'commerce/get-products' | 'commerce/search-products',
+    input: McpToolInput<'commerce/get-products'>,
+) {
     const products =
         (await getEntitiesFormatted<CommerceEntity>('plantSort')) ?? [];
     const query = input.query?.trim().toLowerCase();
@@ -146,13 +131,21 @@ async function listProducts(input: z.infer<typeof GetProductsSchema>) {
           )
         : products;
 
+    const page = paginateMcpList(
+        filtered,
+        input,
+        mcpListScope(name, query || null),
+        mcpTimePosition,
+        (product) => ({
+            id: product.id,
+            sortAt: new Date(product.updatedAt ?? 0).toISOString(),
+        }),
+        (a, b) => b.sortAt.localeCompare(a.sortAt) || b.id - a.id,
+    );
     return {
-        items: filtered
-            .slice(input.offset, input.offset + input.limit)
-            .map(formatProduct),
+        ...page,
+        items: page.items.map(formatProduct),
         total: filtered.length,
-        limit: input.limit,
-        offset: input.offset,
     };
 }
 
@@ -312,10 +305,10 @@ export async function executeCommerceTool(
     switch (name) {
         case 'commerce/get-products':
         case 'commerce/search-products': {
-            return listProducts(GetProductsSchema.parse(args ?? {}));
+            return listProducts(name, mcpToolInputs[name].parse(args ?? {}));
         }
         case 'commerce/get-product': {
-            const input = z.object({ productId: z.string() }).parse(args);
+            const input = mcpToolInputs[name].parse(args);
             const entityId = productEntityId(input.productId);
             if (!entityId) {
                 throw new Error('Unsupported product id');

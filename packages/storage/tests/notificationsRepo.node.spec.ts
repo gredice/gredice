@@ -1181,37 +1181,30 @@ test('notification center uses one account-safe globally ordered page', async ()
         accountId,
         limit: 2,
         now: new Date('2026-07-16T12:00:00.000Z'),
-        page: 0,
+
         read: true,
         userId,
     });
+    assert.ok(firstPage.nextCursor);
     const secondPage = await getNotificationsForCenter({
+        cursor: firstPage.nextCursor,
         accountId,
         limit: 2,
         now: new Date('2026-07-16T12:00:00.000Z'),
-        page: 1,
-        read: true,
-        userId,
-    });
-    const beyondMaximumPage = await getNotificationsForCenter({
-        accountId,
-        limit: 2,
-        now: new Date('2026-07-16T12:00:00.000Z'),
-        page: 101,
         read: true,
         userId,
     });
     assert.deepEqual(
-        firstPage.map(({ id }) => id),
+        firstPage.items.map(({ id }) => id),
         [accountNewestId, userSecondId],
     );
     assert.deepEqual(
-        secondPage.map(({ id }) => id),
+        secondPage.items.map(({ id }) => id),
         [accountThirdId, userOldestId],
     );
-    assert.deepEqual(beyondMaximumPage, []);
+    assert.equal(secondPage.nextCursor, null);
     const returnedIds = new Set(
-        [...firstPage, ...secondPage].map(({ id }) => id),
+        [...firstPage.items, ...secondPage.items].map(({ id }) => id),
     );
     assert.equal(returnedIds.has(crossAccountId), false);
     assert.equal(returnedIds.has(foreignUserNotificationId), false);
@@ -2026,18 +2019,18 @@ test('recipient lifecycle rows honor account preferences, quiet hours, and indep
         accountId,
         limit: 10,
         now: quietTime,
-        page: 0,
+
         read: false,
         userId: firstUserId,
-    });
+    }).then((page) => page.items);
     const afterQuietHours = await getNotificationsForCenter({
         accountId,
         limit: 10,
         now: new Date('2026-07-17T12:00:00.000Z'),
-        page: 0,
+
         read: false,
         userId: firstUserId,
-    });
+    }).then((page) => page.items);
     assert.equal(
         duringQuietHours.some(({ id }) => id === firstLifecycleId),
         false,
@@ -2052,10 +2045,10 @@ test('recipient lifecycle rows honor account preferences, quiet hours, and indep
                 accountId,
                 limit: 10,
                 now: new Date('2026-07-17T12:00:00.000Z'),
-                page: 0,
+
                 read: false,
                 userId: disabledUserId,
-            })
+            }).then((page) => page.items)
         ).some(({ id }) => id === disabledLifecycleId),
         false,
     );
@@ -2078,10 +2071,10 @@ test('recipient lifecycle rows honor account preferences, quiet hours, and indep
                 accountId,
                 limit: 10,
                 now: new Date('2026-07-17T12:00:00.000Z'),
-                page: 0,
+
                 read: false,
                 userId: disabledUserId,
-            })
+            }).then((page) => page.items)
         ).some(({ id }) => id === disabledLifecycleId),
         false,
     );
@@ -2194,10 +2187,10 @@ test('recipient lifecycle rows honor account preferences, quiet hours, and indep
                 accountId,
                 limit: 10,
                 now: new Date('2026-07-17T12:00:00.000Z'),
-                page: 0,
+
                 read: false,
                 userId: firstUserId,
-            })
+            }).then((page) => page.items)
         ).some(({ id }) => id === firstLifecycleId),
         false,
     );
@@ -2207,10 +2200,10 @@ test('recipient lifecycle rows honor account preferences, quiet hours, and indep
                 accountId,
                 limit: 10,
                 now: new Date('2026-07-17T12:00:00.000Z'),
-                page: 0,
+
                 read: false,
                 userId: secondUserId,
-            })
+            }).then((page) => page.items)
         ).some(({ id }) => id === secondLifecycleId),
         true,
     );
@@ -2334,10 +2327,10 @@ test('customer lifecycle delivery stops after a recipient role changes to driver
                 accountId,
                 limit: 10,
                 now,
-                page: 0,
+
                 read: true,
                 userId,
-            })
+            }).then((page) => page.items)
         ).some(({ id }) => id === notificationId),
         true,
     );
@@ -2372,10 +2365,10 @@ test('customer lifecycle delivery stops after a recipient role changes to driver
                 accountId,
                 limit: 10,
                 now,
-                page: 0,
+
                 read: true,
                 userId,
-            })
+            }).then((page) => page.items)
         ).some(({ id }) => id === notificationId),
         false,
     );

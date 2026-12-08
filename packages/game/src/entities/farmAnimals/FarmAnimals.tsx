@@ -1,6 +1,6 @@
 import type { BlockData } from '@gredice/client';
 import { type ThreeEvent, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
     type Group,
     MathUtils,
@@ -57,7 +57,9 @@ import {
 import {
     type AnimalMovementSurface,
     canAnimalSettleAt,
+    canAnimalTraverseGroundSegment,
     createAnimalBlockedCells,
+    createAnimalMovementSurfaceQuery,
     createAnimalMovementSurfaces,
     getAnimalMovementSurfaceAt,
     getAnimalMovementYAt,
@@ -214,6 +216,7 @@ type FarmAnimalRig = {
 };
 
 const fullTurn = Math.PI * 2;
+const sheepMaxStepHeight = 0.42;
 const treeBlockNames = new Set(['Tree', 'Pine', 'PineAdvent']);
 const clearFarmAnimalWeather = {
     cloudy: 0,
@@ -1021,11 +1024,25 @@ function* planMovingState({
     const walkTo = target.position.clone();
     walkFrom.y = getAnimalMovementYAt(walkFrom, habitat.groundSurfaces);
     walkTo.y = getAnimalMovementYAt(walkTo, habitat.groundSurfaces);
+    const sheep = habitat.species === 'Sheep';
     const pathfinding = yield {
+        allowBlockedTarget:
+            target.behavior === 'home' ||
+            target.behavior === 'cover' ||
+            (habitat.species === 'Goat' &&
+                (target.behavior === 'browse' ||
+                    target.behavior === 'play-hop') &&
+                habitat.rockyAnchors.some(
+                    (anchor) =>
+                        anchor.position.distanceToSquared(target.position) <
+                        0.25 ** 2,
+                )),
         blockedCells: habitat.blockedCells,
         from: walkFrom,
+        maxGroundStepHeight: sheep ? sheepMaxStepHeight : undefined,
         surfaces: habitat.groundSurfaces,
         to: walkTo,
+        traversableCells: sheep ? habitat.groundSurfaces : undefined,
     };
     if (!pathfinding || pathfinding.status === 'unreachable') {
         return null;
@@ -1810,6 +1827,19 @@ function FarmAnimal({
     const targetDebugRef = useRef<Group>(null);
     const runtimeRef = useRef<FarmAnimalRuntimeState | null>(null);
     const pathTask = usePathfindingTask(habitat);
+    const sheepTerrain = useMemo(() => {
+        if (habitat.species !== 'Sheep') return null;
+        const blockedKeys = new Set(
+            habitat.blockedCells.map(({ x, z }) => `${x}:${z}`),
+        );
+        return {
+            querySurface: createAnimalMovementSurfaceQuery(
+                habitat.groundSurfaces,
+            ),
+            isBlocked: ({ x, z }: CatPathCell) =>
+                blockedKeys.has(`${Math.round(x)}:${Math.round(z)}`),
+        };
+    }, [habitat.blockedCells, habitat.groundSurfaces, habitat.species]);
     const homePlacementSignatureRef = useRef(
         `${habitat.home.position.x}:${habitat.home.position.y}:${habitat.home.position.z}:${habitat.home.facingYaw ?? 0}`,
     );
@@ -1916,7 +1946,7 @@ function FarmAnimal({
     });
 
     const homePlacementSignature = `${habitat.home.position.x}:${habitat.home.position.y}:${habitat.home.position.z}:${habitat.home.facingYaw ?? 0}`;
-    useEffect(() => {
+    useLayoutEffect(() => {
         const placementChanged =
             homePlacementSignatureRef.current !== homePlacementSignature;
         homePlacementSignatureRef.current = homePlacementSignature;
@@ -2055,6 +2085,35 @@ function FarmAnimal({
             runtimeRef.current = runtime;
             group.position.copy(habitat.home.position);
             group.rotation.y = habitat.home.facingYaw ?? 0;
+        }
+
+        const terrainChange = pathTask.consumeTerrainChange();
+        if (terrainChange && runtime.phase === 'moving') {
+            const oldTarget = runtime.target;
+            let target: FarmAnimalTarget | undefined = oldTarget;
+            if (oldTarget.behavior === 'home') target = habitat.home;
+            if (oldTarget.behavior === 'cover')
+                target = habitat.covers.find(
+                    (cover) => cover.id === oldTarget.id,
+                );
+            if (oldTarget.behavior === 'wallow')
+                target = habitat.wallow ?? undefined;
+
+            runtime = makeSettledState({
+                habitat,
+                now,
+                random,
+                target: {
+                    behavior: 'home',
+                    id: `stop:${habitat.id}`,
+                    position: group.position.clone(),
+                },
+                timeOfDay,
+                weather,
+            });
+            runtimeRef.current = runtime;
+            if (target && !terrainChange.interrupted)
+                planMovement(group.position, target, now, 'background');
         }
 
         const { gardenAvatarAnimalPetRequest, gardenAvatarPresence } =
@@ -2294,7 +2353,7 @@ function FarmAnimal({
             }
         }
 
-        if (habitat.species === 'Sheep') {
+        if (sheepTerrain) {
             const separation = scaleSheepSeparationOffset({
                 delta,
                 offset: getSheepSeparationOffset({
@@ -2307,19 +2366,17 @@ function FarmAnimal({
                 const separated = group.position.clone();
                 separated.x += separation.x;
                 separated.z += separation.z;
-                separated.y = getAnimalMovementYAt(
-                    separated,
-                    habitat.groundSurfaces,
-                );
-                const cellIsBlocked = habitat.blockedCells.some(
-                    (cell) =>
-                        cell.x === Math.round(separated.x) &&
-                        cell.z === Math.round(separated.z),
-                );
+                const landing = sheepTerrain.querySurface(separated);
                 if (
-                    !cellIsBlocked &&
-                    canAnimalSettleAt(separated, habitat.groundSurfaces)
+                    landing &&
+                    canAnimalTraverseGroundSegment({
+                        ...sheepTerrain,
+                        from: group.position,
+                        to: separated,
+                        maxStepHeight: sheepMaxStepHeight,
+                    })
                 ) {
+                    separated.y = landing.y;
                     group.position.copy(separated);
                 }
             }

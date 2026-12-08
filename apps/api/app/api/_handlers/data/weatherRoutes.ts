@@ -1,11 +1,13 @@
 import {
     getWeatherForecastFarm,
-    getWeatherHistory,
     getWeatherHistoryBounds,
+    getWeatherHistoryPage,
     grediceCached,
     grediceCacheKeys,
 } from '@gredice/storage';
-import { describeRoute } from '../../../../lib/http/apiOpenApi';
+import { z } from 'zod';
+import { publicSecurity } from '../../../../lib/docs/security';
+import { describeRoute, validator } from '../../../../lib/http/apiOpenApi';
 import {
     type ApiContext as Context,
     defineApiRoute,
@@ -15,6 +17,13 @@ import {
     setCacheControl,
 } from '../../../../lib/http/cacheControl';
 import {
+    cursorCodec,
+    cursorPage,
+    paginationQuery,
+    paginationResponse,
+} from '../../../../lib/http/pagination';
+import {
+    alertSortKey,
     type DhmzWeatherAlert,
     filterWeatherAlertsForFarm,
     getDhmzWeatherAlerts,
@@ -75,16 +84,33 @@ const app = {
     getRoot: route(
         '/',
         describeRoute({
-            description: 'Get weather forecast',
+            description: 'List forecast days in date order.',
+            security: publicSecurity,
+            responses: paginationResponse({
+                type: 'object',
+                properties: {
+                    date: { type: 'string', format: 'date' },
+                    entries: { type: 'array', items: { type: 'object' } },
+                },
+            }),
         }),
+        validator('query', z.object(paginationQuery())),
         async (context) => {
             if (context.req.query('weatherBenchmark') !== undefined) {
                 context.header('Cache-Control', 'private, no-store');
                 return context.notFound();
             }
-            const forecast = await getCachedBjelovarForecast();
+            const { limit, cursor } = context.req.valid('query');
+            const codec = cursorCodec('weather-forecast', z.iso.date());
+            const afterDate =
+                cursor === undefined ? undefined : codec.decode(cursor);
+            const forecast = ((await getCachedBjelovarForecast()) ?? []).filter(
+                (day) => !afterDate || day.date > afterDate,
+            );
             setCacheControl(context, cacheControlPresets.weatherShortTerm);
-            return context.json(forecast ?? []);
+            return context.json(
+                cursorPage(forecast, limit, (day) => codec.encode(day.date)),
+            );
         },
     ),
     getNow: route(
@@ -134,44 +160,100 @@ const app = {
     getAlerts: route(
         '/alerts',
         describeRoute({
-            description: 'Get regional weather alerts for a farm',
+            description:
+                'List regional weather alerts for a farm, ordered by severity and onset.',
+            security: publicSecurity,
+            responses: paginationResponse(
+                {
+                    type: 'object',
+                    properties: {
+                        id: { type: 'string' },
+                        onset: { type: 'string', format: 'date-time' },
+                        expires: { type: 'string', format: 'date-time' },
+                    },
+                },
+                { regionCode: { type: 'string' } },
+            ),
         }),
+        validator(
+            'query',
+            z.object({ farmId: z.string().optional(), ...paginationQuery() }),
+        ),
         async (context) => {
-            const farmId = context.req.query('farmId');
+            const { farmId, cursor, limit } = context.req.valid('query');
             const [farm, source] = await Promise.all([
                 getWeatherForecastFarm(farmId),
                 getDhmzWeatherAlerts(),
             ]);
             const alerts = filterWeatherAlertsForFarm(source.alerts, farm);
             setWeatherAlertCacheControl(context, alerts, source.complete);
+            const regionCode = resolveWeatherAlertRegionCode(farm);
+            const codec = cursorCodec(
+                JSON.stringify(['weather-alerts', farmId ?? null, regionCode]),
+                z.string(),
+            );
+            const after =
+                cursor === undefined ? undefined : codec.decode(cursor);
+            const matching =
+                after === undefined
+                    ? alerts
+                    : alerts.filter(
+                          (alert) =>
+                              alertSortKey(alert).localeCompare(after) > 0,
+                      );
             return context.json({
-                alerts,
-                regionCode: resolveWeatherAlertRegionCode(farm),
+                ...cursorPage(matching, limit, (alert) =>
+                    codec.encode(alertSortKey(alert)),
+                ),
+                regionCode,
             });
         },
     ),
     getHistory: route(
         '/history',
         describeRoute({
-            description: 'Get historical weather data',
+            description:
+                'List recorded weather observations in ascending time order within an optional inclusive range.',
+            security: publicSecurity,
+            responses: paginationResponse({
+                type: 'object',
+                properties: {
+                    id: { type: 'integer' },
+                    recordedAt: { type: 'string', format: 'date-time' },
+                },
+            }),
         }),
+        validator(
+            'query',
+            z.object({
+                from: z.string().optional(),
+                to: z.string().optional(),
+                ...paginationQuery(100, 500),
+            }),
+        ),
         async (context) => {
-            const fromParam = context.req.query('from');
-            const toParam = context.req.query('to');
-
+            const {
+                from: fromParam,
+                to: toParam,
+                cursor,
+                limit,
+            } = context.req.valid('query');
             const from = fromParam ? new Date(fromParam) : undefined;
             const to = toParam ? new Date(toParam) : undefined;
-
             if (from && Number.isNaN(from.getTime())) {
                 return context.json({ error: 'Invalid "from" date' }, 400);
             }
             if (to && Number.isNaN(to.getTime())) {
                 return context.json({ error: 'Invalid "to" date' }, 400);
             }
-
-            const history = await getWeatherHistory(from, to);
+            const page = await getWeatherHistoryPage({
+                from,
+                to,
+                limit,
+                cursor,
+            });
             setCacheControl(context, cacheControlPresets.weatherShortTerm);
-            return context.json(history);
+            return context.json(page);
         },
     ),
     getHistoryRange: route(

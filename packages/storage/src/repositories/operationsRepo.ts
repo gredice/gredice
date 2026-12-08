@@ -273,8 +273,8 @@ function parseOperationEventData(value: unknown): OperationEventsAnyPayload {
     return data;
 }
 
-async function fillOperationAggregates(
-    operations: SelectOperation[],
+async function fillOperationAggregates<OperationRow extends SelectOperation>(
+    operations: OperationRow[],
     db: DatabaseClient = storage(),
     readRecoveryContext?: { gardenId: number; sceneOnly?: boolean },
 ) {
@@ -1385,15 +1385,55 @@ export async function getOperations(
     return await fillOperationAggregates(query, db);
 }
 
+export async function getGardenOperationsByTimestampPage(
+    input: {
+        accountId: string;
+        gardenId: number;
+        raisedBedId?: number;
+        visibleRaisedBedIds: number[];
+        limit: number;
+        cursor?: { id: number; sortAt: string };
+    },
+    db: DatabaseClient = storage(),
+) {
+    const rows = await db.query.operations.findMany({
+        extras: {
+            sortAt: sql<string>`to_char(${operations.timestamp}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+                'sort_at',
+            ),
+        },
+        where: and(
+            getOperationsWhere(input),
+            input.raisedBedId === undefined
+                ? or(
+                      isNull(operations.raisedBedId),
+                      input.visibleRaisedBedIds.length > 0
+                          ? inArray(
+                                operations.raisedBedId,
+                                input.visibleRaisedBedIds,
+                            )
+                          : undefined,
+                  )
+                : undefined,
+            input.cursor
+                ? sql`(${operations.timestamp}, ${operations.id}) < (${input.cursor.sortAt}::timestamp, ${input.cursor.id})`
+                : undefined,
+        ),
+        orderBy: [desc(operations.timestamp), desc(operations.id)],
+        limit: input.limit + 1,
+    });
+
+    return fillOperationAggregates(rows, db);
+}
+
 export async function getOperationsPage(
     input: GetOperationsInput & {
-        cursor?: number;
+        cursor?: { id: number; sortAt: string };
         limit?: number;
         includeCompleted?: boolean;
         upcoming?: { from: Date; raisedBedIds: number[] };
     },
 ) {
-    const offset = input.cursor ?? 0;
     const pageSize = input.limit ?? 20;
     const statusExpression = getOperationStatusExpression();
     const taskSortExpression = getOperationTaskSortExpression();
@@ -1404,9 +1444,8 @@ export async function getOperationsPage(
               sql`, `,
           )})`;
     const scheduledDate = getOperationScheduledDateExpression();
-    const sortOrder = input.upcoming
-        ? [asc(scheduledDate), asc(operations.id)]
-        : [desc(taskSortExpression), desc(operations.id)];
+    const sortAt = input.upcoming ? scheduledDate : taskSortExpression;
+    const direction = input.upcoming ? asc : desc;
     const where = and(
         getOperationsWhere(input),
         input.upcoming
@@ -1418,21 +1457,28 @@ export async function getOperationsPage(
               )
             : includeCompletedWhere,
     );
+    const after = input.cursor
+        ? input.upcoming
+            ? sql`(${sortAt}, ${operations.id}) > (${input.cursor.sortAt}::timestamp, ${input.cursor.id})`
+            : sql`(${sortAt}, ${operations.id}) < (${input.cursor.sortAt}::timestamp, ${input.cursor.id})`
+        : undefined;
 
     const [pageRows, totalResult] = await Promise.all([
         storage()
             .select({
                 id: operations.id,
+                // Preserve PostgreSQL's microseconds in the seek boundary.
+                sortAt: sql<string>`to_char(${sortAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
             })
             .from(operations)
-            .where(where)
-            .orderBy(...sortOrder)
-            .offset(offset)
+            .where(and(where, after))
+            .orderBy(direction(sortAt), direction(operations.id))
             .limit(pageSize + 1),
         storage().select({ count: count() }).from(operations).where(where),
     ]);
 
-    const pageIds = pageRows.slice(0, pageSize).map((row) => row.id);
+    const page = pageRows.slice(0, pageSize);
+    const pageIds = page.map((row) => row.id);
     const hydratedItems = await getOperationsByIds(pageIds);
     const hydratedItemsById = new Map(
         hydratedItems.map((item) => [item.id, item]),
@@ -1444,7 +1490,7 @@ export async function getOperationsPage(
 
     return {
         items,
-        nextCursor: pageRows.length > pageSize ? offset + pageSize : null,
+        nextCursor: pageRows.length > pageSize ? (page.at(-1) ?? null) : null,
         total: totalResult[0]?.count ?? 0,
     };
 }

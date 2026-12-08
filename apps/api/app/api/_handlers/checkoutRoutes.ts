@@ -107,7 +107,6 @@ import {
 import { authSecurity } from '../../../lib/docs/security';
 import {
     describeRoute,
-    resolver,
     validator as zValidator,
 } from '../../../lib/http/apiOpenApi';
 import { defineApiRoute } from '../../../lib/http/apiRoute';
@@ -122,8 +121,9 @@ import {
     processItem,
 } from '../../../lib/stripe/processCheckoutSession';
 import {
-    buildSunflowerPackageCatalogResponse,
-    sunflowerPackageCatalogResponseSchema,
+    getSunflowerPackageCatalogPage,
+    sunflowerPackageCatalogQuery,
+    sunflowerPackageCatalogResponses,
 } from '../../../lib/sunflowers/packageCatalog';
 
 const route = defineApiRoute<{ Variables: CheckoutVariables }>();
@@ -191,27 +191,20 @@ const app = {
         '/sunflower-packages',
         describeRoute({
             description:
-                'Get active sunflower packages with eligibility for package checkout',
+                'List active sunflower packages with eligibility for package checkout.',
             security: authSecurity,
-            responses: {
-                200: {
-                    description: 'Active sunflower package catalog',
-                    content: {
-                        'application/json': {
-                            schema: resolver(
-                                sunflowerPackageCatalogResponseSchema,
-                            ),
-                        },
-                    },
-                },
-            },
+            responses: sunflowerPackageCatalogResponses,
         }),
+        zValidator('query', sunflowerPackageCatalogQuery),
         authValidator(['user', 'admin']),
         async (context) => {
             const { accountId } = context.get('authContext');
-            const packages =
-                await getSunflowerPackageEligibilityForAccount(accountId);
-            return context.json(buildSunflowerPackageCatalogResponse(packages));
+            const page = await getSunflowerPackageCatalogPage(
+                'checkout-sunflower-packages',
+                accountId,
+                context.req.valid('query'),
+            );
+            return context.json(page);
         },
     ),
     postCheckout: route(
