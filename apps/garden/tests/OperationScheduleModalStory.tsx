@@ -212,7 +212,7 @@ function createQueryClient(operation: OperationData) {
                 total: historyItems.length,
             },
         ],
-        pageParams: [0],
+        pageParams: [undefined],
     };
 
     queryClient.setQueryData(['currentUser'], { id: 'test-user' });

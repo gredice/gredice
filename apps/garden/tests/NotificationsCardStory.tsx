@@ -54,7 +54,7 @@ function createQueryClient(state: NotificationsCardState) {
     queryClient.setQueryData(
         [
             'notifications',
-            { read: undefined, page: 0, limit: 10, userId: currentUser.id },
+            { read: undefined, limit: 10, userId: currentUser.id },
         ],
         [],
     );

@@ -88,7 +88,9 @@ test('weather history loads only when the graph opens', async ({
                 '/range',
             );
             return route.fulfill({
-                json: isRange ? { from: null, to: null } : [],
+                json: isRange
+                    ? { from: null, to: null }
+                    : { items: [], nextCursor: null },
                 headers: { 'access-control-allow-origin': '*' },
             });
         },
