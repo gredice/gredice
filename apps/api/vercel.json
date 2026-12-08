@@ -17,13 +17,13 @@
         },
         "advent-reminders": {
             "path": "/api/internal/cron/advent-reminders",
-            "schedule": "* * 1-24 12 *",
+            "schedule": "59 * 1-24 12 *",
             "requestMethod": "GET",
             "jitter": 1
         },
         "advent-reminders-opening": {
             "path": "/api/internal/cron/advent-reminders",
-            "schedule": "* 23 30 11 *",
+            "schedule": "59 23 30 11 *",
             "requestMethod": "GET",
             "jitter": 1
         },

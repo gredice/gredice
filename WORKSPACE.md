@@ -182,7 +182,9 @@ Use `pnpm --filter @gredice/directory-types regenerate:cms-types` only when `src
 
 Use `pnpm typecheck --filter <workspace>` for a fast TypeScript compatibility check. Next.js apps run `next typegen` before the native TypeScript 7 CLI, so route, page, and layout types are generated without running a full production build. Production builds opt into Next.js' experimental `useTypeScriptCli` integration for the same compiler.
 
-TypeScript 7 does not expose the compiler API yet. `openapi-typescript` and Storybook's transitive tsconfig and React docgen tooling still require that API, so `pnpm-workspace.yaml` gives those tools the official `@typescript/typescript6` compatibility package and applies the matching patches from `patches/`. Remove that bridge once those dependencies support the TypeScript 7 API.
+Storybook 11 uses the TypeScript 6 compiler API to generate component documentation and Controls. In `apps/storybook/package.json`, `typescript` points to `@typescript/typescript6`, and `@typescript/native` supplies the TypeScript 7 `tsc` binary for type checking.
+
+`openapi-typescript` also uses the TypeScript 6 compiler API. Its compatibility package and patch are configured in `pnpm-workspace.yaml`.
 
 For ordinary `@gredice/game` package changes, this is the default consumer compatibility check:
 
