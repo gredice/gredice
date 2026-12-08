@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { type Group, MathUtils, Vector3 } from 'three';
+import type { GameAssetName } from '../../data/models';
 import {
     sceneFrameRates,
     useSceneTimeInvalidation,
@@ -14,17 +15,35 @@ import {
     dampGardenAvatarAngle,
     prepareGardenAvatarModel,
 } from './GardenAvatar';
+import { resolveGardenAvatarAssetById } from './gardenAvatarAssets';
 import type { GardenVisitorPresence } from './gardenVisitorPresence';
+import { useVisitorGardenAvatarAsset } from './useGardenAvatarAsset';
 
 const remotePositionDamping = 9;
 const remoteRotationDamping = 12;
 
+/** Another visitor, wearing their profile avatar once it has loaded. */
 export function GardenVisitorAvatar({
     presence,
 }: {
     presence: GardenVisitorPresence;
 }) {
-    const gltf = useGameGLTF('FarmerAvatar');
+    const assetName = useVisitorGardenAvatarAsset(
+        resolveGardenAvatarAssetById(presence.avatar),
+    );
+    return assetName ? (
+        <GardenVisitorActor assetName={assetName} presence={presence} />
+    ) : null;
+}
+
+function GardenVisitorActor({
+    assetName,
+    presence,
+}: {
+    assetName: GameAssetName;
+    presence: GardenVisitorPresence;
+}) {
+    const gltf = useGameGLTF(assetName);
     const localView = useGameState((state) => state.gardenAvatarView);
     const actorRef = useRef<Group>(null);
     const targetPositionRef = useRef(new Vector3(...presence.position));
@@ -38,8 +57,8 @@ export function GardenVisitorAvatar({
     const distanceWalkedRef = useRef(0);
     const model = useMemo(() => {
         const scene = gltf.scene.clone(true);
-        return { ...prepareGardenAvatarModel(scene), scene };
-    }, [gltf.scene]);
+        return { ...prepareGardenAvatarModel(scene, assetName), scene };
+    }, [assetName, gltf.scene]);
     const castsRealShadow = localView !== 'overview';
     const updateActorGroundingShadow = useActorGroundingShadow({
         id: `garden-visitor-${presence.id}`,

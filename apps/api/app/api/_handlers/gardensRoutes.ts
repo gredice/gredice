@@ -2469,7 +2469,7 @@ const app = {
         '/:gardenId/public/visitors',
         describeRoute({
             description:
-                'Publish an anonymous visitor position and read other live visitors',
+                'Publish an anonymous visitor position and built-in avatar, and read other live visitors',
             security: publicSecurity,
         }),
         zValidator(

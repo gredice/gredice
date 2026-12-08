@@ -7,7 +7,6 @@ import {
     useLayoutEffect,
     useMemo,
     useRef,
-    useState,
 } from 'react';
 import {
     type Group,
@@ -32,11 +31,6 @@ import {
     getGameQualityAutoProfileMetrics,
 } from '../../scene/gameQuality';
 import {
-    forgetFailedGameGLTF,
-    getGameResourceCache,
-    loadGameGLTF,
-} from '../../scene/resources/gameGLTFResources';
-import {
     sceneFrameRates,
     useSceneTimeInvalidation,
     useSceneWallClockTimeReader,
@@ -48,7 +42,7 @@ import {
     useGameState,
     useGameStateStore,
 } from '../../useGameState';
-import { resolveGameAssetModelUrl, useGameGLTF } from '../../utils/useGameGLTF';
+import { useGameGLTF } from '../../utils/useGameGLTF';
 import { useActorGroundingShadow } from '../animals/ActorGroundingShadows';
 import {
     ActorSpeechBubble,
@@ -79,6 +73,7 @@ import {
     defaultGardenAvatarAsset,
     type GardenAvatarKind,
     getGardenAvatarConfig,
+    getGardenAvatarId,
 } from './gardenAvatarAssets';
 import {
     animateGardenAvatarBugRig,
@@ -135,6 +130,7 @@ import {
     getGardenAvatarZoomStart,
 } from './gardenAvatarZoomView';
 import type { GardenAvatarPresenceState } from './gardenVisitorPresence';
+import { useWornGardenAvatarAsset } from './useGardenAvatarAsset';
 
 export const avatarModelScale = 0.697;
 // Game units above the avatar's feet. `framed` kinds are small enough that
@@ -779,49 +775,6 @@ function GardenAvatarCamera({
             position={entryPositionRef.current}
         />
     );
-}
-
-/**
- * The model the avatar wears. A newly picked model replaces the worn one
- * only once its GLB has loaded, so the actor, its pose and the camera carry
- * on meanwhile, and a load that fails leaves the worn model on. Loading
- * through `loadGameGLTF` registers the GLB with the resource cache even when
- * a later pick wins the race, so the cache can evict it.
- */
-function useWornGardenAvatarAsset(assetName: GameAssetName) {
-    const appBaseUrl = useGameState((state) => state.appBaseUrl);
-    const [wornAssetName, setWornAssetName] = useState(assetName);
-    useEffect(() => {
-        if (assetName === wornAssetName) {
-            return;
-        }
-        const url = resolveGameAssetModelUrl(appBaseUrl, assetName);
-        let current = true;
-        let releaseHandoff: (() => void) | undefined;
-        loadGameGLTF(url).then(
-            () => {
-                if (current) {
-                    // A GLB loaded earlier may be past its grace period, so
-                    // hold it until the avatar's own reference takes over.
-                    releaseHandoff = getGameResourceCache().acquire(
-                        url,
-                        'gltf',
-                    );
-                    setWornAssetName(assetName);
-                }
-            },
-            // Let a later pick, or the next mount, fetch it again.
-            () => forgetFailedGameGLTF(url),
-        );
-        return () => {
-            current = false;
-            // Runs once the avatar wears the model, just before its own
-            // reference is taken in the same commit; the cache sweeps only
-            // on a timer, so the GLB stays loaded in between.
-            releaseHandoff?.();
-        };
-    }, [appBaseUrl, assetName, wornAssetName]);
-    return wornAssetName;
 }
 
 export function GardenAvatar({
@@ -2315,6 +2268,8 @@ export function GardenAvatar({
                 });
             }
             presenceCallbackRef.current?.({
+                // The model on screen, so other visitors see what this one does.
+                avatar: getGardenAvatarId(wornAssetName),
                 crouchAmount: crouchAmountRef.current,
                 grounded: groundedRef.current,
                 headPitch: view === 'overview' ? 0 : pitchRef.current,

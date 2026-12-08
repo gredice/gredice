@@ -6,6 +6,7 @@ import type {
     GardenVisitorPresenceController,
 } from '@gredice/game';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCurrentUser } from '../../hooks/useCurrentUser';
 
 const visitorSessionStorageKey = 'gredice-public-garden-visitor-id';
 const visitorCapabilitySessionStorageKey =
@@ -30,6 +31,7 @@ function isGardenVisitorPresence(
     }
     const position = value.position;
     return (
+        (value.avatar === undefined || typeof value.avatar === 'string') &&
         typeof value.id === 'string' &&
         Array.isArray(position) &&
         position.length === 3 &&
@@ -85,6 +87,13 @@ function getVisitorIdentity() {
 export function usePublicGardenVisitorPresence(
     gardenId: number,
 ): GardenVisitorPresenceController {
+    // The viewer dresses the local avatar from this profile, and presence
+    // then shares that avatar with the other visitors.
+    const { data: currentUser, isPending: currentUserPending } =
+        useCurrentUser();
+    const localAvatarUrl = currentUserPending
+        ? undefined
+        : (currentUser?.avatarUrl ?? null);
     const latestPresenceRef = useRef<GardenAvatarPresenceState | null>(null);
     const visitorCapabilityRef = useRef<string | null>(null);
     const [visitorId, setVisitorId] = useState<string | null>(null);
@@ -209,10 +218,11 @@ export function usePublicGardenVisitorPresence(
 
     return useMemo(
         () => ({
+            localAvatarUrl,
             localVisitorId: visitorId ?? 'visitor-initializing',
             onLocalPresenceChange,
             visitors,
         }),
-        [onLocalPresenceChange, visitorId, visitors],
+        [localAvatarUrl, onLocalPresenceChange, visitorId, visitors],
     );
 }

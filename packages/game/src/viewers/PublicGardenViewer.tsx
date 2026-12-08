@@ -865,18 +865,21 @@ function PublicGardenScene({
                                                             retainedScene.stacks
                                                         }
                                                     />
-                                                    {visitorPresence.visitors.map(
-                                                        (visitor) => (
-                                                            <GardenVisitorAvatar
-                                                                key={visitor.id}
-                                                                presence={
-                                                                    visitor
-                                                                }
-                                                            />
-                                                        ),
-                                                    )}
                                                 </Suspense>
                                             ) : null}
+                                            {/* Each visitor on its own, so loading one never hides the player's avatar. */}
+                                            {visitorPresence?.visitors.map(
+                                                (visitor) => (
+                                                    <Suspense
+                                                        fallback={null}
+                                                        key={visitor.id}
+                                                    >
+                                                        <GardenVisitorAvatar
+                                                            presence={visitor}
+                                                        />
+                                                    </Suspense>
+                                                ),
+                                            )}
                                         </group>
                                         {!capture &&
                                         !gardenAvatarActive &&
@@ -1089,9 +1092,14 @@ export function PublicGardenViewer({
     className,
     visitorPresence,
 }: PublicGardenViewerProps) {
-    const localVisitorAssetName = useCachedLocalVisitorAvatarAsset(
-        Boolean(visitorPresence) && !capture,
+    const hostLocalAvatarUrl = visitorPresence?.localAvatarUrl;
+    const cachedLocalVisitorAssetName = useCachedLocalVisitorAvatarAsset(
+        Boolean(visitorPresence) && !capture && hostLocalAvatarUrl === undefined,
     );
+    const localVisitorAssetName =
+        hostLocalAvatarUrl === undefined || capture
+            ? cachedLocalVisitorAssetName
+            : resolveGardenAvatarAsset(hostLocalAvatarUrl);
     const resolvedAppBaseUrl = appBaseUrl ?? 'https://vrt.gredice.com';
     const resolvedSpriteBaseUrl = spriteBaseUrl ?? resolvedAppBaseUrl;
     const initialTimeLocation = publicGardenTimeLocation(garden);

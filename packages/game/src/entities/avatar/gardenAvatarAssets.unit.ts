@@ -3,9 +3,12 @@ import test from 'node:test';
 import { AVATAR_OPTIONS } from '@gredice/ui/AvatarSelectionMenu';
 import { gameAssetModels } from '../../data/models';
 import {
+    defaultGardenAvatarAsset,
     gardenAvatarAssetsById,
     getGardenAvatarConfig,
+    getGardenAvatarId,
     resolveGardenAvatarAsset,
+    resolveGardenAvatarAssetById,
 } from './gardenAvatarAssets';
 
 test('every profile avatar selects a distinct registered game model', () => {
@@ -53,5 +56,18 @@ test('only known profile avatar URLs select a variant', () => {
         'https://cdn.gredice.com/avatars/unknown.webp',
     ]) {
         assert.equal(resolveGardenAvatarAsset(avatarUrl), 'FarmerAvatar');
+    }
+});
+
+test('visitor presence round-trips every avatar through its profile id', () => {
+    for (const [id, assetName] of gardenAvatarAssetsById) {
+        assert.equal(getGardenAvatarId(assetName), id);
+        assert.equal(resolveGardenAvatarAssetById(id), assetName);
+    }
+});
+
+test('an avatar id this build does not know walks as the default', () => {
+    for (const id of [undefined, '', 'new-avatar-next-year', 'Bumblebee']) {
+        assert.equal(resolveGardenAvatarAssetById(id), defaultGardenAvatarAsset);
     }
 });

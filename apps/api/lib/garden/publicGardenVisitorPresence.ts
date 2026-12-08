@@ -16,6 +16,12 @@ const avatarPositionSchema = z.tuple([
 ]);
 const visitorIdSchema = z.string().uuid();
 const visitorCapabilitySchema = z.string().uuid();
+// A built-in profile avatar id (`garden-frog`). Clients show an id they do
+// not know as the default avatar, so a new avatar needs no API change.
+const visitorAvatarSchema = z
+    .string()
+    .max(40)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 
 export const publicGardenVisitorPresenceBodySchema = z.discriminatedUnion(
     'action',
@@ -23,6 +29,7 @@ export const publicGardenVisitorPresenceBodySchema = z.discriminatedUnion(
         z
             .object({
                 action: z.literal('presence'),
+                avatar: visitorAvatarSchema.optional(),
                 crouchAmount: z.number().finite().min(0).max(1),
                 grounded: z.boolean(),
                 headPitch: z
@@ -50,6 +57,7 @@ export const publicGardenVisitorPresenceBodySchema = z.discriminatedUnion(
 
 const storedPublicGardenVisitorSchema = z
     .object({
+        avatar: visitorAvatarSchema.optional(),
         crouchAmount: z.number(),
         grounded: z.boolean(),
         headPitch: z.number(),
@@ -278,10 +286,10 @@ export async function updatePublicGardenVisitorPresence({
             action: _,
             visitorCapability: __,
             visitorId,
-            ...avatar
+            ...state
         } = presence;
         const visitor: PublicGardenVisitorPresence = {
-            ...avatar,
+            ...state,
             id: visitorId,
             updatedAt: now,
         };

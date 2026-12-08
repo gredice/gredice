@@ -2070,11 +2070,20 @@ falls back to `FarmerAvatar`. Each GLB loads only when it is worn.
   on; picking it again, or the next mount, retries. The new rig takes the
   current pose on its first frame (seated, mid-stride or mid-jump), so
   changing the avatar never resets the walk.
-- In a public garden, `PublicGardenViewer` does not fetch the profile. A
-  signed-in visitor walks as their own avatar only when the host page has
-  already cached it under `['currentUser']`, and as `FarmerAvatar`
-  otherwise. Other visitors always see them as `FarmerAvatar`: visitor
-  presence does not carry the avatar.
+- In a public garden the host gives the viewer the player's avatar
+  (`localAvatarUrl` on the presence controller; www reads the signed-in
+  profile). Without it, `PublicGardenViewer` reads a profile the host has
+  cached under `['currentUser']`, and a visitor signed out walks as
+  `FarmerAvatar`.
+- Visitor presence carries the profile avatar id of the model on screen
+  (`avatar: 'garden-frog'`), never a user id or profile image URL, so
+  other visitors see each one as their own avatar.
+  `GardenVisitorAvatar` shows a visitor once their model has loaded, falls
+  back to `FarmerAvatar` when it cannot load, and swaps in place when they
+  change avatar. Each visitor has its own `Suspense`, so a loading visitor
+  never hides the player's avatar. An id this build does not know (a newer
+  avatar) shows as `FarmerAvatar`, so the API accepts any short id and a new
+  avatar needs no API change.
 
 ### Adding an avatar
 

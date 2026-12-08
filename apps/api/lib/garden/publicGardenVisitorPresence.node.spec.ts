@@ -83,3 +83,68 @@ test('uses the platform client address instead of a prepended forwarded value', 
     });
     assert.equal(publicGardenVisitorClientAddress(headers), 'visitor-address');
 });
+
+test('carries a built-in avatar id with presence and returns it to peers', () => {
+    const localId = '00000000-0000-4000-8000-000000000001';
+    const peerId = '00000000-0000-4000-8000-000000000002';
+    const body = {
+        action: 'presence',
+        avatar: 'garden-frog',
+        crouchAmount: 0,
+        grounded: true,
+        headPitch: 0,
+        movingSpeed: 1,
+        position: [1, 0, 2],
+        view: 'third-person',
+        visitorId: peerId,
+        yaw: 0,
+    };
+    assert.equal(
+        publicGardenVisitorPresenceBodySchema.safeParse(body).success,
+        true,
+    );
+    // Presence without an avatar, as older clients send it, is still valid.
+    const { avatar: _, ...withoutAvatar } = body;
+    assert.equal(
+        publicGardenVisitorPresenceBodySchema.safeParse(withoutAvatar).success,
+        true,
+    );
+
+    const peer = { ...presence(peerId), avatar: 'garden-frog' };
+    const result = selectActivePublicGardenVisitors({
+        entries: { [peerId]: JSON.stringify(peer) },
+        now,
+        visitorId: localId,
+    });
+    assert.deepEqual(result.visitors, [peer]);
+});
+
+test('accepts only a short lowercase avatar id, never a URL or free text', () => {
+    const base = {
+        action: 'presence',
+        crouchAmount: 0,
+        grounded: true,
+        headPitch: 0,
+        movingSpeed: 1,
+        position: [1, 0, 2],
+        view: 'overview',
+        visitorId: '00000000-0000-4000-8000-000000000001',
+        yaw: 0,
+    };
+    for (const avatar of [
+        'https://cdn.gredice.com/avatars/garden-frog.webp',
+        'Garden Frog',
+        'garden--frog',
+        '-frog',
+        '',
+        'a'.repeat(41),
+        42,
+    ]) {
+        assert.equal(
+            publicGardenVisitorPresenceBodySchema.safeParse({ ...base, avatar })
+                .success,
+            false,
+            String(avatar),
+        );
+    }
+});

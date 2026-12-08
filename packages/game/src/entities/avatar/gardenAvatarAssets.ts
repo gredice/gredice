@@ -77,6 +77,26 @@ export const gardenAvatarAssetsById: ReadonlyMap<string, GameAssetName> =
         ['garden-gnome', 'GardenGnomeAvatar'],
     ]);
 
+const gardenAvatarIdsByAsset: ReadonlyMap<GameAssetName, string> = new Map(
+    Array.from(gardenAvatarAssetsById, ([id, assetName]) => [assetName, id]),
+);
+
+/** The profile avatar id an avatar model belongs to. */
+export function getGardenAvatarId(assetName: GameAssetName) {
+    return gardenAvatarIdsByAsset.get(assetName);
+}
+
+/**
+ * The model for a profile avatar id another visitor wears. An id this
+ * build does not know (a newer avatar, or anything else) gets the default.
+ */
+export function resolveGardenAvatarAssetById(id: string | undefined) {
+    return (
+        (id === undefined ? undefined : gardenAvatarAssetsById.get(id)) ??
+        defaultGardenAvatarAsset
+    );
+}
+
 export function resolveGardenAvatarAsset(
     avatarUrl: string | null | undefined,
 ): GameAssetName {
