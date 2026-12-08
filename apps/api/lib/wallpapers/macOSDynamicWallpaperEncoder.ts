@@ -41,7 +41,8 @@ export async function encodeMacOSDynamicWallpaper({
 }) {
     const source = sandboxSource();
     const sandbox = await Sandbox.create({
-        ...(source ? { source } : { runtime: 'node26' }),
+        // The fallback install uses Amazon Linux's dnf.
+        ...(source ? { source } : { image: 'vercel/sandbox/node:al-26' }),
         persistent: false,
         resources: { vcpus: 4 },
         timeout: sandboxTimeoutMs,
