@@ -32,6 +32,7 @@ function isGardenVisitorPresence(
     const position = value.position;
     return (
         (value.avatar === undefined || typeof value.avatar === 'string') &&
+        (value.seated === undefined || typeof value.seated === 'boolean') &&
         typeof value.id === 'string' &&
         Array.isArray(position) &&
         position.length === 3 &&
@@ -121,6 +122,9 @@ export function usePublicGardenVisitorPresence(
         const abortController = new AbortController();
         let active = true;
         let timeout: ReturnType<typeof setTimeout> | undefined;
+        // An API from before avatar presence rejects `avatar` and `seated`
+        // (400); without them the visitor still shares their position.
+        let sendLook = true;
 
         const expireStaleVisitors = () => {
             const staleBefore = Date.now() - 15_000;
@@ -139,11 +143,18 @@ export function usePublicGardenVisitorPresence(
                 return;
             }
 
+            const { avatar, seated, ...motion } = presence;
+            const look =
+                sendLook && (avatar !== undefined || seated !== undefined)
+                    ? { avatar, seated }
+                    : undefined;
+            let retryNow = false;
             try {
                 const response = await fetch(endpoint, {
                     body: JSON.stringify({
                         action: 'presence',
-                        ...presence,
+                        ...motion,
+                        ...look,
                         visitorCapability:
                             visitorCapabilityRef.current ?? undefined,
                         visitorId,
@@ -166,6 +177,9 @@ export function usePublicGardenVisitorPresence(
                         }
                         setVisitors(readVisitors(body));
                     }
+                } else if (response.status === 400 && look) {
+                    sendLook = false;
+                    retryNow = true;
                 } else if (active) {
                     expireStaleVisitors();
                 }
@@ -176,7 +190,7 @@ export function usePublicGardenVisitorPresence(
                 }
             } finally {
                 if (active) {
-                    schedule();
+                    schedule(retryNow ? 0 : presenceRefreshMs);
                 }
             }
         };

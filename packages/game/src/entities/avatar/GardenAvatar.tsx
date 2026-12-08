@@ -130,7 +130,7 @@ import {
     getGardenAvatarZoomStart,
 } from './gardenAvatarZoomView';
 import type { GardenAvatarPresenceState } from './gardenVisitorPresence';
-import { useWornGardenAvatarAsset } from './useGardenAvatarAsset';
+import { useGardenAvatarAsset } from './useGardenAvatarAsset';
 
 export const avatarModelScale = 0.697;
 // Game units above the avatar's feet. `framed` kinds are small enough that
@@ -777,18 +777,7 @@ function GardenAvatarCamera({
     );
 }
 
-export function GardenAvatar({
-    activationRequest = 0,
-    assetName = defaultGardenAvatarAsset,
-    firstRouteAnalyticsQualityTier,
-    initialSpawnPoint,
-    interactiveBlockIds,
-    onInteractBlock,
-    onPresenceChange,
-    roamSeed = 'garden-avatar',
-    showActivationPrompt = true,
-    stacks,
-}: {
+type GardenAvatarProps = {
     activationRequest?: number;
     assetName?: GameAssetName;
     firstRouteAnalyticsQualityTier?: GameQualityProfileTier;
@@ -799,8 +788,35 @@ export function GardenAvatar({
     roamSeed?: string;
     showActivationPrompt?: boolean;
     stacks: Stack[] | undefined;
-}) {
-    const wornAssetName = useWornGardenAvatarAsset(assetName);
+};
+
+/**
+ * The player's avatar. It appears once its model has loaded (the default
+ * when the picked one cannot load) and puts a newly picked model on in
+ * place; see `useGardenAvatarAsset`.
+ */
+export function GardenAvatar({
+    assetName = defaultGardenAvatarAsset,
+    ...props
+}: GardenAvatarProps) {
+    const wornAssetName = useGardenAvatarAsset(assetName);
+    return wornAssetName ? (
+        <WornGardenAvatar {...props} wornAssetName={wornAssetName} />
+    ) : null;
+}
+
+function WornGardenAvatar({
+    activationRequest = 0,
+    firstRouteAnalyticsQualityTier,
+    initialSpawnPoint,
+    interactiveBlockIds,
+    onInteractBlock,
+    onPresenceChange,
+    roamSeed = 'garden-avatar',
+    showActivationPrompt = true,
+    stacks,
+    wornAssetName,
+}: Omit<GardenAvatarProps, 'assetName'> & { wornAssetName: GameAssetName }) {
     const gltf = useGameGLTF(wornAssetName);
     const { data: blockData } = useBlockData();
     const gameStateStore = useGameStateStore();
@@ -2268,8 +2284,13 @@ export function GardenAvatar({
                 });
             }
             presenceCallbackRef.current?.({
-                // The model on screen, so other visitors see what this one does.
-                avatar: getGardenAvatarId(wornAssetName),
+                // The model on screen, so other visitors see what this one
+                // does. The default and standing are left out: their absence
+                // means the same, and the payload stays the old shape.
+                avatar:
+                    wornAssetName === defaultGardenAvatarAsset
+                        ? undefined
+                        : getGardenAvatarId(wornAssetName),
                 crouchAmount: crouchAmountRef.current,
                 grounded: groundedRef.current,
                 headPitch: view === 'overview' ? 0 : pitchRef.current,
@@ -2279,6 +2300,7 @@ export function GardenAvatar({
                     actor.position.y,
                     actor.position.z,
                 ],
+                seated: mountedBoatRef.current || seatPose ? true : undefined,
                 view,
                 yaw: avatarYaw,
             });

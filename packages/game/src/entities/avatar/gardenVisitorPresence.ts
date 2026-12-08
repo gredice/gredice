@@ -2,8 +2,9 @@ import type { GardenAvatarView } from '../../useGameState';
 
 export type GardenAvatarPresenceState = {
     /**
-     * The profile avatar id the visitor wears (`bumblebee`). Only built-in
-     * avatars have one; presence never carries a profile image URL.
+     * The profile avatar id the visitor wears (`bumblebee`), left out for
+     * the default. Only built-in avatars have one; presence never carries a
+     * user id or a profile image URL.
      */
     avatar?: string;
     crouchAmount: number;
@@ -11,6 +12,8 @@ export type GardenAvatarPresenceState = {
     headPitch: number;
     movingSpeed: number;
     position: [number, number, number];
+    /** On a seat or in the boat; left out when standing. */
+    seated?: boolean;
     view: GardenAvatarView;
     yaw: number;
 };

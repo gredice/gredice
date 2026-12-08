@@ -11,12 +11,12 @@ import { resolveGameAssetModelUrl } from '../../utils/useGameGLTF';
 import { defaultGardenAvatarAsset } from './gardenAvatarAssets';
 
 /**
- * Loads an avatar GLB for a swap and calls `onLoaded` once it can be worn,
- * or `onFailed` when it cannot. Returns the effect cleanup.
+ * Loads an avatar GLB and calls `onLoaded` once it can be worn, or
+ * `onFailed` when it cannot. Returns the effect cleanup.
  *
  * Loading through `loadGameGLTF` registers the GLB with the resource cache
  * even when a later pick wins the race, so the cache can evict it. A failed
- * load is forgotten so a later pick, or the next mount, fetches it again.
+ * load is forgotten, so a later attempt fetches it again.
  */
 function loadGardenAvatarForSwap(
     url: string,
@@ -50,65 +50,65 @@ function loadGardenAvatarForSwap(
     };
 }
 
-/**
- * The model the player's avatar wears. A newly picked model replaces the
- * worn one only once its GLB has loaded, so the actor, its pose and the
- * camera carry on meanwhile, and a load that fails leaves the worn model on.
- */
-export function useWornGardenAvatarAsset(assetName: GameAssetName) {
-    const appBaseUrl = useGameState((state) => state.appBaseUrl);
-    const [wornAssetName, setWornAssetName] = useState(assetName);
-    useEffect(() => {
-        if (assetName === wornAssetName) {
-            return;
-        }
-        return loadGardenAvatarForSwap(
-            resolveGameAssetModelUrl(appBaseUrl, assetName),
-            () => setWornAssetName(assetName),
-            () => undefined,
-        );
-    }, [appBaseUrl, assetName, wornAssetName]);
-    return wornAssetName;
-}
+type GardenAvatarLoadFailures = {
+    selection: GameAssetName;
+    assetNames: ReadonlySet<GameAssetName>;
+};
 
 /**
- * The model another visitor wears, or `null` until one has loaded: a visitor
- * appears once their avatar is ready rather than suspending the scene. An
- * avatar that fails to load falls back to the default while nothing is worn,
- * and a later change swaps the worn model once the new one has loaded.
+ * The model an avatar wears, or `null` until one has loaded, so an avatar
+ * appears once it is ready and a load never suspends or throws into the
+ * scene. The player's avatar and every visitor use it.
+ *
+ * - A newly picked model replaces the worn one only once its GLB has
+ *   loaded; the worn one stays on meanwhile and when the load fails.
+ * - While nothing is worn, a model that cannot load falls back to the
+ *   default.
+ * - Each model is tried once per pick, so a lasting outage does not retry
+ *   in a loop. Picking again retries, and so does a model another avatar
+ *   has loaded since.
  */
-export function useVisitorGardenAvatarAsset(assetName: GameAssetName) {
+export function useGardenAvatarAsset(assetName: GameAssetName) {
     const appBaseUrl = useGameState((state) => state.appBaseUrl);
     const [wornAssetName, setWornAssetName] = useState<GameAssetName | null>(
-        () =>
-            isGameGLTFResident(resolveGameAssetModelUrl(appBaseUrl, assetName))
-                ? assetName
-                : null,
+        null,
     );
-    const [failedAssetNames, setFailedAssetNames] = useState<
-        ReadonlySet<GameAssetName>
-    >(() => new Set());
+    const [failures, setFailures] = useState<GardenAvatarLoadFailures>({
+        selection: assetName,
+        assetNames: new Set(),
+    });
+    // A new pick, including picking a failed model again, starts afresh.
+    if (failures.selection !== assetName) {
+        setFailures({ selection: assetName, assetNames: new Set() });
+    }
+    const hasFailed = (candidate: GameAssetName) =>
+        failures.selection === assetName &&
+        failures.assetNames.has(candidate) &&
+        // Another avatar may have loaded it since.
+        !isGameGLTFResident(resolveGameAssetModelUrl(appBaseUrl, candidate));
     const targetAssetName =
-        wornAssetName === null && failedAssetNames.has(assetName)
+        wornAssetName === null && hasFailed(assetName)
             ? defaultGardenAvatarAsset
             : assetName;
+    const targetFailed = hasFailed(targetAssetName);
     useEffect(() => {
-        // Each failed asset is tried once per visitor, so a lasting outage
-        // does not retry in a loop.
-        if (
-            targetAssetName === wornAssetName ||
-            failedAssetNames.has(targetAssetName)
-        ) {
+        if (targetAssetName === wornAssetName || targetFailed) {
             return;
         }
         return loadGardenAvatarForSwap(
             resolveGameAssetModelUrl(appBaseUrl, targetAssetName),
             () => setWornAssetName(targetAssetName),
             () =>
-                setFailedAssetNames(
-                    (failed) => new Set([...failed, targetAssetName]),
-                ),
+                setFailures((previous) => ({
+                    selection: assetName,
+                    assetNames: new Set([
+                        ...(previous.selection === assetName
+                            ? previous.assetNames
+                            : []),
+                        targetAssetName,
+                    ]),
+                })),
         );
-    }, [appBaseUrl, failedAssetNames, targetAssetName, wornAssetName]);
+    }, [appBaseUrl, assetName, targetAssetName, targetFailed, wornAssetName]);
     return wornAssetName;
 }

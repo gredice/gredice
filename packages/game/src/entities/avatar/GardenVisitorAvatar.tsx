@@ -17,7 +17,7 @@ import {
 } from './GardenAvatar';
 import { resolveGardenAvatarAssetById } from './gardenAvatarAssets';
 import type { GardenVisitorPresence } from './gardenVisitorPresence';
-import { useVisitorGardenAvatarAsset } from './useGardenAvatarAsset';
+import { useGardenAvatarAsset } from './useGardenAvatarAsset';
 
 const remotePositionDamping = 9;
 const remoteRotationDamping = 12;
@@ -28,7 +28,7 @@ export function GardenVisitorAvatar({
 }: {
     presence: GardenVisitorPresence;
 }) {
-    const assetName = useVisitorGardenAvatarAsset(
+    const assetName = useGardenAvatarAsset(
         resolveGardenAvatarAssetById(presence.avatar),
     );
     return assetName ? (
@@ -52,6 +52,7 @@ function GardenVisitorActor({
     const targetCrouchAmountRef = useRef(presence.crouchAmount);
     const targetHeadPitchRef = useRef(presence.headPitch);
     const targetGroundedRef = useRef(presence.grounded);
+    const targetSeatedRef = useRef(presence.seated ?? false);
     const movingSpeedRef = useRef(presence.movingSpeed);
     const crouchAmountRef = useRef(presence.crouchAmount);
     const distanceWalkedRef = useRef(0);
@@ -72,6 +73,7 @@ function GardenVisitorActor({
     targetCrouchAmountRef.current = presence.crouchAmount;
     targetHeadPitchRef.current = presence.headPitch;
     targetGroundedRef.current = presence.grounded;
+    targetSeatedRef.current = presence.seated ?? false;
 
     useSceneTimeInvalidation(
         'visitor-avatar',
@@ -159,7 +161,12 @@ function GardenVisitorActor({
             grounded: targetGroundedRef.current,
             headPitch: targetHeadPitchRef.current,
             rig: model.rig,
-            walkAmount: MathUtils.clamp(movingSpeedRef.current / 2.15, 0, 1),
+            // As for the player: a seat or the boat takes the seated pose,
+            // and the boat's speed never walks the legs.
+            seated: targetSeatedRef.current,
+            walkAmount: targetSeatedRef.current
+                ? 0
+                : MathUtils.clamp(movingSpeedRef.current / 2.15, 0, 1),
         });
 
         if (castsRealShadow) {

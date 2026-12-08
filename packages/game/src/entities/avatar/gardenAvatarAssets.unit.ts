@@ -66,6 +66,14 @@ test('visitor presence round-trips every avatar through its profile id', () => {
     }
 });
 
+test('every avatar id passes the visitor presence API rule', () => {
+    // apps/api/lib/garden/publicGardenVisitorPresence.ts visitorAvatarSchema
+    for (const id of gardenAvatarAssetsById.keys()) {
+        assert.ok(id.length <= 32, id);
+        assert.match(id, /^[a-z]+(?:-[a-z]+){0,3}$/);
+    }
+});
+
 test('an avatar id this build does not know walks as the default', () => {
     for (const id of [undefined, '', 'new-avatar-next-year', 'Bumblebee']) {
         assert.equal(resolveGardenAvatarAssetById(id), defaultGardenAvatarAsset);

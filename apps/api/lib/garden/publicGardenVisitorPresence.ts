@@ -16,12 +16,14 @@ const avatarPositionSchema = z.tuple([
 ]);
 const visitorIdSchema = z.string().uuid();
 const visitorCapabilitySchema = z.string().uuid();
-// A built-in profile avatar id (`garden-frog`). Clients show an id they do
-// not know as the default avatar, so a new avatar needs no API change.
+// A built-in profile avatar id (`garden-frog`): lowercase words joined by
+// hyphens, so no account id, number, address or URL can pass. Clients show an
+// id they do not know as the default avatar, so a new avatar needs no API
+// change.
 const visitorAvatarSchema = z
     .string()
-    .max(40)
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+    .max(32)
+    .regex(/^[a-z]+(?:-[a-z]+){0,3}$/);
 
 export const publicGardenVisitorPresenceBodySchema = z.discriminatedUnion(
     'action',
@@ -39,6 +41,7 @@ export const publicGardenVisitorPresenceBodySchema = z.discriminatedUnion(
                     .max(Math.PI / 2),
                 movingSpeed: z.number().finite().min(0).max(10),
                 position: avatarPositionSchema,
+                seated: z.boolean().optional(),
                 view: z.enum(['overview', 'third-person', 'first-person']),
                 visitorCapability: visitorCapabilitySchema.optional(),
                 visitorId: visitorIdSchema,
@@ -55,34 +58,36 @@ export const publicGardenVisitorPresenceBodySchema = z.discriminatedUnion(
     ],
 );
 
-const storedPublicGardenVisitorSchema = z
-    .object({
-        avatar: visitorAvatarSchema.optional(),
-        crouchAmount: z.number(),
-        grounded: z.boolean(),
-        headPitch: z.number(),
-        id: visitorIdSchema,
-        movingSpeed: z.number(),
-        position: avatarPositionSchema,
-        updatedAt: z.number().int(),
-        view: z.enum(['overview', 'third-person', 'first-person']),
-        yaw: z.number(),
-    })
-    .strict();
+// Stored entries drop fields they do not know instead of failing, so a
+// later additive field can be written while this version still reads them.
+const storedPublicGardenVisitorSchema = z.object({
+    avatar: visitorAvatarSchema.optional(),
+    crouchAmount: z.number(),
+    grounded: z.boolean(),
+    headPitch: z.number(),
+    id: visitorIdSchema,
+    movingSpeed: z.number(),
+    position: avatarPositionSchema,
+    seated: z.boolean().optional(),
+    updatedAt: z.number().int(),
+    view: z.enum(['overview', 'third-person', 'first-person']),
+    yaw: z.number(),
+});
 
-const storedVisitorEntrySchema = z
-    .object({
-        capabilityHash: z.string().regex(/^[0-9a-f]{64}$/),
-        visitor: storedPublicGardenVisitorSchema,
-    })
-    .strict();
+const storedVisitorEntrySchema = z.object({
+    capabilityHash: z.string().regex(/^[0-9a-f]{64}$/),
+    visitor: storedPublicGardenVisitorSchema,
+});
 
 export type PublicGardenVisitorPresence = z.infer<
     typeof storedPublicGardenVisitorSchema
 >;
 
+// v3 entries may carry `avatar` and `seated`. v2 readers reject unknown
+// fields and would drop them from the index, so the two versions keep
+// separate keys while both may run (a rollout or a rollback).
 function presenceIndexKey(gardenId: number) {
-    return `public-garden:${gardenId.toString()}:visitors:v2`;
+    return `public-garden:${gardenId.toString()}:visitors:v3`;
 }
 
 function presenceEntryKey(gardenId: number, visitorId: string) {

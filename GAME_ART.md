@@ -2065,9 +2065,13 @@ falls back to `FarmerAvatar`. Each GLB loads only when it is worn.
   only the model they wear. A profile query that cannot run (offline)
   mounts `FarmerAvatar`, and the avatar stays mounted when the profile
   arrives later.
-- `GardenAvatar` puts a newly picked model on only once its GLB has loaded.
-  The worn one stays on screen meanwhile, and a load that fails leaves it
-  on; picking it again, or the next mount, retries. The new rig takes the
+- `useGardenAvatarAsset` decides what an avatar wears, for the player and
+  for every visitor. Nothing renders until a model has loaded, so a load
+  never suspends or throws into the scene, and a picked model that cannot
+  load falls back to `FarmerAvatar`. A newly picked model goes on only once
+  its GLB has loaded, with the worn one on meanwhile and kept when the load
+  fails. Each model is tried once per pick. Picking it again retries, and
+  so does a model another avatar has loaded since. The new rig takes the
   current pose on its first frame (seated, mid-stride or mid-jump), so
   changing the avatar never resets the walk.
 - In a public garden the host gives the viewer the player's avatar
@@ -2076,14 +2080,20 @@ falls back to `FarmerAvatar`. Each GLB loads only when it is worn.
   cached under `['currentUser']`, and a visitor signed out walks as
   `FarmerAvatar`.
 - Visitor presence carries the profile avatar id of the model on screen
-  (`avatar: 'garden-frog'`), never a user id or profile image URL, so
-  other visitors see each one as their own avatar.
-  `GardenVisitorAvatar` shows a visitor once their model has loaded, falls
-  back to `FarmerAvatar` when it cannot load, and swaps in place when they
-  change avatar. Each visitor has its own `Suspense`, so a loading visitor
-  never hides the player's avatar. An id this build does not know (a newer
-  avatar) shows as `FarmerAvatar`, so the API accepts any short id and a new
-  avatar needs no API change.
+  (`avatar: 'garden-frog'`) and whether the visitor sits (`seated`, on a
+  seat or in the boat), so other visitors see each one as their own avatar
+  in the right pose. It never carries a user id or profile image URL; the
+  API accepts only lowercase words joined by hyphens. The default avatar
+  and standing are left out. `GardenVisitorAvatar` shows a visitor once
+  their model has loaded and swaps in place when they change avatar. Each
+  visitor has its own `Suspense`, so a loading visitor never hides the
+  player's avatar. An id this build does not know (a newer avatar) shows
+  as `FarmerAvatar`, so a new avatar needs no API change.
+- Rollout: the API keeps these visitors under a `v3` Redis key, apart from
+  the `v2` entries an older API version reads. Stored entries now ignore
+  unknown fields, so a later additive field needs no new key. If an older
+  API rejects `avatar` or `seated` (400), www stops sending them for that
+  garden visit and keeps sharing the position.
 
 ### Adding an avatar
 

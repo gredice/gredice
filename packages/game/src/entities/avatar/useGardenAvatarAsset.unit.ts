@@ -4,9 +4,13 @@ import { createRoot } from '@react-three/fiber';
 import { act, createElement } from 'react';
 import { Scene } from 'three';
 import type { GameAssetName } from '../../data/models';
-import { getGameResourceCache } from '../../scene/resources/gameGLTFResources';
+import {
+    getGameResourceCache,
+    loadGameGLTF,
+} from '../../scene/resources/gameGLTFResources';
 import { createGameState, GameStateContext } from '../../useGameState';
-import { useVisitorGardenAvatarAsset } from './useGardenAvatarAsset';
+import { resolveGameAssetModelUrl } from '../../utils/useGameGLTF';
+import { useGardenAvatarAsset } from './useGardenAvatarAsset';
 
 // One triangle, enough for GLTFLoader to decode a scene.
 function minimalGLB() {
@@ -66,20 +70,28 @@ function requestUrl(input: unknown) {
     return '';
 }
 
-/** Serves every model, except the ones named in `failing` (HTTP 503). */
+/**
+ * Serves every model except the ones in the returned `failing` set (HTTP
+ * 503), which a test may change as it goes.
+ */
 function serveModels(context: TestContext, failing: readonly GameAssetName[]) {
     const requested: string[] = [];
+    const failingNow = new Set(failing);
     context.mock.method(globalThis, 'fetch', async (input: unknown) => {
         const url = requestUrl(input);
         requested.push(url);
-        if (failing.some((assetName) => url.includes(`/${assetName}.glb`))) {
+        if (
+            [...failingNow].some((assetName) =>
+                url.includes(`/${assetName}.glb`),
+            )
+        ) {
             return new Response(null, { status: 503 });
         }
         return new Response(glb, {
             headers: { 'content-type': 'model/gltf-binary' },
         });
     });
-    return requested;
+    return { failing: failingNow, requested };
 }
 
 async function renderVisitorAsset(
@@ -107,7 +119,7 @@ async function renderVisitorAsset(
     });
     const worn: (GameAssetName | null)[] = [];
     function Probe({ assetName }: { assetName: GameAssetName }) {
-        worn.push(useVisitorGardenAvatarAsset(assetName));
+        worn.push(useGardenAvatarAsset(assetName));
         return null;
     }
     const render = (assetName: GameAssetName) =>
@@ -145,7 +157,7 @@ function restoreGlobal(name: string, descriptor: PropertyDescriptor | undefined)
     }
 }
 
-describe('useVisitorGardenAvatarAsset', () => {
+describe('useGardenAvatarAsset', () => {
     let previousActEnvironment: PropertyDescriptor | undefined;
     let previousProgressEvent: PropertyDescriptor | undefined;
     before(() => {
@@ -205,7 +217,7 @@ describe('useVisitorGardenAvatarAsset', () => {
     });
 
     it('tries each failing avatar once when nothing can load', async (context) => {
-        const requested = serveModels(context, [
+        const { requested } = serveModels(context, [
             'RabbitAvatar',
             'FarmerAvatar',
         ]);
@@ -255,6 +267,52 @@ describe('useVisitorGardenAvatarAsset', () => {
                 'GardenFrogAvatar',
                 'GardenCatAvatar',
             ]);
+        } finally {
+            await visitor.unmount();
+        }
+    });
+
+    it('tries a failed avatar again when it is picked again', async (context) => {
+        const { failing } = serveModels(context, ['BotanistAvatar']);
+        const visitor = await renderVisitorAsset(
+            'https://repick.test',
+            'BotanistAvatar',
+        );
+        try {
+            await settle(() => visitor.latest() !== null);
+            assert.equal(visitor.latest(), 'FarmerAvatar');
+
+            failing.clear();
+            await visitor.render('GardenCatAvatar');
+            await settle(() => visitor.latest() === 'GardenCatAvatar');
+            await visitor.render('BotanistAvatar');
+            await settle(() => visitor.latest() === 'BotanistAvatar');
+            assert.equal(visitor.latest(), 'BotanistAvatar');
+        } finally {
+            await visitor.unmount();
+        }
+    });
+
+    it('wears a failed avatar once another avatar has loaded it', async (context) => {
+        const appBaseUrl = 'https://resident.test';
+        const { failing } = serveModels(context, ['OrchardKeeperAvatar']);
+        const visitor = await renderVisitorAsset(
+            appBaseUrl,
+            'OrchardKeeperAvatar',
+        );
+        try {
+            await settle(() => visitor.latest() !== null);
+            assert.equal(visitor.latest(), 'FarmerAvatar');
+
+            // Another visitor wearing it loads it once the CDN recovers.
+            failing.clear();
+            await loadGameGLTF(
+                resolveGameAssetModelUrl(appBaseUrl, 'OrchardKeeperAvatar'),
+            );
+            // The next presence update renders the visitor again.
+            await visitor.render('OrchardKeeperAvatar');
+            await settle(() => visitor.latest() === 'OrchardKeeperAvatar');
+            assert.equal(visitor.latest(), 'OrchardKeeperAvatar');
         } finally {
             await visitor.unmount();
         }

@@ -84,7 +84,7 @@ test('uses the platform client address instead of a prepended forwarded value', 
     assert.equal(publicGardenVisitorClientAddress(headers), 'visitor-address');
 });
 
-test('carries a built-in avatar id with presence and returns it to peers', () => {
+test('carries a built-in avatar id and the seated pose to peers', () => {
     const localId = '00000000-0000-4000-8000-000000000001';
     const peerId = '00000000-0000-4000-8000-000000000002';
     const body = {
@@ -95,6 +95,7 @@ test('carries a built-in avatar id with presence and returns it to peers', () =>
         headPitch: 0,
         movingSpeed: 1,
         position: [1, 0, 2],
+        seated: true,
         view: 'third-person',
         visitorId: peerId,
         yaw: 0,
@@ -103,14 +104,14 @@ test('carries a built-in avatar id with presence and returns it to peers', () =>
         publicGardenVisitorPresenceBodySchema.safeParse(body).success,
         true,
     );
-    // Presence without an avatar, as older clients send it, is still valid.
-    const { avatar: _, ...withoutAvatar } = body;
+    // Presence without them, as older clients send it, is still valid.
+    const { avatar: _, seated: __, ...withoutLook } = body;
     assert.equal(
-        publicGardenVisitorPresenceBodySchema.safeParse(withoutAvatar).success,
+        publicGardenVisitorPresenceBodySchema.safeParse(withoutLook).success,
         true,
     );
 
-    const peer = { ...presence(peerId), avatar: 'garden-frog' };
+    const peer = { ...presence(peerId), avatar: 'garden-frog', seated: true };
     const result = selectActivePublicGardenVisitors({
         entries: { [peerId]: JSON.stringify(peer) },
         now,
@@ -119,7 +120,7 @@ test('carries a built-in avatar id with presence and returns it to peers', () =>
     assert.deepEqual(result.visitors, [peer]);
 });
 
-test('accepts only a short lowercase avatar id, never a URL or free text', () => {
+test('accepts only a short lowercase avatar id, never an account id, number or URL', () => {
     const base = {
         action: 'presence',
         crouchAmount: 0,
@@ -131,13 +132,25 @@ test('accepts only a short lowercase avatar id, never a URL or free text', () =>
         visitorId: '00000000-0000-4000-8000-000000000001',
         yaw: 0,
     };
+    for (const avatar of ['young-farmer-girl', 'ladybug']) {
+        assert.equal(
+            publicGardenVisitorPresenceBodySchema.safeParse({ ...base, avatar })
+                .success,
+            true,
+            avatar,
+        );
+    }
     for (const avatar of [
         'https://cdn.gredice.com/avatars/garden-frog.webp',
+        '00000000-0000-4000-8000-000000000002',
+        'user-42',
+        'ana@example.com',
         'Garden Frog',
         'garden--frog',
         '-frog',
+        'one-two-three-four-five',
         '',
-        'a'.repeat(41),
+        'a'.repeat(33),
         42,
     ]) {
         assert.equal(
@@ -147,4 +160,16 @@ test('accepts only a short lowercase avatar id, never a URL or free text', () =>
             String(avatar),
         );
     }
+});
+
+test('reads entries with fields a newer version adds', () => {
+    const peerId = '00000000-0000-4000-8000-000000000002';
+    const result = selectActivePublicGardenVisitors({
+        entries: { [peerId]: { ...presence(peerId), mood: 'cheerful' } },
+        now,
+        visitorId: '00000000-0000-4000-8000-000000000001',
+    });
+
+    assert.deepEqual(result.visitors, [presence(peerId)]);
+    assert.deepEqual(result.staleVisitorIds, []);
 });
