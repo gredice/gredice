@@ -12,6 +12,7 @@ export const gameResourceGraceMs = 30_000;
 let sharedCache: GameResourceCache<ReturnType<typeof setTimeout>> | null = null;
 
 let publishQueued = false;
+const changeListeners = new Set<() => void>();
 
 // A garden mount acquires hundreds of references in one commit; publish the
 // profile snapshot once per task instead of once per reference.
@@ -25,7 +26,19 @@ function publishSnapshot() {
                 sceneResourceCache: sharedCache.getSnapshot(),
             });
         }
+        for (const listener of changeListeners) listener();
     });
+}
+
+/**
+ * Calls `listener` after the cache changes (a GLTF loaded, held, released or
+ * evicted), at most once per task. Returns the unsubscribe.
+ */
+export function subscribeGameResourceCache(listener: () => void) {
+    changeListeners.add(listener);
+    return () => {
+        changeListeners.delete(listener);
+    };
 }
 
 export function getGameResourceCache() {

@@ -12,6 +12,8 @@ const visitorSessionStorageKey = 'gredice-public-garden-visitor-id';
 const visitorCapabilitySessionStorageKey =
     'gredice-public-garden-visitor-capability';
 const presenceRefreshMs = 500;
+// The API rejects a faster sample (a cactus bounce can report about 20).
+const maximumPresenceSpeed = 10;
 const visitorIdPattern =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -46,6 +48,24 @@ function isGardenVisitorPresence(
             value.view === 'third-person' ||
             value.view === 'first-person') &&
         isFiniteNumber(value.updatedAt)
+    );
+}
+
+/**
+ * Whether a 400 says the API does not know `avatar` or `seated`, as an API
+ * from before avatar presence answers. Any other 400 is a bad sample.
+ */
+function rejectsLook(value: unknown) {
+    return (
+        isRecord(value) &&
+        Array.isArray(value.error) &&
+        value.error.some(
+            (issue) =>
+                isRecord(issue) &&
+                issue.code === 'unrecognized_keys' &&
+                Array.isArray(issue.keys) &&
+                issue.keys.some((key) => key === 'avatar' || key === 'seated'),
+        )
     );
 }
 
@@ -123,7 +143,8 @@ export function usePublicGardenVisitorPresence(
         let active = true;
         let timeout: ReturnType<typeof setTimeout> | undefined;
         // An API from before avatar presence rejects `avatar` and `seated`
-        // (400); without them the visitor still shares their position.
+        // as unrecognized keys (400). Without them, for the rest of this
+        // visit, the visitor still shares their position.
         let sendLook = true;
 
         const expireStaleVisitors = () => {
@@ -154,6 +175,10 @@ export function usePublicGardenVisitorPresence(
                     body: JSON.stringify({
                         action: 'presence',
                         ...motion,
+                        movingSpeed: Math.min(
+                            motion.movingSpeed,
+                            maximumPresenceSpeed,
+                        ),
                         ...look,
                         visitorCapability:
                             visitorCapabilityRef.current ?? undefined,
@@ -177,7 +202,11 @@ export function usePublicGardenVisitorPresence(
                         }
                         setVisitors(readVisitors(body));
                     }
-                } else if (response.status === 400 && look) {
+                } else if (
+                    response.status === 400 &&
+                    look &&
+                    rejectsLook(await response.json().catch(() => null))
+                ) {
                     sendLook = false;
                     retryNow = true;
                 } else if (active) {

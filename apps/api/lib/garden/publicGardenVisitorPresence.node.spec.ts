@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+    attachPublicGardenVisitorLooks,
     publicGardenVisitorClientAddress,
     publicGardenVisitorPresenceBodySchema,
     selectActivePublicGardenVisitors,
@@ -111,13 +112,28 @@ test('carries a built-in avatar id and the seated pose to peers', () => {
         true,
     );
 
-    const peer = { ...presence(peerId), avatar: 'garden-frog', seated: true };
+    // The look is stored beside the entry and added to the selected peers.
     const result = selectActivePublicGardenVisitors({
-        entries: { [peerId]: JSON.stringify(peer) },
+        entries: { [peerId]: JSON.stringify(presence(peerId)) },
         now,
         visitorId: localId,
     });
-    assert.deepEqual(result.visitors, [peer]);
+    assert.deepEqual(
+        attachPublicGardenVisitorLooks(result.visitors, {
+            [peerId]: JSON.stringify({ avatar: 'garden-frog', seated: true }),
+        }),
+        [{ ...presence(peerId), avatar: 'garden-frog', seated: true }],
+    );
+    // No stored look, or one that does not parse, is the default.
+    assert.deepEqual(
+        attachPublicGardenVisitorLooks(result.visitors, {
+            [peerId]: '{"avatar":"https://example.com/a.png"}',
+        }),
+        [presence(peerId)],
+    );
+    assert.deepEqual(attachPublicGardenVisitorLooks(result.visitors, {}), [
+        presence(peerId),
+    ]);
 });
 
 test('accepts only a short lowercase avatar id, never an account id, number or URL', () => {

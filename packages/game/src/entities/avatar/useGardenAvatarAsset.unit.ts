@@ -309,8 +309,7 @@ describe('useGardenAvatarAsset', () => {
             await loadGameGLTF(
                 resolveGameAssetModelUrl(appBaseUrl, 'OrchardKeeperAvatar'),
             );
-            // The next presence update renders the visitor again.
-            await visitor.render('OrchardKeeperAvatar');
+            // No re-render from the visitor's side: the cache tells the hook.
             await settle(() => visitor.latest() === 'OrchardKeeperAvatar');
             assert.equal(visitor.latest(), 'OrchardKeeperAvatar');
         } finally {

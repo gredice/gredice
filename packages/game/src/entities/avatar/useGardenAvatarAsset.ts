@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { GameAssetName } from '../../data/models';
 import {
     forgetFailedGameGLTF,
     getGameResourceCache,
     isGameGLTFResident,
     loadGameGLTF,
+    subscribeGameResourceCache,
 } from '../../scene/resources/gameGLTFResources';
 import { useGameState } from '../../useGameState';
 import { resolveGameAssetModelUrl } from '../../utils/useGameGLTF';
@@ -50,6 +51,8 @@ function loadGardenAvatarForSwap(
     };
 }
 
+const noFailures: ReadonlySet<GameAssetName> = new Set();
+
 type GardenAvatarLoadFailures = {
     selection: GameAssetName;
     assetNames: ReadonlySet<GameAssetName>;
@@ -81,11 +84,25 @@ export function useGardenAvatarAsset(assetName: GameAssetName) {
     if (failures.selection !== assetName) {
         setFailures({ selection: assetName, assetNames: new Set() });
     }
+    const failedAssetNames =
+        failures.selection === assetName ? failures.assetNames : noFailures;
+    // A failed model another avatar has loaded since can be worn after all;
+    // the subscription re-renders this avatar when that happens.
+    const residentFailures = useSyncExternalStore(
+        subscribeGameResourceCache,
+        () =>
+            [...failedAssetNames]
+                .filter((candidate) =>
+                    isGameGLTFResident(
+                        resolveGameAssetModelUrl(appBaseUrl, candidate),
+                    ),
+                )
+                .join(' '),
+        () => '',
+    );
     const hasFailed = (candidate: GameAssetName) =>
-        failures.selection === assetName &&
-        failures.assetNames.has(candidate) &&
-        // Another avatar may have loaded it since.
-        !isGameGLTFResident(resolveGameAssetModelUrl(appBaseUrl, candidate));
+        failedAssetNames.has(candidate) &&
+        !residentFailures.split(' ').includes(candidate);
     const targetAssetName =
         wornAssetName === null && hasFailed(assetName)
             ? defaultGardenAvatarAsset
