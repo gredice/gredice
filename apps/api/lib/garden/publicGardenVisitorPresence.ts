@@ -79,19 +79,20 @@ const storedVisitorEntrySchema = z.object({
 });
 
 // How a visitor looks, stored beside the entry under its own key so older
-// versions never read it. Left out (and the key absent) for the default
-// avatar standing.
+// versions never read it, and written in the same transaction. Its
+// `updatedAt` is the entry's: a look applies only to the heartbeat that wrote
+// it, so a heartbeat without one (the default avatar standing, or one an
+// older version handled) shows the default.
 const storedVisitorLookSchema = z.object({
     avatar: visitorAvatarSchema.optional(),
     seated: z.boolean().optional(),
+    updatedAt: z.number().int(),
 });
-
-type PublicGardenVisitorLook = z.infer<typeof storedVisitorLookSchema>;
 
 export type PublicGardenVisitorPresence = z.infer<
     typeof storedPublicGardenVisitorSchema
 > &
-    PublicGardenVisitorLook;
+    Omit<z.infer<typeof storedVisitorLookSchema>, 'updatedAt'>;
 
 function presenceIndexKey(gardenId: number) {
     return `public-garden:${gardenId.toString()}:visitors:v2`;
@@ -128,7 +129,10 @@ function parseStoredJson<T>(
     }
 }
 
-/** Adds each visitor's stored look (avatar, seated); a missing look is the default. */
+/**
+ * Adds each visitor's stored look (avatar, seated) when it belongs to their
+ * current entry. A missing or older look is the default.
+ */
 export function attachPublicGardenVisitorLooks(
     visitors: PublicGardenVisitorPresence[],
     looks: Record<string, unknown>,
@@ -138,7 +142,11 @@ export function attachPublicGardenVisitorLooks(
             storedVisitorLookSchema,
             looks[visitor.id],
         );
-        return look.success ? { ...visitor, ...look.data } : visitor;
+        if (!look.success || look.data.updatedAt !== visitor.updatedAt) {
+            return visitor;
+        }
+        const { updatedAt: _, ...appearance } = look.data;
+        return { ...visitor, ...appearance };
     });
 }
 
@@ -304,11 +312,7 @@ export async function updatePublicGardenVisitorPresence({
     const entryKey = presenceEntryKey(gardenId, presence.visitorId);
     const lookKey = presenceLookKey(gardenId, presence.visitorId);
     try {
-        const [storedEntry, storedLook] = await client.mget<unknown[]>(
-            entryKey,
-            lookKey,
-        );
-        const existing = parseStoredEntry(storedEntry);
+        const existing = parseStoredEntry(await client.get(entryKey));
         if (
             existing.success &&
             (!presence.visitorCapability ||
@@ -329,16 +333,16 @@ export async function updatePublicGardenVisitorPresence({
         } = presence;
         const visitor = { ...motion, id: visitorId, updatedAt: now };
 
+        // One transaction, so peers never see a new look at an old position.
+        const write = client.multi();
         if (avatar !== undefined || seated !== undefined) {
-            await client.set(
+            write.set(
                 lookKey,
-                { avatar, seated },
+                { avatar, seated, updatedAt: now },
                 { ex: presenceKeyLifetimeSeconds },
             );
-        } else if (storedLook !== null && storedLook !== undefined) {
-            await client.del(lookKey);
         }
-        await client.set(
+        write.set(
             entryKey,
             {
                 capabilityHash: capabilityHash(visitorCapability),
@@ -346,6 +350,7 @@ export async function updatePublicGardenVisitorPresence({
             },
             { ex: presenceKeyLifetimeSeconds },
         );
+        await write.exec();
         await client.zadd(indexKey, { member: visitorId, score: now });
         await client.zremrangebyscore(
             indexKey,

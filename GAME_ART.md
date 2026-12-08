@@ -2092,11 +2092,14 @@ falls back to `FarmerAvatar`. Each GLB loads only when it is worn.
 - Rollout: the visitor entry in Redis keeps the shape older API versions
   read, so every version shares one list of visitors and one capability.
   `avatar` and `seated` are stored beside it under its own `:look` key,
-  which only a newer API reads and which goes when the visitor returns to
-  the default standing or leaves. Readers ignore fields they do not know.
-  If an older API rejects `avatar` or `seated` as unrecognized keys (400),
-  www stops sending them for that garden visit and keeps sharing the
-  position. Any other 400 is a bad sample and changes nothing.
+  which only a newer API reads, written in the same transaction as the
+  entry. The look carries the entry's `updatedAt` and applies only to the
+  heartbeat that wrote it, so a heartbeat without one (the default
+  standing, or one an older API handled) shows the default. Readers ignore
+  fields they do not know. If an older API rejects `avatar` or `seated` as
+  unrecognized keys (400), www stops sending them for that garden visit
+  and keeps sharing the position. Any other 400 is a bad sample and
+  changes nothing.
 - A failed model another avatar has loaded since is worn without waiting:
   `useGardenAvatarAsset` subscribes to the resource cache
   (`subscribeGameResourceCache`) while a pick has failed.

@@ -14,7 +14,25 @@ function sortedSet(key: string) {
     }
     return set;
 }
+function storeJson(key: string, value: unknown) {
+    // Upstash stores objects as JSON.
+    values.set(key, JSON.stringify(value));
+}
 const fakeRedis = {
+    multi() {
+        const queued: (() => void)[] = [];
+        const transaction = {
+            set(key: string, value: unknown) {
+                queued.push(() => storeJson(key, value));
+                return transaction;
+            },
+            async exec() {
+                for (const command of queued) command();
+                return queued.map(() => 'OK');
+            },
+        };
+        return transaction;
+    },
     async del(...keys: string[]) {
         for (const key of keys) values.delete(key);
         return keys.length;
@@ -32,8 +50,7 @@ const fakeRedis = {
         return keys.map((key) => values.get(key) ?? null);
     },
     async set(key: string, value: unknown) {
-        // Upstash stores objects as JSON.
-        values.set(key, JSON.stringify(value));
+        storeJson(key, value);
         return 'OK';
     },
     async zadd(key: string, entry: { member: string; score: number }) {
@@ -60,6 +77,13 @@ const fakeRedis = {
         return 0;
     },
 };
+
+// Each heartbeat of a visitor comes about half a second after the last.
+let clock = Date.parse('2026-12-08T12:00:00.000Z');
+mock.method(Date, 'now', () => {
+    clock += 500;
+    return clock;
+});
 
 mock.module('@gredice/storage', {
     exports: { ...storage, redisCacheClient: () => fakeRedis },
@@ -128,6 +152,15 @@ async function update(
     return result;
 }
 
+const lookOf = (result: Awaited<ReturnType<typeof update>>) => {
+    assert.ok(result.status === 'ok');
+    return result.visitors.map(({ avatar, id, seated }) => ({
+        avatar,
+        id,
+        seated,
+    }));
+};
+
 test('shares a visitor look while every API version reads the same entry', async () => {
     const frog = await update(frogId, { avatar: 'garden-frog', seated: true });
     assert.ok(frog.status === 'ok');
@@ -143,22 +176,32 @@ test('shares a visitor look while every API version reads the same entry', async
 
     const peer = await update(peerId, {});
     assert.ok(peer.status === 'ok');
-    assert.deepEqual(
-        peer.visitors.map(({ avatar, id, seated }) => ({ avatar, id, seated })),
-        [{ avatar: 'garden-frog', id: frogId, seated: true }],
-    );
+    const peerCapability = peer.visitorCapability;
+    assert.deepEqual(lookOf(peer), [
+        { avatar: 'garden-frog', id: frogId, seated: true },
+    ]);
     // The default look stores nothing beside the entry.
     assert.equal(values.has(`${entryKey(peerId)}:look`), false);
 
-    // Back to the default avatar, standing: the stored look goes.
+    // Back to the default avatar, standing: the old look no longer applies.
     await update(frogId, {}, frogCapability);
-    assert.equal(values.has(`${entryKey(frogId)}:look`), false);
-    const peerAgain = await update(peerId, {}, peer.visitorCapability);
-    assert.ok(peerAgain.status === 'ok');
-    assert.deepEqual(
-        peerAgain.visitors.map(({ avatar, seated }) => ({ avatar, seated })),
-        [{ avatar: undefined, seated: undefined }],
+    assert.deepEqual(lookOf(await update(peerId, {}, peerCapability)), [
+        { avatar: undefined, id: frogId, seated: undefined },
+    ]);
+
+    // A heartbeat an older API version handles rewrites only the entry, so a
+    // look from an earlier heartbeat must not come back with it.
+    await update(frogId, { avatar: 'ladybug', seated: true }, frogCapability);
+    const entry = previousEntrySchema.parse(
+        JSON.parse(String(values.get(entryKey(frogId)))),
     );
+    storeJson(entryKey(frogId), {
+        ...entry,
+        visitor: { ...entry.visitor, updatedAt: Date.now() },
+    });
+    assert.deepEqual(lookOf(await update(peerId, {}, peerCapability)), [
+        { avatar: undefined, id: frogId, seated: undefined },
+    ]);
 
     // Leaving removes the entry and the look.
     await update(frogId, { avatar: 'ladybug' }, frogCapability);

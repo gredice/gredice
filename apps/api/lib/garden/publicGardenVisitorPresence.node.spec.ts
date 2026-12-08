@@ -120,17 +120,27 @@ test('carries a built-in avatar id and the seated pose to peers', () => {
     });
     assert.deepEqual(
         attachPublicGardenVisitorLooks(result.visitors, {
-            [peerId]: JSON.stringify({ avatar: 'garden-frog', seated: true }),
+            [peerId]: JSON.stringify({
+                avatar: 'garden-frog',
+                seated: true,
+                updatedAt: now,
+            }),
         }),
         [{ ...presence(peerId), avatar: 'garden-frog', seated: true }],
     );
-    // No stored look, or one that does not parse, is the default.
-    assert.deepEqual(
-        attachPublicGardenVisitorLooks(result.visitors, {
-            [peerId]: '{"avatar":"https://example.com/a.png"}',
-        }),
-        [presence(peerId)],
-    );
+    // A look from another heartbeat, a missing look, or one that does not
+    // parse is the default.
+    for (const look of [
+        JSON.stringify({ avatar: 'garden-frog', updatedAt: now - 500 }),
+        JSON.stringify({ avatar: 'garden-frog' }),
+        JSON.stringify({ avatar: 'https://example.com/a.png', updatedAt: now }),
+    ]) {
+        assert.deepEqual(
+            attachPublicGardenVisitorLooks(result.visitors, { [peerId]: look }),
+            [presence(peerId)],
+            look,
+        );
+    }
     assert.deepEqual(attachPublicGardenVisitorLooks(result.visitors, {}), [
         presence(peerId),
     ]);
