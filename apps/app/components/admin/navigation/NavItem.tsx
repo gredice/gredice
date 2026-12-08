@@ -44,8 +44,8 @@ export function NavItem({
     };
 
     const itemClassName = [
-        'group/nav-item relative flex w-full items-center gap-2 rounded-md text-sm outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-        compact ? 'h-9 justify-center px-0' : 'h-8 pr-2 pl-1',
+        'group/nav-item relative flex items-center gap-2 rounded-md text-sm outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+        compact ? 'size-9 justify-center' : 'h-8 w-full pr-2 pl-1',
         selected
             ? 'bg-muted text-foreground shadow-xs ring-1 ring-border/40'
             : 'text-foreground hover:bg-muted/70',
