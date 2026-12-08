@@ -133,12 +133,17 @@ test('groups by physical identifier and combines the bed and requester filters',
     await mount(<ApprovalTaskListHarness grouped />);
 
     const queue = page.getByRole('region', { name: 'Zahtjevi za odobrenje' });
-    await expect(queue.getByRole('heading', { level: 2 })).toHaveText([
+    const headings = queue.getByRole('heading', { level: 2 });
+    const bedLabels = [
         'Gredica 2',
         'Gredica 10',
         'Gredica #118',
         'Bez gredice',
-    ]);
+    ];
+    await expect(headings).toHaveCount(bedLabels.length);
+    for (const [index, label] of bedLabels.entries()) {
+        await expect(headings.nth(index)).toHaveAccessibleName(label);
+    }
     const bed = queue.getByRole('list', { name: 'Gredica 2', exact: true });
     const rows = bed.getByRole('listitem');
     await expect(rows).toHaveCount(3);
