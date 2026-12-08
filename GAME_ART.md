@@ -2100,6 +2100,14 @@ falls back to `FarmerAvatar`. Each GLB loads only when it is worn.
   unrecognized keys (400), www stops sending them for that garden visit
   and keeps sharing the position. Any other 400 is a bad sample and
   changes nothing.
+- Known limits of the `:look` key, each lasting one heartbeat (about half a
+  second): two heartbeats of one visitor in the same millisecond can show
+  the earlier look; a failed entry write in the transaction shows the old
+  position with the default look; while two API versions serve at once, a
+  visitor's look can flicker between them. Once every API version reads
+  entries leniently (from this change on), a later change can store
+  `avatar` and `seated` in the entry itself, written with one `SET`, and
+  drop the `:look` key.
 - A failed model another avatar has loaded since is worn without waiting:
   `useGardenAvatarAsset` subscribes to the resource cache
   (`subscribeGameResourceCache`) while a pick has failed.
