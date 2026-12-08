@@ -84,7 +84,7 @@ import { GameThemeScene } from './hooks/useGameThemeScene';
 import { useSceneCurrentGarden } from './hooks/useSceneCurrentGarden';
 import { useSyncGardenBackgroundPalette } from './hooks/useSyncGardenBackgroundPalette';
 import { useWeatherNow } from './hooks/useWeatherNow';
-import { DebugHud } from './hud/DebugHud';
+import { DebugHudDynamic } from './hud/DebugHudDynamic';
 import { DetailedRaisedBedInspectionModal } from './hud/DetailedRaisedBedInspectionModal';
 import { usePendingHudPlacementActive } from './hud/pendingHudPlacement';
 import { RaisedBedNotificationBubbles } from './hud/RaisedBedNotificationBubbles';
@@ -1045,7 +1045,7 @@ export function GameScene({
                     suppressOpeningHud={suppressOpeningHud}
                 />
             )}
-            {hideHud && showDebugHud && <DebugHud />}
+            {hideHud && showDebugHud && <DebugHudDynamic />}
             {sunflowerDropFlyOrigin && (
                 <SunflowerDropFlyAnimation
                     origin={sunflowerDropFlyOrigin}
