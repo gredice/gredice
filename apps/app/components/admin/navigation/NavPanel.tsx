@@ -38,7 +38,7 @@ function NavPanelGroup({
                 aria-expanded={open}
                 aria-controls={contentId}
                 onClick={onToggle}
-                className="flex h-7 w-full items-center gap-1.5 rounded-md px-2 text-left font-semibold text-muted-foreground text-xs outline-hidden transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className="flex h-7 w-full items-center gap-1.5 rounded-md pr-2 pl-1.5 text-left font-semibold text-muted-foreground text-xs outline-hidden transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
                 <span className="min-w-0 flex-1 truncate">{group.label}</span>
                 {!open && badge > 0 ? (
@@ -134,10 +134,10 @@ export function NavPanel({
             aria-labelledby={titleId}
             inert={!open || undefined}
             className={cx(
-                'flex min-h-0 flex-col gap-2 pl-3',
+                'flex min-h-0 flex-col gap-2 px-3',
                 layout === 'sidebar'
-                    ? 'w-64 flex-none transition-[opacity,visibility] duration-300 motion-reduce:transition-none'
-                    : 'min-w-0 flex-1 pr-3',
+                    ? 'w-64 flex-none py-4 transition-[opacity,visibility] duration-300 motion-reduce:transition-none'
+                    : 'min-w-0 flex-1',
                 !open && 'invisible opacity-0',
             )}
             data-gredice-admin-nav-panel
@@ -145,7 +145,7 @@ export function NavPanel({
             <div className="flex h-9 shrink-0 items-center gap-1">
                 <h2
                     id={titleId}
-                    className="min-w-0 flex-1 truncate pl-1 font-semibold text-base"
+                    className="min-w-0 flex-1 truncate pl-1.5 font-semibold text-base"
                 >
                     {searchSections ? 'Rezultati pretrage' : module.label}
                 </h2>
@@ -173,7 +173,7 @@ export function NavPanel({
             </p>
             <div
                 ref={listRef}
-                className="-mx-1 min-h-0 flex-1 space-y-1 overflow-y-auto p-1"
+                className="-mx-1 min-h-0 flex-1 space-y-1 overflow-x-hidden overflow-y-auto p-1"
             >
                 {searchSections?.length === 0 ? (
                     <p className="px-2 py-6 text-center text-muted-foreground text-sm">
@@ -182,7 +182,7 @@ export function NavPanel({
                 ) : null}
                 {searchSections?.map((section) => (
                     <section key={section.key}>
-                        <h3 className="px-2 pt-3 pb-1 font-semibold text-muted-foreground text-xs">
+                        <h3 className="px-1.5 pt-3 pb-1 font-semibold text-muted-foreground text-xs">
                             {section.heading}
                         </h3>
                         <div className="space-y-1">
