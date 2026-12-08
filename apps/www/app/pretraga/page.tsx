@@ -96,6 +96,10 @@ export default async function SearchPage({
         cursors.at(-1),
     );
     const trimmedQuery = query.trim();
+    const performanceTelemetry =
+        process.env.VERCEL_ENV === 'production'
+            ? { release: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 8) }
+            : undefined;
 
     return (
         <Stack spacing={5} className="py-4">
@@ -105,6 +109,7 @@ export default async function SearchPage({
                 <SearchPageControls
                     query={query}
                     selectedCategory={selectedCategory}
+                    trackPerformance={Boolean(performanceTelemetry)}
                 />
 
                 {error ? (
@@ -122,6 +127,8 @@ export default async function SearchPage({
                     results={trimmedQuery.length >= 2 ? results : []}
                     cursors={cursors}
                     nextCursor={trimmedQuery.length >= 2 ? nextCursor : null}
+                    hasError={Boolean(error)}
+                    performanceTelemetry={performanceTelemetry}
                 />
 
                 {!trimmedQuery ? (

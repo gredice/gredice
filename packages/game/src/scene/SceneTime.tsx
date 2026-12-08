@@ -448,11 +448,18 @@ export function useSceneFixedTimeSeconds() {
     return useSceneTimeContext().fixedTimeSeconds;
 }
 
+export function useSceneRuntimeVisibility() {
+    const { getRuntimeVisible, subscribeRuntimeVisibility } =
+        useSceneTimeContext();
+    return { getRuntimeVisible, subscribeRuntimeVisibility };
+}
+
 export function useSceneRuntimeVisible() {
-    const sceneTime = useSceneTimeContext();
+    const { getRuntimeVisible, subscribeRuntimeVisibility } =
+        useSceneRuntimeVisibility();
     return useSyncExternalStore(
-        sceneTime.subscribeRuntimeVisibility,
-        sceneTime.getRuntimeVisible,
+        subscribeRuntimeVisibility,
+        getRuntimeVisible,
         () => false,
     );
 }

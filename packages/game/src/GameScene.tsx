@@ -171,6 +171,8 @@ export type GameSceneProps = HTMLAttributes<HTMLDivElement> & {
     continuousRenderLeasesEnabled?: boolean;
     /** Capture first overview route timing through the app's analytics provider. */
     trackAvatarFirstRoute?: boolean;
+    /** Capture scene startup and sampled active rendering performance. */
+    trackGardenPerformance?: boolean;
     /**
      * Keeps a slow or software GPU from blocking the page's main thread: each
      * frame waits until the GPU has finished the previous one, and the WebGL
@@ -336,6 +338,7 @@ export function GameScene({
     deferDetails,
     renderDetails: renderDetailsOverride,
     trackAvatarFirstRoute = false,
+    trackGardenPerformance = false,
     adaptiveHighQuality = true,
     continuousRenderLeasesEnabled,
     enableGameProfileController,
@@ -423,7 +426,11 @@ export function GameScene({
 
     // Start non-critical metadata early, but don't block the first scene frame.
     const { data: blockData } = useBlockData();
-    const { data: gardenData, isLoading: gardenLoading } = useCurrentGarden();
+    const {
+        data: gardenData,
+        isLoading: gardenLoading,
+        isError: gardenError,
+    } = useCurrentGarden();
     const { displayedGarden: transitionedGardenData, sceneVisible } =
         useGardenSceneTransition(gardenData);
     const { isPending: isBlockVariantPending, mutate: updateBlockVariant } =
@@ -579,6 +586,24 @@ export function GameScene({
     );
 
     const loadingContext = useGameLoading();
+    const performanceTelemetryEnabled =
+        trackGardenPerformance && !isMock && !isLocalSandbox;
+    const sceneLoadTelemetry = performanceTelemetryEnabled
+        ? loadingContext?.sceneLoadTelemetry
+        : undefined;
+    useEffect(() => {
+        if (!sceneLoadTelemetry) return;
+        if (gardenData) {
+            sceneLoadTelemetry.markDataReady(
+                gardenData.stacks.length,
+                qualityProfile.tier,
+            );
+        } else if (gardenError) {
+            sceneLoadTelemetry.finish('data_error');
+        } else if (gardenData === null) {
+            sceneLoadTelemetry.finish('no_garden');
+        }
+    }, [gardenData, gardenError, qualityProfile.tier, sceneLoadTelemetry]);
     useEffect(() => {
         loadingContext?.setIsReady(!isLoading);
         return () => {
@@ -674,6 +699,7 @@ export function GameScene({
                         current={sceneManifests.current}
                         interactive={sceneVisible}
                         next={sceneManifests.next}
+                        sceneLoadTelemetry={sceneLoadTelemetry}
                     />
                     <ParticleSystemProvider>
                         <BlockInteractionRegistryProvider>
@@ -979,6 +1005,11 @@ export function GameScene({
                                 initialTarget={sceneCameraTarget}
                                 initialViewKey={gardenInitialViewKey}
                                 initialZoom={sceneCameraZoom}
+                                interactionPerformanceQualityTier={
+                                    performanceTelemetryEnabled
+                                        ? qualityProfile.tier
+                                        : undefined
+                                }
                             />
                         </BlockInteractionRegistryProvider>
                     </ParticleSystemProvider>
