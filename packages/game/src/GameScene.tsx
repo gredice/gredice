@@ -397,14 +397,27 @@ export function GameScene({
         authenticatedGardenQueriesEnabled &&
         !isLocalSandbox &&
         !isMock;
-    const { data: currentUser, isPending: avatarProfilePending } =
-        useCurrentUser(shouldQueryAvatarProfile);
+    const {
+        data: currentUser,
+        fetchStatus: avatarProfileFetchStatus,
+        isPending: avatarProfilePending,
+    } = useCurrentUser(shouldQueryAvatarProfile);
     // Wait for the profile before mounting the avatar, so a returning player
-    // loads only the model they wear, not the default first.
-    const gardenAvatarReady =
+    // loads only the model they wear, not the default first. A profile that
+    // cannot load yet (offline) mounts the default instead. A mounted avatar
+    // stays mounted while the profile arrives and its model loads.
+    const avatarProfileSettled =
         Boolean(debugAvatarId) ||
         !shouldQueryAvatarProfile ||
-        !avatarProfilePending;
+        !avatarProfilePending ||
+        avatarProfileFetchStatus !== 'fetching';
+    const [gardenAvatarMounted, setGardenAvatarMounted] = useState(false);
+    const gardenAvatarVisible =
+        shouldRenderGardenAvatar &&
+        (gardenAvatarMounted || avatarProfileSettled);
+    if (gardenAvatarVisible !== gardenAvatarMounted) {
+        setGardenAvatarMounted(gardenAvatarVisible);
+    }
     const gardenAvatarAsset =
         (debugAvatarId && gardenAvatarAssetsById.get(debugAvatarId)) ||
         resolveGardenAvatarAsset(
@@ -932,8 +945,7 @@ export function GameScene({
                                         />
                                     </Suspense>
                                 )}
-                                {shouldRenderGardenAvatar &&
-                                    gardenAvatarReady && (
+                                {gardenAvatarVisible && (
                                         <Suspense fallback={null}>
                                             <GardenAvatar
                                                 assetName={gardenAvatarAsset}

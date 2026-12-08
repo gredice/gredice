@@ -194,6 +194,17 @@ export async function loadGameGLTF(url: string) {
     }
 }
 
+/**
+ * Forgets a failed load. The suspense cache keeps the error for good, so
+ * without this a later read rethrows it instead of fetching again.
+ */
+export function forgetFailedGameGLTF(url: string) {
+    // A tracked entry holds a loaded GLTF that consumers may be showing.
+    if (!getGameResourceCache().has(url)) {
+        useGLTF.clear(url);
+    }
+}
+
 export function isGameGLTFResident(url: string) {
     return getGameResourceCache().has(url);
 }

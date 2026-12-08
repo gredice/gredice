@@ -31,7 +31,11 @@ import {
     type GameQualityProfileTier,
     getGameQualityAutoProfileMetrics,
 } from '../../scene/gameQuality';
-import { loadGameGLTF } from '../../scene/resources/gameGLTFResources';
+import {
+    forgetFailedGameGLTF,
+    getGameResourceCache,
+    loadGameGLTF,
+} from '../../scene/resources/gameGLTFResources';
 import {
     sceneFrameRates,
     useSceneTimeInvalidation,
@@ -791,17 +795,30 @@ function useWornGardenAvatarAsset(assetName: GameAssetName) {
         if (assetName === wornAssetName) {
             return;
         }
+        const url = resolveGameAssetModelUrl(appBaseUrl, assetName);
         let current = true;
-        loadGameGLTF(resolveGameAssetModelUrl(appBaseUrl, assetName)).then(
+        let releaseHandoff: (() => void) | undefined;
+        loadGameGLTF(url).then(
             () => {
                 if (current) {
+                    // A GLB loaded earlier may be past its grace period, so
+                    // hold it until the avatar's own reference takes over.
+                    releaseHandoff = getGameResourceCache().acquire(
+                        url,
+                        'gltf',
+                    );
                     setWornAssetName(assetName);
                 }
             },
-            () => undefined,
+            // Let a later pick, or the next mount, fetch it again.
+            () => forgetFailedGameGLTF(url),
         );
         return () => {
             current = false;
+            // Runs once the avatar wears the model, just before its own
+            // reference is taken in the same commit; the cache sweeps only
+            // on a timer, so the GLB stays loaded in between.
+            releaseHandoff?.();
         };
     }, [appBaseUrl, assetName, wornAssetName]);
     return wornAssetName;

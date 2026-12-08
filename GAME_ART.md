@@ -2062,14 +2062,19 @@ falls back to `FarmerAvatar`. Each GLB loads only when it is worn.
 
 - `GameScene` reads the signed-in player's profile (the query the HUD
   shares) and mounts the avatar once it has it, so a returning player loads
-  only the model they wear.
+  only the model they wear. A profile query that cannot run (offline)
+  mounts `FarmerAvatar`, and the avatar stays mounted when the profile
+  arrives later.
 - `GardenAvatar` puts a newly picked model on only once its GLB has loaded.
   The worn one stays on screen meanwhile, and a load that fails leaves it
-  on. The new rig takes the current pose on its first frame (seated,
-  mid-stride or mid-jump), so changing the avatar never resets the walk.
-- In a public garden a signed-in visitor walks as their own avatar. Other
-  visitors see them as `FarmerAvatar`: visitor presence does not carry the
-  avatar.
+  on; picking it again, or the next mount, retries. The new rig takes the
+  current pose on its first frame (seated, mid-stride or mid-jump), so
+  changing the avatar never resets the walk.
+- In a public garden, `PublicGardenViewer` does not fetch the profile. A
+  signed-in visitor walks as their own avatar only when the host page has
+  already cached it under `['currentUser']`, and as `FarmerAvatar`
+  otherwise. Other visitors always see them as `FarmerAvatar`: visitor
+  presence does not carry the avatar.
 
 ### Adding an avatar
 

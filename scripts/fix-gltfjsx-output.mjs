@@ -124,6 +124,9 @@ async function includeSplitAssetNodeTypes(content) {
     // Node names do not depend on textures, and generation needs no DOM/network.
     // The built-in texture extensions (an embedded WebP, say) run before any
     // registered plugin and decode through the parser, so stub it there too.
+    // A required KHR_texture_basisu throws without a KTX2 loader; the stub
+    // is never called, because loadTextureImage returns before using it.
+    loader.setKTX2Loader({});
     loader.register((parser) => {
         parser.loadTextureImage = () => Promise.resolve(null);
         return {
