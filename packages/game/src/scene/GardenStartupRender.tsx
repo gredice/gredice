@@ -23,6 +23,9 @@ export function useGardenStartupShaderPrewarm(enabled: boolean) {
         const stager = createGardenStartupShaderPrewarm({
             compile: (batch, batchCamera, targetScene) =>
                 gl.compileAsync(batch, batchCamera, targetScene),
+            linkInitialPrograms: (batch, batchCamera, targetScene) => {
+                gl.compile(batch, batchCamera, targetScene);
+            },
             requestRender: () => requestRender('garden-startup-shaders-ready'),
             scene,
             shadowMap: gl.shadowMap,
