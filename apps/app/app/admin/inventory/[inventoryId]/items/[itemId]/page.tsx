@@ -76,10 +76,16 @@ export default async function InventoryItemPage({
     ) {
         // Keep the current reference selectable so saving any other field does
         // not silently re-point the item at a different entity.
-        const [deletedEntity] = await getEntityDisplayLabels([entityId]);
+        const [linkedEntity] = await getEntityDisplayLabels([entityId]);
+        let label = linkedEntity?.label ?? `Entitet #${entityId}`;
+        if (isOrphaned) {
+            label += ' (obrisano)';
+        } else if (item.entity?.state === 'draft') {
+            label += ' (Nacrt)';
+        }
         entityItems.splice(1, 0, {
             value: entityId.toString(),
-            label: `${deletedEntity?.label ?? `Entitet #${entityId}`} (obrisano)`,
+            label,
         });
     }
     const entityLabel = entityId
