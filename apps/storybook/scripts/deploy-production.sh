@@ -67,7 +67,17 @@ printf '{"version":3}\n' > "$output/config.json"
 mkdir -p "$deploy_root/apps/storybook"
 
 verify_main
-live_before=$(inspect_deployment "$domain" | jq -er .id)
+live=$(inspect_deployment "$domain")
+live_before=$(jq -er .id <<< "$live")
+if [[ "$STORYBOOK_VERCEL_DEPLOY_MODE" == promote ]] &&
+    jq -e '.workflow_run.event == "push"' "$GITHUB_EVENT_PATH" >/dev/null &&
+    live_commit=$(jq -er 'select(.readySubstate == "PROMOTED") | .meta.storybookCommit | strings' <<< "$live") &&
+    node scripts/vercel-ignore-build.mjs storybook "$live_commit" "$STORYBOOK_COMMIT_SHA" &&
+    [[ "$(inspect_deployment "$domain" | jq -er .id)" == "$live_before" ]]; then
+    verify_main
+    echo "Live Storybook already includes all publishable changes through $STORYBOOK_COMMIT_SHA."
+    exit 0
+fi
 if ! deployment=$("$vercel" deploy --cwd "$deploy_root" --scope gredice --yes --json --non-interactive \
     --prebuilt --prod --skip-domain --archive=tgz --meta "storybookCommit=$STORYBOOK_COMMIT_SHA"); then
     echo 'Vercel CLI could not upload the prebuilt Storybook deployment.' >&2

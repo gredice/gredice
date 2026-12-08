@@ -1,5 +1,6 @@
 {
     "$schema": "https://openapi.vercel.sh/vercel.json",
+    "ignoreCommand": "node ../../scripts/vercel-ignore-build.mjs api",
     "installCommand": "pnpm install --frozen-lockfile",
     "schedules": {
         "stripe-reconciliation": {

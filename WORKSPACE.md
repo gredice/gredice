@@ -307,6 +307,14 @@ the local app from `scripts/app-registry.ts` for interactive review. The Vercel
 projects deploy `main` to production and have Preview deployments disabled.
 GitHub CI builds validate the branch without publishing a hosted environment.
 
+The eight Git-deployed apps share [`scripts/vercel-ignore-build.mjs`](./scripts/vercel-ignore-build.mjs).
+For `main`, it checks changes since the app's last successful Vercel deployment.
+It ignores project guides, prose under `docs/`, and the repository-only files
+listed in the script. With workspace changes in the same range, Turborepo
+checks the app and its dependencies. Lockfiles, shared build inputs, release
+evidence, and missing history leave the deployment eligible to build. Keep
+files consumed by builds or release tooling outside the ignored paths.
+
 #### Storybook production artifact
 
 The `STORYBOOK_VERCEL_DEPLOY_MODE` repository variable controls the trusted
@@ -319,6 +327,11 @@ GitHub's OIDC token for a short-lived Vercel CLI token. Set
 environment. Scope the Vercel policy to the Storybook project and the
 `storybook-production.yml` workflow on `main` in `gredice/gredice`.
 See [Vercel CLI authentication with OIDC](https://vercel.com/docs/cli/oidc).
+
+For automatic `promote` runs, the publisher can skip the Vercel upload when all
+changes since the deployment on the live domain are repository-only. CI still
+builds the artifact during rollout so a canceled run cannot drop a pending
+Storybook change. Stage runs and manual release runs publish the artifact.
 
 Verify `stage` successfully before disabling Storybook's Git production
 deployments and setting `promote`. To return to Git builds, unset the variable
