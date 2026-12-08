@@ -6,7 +6,18 @@
             "env": [
                 "CHECKLY_ACCOUNT_ID",
                 "CHECKLY_API_KEY",
-                "CHECKLY_STATUS_TAG"
+                "CHECKLY_STATUS_TAG",
+                "GREDICE_LIVE_DATABASE_URL",
+                "GREDICE_LIVE_GITHUB_WEBHOOK_SECRET",
+                "GREDICE_LIVE_VERCEL_DRAIN_SECRET"
+            ],
+            "passThroughEnv": [
+                "$TURBO_EXTENDS$",
+                "CRON_SECRET",
+                "GREDICE_LIVE_BUFFER_REST_API_TOKEN",
+                "GREDICE_LIVE_BUFFER_REST_API_URL",
+                "GREDICE_LIVE_INGEST_DATABASE_URL",
+                "GREDICE_LIVE_INGEST_MODE"
             ]
         }
     }
