@@ -6,6 +6,7 @@ import {
     buildDirectionalShadowDepthSignature,
     buildGardenShadowGeometrySignature,
     consumeDeferredShadowRefresh,
+    countDisplayedPlacementAnimations,
     createDeferredShadowRefreshState,
     requestPrimaryShadowMapRefresh,
     shouldRefreshRevealShadowMap,
@@ -361,6 +362,34 @@ describe('shadow refresh on the existing reveal confirmation frame', () => {
         assert.equal(
             consumeDeferredShadowRefresh(completed).placementFlush,
             true,
+        );
+    });
+});
+
+describe('displayed garden placement shadows', () => {
+    it('matches either placement ID and excludes placements in the outgoing garden', () => {
+        const animations = {
+            saved: { sourceBlockId: 'optimistic' },
+            otherGarden: { sourceBlockId: 'otherGarden' },
+        };
+        assert.equal(countDisplayedPlacementAnimations(animations), 2);
+        assert.equal(
+            countDisplayedPlacementAnimations(animations, new Set()),
+            0,
+        );
+        assert.equal(
+            countDisplayedPlacementAnimations(
+                animations,
+                new Set(['saved', 'optimistic']),
+            ),
+            1,
+        );
+        assert.equal(
+            countDisplayedPlacementAnimations(
+                animations,
+                new Set(['optimistic']),
+            ),
+            1,
         );
     });
 });

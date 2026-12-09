@@ -804,6 +804,7 @@ export function GameScene({
                             ) : null}
                             {!hideHud ? <BlockOptionsScene /> : null}
                             <Environment
+                                displayedBlocks={retainedScene.blocks}
                                 displayedStacks={retainedScene.stacks}
                                 noBackground={noBackground}
                                 noWeather={weatherDisabled}

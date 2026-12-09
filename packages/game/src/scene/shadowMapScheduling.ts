@@ -164,6 +164,23 @@ export function consumeDeferredShadowRefresh(
     };
 }
 
+export function countDisplayedPlacementAnimations(
+    animations: Readonly<Record<string, { sourceBlockId: string }>>,
+    displayedBlocks?: Pick<ReadonlySet<string>, 'has'>,
+) {
+    const ids = Object.keys(animations);
+    if (!displayedBlocks) return ids.length;
+
+    let count = 0;
+    for (const id of ids)
+        if (
+            displayedBlocks.has(id) ||
+            displayedBlocks.has(animations[id].sourceBlockId)
+        )
+            count++;
+    return count;
+}
+
 /** A reveal frame may draw shadow-casting fallbacks while compilation settles. */
 export function shouldRefreshRevealShadowMap(
     state: DeferredShadowRefreshState,

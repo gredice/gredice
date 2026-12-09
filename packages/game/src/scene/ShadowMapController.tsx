@@ -30,6 +30,7 @@ export function ShadowMapController({
     const requestRender = useSceneRenderRequest();
     const initialReveal = useContext(GardenInitialRevealContext);
     const refreshedRevealRef = useRef<typeof initialReveal>(null);
+    const previousRevealRef = useRef(initialReveal);
     const activePlacementCountRef = useRef(activePlacementCount);
     activePlacementCountRef.current = activePlacementCount;
     const deferredRefreshRef = useRef(
@@ -144,18 +145,29 @@ export function ShadowMapController({
         const geometryChanged = previousGeometryKeyRef.current !== geometryKey;
         previousInvalidationKeyRef.current = invalidationKey;
         previousGeometryKeyRef.current = geometryKey;
+        const gardenChanged =
+            initialReveal !== null &&
+            previousRevealRef.current !== initialReveal;
+        previousRevealRef.current = initialReveal;
+        if (gardenChanged) {
+            // A placement cycle from the outgoing garden does not own the
+            // shadow map of the newly displayed garden on the retained canvas.
+            deferredRefreshRef.current =
+                createDeferredShadowRefreshState(activePlacementCount);
+        }
         if (enabled && invalidationChanged) {
             invalidationCountRef.current += 1;
         }
         queueDeferredRefresh({
             activeCount: activePlacementCount,
-            forceDirty: invalidationChanged,
+            forceDirty: invalidationChanged || gardenChanged,
             geometryChanged,
         });
     }, [
         activePlacementCount,
         enabled,
         geometryKey,
+        initialReveal,
         invalidationKey,
         queueDeferredRefresh,
     ]);
