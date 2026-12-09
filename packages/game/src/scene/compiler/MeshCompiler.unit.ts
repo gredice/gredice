@@ -36,6 +36,7 @@ class TestWorker implements MeshCompilerWorker {
     }
     finish(index: number) {
         const job = this.jobs[index];
+        assert.ok('sources' in job);
         this.onmessage?.(
             new MessageEvent<MeshCompilerResponse>('message', {
                 data: {

@@ -370,7 +370,7 @@ export function EntityInstances({
                 snowOverlayMinCoverage={qualityProfile.snowOverlayMinCoverage}
                 stacks={stacks}
             />
-            <StaticRenderPacketBatchProvider>
+            <StaticRenderPacketBatchProvider gardenId={gardenId}>
                 <TerrainRimInstances stacks={stacks} {...commonSnowProps} />
                 <GardenInitialAssetBoundary>
                     <TerrainVergeInstances

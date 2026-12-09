@@ -1,6 +1,7 @@
 import { useStore } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { type BufferGeometry, Vector3 } from 'three';
+import { type BufferGeometry, type Material, Vector3 } from 'three';
+import type { BlockFaceCoverage } from '../../entities/blockFaceCoverage';
 import {
     type ChunkedMeshInstance,
     createChunkMatrices,
@@ -8,13 +9,30 @@ import {
     type MeshInstanceScale,
     meshChunkSize,
 } from '../../entities/chunkedMeshGeometry';
+import {
+    type PreparedBlockMesh,
+    useBlockFaceNeighborhood,
+} from '../../entities/GreedyBlockMesh';
+import { blockMaterialUvMode } from '../../entities/greedyBlockGeometry';
 import { useSceneRenderRequest } from '../SceneTime';
 import { getSceneRootRuntime } from '../sceneRootRuntime';
+import { liftsSnowSurface } from '../weatherSurfaceMaterial';
 import { recordChunkCompilerMetrics } from './chunkCompilerMetrics';
 import { chunkCompilerProfileObserver } from './chunkCompilerProfile';
 import { MeshCompiler } from './MeshCompiler';
-import { meshBufferByteLength, unpackMeshGeometry } from './meshBuffers';
+import {
+    meshBufferByteLength,
+    type PackedMeshGeometry,
+    unpackMeshGeometry,
+} from './meshBuffers';
+import type { FusedTerrainResult } from './meshCompiler.worker';
+import { isSmallTerrainEdit } from './smallTerrainEdit';
 import { getTerrainMeshCommitQueue } from './TerrainMeshCommitQueue';
+import {
+    type TerrainMeshOptions,
+    unpackTerrainCoverage,
+    unpackTerrainPlan,
+} from './terrainMeshBuffers';
 
 let shared: { compiler: MeshCompiler; users: number } | undefined;
 
@@ -41,18 +59,38 @@ export type CompiledChunkSource = {
     scale: MeshInstanceScale;
 };
 
+type CompiledTerrainSource = {
+    chunkKey: string;
+    material: Material;
+    solid: boolean;
+};
+
+const minimumTerrainWorkerIndices = 1536;
+
+function terrainIndexCount(sources: readonly CompiledChunkSource[]) {
+    return sources.reduce(
+        (count, { geometry, instances }) =>
+            count +
+            (geometry.index?.count ??
+                geometry.getAttribute('position')?.count ??
+                0) *
+                instances.length,
+        0,
+    );
+}
+
 export function useCompiledChunk(
     geometry: BufferGeometry,
     instances: ChunkedMeshInstance[],
     localTransform: MeshInstanceLocalTransform,
     scale: MeshInstanceScale,
-    terrainChunkKey?: string,
+    terrainSource?: CompiledTerrainSource,
 ) {
     const sources = useMemo(
         () => [{ geometry, instances, localTransform, scale }],
         [geometry, instances, localTransform, scale],
     );
-    return useCompiledChunkSources(sources, terrainChunkKey);
+    return useCompiledChunkSources(sources, terrainSource);
 }
 
 /**
@@ -61,9 +99,34 @@ export function useCompiledChunk(
  */
 export function useCompiledChunkSources(
     sources: readonly CompiledChunkSource[],
-    terrainChunkKey?: string,
+    terrainSource?: CompiledTerrainSource,
 ) {
     const store = useStore();
+    const neighborhood = useBlockFaceNeighborhood();
+    const neighborhoodStore = neighborhood?.store;
+    const gardenId = neighborhood?.gardenId;
+    const currentGarden = useRef(gardenId);
+    currentGarden.current = gardenId;
+    const chunkKey = terrainSource?.chunkKey;
+    const solid = terrainSource?.solid;
+    const material = terrainSource?.material;
+    const uv = material ? blockMaterialUvMode(material) : undefined;
+    const strips = material && liftsSnowSurface(material) ? 'lift' : 'drop';
+    const terrain = useMemo(
+        () =>
+            chunkKey !== undefined && solid !== undefined
+                ? {
+                      chunkKey,
+                      solid,
+                      options: { uv, strips } satisfies TerrainMeshOptions,
+                  }
+                : undefined,
+        [chunkKey, solid, uv, strips],
+    );
+    const previous = useRef<{
+        gardenId: typeof gardenId;
+        sources: readonly CompiledChunkSource[];
+    }>(undefined);
     const { geometryUpdates } = getSceneRootRuntime(store);
     const requestRender = useSceneRenderRequest();
     const requestRenderRef = useRef(requestRender);
@@ -71,6 +134,8 @@ export function useCompiledChunkSources(
     const [result, setResult] = useState<{
         sources: readonly CompiledChunkSource[];
         geometry: BufferGeometry;
+        prepared?: PreparedBlockMesh;
+        terrain: typeof terrain;
         durationMs: number;
         finishGeometryUpdate: (committed?: boolean) => boolean;
     }>();
@@ -81,101 +146,164 @@ export function useCompiledChunkSources(
             if (finishGeometryUpdate())
                 requestRenderRef.current('compiled-geometry-fallback', 1);
         };
+        const prior = previous.current;
+        const gardenId = currentGarden.current;
+        previous.current = { gardenId, sources };
+        const smallEdit =
+            terrain !== undefined &&
+            prior?.gardenId === gardenId &&
+            isSmallTerrainEdit(prior?.sources, sources);
         let owned: BufferGeometry | undefined;
+        let original: BufferGeometry | undefined;
+        let neighbors: readonly BlockFaceCoverage[] = [];
         let bytes = 0;
         let cancelled = false;
         let cancel: (() => void) | undefined;
         let cancelCommit: (() => void) | undefined;
         try {
             setResult(undefined);
-            const preparationStartedAt = performance.now();
-            const preparedSources = sources.map(
-                ({ geometry, instances, localTransform, scale }) => ({
-                    geometry,
-                    matrices: createChunkMatrices(
-                        instances,
-                        localTransform,
-                        scale,
-                    ),
-                }),
-            );
-            const preparationMs = performance.now() - preparationStartedAt;
-            chunkCompilerProfileObserver()?.({
-                stage: 'prepare',
-                durationMs: preparationMs,
-                instances: sources.reduce(
-                    (count, source) => count + source.instances.length,
-                    0,
-                ),
-                sources: sources.length,
-            });
-            recordChunkCompilerMetrics((metrics) => {
-                metrics.matrixPreparationMs += preparationMs;
-                metrics.matrixPreparationMaxMs = Math.max(
-                    metrics.matrixPreparationMaxMs,
-                    preparationMs,
-                );
-                metrics.matrixPreparationInstances += sources.reduce(
-                    (count, source) => count + source.instances.length,
-                    0,
-                );
-                metrics.matrixPreparationBatches++;
-            });
-            cancel = lease.compiler.request(
-                preparedSources,
-                (packet, durationMs) => {
-                    if (!packet || cancelled) {
-                        abandonGeometryUpdate();
-                        return;
-                    }
-                    const commit = () => {
-                        try {
-                            const observer = chunkCompilerProfileObserver();
-                            const unpackStartedAt = observer
-                                ? performance.now()
-                                : 0;
-                            owned = unpackMeshGeometry(packet);
-                            observer?.({
-                                stage: 'unpack',
-                                durationMs: performance.now() - unpackStartedAt,
-                            });
-                            bytes = meshBufferByteLength(packet);
-                            recordChunkCompilerMetrics((metrics) => {
-                                metrics.liveGeometries++;
-                                metrics.liveGeometryBytes += bytes;
-                                metrics.peakGeometryBytes = Math.max(
-                                    metrics.peakGeometryBytes,
-                                    metrics.liveGeometryBytes,
-                                );
-                            });
-                            setResult({
-                                sources,
+            const deliver = (
+                packet: PackedMeshGeometry | null,
+                durationMs: number,
+                surface?: FusedTerrainResult,
+            ) => {
+                if (!packet || cancelled) {
+                    abandonGeometryUpdate();
+                    return;
+                }
+                const observer = chunkCompilerProfileObserver();
+                const deliveredAt = observer ? performance.now() : 0;
+                const commit = () => {
+                    try {
+                        const unpackStartedAt = observer
+                            ? performance.now()
+                            : 0;
+                        owned = unpackMeshGeometry(packet);
+                        let prepared: PreparedBlockMesh | undefined;
+                        if (surface) {
+                            original = surface.raw
+                                ? unpackMeshGeometry(surface.raw)
+                                : undefined;
+                            prepared = {
+                                plan: unpackTerrainPlan(
+                                    surface.plan,
+                                    original ?? owned,
+                                ),
                                 geometry: owned,
-                                durationMs,
-                                finishGeometryUpdate,
-                            });
-                        } catch (error) {
-                            abandonGeometryUpdate();
-                            throw error;
+                                coverage:
+                                    surface.coverage &&
+                                    unpackTerrainCoverage(surface.coverage),
+                                neighbors,
+                                hidden: new Set(surface.hidden),
+                            };
                         }
-                    };
-                    if (terrainChunkKey === undefined) {
-                        commit();
-                        return;
+                        observer?.({
+                            stage: surface ? 'terrain-commit' : 'unpack',
+                            durationMs: performance.now() - unpackStartedAt,
+                        });
+                        if (surface)
+                            observer?.({
+                                stage: 'terrain-ready-to-commit',
+                                durationMs: unpackStartedAt - deliveredAt,
+                            });
+                        bytes =
+                            meshBufferByteLength(packet) +
+                            (surface?.raw
+                                ? meshBufferByteLength(surface.raw)
+                                : 0);
+                        recordChunkCompilerMetrics((metrics) => {
+                            metrics.liveGeometries++;
+                            metrics.liveGeometryBytes += bytes;
+                            metrics.peakGeometryBytes = Math.max(
+                                metrics.peakGeometryBytes,
+                                metrics.liveGeometryBytes,
+                            );
+                        });
+                        setResult({
+                            sources,
+                            geometry: owned,
+                            prepared,
+                            terrain,
+                            durationMs,
+                            finishGeometryUpdate,
+                        });
+                    } catch (error) {
+                        abandonGeometryUpdate();
+                        throw error;
                     }
-                    const [x, z] = terrainChunkKey.split(':').map(Number);
-                    const center = new Vector3(
-                        (x + 0.5) * meshChunkSize,
+                };
+                if (!terrain) {
+                    commit();
+                    return;
+                }
+                const [x, z] = terrain.chunkKey.split(':').map(Number);
+                const center = new Vector3(
+                    (x + 0.5) * meshChunkSize,
+                    0,
+                    (z + 0.5) * meshChunkSize,
+                ).project(store.getState().camera);
+                const distance = center.x * center.x + center.y * center.y;
+                cancelCommit = getTerrainMeshCommitQueue(store).enqueue(
+                    Number.isFinite(distance) ? distance : 0,
+                    commit,
+                );
+            };
+            if (
+                terrain &&
+                !smallEdit &&
+                terrainIndexCount(sources) >= minimumTerrainWorkerIndices
+            ) {
+                cancel = lease.compiler.requestTerrain(
+                    sources,
+                    terrain.options,
+                    terrain.solid,
+                    () => {
+                        neighbors =
+                            neighborhoodStore?.get(terrain.chunkKey) ?? [];
+                        return neighbors;
+                    },
+                    deliver,
+                );
+            } else {
+                const preparationStartedAt = performance.now();
+                const preparedSources = sources.map(
+                    ({ geometry, instances, localTransform, scale }) => ({
+                        geometry,
+                        matrices: createChunkMatrices(
+                            instances,
+                            localTransform,
+                            scale,
+                        ),
+                    }),
+                );
+                const preparationMs = performance.now() - preparationStartedAt;
+                chunkCompilerProfileObserver()?.({
+                    stage: 'prepare',
+                    durationMs: preparationMs,
+                    instances: sources.reduce(
+                        (count, source) => count + source.instances.length,
                         0,
-                        (z + 0.5) * meshChunkSize,
-                    ).project(store.getState().camera);
-                    const distance = center.x * center.x + center.y * center.y;
-                    cancelCommit = getTerrainMeshCommitQueue(store).enqueue(
-                        Number.isFinite(distance) ? distance : 0,
-                        commit,
+                    ),
+                    sources: sources.length,
+                });
+                recordChunkCompilerMetrics((metrics) => {
+                    metrics.matrixPreparationMs += preparationMs;
+                    metrics.matrixPreparationMaxMs = Math.max(
+                        metrics.matrixPreparationMaxMs,
+                        preparationMs,
                     );
-                },
-            );
+                    metrics.matrixPreparationInstances += sources.reduce(
+                        (count, source) => count + source.instances.length,
+                        0,
+                    );
+                    metrics.matrixPreparationBatches++;
+                });
+                cancel = lease.compiler.request(
+                    preparedSources,
+                    deliver,
+                    smallEdit,
+                );
+            }
         } catch (error) {
             abandonGeometryUpdate();
             lease.release();
@@ -186,6 +314,7 @@ export function useCompiledChunkSources(
             cancel?.();
             cancelCommit?.();
             abandonGeometryUpdate();
+            original?.dispose();
             if (owned) {
                 owned.dispose();
                 recordChunkCompilerMetrics((metrics) => {
@@ -196,8 +325,15 @@ export function useCompiledChunkSources(
             }
             lease.release();
         };
-    }, [geometryUpdates, sources, store, terrainChunkKey]);
-    const current = result?.sources === sources ? result : undefined;
+    }, [geometryUpdates, neighborhoodStore, sources, store, terrain]);
+    useLayoutEffect(() => {
+        if (previous.current?.sources === sources)
+            previous.current.gardenId = gardenId;
+    }, [gardenId, sources]);
+    const current =
+        result?.sources === sources && result.terrain === terrain
+            ? result
+            : undefined;
     useLayoutEffect(() => {
         if (current?.finishGeometryUpdate(true))
             requestRenderRef.current('compiled-geometry-ready', 1);
@@ -208,6 +344,7 @@ export function useCompiledChunkSources(
                 ? {
                       sources: current.sources,
                       geometry: current.geometry,
+                      prepared: current.prepared,
                       durationMs: current.durationMs,
                   }
                 : undefined,

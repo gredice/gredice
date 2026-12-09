@@ -6,7 +6,21 @@ export type ChunkCompilerProfileSample = {
         | 'transfer'
         | 'worker'
         | 'sync'
-        | 'unpack';
+        | 'unpack'
+        | 'terrain-pack'
+        | 'terrain-transfer'
+        | 'terrain-worker'
+        | 'terrain-worker-matrices'
+        | 'terrain-worker-merge'
+        | 'terrain-worker-prepare'
+        | 'terrain-worker-mesh'
+        | 'terrain-worker-coverage-pack'
+        | 'terrain-ready-to-commit'
+        | 'terrain-commit'
+        | 'terrain-sync-edit'
+        | 'terrain-sync-neighbors'
+        | 'terrain-sync-remesh'
+        | 'terrain-worker-draw';
     durationMs: number;
     instances?: number;
     sources?: number;
