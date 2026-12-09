@@ -1,7 +1,8 @@
 'use client';
 
 import { useFrame, useThree } from '@react-three/fiber';
-import { createContext, useLayoutEffect, useRef } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef } from 'react';
+import { GardenInitialRevealContext } from './GardenInitialRevealContext';
 import { createGardenStartupShaderPrewarm } from './gardenStartupShaderPrewarm';
 import { useSceneRenderRequest } from './SceneTime';
 
@@ -13,6 +14,7 @@ export function useGardenStartupShaderPrewarm(enabled: boolean) {
     const scene = useThree((state) => state.scene);
     const camera = useThree((state) => state.camera);
     const requestRender = useSceneRenderRequest();
+    const initialReveal = useContext(GardenInitialRevealContext);
     const stagerRef = useRef<ReturnType<
         typeof createGardenStartupShaderPrewarm
     > | null>(null);
@@ -47,7 +49,16 @@ export function useGardenStartupShaderPrewarm(enabled: boolean) {
             gl.getRenderTarget() !== null
         )
             return null;
-        return stagerRef.current?.prepareFrame(camera, now) ?? null;
+        // Three compiles any last variants on this live draw, under the
+        // loading cover. Never leave staged holes on the reveal frame.
+        if (initialReveal?.needsFullFrame) {
+            stagerRef.current?.stop();
+            return null;
+        }
+        const stageMeshes =
+            stagerRef.current?.prepareFrame(camera, now) ?? null;
+        if (stageMeshes) initialReveal?.maskShaderFrame();
+        return stageMeshes;
     };
 }
 

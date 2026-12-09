@@ -6,6 +6,7 @@ import {
     Suspense,
     useCallback,
     useEffect,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -105,6 +106,9 @@ import {
 import { useRetainedGardenScene } from './scene/compiler/useRetainedGardenScene';
 import { Environment } from './scene/Environment';
 import { GameProfileController } from './scene/GameProfileController';
+import { GardenInitialAssetBoundary } from './scene/GardenInitialAssetBoundary';
+import { GardenInitialRevealContext } from './scene/GardenInitialRevealContext';
+import { GardenInitialRevealFrame } from './scene/GardenInitialRevealFrame';
 import { GardenStartupShaderPrewarmContext } from './scene/GardenStartupRender';
 import {
     type GameQualityAutoProfileMetrics,
@@ -113,6 +117,7 @@ import {
     getGameQualityAutoProfileMetrics,
     resolveGameQualityProfile,
 } from './scene/gameQuality';
+import { GardenInitialReveal } from './scene/gardenInitialReveal';
 import { ModelLodGroup } from './scene/modelLod/ModelLodGroup';
 import { GardenSceneResourceController } from './scene/resources/GardenSceneResourceController';
 import { preloadGardenStarterTerrain } from './scene/resources/preloadGardenStarterTerrain';
@@ -164,6 +169,8 @@ export type GameSceneProps = HTMLAttributes<HTMLDivElement> & {
     winterMode?: WinterMode;
     weather?: Partial<GameState['weather']>;
     deferDetails?: boolean;
+    /** Hold the interactive garden behind its loader through its first complete frame. */
+    coordinateInitialReveal?: boolean;
     renderDetails?: boolean;
     quality?: GameQualityTier;
     initialQualitySetting?: GameQualitySetting;
@@ -344,6 +351,7 @@ export function GameScene({
     quality,
     weather,
     deferDetails,
+    coordinateInitialReveal = false,
     renderDetails: renderDetailsOverride,
     trackAvatarFirstRoute = false,
     trackGardenPerformance = false,
@@ -387,7 +395,9 @@ export function GameScene({
     const gardenAvatarEnabled = Boolean(flags?.enableGardenAvatarFlag);
     const gardenAvatarActive =
         gardenAvatarEnabled && gardenAvatarView !== 'overview';
-    const deferredRenderDetails = useDeferredSceneDetails(deferDetails);
+    const deferredRenderDetails = useDeferredSceneDetails(
+        deferDetails && !coordinateInitialReveal,
+    );
     const renderDetails = renderDetailsOverride ?? deferredRenderDetails;
     const sceneDetailsRendered = renderDetails && zoom !== 'far';
     const shouldRenderGardenAvatar =
@@ -469,8 +479,9 @@ export function GameScene({
     const [adaptiveHighProfile, setAdaptiveHighProfile] =
         useState<AdaptiveHighQualityLevelProfile>(adaptiveHighQualityLevels.L0);
 
-    // Start non-critical metadata early, but don't block the first scene frame.
-    const { data: blockData } = useBlockData();
+    // Load picking metadata alongside the garden query.
+    const blockCatalog = useBlockData();
+    const blockData = blockCatalog.data;
     const {
         data: gardenData,
         isLoading: gardenLoading,
@@ -554,6 +565,17 @@ export function GameScene({
             ? openedDetailedInspection
             : null;
     const gardenInitialViewKey = garden?.id ?? 'default';
+    const initialReveal = useMemo(
+        () =>
+            coordinateInitialReveal && typeof gardenInitialViewKey === 'number'
+                ? new GardenInitialReveal()
+                : null,
+        [coordinateInitialReveal, gardenInitialViewKey],
+    );
+    const [revealedGarden, setRevealedGarden] =
+        useState<GardenInitialReveal | null>(null);
+    const initialSceneReady =
+        initialReveal === null || initialReveal === revealedGarden;
     const blockSurfaces = useRef<Group>(null);
     const gardenInitialHomeCameraRef = useRef<{
         key: string | number;
@@ -585,7 +607,7 @@ export function GameScene({
     const gardenBackgroundPalette = garden?.backgroundPalette;
     useClearSandboxEnvironmentOverrides(garden);
     useSyncGardenBackgroundPalette(gardenBackgroundPalette);
-    useWeatherNow(
+    const initialWeather = useWeatherNow(
         !isLocalSandbox && !weatherDisabled && !weather && garden !== undefined,
         garden?.farmId,
     );
@@ -648,15 +670,18 @@ export function GameScene({
             sceneLoadTelemetry.finish('no_garden');
         }
     }, [gardenData, gardenError, qualityProfile.tier, sceneLoadTelemetry]);
-    useEffect(() => {
-        loadingContext?.setIsReady(!isLoading);
-        return () => {
-            loadingContext?.setIsReady(false);
-        };
-    }, [isLoading, loadingContext]);
+    useLayoutEffect(() => {
+        loadingContext?.setLoadingStage?.(initialReveal ?? 'garden');
+        loadingContext?.setIsReady(!isLoading && initialSceneReady);
+        return () => loadingContext?.setIsReady(false);
+    }, [initialReveal, initialSceneReady, isLoading, loadingContext]);
 
     if (isLoading) {
-        return loadingContext ? null : <GardenLoadingIndicator />;
+        return loadingContext ? null : (
+            <GardenLoadingIndicator
+                progressStage={coordinateInitialReveal ? 'garden' : undefined}
+            />
+        );
     }
 
     const showDebugHud = debugHud ?? Boolean(flags?.enableDebugHudFlag);
@@ -692,10 +717,13 @@ export function GameScene({
         <div
             className={cx(
                 styles.interactionSurface,
-                'animate-in duration-1000 fade-in',
+                coordinateInitialReveal
+                    ? !initialSceneReady && 'opacity-0'
+                    : 'animate-in duration-1000 fade-in',
                 className,
             )}
             {...rest}
+            inert={!initialSceneReady || rest.inert}
         >
             <GameSceneDetailContext.Provider
                 value={{ includePendingCartPlants: true, renderDetails }}
@@ -722,8 +750,10 @@ export function GameScene({
                     staticOpaqueCacheEnabled={staticOpaqueCacheEnabled}
                     zoom={sceneCameraZoom}
                     className={getGardenSceneTransitionClassName(
-                        sceneVisible,
-                        '!absolute',
+                        sceneVisible || !initialSceneReady,
+                        initialSceneReady
+                            ? '!absolute'
+                            : '!absolute !transition-none',
                     )}
                     data-scene-garden-id={garden?.id}
                     data-scene-visible={sceneVisible}
@@ -738,10 +768,25 @@ export function GameScene({
                             }
                         />
                     ) : null}
+                    {initialReveal && !initialSceneReady && (
+                        <GardenInitialRevealFrame
+                            onReveal={setRevealedGarden}
+                            prerequisitesReady={
+                                avatarProfileSettled &&
+                                (!blockCatalog.isPending ||
+                                    blockCatalog.fetchStatus !== 'fetching') &&
+                                (!initialWeather.isPending ||
+                                    initialWeather.fetchStatus !== 'fetching')
+                            }
+                            reveal={initialReveal}
+                            sceneVisible={sceneVisible}
+                        />
+                    )}
                     <GardenSceneResourceController
                         appBaseUrl={appBaseUrl}
                         current={sceneManifests.current}
-                        interactive={sceneVisible}
+                        initialReveal={initialReveal}
+                        interactive={sceneVisible && initialSceneReady}
                         next={sceneManifests.next}
                         sceneLoadTelemetry={sceneLoadTelemetry}
                     />
@@ -811,7 +856,7 @@ export function GameScene({
                                         weather={weather}
                                     />
                                 </group>
-                                <Suspense fallback={null}>
+                                <GardenInitialAssetBoundary>
                                     <Hedgehogs
                                         enabled={
                                             renderDetails && zoom !== 'far'
@@ -821,7 +866,7 @@ export function GameScene({
                                         quality={qualityProfile}
                                         weather={weather}
                                     />
-                                </Suspense>
+                                </GardenInitialAssetBoundary>
                                 {renderDetails && zoom !== 'far' && (
                                     <Suspense fallback={null}>
                                         <SunflowerDropReward
@@ -844,12 +889,12 @@ export function GameScene({
                                     stacks={retainedScene.stacks}
                                 />
                                 {renderDetails && zoom !== 'far' && (
-                                    <Suspense fallback={null}>
+                                    <GardenInitialAssetBoundary>
                                         <Birds stacks={retainedScene.stacks} />
-                                    </Suspense>
+                                    </GardenInitialAssetBoundary>
                                 )}
                                 {renderDetails && zoom !== 'far' && (
-                                    <Suspense fallback={null}>
+                                    <GardenInitialAssetBoundary>
                                         <Squirrels
                                             seasonalEffectsEnabled={
                                                 !weatherDisabled
@@ -857,18 +902,18 @@ export function GameScene({
                                             farmId={garden?.farmId}
                                             stacks={retainedScene.stacks}
                                         />
-                                    </Suspense>
+                                    </GardenInitialAssetBoundary>
                                 )}
                                 {sceneFamilies.has('fauna:frogs') && (
-                                    <Suspense fallback={null}>
+                                    <GardenInitialAssetBoundary>
                                         <Frogs
                                             gardenId={garden?.id}
                                             stacks={retainedScene.stacks}
                                         />
-                                    </Suspense>
+                                    </GardenInitialAssetBoundary>
                                 )}
                                 {renderDetails && zoom !== 'far' && (
-                                    <Suspense fallback={null}>
+                                    <GardenInitialAssetBoundary>
                                         <Bats
                                             farmId={garden?.farmId}
                                             gardenId={garden?.id}
@@ -876,44 +921,62 @@ export function GameScene({
                                             weather={weather}
                                             weatherDisabled={weatherDisabled}
                                         />
-                                    </Suspense>
+                                    </GardenInitialAssetBoundary>
                                 )}
                                 {sceneFamilies.has('fauna:cats') && (
-                                    <Suspense fallback={null}>
+                                    <GardenInitialAssetBoundary>
                                         <Cats
                                             farmId={garden?.farmId}
                                             stacks={retainedScene.stacks}
                                             weather={weather}
                                             weatherDisabled={weatherDisabled}
                                         />
-                                    </Suspense>
+                                    </GardenInitialAssetBoundary>
                                 )}
                                 {sceneFamilies.has('fauna:dogs') && (
-                                    <Suspense fallback={null}>
+                                    <GardenInitialAssetBoundary>
                                         <Dogs
                                             farmId={garden?.farmId}
                                             stacks={retainedScene.stacks}
                                             weather={weather}
                                             weatherDisabled={weatherDisabled}
                                         />
-                                    </Suspense>
+                                    </GardenInitialAssetBoundary>
                                 )}
                                 {renderDetails && zoom !== 'far' && (
-                                    <Suspense fallback={null}>
+                                    <>
                                         {sceneFamilies.has(
                                             'fauna:chickens',
                                         ) && (
-                                            <Chickens
-                                                farmId={garden?.farmId}
-                                                stacks={retainedScene.stacks}
-                                                weather={weather}
-                                                weatherDisabled={
-                                                    weatherDisabled
-                                                }
-                                            />
+                                            <GardenInitialAssetBoundary>
+                                                <Chickens
+                                                    farmId={garden?.farmId}
+                                                    stacks={
+                                                        retainedScene.stacks
+                                                    }
+                                                    weather={weather}
+                                                    weatherDisabled={
+                                                        weatherDisabled
+                                                    }
+                                                />
+                                            </GardenInitialAssetBoundary>
                                         )}
                                         {sceneFamilies.has('fauna:piglets') && (
-                                            <Piglets
+                                            <GardenInitialAssetBoundary>
+                                                <Piglets
+                                                    farmId={garden?.farmId}
+                                                    stacks={
+                                                        retainedScene.stacks
+                                                    }
+                                                    weather={weather}
+                                                    weatherDisabled={
+                                                        weatherDisabled
+                                                    }
+                                                />
+                                            </GardenInitialAssetBoundary>
+                                        )}
+                                        <GardenInitialAssetBoundary>
+                                            <Goats
                                                 farmId={garden?.farmId}
                                                 stacks={retainedScene.stacks}
                                                 weather={weather}
@@ -921,51 +984,55 @@ export function GameScene({
                                                     weatherDisabled
                                                 }
                                             />
-                                        )}
-                                        <Goats
-                                            farmId={garden?.farmId}
-                                            stacks={retainedScene.stacks}
-                                            weather={weather}
-                                            weatherDisabled={weatherDisabled}
-                                        />
-                                        <Sheep
-                                            farmId={garden?.farmId}
-                                            stacks={retainedScene.stacks}
-                                            weather={weather}
-                                            weatherDisabled={weatherDisabled}
-                                        />
-                                        <LegacySheep
-                                            farmId={garden?.farmId}
-                                            stacks={retainedScene.stacks}
-                                            weather={weather}
-                                            weatherDisabled={weatherDisabled}
-                                        />
-                                        <HomeSpawnedPersistentPets
-                                            stacks={retainedScene.stacks}
-                                        />
-                                    </Suspense>
-                                )}
-                                {gardenAvatarVisible && (
-                                        <Suspense fallback={null}>
-                                            <GardenAvatar
-                                                assetName={gardenAvatarAsset}
-                                                firstRouteAnalyticsQualityTier={
-                                                    trackAvatarFirstRoute &&
-                                                    !isMock &&
-                                                    !isLocalSandbox
-                                                        ? qualityProfile.tier
-                                                        : undefined
+                                        </GardenInitialAssetBoundary>
+                                        <GardenInitialAssetBoundary>
+                                            <Sheep
+                                                farmId={garden?.farmId}
+                                                stacks={retainedScene.stacks}
+                                                weather={weather}
+                                                weatherDisabled={
+                                                    weatherDisabled
                                                 }
-                                                interactiveBlockIds={
-                                                    fenceGateBlockIds
+                                            />
+                                        </GardenInitialAssetBoundary>
+                                        <GardenInitialAssetBoundary>
+                                            <LegacySheep
+                                                farmId={garden?.farmId}
+                                                stacks={retainedScene.stacks}
+                                                weather={weather}
+                                                weatherDisabled={
+                                                    weatherDisabled
                                                 }
-                                                onInteractBlock={
-                                                    interactWithAvatarBlock
-                                                }
+                                            />
+                                        </GardenInitialAssetBoundary>
+                                        <GardenInitialAssetBoundary>
+                                            <HomeSpawnedPersistentPets
                                                 stacks={retainedScene.stacks}
                                             />
-                                        </Suspense>
-                                    )}
+                                        </GardenInitialAssetBoundary>
+                                    </>
+                                )}
+                                {gardenAvatarVisible && (
+                                    <GardenInitialAssetBoundary>
+                                        <GardenAvatar
+                                            assetName={gardenAvatarAsset}
+                                            firstRouteAnalyticsQualityTier={
+                                                trackAvatarFirstRoute &&
+                                                !isMock &&
+                                                !isLocalSandbox
+                                                    ? qualityProfile.tier
+                                                    : undefined
+                                            }
+                                            interactiveBlockIds={
+                                                fenceGateBlockIds
+                                            }
+                                            onInteractBlock={
+                                                interactWithAvatarBlock
+                                            }
+                                            stacks={retainedScene.stacks}
+                                        />
+                                    </GardenInitialAssetBoundary>
+                                )}
                                 {!hideHud &&
                                     renderDetails &&
                                     zoom !== 'far' &&
@@ -1000,38 +1067,54 @@ export function GameScene({
                                         />
                                     )}
                                 {renderDetails && zoom !== 'far' && (
-                                    <Suspense fallback={null}>
-                                        <Bees
-                                            farmId={garden?.farmId}
-                                            garden={garden}
-                                            groundDecorationDensity={
-                                                qualityProfile.groundDecorationDensity
-                                            }
-                                            weather={weather}
-                                            weatherDisabled={weatherDisabled}
-                                        />
-                                        <Ladybugs
-                                            farmId={garden?.farmId}
-                                            garden={garden}
-                                            weather={weather}
-                                            weatherDisabled={weatherDisabled}
-                                        />
-                                        <Slugs
-                                            farmId={garden?.farmId}
-                                            garden={garden}
-                                            weather={weather}
-                                            weatherDisabled={weatherDisabled}
-                                        />
-                                        <Butterflies
-                                            farmId={garden?.farmId}
-                                            garden={garden}
-                                            groundDecorationDensity={
-                                                qualityProfile.groundDecorationDensity
-                                            }
-                                            weather={weather}
-                                            weatherDisabled={weatherDisabled}
-                                        />
-                                    </Suspense>
+                                    <>
+                                        <GardenInitialAssetBoundary>
+                                            <Bees
+                                                farmId={garden?.farmId}
+                                                garden={garden}
+                                                groundDecorationDensity={
+                                                    qualityProfile.groundDecorationDensity
+                                                }
+                                                weather={weather}
+                                                weatherDisabled={
+                                                    weatherDisabled
+                                                }
+                                            />
+                                        </GardenInitialAssetBoundary>
+                                        <GardenInitialAssetBoundary>
+                                            <Ladybugs
+                                                farmId={garden?.farmId}
+                                                garden={garden}
+                                                weather={weather}
+                                                weatherDisabled={
+                                                    weatherDisabled
+                                                }
+                                            />
+                                        </GardenInitialAssetBoundary>
+                                        <GardenInitialAssetBoundary>
+                                            <Slugs
+                                                farmId={garden?.farmId}
+                                                garden={garden}
+                                                weather={weather}
+                                                weatherDisabled={
+                                                    weatherDisabled
+                                                }
+                                            />
+                                        </GardenInitialAssetBoundary>
+                                        <GardenInitialAssetBoundary>
+                                            <Butterflies
+                                                farmId={garden?.farmId}
+                                                garden={garden}
+                                                groundDecorationDensity={
+                                                    qualityProfile.groundDecorationDensity
+                                                }
+                                                weather={weather}
+                                                weatherDisabled={
+                                                    weatherDisabled
+                                                }
+                                            />
+                                        </GardenInitialAssetBoundary>
+                                    </>
                                 )}
                             </ModelLodGroup>
                             <GameCameraRig
@@ -1085,7 +1168,9 @@ export function GameScene({
                 <GameHudDynamic
                     debugHud={showDebugHud}
                     noWeather={noWeather}
-                    suppressOpeningHud={suppressOpeningHud}
+                    suppressOpeningHud={
+                        suppressOpeningHud || !initialSceneReady
+                    }
                 />
             )}
             {hideHud && showDebugHud && <DebugHudDynamic />}
@@ -1100,7 +1185,14 @@ export function GameScene({
     return (
         <GardenStartupShaderPrewarmContext.Provider value>
             <SceneBlockDataProvider data={blockData}>
-                {content}
+                <GardenInitialRevealContext.Provider value={initialReveal}>
+                    {content}
+                </GardenInitialRevealContext.Provider>
+                {!loadingContext && !initialSceneReady && (
+                    <GardenLoadingIndicator
+                        progressStage={initialReveal ?? undefined}
+                    />
+                )}
             </SceneBlockDataProvider>
         </GardenStartupShaderPrewarmContext.Provider>
     );

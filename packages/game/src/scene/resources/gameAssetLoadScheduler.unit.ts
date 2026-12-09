@@ -79,6 +79,10 @@ describe('game asset load scheduler', () => {
         );
 
         assert.deepEqual(harness.started, ['a', 'b']);
+        assert.deepEqual(harness.scheduler.getSnapshot().currentModels, {
+            resident: 0,
+            total: 3,
+        });
         await harness.finish('a');
         assert.deepEqual(harness.started, ['a', 'b', 'c']);
         assert.equal(harness.scheduler.getSnapshot().currentReady, false);
@@ -88,6 +92,10 @@ describe('game asset load scheduler', () => {
         await harness.finish('c');
         assert.deepEqual(harness.started, ['a', 'b', 'c', 'next']);
         assert.equal(harness.scheduler.getSnapshot().currentReady, true);
+        assert.deepEqual(harness.scheduler.getSnapshot().currentModels, {
+            resident: 3,
+            total: 3,
+        });
         assert.equal(harness.scheduler.getSnapshot().transitionReady, false);
         await harness.finish('next');
         assert.equal(harness.scheduler.getSnapshot().transitionReady, true);
@@ -165,6 +173,7 @@ describe('game asset load scheduler', () => {
         const snapshot = harness.scheduler.getSnapshot();
         assert.equal(snapshot.failed, 1);
         assert.equal(snapshot.failedRequests.current, 1);
+        assert.deepEqual(snapshot.currentModels, { resident: 0, total: 1 });
         assert.equal(snapshot.currentReady, false);
         assert.equal(snapshot.transitionReady, false);
 

@@ -1336,7 +1336,10 @@ function WornGardenAvatar({
             );
         };
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (isGardenAvatarInputBlocked(event.target)) {
+            if (
+                gl.domElement.closest('[inert]') !== null ||
+                isGardenAvatarInputBlocked(event.target)
+            ) {
                 return;
             }
             if (event.code === 'Space' || event.code.startsWith('Arrow')) {
