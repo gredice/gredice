@@ -1,7 +1,8 @@
 'use client';
 
 import { useFrame, useStore, useThree } from '@react-three/fiber';
-import { useCallback, useLayoutEffect, useRef } from 'react';
+import { useCallback, useContext, useLayoutEffect, useRef } from 'react';
+import { GardenInitialRevealContext } from './GardenInitialRevealContext';
 import { updateGameProfileMetadata } from './gameProfileMetadata';
 import { useSceneRenderRequest, useSceneResume } from './SceneTime';
 import { getSceneRootRuntime } from './sceneRootRuntime';
@@ -9,6 +10,7 @@ import {
     consumeDeferredShadowRefresh,
     createDeferredShadowRefreshState,
     requestPrimaryShadowMapRefresh,
+    shouldRefreshRevealShadowMap,
     transitionDeferredShadowRefresh,
 } from './shadowMapScheduling';
 
@@ -26,6 +28,8 @@ export function ShadowMapController({
     const gl = useThree((state) => state.gl);
     const geometryUpdates = getSceneRootRuntime(useStore()).geometryUpdates;
     const requestRender = useSceneRenderRequest();
+    const initialReveal = useContext(GardenInitialRevealContext);
+    const refreshedRevealRef = useRef<typeof initialReveal>(null);
     const activePlacementCountRef = useRef(activePlacementCount);
     activePlacementCountRef.current = activePlacementCount;
     const deferredRefreshRef = useRef(
@@ -165,19 +169,43 @@ export function ShadowMapController({
             return;
         }
 
+        const fullRevealFrame = initialReveal?.needsFullFrame ?? false;
+        if (!fullRevealFrame) refreshedRevealRef.current = null;
+
+        const pending = geometryUpdates.pendingCount;
         const consumption = consumeDeferredShadowRefresh(
             deferredRefreshRef.current,
-            geometryUpdates.pendingCount,
+            pending,
         );
-        if (!consumption.shouldRefresh) {
+        if (consumption.shouldRefresh) {
+            deferredRefreshRef.current = consumption.state;
+            if (consumption.placementFlush) {
+                placementFlushCountRef.current += 1;
+            }
+            requestShadowRefresh(false);
             return;
         }
 
-        deferredRefreshRef.current = consumption.state;
-        if (consumption.placementFlush) {
-            placementFlushCountRef.current += 1;
+        if (
+            !fullRevealFrame ||
+            refreshedRevealRef.current === initialReveal ||
+            !shouldRefreshRevealShadowMap(
+                deferredRefreshRef.current,
+                pending,
+                appliedGeometryRevisionRef.current !== geometryUpdates.revision,
+            )
+        )
+            return;
+        refreshedRevealRef.current = initialReveal;
+
+        // The confirmation draw already renders all current casters. Leave
+        // the deferred refresh pending for the final compiled meshes.
+        if (gl.shadowMap.needsUpdate) {
+            appliedGeometryRevisionRef.current = geometryUpdates.revision;
+            reportShadowMapState();
+        } else {
+            requestShadowRefresh(false);
         }
-        requestShadowRefresh(false);
     });
 
     return null;

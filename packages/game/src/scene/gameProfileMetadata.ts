@@ -569,6 +569,16 @@ export type GameProfileMetadata = {
     raisedBedMulchInstanceCount?: number;
     raisedBedMulchObjectCount?: number;
     raisedBedMulchOverlayCount?: number;
+    gardenInitialRevealReceipt?: {
+        outcome: 'ready' | 'degraded';
+        gardenId?: number;
+        frame: number;
+        geometryRevision: number;
+        geometryPending: number;
+        shadowRevision?: number;
+        shadowEnabled: boolean;
+        shadowNeedsUpdate: boolean;
+    };
     primaryShadowRefreshCount?: number;
     rendererGeometries?: number;
     rendererLines?: number;

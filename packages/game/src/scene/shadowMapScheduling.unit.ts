@@ -8,6 +8,7 @@ import {
     consumeDeferredShadowRefresh,
     createDeferredShadowRefreshState,
     requestPrimaryShadowMapRefresh,
+    shouldRefreshRevealShadowMap,
     transitionDeferredShadowRefresh,
 } from './shadowMapScheduling';
 
@@ -326,5 +327,40 @@ describe('deferred placement shadow refresh scheduling', () => {
             dirty: false,
             placementCyclePending: false,
         });
+    });
+});
+
+describe('shadow refresh on the existing reveal confirmation frame', () => {
+    it('can shadow the visible fallbacks without consuming the deferred refresh', () => {
+        const { state } = transitionDeferredShadowRefresh(
+            createDeferredShadowRefreshState(),
+            { activePlacementCount: 0, geometryChanged: true },
+        );
+        assert.equal(
+            consumeDeferredShadowRefresh(state, 1).shouldRefresh,
+            false,
+        );
+        assert.equal(shouldRefreshRevealShadowMap(state, 1, false), true);
+        assert.equal(consumeDeferredShadowRefresh(state).shouldRefresh, true);
+    });
+
+    it('does not refresh an already current reveal and permits revision repair', () => {
+        const state = createDeferredShadowRefreshState();
+        assert.equal(shouldRefreshRevealShadowMap(state, 0, false), false);
+        assert.equal(shouldRefreshRevealShadowMap(state, 0, true), true);
+    });
+
+    it('leaves active placements and their late geometry to the existing flush', () => {
+        const active = createDeferredShadowRefreshState(1);
+        assert.equal(shouldRefreshRevealShadowMap(active, 1, true), false);
+
+        const completed = transitionDeferredShadowRefresh(active, {
+            activePlacementCount: 0,
+        }).state;
+        assert.equal(shouldRefreshRevealShadowMap(completed, 1, true), false);
+        assert.equal(
+            consumeDeferredShadowRefresh(completed).placementFlush,
+            true,
+        );
     });
 });

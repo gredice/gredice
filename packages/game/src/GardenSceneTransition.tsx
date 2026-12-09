@@ -63,6 +63,7 @@ function getGardenId(garden: GardenIdentity | null | undefined) {
 
 export function useGardenSceneTransition<TGarden extends GardenIdentity>(
     garden: TGarden | null | undefined,
+    hasLoadingCover = false,
 ) {
     const [displayedGarden, setDisplayedGarden] = useState<
         TGarden | null | undefined
@@ -150,12 +151,19 @@ export function useGardenSceneTransition<TGarden extends GardenIdentity>(
             transitionTargetIdRef.current = undefined;
             transitionTimeoutRef.current = null;
             setDisplayedGarden(nextGarden);
+            // The complete-scene cover hides the new canvas while it warms up.
+            // Commit the display and visibility together so the hidden canvas
+            // can render and confirm its first frame right away.
+            if (hasLoadingCover && nextGarden !== null) {
+                setSceneVisible(true);
+                return;
+            }
             transitionFrameRef.current = window.requestAnimationFrame(() => {
                 transitionFrameRef.current = null;
                 setSceneVisible(true);
             });
         }, gardenSceneTransitionDelayMs);
-    }, [garden, prefersReducedMotion]);
+    }, [garden, hasLoadingCover, prefersReducedMotion]);
 
     useEffect(
         () => () => {

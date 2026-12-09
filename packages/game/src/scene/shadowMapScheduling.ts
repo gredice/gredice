@@ -163,3 +163,16 @@ export function consumeDeferredShadowRefresh(
         },
     };
 }
+
+/** A reveal frame may draw shadow-casting fallbacks while compilation settles. */
+export function shouldRefreshRevealShadowMap(
+    state: DeferredShadowRefreshState,
+    pendingGeometryUpdates: number,
+    staleGeometryRevision: boolean,
+) {
+    return (
+        state.activePlacementCount === 0 &&
+        !state.placementCyclePending &&
+        (pendingGeometryUpdates > 0 || staleGeometryRevision)
+    );
+}

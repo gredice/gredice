@@ -14,7 +14,14 @@ const commitBudgetMs = 4;
 const startupBoostMs = 1_000;
 const slowStartupTaskMs = 120;
 
-function observeTerrainStartupHeadroom() {
+type TerrainHeadroom = {
+    hasHeadroom: () => boolean;
+    stop: () => void;
+};
+
+function observeTerrainStartupHeadroom(
+    lookbackMs: number,
+): TerrainHeadroom | undefined {
     if (
         typeof document === 'undefined' ||
         !(navigator.hardwareConcurrency >= 8) ||
@@ -34,6 +41,7 @@ function observeTerrainStartupHeadroom() {
     const expiry = setTimeout(stop, startupBoostMs);
 
     function stop() {
+        if (!active) return;
         active = false;
         observer.disconnect();
         clearTimeout(expiry);
@@ -41,7 +49,7 @@ function observeTerrainStartupHeadroom() {
 
     function sample(entries: PerformanceEntry[]) {
         for (const { startTime, duration } of entries) {
-            if (startTime + duration < startedAt - startupBoostMs) continue;
+            if (startTime + duration < startedAt - lookbackMs) continue;
             sampled = true;
             // A slow startup can contain several fast frames between stalls.
             // Keep the smaller batch for the rest of this scene's startup.
@@ -53,7 +61,9 @@ function observeTerrainStartupHeadroom() {
     }
 
     observer.observe({ type: 'longtask', buffered: true });
-    return () => {
+    return { hasHeadroom, stop };
+
+    function hasHeadroom() {
         if (!active || document.hidden) return false;
         if (performance.now() - startedAt >= startupBoostMs) {
             stop();
@@ -61,6 +71,48 @@ function observeTerrainStartupHeadroom() {
         }
         sample(observer.takeRecords());
         return active && sampled;
+    }
+}
+
+export function createCoveredTerrainHeadroom(
+    observe = observeTerrainStartupHeadroom,
+) {
+    let startup: TerrainHeadroom | undefined;
+    let cover:
+        | { reveal: object; switched: boolean; headroom?: TerrainHeadroom }
+        | undefined;
+    return {
+        beginStartup() {
+            if (!cover?.switched) startup = observe(startupBoostMs);
+        },
+        beginCover(reveal: object) {
+            if (!cover) {
+                cover = { reveal, switched: false };
+                return;
+            }
+            if (cover.reveal === reveal && !cover.switched) return;
+
+            startup?.stop();
+            startup = undefined;
+            cover.headroom?.stop();
+            // Buffered stalls from the previous garden do not characterize
+            // this switch, but a task still running when the cover starts does.
+            const headroom = observe(0);
+            const current = { reveal, switched: true, headroom };
+            cover = current;
+            if (!headroom) return;
+            return () => {
+                if (cover !== current) return;
+                headroom.stop();
+                current.headroom = undefined;
+            };
+        },
+        hasHeadroom() {
+            return (
+                (cover?.switched ? cover.headroom : startup)?.hasHeadroom() ??
+                false
+            );
+        },
     };
 }
 
@@ -129,6 +181,23 @@ export class TerrainMeshCommitQueue {
 }
 
 const queues = new WeakMap<RootStore, TerrainMeshCommitQueue>();
+const coveredTerrainHeadroom = new WeakMap<
+    RootStore,
+    ReturnType<typeof createCoveredTerrainHeadroom>
+>();
+
+function getCoveredTerrainHeadroom(store: RootStore) {
+    let headroom = coveredTerrainHeadroom.get(store);
+    if (!headroom) {
+        headroom = createCoveredTerrainHeadroom();
+        coveredTerrainHeadroom.set(store, headroom);
+    }
+    return headroom;
+}
+
+export function beginCoveredTerrainReveal(store: RootStore, reveal: object) {
+    return getCoveredTerrainHeadroom(store).beginCover(reveal);
+}
 
 export function getTerrainMeshCommitQueue(store: RootStore) {
     let queue = queues.get(store);
@@ -136,11 +205,13 @@ export function getTerrainMeshCommitQueue(store: RootStore) {
         let maximum = 0;
         let largestBatch = 0;
         let boostBatches = 0;
+        const headroom = getCoveredTerrainHeadroom(store);
+        headroom.beginStartup();
         queue = new TerrainMeshCommitQueue(
             undefined,
             undefined,
             undefined,
-            observeTerrainStartupHeadroom(),
+            headroom.hasHeadroom,
             (limit, committed) => {
                 const boosted = committed > maximumCommitsPerFrame;
                 if (!boosted && limit <= maximum && committed <= largestBatch)

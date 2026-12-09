@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { TerrainMeshCommitQueue } from './TerrainMeshCommitQueue';
+import {
+    createCoveredTerrainHeadroom,
+    TerrainMeshCommitQueue,
+} from './TerrainMeshCommitQueue';
 
 function frameHarness(hasStartupHeadroom?: () => boolean) {
     const scheduled = new Map<number, () => void>();
@@ -58,6 +61,66 @@ test('startup headroom allows six commits until the guard closes', () => {
     assert.deepEqual(committed, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
     harness.nextFrame();
     assert.equal(committed.at(-1), 10);
+});
+
+test('only a new covered reveal re-arms headroom on an existing canvas', () => {
+    const observers: { lookback: number; active: boolean; sampled: boolean }[] =
+        [];
+    const headroom = createCoveredTerrainHeadroom((lookback) => {
+        const state = { lookback, active: true, sampled: false };
+        observers.push(state);
+        return {
+            hasHeadroom: () => state.active && state.sampled,
+            stop: () => {
+                state.active = false;
+            },
+        };
+    });
+    const initial = {};
+    assert.equal(headroom.beginCover(initial), undefined);
+    assert.equal(headroom.beginCover(initial), undefined);
+    assert.equal(observers.length, 0);
+    headroom.beginStartup();
+    assert.equal(observers[0].lookback, 1_000);
+    observers[0].sampled = true;
+    assert.equal(headroom.hasHeadroom(), true);
+
+    const next = {};
+    const cleanup = headroom.beginCover(next);
+    assert.ok(cleanup);
+    assert.equal(observers[0].active, false);
+    assert.equal(observers[1].lookback, 0);
+    assert.equal(headroom.hasHeadroom(), false);
+    observers[1].sampled = true;
+    assert.equal(headroom.hasHeadroom(), true);
+    cleanup();
+    assert.equal(observers[1].active, false);
+    assert.equal(headroom.hasHeadroom(), false);
+
+    const remount = headroom.beginCover(next);
+    assert.ok(remount);
+    observers[2].sampled = true;
+    cleanup();
+    assert.equal(headroom.hasHeadroom(), true);
+    remount();
+    assert.equal(headroom.hasHeadroom(), false);
+});
+
+test('late queue creation during a switch does not arm cold headroom', () => {
+    const observations: number[] = [];
+    const headroom = createCoveredTerrainHeadroom((lookback) => {
+        observations.push(lookback);
+        return {
+            hasHeadroom: () => true,
+            stop: () => {},
+        };
+    });
+    headroom.beginCover({});
+    const cleanup = headroom.beginCover({});
+    headroom.beginStartup();
+    assert.deepEqual(observations, [0]);
+    cleanup?.();
+    assert.equal(headroom.hasHeadroom(), false);
 });
 
 test('terrain commits yield after the per-frame CPU budget even with headroom', () => {
