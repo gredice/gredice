@@ -130,10 +130,12 @@ export class GardenInitialReveal {
         return this.outcome;
     }
 
+    get assetsReadyForConfirmation() {
+        return !this.outcome && this.requiredAssetsReady && this.pending === 0;
+    }
+
     private canConfirm(prerequisitesReady: boolean) {
-        return (
-            prerequisitesReady && this.requiredAssetsReady && this.pending === 0
-        );
+        return prerequisitesReady && this.assetsReadyForConfirmation;
     }
 
     private invalidateConfirmation() {

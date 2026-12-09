@@ -1,10 +1,11 @@
 'use client';
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useFrame, useStore, useThree } from '@react-three/fiber';
 import { createContext, useContext, useLayoutEffect, useRef } from 'react';
 import { GardenInitialRevealContext } from './GardenInitialRevealContext';
 import { createGardenStartupShaderPrewarm } from './gardenStartupShaderPrewarm';
 import { useSceneRenderRequest } from './SceneTime';
+import { getSceneRootRuntime } from './sceneRootRuntime';
 
 // The R3F Canvas bridges this context from the surrounding Garden root.
 export const GardenStartupShaderPrewarmContext = createContext(false);
@@ -14,6 +15,7 @@ export function useGardenStartupShaderPrewarm(enabled: boolean) {
     const scene = useThree((state) => state.scene);
     const camera = useThree((state) => state.camera);
     const requestRender = useSceneRenderRequest();
+    const runtime = getSceneRootRuntime(useStore());
     const initialReveal = useContext(GardenInitialRevealContext);
     const stagerRef = useRef<ReturnType<
         typeof createGardenStartupShaderPrewarm
@@ -25,7 +27,7 @@ export function useGardenStartupShaderPrewarm(enabled: boolean) {
         const stager = createGardenStartupShaderPrewarm({
             compile: (batch, batchCamera, targetScene) =>
                 gl.compileAsync(batch, batchCamera, targetScene),
-            linkInitialPrograms: (batch, batchCamera, targetScene) => {
+            linkPrograms: (batch, batchCamera, targetScene) => {
                 gl.compile(batch, batchCamera, targetScene);
             },
             requestRender: () => requestRender('garden-startup-shaders-ready'),
@@ -56,7 +58,12 @@ export function useGardenStartupShaderPrewarm(enabled: boolean) {
             return null;
         }
         const stageMeshes =
-            stagerRef.current?.prepareFrame(camera, now) ?? null;
+            stagerRef.current?.prepareFrame(
+                camera,
+                now,
+                !runtime.hasRevealedGarden &&
+                    initialReveal?.assetsReadyForConfirmation,
+            ) ?? null;
         if (stageMeshes) initialReveal?.maskShaderFrame();
         return stageMeshes;
     };
