@@ -1,0 +1,18 @@
+{
+    "mode": "Built-in image_gen",
+    "useCase": "style-transfer",
+    "file": "rotate-arrow.webp",
+    "prompt": "Use case: style-transfer. Asset type: one transparent clockwise camera and placement rotate arrow for Gredice. Image 1 is the exact current shape to migrate, a bold green semicircular clockwise arrow with a rounded tail at lower left and one strong triangular arrowhead at lower right pointing distinctly down. Maintain its compact arch orientation, open negative space and mirrored affordance; exactly one arrow with one tip and one tail, no closed loop, no clockwise lettering. Image 2 gives the material and bevel style from actual rounded HUD artwork; copy neither its yellow color nor terrain block. Make the arrow a chunky smoothly molded grass-green physical piece with amber-lime sunlit ridges and rich dark green sides. Keep it largely front-facing with a subtle three-quarter angle showing real side thickness. Preserve the silhouette instead of tilting it in depth, ensuring it still reads as a clockwise curve at 24px. No outline stroke or thin glossy stripe. Approved Gredice game look: softly rounded smooth 3D toy form, broad matte shaded surfaces with restrained upper-left light and cool soft violet shade, no bevel facets, harsh lines, tiny markings or gloss flashes. A single centered isolated piece with a crisp contour at 24px, generously clear margin, true transparent alpha outside and inside genuine openings. No floor, border, medallion, extra props, backdrop, shadow outside the object, letters, numerals or checkerboard.",
+    "inputs": [
+        {
+            "role": "Previous outlined arrow used as edit target",
+            "file": "packages/game/src/hud/components/RotateArrowIcon.tsx",
+            "revision": "fe0ef9561"
+        },
+        {
+            "role": "Approved HUD rendering reference",
+            "file": "apps/garden/public/assets/hud/block-rotate.webp"
+        }
+    ],
+    "processing": "Clear alpha values below 4 of 255, trim empty margins, fit the visible artwork inside 320px, center on a 336 × 336 transparent canvas with an 8px minimum margin, and encode as WebP at quality 90 preserving alpha."
+}

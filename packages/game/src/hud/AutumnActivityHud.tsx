@@ -1,6 +1,5 @@
 import { Button } from '@gredice/ui/Button';
 import { GameLeafIcon } from '@gredice/ui/GameIcons';
-import { Check } from '@gredice/ui/icons';
 import { cx } from '@gredice/ui/utils';
 import { useState } from 'react';
 import { useAutumnActivity } from '../hooks/useAutumnActivity';
@@ -177,13 +176,13 @@ export function AutumnActivityHud() {
                                             className="flex items-center gap-2 text-amber-700 dark:text-amber-300"
                                         >
                                             <span>{index + 1}</span>
-                                            {collected ? (
-                                                <Check className="size-6" />
-                                            ) : (
-                                                <AutumnActivityMotifIcon
-                                                    kind={motif.kind}
-                                                />
-                                            )}
+                                            <AutumnActivityMotifIcon
+                                                kind={
+                                                    collected
+                                                        ? 'collected'
+                                                        : motif.kind
+                                                }
+                                            />
                                         </span>
                                         <span className="font-bold">
                                             {motif.name}

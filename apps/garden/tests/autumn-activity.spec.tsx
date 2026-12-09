@@ -134,11 +134,32 @@ test('mobile keyboard rules and exact gifts precede participation; server progre
     ).toBeDisabled();
     const motifs = state.campaign?.motifs ?? [];
     for (const [index, motif] of motifs.entries()) {
-        await page
-            .getByRole('button', {
-                name: new RegExp(`${motif.name}.*Prikupi motiv`),
-            })
-            .click();
+        const motifButton = page.getByRole('button', {
+            name: new RegExp(`${motif.name}.*Prikupi motiv`),
+        });
+        const motifImage = motifButton.locator('img');
+        await expect(motifImage).toHaveAttribute(
+            'src',
+            new RegExp(`autumn-activity-${motif.kind}[^/]*\\.webp`),
+        );
+        await motifImage.scrollIntoViewIfNeeded();
+        await expect
+            .poll(() =>
+                motifImage.evaluate(
+                    (element) =>
+                        element instanceof HTMLImageElement &&
+                        element.naturalWidth > 0,
+                ),
+            )
+            .toBe(true);
+        await motifButton.click();
+        await expect(
+            page
+                .getByRole('button', {
+                    name: new RegExp(`${motif.name}.*Spremljeno`),
+                })
+                .locator('img'),
+        ).toHaveAttribute('src', /action-confirm[^/]*\.webp/);
         await expect(
             page.getByText(
                 index === 5

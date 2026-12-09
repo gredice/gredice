@@ -141,6 +141,45 @@ test.describe('Sunflowers HUD', () => {
         await expect(page.getByText('Nepoznato')).toHaveCount(0);
     });
 
+    test('loads bundled recycling artwork for both history formats', async ({
+        mount,
+        page,
+    }) => {
+        await page.route(
+            'https://vrt.gredice.com/assets/textures/**',
+            (route) => route.abort(),
+        );
+        await mount(
+            <SunflowersPendingDetailsStory
+                cartSunflowers={0}
+                history={['recycle:Bush', 'gardenBlock:1:recycle:2'].map(
+                    (reason, index) => ({
+                        amount: 25,
+                        createdAt: '2026-10-13T08:00:00.000Z',
+                        id: index + 1,
+                        reason,
+                    }),
+                )}
+            />,
+        );
+
+        await expect(page.getByText('Recikliranje bloka')).toHaveCount(2);
+        const artwork = page.locator('image[href*="recycle"]');
+        await expect(artwork).toHaveCount(2);
+        const sources = await artwork.evaluateAll(async (nodes) =>
+            Promise.all(
+                nodes.map(async (node) => {
+                    const image = new Image();
+                    image.src = node.getAttribute('href') ?? '';
+                    await image.decode();
+                    return image.src;
+                }),
+            ),
+        );
+        expect(sources[0]).toBe(sources[1]);
+        expect(new URL(sources[0]).origin).toBe(new URL(page.url()).origin);
+    });
+
     for (const reason of [
         'refund:raisedBedField:1:0:100',
         'refund:selectedRaisedBedPlanting:1',

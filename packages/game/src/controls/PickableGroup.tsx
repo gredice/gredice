@@ -1,5 +1,6 @@
 'use client';
 
+import { recycleArtwork } from '@gredice/ui/GameIcons';
 import { Billboard, useTexture } from '@react-three/drei';
 import { type ThreeEvent, useThree } from '@react-three/fiber';
 import {
@@ -13,7 +14,7 @@ import {
     useRef,
     useState,
 } from 'react';
-import { Plane, Raycaster, Vector2, Vector3 } from 'three';
+import { Plane, Raycaster, SRGBColorSpace, Vector2, Vector3 } from 'three';
 import { useGameAnalytics } from '../analytics/GameAnalyticsContext';
 import type { BlockMovePointer } from '../blockOptions/blockEditingState';
 import {
@@ -152,9 +153,10 @@ type PointerSession = {
 };
 
 export function RecycleIndicator() {
-    const appBaseUrl = useGameState((state) => state.appBaseUrl);
     const recycleTexture = useTexture(
-        `${appBaseUrl ?? ''}/assets/textures/recycle.png`,
+        typeof recycleArtwork === 'string'
+            ? recycleArtwork
+            : recycleArtwork.src,
     );
     return (
         <Billboard follow={true} lockX={false} lockY={false} lockZ={false}>
@@ -163,7 +165,9 @@ export function RecycleIndicator() {
                 <meshBasicMaterial
                     transparent
                     map={recycleTexture}
+                    map-colorSpace={SRGBColorSpace}
                     depthTest={false}
+                    toneMapped={false}
                 />
             </animated.mesh>
         </Billboard>

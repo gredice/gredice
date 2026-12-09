@@ -1,0 +1,17 @@
+{
+    "mode": "Built-in image_gen",
+    "useCase": "stylized-concept",
+    "file": "autumn-activity-acorn.webp",
+    "prompt": "Use case: stylized-concept. Asset type: one decorative uncollected acorn icon in the Gredice autumn album. Image 1 gives the exact acorn shape and palette from the game's physical WoodlandAcorns model. Image 2 gives the approved style and crop. Isolate ONE acorn, preserving the outline glyph's familiar upright acorn identity. Big broad shallow domed matte cinnamon cap with a chunky lower rim, three or four smooth subtle scales only and one short thick stubby stem out of the top. Below that, one clearly visible lighter warm caramel organic nut with round shoulders and a broadly tapering bottom, darker cool rose-brown shaded side. A slight three-quarter angle reveals the depth around the cap. No pile, no other acorn, no stem branch, no leaf, no ground or yellow disc. Approved Gredice game look: softly rounded smooth 3D toy form, broad matte shaded surfaces with restrained upper-left light and cool soft violet shade, no bevel facets, harsh lines, tiny markings or gloss flashes. A single centered isolated piece with a crisp contour at 24px, generously clear margin, true transparent alpha outside and inside genuine openings. No floor, border, medallion, extra props, backdrop, shadow outside the object, letters, numerals or checkerboard.",
+    "inputs": [
+        {
+            "role": "In-game acorn shape reference",
+            "file": "apps/www/public/assets/blocks/WoodlandAcorns.webp"
+        },
+        {
+            "role": "Approved HUD rendering reference",
+            "file": "packages/ui/src/GameIcons/assets/leaf.webp"
+        }
+    ],
+    "processing": "Clear alpha values below 4 of 255, trim empty margins, fit the visible artwork inside 320px, center on a 336 × 336 transparent canvas with an 8px minimum margin, and encode as WebP at quality 90 preserving alpha."
+}

@@ -12,6 +12,7 @@ import {
     GameGiftIcon,
     GameHistoryIcon,
     GameReceiptIcon,
+    GameRecycleIcon,
     GameRefundIcon,
     GameSunflowerIcon,
     GameTasksIcon,
@@ -21,7 +22,6 @@ import { ListItem } from '@gredice/ui/ListItem';
 import { SunflowerPackageVisual } from '@gredice/ui/SunflowerVisuals';
 import { cx } from '@gredice/ui/utils';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import Image from 'next/image';
 import type { ReactNode } from 'react';
 import {
     currentAccountKeys,
@@ -35,8 +35,6 @@ import {
     getGardenBlockReasonKind,
     getSunflowerHistoryReasonGroup,
 } from './sunflowerReasonKind';
-
-const recycleBadgeSrc = 'https://vrt.gredice.com/assets/textures/recycle.png';
 
 function sunflowerRefundToLabel(reason: string) {
     switch (reason.split(':')[1]) {
@@ -106,11 +104,8 @@ function sunflowerReasonToDescription(reason: string) {
                         width={40}
                         height={40}
                     />
-                    <Image
-                        src={recycleBadgeSrc}
-                        alt="Recikliranje"
-                        width={20}
-                        height={20}
+                    <GameRecycleIcon
+                        aria-hidden
                         className="absolute top-0 right-0 size-5 opacity-50"
                     />
                 </div>
@@ -129,11 +124,8 @@ function sunflowerReasonToDescription(reason: string) {
                         className="absolute inset-0 size-10"
                         aria-hidden
                     />
-                    <Image
-                        src={recycleBadgeSrc}
-                        alt=""
-                        width={20}
-                        height={20}
+                    <GameRecycleIcon
+                        aria-hidden
                         className="absolute top-0 right-0 size-5 opacity-50"
                     />
                 </div>
