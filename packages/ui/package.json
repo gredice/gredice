@@ -41,7 +41,7 @@
         "clsx": "2.1.1",
         "flags": "4.6.1",
         "lucide-react": "1.86.0",
-        "motion": "14.14.0",
+        "motion": "15.0.0",
         "next": "16.5.0",
         "next-themes": "0.4.6",
         "nuqs": "2.10.3",
@@ -60,7 +60,7 @@
     "peerDependencies": {
         "@tailwindcss/typography": "0.x",
         "@tanstack/react-query": "5.x",
-        "motion": "12.x || 13.x || 14.x",
+        "motion": "12.x || 13.x || 14.x || 15.x",
         "next": "15.x || 16.x",
         "react": "19.x",
         "react-dom": "19.x",
