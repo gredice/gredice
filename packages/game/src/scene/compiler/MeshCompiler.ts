@@ -208,10 +208,18 @@ export class MeshCompiler {
         });
     }
 
+    private stopWorker() {
+        const worker = this.worker;
+        this.worker = null;
+        if (!worker) return;
+        worker.onerror = null;
+        worker.onmessage = null;
+        worker.terminate();
+    }
+
     private fail() {
         clearTimeout(this.timeout);
-        this.worker?.terminate();
-        this.worker = null;
+        this.stopWorker();
         this.unavailable = true;
         const active = this.active;
         this.active = null;
@@ -232,10 +240,13 @@ export class MeshCompiler {
         }
         try {
             if (!this.worker) {
-                this.worker = this.createWorker();
-                this.worker.onerror = () => this.fail();
-                this.worker.onmessage = ({ data }) => {
-                    if (this.disposed) return;
+                const worker = this.createWorker();
+                this.worker = worker;
+                worker.onerror = () => {
+                    if (!this.disposed && this.worker === worker) this.fail();
+                };
+                worker.onmessage = ({ data }) => {
+                    if (this.disposed || this.worker !== worker) return;
                     if (data.id !== this.active?.id) {
                         recordChunkCompilerMetrics((metrics) => {
                             metrics.staleResults++;
@@ -345,8 +356,7 @@ export class MeshCompiler {
         this.disposed = true;
         clearTimeout(this.timeout);
         clearTimeout(this.budgetReset);
-        this.worker?.terminate();
-        this.worker = null;
+        this.stopWorker();
         this.active = null;
         this.queue.length = 0;
         this.publishPending();

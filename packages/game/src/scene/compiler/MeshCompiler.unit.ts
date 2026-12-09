@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { BoxGeometry, Uint32BufferAttribute } from 'three';
 import { createChunkMatrices } from '../../entities/chunkedMeshGeometry';
+import { readChunkCompilerMetrics } from './chunkCompilerMetrics';
 import { MeshCompiler, type MeshCompilerWorker } from './MeshCompiler';
 import { compileMeshBufferSources } from './meshBuffers';
 import type {
@@ -147,6 +148,49 @@ describe('mesh compiler ownership', () => {
         second.dispose();
         worker.finish(0);
         assert.equal(worker.terminated, true);
+        source.dispose();
+    });
+
+    it('ignores a bootstrap error reported after the worker lease ends', () => {
+        const source = new BoxGeometry();
+        const worker = new TestWorker();
+        const compiler = new MeshCompiler(() => worker);
+        compiler.request([{ geometry: source, matrices: matrices(100) }], () =>
+            assert.fail('late delivery'),
+        );
+        const reportError = worker.onerror;
+        assert.ok(reportError);
+        compiler.dispose();
+        assert.equal(worker.onerror, null);
+        assert.equal(worker.onmessage, null);
+
+        const nextWorker = new TestWorker();
+        const next = new MeshCompiler(() => nextWorker);
+        let delivered = false;
+        next.request([{ geometry: source, matrices: matrices(100) }], () => {
+            delivered = true;
+        });
+        const before = readChunkCompilerMetrics();
+        reportError(
+            Object.assign(new Event('error'), {
+                message: 'A cancelled worker import was aborted',
+                filename: '',
+                lineno: 0,
+                colno: 0,
+                error: null,
+            }),
+        );
+        assert.equal(
+            readChunkCompilerMetrics().workerFailures,
+            before.workerFailures,
+        );
+        assert.equal(
+            readChunkCompilerMetrics().pendingJobs,
+            before.pendingJobs,
+        );
+        nextWorker.finish(0);
+        assert.equal(delivered, true);
+        next.dispose();
         source.dispose();
     });
 

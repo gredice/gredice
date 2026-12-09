@@ -44,10 +44,13 @@ function acquireCompiler() {
         compiler: lease.compiler,
         release: () => {
             lease.users--;
-            if (lease.users === 0) {
+            if (lease.users !== 0) return;
+            // React can remove and remount the last consumer in one commit.
+            queueMicrotask(() => {
+                if (lease.users !== 0 || shared !== lease) return;
+                shared = undefined;
                 lease.compiler.dispose();
-                if (shared === lease) shared = undefined;
-            }
+            });
         },
     };
 }
