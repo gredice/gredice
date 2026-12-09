@@ -1,11 +1,9 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
     Color,
     Frustum,
-    InstancedMesh,
     Matrix4,
-    Object3D,
     OrthographicCamera,
     Sphere,
     Vector3,
@@ -18,23 +16,21 @@ import type { Stack } from '../types/Stack';
 import { useGameState } from '../useGameState';
 import { useAutumnSources } from './AutumnSources';
 import { getAutumnAccumulationYear } from './autumnAccumulation';
-import { createAutumnLeafGeometry } from './autumnLeafGeometry';
 import {
     autumnGustCaps,
     createAutumnGustAnchors,
+    createAutumnGustLeafDescriptor,
     resolveAutumnGustCount,
-    sampleAutumnGustLeaf,
     sampleAutumnGustWindow,
     secondsUntilNextAutumnGust,
 } from './autumnLeafGusts';
-import { createAutumnLeafMaterial } from './autumnLeafMaterial';
 import {
     autumnLeafCaps,
     createAutumnLeafDescriptor,
     resolveAutumnLeafCount,
-    sampleAutumnLeaf,
     writeAutumnLeafSourceCounts,
 } from './autumnLeafMotion';
+import { createAutumnLeafMesh } from './autumnLeafMotionShader';
 import { autumnLeafSummerColor, getAutumnLeafColor } from './autumnPalette';
 import { updateGameProfileMetadata } from './gameProfileMetadata';
 import type { GameQualityProfileTier } from './gameQuality';
@@ -47,6 +43,7 @@ import {
     useSceneTimeUniform,
 } from './SceneTime';
 import { useWeatherReducedMotion } from './weather/useWeatherReducedMotion';
+import { resolveWindClass, resolveWindVector } from './weather/windClass';
 
 export function AutumnLeaves({
     tier,
@@ -131,20 +128,15 @@ export function AutumnLeaves({
         windSpeed,
         enabled,
     );
-    const mesh = useMemo(() => {
-        const value = new InstancedMesh(
-            createAutumnLeafGeometry(),
-            // Satin and lit like a canopy top, so a tumbling leaf shows its
-            // role colour instead of a dark edge or back.
-            createAutumnLeafMaterial({ color: 'white' }),
-            capacity,
+    const leafMesh = useMemo(() => createAutumnLeafMesh(capacity), [capacity]);
+    const { mesh } = leafMesh;
+    useLayoutEffect(() => {
+        const wind = resolveWindVector(
+            Number.isFinite(windDirection) ? windDirection : 0,
         );
-        value.name = 'Weather:AutumnLeaves';
-        value.count = 0;
-        value.frustumCulled = false;
-        value.raycast = () => {};
-        return value;
-    }, [capacity]);
+        leafMesh.wind.value.set(wind.x, wind.z);
+        leafMesh.windClass.value = resolveWindClass({ windSpeed });
+    }, [leafMesh, windDirection, windSpeed]);
     const descriptors = useMemo(
         () =>
             sources.map((source) => ({
@@ -184,12 +176,20 @@ export function AutumnLeaves({
             allocations,
             lastGustCount: 0,
             peakGustCount: 0,
-            transform: new Object3D(),
             frustum: new Frustum(),
             matrix: new Matrix4(),
             sphere: new Sphere(new Vector3(), 2.5),
         };
     }, []);
+    const packedLayout = useRef<{
+        mesh: typeof mesh;
+        descriptors: typeof descriptors;
+        gustAnchor: (typeof gustAnchors)[number] | undefined;
+        gustColors: typeof gustColors;
+        gustEvent: number | undefined;
+        gustCount: number;
+        perTree: number;
+    }>(null);
     const [gustWindowActive, setGustWindowActive] = useState(false);
     const [nextGustAtMs, setNextGustAtMs] = useState<number | null>(null);
     const gustOnly =
@@ -226,6 +226,7 @@ export function AutumnLeaves({
         gustCount,
         descriptors,
         gustAnchors,
+        gustColors,
         requestRender,
         visible,
         windDirection,
@@ -235,7 +236,6 @@ export function AutumnLeaves({
         () => () => {
             mesh.geometry.dispose();
             mesh.material.dispose();
-            mesh.dispose();
         },
         [mesh],
     );
@@ -260,7 +260,6 @@ export function AutumnLeaves({
             });
     }, [capacity, tier]);
     useFrame(({ camera }) => {
-        let active = 0;
         // The R3F clock pauses between demand-driven frames. Live gusts need
         // elapsed wall time so a deadline can wake the next window precisely.
         const gustTime =
@@ -287,21 +286,24 @@ export function AutumnLeaves({
                     );
             }
         }
-        let gustAnchorIndex = -1;
-        if (gustWindow) {
+        if (gustWindow || (visible && count > 0)) {
             scratch.frustum.setFromProjectionMatrix(
                 scratch.matrix.multiplyMatrices(
                     camera.projectionMatrix,
                     camera.matrixWorldInverse,
                 ),
             );
+        }
+        const checkDistance = !(camera instanceof OrthographicCamera);
+        let gustAnchorIndex = -1;
+        if (gustWindow) {
             scratch.sphere.radius = 0.9;
             scratch.visibleGustIndices.length = 0;
             for (const [index, anchor] of gustAnchors.entries()) {
                 scratch.sphere.center.set(anchor.x, anchor.y, anchor.z);
                 if (
                     scratch.frustum.intersectsSphere(scratch.sphere) &&
-                    (camera instanceof OrthographicCamera ||
+                    (!checkDistance ||
                         camera.position.distanceToSquared(
                             scratch.sphere.center,
                         ) <= 900)
@@ -317,37 +319,71 @@ export function AutumnLeaves({
         }
         const gustAnchor = gustAnchors[gustAnchorIndex];
         const visibleGust = gustAnchor ? gustCount : 0;
+        const gustEvent = gustAnchor ? gustWindow?.eventIndex : undefined;
+        const previous = packedLayout.current;
+        let layoutChanged =
+            previous === null ||
+            previous.mesh !== mesh ||
+            previous.descriptors !== descriptors ||
+            previous.perTree !== perTree ||
+            previous.gustAnchor !== gustAnchor ||
+            previous.gustEvent !== gustEvent ||
+            previous.gustCount !== visibleGust ||
+            previous.gustColors !== gustColors;
+
+        const { visibleIndices } = scratch;
+        let visibleSources = 0;
         if (visible && count > 0) {
-            scratch.frustum.setFromProjectionMatrix(
-                scratch.matrix.multiplyMatrices(
-                    camera.projectionMatrix,
-                    camera.matrixWorldInverse,
-                ),
-            );
             scratch.sphere.radius = 2.5;
-            scratch.visibleIndices.length = 0;
-            for (const [index, { source, origin }] of descriptors.entries()) {
+            for (let index = 0; index < descriptors.length; index++) {
+                const { source, origin } = descriptors[index];
+                if (!source.object.visible) continue;
+                const { x, y, z } = origin;
                 source.object.getWorldPosition(origin);
                 scratch.sphere.center.copy(origin);
                 if (
-                    !source.object.visible ||
-                    (!(camera instanceof OrthographicCamera) &&
+                    (checkDistance &&
                         camera.position.distanceToSquared(origin) > 900) ||
                     !scratch.frustum.intersectsSphere(scratch.sphere)
                 )
                     continue;
-                scratch.visibleIndices.push(index);
+
+                // Placement springs can move a source without changing
+                // which emitters are in view.
+                layoutChanged ||=
+                    visibleIndices[visibleSources] !== index ||
+                    origin.x !== x ||
+                    origin.y !== y ||
+                    origin.z !== z;
+                visibleIndices[visibleSources++] = index;
             }
+        }
+        layoutChanged ||= visibleIndices.length !== visibleSources;
+        visibleIndices.length = visibleSources;
+
+        let active = mesh.geometry.instanceCount;
+        if (layoutChanged) {
+            active = 0;
+            packedLayout.current = {
+                mesh,
+                descriptors,
+                perTree,
+                gustAnchor,
+                gustColors,
+                gustEvent,
+                gustCount: visibleGust,
+            };
             writeAutumnLeafSourceCounts(
                 scratch.allocations,
-                scratch.visibleIndices.length,
+                visibleSources,
                 perTree,
                 capacity - visibleGust,
             );
+            const { spawn, motion, phase, color } = leafMesh;
             for (const [
                 visibleIndex,
                 descriptorIndex,
-            ] of scratch.visibleIndices.entries()) {
+            ] of visibleIndices.entries()) {
                 const { source, origin, leaves } = descriptors[descriptorIndex];
                 const bush = source.kind === 'bush';
                 for (
@@ -356,68 +392,58 @@ export function AutumnLeaves({
                     index++
                 ) {
                     const leaf = leaves[index];
-                    const sample = sampleAutumnLeaf(
-                        leaf.motion,
-                        time.value,
-                        windSpeed,
-                        windDirection,
+                    const { x, z, rotation, duration } = leaf.motion;
+                    spawn.setXYZW(
+                        active,
+                        origin.x,
+                        origin.y + (bush ? 0 : -0.5),
+                        origin.z,
                         bush ? 0.5 : 1.75,
                     );
-                    scratch.transform.position.set(
-                        origin.x + sample.x,
-                        origin.y + (bush ? 0 : -0.5) + sample.y,
-                        origin.z + sample.z,
+                    motion.setXYZW(active, x, z, rotation, duration);
+                    phase.setX(active, leaf.motion.phase);
+                    color.setXYZ(
+                        active++,
+                        leaf.color.r,
+                        leaf.color.g,
+                        leaf.color.b,
                     );
-                    scratch.transform.rotation.set(
-                        sample.rotation,
-                        sample.rotation * 0.7,
-                        sample.rotation * 0.3,
-                    );
-                    scratch.transform.scale.setScalar(
-                        sample.scale * (bush ? 0.65 : 1),
-                    );
-                    scratch.transform.updateMatrix();
-                    mesh.setMatrixAt(active, scratch.transform.matrix);
-                    mesh.setColorAt(active++, leaf.color);
                 }
             }
-        }
-        if (gustWindow && gustAnchor && visibleGust > 0) {
-            for (let index = 0; index < visibleGust; index++) {
-                const sample = sampleAutumnGustLeaf(
-                    `${gustAnchor.id}:${gustWindow.eventIndex}`,
-                    index,
-                    gustWindow.progress,
-                    windSpeed,
-                    windDirection,
-                );
-                scratch.transform.position.set(
-                    gustAnchor.x + sample.x,
-                    gustAnchor.y + sample.y,
-                    gustAnchor.z + sample.z,
-                );
-                scratch.transform.rotation.set(
-                    sample.rotation * 0.3,
-                    sample.rotation,
-                    sample.rotation * 0.4,
-                );
-                scratch.transform.scale.setScalar(sample.scale);
-                scratch.transform.updateMatrix();
-                mesh.setMatrixAt(active, scratch.transform.matrix);
-                mesh.setColorAt(active++, gustColors[gustAnchorIndex][index]);
+            if (gustAnchor && gustEvent !== undefined) {
+                const id = `${gustAnchor.id}:${gustEvent}`;
+                for (let index = 0; index < visibleGust; index++) {
+                    const seed = createAutumnGustLeafDescriptor(id, index);
+                    const tint = gustColors[gustAnchorIndex][index];
+                    spawn.setXYZW(
+                        active,
+                        gustAnchor.x,
+                        gustAnchor.y,
+                        gustAnchor.z,
+                        0,
+                    );
+                    motion.setXYZW(active, seed.x, seed.z, seed.rotation, 0);
+                    phase.setX(active, seed.phase);
+                    color.setXYZ(active++, tint.r, tint.g, tint.b);
+                }
             }
+            leafMesh.upload(active);
         }
+        leafMesh.time.value = time.value;
+        leafMesh.gustProgress.value = gustWindow?.progress ?? 0;
         scratch.peakGustCount = Math.max(scratch.peakGustCount, visibleGust);
-        if (mesh.count !== active || scratch.lastGustCount !== visibleGust)
+        if (
+            mesh.geometry.instanceCount !== active ||
+            scratch.lastGustCount !== visibleGust
+        )
             updateGameProfileMetadata({
                 autumnLeafCount: active,
                 autumnGustCount: visibleGust,
                 autumnGustPeakCount: scratch.peakGustCount,
             });
         scratch.lastGustCount = visibleGust;
-        mesh.count = active;
-        mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.geometry.instanceCount = active;
+        mesh.visible = active > 0;
     });
     return <primitive object={mesh} dispose={null} />;
 }
