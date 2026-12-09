@@ -5,6 +5,12 @@ import type { Stack } from '../types/Stack';
 import { useGameState } from '../useGameState';
 import { useGameGLTF } from '../utils/useGameGLTF';
 import {
+    harvestCrateModels,
+    harvestPumpkinModels,
+    stoneWalkwayModel,
+    woodlandMushroomsModel,
+} from './autumnPropInstanceModels';
+import {
     type EntityBlockInstance,
     EntityInstancesGeometry,
     useEntityBlockInstances,
@@ -13,16 +19,12 @@ import {
     hasIndexedEntityBlocks,
     useEntityBlockInstanceIndex,
 } from './entityBlockInstanceIndex';
-import { harvestCrateModels } from './HarvestCrate';
-import { harvestPumpkinModels } from './HarvestPumpkin';
 import { transformNode } from './instanceNodeTransform';
 import { seedDryingRackModel } from './SeedDryingRack';
 import { smallWoodenBridgeModel } from './SmallWoodenBridge';
 import { stackedFirewoodModel } from './StackedFirewood';
 import type { StaticPropModel } from './StaticProp';
-import { stoneWalkwayModel } from './StoneWalkway';
 import { woodenWalkwayModel } from './WoodenWalkway';
-import { woodlandMushroomsModel } from './WoodlandMushrooms';
 
 const models: StaticPropModel[] = [
     woodenWalkwayModel,

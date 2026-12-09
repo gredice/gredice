@@ -110,27 +110,35 @@ function PropInstanceProbe({
                 if (!(object instanceof Mesh) || object.name === 'SnowOverlay')
                     return;
                 componentMeshes++;
-                const batch = batches.get(`${block.name}:${object.name}`);
-                if (
-                    !batch ||
-                    !(batch.material instanceof MeshStandardMaterial) ||
-                    !(object.material instanceof MeshStandardMaterial) ||
-                    !batch.material.color.equals(object.material.color)
-                )
-                    return;
-                for (let i = 0; i < batch.count; i++) {
-                    batch.getMatrixAt(i, instance);
-                    instance.premultiply(batch.matrixWorld);
+                const candidates = object.name
+                    ? [batches.get(`${block.name}:${object.name}`)]
+                    : [...batches.values()].filter((batch) =>
+                          batch.name.startsWith(
+                              `BlockInstances:${block.name}:`,
+                          ),
+                      );
+                for (const batch of candidates) {
                     if (
-                        instance.elements.every(
-                            (value, j) =>
-                                Math.abs(
-                                    value - object.matrixWorld.elements[j],
-                                ) < 0.00001,
-                        )
-                    ) {
-                        matched++;
-                        break;
+                        !batch ||
+                        !(batch.material instanceof MeshStandardMaterial) ||
+                        !(object.material instanceof MeshStandardMaterial) ||
+                        !batch.material.color.equals(object.material.color)
+                    )
+                        continue;
+                    for (let i = 0; i < batch.count; i++) {
+                        batch.getMatrixAt(i, instance);
+                        instance.premultiply(batch.matrixWorld);
+                        if (
+                            instance.elements.every(
+                                (value, j) =>
+                                    Math.abs(
+                                        value - object.matrixWorld.elements[j],
+                                    ) < 0.00001,
+                            )
+                        ) {
+                            matched++;
+                            return;
+                        }
                     }
                 }
             });

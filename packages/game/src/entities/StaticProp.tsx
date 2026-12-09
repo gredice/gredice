@@ -19,7 +19,6 @@ type StaticPropPart = {
 export type StaticPropModel = {
     name: string;
     asset: GameAssetName;
-    groupName?: string;
     disableSnowWithWeather?: boolean;
     placementYOffset?: (
         stack: EntityInstanceProps['stack'],
@@ -47,7 +46,7 @@ export function StaticProp({
 
     return (
         <animated.group
-            name={`${model.groupName ?? model.name}:${block.id}`}
+            name={`${model.name}:${block.id}`}
             position={stack.position.clone().setY(y)}
             rotation-y={animatedRotation?.to((_, value) => value)}
         >

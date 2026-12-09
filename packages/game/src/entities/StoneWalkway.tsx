@@ -1,29 +1,49 @@
+import { animated } from '../scene/sceneSpring';
 import { snowPresets } from '../snow/snowPresets';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
-import { StaticProp, type StaticPropModel } from './StaticProp';
+import { useStackHeight } from '../utils/getStackHeight';
+import { useGameGLTF } from '../utils/useGameGLTF';
+import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
+import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
+import { getWalkwayPlacementYOffset } from './walkwayPlacement';
 
-export const stoneWalkwayModel = {
-    name: 'StoneWalkway',
-    asset: 'StoneWalkway',
-    parts: [
-        {
-            material: 'Material.StoneWalkway.LightStone',
-            node: 'StoneWalkway_StonesLight',
-            snow: snowPresets.stone,
-        },
-        {
-            material: 'Material.StoneWalkway.MidStone',
-            node: 'StoneWalkway_StonesMid',
-            snow: snowPresets.stone,
-        },
-        {
-            material: 'Material.StoneWalkway.WarmStone',
-            node: 'StoneWalkway_StonesWarm',
-            snow: snowPresets.stone,
-        },
-    ],
-} satisfies StaticPropModel;
+const stoneRain = {
+    darkness: 0.8,
+    glossiness: 0.72,
+    topSurfaceBias: 2.2,
+};
 
-export function StoneWalkway(props: EntityInstanceProps) {
-    return <StaticProp {...props} model={stoneWalkwayModel} />;
+export function StoneWalkway({ stack, block, rotation }: EntityInstanceProps) {
+    const { materials, nodes } = useGameGLTF('StoneWalkway');
+    const [animatedRotation] = useAnimatedEntityRotation(rotation);
+    const currentStackHeight = useStackHeight(stack, block);
+    const placementYOffset = getWalkwayPlacementYOffset(stack, block);
+
+    return (
+        <animated.group
+            position={stack.position
+                .clone()
+                .setY(currentStackHeight + placementYOffset)}
+            rotation={animatedRotation as unknown as [number, number, number]}
+        >
+            <WeatheredEntityPart
+                material={materials['Material.StoneWalkway.LightStone']}
+                node={nodes.StoneWalkway_StonesLight}
+                rain={stoneRain}
+                snow={snowPresets.stone}
+            />
+            <WeatheredEntityPart
+                material={materials['Material.StoneWalkway.MidStone']}
+                node={nodes.StoneWalkway_StonesMid}
+                rain={stoneRain}
+                snow={snowPresets.stone}
+            />
+            <WeatheredEntityPart
+                material={materials['Material.StoneWalkway.WarmStone']}
+                node={nodes.StoneWalkway_StonesWarm}
+                rain={stoneRain}
+                snow={snowPresets.stone}
+            />
+        </animated.group>
+    );
 }
