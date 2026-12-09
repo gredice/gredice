@@ -2,7 +2,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createStaticPacketCuller } from './compute.mjs';
+import { createStaticPacketCuller } from '../../src/scene/webgpu/staticPacketCuller.mjs';
+import { staticPacketCullShader } from '../../src/scene/webgpu/staticPacketCullShader.mjs';
 import { createDepthWitness } from './depth-witness.mjs';
 import {
     captureStaticPacketFixture,
@@ -74,13 +75,9 @@ try {
         { timeout: 30000 },
     );
     await page.waitForTimeout(4500);
-    const [cullCode, depthCode] = await Promise.all(
-        ['cull.wgsl', 'depth.wgsl'].map((name) =>
-            readFile(join(source, name), 'utf8'),
-        ),
-    );
+    const depthCode = await readFile(join(source, 'depth.wgsl'), 'utf8');
     report.fixture = await page.evaluate(installCullingPrototype, {
-        cullCode,
+        cullCode: staticPacketCullShader,
         depthCode,
     });
     console.log(JSON.stringify(report.fixture));

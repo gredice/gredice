@@ -1559,6 +1559,9 @@ importers:
       '@use-gesture/react':
         specifier: 10.3.1
         version: 10.3.1(react@19.3.1)
+      '@webgpu/types':
+        specifier: 0.1.74
+        version: 0.1.74
       chroma-js:
         specifier: 3.3.0
         version: 3.3.0
@@ -6011,6 +6014,9 @@ packages:
 
   '@vvo/tzdb@6.208.0':
     resolution: {integrity: sha512-94DXNIWWOlxjcLPIU4PwzKGtTJluN50zuZUZ2KekG/fuTngAjreYCC1EutKsqr81ASlWb9Lh8JdLsYU0nxl/5A==}
+
+  '@webgpu/types@0.1.74':
+    resolution: {integrity: sha512-lgiI4hbuLcI9unnm2cL/tvCaQU45dp0xcLWJh5uB/9MBGvIA4F8XIk7nSiBeg+K4xWGYwgZKn80LmERI5CxoTA==}
 
   '@workflow/serde@4.1.0':
     resolution: {integrity: sha512-pav4F2BoirECWR7Nf1TKt+2eETcBj7jj4cBefQ8VXQCA6NPkaKeLfj/zMgi+3zYV5ZIBT4GuUiphsj0/b9hPQQ==}
@@ -14472,6 +14478,8 @@ snapshots:
       vue: 3.5.46(typescript@7.0.2)
 
   '@vvo/tzdb@6.208.0': {}
+
+  '@webgpu/types@0.1.74': {}
 
   '@workflow/serde@4.1.0': {}
 

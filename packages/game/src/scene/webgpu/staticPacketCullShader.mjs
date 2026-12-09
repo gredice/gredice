@@ -1,3 +1,4 @@
+export const staticPacketCullShader = `
 struct Packet {
     sphereFirst: u32,
     sphereCount: u32,
@@ -91,3 +92,4 @@ fn cull(@builtin(global_invocation_id) id: vec3u) {
         end = range.firstVertex + range.vertexCount;
     }
 }
+`;

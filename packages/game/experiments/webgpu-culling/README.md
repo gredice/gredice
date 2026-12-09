@@ -5,6 +5,36 @@ Garden profiler. The compute pass selects complete packets or contiguous
 source spans and writes indirect draws for a camera and a directional shadow
 view. Garden uses its existing renderer and CPU picking.
 
+## Live Garden preview
+
+On a production build of Garden, open
+[the dense profile with WebGPU enabled](http://127.0.0.1:3164/debug/profile/game?mode=details&profile=dense&quality=medium&controls=1&cameraProfile=1&fixedTimeSeconds=0&renderer=webgpu).
+The opt-in is scoped to the profile route. The Garden scene supplies live
+compiled opaque static packets, the game camera, the directional light, and CPU
+picking. The preview uploads a snapshot when packet geometry or membership
+changes, keeps indirect commands on the GPU, and reuses the shadow pass while
+the light and packet set are unchanged. Garden's scheduler drives both paths.
+A status badge identifies the active preview or a WebGL 2 fallback.
+
+The preview uses diagnostic colors and lighting for the compiled packets.
+Terrain outside the packet compiler, textured and transparent materials, fauna,
+weather, and other dynamic 3D layers still need the full renderer migration.
+Normal Garden and profile URLs without the opt-in use the existing WebGL 2 path.
+The profile disables WebGL's opaque-scene cache and deferred reveal in preview
+mode. Use the same profile URL without the renderer query as the WebGL control.
+
+Run the production-browser smoke on a Mac with native Chromium WebGPU.
+
+```sh
+node packages/game/experiments/webgpu-culling/preview-smoke.mjs http://127.0.0.1:3164 /tmp/garden-webgpu-preview
+```
+
+The smoke checks the default backend, indirect color and shadow passes, camera
+movement, shadow refresh after moving the light, matching CPU picks on the
+dense fixture, replacement of the garden packet set, and fallback after device
+loss or with WebGPU disabled. It saves screenshots and JSON in the requested
+directory.
+
 ## Run the replay
 
 Use the repository's pinned Node and pnpm versions. From the repository root,
@@ -35,8 +65,8 @@ depth pass or fallback GPU adapter fails the run.
 
 ## Reuse the compute pass
 
-[compute.mjs](./compute.mjs) owns the snapshot's GPU table and indirect buffers.
-It takes a device, the [WGSL kernel](./cull.wgsl), and the packed tables below.
+[staticPacketCuller.mjs](../../src/scene/webgpu/staticPacketCuller.mjs) owns the snapshot's GPU table and indirect buffers.
+It takes a device, the [WGSL kernel](../../src/scene/webgpu/staticPacketCullShader.mjs), and the packed tables below.
 A future renderer can bind its own geometry and submit indirect draws without
 CPU readback. The depth replay flattens the production geometry so it can
 compare both sets of commands with the same raster pipeline.

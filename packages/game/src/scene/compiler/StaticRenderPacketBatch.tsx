@@ -138,6 +138,14 @@ function StaticRenderPackets({
         registry.getSnapshot,
     );
     const groups = useRetainedGroups(packets);
+    const runtime = getSceneRootRuntime(useStore());
+    useLayoutEffect(() => {
+        if (packets.length === 0) return;
+        runtime.staticPacketTopologyRevision++;
+        return () => {
+            runtime.staticPacketTopologyRevision++;
+        };
+    }, [packets, runtime]);
     const gl = useThree((state) => state.gl);
     const [drawRanges] = useState(() => new StaticRenderPacketDrawRanges());
     useLayoutEffect(

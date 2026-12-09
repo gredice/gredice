@@ -196,6 +196,7 @@ export type GameSceneProps = HTMLAttributes<HTMLDivElement> & {
      */
     gpuFramePacing?: boolean;
     enableGameProfileController?: boolean;
+    profileWebGpuStaticPackets?: boolean;
     enableStaticOpaqueSceneCacheOcclusionFixture?: boolean;
     flags?: GameFeatureFlags;
     staticOpaqueSceneCache?: boolean;
@@ -362,6 +363,7 @@ export function GameScene({
     fixedTimeSeconds,
     gpuFramePacing,
     staticOpaqueSceneCache = true,
+    profileWebGpuStaticPackets,
     ...rest
 }: GameSceneInnerProps) {
     useFocusPlacedBlock();
@@ -740,6 +742,7 @@ export function GameScene({
                     onAdaptiveHighProfileChange={setAdaptiveHighProfile}
                     debugStats={showDebugHud}
                     profileStats={Boolean(enableGameProfileController)}
+                    profileWebGpuStaticPackets={profileWebGpuStaticPackets}
                     continuousRenderLeasesEnabled={
                         continuousRenderLeasesEnabled
                     }

@@ -97,6 +97,7 @@ export type SceneProps = HTMLAttributes<HTMLDivElement> &
         pixelRatio?: number;
         position: FiberVector3;
         profileStats?: boolean;
+        profileWebGpuStaticPackets?: boolean;
         quality?: GameQualityProfile;
         rendererOptions?: WebGLRendererParameters;
         staticOpaqueCacheEnabled?: boolean;
@@ -349,6 +350,7 @@ export function Scene({
     pixelRatio,
     position,
     profileStats = false,
+    profileWebGpuStaticPackets = false,
     quality,
     rendererOptions,
     staticOpaqueCacheEnabled = false,
@@ -508,6 +510,11 @@ export function Scene({
                                 !modelLodDebugVisible
                             }
                             interactionActive={adaptiveHighInteractionActive}
+                            webGpuPreviewShadowSize={
+                                profileWebGpuStaticPackets
+                                    ? qualityProfile.shadowMapSize
+                                    : undefined
+                            }
                             qualityKey={staticOpaqueCacheQualityKey}
                             wireframe={Boolean(
                                 debugStats && wireframeDebugVisible,
