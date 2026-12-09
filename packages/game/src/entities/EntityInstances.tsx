@@ -1,8 +1,9 @@
-import { Suspense, useEffect, useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { type Material, MeshStandardMaterial } from 'three';
 import type { GameAssetName } from '../data/models';
 import type { GLTFResult } from '../models/GameAssets';
 import { StaticRenderPacketBatchProvider } from '../scene/compiler/StaticRenderPacketBatch';
+import { GardenInitialAssetBoundary } from '../scene/GardenInitialAssetBoundary';
 import { updateGameProfileMetadata } from '../scene/gameProfileMetadata';
 import {
     type GameQualityProfile,
@@ -269,9 +270,9 @@ function EntityInstancesAssetBlock(props: EntityInstancesAssetBlockProps) {
     }
 
     return (
-        <Suspense fallback={null}>
+        <GardenInitialAssetBoundary>
             <LoadedEntityInstancesAssetBlock {...props} />
-        </Suspense>
+        </GardenInitialAssetBoundary>
     );
 }
 
@@ -371,12 +372,12 @@ export function EntityInstances({
             />
             <StaticRenderPacketBatchProvider>
                 <TerrainRimInstances stacks={stacks} {...commonSnowProps} />
-                <Suspense fallback={null}>
+                <GardenInitialAssetBoundary>
                     <TerrainVergeInstances
                         stacks={stacks}
                         {...commonSnowProps}
                     />
-                </Suspense>
+                </GardenInitialAssetBoundary>
                 <EntityInstancesAssetBlock
                     assetName="BlockGrass"
                     stacks={stacks}
@@ -680,7 +681,12 @@ export function EntityInstances({
                     {...commonSnowProps}
                 />
                 <EntityBlockPresenceGate names={['Tree']} stacks={stacks}>
-                    <TreeCanopyInstances stacks={stacks} {...commonSnowProps} />
+                    <GardenInitialAssetBoundary initialRevealOnly>
+                        <TreeCanopyInstances
+                            stacks={stacks}
+                            {...commonSnowProps}
+                        />
+                    </GardenInitialAssetBoundary>
                 </EntityBlockPresenceGate>
                 <EntityInstancesAssetBlock
                     assetName="Pine"
@@ -896,20 +902,20 @@ export function EntityInstances({
                     geometry={(gltf) => gltf.nodes.Seed.geometry}
                     material={(gltf) => gltf.nodes.Seed.material}
                 />
-                <Suspense fallback={null}>
+                <GardenInitialAssetBoundary>
                     <RaisedBedGeneratedPlantInstances
                         quality={qualityProfile}
                         stacks={stacks}
                     />
-                </Suspense>
-                <Suspense fallback={null}>
+                </GardenInitialAssetBoundary>
+                <GardenInitialAssetBoundary>
                     <AdditionalEntityInstances
                         stacks={stacks}
                         batchStaticMaterial
                         tier={qualityProfile.tier}
                         {...commonSnowProps}
                     />
-                </Suspense>
+                </GardenInitialAssetBoundary>
             </StaticRenderPacketBatchProvider>
         </EntityBlockInstanceIndexContext.Provider>
     );

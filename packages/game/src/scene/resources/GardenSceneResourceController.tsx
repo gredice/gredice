@@ -6,6 +6,7 @@ import type { GardenSceneLoadTelemetry } from '../../analytics/gardenSceneLoadTe
 import type { GameAssetName } from '../../data/models';
 import { resolveGameAssetModelUrl } from '../../utils/useGameGLTF';
 import { updateGameProfileMetadata } from '../gameProfileMetadata';
+import type { GardenInitialReveal } from '../gardenInitialReveal';
 import {
     useSceneFrameReceiptSubscription,
     useSceneRenderRequest,
@@ -56,12 +57,14 @@ function cancelIdle(handle: number) {
 export function GardenSceneResourceController({
     appBaseUrl,
     current,
+    initialReveal,
     interactive,
     next,
     sceneLoadTelemetry,
 }: {
     appBaseUrl: string;
     current: GardenSceneManifest | null;
+    initialReveal?: GardenInitialReveal | null;
     /** Scene transition finished and controls are mounted. */
     interactive: boolean;
     next: GardenSceneManifest | null;
@@ -91,6 +94,8 @@ export function GardenSceneResourceController({
     );
     const planRef = useRef<ReturnType<typeof mergeGardenSceneLoadPlan>>([]);
 
+    const plannedRevealRef = useRef<GardenInitialReveal | null>(null);
+
     // Created in an effect so StrictMode's simulated unmount disposes a
     // scheduler that is never reused.
     useEffect(() => {
@@ -109,18 +114,24 @@ export function GardenSceneResourceController({
                 if (typeof handle === 'number') cancelIdle(handle);
             },
             onChange: (snapshot) => {
+                if (schedulerRef.current !== scheduler) return;
                 updateGameProfileMetadata({ sceneAssetLoads: snapshot });
                 // Completions arrive asynchronously; React bails out when
                 // readiness did not change.
                 lifecycle.setCurrentReady(snapshot.currentReady);
+                const { resident, total } = snapshot.currentModels;
+                plannedRevealRef.current?.setRequiredAssetsReady(
+                    snapshot.currentReady,
+                    total ? resident / total : 1,
+                );
                 setCurrentReady(snapshot.currentReady);
             },
         });
         schedulerRef.current = scheduler;
         scheduler.setPlan(planRef.current);
         return () => {
-            scheduler.dispose();
             if (schedulerRef.current === scheduler) schedulerRef.current = null;
+            scheduler.dispose();
         };
     }, [lifecycle]);
 
@@ -141,6 +152,9 @@ export function GardenSceneResourceController({
                     resolveGameAssetModelUrl(appBaseUrl, entry.name),
                 ),
         );
+        // Associate completions with the installed plan, even when the next
+        // displayed garden has already rendered but its effects have not run.
+        plannedRevealRef.current = initialReveal ?? null;
         planRef.current = plan;
         schedulerRef.current?.setPlan(plan);
         updateGameProfileMetadata({
@@ -149,7 +163,7 @@ export function GardenSceneResourceController({
                 next,
             ),
         });
-    }, [appBaseUrl, current, next, owner]);
+    }, [appBaseUrl, current, initialReveal, next, owner]);
 
     useEffect(() => () => getGameResourceCache().setPins(owner, []), [owner]);
 

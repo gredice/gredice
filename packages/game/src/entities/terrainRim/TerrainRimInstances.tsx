@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import {
     Color,
     type Material,
@@ -10,6 +10,7 @@ import {
     Vector3,
 } from 'three';
 import { useBlockData } from '../../hooks/useBlockData';
+import { GardenInitialAssetBoundary } from '../../scene/GardenInitialAssetBoundary';
 import { useSceneBlockData } from '../../scene/SceneBlockDataContext';
 import { seasonalRoles } from '../../scene/seasonalRoles';
 import {
@@ -704,26 +705,26 @@ function TerrainRimLayer({
             {bodyGroups.map(([body, sets]) => {
                 const Body = bodyComponentByKind[body];
                 return (
-                    <Suspense fallback={null} key={`body:${body}`}>
+                    <GardenInitialAssetBoundary key={`body:${body}`}>
                         <Body
                             {...sets}
                             geometries={geometries}
                             outlineLifted={outlineLifted}
                         />
-                    </Suspense>
+                    </GardenInitialAssetBoundary>
                 );
             })}
             {lipGroups.map(([surface, sets]) => {
                 const Lip = lipComponentBySurface[surface];
                 return (
-                    <Suspense fallback={null} key={surface}>
+                    <GardenInitialAssetBoundary key={surface}>
                         <Lip
                             {...sets}
                             geometries={geometries}
                             outlineLifted={outlineLifted}
                             weather={weather}
                         />
-                    </Suspense>
+                    </GardenInitialAssetBoundary>
                 );
             })}
         </>

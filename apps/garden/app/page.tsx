@@ -50,7 +50,7 @@ async function GardenHome() {
                         process.env.NEXT_PUBLIC_GREDICE_GARDEN_PACKS_ENABLED ===
                         'true'
                     }
-                    deferDetails
+                    coordinateInitialReveal
                     suppressOpeningHud={suppressOpeningHud}
                     trackAvatarFirstRoute={
                         process.env.VERCEL_ENV === 'production'

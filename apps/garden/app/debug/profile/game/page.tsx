@@ -348,6 +348,8 @@ export default async function GameProfilePage({
         ? createAutumnLaunchFixture(autumnLaunchSize)
         : null;
     const renderDetails = firstValue(params.details) !== '0';
+    const deferDetails =
+        renderDetails && firstValue(params.deferDetails) === '1';
     const showLegend = firstValue(params.legend) !== '0';
     const soundEnabled = firstValue(params.sound) === '1';
     const leafWind = resolveGameProfileLeafWind(firstValue(params.leafWind));
@@ -549,7 +551,8 @@ export default async function GameProfilePage({
                 mockGardenProfile={mockGardenProfile}
                 noControls={!enableControls}
                 noSound={!soundEnabled}
-                renderDetails={renderDetails}
+                coordinateInitialReveal={deferDetails}
+                renderDetails={deferDetails ? undefined : renderDetails}
                 staticOpaqueSceneCache={staticSceneCacheMode === 'cache'}
                 weather={
                     leafWind === undefined

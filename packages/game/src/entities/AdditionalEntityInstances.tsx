@@ -1,5 +1,5 @@
 import { Html } from '@react-three/drei';
-import { type ReactNode, Suspense, useEffect, useMemo, useRef } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef } from 'react';
 import {
     DoubleSide,
     type Material,
@@ -14,6 +14,7 @@ import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useOperations } from '../hooks/useOperations';
 import { useSnapshotTime } from '../hooks/useSnapshotTime';
 import type { GLTFResult } from '../models/GameAssets';
+import { GardenInitialAssetBoundary } from '../scene/GardenInitialAssetBoundary';
 import type { GameQualityProfileTier } from '../scene/gameQuality';
 import { IdleBreathingGroup } from '../scene/IdleBreathingMotion';
 import { useActiveFrostSurfaceUniforms } from '../scene/WeatherSurfaceUniformProvider';
@@ -424,9 +425,9 @@ function AssetBlock(props: AssetBlockProps) {
     }
 
     return (
-        <Suspense fallback={null}>
+        <GardenInitialAssetBoundary>
             <LoadedAssetBlock {...props} />
-        </Suspense>
+        </GardenInitialAssetBoundary>
     );
 }
 
@@ -1333,7 +1334,7 @@ function RaisedBedInstances({
                         : materials[planksMaterialName];
 
                 return (
-                    <Suspense key={shape} fallback={null}>
+                    <GardenInitialAssetBoundary key={shape}>
                         <EntityInstancesGeometry
                             instanceKey={shape1}
                             instances={shapeInstances}
@@ -1372,7 +1373,7 @@ function RaisedBedInstances({
                             }}
                             {...commonSnowProps}
                         />
-                    </Suspense>
+                    </GardenInitialAssetBoundary>
                 );
             })}
             {instances.map((instance) => (
@@ -1815,9 +1816,9 @@ function WhiteFenceInstances({
     }
 
     return (
-        <Suspense fallback={null}>
+        <GardenInitialAssetBoundary>
             <LoadedWhiteFenceInstances stacks={stacks} {...commonSnowProps} />
-        </Suspense>
+        </GardenInitialAssetBoundary>
     );
 }
 
@@ -1907,9 +1908,9 @@ function StoneFenceInstances({
     }
 
     return (
-        <Suspense fallback={null}>
+        <GardenInitialAssetBoundary>
             <LoadedStoneFenceInstances stacks={stacks} {...commonSnowProps} />
-        </Suspense>
+        </GardenInitialAssetBoundary>
     );
 }
 
@@ -1999,12 +2000,12 @@ function PolishedStoneFenceInstances({
     }
 
     return (
-        <Suspense fallback={null}>
+        <GardenInitialAssetBoundary>
             <LoadedPolishedStoneFenceInstances
                 stacks={stacks}
                 {...commonSnowProps}
             />
-        </Suspense>
+        </GardenInitialAssetBoundary>
     );
 }
 
@@ -2238,13 +2239,13 @@ function PotInstances({
                     hasIndexedEntityBlocks(instanceIndex, config.name),
                 )
                 .map((config) => (
-                    <Suspense key={config.name} fallback={null}>
+                    <GardenInitialAssetBoundary key={config.name}>
                         <LoadedPotVariant
                             config={config}
                             stacks={stacks}
                             {...commonSnowProps}
                         />
-                    </Suspense>
+                    </GardenInitialAssetBoundary>
                 ))}
         </>
     );
@@ -2412,14 +2413,14 @@ function CactusVariantInstances({
     }
 
     return (
-        <Suspense fallback={null}>
+        <GardenInitialAssetBoundary>
             <LoadedCactusVariant
                 config={config}
                 instances={instances}
                 name={name}
                 {...commonSnowProps}
             />
-        </Suspense>
+        </GardenInitialAssetBoundary>
     );
 }
 
@@ -2604,7 +2605,7 @@ function GiftBoxInstances({
     return (
         <>
             {Object.entries(giftBoxPalettes).map(([name, palette]) => (
-                <Suspense key={name} fallback={null}>
+                <GardenInitialAssetBoundary key={name}>
                     <EntityInstancesBlock
                         stacks={stacks}
                         name={name}
@@ -2657,7 +2658,7 @@ function GiftBoxInstances({
                         nodes={nodes}
                         stacks={stacks}
                     />
-                </Suspense>
+                </GardenInitialAssetBoundary>
             ))}
         </>
     );
@@ -3117,12 +3118,12 @@ function SimpleAdditionalInstances({
                 names={['Block_Ground_Angle']}
                 stacks={stacks}
             >
-                <Suspense fallback={null}>
+                <GardenInitialAssetBoundary>
                     <GroundAngleInstances
                         stacks={stacks}
                         {...commonSnowProps}
                     />
-                </Suspense>
+                </GardenInitialAssetBoundary>
             </EntityBlockPresenceGate>
             {/* The corner GLBs are centred like the sand corners: 0.2 up. */}
             <AssetBlock

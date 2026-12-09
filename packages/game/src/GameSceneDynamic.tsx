@@ -7,6 +7,7 @@ import { GardenSceneLoadTelemetry } from './analytics/gardenSceneLoadTelemetry';
 import { GameLoadingContext } from './GameLoadingContext';
 import type { GameSceneProps } from './GameScene';
 import { GardenLoadingIndicator } from './indicators/GardenLoadingIndicator';
+import type { GardenLoadingStage } from './indicators/gardenLoadingProgress';
 
 const GameSceneInner = dynamic(
     () => import('./GameSceneWrapper').then((mod) => mod.GameSceneWrapper),
@@ -22,6 +23,9 @@ const SCENE_LOAD_TELEMETRY_TIMEOUT_MS = 30_000;
 export function GameSceneDynamic(props: GameSceneProps) {
     const [isReady, setIsReady] = useState(false);
     const [showIndicator, setShowIndicator] = useState(false);
+    const [loadingStage, setLoadingStage] =
+        useState<GardenLoadingStage>('runtime');
+    const { coordinateInitialReveal } = props;
     const { track } = useGameAnalytics();
     const trackRef = useRef(track);
     trackRef.current = track;
@@ -73,6 +77,7 @@ export function GameSceneDynamic(props: GameSceneProps) {
     }, [sceneLoadTelemetry]);
 
     useEffect(() => {
+        if (coordinateInitialReveal) return;
         if (isReady) {
             setShowIndicator(false);
             return;
@@ -82,17 +87,29 @@ export function GameSceneDynamic(props: GameSceneProps) {
             INDICATOR_DELAY_MS,
         );
         return () => clearTimeout(timeout);
-    }, [isReady]);
+    }, [coordinateInitialReveal, isReady]);
 
     const contextValue = useMemo(
-        () => ({ setIsReady, sceneLoadTelemetry }),
-        [sceneLoadTelemetry],
+        () => ({
+            setIsReady,
+            setLoadingStage: coordinateInitialReveal
+                ? setLoadingStage
+                : undefined,
+            sceneLoadTelemetry,
+        }),
+        [coordinateInitialReveal, sceneLoadTelemetry],
     );
 
     return (
         <GameLoadingContext.Provider value={contextValue}>
             <GameSceneInner {...props} />
-            {showIndicator && !isReady && <GardenLoadingIndicator />}
+            {(showIndicator || coordinateInitialReveal) && !isReady && (
+                <GardenLoadingIndicator
+                    progressStage={
+                        coordinateInitialReveal ? loadingStage : undefined
+                    }
+                />
+            )}
         </GameLoadingContext.Provider>
     );
 }

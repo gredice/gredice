@@ -28,6 +28,27 @@ Terrain chunks keep their instanced fallback while merged geometry commits
 in frame-budgeted groups. The block picker uses the logical terrain data
 throughout both stages.
 
+The signed-in Garden keeps its loading indicator over the canvas while the
+displayed garden's required models decode and its initial blocks and fauna
+mount. Once the scene can accept input, the renderer submits a full live
+frame with shader staging disabled for that draw. The loader and input lock
+then clear together. Each displayed garden gets its own reveal on the same
+renderer. Asset failures can reveal a partial scene after a 2.5-second
+deadline and a frame receipt. Optional ground-cover details and authored
+animal and weather motion continue through their existing lifecycles.
+
+The indicator estimates progress across runtime startup, the garden data
+query, model decoding and scene preparation. Decoded models advance the
+current garden's part of the estimate. The bar eases between updates and
+reserves completion for the reveal frame. An interrupted garden switch
+starts a fresh estimate for the newly displayed garden.
+
+Exercise the interactive startup path on the production profile route with
+`controls=1&cameraProfile=1&deferDetails=1`. Measure both when the loader
+clears and when the first complete frame is visible. The canvas's
+`data-garden-initial-reveal` attribute reports `ready` or `degraded` after
+the renderer submits the reveal frame.
+
 For startup comparisons, run the medium-quality 625-stack, 661-block fixture
 from a production build. Record the first canvas draw, picker readiness, the
 worst early frame interval, and time to full detail separately. Replay the

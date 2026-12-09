@@ -1211,6 +1211,7 @@ export function GameCameraRig({
         const handleKeyDown = (event: KeyboardEvent) => {
             if (
                 controlsDisabled ||
+                gl.domElement.closest('[inert]') !== null ||
                 event.shiftKey ||
                 event.altKey ||
                 event.ctrlKey ||
@@ -1268,7 +1269,7 @@ export function GameCameraRig({
             window.removeEventListener('blur', clearKeyboardPan);
             clearKeyboardPan();
         };
-    }, [controlsDisabled, keyboardPanEnabled, worldRotate]);
+    }, [controlsDisabled, gl.domElement, keyboardPanEnabled, worldRotate]);
 
     useEffect(() => {
         if (!initializedRef.current || !isOrthographicCamera) {
