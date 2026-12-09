@@ -143,6 +143,12 @@ export function ShadowMapController({
         const invalidationChanged =
             previousInvalidationKeyRef.current !== invalidationKey;
         const geometryChanged = previousGeometryKeyRef.current !== geometryKey;
+        if (
+            initialReveal?.requiresCurrentShadows &&
+            (invalidationChanged || geometryChanged)
+        ) {
+            refreshedRevealRef.current = null;
+        }
         previousInvalidationKeyRef.current = invalidationKey;
         previousGeometryKeyRef.current = geometryKey;
         const gardenChanged =
@@ -181,10 +187,11 @@ export function ShadowMapController({
             return;
         }
 
-        const fullRevealFrame = initialReveal?.needsFullFrame ?? false;
-        if (!fullRevealFrame) refreshedRevealRef.current = null;
+        const reveal = initialReveal?.needsFullFrame ? initialReveal : null;
+        if (!reveal) refreshedRevealRef.current = null;
 
         const pending = geometryUpdates.pendingCount;
+        const revision = geometryUpdates.revision;
         const consumption = consumeDeferredShadowRefresh(
             deferredRefreshRef.current,
             pending,
@@ -195,28 +202,34 @@ export function ShadowMapController({
                 placementFlushCountRef.current += 1;
             }
             requestShadowRefresh(false);
+            reveal?.recordShadowFrame(revision);
             return;
         }
 
+        if (!reveal) return;
+        const state = deferredRefreshRef.current;
+        const alreadyRefreshed = refreshedRevealRef.current === reveal;
+        const staleRevision = appliedGeometryRevisionRef.current !== revision;
         if (
-            !fullRevealFrame ||
-            refreshedRevealRef.current === initialReveal ||
-            !shouldRefreshRevealShadowMap(
-                deferredRefreshRef.current,
-                pending,
-                appliedGeometryRevisionRef.current !== geometryUpdates.revision,
-            )
-        )
-            return;
-        refreshedRevealRef.current = initialReveal;
-
-        // The confirmation draw already renders all current casters. Leave
-        // the deferred refresh pending for the final compiled meshes.
-        if (gl.shadowMap.needsUpdate) {
-            appliedGeometryRevisionRef.current = geometryUpdates.revision;
-            reportShadowMapState();
-        } else {
-            requestShadowRefresh(false);
+            (!alreadyRefreshed ||
+                (reveal.requiresCurrentShadows && staleRevision)) &&
+            shouldRefreshRevealShadowMap(state, pending, staleRevision)
+        ) {
+            refreshedRevealRef.current = reveal;
+            // Keep the deferred refresh pending for the final compiled meshes.
+            if (gl.shadowMap.needsUpdate) {
+                appliedGeometryRevisionRef.current = revision;
+                reportShadowMapState();
+            } else {
+                requestShadowRefresh(false);
+            }
+            reveal.recordShadowFrame(revision);
+        } else if (
+            !staleRevision &&
+            !state.placementCyclePending &&
+            (!state.dirty || alreadyRefreshed)
+        ) {
+            reveal.recordShadowFrame(revision);
         }
     });
 

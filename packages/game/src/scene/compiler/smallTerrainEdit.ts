@@ -5,6 +5,39 @@ import type { CompiledChunkSource } from './useCompiledChunk';
 
 export const smallTerrainEditPlacementLimit = 8;
 export const smallTerrainEditTriangleLimit = 4096;
+const immediateTerrainEditPacketLimit = 8;
+const immediateTerrainEditTriangleLimit = 8192;
+
+const editCommitBudgets = new WeakMap<
+    object,
+    WeakMap<readonly Stack[], { packets: number; triangles: number }>
+>();
+
+/** Reserve the immediate path only for a bounded set of packets per scene edit. */
+export function reserveImmediateTerrainEditCommit(
+    root: object,
+    edit: readonly Stack[],
+    triangles: number,
+) {
+    let edits = editCommitBudgets.get(root);
+    if (!edits) {
+        edits = new WeakMap();
+        editCommitBudgets.set(root, edits);
+    }
+    let budget = edits.get(edit);
+    if (!budget) {
+        budget = { packets: 0, triangles: 0 };
+        edits.set(edit, budget);
+    }
+    if (
+        budget.packets >= immediateTerrainEditPacketLimit ||
+        budget.triangles + triangles > immediateTerrainEditTriangleLimit
+    )
+        return false;
+    budget.packets++;
+    budget.triangles += triangles;
+    return true;
+}
 
 function stackKey({ position: { x, y, z } }: Stack) {
     return `${x}|${y}|${z}`;
@@ -118,7 +151,7 @@ export function isSmallTerrainEdit(
     return changed > 0;
 }
 
-export function fitsSynchronousTerrainEdit(
+export function synchronousTerrainEditTriangleCount(
     sources: readonly CompiledChunkSource[],
 ) {
     let triangles = 0;
@@ -128,7 +161,7 @@ export function fitsSynchronousTerrainEdit(
             geometry.getAttribute('position')?.count ??
             0;
         triangles += Math.ceil(indexCount / 3) * instances.length;
-        if (triangles > smallTerrainEditTriangleLimit) return false;
+        if (triangles > smallTerrainEditTriangleLimit) return undefined;
     }
-    return triangles > 0;
+    return triangles || undefined;
 }

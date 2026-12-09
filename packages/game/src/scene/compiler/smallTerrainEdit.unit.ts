@@ -9,10 +9,11 @@ import {
 import type { Block } from '../../types/Block';
 import type { Stack } from '../../types/Stack';
 import {
-    fitsSynchronousTerrainEdit,
     isSmallTerrainEdit,
+    reserveImmediateTerrainEditCommit,
     smallTerrainEditPlacementLimit,
     smallTerrainEditTriangleLimit,
+    synchronousTerrainEditTriangleCount,
 } from './smallTerrainEdit';
 import type { CompiledChunkSource } from './useCompiledChunk';
 
@@ -124,13 +125,39 @@ test('the per-packet limit sums indexed and nonindexed source triangles', () => 
     );
     const tile = source(indexed, 1);
     const remaining = smallTerrainEditTriangleLimit - 12;
-    assert.equal(fitsSynchronousTerrainEdit([]), false);
+    assert.equal(synchronousTerrainEditTriangleCount([]), undefined);
     assert.equal(
-        fitsSynchronousTerrainEdit([tile, source(direct, remaining)]),
-        true,
+        synchronousTerrainEditTriangleCount([tile, source(direct, remaining)]),
+        smallTerrainEditTriangleLimit,
     );
     assert.equal(
-        fitsSynchronousTerrainEdit([tile, source(direct, remaining + 1)]),
-        false,
+        synchronousTerrainEditTriangleCount([
+            tile,
+            source(direct, remaining + 1),
+        ]),
+        undefined,
     );
+});
+
+test('only eight terrain packets get the immediate commit for one edit', () => {
+    const root = {};
+    const edit = [stack(0, [block(1)])];
+    for (let packet = 0; packet < 8; packet++)
+        assert.equal(reserveImmediateTerrainEditCommit(root, edit, 24), true);
+    assert.equal(reserveImmediateTerrainEditCommit(root, edit, 24), false);
+
+    // Both scene roots and actual edit tokens have independent budgets.
+    assert.equal(reserveImmediateTerrainEditCommit({}, edit, 24), true);
+    assert.equal(reserveImmediateTerrainEditCommit(root, [...edit], 24), true);
+    assert.equal(reserveImmediateTerrainEditCommit(root, edit, 24), false);
+});
+
+test('the immediate triangle budget allows smaller packets after one is deferred', () => {
+    const root = {};
+    const edit = [stack(0, [block(1)])];
+    assert.equal(reserveImmediateTerrainEditCommit(root, edit, 4096), true);
+    assert.equal(reserveImmediateTerrainEditCommit(root, edit, 2048), true);
+    assert.equal(reserveImmediateTerrainEditCommit(root, edit, 2049), false);
+    assert.equal(reserveImmediateTerrainEditCommit(root, edit, 2048), true);
+    assert.equal(reserveImmediateTerrainEditCommit(root, edit, 1), false);
 });

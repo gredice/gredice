@@ -83,3 +83,96 @@ test('loading progress follows only the active reveal and never retreats within 
     assert.equal(current.frame(rendered), 'ready');
     unsubscribe();
 });
+
+const covered = { ...rendered, prerequisitesReady: false, nonempty: true };
+
+test('only an unmasked, nonempty covered draw can pre-arm a reused canvas', () => {
+    const reveal = new GardenInitialReveal();
+    reveal.setRequiredAssetsReady(true);
+
+    assert.equal(reveal.prepareConfirmationFrame(rendered), false);
+    assert.equal(reveal.frame({ ...covered, nonempty: false }), null);
+    assert.equal(reveal.prepareConfirmationFrame(rendered), false);
+    reveal.maskShaderFrame();
+    assert.equal(reveal.frame(covered), null);
+    assert.equal(reveal.prepareConfirmationFrame(rendered), false);
+
+    assert.equal(reveal.frame(covered), null);
+    assert.equal(reveal.prepareConfirmationFrame(covered), false);
+    assert.equal(reveal.prepareConfirmationFrame(rendered), true);
+    assert.equal(reveal.needsFullFrame, true);
+    assert.equal(reveal.requiresCurrentShadows, true);
+    assert.equal(reveal.frame({ ...rendered, shadowsCurrent: true }), 'ready');
+    assert.equal(reveal.requiresCurrentShadows, false);
+});
+
+test('asset readiness and new suspensions invalidate the covered witness', () => {
+    const reveal = new GardenInitialReveal();
+    assert.equal(reveal.frame(covered), null);
+    assert.equal(reveal.prepareConfirmationFrame(rendered), false);
+
+    reveal.setRequiredAssetsReady(true);
+    reveal.setRequiredAssetsReady(false);
+    reveal.setRequiredAssetsReady(true);
+    assert.equal(reveal.prepareConfirmationFrame(rendered), false);
+
+    assert.equal(reveal.frame(covered), null);
+    const finish = reveal.addPending();
+    assert.equal(reveal.prepareConfirmationFrame(rendered), false);
+    finish();
+    assert.equal(reveal.prepareConfirmationFrame(rendered), false);
+    assert.equal(reveal.frame(covered), null);
+    assert.equal(reveal.prepareConfirmationFrame(rendered), true);
+});
+
+test('a pre-armed draw retries masked and missing or stale shadow witnesses', () => {
+    const reveal = new GardenInitialReveal();
+    reveal.setRequiredAssetsReady(true);
+    assert.equal(reveal.frame(covered), null);
+    assert.equal(reveal.prepareConfirmationFrame(rendered), true);
+    reveal.recordShadowFrame(4);
+    assert.equal(reveal.hasCurrentShadowFrame(4), true);
+    assert.equal(reveal.hasCurrentShadowFrame(5), false);
+    reveal.maskShaderFrame();
+    assert.equal(
+        reveal.frame({ ...rendered, shadowsCurrent: true }),
+        'confirm',
+    );
+
+    assert.equal(reveal.prepareConfirmationFrame(rendered), false);
+    assert.equal(reveal.hasCurrentShadowFrame(4), false);
+    assert.equal(reveal.frame(rendered), 'confirm');
+    assert.equal(reveal.prepareConfirmationFrame(rendered), false);
+    reveal.recordShadowFrame(5);
+    assert.equal(
+        reveal.frame({
+            ...rendered,
+            shadowsCurrent: reveal.hasCurrentShadowFrame(5),
+        }),
+        'ready',
+    );
+});
+
+test('conditions invalidated during a pre-armed draw return to ordinary confirmation', () => {
+    const reveal = new GardenInitialReveal();
+    reveal.setRequiredAssetsReady(true);
+    assert.equal(reveal.frame(covered), null);
+    assert.equal(reveal.prepareConfirmationFrame(rendered), true);
+    assert.equal(reveal.frame({ ...covered, shadowsCurrent: true }), null);
+    assert.equal(reveal.needsFullFrame, false);
+    assert.equal(reveal.requiresCurrentShadows, false);
+    assert.equal(reveal.prepareConfirmationFrame(rendered), false);
+    assert.equal(reveal.frame(rendered), 'confirm');
+    assert.equal(reveal.frame(rendered), 'ready');
+});
+
+test('the existing deadline still degrades a pre-armed draw without current shadows', () => {
+    const reveal = new GardenInitialReveal();
+    reveal.setRequiredAssetsReady(true);
+    assert.equal(reveal.frame(covered), null);
+    assert.equal(reveal.prepareConfirmationFrame(rendered), true);
+    assert.equal(reveal.frame(rendered), 'confirm');
+    reveal.expire();
+    assert.equal(reveal.requiresCurrentShadows, false);
+    assert.equal(reveal.frame({ ...rendered, nonempty: false }), 'degraded');
+});

@@ -18,12 +18,14 @@ export type ChunkCompilerProfileSample = {
         | 'terrain-ready-to-commit'
         | 'terrain-commit'
         | 'terrain-sync-edit'
+        | 'terrain-sync-edit-commit'
         | 'terrain-sync-neighbors'
         | 'terrain-sync-remesh'
         | 'terrain-worker-draw';
     durationMs: number;
     instances?: number;
     sources?: number;
+    triangles?: number;
 };
 
 declare global {

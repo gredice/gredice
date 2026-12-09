@@ -26,7 +26,10 @@ import {
     unpackMeshGeometry,
 } from './meshBuffers';
 import type { FusedTerrainResult } from './meshCompiler.worker';
-import { fitsSynchronousTerrainEdit } from './smallTerrainEdit';
+import {
+    reserveImmediateTerrainEditCommit,
+    synchronousTerrainEditTriangleCount,
+} from './smallTerrainEdit';
 import { getTerrainMeshCommitQueue } from './TerrainMeshCommitQueue';
 import {
     type TerrainMeshOptions,
@@ -147,11 +150,13 @@ export function useCompiledChunkSources(
                 requestRenderRef.current('compiled-geometry-fallback', 1);
         };
         const edit = currentEdit.current;
-        const smallEdit =
+        const editTriangles =
             terrain !== undefined &&
             edit !== undefined &&
-            edit !== lastSynchronousEdit.current &&
-            fitsSynchronousTerrainEdit(sources);
+            edit !== lastSynchronousEdit.current
+                ? synchronousTerrainEditTriangleCount(sources)
+                : undefined;
+        const smallEdit = editTriangles !== undefined;
         if (smallEdit) lastSynchronousEdit.current = edit;
         let owned: BufferGeometry | undefined;
         let original: BufferGeometry | undefined;
@@ -173,7 +178,7 @@ export function useCompiledChunkSources(
                 }
                 const observer = chunkCompilerProfileObserver();
                 const deliveredAt = observer ? performance.now() : 0;
-                const commit = () => {
+                const commit = (immediateEditTriangles?: number) => {
                     try {
                         const unpackStartedAt = observer
                             ? performance.now()
@@ -198,8 +203,14 @@ export function useCompiledChunkSources(
                             };
                         }
                         observer?.({
-                            stage: surface ? 'terrain-commit' : 'unpack',
+                            stage:
+                                immediateEditTriangles !== undefined
+                                    ? 'terrain-sync-edit-commit'
+                                    : surface
+                                      ? 'terrain-commit'
+                                      : 'unpack',
                             durationMs: performance.now() - unpackStartedAt,
+                            triangles: immediateEditTriangles,
                         });
                         if (surface)
                             observer?.({
@@ -234,6 +245,18 @@ export function useCompiledChunkSources(
                 };
                 if (!terrain) {
                     commit();
+                    return;
+                }
+                if (
+                    edit !== undefined &&
+                    editTriangles !== undefined &&
+                    reserveImmediateTerrainEditCommit(
+                        store,
+                        edit,
+                        editTriangles,
+                    )
+                ) {
+                    commit(editTriangles);
                     return;
                 }
                 const [x, z] = terrain.chunkKey.split(':').map(Number);
