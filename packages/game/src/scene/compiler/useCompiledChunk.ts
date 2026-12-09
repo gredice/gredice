@@ -26,7 +26,7 @@ import {
     unpackMeshGeometry,
 } from './meshBuffers';
 import type { FusedTerrainResult } from './meshCompiler.worker';
-import { isSmallTerrainEdit } from './smallTerrainEdit';
+import { fitsSynchronousTerrainEdit } from './smallTerrainEdit';
 import { getTerrainMeshCommitQueue } from './TerrainMeshCommitQueue';
 import {
     type TerrainMeshOptions,
@@ -107,9 +107,10 @@ export function useCompiledChunkSources(
     const store = useStore();
     const neighborhood = useBlockFaceNeighborhood();
     const neighborhoodStore = neighborhood?.store;
-    const gardenId = neighborhood?.gardenId;
-    const currentGarden = useRef(gardenId);
-    currentGarden.current = gardenId;
+    const terrainEdit = neighborhood?.terrainEdit;
+    const currentEdit = useRef(terrainEdit);
+    currentEdit.current = terrainEdit;
+    const lastSynchronousEdit = useRef<typeof terrainEdit>(undefined);
     const chunkKey = terrainSource?.chunkKey;
     const solid = terrainSource?.solid;
     const material = terrainSource?.material;
@@ -126,10 +127,6 @@ export function useCompiledChunkSources(
                 : undefined,
         [chunkKey, solid, uv, strips],
     );
-    const previous = useRef<{
-        gardenId: typeof gardenId;
-        sources: readonly CompiledChunkSource[];
-    }>(undefined);
     const { geometryUpdates } = getSceneRootRuntime(store);
     const requestRender = useSceneRenderRequest();
     const requestRenderRef = useRef(requestRender);
@@ -149,13 +146,13 @@ export function useCompiledChunkSources(
             if (finishGeometryUpdate())
                 requestRenderRef.current('compiled-geometry-fallback', 1);
         };
-        const prior = previous.current;
-        const gardenId = currentGarden.current;
-        previous.current = { gardenId, sources };
+        const edit = currentEdit.current;
         const smallEdit =
             terrain !== undefined &&
-            prior?.gardenId === gardenId &&
-            isSmallTerrainEdit(prior?.sources, sources);
+            edit !== undefined &&
+            edit !== lastSynchronousEdit.current &&
+            fitsSynchronousTerrainEdit(sources);
+        if (smallEdit) lastSynchronousEdit.current = edit;
         let owned: BufferGeometry | undefined;
         let original: BufferGeometry | undefined;
         let neighbors: readonly BlockFaceCoverage[] = [];
@@ -329,10 +326,6 @@ export function useCompiledChunkSources(
             lease.release();
         };
     }, [geometryUpdates, neighborhoodStore, sources, store, terrain]);
-    useLayoutEffect(() => {
-        if (previous.current?.sources === sources)
-            previous.current.gardenId = gardenId;
-    }, [gardenId, sources]);
     const current =
         result?.sources === sources && result.terrain === terrain
             ? result

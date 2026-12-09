@@ -22,6 +22,7 @@ import {
     recordPlacementAnimationChunkRebuild,
     shouldRecordPlacementAnimationChunkRebuild,
 } from '../../entities/placementAnimationProfileMetrics';
+import type { Stack } from '../../types/Stack';
 import { useGardenPacketFallbackResources } from '../gardenPacketFallbackResources';
 import { useSceneRenderRequest } from '../SceneTime';
 import {
@@ -62,15 +63,15 @@ export function useStaticRenderPacketRegistry() {
  */
 export function StaticRenderPacketBatchProvider({
     children,
-    gardenId,
+    terrainEdit,
 }: {
     children: ReactNode;
-    gardenId?: number | null;
+    terrainEdit?: readonly Stack[];
 }) {
     const [registry] = useState(() => new StaticRenderPacketRegistry());
     return (
         <StaticRenderPacketContext.Provider value={registry}>
-            <BlockFaceNeighborsProvider gardenId={gardenId}>
+            <BlockFaceNeighborsProvider terrainEdit={terrainEdit}>
                 {children}
                 <StaticRenderPackets registry={registry} />
             </BlockFaceNeighborsProvider>

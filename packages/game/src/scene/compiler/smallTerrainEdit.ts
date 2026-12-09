@@ -1,108 +1,134 @@
+import type { Block } from '../../types/Block';
+import type { Stack } from '../../types/Stack';
+import { blocksEqual } from './retainedGardenScene';
 import type { CompiledChunkSource } from './useCompiledChunk';
 
 export const smallTerrainEditPlacementLimit = 8;
 export const smallTerrainEditTriangleLimit = 4096;
 
-type Triple = readonly [number, number, number];
-type Instances = CompiledChunkSource['instances'];
-
-function sameTriple(left: Triple, right: Triple) {
-    return (
-        left === right ||
-        (left[0] === right[0] && left[1] === right[1] && left[2] === right[2])
-    );
+function stackKey({ position: { x, y, z } }: Stack) {
+    return `${x}|${y}|${z}`;
 }
 
-function sameSource(
-    previous: CompiledChunkSource,
-    current: CompiledChunkSource,
+/** Align ordered blocks so an insertion does not count the blocks it shifts. */
+function countBlockEdits(
+    before: readonly Block[],
+    after: readonly Block[],
+    limit: number,
 ) {
-    return (
-        previous.geometry === current.geometry &&
-        sameTriple(
-            previous.localTransform.position,
-            current.localTransform.position,
-        ) &&
-        sameTriple(
-            previous.localTransform.rotation,
-            current.localTransform.rotation,
-        ) &&
-        (previous.scale === current.scale ||
-            (Array.isArray(previous.scale) &&
-                Array.isArray(current.scale) &&
-                sameTriple(previous.scale, current.scale)))
-    );
-}
+    if (before === after) return 0;
 
-function addPlacements(
-    placements: Map<string, Map<number, number>>,
-    instances: Instances,
-    delta: number,
-) {
-    for (const { position, rotation } of instances) {
-        const key = position.join(',');
-        let rotations = placements.get(key);
-        if (!rotations) {
-            rotations = new Map();
-            placements.set(key, rotations);
-        }
-        rotations.set(rotation, (rotations.get(rotation) ?? 0) + delta);
+    let start = 0;
+    let beforeEnd = before.length;
+    let afterEnd = after.length;
+    while (
+        start < beforeEnd &&
+        start < afterEnd &&
+        blocksEqual(before[start], after[start])
+    ) {
+        start++;
     }
-}
-
-function countChangedPlacements(previous: Instances, current: Instances) {
-    if (previous === current) return 0;
-    const placements = new Map<string, Map<number, number>>();
-    addPlacements(placements, previous, -1);
-    addPlacements(placements, current, 1);
-    let changed = 0;
-    for (const rotations of placements.values()) {
-        let added = 0;
-        let removed = 0;
-        for (const delta of rotations.values()) {
-            if (delta > 0) added += delta;
-            else removed -= delta;
-        }
-        // A rotation at the same position is one edit. Separate removals and
-        // insertions are counted independently, including duplicate placements.
-        changed += Math.max(added, removed);
+    while (
+        start < beforeEnd &&
+        start < afterEnd &&
+        blocksEqual(before[beforeEnd - 1], after[afterEnd - 1])
+    ) {
+        beforeEnd--;
+        afterEnd--;
     }
-    return changed;
+
+    const oldLength = beforeEnd - start;
+    const newLength = afterEnd - start;
+    if (!oldLength || !newLength) return Math.max(oldLength, newLength);
+
+    const overLimit = limit + 1;
+    if (Math.abs(oldLength - newLength) > limit) return overLimit;
+
+    // Only align entries within the budget. Reuse two rows even for tall stacks.
+    let previous = new Uint8Array(newLength + 1).fill(overLimit);
+    let next = new Uint8Array(newLength + 1).fill(overLimit);
+    for (let column = 0; column <= Math.min(limit, newLength); column++) {
+        previous[column] = column;
+    }
+    for (let row = 1; row <= oldLength; row++) {
+        const first = Math.max(1, row - limit);
+        const last = Math.min(newLength, row + limit);
+        next[first - 1] = first === 1 ? Math.min(row, overLimit) : overLimit;
+        if (last < newLength) next[last + 1] = overLimit;
+        let best = next[first - 1];
+        for (let column = first; column <= last; column++) {
+            const substitution = Number(
+                !blocksEqual(
+                    before[start + row - 1],
+                    after[start + column - 1],
+                ),
+            );
+            const cost = Math.min(
+                previous[column] + 1,
+                next[column - 1] + 1,
+                previous[column - 1] + substitution,
+            );
+            next[column] = cost;
+            best = Math.min(best, cost);
+        }
+        if (best > limit) return overLimit;
+        const spare = previous;
+        previous = next;
+        next = spare;
+    }
+    return previous[newLength];
 }
 
-/** A small placement-only edit where synchronous surface work remains bounded. */
+/** Qualifies a small set of changes anywhere in one retained garden revision. */
 export function isSmallTerrainEdit(
-    previous: readonly CompiledChunkSource[] | undefined,
-    current: readonly CompiledChunkSource[],
+    previous: Stack[] | undefined,
+    current: Stack[] | undefined,
 ) {
-    if (!previous || previous === current || previous.length !== current.length)
-        return false;
+    if (!previous || !current || previous === current) return false;
 
-    let previousTriangles = 0;
-    let currentTriangles = 0;
+    const oldByPosition = new Map<string, Stack>();
+    for (const stack of previous) {
+        const key = stackKey(stack);
+        if (oldByPosition.has(key)) return false;
+        oldByPosition.set(key, stack);
+    }
+
+    const seen = new Set<string>();
     let changed = 0;
-    for (let index = 0; index < current.length; index++) {
-        const before = previous[index];
-        const after = current[index];
-        if (!sameSource(before, after)) return false;
-
-        const geometry = after.geometry;
-        const triangleCount = Math.ceil(
-            (geometry.index?.count ??
-                geometry.getAttribute('position')?.count ??
-                0) / 3,
-        );
-        if (!triangleCount) return false;
-        previousTriangles += triangleCount * before.instances.length;
-        currentTriangles += triangleCount * after.instances.length;
-        if (
-            previousTriangles > smallTerrainEditTriangleLimit ||
-            currentTriangles > smallTerrainEditTriangleLimit
-        )
-            return false;
-
-        changed += countChangedPlacements(before.instances, after.instances);
+    for (const stack of current) {
+        const key = stackKey(stack);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        const before = oldByPosition.get(key);
+        oldByPosition.delete(key);
+        if (before === stack) continue;
+        changed += before
+            ? countBlockEdits(
+                  before.blocks,
+                  stack.blocks,
+                  smallTerrainEditPlacementLimit - changed,
+              )
+            : stack.blocks.length;
+        if (changed > smallTerrainEditPlacementLimit) return false;
+    }
+    for (const { blocks } of oldByPosition.values()) {
+        changed += blocks.length;
         if (changed > smallTerrainEditPlacementLimit) return false;
     }
     return changed > 0;
+}
+
+export function fitsSynchronousTerrainEdit(
+    sources: readonly CompiledChunkSource[],
+) {
+    let triangles = 0;
+    for (const { geometry, instances } of sources) {
+        const indexCount =
+            geometry.index?.count ??
+            geometry.getAttribute('position')?.count ??
+            0;
+        triangles += Math.ceil(indexCount / 3) * instances.length;
+        if (triangles > smallTerrainEditTriangleLimit) return false;
+    }
+    return triangles > 0;
 }

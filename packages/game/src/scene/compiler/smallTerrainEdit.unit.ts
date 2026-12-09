@@ -1,107 +1,136 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BoxGeometry, BufferGeometry, Float32BufferAttribute } from 'three';
 import {
+    BoxGeometry,
+    BufferGeometry,
+    Float32BufferAttribute,
+    Vector3,
+} from 'three';
+import type { Block } from '../../types/Block';
+import type { Stack } from '../../types/Stack';
+import {
+    fitsSynchronousTerrainEdit,
     isSmallTerrainEdit,
     smallTerrainEditPlacementLimit,
     smallTerrainEditTriangleLimit,
 } from './smallTerrainEdit';
 import type { CompiledChunkSource } from './useCompiledChunk';
 
-const indexedGeometry = new BoxGeometry();
-const placement = (
-    x: number,
-    rotation = 0,
-): CompiledChunkSource['instances'][number] => ({
-    position: [x, 0, 0],
+const block = (id: number, rotation = 0): Block => ({
+    id: String(id),
+    name: 'Block_Grass',
     rotation,
 });
+const stack = (x: number, blocks: Block[]): Stack => ({
+    position: new Vector3(x, 0, 0),
+    blocks,
+});
 
-function source(
-    instances: CompiledChunkSource['instances'],
-    geometry: BufferGeometry = indexedGeometry,
-): CompiledChunkSource {
+test('only initial or semantically unchanged scene snapshots return false', () => {
+    const first = stack(0, [block(1), block(2)]);
+    const second = stack(1, [block(3)]);
+    const before = [first, second];
+    assert.equal(isSmallTerrainEdit(undefined, before), false);
+    assert.equal(isSmallTerrainEdit(before, undefined), false);
+    assert.equal(isSmallTerrainEdit(before, before), false);
+    assert.equal(isSmallTerrainEdit(before, [second, first]), false);
+    assert.equal(
+        isSmallTerrainEdit(before, [stack(0, [block(1), block(2)]), second]),
+        false,
+    );
+});
+
+test('blocks in a stack retain order, and rotation and variant are changes', () => {
+    const before = [stack(0, [block(1), block(2)])];
+    assert.equal(
+        isSmallTerrainEdit(before, [stack(0, [block(2), block(1)])]),
+        true,
+    );
+    assert.equal(
+        isSmallTerrainEdit(before, [stack(0, [block(1, 1), block(2)])]),
+        true,
+    );
+    assert.equal(
+        isSmallTerrainEdit(before, [
+            stack(0, [{ ...block(1), variant: 2 }, block(2)]),
+        ]),
+        true,
+    );
+});
+
+test('one insertion and removal do not count their displaced upper blocks', () => {
+    const original = Array.from({ length: 20 }, (_, id) => block(id));
+    const withInserted = [
+        ...original.slice(0, 4),
+        block(20),
+        ...original.slice(4, 12),
+        block(21),
+        ...original.slice(12),
+    ];
+    assert.equal(
+        isSmallTerrainEdit([stack(0, original)], [stack(0, withInserted)]),
+        true,
+    );
+    assert.equal(
+        isSmallTerrainEdit([stack(0, withInserted)], [stack(0, original)]),
+        true,
+    );
+});
+
+test('counts actual changes globally across existing and whole added stacks', () => {
+    const limit = smallTerrainEditPlacementLimit;
+    const before = [
+        stack(0, [block(100)]),
+        stack(
+            1,
+            Array.from({ length: limit - 1 }, (_, id) => block(id)),
+        ),
+    ];
+    const after = [stack(0, [block(100, 1)])];
+    assert.equal(isSmallTerrainEdit(before, after), true);
+    assert.equal(isSmallTerrainEdit(after, before), true);
+    assert.equal(
+        isSmallTerrainEdit(before, [...after, stack(2, [block(110)])]),
+        false,
+    );
+
+    const tall = Array.from({ length: 32 }, (_, id) => block(id));
+    const rotated = tall.map((entry, index) =>
+        index % 2 === 0 ? { ...entry, rotation: 1 } : entry,
+    );
+    assert.equal(
+        isSmallTerrainEdit([stack(0, tall)], [stack(0, rotated)]),
+        false,
+    );
+});
+
+function source(geometry: BufferGeometry, count: number): CompiledChunkSource {
     return {
         geometry,
-        instances,
+        instances: Array.from({ length: count }, (_, x) => ({
+            position: [x, 0, 0],
+            rotation: 0,
+        })),
         localTransform: { position: [0, 0, 0], rotation: [0, 0, 0] },
-        scale: [1, 1, 1],
+        scale: undefined,
     };
 }
 
-test('initial, unchanged, and reordered placements are not edits', () => {
-    const before = [source([placement(1), placement(1), placement(2, 1)])];
-    const reordered = [source([placement(2, 1), placement(1), placement(1)])];
-    assert.equal(isSmallTerrainEdit(undefined, before), false);
-    assert.equal(isSmallTerrainEdit(before, before), false);
-    assert.equal(isSmallTerrainEdit(before, reordered), false);
-    assert.equal(isSmallTerrainEdit([], []), false);
-});
-
-test('rotations, insertions, and removals count placements with multiplicity', () => {
-    const initial = [source([placement(1), placement(1), placement(2)])];
-    const rotated = [source([placement(1), placement(2), placement(1, 1)])];
-    const inserted = [source([...rotated[0].instances, placement(1, 1)])];
-    assert.equal(isSmallTerrainEdit(initial, rotated), true);
-    assert.equal(isSmallTerrainEdit(rotated, inserted), true);
-    assert.equal(isSmallTerrainEdit(inserted, rotated), true);
-});
-
-test('total placement edits have an inclusive cap across sources', () => {
-    const count = smallTerrainEditPlacementLimit;
-    const initial = Array.from({ length: count }, (_, x) => placement(x));
-    const rotated = initial.map(({ position: [x] }) => placement(x, 1));
-    const first = [source(initial.slice(0, 2)), source(initial.slice(2))];
-    const second = [source(rotated.slice(0, 2)), source(rotated.slice(2))];
-    const extra = [
-        second[0],
-        source([...second[1].instances, placement(count)]),
-    ];
-    assert.equal(isSmallTerrainEdit(first, second), true);
-    assert.equal(isSmallTerrainEdit(first, extra), false);
-});
-
-test('the total triangle cap bounds both old and new source work', () => {
-    const triangleCount = smallTerrainEditTriangleLimit / 64;
-    const geometry = new BufferGeometry().setAttribute(
+test('the per-packet limit sums indexed and nonindexed source triangles', () => {
+    const indexed = new BoxGeometry();
+    const direct = new BufferGeometry().setAttribute(
         'position',
-        new Float32BufferAttribute(new Float32Array(triangleCount * 9), 3),
+        new Float32BufferAttribute(new Float32Array(9), 3),
     );
-    const instances = Array.from({ length: 64 }, (_, x) => placement(x));
-    const initial = [source(instances, geometry)];
-    const rotated = [
-        source([placement(0, 1), ...instances.slice(1)], geometry),
-    ];
-    const extra = [source([...instances, placement(64)], geometry)];
-    assert.equal(isSmallTerrainEdit(initial, rotated), true);
-    assert.equal(isSmallTerrainEdit(initial, extra), false);
-    assert.equal(isSmallTerrainEdit(extra, initial), false);
-});
-
-test('different source layouts, transforms, and scales use the regular path', () => {
-    const initial = [source([placement(1)])];
-    const changed = source([placement(1, 1)]);
-    assert.equal(isSmallTerrainEdit(initial, [changed, changed]), false);
+    const tile = source(indexed, 1);
+    const remaining = smallTerrainEditTriangleLimit - 12;
+    assert.equal(fitsSynchronousTerrainEdit([]), false);
     assert.equal(
-        isSmallTerrainEdit(initial, [
-            source(changed.instances, new BoxGeometry()),
-        ]),
-        false,
+        fitsSynchronousTerrainEdit([tile, source(direct, remaining)]),
+        true,
     );
     assert.equal(
-        isSmallTerrainEdit(initial, [
-            {
-                ...changed,
-                localTransform: {
-                    ...changed.localTransform,
-                    rotation: [0, 1, 0],
-                },
-            },
-        ]),
-        false,
-    );
-    assert.equal(
-        isSmallTerrainEdit(initial, [{ ...changed, scale: [1, 2, 1] }]),
+        fitsSynchronousTerrainEdit([tile, source(direct, remaining + 1)]),
         false,
     );
 });

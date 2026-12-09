@@ -19,6 +19,7 @@ import { chunkCompilerProfileObserver } from '../scene/compiler/chunkCompilerPro
 import { useSceneRenderRequest } from '../scene/SceneTime';
 import { useStaticOpaqueSceneCacheContent } from '../scene/StaticOpaqueSceneCache';
 import { liftsSnowSurface } from '../scene/weatherSurfaceMaterial';
+import type { Stack } from '../types/Stack';
 import { type BlockFaceCoverage, indexBlockFaces } from './blockFaceCoverage';
 import { BlockFaceNeighbors } from './blockFaceNeighbors';
 import {
@@ -30,20 +31,20 @@ import {
 
 const Context = createContext<{
     store: BlockFaceNeighbors;
-    gardenId?: number | null;
+    terrainEdit?: readonly Stack[];
 } | null>(null);
 const empty: readonly BlockFaceCoverage[] = [];
 const noop = () => {};
 
 export function BlockFaceNeighborsProvider({
     children,
-    gardenId,
+    terrainEdit,
 }: {
     children: ReactNode;
-    gardenId?: number | null;
+    terrainEdit?: readonly Stack[];
 }) {
     const [store] = useState(() => new BlockFaceNeighbors());
-    const value = useMemo(() => ({ store, gardenId }), [store, gardenId]);
+    const value = useMemo(() => ({ store, terrainEdit }), [store, terrainEdit]);
     return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
