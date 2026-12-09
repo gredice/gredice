@@ -854,6 +854,7 @@ export function GameScene({
                                         stacks={retainedScene.stacks}
                                         renderDetails={renderDetails}
                                         weather={weather}
+                                        weatherDisabled={weatherDisabled}
                                     />
                                 </group>
                                 <GardenInitialAssetBoundary>

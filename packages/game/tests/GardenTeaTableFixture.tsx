@@ -188,6 +188,7 @@ export function GardenTeaTableFixture({
                             <SteamScope>
                                 <Suspense fallback={null}>
                                     <EntityInstances
+                                        renderStaticProps={false}
                                         stacks={stacks}
                                         quality={quality}
                                         weather={weather}
