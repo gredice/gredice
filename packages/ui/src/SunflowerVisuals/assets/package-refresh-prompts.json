@@ -1,0 +1,55 @@
+{
+    "mode": "Built-in image_gen",
+    "processing": "Trim empty alpha and isolated matte specks. Fit into the existing artwork framing on a transparent 512 × 512 canvas. Encode WebP at quality 92 with full alpha.",
+    "assets": [
+        {
+            "file": "package-small.webp",
+            "editTarget": {
+                "path": "packages/ui/src/SunflowerVisuals/assets/package-small.webp",
+                "revision": "a67d22671"
+            },
+            "styleReferences": ["packages/ui/src/GameIcons/assets/gift.webp"],
+            "prompt": "Use case: style-transfer. Asset type: Gredice public shop, game and admin sunflower package illustration. Keep the same teal drawstring fabric pouch with two knotted warm cream cord ends and the single golden decorative sunflower sewn near its bottom left. Five or so simple flowers show over the softly folded teal lip. Give the pouch a pillowy gently textured silhouette with a distinctly narrow top and rounded base. Preserve the rope ending visually separate at the lower right, no other accessories or decorative clips. Match the Gredice garden's current sunny toy diorama. Use few large rounded masses, thick soft painted bevels, matte materials, warm upper-left highlights, cooler lavender shaded sides and almost no fine grain. Image 1 sets the package's subject, proportions, viewing angle and main palette. Image 2 supplies the current material treatment only. The sunflower heads are actual flowers with a dark round brown center, 8 to 10 broad yellow sculpted petals and a few bright green leaves. Their round centers are plain garden flowers free of mascot faces. Preserve the existing package silhouette and approximate scale of its contents. Strong shape and color readability when small. Transparent alpha around the whole centered object and inside visible openings, 1:1 square framing with breathing room. No stage, floor shadow, ground, borders, badge, numerals, words, background, pretty sparkles or checkerboard."
+        },
+        {
+            "file": "package-basket.webp",
+            "editTarget": {
+                "path": "packages/ui/src/SunflowerVisuals/assets/package-basket.webp",
+                "revision": "a67d22671"
+            },
+            "styleReferences": ["packages/ui/src/GameIcons/assets/basket.webp"],
+            "prompt": "Use case: style-transfer. Asset type: Gredice public shop, game and admin sunflower package illustration. Keep the original small green open basket filled with large sunflowers that visibly rise through the carrying handle. Show one forest green arch handle with a short carrot-orange grip at the upper central apex, four simple short posts and broad painted green timber rails on the visible sides. Match the Gredice basket's rounded construction and clear openings behind the blooms. Green basket is an essential package distinction, no orange/warm wood crate. Match the Gredice garden's current sunny toy diorama. Use few large rounded masses, thick soft painted bevels, matte materials, warm upper-left highlights, cooler lavender shaded sides and almost no fine grain. Image 1 sets the package's subject, proportions, viewing angle and main palette. Image 2 supplies the current material treatment only. The sunflower heads are actual flowers with a dark round brown center, 8 to 10 broad yellow sculpted petals and a few bright green leaves. Their round centers are plain garden flowers free of mascot faces. Preserve the existing package silhouette and approximate scale of its contents. Strong shape and color readability when small. Transparent alpha around the whole centered object and inside visible openings, 1:1 square framing with breathing room. No stage, floor shadow, ground, borders, badge, numerals, words, background, pretty sparkles or checkerboard."
+        },
+        {
+            "file": "package-season.webp",
+            "editTarget": {
+                "path": "packages/ui/src/SunflowerVisuals/assets/package-season.webp",
+                "revision": "a67d22671"
+            },
+            "styleReferences": [
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice public shop, game and admin sunflower package illustration. Keep the subject a squat, blue-painted wooden crate with two to three broad overlapping horizontal cornflower-blue rails and four soft short natural timber posts. Keep one small decorative painted sunflower emblem in the middle of the front panel from the original, in warm solid yellow without a face. Top is densely filled with a substantial dome of simple upright sunflowers and leaves. Retain the original deep water blue paint and notched open crate outline and omit handle, letters or extra props. Match the Gredice garden's current sunny toy diorama. Use few large rounded masses, thick soft painted bevels, matte materials, warm upper-left highlights, cooler lavender shaded sides and almost no fine grain. Image 1 sets the package's subject, proportions, viewing angle and main palette. Image 2 supplies the current material treatment only. The sunflower heads are actual flowers with a dark round brown center, 8 to 10 broad yellow sculpted petals and a few bright green leaves. Their round centers are plain garden flowers free of mascot faces. Preserve the existing package silhouette and approximate scale of its contents. Strong shape and color readability when small. Transparent alpha around the whole centered object and inside visible openings, 1:1 square framing with breathing room. No stage, floor shadow, ground, borders, badge, numerals, words, background, pretty sparkles or checkerboard."
+        },
+        {
+            "file": "package-starter.webp",
+            "editTarget": {
+                "path": "packages/ui/src/SunflowerVisuals/assets/package-starter.webp",
+                "revision": "a67d22671"
+            },
+            "styleReferences": [
+                "packages/ui/src/GameIcons/assets/raised-bed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice public shop, game and admin sunflower package illustration. One large wide terracotta raised garden bed full of broad upright golden sunflowers. Translate the planter to the approved bed build: two rounded horizontal red-brown rails per visible side, four short dark green rounded corner posts and a quiet exposed dark warm soil plane wherever flowers leave a gap. Preserve the original silhouette as a low, wide conspicuous rectangular bed with forest-green bracket accents and many flowers, no handle or wheels. Match the Gredice garden's current sunny toy diorama. Use few large rounded masses, thick soft painted bevels, matte materials, warm upper-left highlights, cooler lavender shaded sides and almost no fine grain. Image 1 sets the package's subject, proportions, viewing angle and main palette. Image 2 supplies the current material treatment only. The sunflower heads are actual flowers with a dark round brown center, 8 to 10 broad yellow sculpted petals and a few bright green leaves. Their round centers are plain garden flowers free of mascot faces. Preserve the existing package silhouette and approximate scale of its contents. Strong shape and color readability when small. Transparent alpha around the whole centered object and inside visible openings, 1:1 square framing with breathing room. No stage, floor shadow, ground, borders, badge, numerals, words, background, pretty sparkles or checkerboard."
+        },
+        {
+            "file": "package-master.webp",
+            "editTarget": {
+                "path": "packages/ui/src/SunflowerVisuals/assets/package-master.webp",
+                "revision": "a67d22671"
+            },
+            "styleReferences": ["packages/ui/src/GameIcons/assets/basket.webp"],
+            "prompt": "Use case: style-transfer. Asset type: Gredice public shop, game and admin sunflower package illustration. One large golden wheelbarrow absolutely matching the existing outline. An oversized warm yellow rounded metal tub loaded abundantly with broad sunflowers, one front charcoal rubber wheel at bottom left and two long round warm wooden rails extending rearward to the right with dark teal grips, planted on two compact wooden legs. The single wheel, golden body and protruding handles are the visual hierarchy. Rounded crafted surfaces, economy of detail, no separate grounds or wheels. Match the Gredice garden's current sunny toy diorama. Use few large rounded masses, thick soft painted bevels, matte materials, warm upper-left highlights, cooler lavender shaded sides and almost no fine grain. Image 1 sets the package's subject, proportions, viewing angle and main palette. Image 2 supplies the current material treatment only. The sunflower heads are actual flowers with a dark round brown center, 8 to 10 broad yellow sculpted petals and a few bright green leaves. Their round centers are plain garden flowers free of mascot faces. Preserve the existing package silhouette and approximate scale of its contents. Strong shape and color readability when small. Transparent alpha around the whole centered object and inside visible openings, 1:1 square framing with breathing room. No stage, floor shadow, ground, borders, badge, numerals, words, background, pretty sparkles or checkerboard."
+        }
+    ]
+}

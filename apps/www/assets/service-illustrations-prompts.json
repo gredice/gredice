@@ -1,0 +1,39 @@
+{
+    "DeliveryTruck": {
+        "file": "DeliveryTruck.webp",
+        "generatedWith": "built-in image_gen",
+        "references": [
+            "apps/www/assets/DeliveryTruck.webp",
+            "packages/ui/src/GameIcons/assets/delivery.webp",
+            "apps/www/public/assets/operation-icons/illustrated/harvestRaisedBedMature.webp"
+        ],
+        "prompt": "Use case: style-transfer. Asset type: one current Gredice public-site editorial/service illustration. Image 1 is the existing artwork to migrate. Preserve its subject, recognisable action (where present), relative proportions of the main parts, and the original compact group. Redraw it as the current Gredice sunny toy garden: chunky smooth rounded masses, wide softened bevels, matte painted finishes, clear rich but restrained colours, warm upper-left highlights, and cool slightly periwinkle or mauve bounce in shaded sides. Keep material detail broad and restrained like the approved game art. No sharp tessellation, black rims, photoreal textures, or reflective chrome. Elevated three-quarter styling and unified perspective. Center the complete silhouette with generous margin. Genuine alpha transparency outside and between props, no external shadow, floor, room, sky, checkerboard, bloom, text, letters, badges, watermark, or branding. Image 2 provides the transparent shared delivery icon, a reference only for the broad rounded cab panels, cool teal windows, round wheels and soft finish. Image 3 provides the leaf greens, tomatoes and rounded honey timber palette. Keep the delivery vehicle in Image 1 as an OPEN-BACK mini produce truck; the rounded cream cab with forest-green lower panels, simple blue-green windows and amber hubcaps remains at the front. Behind it use a forest-green low truck chassis carrying one visible honey-timber load crate, open on top and filled from the front with a few broad lettuce leaves, three distinct rounded red tomatoes and a visible orange carrot. Let the truck point lower left like Image 1. Keep the transparent square layout. No closed van body or cargo canopy, person, road, sticker, text or extra packages.",
+        "inputRevision": "a67d22671268a56e12966177c317bb0f486f8bd9",
+        "processing": "Clear alpha values below 4 of 255, trim the transparent margin, and center on the original 768 × 768 canvas. Encode as WebP quality 90 with full-quality alpha."
+    },
+    "RaisedBedMaintenance": {
+        "file": "RaisedBedMaintenance.webp",
+        "generatedWith": "built-in image_gen",
+        "references": [
+            "apps/www/assets/RaisedBedMaintenance.webp",
+            "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp",
+            "apps/www/public/assets/blocks/Raised_Bed.webp",
+            "apps/www/public/assets/blocks/WateringCan.webp"
+        ],
+        "prompt": "Use case: style-transfer. Asset type: one current Gredice public-site editorial/service illustration. Image 1 is the existing artwork to migrate. Preserve its subject, recognisable action (where present), relative proportions of the main parts, and the original compact group. Redraw it as the current Gredice sunny toy garden: chunky smooth rounded masses, wide softened bevels, matte painted finishes, clear rich but restrained colours, warm upper-left highlights, and cool slightly periwinkle or mauve bounce in shaded sides. Keep material detail broad and restrained like the approved game art. No sharp tessellation, black rims, photoreal textures, or reflective chrome. Elevated three-quarter styling and unified perspective. Center the complete silhouette with generous margin. Genuine alpha transparency outside and between props, no external shadow, floor, room, sky, checkerboard, bloom, text, letters, badges, watermark, or branding. Image 2 is the approved rounded shallow-watering operation icon, a reference only for the bed palette and leaf shapes. Image 3 provides exact current game bed geometry: two thick rounded horizontal rails per side, short rounded posts, smooth cinnamon soil, warm honey sunlit timber and mauve shadows. Image 4 is the exact current zinc can with its small round gold brass rose, low oval cool drum and one wood-gripped carrying arch. Preserve the composition of Image 1: a compact near-square raised bed with five healthy baby plants at the back, one portable galvanized watering can on its lower-right side and one small pair of pruning shears with carrot-orange grips and smooth blue-gray steel blades in front lower left. The can rests upright and the shears do not clip a plant. The whole bed remains visible, in a square composition. No falling drops, spray, people, pebbles, metal studs on the timbers, outward shadows or decoration.",
+        "inputRevision": "a67d22671268a56e12966177c317bb0f486f8bd9",
+        "processing": "Clear alpha values below 4 of 255, trim the transparent margin, and center on the original 768 × 768 canvas. Encode as WebP quality 90 with full-quality alpha."
+    },
+    "SeedsAndTransplants": {
+        "file": "SeedsAndTransplants.webp",
+        "generatedWith": "built-in image_gen",
+        "references": [
+            "apps/www/assets/SeedsAndTransplants.webp",
+            "packages/ui/src/GameIcons/assets/seedling.webp",
+            "apps/www/public/assets/operation-icons/illustrated/harvestRaisedBedMature.webp"
+        ],
+        "prompt": "Use case: style-transfer. Asset type: one current Gredice public-site editorial/service illustration. Image 1 is the existing artwork to migrate. Preserve its subject, recognisable action (where present), relative proportions of the main parts, and the original compact group. Redraw it as the current Gredice sunny toy garden: chunky smooth rounded masses, wide softened bevels, matte painted finishes, clear rich but restrained colours, warm upper-left highlights, and cool slightly periwinkle or mauve bounce in shaded sides. Keep material detail broad and restrained like the approved game art. No sharp tessellation, black rims, photoreal textures, or reflective chrome. Elevated three-quarter styling and unified perspective. Center the complete silhouette with generous margin. Genuine alpha transparency outside and between props, no external shadow, floor, room, sky, checkerboard, bloom, text, letters, badges, watermark, or branding. Image 2 is the approved Gredice seedling, exact reference for simple wide rounded green seed leaves, thick physical stems and matte cinnamon earth. Image 3 is a complementary reference for smooth crop silhouette and cool shaded surfaces. Retain exactly TWO reddish terracotta nursery pots, each fully visible and rounded with a broad lip, the smaller low wide pot in the front left with a little green seedling, the taller pot behind right with a slightly taller green seedling. Make pots recognizably matte unglazed terracotta, sturdy smooth red-orange softly rounded bodies and slightly darker sides. Keep four distinct plump brown seeds grouped in front between the pots, as in Image 1. Soil is quietly rounded fine dark cinnamon, without pebbles. The recognisable leaf, pot and seed shapes should be clear at 192px, in a centered square composition. No packet, instructional arrows, people, brand, foliage tangles, other props or shadows outside the objects.",
+        "inputRevision": "a67d22671268a56e12966177c317bb0f486f8bd9",
+        "processing": "Clear alpha values below 4 of 255, trim the transparent margin, and center on the original 768 × 768 canvas. Encode as WebP quality 90 with full-quality alpha."
+    }
+}
