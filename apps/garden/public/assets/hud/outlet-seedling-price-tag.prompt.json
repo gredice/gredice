@@ -1,0 +1,18 @@
+{
+    "mode": "Built-in image_gen",
+    "useCase": "style-transfer",
+    "file": "outlet-seedling-price-tag.webp",
+    "prompt": "Use case: style-transfer. Asset: outlet-seedling-price-tag artwork. Keep one chunky sunflower-yellow classic shop price tag with angled upper corners and one circular transparent punched hole near the upper right, tilted diagonally lower left to upper right exactly as the reference. One small physical potted two-leaf plant attached to the tag's face, two vivid smooth green leaves like the second image and simple cinnamon terracotta pot, crop distinguishable from the background tag. Preserve original shape and compact spread, graphic focal hierarchy with dark golden edge thickness. No numerals or text, no string, arrow or glints. Clear at 24–32px. Use the first image as the existing symbol and scale. Image 2 gives the approved game's smooth rounded chunky geometry and broad matte materials, with warm upper-left highlights, cooler lavender shade, mild quiet coloration and gentle bevels. Create a single isolated image with genuine transparent alpha around the whole artwork, clear edges and generous safe margins, no ground, cast shadow beyond the subject, border, checkerboard, extra things, text, letters or numerals.",
+    "inputs": [
+        {
+            "role": "Previous artwork used as edit target",
+            "file": "outlet-seedling-price-tag.webp",
+            "revision": "314920d99"
+        },
+        {
+            "role": "Current Garden artwork reference",
+            "file": "packages/ui/src/GameIcons/assets/seedling.webp"
+        }
+    ],
+    "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha."
+}

@@ -1,21 +1,18 @@
 {
     "mode": "Built-in image_gen",
-    "useCase": "stylized-concept",
+    "useCase": "style-transfer",
     "file": "tutorial-task-list.png",
-    "prompt": "Create a new rendition of the FIRST image as a chunky 3D low-poly farming-game HUD icon. The first image supplies the tutorial clipboard-and-pencil concept. The SECOND and THIRD images are the exact rendering STYLE REFERENCES: match the backpack and shopping basket's thick beveled polygonal geometry, forest greens, warm golden-orange wood, dark contact shadows, matte material shading and soft upper-left highlights. Subject: one thick golden-orange wooden clipboard with a dark forest-green chunky top clip holding one cream sheet. Three large bold raised green checkmarks down the sheet, with short simple dark-green bars beside them rather than writing. One short orange-gold faceted pencil with dark graphite tip and a small red-orange eraser rests diagonally along the lower edge without hiding the checks. Slightly elevated three-quarter front view that clearly shows the board's right-edge thickness and the clip's physical depth. Compact centered silhouette readable at 36px, like an actual Blender toy-prop render. Rich coherent shadows, not flat vector art or a pale technical model screenshot. Keep this clearly a handheld clipboard, not a framed noticeboard with pushpins. Complete icon on a genuinely transparent background with a small transparent margin. No ground plane, backdrop graphics, shadows beyond the object, letters, numbers, words or extra props.",
+    "prompt": "Use case: style-transfer. Asset: tutorial-task-list artwork. A single wide-proportioned golden honey wood handheld clipboard filling vertical space as the original. Preserve the top chunky dark green clamp and cream paper, exactly three bold almost-front-facing green checkmarks down the left with three simple dark green short paired horizontal bars to the right, one honey yellow pencil crossing diagonally at the bottom right and kept clear of the checks. The board remains tilted a little in elevated three-quarters showing the right edge. Scribbles must read as geometric checklist bars only. Preserve compact original silhouette and warm timber material. Rounded simplified board, no pushpins and no additional tools. Recognizable at 32px. Use the first image as the existing symbol and scale. Image 2 gives the approved game's smooth rounded chunky geometry and broad matte materials, with warm upper-left highlights, cooler lavender shade, mild quiet coloration and gentle bevels. Create a single isolated image with genuine transparent alpha around the whole artwork, clear edges and generous safe margins, no ground, cast shadow beyond the subject, border, checkerboard, extra things, text, letters or numerals.",
     "inputs": [
         {
-            "role": "Clipboard concept",
-            "file": "Previous tutorial-task-list.png"
+            "role": "Previous artwork used as edit target",
+            "file": "tutorial-task-list.png",
+            "revision": "314920d99"
         },
         {
-            "role": "Style reference",
-            "file": "inventory-backpack.webp"
-        },
-        {
-            "role": "Style reference",
-            "file": "shopping-basket.webp"
+            "role": "Current Garden artwork reference",
+            "file": "packages/ui/src/GameIcons/assets/harvest-crate.webp"
         }
     ],
-    "processing": "Trim empty alpha margins, fit within 320x320 with transparent padding, add an 8px transparent border, save as a 336x336 lossless RGBA PNG."
+    "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Save as a lossless RGBA PNG."
 }

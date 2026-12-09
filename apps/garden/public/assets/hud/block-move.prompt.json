@@ -1,20 +1,27 @@
 {
     "mode": "Built-in image_gen",
-    "useCase": "stylized-concept",
+    "useCase": "style-transfer",
     "file": "block-move.webp",
-    "prompt": "Create an original chunky 3D low-poly farming-game HUD icon. The FIRST, SECOND and THIRD images are exact rendering STYLE REFERENCES: match the backpack, shopping basket and tutorial clipboard's thick beveled polygonal geometry, forest greens, warm golden-orange wood, dark contact shadows, matte material shading and soft upper-left highlights. Subject: One chunky carrot-orange gardening glove gripping and lifting one small grass-topped soil block. The glove comes diagonally from the lower left with a short forest-green cuff. Its oversized thumb is visibly curled around the nearest corner, and its clustered rounded fingers support the block from below and around the far side. The square block has a vivid grass-green top and cocoa soil sides, with thick rounded bevels. Show the grass cap fully and enough of the orange glove to read in silhouette. The entire held object floats in isolation, with no arrows, loose soil or motion lines. Slightly elevated three-quarter front view that clearly shows the object's right-edge thickness and physical depth. Compact centered silhouette readable at 36px, like an actual Blender toy-prop render. Rich coherent shadows, not flat vector art or a pale technical model screenshot. Use broad bevels and restrained low-poly detail, with the full silhouette filling a square frame evenly. Complete icon on a genuinely transparent background with a small transparent margin. No ground plane, backdrop graphics, shadows beyond the object, letters, numbers, words or extra props.",
+    "prompt": "Use case: style-transfer. Asset type: Gredice Garden block-options HUD icon. Image 1 is the existing Move icon to restyle. Image 2 is the real game terrain reference, Image 3 the approved icon style. Keep one carrot-orange (#ff8a1c) gardening glove with short dark green cuff supporting and lifting one small square grass-capped soil block from below. Keep the oversized visible opposing thumb on the near left side, with the remaining fingers grouped together at right. Use just a few naturally rounded sections of the glove, no individual seams, extra objects, arrows or motion lines. Match the current game terrain with a simple uninterrupted sunlit grass-green (#7bd03a) top, rounded folded grassy edge and a narrow overhang against a muted clay-brown (#b9693a) soil body with cool mauve shaded sides. Keep the soil face quiet and smooth, and make the grass cap softly radiused and level, with no jagged hanging blades, polygon facets or protruding stones. Match the Gredice garden's current sunny toy diorama from the supplied references. Model forms as rounded three-dimensional masses with large smooth rolled bevels and broad readable surfaces. Use matte painted finishes, restrained warm upper-left highlights, cooler lavender-blue bounce on shaded side and underside, and soft contact shading where parts touch. Protect the original action meaning and main compositional hierarchy. Keep a slightly elevated orthographic view, compact balanced silhouette, and large, simple detail for the 32-pixel insert on a colored candy medallion. One isolated centered design, square canvas, all artwork inside a small safe margin. Genuine transparent alpha around the object and through holes; no floor, scene, backdrop, shadow outside the object, border, letters, badges or checkerboard.",
     "inputs": [
         {
-            "role": "Style reference",
-            "file": "inventory-backpack.webp"
+            "role": "Previous artwork used as edit target",
+            "file": "block-move.webp",
+            "revision": "314920d99"
         },
         {
-            "role": "Style reference",
-            "file": "shopping-basket.webp"
+            "role": "Current in-game terrain style reference",
+            "file": "docs/game-party-style/in-game-after.png",
+            "region": {
+                "left": 400,
+                "top": 420,
+                "right": 809,
+                "bottom": 623
+            }
         },
         {
-            "role": "Style reference",
-            "file": "tutorial-task-list.png"
+            "role": "Approved HUD icon rendering style",
+            "file": "packages/ui/src/GameIcons/assets/shovel.webp"
         }
     ],
     "processing": "Clear alpha values below 4 of 255, trim empty alpha margins, fit within 320x320 with transparent padding, add an 8px transparent border, and save as a 336x336 WebP with real alpha using cwebp -q 90 -alpha_q 100."

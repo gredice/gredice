@@ -1,0 +1,612 @@
+{
+    "mode": "Built-in image_gen",
+    "processing": "Trim the transparent margin and remove pixels below 4/255 alpha before resampling. Fit content within 320 × 320 and add 8 px of transparent padding. Encode WebP at quality 92 and alpha quality 100.",
+    "assets": [
+        {
+            "file": "backpack.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/backpack.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: backpack artwork. Preserve the iconic green backpack as its original squat rounded fabric bag with golden ochre edging, lighter golden front pocket, green shoulder strap on the right, red-orange small carry handle and simple muted gold buckles. The existing dark leafy green and warm ochre color blocking stay, with slightly brighter warm corners. Retain the three-quarter front and right-side view, top carry handle, the small practical bottom strap, and the same immediately readable silhouette. Stylize as a matte toy bag with stitched seams suggested by broad recesses. Merge small fussy folds into simple smooth forms, no lettering or zipper teeth. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1, with the current Gredice sunny toy-diorama treatment from image 2: smooth nearly matte broad masses, thick soft painted bevels, warm upper-left highlights, cooler lavender shadow, limited fine texture. Keep small-scale pictogram readability, the original visible direction and original relative size of main forms. Simple focal hierarchy, elevated 3/4 where applicable. Genuine clean alpha around artwork and through any existing open spaces; square or original aspect composition with margin on all sides. No ground, scene, backdrop, shadow outside the object, border, letters, labels, checkerboard, specular chrome, faces that read as low-poly triangles, glitter or extra decoration.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode lossless WebP with full alpha. Copy the resulting bytes to its public asset aliases."
+        },
+        {
+            "file": "basket.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/basket.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: basket artwork. Keep the original shopping basket: one slightly tapered square open ochre wood basket with one large dark green carrying handle arch with a single short orange-red grip on top. Retain its raised corner posts, broad square rim, and empty visible interior, rework the wood into simple softened horizontal rails like the reference for local Gredice wood construction. Handle holes clear and transparent except wherever wood is behind them. Tilt and angle as original, with enough front-facing width and thickness for HUD. Empty basket, no produce or tag. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1, with the current Gredice sunny toy-diorama treatment from image 2: smooth nearly matte broad masses, thick soft painted bevels, warm upper-left highlights, cooler lavender shadow, limited fine texture. Keep small-scale pictogram readability, the original visible direction and original relative size of main forms. Simple focal hierarchy, elevated 3/4 where applicable. Genuine clean alpha around artwork and through any existing open spaces; square or original aspect composition with margin on all sides. No ground, scene, backdrop, shadow outside the object, border, letters, labels, checkerboard, specular chrome, faces that read as low-poly triangles, glitter or extra decoration.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha. Copy the resulting bytes to its public asset aliases."
+        },
+        {
+            "file": "bell.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/bell.webp at 314920d99 (edit target)",
+                "apps/garden/public/assets/hud/block-delete.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: bell artwork. One golden-yellow classic bell with a slightly flared lip, domed body, small top knob, and a distinct round clapper barely visible below. Retain the original plain notification bell pose and scale, amber shaded depth and broad sunflower-yellow top. Smooth ceramic-like satin paint, few major shapes. No hanging loop, moving effects, seasonal trim, accents or ribbon. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1, with the current Gredice sunny toy-diorama treatment from image 2: smooth nearly matte broad masses, thick soft painted bevels, warm upper-left highlights, cooler lavender shadow, limited fine texture. Keep small-scale pictogram readability, the original visible direction and original relative size of main forms. Simple focal hierarchy, elevated 3/4 where applicable. Genuine clean alpha around artwork and through any existing open spaces; square or original aspect composition with margin on all sides. No ground, scene, backdrop, shadow outside the object, border, letters, labels, checkerboard, specular chrome, faces that read as low-poly triangles, glitter or extra decoration.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha."
+        },
+        {
+            "file": "birthday.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/birthday.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: birthday artwork. Retain the original small round pink birthday cake on a low turquoise plate. Exactly one thick purple upright birthday candle with a single orange-yellow flame on top. Keep three distinct small red strawberry shapes on a layer of pale cream frosting with a few rounded scallops, and the recognizable saturated pink main body. The flame plus cake should read at small size; keep all details economical and do not crowd the top. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1, with the current Gredice sunny toy-diorama treatment from image 2: smooth nearly matte broad masses, thick soft painted bevels, warm upper-left highlights, cooler lavender shadow, limited fine texture. Keep small-scale pictogram readability, the original visible direction and original relative size of main forms. Simple focal hierarchy, elevated 3/4 where applicable. Genuine clean alpha around artwork and through any existing open spaces; square or original aspect composition with margin on all sides. No ground, scene, backdrop, shadow outside the object, border, letters, labels, checkerboard, specular chrome, faces that read as low-poly triangles, glitter or extra decoration.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha."
+        },
+        {
+            "file": "blocks.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/blocks.webp at 314920d99 (edit target)",
+                "apps/www/public/assets/blocks/Block_Grass.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: blocks artwork. Exactly three small colored rounded blocks arranged as a compact triangular stack, same palette and composition as the original: one grass-green cube on top, water blue lower left and ripe red lower right. Ground cubes of equal bulk, snugly joined with clear edges between them, no terrain detail. Draw the same 3/4 cube view as the original with clean square-edged volumes, thick softened bevels inspired by the current game's rounded grass lip reference. Broad matte toy faces; no block emblems, lettering or terrain detail. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1, with the current Gredice sunny toy-diorama treatment from image 2: smooth nearly matte broad masses, thick soft painted bevels, warm upper-left highlights, cooler lavender shadow, limited fine texture. Keep small-scale pictogram readability, the original visible direction and original relative size of main forms. Simple focal hierarchy, elevated 3/4 where applicable. Genuine clean alpha around artwork and through any existing open spaces; square or original aspect composition with margin on all sides. No ground, scene, backdrop, shadow outside the object, border, letters, labels, checkerboard, specular chrome, faces that read as low-poly triangles, glitter or extra decoration.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha."
+        },
+        {
+            "file": "blossom.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/blossom.webp at 314920d99 (edit target)",
+                "apps/www/public/assets/plants/tomato_growing.png",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp (approved migration)"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice game UI artwork. Image 1 is the existing generic first-blossom lifecycle icon to migrate. Preserve one cheerful bold pink blossom with exactly five softly round thick petals arranged apart so the silhouette clearly reads as a flower. Keep its wide sunflower-yellow single circular center, thick short green stem, two simple opposite large green leaves and very small cinnamon soil plug in the same compact upward pose. Image 2 provides Gredice's physically placed plant construction and Image 3 the approved rounded toy leaves and quiet soil style. Keep unmistakable pink, broad saturated greens and distinct center, no faceting, no serrations or dark mottling. One flower only, with no pot or extra objects."
+        },
+        {
+            "file": "calendar.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/calendar.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/seed-packet.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing calendar icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. A single standing tabletop calendar in the original slight three-quarter angle. Keep the clean compact triangular honey-brown paper stand, one broad warm ivory page, dark moss-green header, exactly two simple chunky golden rings at the top, and exactly three evenly spaced square forest-green date marks in a single horizontal row. The three marks are simple filled squares, without digits, and must read when the calendar is composited over a seed packet at smaller size. Rounded paper corners and softly molded interlocking parts. No extra marks or writing. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text other than a specifically requested symbol, backdrop, stage or medallion behind the whole object."
+        },
+        {
+            "file": "camera.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/camera.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/shovel.webp",
+                "packages/ui/src/GameIcons/assets/seed-packet.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing camera icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. A stout handheld camera in three-quarter view. Preserve its warm golden grip and mounting trim, dark deep-green body, centered projecting circular lens with black-blue glass and golden ring, and single small orange shutter button on top. The large circular lens faces mostly toward the viewer. Retain the original near-square compact silhouette and keep it visibly distinct from the separate speaker icon. No flash beam or markings. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text, backdrop, stage or medallion."
+        },
+        {
+            "file": "cloud.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/cloud.webp at 314920d99 (edit target)",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: cloud artwork. One clustered broad white cloud silhouette from the original, in the same centered low three-quarter front view, with four gently merging lobes and low compressed flat-ish bottom. Creamy white upper-left, substantial cool soft blue/gray modeling underneath. Retain the wide approximately 1.7:1 aspect and the separate neighboring lobe profiles. No blue outline, drop, face, colored sky, rays or other weather pieces. A composited weather primitive at 20 pixels, no large depth exaggeration. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1. Image 2 supplies current Gredice materials and sunlight: broad matte volumes, soft rounded bevels, warm upper-left highlights, cooler lavender shadow and restrained material grain. Keep the original direction, relative scale of parts and recognizability at its UI size. Genuine alpha around and between forms. No floor, exterior shadow, scene backdrop, checkerboard, decorative border, writing, tiny texture, chrome, black outline or hard low-poly facet.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha."
+        },
+        {
+            "file": "coins.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/coins.webp at 314920d99 (edit target)",
+                "apps/garden/public/assets/hud/block-expand.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: coins artwork. Preserve the generic currencies icon as two separated slightly overlapping stacks of smooth warm gold coins, the shorter stack in FRONT LEFT, the taller in BACK RIGHT, same unmarked gold faces and no logos. Low thick rounds with generous rounded edges, visually countable side seams (about four discs short and six tall), slightly elevated 3/4 camera. Gold styling should be matte with a warm top, darker orange side faces, minimal quiet surface reflectance. No green, third stack, rays or imprinted symbol. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1, with the current Gredice sunny toy-diorama treatment from image 2: smooth nearly matte broad masses, thick soft painted bevels, warm upper-left highlights, cooler lavender shadow, limited fine texture. Keep small-scale pictogram readability, the original visible direction and original relative size of main forms. Simple focal hierarchy, elevated 3/4 where applicable. Genuine clean alpha around artwork and through any existing open spaces; square or original aspect composition with margin on all sides. No ground, scene, backdrop, shadow outside the object, border, letters, labels, checkerboard, specular chrome, faces that read as low-poly triangles, glitter or extra decoration.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha."
+        },
+        {
+            "file": "community.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/community.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/shovel.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: community artwork. Retain the original single horizontal handshake, viewed just from above: warm tan and slightly darker tan hands clearly interlocking, a stubby blue sleeve with cream cuff at left and terra-red sleeve with cream cuff at right. Keep one broad coherent silhouette and visibly interlocked thumbs with soft molded hands. Simplify the folded fingers to 2–3 quiet divisions so it reads at 24px, no bodies, no words, no extra objects. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1, with the current Gredice sunny toy-diorama treatment from image 2: smooth nearly matte broad masses, thick soft painted bevels, warm upper-left highlights, cooler lavender shadow, limited fine texture. Keep small-scale pictogram readability, the original visible direction and original relative size of main forms. Simple focal hierarchy, elevated 3/4 where applicable. Genuine clean alpha around artwork and through any existing open spaces; square or original aspect composition with margin on all sides. No ground, scene, backdrop, shadow outside the object, border, letters, labels, checkerboard, specular chrome, faces that read as low-poly triangles, glitter or extra decoration.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha."
+        },
+        {
+            "file": "contact.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/contact.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/seed-packet.webp",
+                "packages/ui/src/GameIcons/assets/shovel.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing contact icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. A single deep forest-green, wide rounded rectangular speech bubble at the original slight side angle, with a pointed but rounded conversation tail at its lower left. Preserve exactly three large evenly spaced warm cream and gold raised round dots centered in one horizontal row. Distinguish the body, sidewall, and dots with gentle lighting rather than outlines. No writing, double bubble, panels or decorative stickers. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text, backdrop, stage or medallion."
+        },
+        {
+            "file": "controller.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/controller.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/shovel.webp",
+                "packages/ui/src/GameIcons/assets/seed-packet.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing controller icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. A compact original twin-grip game controller with its dark forest-green body, thick honey-gold lower grips, golden plus-shaped D-pad on the viewer's left, black-green central thumb stick, and golden/yellow and orange round buttons on the viewer's right. Keep the original three-quarter angle and two distinct grips with a clean outlined gap between them. Preserve its garden game controller identity without visible brand details or controller-specific design references from anywhere outside the supplied original. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text, backdrop, stage or medallion."
+        },
+        {
+            "file": "delivery.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/delivery.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp",
+                "packages/ui/src/GameIcons/assets/shovel.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing delivery icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. One compact gardening delivery truck directed toward the left, in the original front-three-quarter view. Keep the matte sunflower-gold cab and contrasting dark forest-green closed box cargo compartment with broad horizontal rounded panel detail. Preserve its cool blue-gray front window, two clearly visible black-gray chunky wheels with golden hubs on the near side, muted charcoal bumper and only one simple near-side headlight. Keep the warmth of the original color design. No writing, logo, cargo spilling, ground or motion trails. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text, backdrop, stage or medallion."
+        },
+        {
+            "file": "first-fruits.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/first-fruits.webp at 314920d99 (edit target)",
+                "apps/www/public/assets/plants/tomato_growing.png",
+                "apps/www/public/assets/plants/tomato_mature.png",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp (approved migration)"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice game UI artwork. Image 1 is the existing first fruit-set lifecycle icon to restyle. Images 2 and 3 depict current in-game tomato geometry and color, and Image 4 is the approved art treatment for rounded leaves and soil. Preserve exactly two small developing unpicked round tomatoes, one pale spring green, one warm golden-orange, visibly attached to one sturdy green stem, with a few wide green leaves at the top and a small compact cinnamon soil plug below the plant. Both fruits are immature and distinct in color, hang just under the broad canopy, and have one small green calyx each. Match the old clear outline, moderate height and large two-fruit silhouette. Reduce texture and shape clutter: two or three broad leaves, no sawtooth details, one thick stem, one small patch of soil. Smooth bevels and easy-to-read value contrast. No large, red, ripe fruit, flowers, plant stake, container or extra elements."
+        },
+        {
+            "file": "garden-island.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/garden-island.webp at 314920d99 (edit target)",
+                "docs/game-party-style/in-game-after.png (crop of the game scene)",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp (approved migration)"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice game UI icon. Image 1 is the existing sandbox Garden-island menu icon to migrate, Image 2 is a screenshot of the current in-game garden, and Image 3 is the approved timber/leaf look from the shallow-watering illustration. Preserve one small floating square green garden island with exactly two compact shallow raised beds, several boldly shaped simple green seedlings, and a short little rustic honey-wood fence along the rear only. The grassy cap is one smooth connected surface turned down into a rounded bevel on the perimeter, stacked above broad quiet amber/rose-brown soil faces like image 2 with no loose protruding rocks. A narrow tan garden path between the compact beds is optional if it improves their separation. Use simple horizontal rails and squat square rounded posts on the beds in Image 3. Keep the beds and front edge easy to see. Do not copy screenshot backdrop, tree, birdhouse, sun, animals or HUD. No plants outside the garden or extraneous elements.\nCreate one isolated transparent RGBA videogame icon, an orthographic three-quarter render in the current Gredice sunny toy-diorama style. Use noticeably smooth simple chunky volumes, broad rounded bevels, matte painted finishes, few defined forms, warm soft upper-left light and cool muted shadows. True clean alpha outside the artwork and in its gaps. Center a single complete silhouette with margin on every side. No floor, exterior shadow, graphic badge, background, checkerboard, words, borders, strong outlines, extra debris, hyperreal gloss or hard low-poly facets. The result must remain instantly legible at an icon-box size of 20–24 CSS px."
+        },
+        {
+            "file": "garden-plan.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/garden-plan.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/garden-island.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing garden-plan icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. One warm cream rolled garden plan with two chunky rolled parchment ends, four differently illustrated green mini planting plots in a visibly regular two-by-two grid and one thick cream cross aisle dividing them. Retain the original gently tilted perspective and bound corners. The plots are meaningfully distinct using a leaf, green sprout, flower, and brown soil or earth clumps as small sculpted relief, but the cream cross and exactly four green plots read first. Represent a drawn garden plan with low relief on paper. Keep it visibly distinct from the separate 3D garden island and do not add another layer or real separate soil block. No text. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text other than a specifically requested symbol, backdrop, stage or medallion behind the whole object."
+        },
+        {
+            "file": "gift.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/gift.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: gift artwork. Keep the original festive tall-ish dark pine green gift cube with wide sunflower-gold ribbon running vertically and across the top and one compact two-loop yellow bow. Three-quarter view showing front and right face. One present only; preserve square silhouette with slightly top-heavy ribbon and ample color separation. Broad satin matte ribbon forms with rounded edges, simplified secondary details, no text, label, lid outline, additional ornaments or externally separated pieces. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1, with the current Gredice sunny toy-diorama treatment from image 2: smooth nearly matte broad masses, thick soft painted bevels, warm upper-left highlights, cooler lavender shadow, limited fine texture. Keep small-scale pictogram readability, the original visible direction and original relative size of main forms. Simple focal hierarchy, elevated 3/4 where applicable. Genuine clean alpha around artwork and through any existing open spaces; square or original aspect composition with margin on all sides. No ground, scene, backdrop, shadow outside the object, border, letters, labels, checkerboard, specular chrome, faces that read as low-poly triangles, glitter or extra decoration.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha."
+        },
+        {
+            "file": "globe.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/globe.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/garden-island.webp",
+                "packages/ui/src/GameIcons/assets/shovel.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing globe icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. One upright desktop world globe, preserving the original deep water-blue sphere, bright rounded grass-green geographic relief, slim cream C-shaped meridian support along its right edge, short dark blue spindle and little round dark-blue stand. Preserve the old world map orientation, continuous north and south pieces and readable Earth shape. Land should have a few simple broad curves and balanced negative space on the blue, with no extra guilloche. The physical meridian really sits away from the globe edge and the open space remains transparent. No labels, names, stars or clouds. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text, backdrop, stage or medallion."
+        },
+        {
+            "file": "harvest-crate.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp at 314920d99 (edit target)",
+                "apps/www/public/assets/blocks/HarvestCrate.webp",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp"
+            ],
+            "prompt": "Use case: style-transfer. One transparent shared Gredice inventory icon, Harvest. Image 1 is the exact icon subject: keep a squat wooden harvest crate holding one bold red tomato, one diagonal ripe orange carrot with its green top, and a leafy green vegetable. Preserve those three produce types and the unmistakable front-right three-quarter composition. Image 2 is the actual in-game harvest crate model; borrow its open slatted honey-timber form, round softened horizontal boards, short matching corners, familiar warm upper-left faces and soft mauve shade, but keep the tomato, carrot and leafy green from Image 1, no pumpkins or squash. Image 3 gives the new soft broad rounded materials and matte finish. Large clean shapes with rounded bevels, very few construction details and limited greens, readable at 24px. Centered compact square artwork, genuine transparency outside the crate, no ground, exterior cast shadow, background, checkerboard, words, graphic border, emblem or handle.",
+            "processing": "Trim empty alpha, 320px maximum content edge, 8px transparent margin, WebP quality 92."
+        },
+        {
+            "file": "harvest-ready.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/harvest-ready.webp at 314920d99 (edit target)",
+                "apps/www/public/assets/plants/carrot_mature.png",
+                "packages/ui/src/GameIcons/assets/shovel.webp (approved migration)"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice game UI artwork. Image 1 is the existing harvest-ready status icon to edit. Image 2 supplies the current in-game carrot's natural orange and leaf greens. Image 3 is the approved stylization with smooth painted matte finish and size-sensitive silhouette. Keep exactly one thick ripe orange carrot, clean and fully harvested, with a compact fan of three broad green leafy tops and a gently diagonal pose pointing down-left. Use the original bold root shape and recognizable taper; soften the facets into one warmly shaded curving smooth body and no more than two subtle curved etched carrot marks. Rich carrot-orange with a cool coral-brown underside and leaves big enough to read. The carrot root is visibly the dominant mass. No loose soil, other produce or tools."
+        },
+        {
+            "file": "health-plus.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/health-plus.webp at 314920d99 (edit target)",
+                "apps/garden/public/assets/hud/block-delete.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: health-plus artwork. Keep a single solid emerald grass-green upright PLUS sign with four equal thick square-ended arms, sharp recognizable medical silhouette with enough separation between the arms, near front-on with a little right side thickness. One small softly rounded bevel around each arm corner, glossy-looking gradients reduced to broad paint shading. Match original rich grass face and dark green cooler shaded edge. No round token, extra leaves, border, tilted X, cross attached to anything, or symbol text. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1, with the current Gredice sunny toy-diorama treatment from image 2: smooth nearly matte broad masses, thick soft painted bevels, warm upper-left highlights, cooler lavender shadow, limited fine texture. Keep small-scale pictogram readability, the original visible direction and original relative size of main forms. Simple focal hierarchy, elevated 3/4 where applicable. Genuine clean alpha around artwork and through any existing open spaces; square or original aspect composition with margin on all sides. No ground, scene, backdrop, shadow outside the object, border, letters, labels, checkerboard, specular chrome, faces that read as low-poly triangles, glitter or extra decoration.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha."
+        },
+        {
+            "file": "heart.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/heart.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/seedling.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: heart artwork. Keep one chunky pure green compact heart with two wide softly rounded upper lobes and a clear point on bottom, in the same near front-facing slightly right-turned view. Make it broad and strongly recognizable with a light grass-green front, deeper cool forest green shaded side and small sunward light. Rounded physical toy volume, smooth surface, defined side thickness. No stem, leaf, pattern, lettering, face, background, or other item. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1, with the current Gredice sunny toy-diorama treatment from image 2: smooth nearly matte broad masses, thick soft painted bevels, warm upper-left highlights, cooler lavender shadow, limited fine texture. Keep small-scale pictogram readability, the original visible direction and original relative size of main forms. Simple focal hierarchy, elevated 3/4 where applicable. Genuine clean alpha around artwork and through any existing open spaces; square or original aspect composition with margin on all sides. No ground, scene, backdrop, shadow outside the object, border, letters, labels, checkerboard, specular chrome, faces that read as low-poly triangles, glitter or extra decoration.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha."
+        },
+        {
+            "file": "history.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/history.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp",
+                "packages/ui/src/GameIcons/assets/seed-packet.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing history icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. A round clock with a prominent continuous counterclockwise return arrow. Keep original the warm golden-orange round clock case and light ivory dial with two short chunky dark forest-green hands, and an external deep-green arc with broad arrowhead on the upper-left wrapping counterclockwise across the top. The clock stays straight and easy to recognize at a 24px icon-box size, and the arrow has one directional head and distinct transparent separation where visible. The viewer can see slight box depth. No digits, no text, no other arrows, no second hand. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text other than a specifically requested symbol, backdrop, stage or medallion behind the whole object."
+        },
+        {
+            "file": "idea.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/idea.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/shovel.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: idea artwork. Keep the known lightbulb icon: one simple squat pale yellow warm bulb with a wider dome tapering into a thick short saturated cobalt blue screw cap, a minimal gold two-prong filament silhouette inside the warm pale glass surface, no outward illumination. Preserve upright near front view and quiet two or three shallow ridges on base. Broad toy painted surface, smooth rounded clear outline, soft cream highlights, no facets. Isolated one bulb only. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1, with the current Gredice sunny toy-diorama treatment from image 2: smooth nearly matte broad masses, thick soft painted bevels, warm upper-left highlights, cooler lavender shadow, limited fine texture. Keep small-scale pictogram readability, the original visible direction and original relative size of main forms. Simple focal hierarchy, elevated 3/4 where applicable. Genuine clean alpha around artwork and through any existing open spaces; square or original aspect composition with margin on all sides. No ground, scene, backdrop, shadow outside the object, border, letters, labels, checkerboard, specular chrome, faces that read as low-poly triangles, glitter or extra decoration.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha."
+        },
+        {
+            "file": "information.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/information.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/seed-packet.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing information icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. A single upright medallion slightly turned to show gentle thickness. Maintain a circular golden-orange rounded rim, inset deep forest-green face, and one large raised ivory lowercase letter “i” with a distinct separated round dot directly over its stem. Typography: only the standard Latin lowercase serif letter i from the current icon, absolutely no other text. Keep a large immediately visible symbol in the center that can be read at a tiny 16px icon-box size. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text other than a specifically requested symbol, backdrop, stage or medallion behind the whole object."
+        },
+        {
+            "file": "journal.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/journal.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/seed-packet.webp",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing journal icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. One compact closed, slightly tilted garden book with a forest-green cover, thick rounded cream page block, honey-gold corner protection and a short red-orange cloth bookmark extending from the bottom. Keep a single raised golden leaf emblem centered on the cover, just like the original. Match the original book's slightly elevated three-quarter angle. Simple tactile depth, broad covers, clean page edge, few large pieces. No words, spine text, pen or secondary leaf. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text other than a specifically requested symbol, backdrop, stage or medallion behind the whole object."
+        },
+        {
+            "file": "leaf.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/leaf.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/seedling.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: leaf artwork. One dark fresh green leaf like the existing leaf glyph, a chunky oval rounded pointed shape tilted from lower-left stem to upper-right tip. Keep a single readable diagonal light-green central vein and two subtle subsidiary branches, same deep forest shading along lower-right and bright grassy green upper-left. Preserve a little stem emerging at lower left. Keep the clean profile and broad smooth toy volumes. No dewdrops, soil, extra leaves or twisty stalk. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1, with the current Gredice sunny toy-diorama treatment from image 2: smooth nearly matte broad masses, thick soft painted bevels, warm upper-left highlights, cooler lavender shadow, limited fine texture. Keep small-scale pictogram readability, the original visible direction and original relative size of main forms. Simple focal hierarchy, elevated 3/4 where applicable. Genuine clean alpha around artwork and through any existing open spaces; square or original aspect composition with margin on all sides. No ground, scene, backdrop, shadow outside the object, border, letters, labels, checkerboard, specular chrome, faces that read as low-poly triangles, glitter or extra decoration.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha."
+        },
+        {
+            "file": "lightning.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/lightning.webp at 314920d99 (edit target)",
+                "apps/garden/public/assets/hud/block-expand.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: lightning artwork. One near-front warm sunflower yellow lightning bolt with exactly two angular bends and a sharp recognizable lower tip, like the narrow original. Preserve its narrow width-to-height ratio, descending diagonal and high contrast golden-orange side under a warm yellow painted face. Give the edges a narrow soft physically raised bevel. No secondary bolts, sparks, halos or badge. Works as a tiny overlay element. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1. Image 2 supplies current Gredice materials and sunlight: broad matte volumes, soft rounded bevels, warm upper-left highlights, cooler lavender shadow and restrained material grain. Keep the original direction, relative scale of parts and recognizability at its UI size. Genuine alpha around and between forms. No floor, exterior shadow, scene backdrop, checkerboard, decorative border, writing, tiny texture, chrome, black outline or hard low-poly facet.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha."
+        },
+        {
+            "file": "location.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/location.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/shovel.webp",
+                "packages/ui/src/GameIcons/assets/seed-packet.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing location icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. One large coral-red map pin in the original slight side angle. Preserve the broad rounded upper circular shape, U-shaped middle contour and obvious gently rounded bottom point. Maintain the lighter warm cream recessed ring on the front and bright inner center as in Image 1. Render the center as a genuine open alpha hole visibly bounded by the ivory ring and rear red wall. Keep it very simple and immediately recognizable at 20px. No writing, map, circular stage, additional pins or road. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text, backdrop, stage or medallion."
+        },
+        {
+            "file": "lock.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/lock.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp",
+                "packages/ui/src/GameIcons/assets/shovel.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing lock icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. A single closed padlock in the original slight three-quarter angle, with a chunky honey-gold rectangular body, a wide soft round charcoal shackle and a muted forest-green keyhole plate. A clearly visible simple black recessed keyhole stays centered on the face. Keep the top shackle opening genuinely transparent and clear at 24px, no extra key or chain. Gold is warm satin with cool bronze shadows. Keep the same squat upright proportions. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text, backdrop, stage or medallion."
+        },
+        {
+            "file": "login-garden-hero.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/login-garden-hero.webp at 314920d99 (edit target)",
+                "docs/game-party-style/in-game-after.png (crop of the game scene)",
+                "packages/ui/src/SunflowerVisuals/assets/mascot-3d.webp",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp (approved migration)"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice game UI artwork. Image 1 is the existing compact Garden sign-in illustration to edit. Image 2 is the real Gredice garden screenshot for the updated ground silhouette and surface style. Image 3 is the approved exact Suncokret character reference, and Image 4 supplies the approved updated raised bed. Preserve the existing horizontal 3:2 composition and mascot identity: the scene is a small floating garden tile, an open honey timber bed with three young simple plants left of center, a happy Suncokret greeting on the right, one back fence, both parts about the same visual size. Use a single continuous lime-green grassy cap with a smooth rolled raised edge above one broad warm amber brown soil body with darker rosy shadow faces, no visible crumbly rocks or large grass tufts. The bed has two rounded slats and short rounded posts, no vertical pickets. Keep the rounded brown face, two big simple black eyes with one upper-left glint apiece, tiny closed U smile, two rings of distinctive golden petals, stubby green stem, fully centered open face and exactly two simple green plant leaves with the outer one lifted. Retain the character approved design and face without any human limbs, nose, cheeks, teeth or costume. Use a slim continuous terrain base in slightly elevated three-quarter view. Complete clear horizontal silhouette on genuine transparent alpha with a clear 8% margin, no floor, sky, background, surrounding shadow, framing, words, badge, outlines, inset or extra scenery. The scene must read clearly at 176px wide.\nCreate one isolated transparent RGBA videogame icon, an orthographic three-quarter render in the current Gredice sunny toy-diorama style. Use noticeably smooth simple chunky volumes, broad rounded bevels, matte painted finishes, few defined forms, warm soft upper-left light and cool muted shadows. True clean alpha outside the artwork and in its gaps. Center a single complete silhouette with margin on every side. No floor, exterior shadow, graphic badge, background, checkerboard, words, borders, strong outlines, extra debris, hyperreal gloss or hard low-poly facets. The result must remain instantly legible at an icon-box size of 176 CSS px.",
+            "processing": "Fit content within 480 × 320 and center on the established 496 × 336 transparent canvas; encode WebP at quality 92 and alpha quality 100."
+        },
+        {
+            "file": "logout.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/logout.webp at 314920d99 (edit target)",
+                "apps/www/public/assets/blocks/FenceGate.webp",
+                "apps/www/public/assets/blocks/ArrowSignWoodRight.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing logout icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. A single compact logout sign scene in its original three-quarter view: an open rounded wooden garden gate on the left, its right-hand post, and one very large thick honey-yellow directional arrow pointing right and exiting the opening. The arrow remains continuous and prominent, with the point fully separated from the gate by clear alpha around it. Adapt game fencing and sign references into rounded honey-timber fence construction, with the original dark green iron hinge straps. No text, badge or ground, no added door buildings, no arrow pointing left. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text, backdrop, stage or medallion."
+        },
+        {
+            "file": "magnifier.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/magnifier.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/shovel.webp",
+                "apps/www/public/assets/blocks/WateringCan.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing magnifier icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. One large short-handled magnifying glass in a front three-quarter view, the round glass up-left, grip diagonally down-right. Preserve a honey-gold chunky rim, filled pale blue lens with one gentle cream reflection and deep matte forest-green short grip. The recognisable circular lens fills the majority of the artwork, and remains readable when placed as a small corner overlay on a soil icon. A hint of coolness in the shadowed rim, clean simple geometry and no text, scenery, magnified object, extra glass or dark outline. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text, backdrop, stage or medallion."
+        },
+        {
+            "file": "mailbox.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/mailbox.webp at 314920d99 (edit target)",
+                "apps/www/public/assets/blocks/BirdHouse.webp",
+                "apps/www/public/assets/blocks/ArrowSignWoodRight.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing mailbox icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. One wooden rural mailbox on a single short tree-brown post. Preserve the original warm honey-brown rounded half-cylinder form, cream-gold rim edging, open empty front on the viewer's left, simple warm shadow inside, little side-mounted raised carrot-red mail flag on the right, and thick square tray beneath. Keep the original three-quarter angle. Use the rounded matte timber joinery of the actual game birdhouse while preserving a very distinct mailbox silhouette with an open, arched hollow front. No letters, bird, loose wood, flag symbols, or closing door. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text other than a specifically requested symbol, backdrop, stage or medallion behind the whole object."
+        },
+        {
+            "file": "market-stall.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/market-stall.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: market-stall artwork. Keep a miniature market table under a broad pink-red and warm cream striped awning. Two slim but sturdy warm wood posts and a honey wood counter, muted teal vertical lower facade, small group of bright green produce centered on the table. Preserve lightly elevated front/side view and the original compact triangular canopy and wide stand. Round the broad canopy folds and wooden rails, simple minimum detail. No seller, printed signage, labels, floating objects, pavement or background. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1. Image 2 supplies current Gredice materials and sunlight: broad matte volumes, soft rounded bevels, warm upper-left highlights, cooler lavender shadow and restrained material grain. Keep the original direction, relative scale of parts and recognizability at its UI size. Genuine alpha around and between forms. No floor, exterior shadow, scene backdrop, checkerboard, decorative border, writing, tiny texture, chrome, black outline or hard low-poly facet.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha."
+        },
+        {
+            "file": "moon.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/moon.webp at 314920d99 (edit target)",
+                "apps/garden/public/assets/hud/block-expand.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: moon artwork. One broad ivory crescent moon opening to screen right. Preserve the original silhouette angle, with its tall pointed tips curling up to the right, pale cream front and visible cool desaturated bluish shaded side on the left. Matte almost-front-on small raised form with a smoothly continuous bevel. No face, star, sky or glow, keep the central concavity transparent. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1. Image 2 supplies current Gredice materials and sunlight: broad matte volumes, soft rounded bevels, warm upper-left highlights, cooler lavender shadow and restrained material grain. Keep the original direction, relative scale of parts and recognizability at its UI size. Genuine alpha around and between forms. No floor, exterior shadow, scene backdrop, checkerboard, decorative border, writing, tiny texture, chrome, black outline or hard low-poly facet.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha."
+        },
+        {
+            "file": "paw.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/paw.webp at 314920d99 (edit target)",
+                "apps/garden/public/assets/hud/block-delete.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: paw artwork. One clear warm pink-red pet paw print raised in physical depth, with EXACTLY four separate rounded toe pads along a soft arc and one wider heart-like central heel pad below. Open transparent gaps intentionally visible between all pads. Preserve original thumb-safe compact proportions, upward front-facing orientation with little right side thickness, coral top faces and deeper ripe-pink shaded side. No silhouette of a real paw leg, no fur, no ground, no outer badge. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1. Image 2 supplies current Gredice materials and sunlight: broad matte volumes, soft rounded bevels, warm upper-left highlights, cooler lavender shadow and restrained material grain. Keep the original direction, relative scale of parts and recognizability at its UI size. Genuine alpha around and between forms. No floor, exterior shadow, scene backdrop, checkerboard, decorative border, writing, tiny texture, chrome, black outline or hard low-poly facet.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha."
+        },
+        {
+            "file": "pet-home.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/pet-home.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: pet-home artwork. Keep one little honey-wood pet house viewed three-quarter front with largely square base, prominent dark open arch doorway, rounded red-brown doorstep and saturated blue pitched roof. Rebuild wood from two or three smooth substantial boards rather than many narrow wood grains; two simple thick blue shingle courses on each visible roof slope. Same broad shapes and focus on doorway. No pet, paw symbol, name, extra porch or text. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1. Image 2 supplies current Gredice materials and sunlight: broad matte volumes, soft rounded bevels, warm upper-left highlights, cooler lavender shadow and restrained material grain. Keep the original direction, relative scale of parts and recognizability at its UI size. Genuine alpha around and between forms. No floor, exterior shadow, scene backdrop, checkerboard, decorative border, writing, tiny texture, chrome, black outline or hard low-poly facet.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha."
+        },
+        {
+            "file": "plant-disease.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/plant-disease.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/seedling.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: plant-disease artwork. Keep the original botanically generic plant health illustration: one small green seedling with one yellow-green spotted sick leaf at camera left (three clearly separate cinnamon-red spots), one healthy green leaf at the right and a small top leaf, quiet ochre soil clump, and one raised inspection magnifying glass in the foreground with a pale bright blue lens, blue-green frame and short honey handle. Keep concept legible at 40px and clean at 192px; depict only general visual leaf symptoms, rounded leaves, shallow soil. Keep lens and diseased leaf separate. No specific pathogen, writing, pesticide symbol, extra tools, or pot. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1. Image 2 supplies current Gredice materials and sunlight: broad matte volumes, soft rounded bevels, warm upper-left highlights, cooler lavender shadow and restrained material grain. Keep the original direction, relative scale of parts and recognizability at its UI size. Genuine alpha around and between forms. No floor, exterior shadow, scene backdrop, checkerboard, decorative border, writing, tiny texture, chrome, black outline or hard low-poly facet.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha."
+        },
+        {
+            "file": "plant-pest.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/plant-pest.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/seedling.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: plant-pest artwork. Keep the original single friendly lime-green caterpillar, six or so broad round connected segments, front head slightly larger with two tiny antennae and small dark eyes, resting lengthwise on one broad curved deep green leaf with a single pale raised vein. Rich warm green and cool dark leaf separation, same upright three-quarter view and little visible leaf tip, no extra leaves or bugs. Keep caterpillar and leaf visually distinct down to 40px, smooth matte simple chunky forms, no big eyelashes or mascot decoration. No ground or signs. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1. Image 2 supplies current Gredice materials and sunlight: broad matte volumes, soft rounded bevels, warm upper-left highlights, cooler lavender shadow and restrained material grain. Keep the original direction, relative scale of parts and recognizability at its UI size. Genuine alpha around and between forms. No floor, exterior shadow, scene backdrop, checkerboard, decorative border, writing, tiny texture, chrome, black outline or hard low-poly facet.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha."
+        },
+        {
+            "file": "profile.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/profile.webp at 314920d99 (edit target)",
+                "docs/garden-avatars-2026/farmer-male.png",
+                "packages/ui/src/GameIcons/assets/seed-packet.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing profile icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. A crop of the original generic smiling gardener bust from the chest up, with the familiar broad tan and honey straw hat with a forest-green band, warm medium-tan skin, short brown hair, cream collared work shirt, deep green overalls and two tiny brass buckles. The head turns only slightly to the viewer's left as in the original. The updated actual garden character in image 2 is the reference for softer rounded toy proportions and simple friendly eyes. Keep a generic welcoming gardener silhouette with a smile, no words, face badge, accessories, flower or full body. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text, backdrop, stage or medallion."
+        },
+        {
+            "file": "raised-bed.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/raised-bed.webp at 314920d99 (edit target)",
+                "apps/www/public/assets/blocks/Raised_Bed.webp",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp (approved migration)"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice game UI icon. Image 1 is the existing raised-bed UI icon to edit. Keep its compact, near-square planter silhouette and front corner, elevation, visible exposed flat soil, and no plants or text. Image 2 is the real Gredice raised bed and Image 3 is the approved art treatment. Replace the old vertical fence boards with the game’s two rounded horizontal honey-timber slats on each visible side, with four short rounded cubical corner posts and rounded timber caps, a compact, shallow box and cool mauve shaded sides. Keep the bed's original modest aspect ratio suited to a square icon. Preserve the very clearly visible broad, warm dark cinnamon soil top, with a quiet fine texture. No visible hardware or loose pebbles. The icon is also shown with a separate overlaid bed identifier; do not put in or reserve a number. Only the single empty raised bed.\nCreate one isolated transparent RGBA videogame icon, an orthographic three-quarter render in the current Gredice sunny toy-diorama style. Use noticeably smooth simple chunky volumes, broad rounded bevels, matte painted finishes, few defined forms, warm soft upper-left light and cool muted shadows. True clean alpha outside the artwork and in its gaps. Center a single complete silhouette with margin on every side. No floor, exterior shadow, graphic badge, background, checkerboard, words, borders, strong outlines, extra debris, hyperreal gloss or hard low-poly facets. The result must remain instantly legible at an icon-box size of 20–24 CSS px."
+        },
+        {
+            "file": "receipt.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/receipt.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/seed-packet.webp",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing receipt icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. A single roll of creamy pale receipt paper in front of one compact rounded dark forest-green holder with a honey-gold base, preserving its original design and three-quarter tilt. The paper curls under naturally at the open top and its bottom edge has exactly three wide shallow cutout points. Preserve three simple wide neutral pinkish-brown horizontal raised strokes to indicate charge lines, with no recognizable writing, numeral or currency mark. Keep the paper and holder large enough to recognize in the same 24px box. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text other than a specifically requested symbol, backdrop, stage or medallion behind the whole object."
+        },
+        {
+            "file": "refund.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/refund.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/shovel.webp",
+                "apps/www/public/assets/blocks/WateringCan.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing refund icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. One chunky single return arrow in saturated turquoise aqua to teal, preserving the original familiar U-turn outline, a horizontal lower tail on the left, its lower arc curving neatly clockwise to the right, and broad arrowhead at the upper left pointing left. A compact three-quarter extrusion shows a cool teal thickness, front mint highlights and rounded softly bevelled edges. The large gap between the beginning of the lower tail and tip remains genuinely transparent so it reads as a return arrow, no backdrop, border, letters, currency or second arrow. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text, backdrop, stage or medallion.",
+            "processing": "Trim the transparent margin and remove pixels below 4/255 alpha before resampling. Fit content within 354 × 354 and center it on the established 384 × 384 transparent canvas. Encode WebP at quality 92 and alpha quality 100."
+        },
+        {
+            "file": "ruler.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/ruler.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/shovel.webp",
+                "apps/www/public/assets/blocks/WateringCan.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing ruler icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. One short chunky teal blue garden ruler, matching the original strong upward diagonal from bottom-left to top-right and preserving its lightly raised warm ivory measurement marks. Keep the evenly aligned tick marks along ONE long edge, with the original meaningful alternating long and short marks. The large scale marks must remain visible at 16px because the ruler is also a secondary SVG layer on top of soil. Use a dark blue-teal bottom edge, upper case in medium water-blue, thick unbroken outline. No numbers, text, metal, second ruler, other tools or background. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text, backdrop, stage or medallion.",
+            "processing": "Trim the transparent margin and remove pixels below 4/255 alpha before resampling. Fit content within 354 × 354 and center it on the established 384 × 384 transparent canvas. Encode WebP at quality 92 and alpha quality 100."
+        },
+        {
+            "file": "santa-hat.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/santa-hat.webp at 314920d99 (edit target)",
+                "apps/garden/public/assets/hud/block-delete.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: santa-hat artwork. One original floppy ripe-red Santa cap in the same compact slightly diagonal classic silhouette. Rounded soft red cone bends to the right and ends in one small cream-white puff; wide clean pillowy cream cuff, three-quarter angle. Keep cuff as one broad clean shape and red fold simple, with soft warm upper-left lighting and cool maroon shaded underside, tiny painted fabric variation at most. No head, black buckle, holiday graphics, gifts, words or scenery. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1. Image 2 supplies current Gredice materials and sunlight: broad matte volumes, soft rounded bevels, warm upper-left highlights, cooler lavender shadow and restrained material grain. Keep the original direction, relative scale of parts and recognizability at its UI size. Genuine alpha around and between forms. No floor, exterior shadow, scene backdrop, checkerboard, decorative border, writing, tiny texture, chrome, black outline or hard low-poly facet.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha."
+        },
+        {
+            "file": "seed-packet.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/seed-packet.webp at 314920d99 (edit target)",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp (approved migration)"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice game UI artwork. Image 1 is the existing seed-packet icon to migrate, Image 2 the approved current Gredice garden art treatment. Preserve the same simple cream kraft-paper seed packet with folded gusset, forest-green horizontal folded top band, and centered raised green sprout emblem of one short stem and two leaves, in the same near-upright slight three-quarter angle. The packet is a single object. Smooth very slightly rounded corners and soft molded paper volume, subtly warm golden-tan folded side, large quiet cream display panel. Make the green emblem boldly visible at 20px without lettering, border or numerals. Keep the lower right quiet enough for a separate calendar status overlay. No loose seeds, drop shadow, reflections, paper texture, scene or other objects.\nCreate one isolated transparent RGBA videogame icon, an orthographic three-quarter render in the current Gredice sunny toy-diorama style. Use noticeably smooth simple chunky volumes, broad rounded bevels, matte painted finishes, few defined forms, warm soft upper-left light and cool muted shadows. True clean alpha outside the artwork and in its gaps. Center a single complete silhouette with margin on every side. No floor, exterior shadow, graphic badge, background, checkerboard, words, borders, strong outlines, extra debris, hyperreal gloss or hard low-poly facets. The result must remain instantly legible at an icon-box size of 20–24 CSS px."
+        },
+        {
+            "file": "seedling.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/seedling.webp at 314920d99 (edit target)",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp (approved migration)",
+                "apps/www/public/assets/plants/tomato_seedling.png"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice game UI icon. Image 1 is the existing generic sprouted-plant icon. Keep its cheeky compact upward two-leaf pose: exactly two broad vivid green oval cotyledons, the taller leaf leaning upper-right and the shorter leaf open upper-left, attached to a thick short fresh green stalk growing through a small rounded brown soil plug. Images 2 and 3 supply current Gredice art direction: simple smooth toy geometry, the warm lime seed leaves from the shallow-watering cover, a short sturdy profile and cyan/green shadow balance. Model the leaves like thick rounded waxy forms, with one broad soft vein or crease per leaf and simplified glowing green values. Keep the leaves clearly separated and easy to recognize even when tiny. Use an intact small cinnamon clay soil plug with quiet top and a subdued cool rose-brown bevel, no rocks. Preserve a little asymmetry, the original upright aspect ratio and icon reading. No added leaves, scenery, flower, seed, sprouts, pot or grass.\nCreate one isolated transparent RGBA videogame icon, an orthographic three-quarter render in the current Gredice sunny toy-diorama style. Use noticeably smooth simple chunky volumes, broad rounded bevels, matte painted finishes, few defined forms, warm soft upper-left light and cool muted shadows. True clean alpha outside the artwork and in its gaps. Center a single complete silhouette with margin on every side. No floor, exterior shadow, graphic badge, background, checkerboard, words, borders, strong outlines, extra debris, hyperreal gloss or hard low-poly facets. The result must remain instantly legible at an icon-box size of 20–24 CSS px."
+        },
+        {
+            "file": "settings.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/settings.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp",
+                "packages/ui/src/GameIcons/assets/seed-packet.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing settings icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. A single chunky golden brass six-tooth gear, viewed at an angled nearly front-facing three-quarter view, with a large genuine alpha hole at center framed by its forest-green recessed rim. Preserve the original muted warm gold front with warm brown metal sides and bold equally spaced gear teeth, meaning settings. Give it generous rounded bevels and smooth thickness while keeping the six teeth recognizable and the hole open. No screws, inner cross, other gear or backdrop. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text, backdrop, stage or medallion."
+        },
+        {
+            "file": "shovel.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/shovel.webp at 314920d99 (edit target)",
+                "apps/www/public/assets/blocks/ShovelSmall.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: a single transparent Gredice garden game UI icon for Lopatica (hand shovel), readable at 20 CSS pixels. Image 1 is the existing icon to migrate: retain its compact diagonal pose, blade down-left and handle up-right, and instantly recognizable planting-spade silhouette. Image 2 is the real, current Gredice in-game shovel prop: match its carrot-red rounded T-grip, honey timber shaft and cobalt/cornflower-blue painted blade. Deliberately keep the icon's face-forward blade and diagonal composition from image 1 rather than the upright, side-on camera in image 2. Make this look like a stylized orthographic render of a sunny toy-diorama game prop. Three bold connected masses: short rounded red cross grip, medium thick golden-brown cylindrical shaft, broad blue metal scoop with a gently tapered rounded tip, quiet single ridge and a large rolled bevel. Broad matte molded surfaces, smooth shading, clear localized warm upper-left highlights, gently cooler blue-violet shaded edges. Match the simple almost-flat gameplay material values, no chrome, no grain, no dark outlines, no sharp facets, no glitter, no text, no ornamental details. One object only, cubic square composition with a compact silhouette occupying most of the square and breathing room on all sides. Genuine alpha transparency right up to the silhouette, no floor, exterior shadow, graphic backdrop, border, medallion or checkerboard.",
+            "processing": "Approved review export copied byte-for-byte. 320px maximum content edge, 8px transparent margin, lossless WebP."
+        },
+        {
+            "file": "snowflake.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/snowflake.webp at 314920d99 (edit target)",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: snowflake artwork. One upright front-view ice blue six-armed snowflake pictogram, matching all six bifurcated branches of the original. Broad simple center and short sturdy arms and prongs, sharply clear negative space between branches and matching near-symmetrical silhouette. Rounded raised icy material with pale cool blue face and deeper blue shaded sides, and no reflective glass, snow confetti, holes through center or outline. Geometry legible in small weather composites. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1. Image 2 supplies current Gredice materials and sunlight: broad matte volumes, soft rounded bevels, warm upper-left highlights, cooler lavender shadow and restrained material grain. Keep the original direction, relative scale of parts and recognizability at its UI size. Genuine alpha around and between forms. No floor, exterior shadow, scene backdrop, checkerboard, decorative border, writing, tiny texture, chrome, black outline or hard low-poly facet.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha."
+        },
+        {
+            "file": "soil.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/soil.webp at 314920d99 (edit target)",
+                "apps/www/public/assets/blocks/Block_Ground.webp",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp (approved migration)"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice game UI icon. Image 1 is the existing soil-attribute icon to migrate. Preserve one compact square soil cross-section block with an uninterrupted broad top plane and visible cut sides in elevated front three-quarter view. Image 2 is the real game's simple terrain material design, and Image 3 shows the approved dirt color/material as the dark warm cinnamon-brown soil in the bed. The soil block is a hefty slab with smooth rounded edges, an upper rounded overhanging lip and a single quieter terracotta-to-rose-brown soil body with gentle wide colour variation. Keep brown dirt tones just dark enough to clearly identify it as fertile soil, because Image 2 is lighter in the sun than the required material. No grass, plants, sprouts, seeds, roots, marked lines, tools, wood, lumps or conspicuous rocks. Strong unbroken silhouette, with 8% clear padding like image 1. This artwork is a base layer in an SVG composition with a measuring ruler added later; keep the top-right visual surface quiet.\nCreate one isolated transparent RGBA videogame icon, an orthographic three-quarter render in the current Gredice sunny toy-diorama style. Use noticeably smooth simple chunky volumes, broad rounded bevels, matte painted finishes, few defined forms, warm soft upper-left light and cool muted shadows. True clean alpha outside the artwork and in its gaps. Center a single complete silhouette with margin on every side. No floor, exterior shadow, graphic badge, background, checkerboard, words, borders, strong outlines, extra debris, hyperreal gloss or hard low-poly facets. The result must remain instantly legible at an icon-box size of 20–24 CSS px.",
+            "processing": "Fit content within 340 × 340 and center on the established 384 × 384 transparent canvas; encode WebP at quality 92 and alpha quality 100."
+        },
+        {
+            "file": "sown-seed.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/sown-seed.webp at 314920d99 (edit target)",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp (approved migration)",
+                "apps/www/public/assets/blocks/Block_Ground.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice game UI icon. Image 1 is the existing icon for a seed in soil. Preserve exactly one large warm golden-tan bean seed visibly half embedded in the middle of a compact brown cutaway clod, with the bean angled toward the viewer. Image 2 supplies approved soil lighting and quiet material treatment, and Image 3 supplies current simple soil geometry. Keep the bean very obvious, with a smooth matte curved surface and just one soft indented bean seam, contrasting strongly against a much darker, smooth cinnamon soil slab. The large seed sits in a visible smooth shallow opening facing up and forward, not on top of a rock pile. Use the same approximate silhouette and three-quarter viewpoint as image 1, just replace its rough jagged pebbly ground with a single mass, wide bevels and quiet broad patches. Keep the recognizable seed closer to center-left so a separate small status symbol in the lower-right UI corner cannot cover it. Exactly one seed and soil, without plants, leaves, water, pot, label, badge or extra seeds.\nCreate one isolated transparent RGBA videogame icon, an orthographic three-quarter render in the current Gredice sunny toy-diorama style. Use noticeably smooth simple chunky volumes, broad rounded bevels, matte painted finishes, few defined forms, warm soft upper-left light and cool muted shadows. True clean alpha outside the artwork and in its gaps. Center a single complete silhouette with margin on every side. No floor, exterior shadow, graphic badge, background, checkerboard, words, borders, strong outlines, extra debris, hyperreal gloss or hard low-poly facets. The result must remain instantly legible at an icon-box size of 20–24 CSS px."
+        },
+        {
+            "file": "speaker.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/speaker.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/shovel.webp",
+                "apps/www/public/assets/blocks/WateringCan.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing speaker icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. A simple speaker volume icon made of a broad golden-orange flared loudspeaker horn on the left and exactly two separate rounded blue sound-wave arcs on the right, with clear real transparent gaps between all three masses. Preserve the original left-to-right compact horizontal silhouette, original camera angle and distinct yellow/blue colors. Keep the horn squat and fairly head-on, facing right, with a chunky rounded collar. No camera body, no lens, no stand, no visible notes or symbols apart from the two arcs. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text, backdrop, stage or medallion."
+        },
+        {
+            "file": "status-cross.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/status-cross.webp at 314920d99 (edit target)",
+                "apps/garden/public/assets/hud/action-cancel.webp"
+            ],
+            "prompt": "Use the approved block-options Cancel artwork as the red plant-status cross. Fit the rounded red X to the established transparent status-overlay canvas.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha.",
+            "mode": "Reused the approved block-options Cancel artwork"
+        },
+        {
+            "file": "sun.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/sun.webp at 314920d99 (edit target)",
+                "apps/garden/public/assets/hud/block-expand.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: sun artwork. One near-front thick warm golden-yellow sun token with eight evenly spaced stout triangular sunflower-orange rays fused to the round yellow center. Keep reference image's compact nearly round silhouette and ray spacing; smooth broad domed central face, gentle darker orange around ray bases and just a little thickness from the camera angle. Clear from 16–32px as a weather symbol. No hole, face, detached rays, tiny rays, glare, corona or additional icon. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1. Image 2 supplies current Gredice materials and sunlight: broad matte volumes, soft rounded bevels, warm upper-left highlights, cooler lavender shadow and restrained material grain. Keep the original direction, relative scale of parts and recognizability at its UI size. Genuine alpha around and between forms. No floor, exterior shadow, scene backdrop, checkerboard, decorative border, writing, tiny texture, chrome, black outline or hard low-poly facet.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha."
+        },
+        {
+            "file": "tag.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/tag.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/seed-packet.webp",
+                "packages/ui/src/GameIcons/assets/shovel.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing tag icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. One thin chunky cream stock merchandise tag with soft golden-brown edges hanging diagonally, keeping its original angled ticket shape and clipped top corners. Retain one coral-red ring around its upper threading hole and one short curved dark teal cord that passes through it. The face remains simple with exactly five raised charcoal vertical bars of different widths signifying a barcode abstractly, without numbers, writing or a real scannable code. The broad blank cream around the bars gives clear contrast. Keep digital PNG artwork centered with transparent open space outside and within the little cord loop. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text other than a specifically requested symbol, backdrop, stage or medallion behind the whole object.",
+            "processing": "Trim the transparent margin and remove pixels below 4/255 alpha before resampling. Fit content within 354 × 354 and center it on the established 384 × 384 transparent canvas. Encode WebP at quality 92 and alpha quality 100."
+        },
+        {
+            "file": "tasks.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/tasks.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp",
+                "packages/ui/src/GameIcons/assets/seed-packet.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing tasks icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. A squat wooden task notice board, preserving the original two pinned note openings, wooden end posts and horizontal rails, and a slight front-three-quarter view. The main warm ivory note displays two large separated forest-green checkmarks, held by one orange pin at the top. An overlapping smaller warm ivory note in the lower right displays a single bold checkmark and one tiny gold pin. The papers are gently rounded and the frame uses real game wood joinery. The marks are solid three-dimensional ticks, no writing or separate checklist objects, no stand or ground. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text other than a specifically requested symbol, backdrop, stage or medallion behind the whole object."
+        },
+        {
+            "file": "thermometer.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/thermometer.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/shovel.webp",
+                "apps/www/public/assets/blocks/WateringCan.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing thermometer icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. One upright but slightly diagonally tilted garden thermometer in the original front-three-quarter view. Preserve the warm cream rounded body, warm muted wood-colored side, one bright red vertical mercury column continuous with a bulb at bottom, and exactly three dark neutral graphite horizontal marks at its right side. Keep the red bulb and stem prominent even when rendered at 20px, with just enough gentle depth to look like a molded toy. No numbers, text, frame or other objects. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text, backdrop, stage or medallion."
+        },
+        {
+            "file": "timer.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/timer.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/shovel.webp",
+                "apps/www/public/assets/blocks/WateringCan.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing timer icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. One chunky stopwatch in the original slightly tilted elevated three-quarter view. Preserve its broad red-coral case, cream near-white dial, one large charcoal hand, four simple graphite marks at the cardinal positions, one short cool satin gray top plunger and small top-right gray side button. Keep the handle short, exactly one clock display hand and sections readable at 24px. Use clean matte toy plastic and a cool blue bounce on the gray buttons. No writing, digits, extra symbols or decorative stage. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text, backdrop, stage or medallion.",
+            "processing": "Trim the transparent margin and remove pixels below 4/255 alpha before resampling. Fit content within 354 × 354 and center it on the established 384 × 384 transparent canvas. Encode WebP at quality 92 and alpha quality 100."
+        },
+        {
+            "file": "tools.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/tools.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/shovel.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset is one 20–32px Gredice garden tools icon. Image 1 sets the composition of exactly two complete gardening tools crossed as an X. Explicitly preserve the recognizable X, the front shovel running from lower-left blade to upper-right grip, and the rear hoe running from upper-left hoe head to lower-right exposed rounded wood handle. Both tools must be complete, each head and handle on its own straight diagonal, with only one visual overlap at the middle. Image 2 is the exact current approved shovel design: retain its blue, broad softened scoop with quiet center ridge, warm honey timber shaft, and rounded orange-red T-cross grip; keep it in front. The background hoe is restrained: simple broad rounded off-charcoal hoe blade with muted steel bevel at upper left, golden-brown cylindrical shaft with plain rounded butt. It should still look like a hoe, with a stout bend at the head. Round and smooth matte finish, warm upper-left key and soft cool shade, few bold parts and strong separation. Keep all four tips clear at icon size, centered square cutout, no graphics, no ground, no shadow outside the silhouette, no lettering. Genuine alpha around and between the tools.",
+            "processing": "Trim empty alpha, 320px maximum content edge, 8px transparent margin, WebP quality 92."
+        },
+        {
+            "file": "trophy.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/trophy.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: trophy artwork. One golden two-handled cup set on a compact round or softly octagonal deep forest-green pedestal. Match the original nearly frontal elevated camera, empty dark gold cup opening, thick identical curved handles with transparent holes, quiet embossed leaf silhouette on the front and stepped green base. Matte yellow and amber broad forms with controlled cool shadow on side. Preserve the meaning and gold/green palette, no numbers, lettering, glitter, ornamental border or extra object. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1. Image 2 supplies current Gredice materials and sunlight: broad matte volumes, soft rounded bevels, warm upper-left highlights, cooler lavender shadow and restrained material grain. Keep the original direction, relative scale of parts and recognizability at its UI size. Genuine alpha around and between forms. No floor, exterior shadow, scene backdrop, checkerboard, decorative border, writing, tiny texture, chrome, black outline or hard low-poly facet.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha."
+        },
+        {
+            "file": "water.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/water.webp at 314920d99 (edit target)",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset: water artwork. One smooth upright plump medium cyan-blue water drop with short gracefully pointed curved top and full rounded bottom, in precisely the original teardrop pose. Use the approved illustration's soft modeled cyan droplets to simplify this older pointed icon, with lighter broad upper-left and a saturated cobalt lower-right. A solid shape, no inner transparency, glossy white stripe, splash, face or reflection outside silhouette. This appears as a bare droplet down to 8px as well as being combined with other weather symbols. Create one complete isolated transparent Gredice illustrated game icon. Preserve the subject and silhouette from image 1. Image 2 supplies current Gredice materials and sunlight: broad matte volumes, soft rounded bevels, warm upper-left highlights, cooler lavender shadow and restrained material grain. Keep the original direction, relative scale of parts and recognizability at its UI size. Genuine alpha around and between forms. No floor, exterior shadow, scene backdrop, checkerboard, decorative border, writing, tiny texture, chrome, black outline or hard low-poly facet.",
+            "processing": "Trim the empty alpha margin and remove isolated matte specks. Fit inside the previous visible artwork area with at least 8px of transparent margin, retaining the original canvas dimensions. Encode WebP at quality 92 with full alpha."
+        },
+        {
+            "file": "weight.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/weight.webp at 314920d99 (edit target)",
+                "packages/ui/src/GameIcons/assets/shovel.webp",
+                "apps/www/public/assets/blocks/WateringCan.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice Garden UI icon. Image 1 is the existing weight icon to refresh. Images 2 onward are current Gredice art references used for materials and shape language. One classic squat physical balance scale weight in the original three-quarter angle. Keep the chunky blue teal trapezoidal weight body with broad stable flat base, its integrated thick rounded rectangular handle on top, and a real alpha hole within the handle. Preserve its warm blue highlight and deep blue shaded walls, simplify the facets into one smooth rounded top shoulder and two simple side faces. This is a traditional non-exercise scale weight, with No lettering or numbers, extra weights or background. Render one isolated genuinely transparent RGBA in the current Gredice UI style. Frame the full original object and use clean alpha surrounding and within it, no corner cropping or cast shadows outside the object. Model a tactile sunny toy: smooth faces, noticeably rounded bevels, matte painted finishes, large simple physical forms, and warm upper-left light with subdued cool shadow tones. Keep the established design and color roles, clear icon silhouette and a natural three-quarter view, legible at 24 CSS px. Strongly avoid angular facets, excess small textures, hard dark outlines, photo realism, checkerboard, extra objects, text, backdrop, stage or medallion.",
+            "processing": "Trim the transparent margin and remove pixels below 4/255 alpha before resampling. Fit content within 354 × 354 and center it on the established 384 × 384 transparent canvas. Encode WebP at quality 92 and alpha quality 100."
+        },
+        {
+            "file": "wilted-plant.webp",
+            "references": [
+                "packages/ui/src/GameIcons/assets/wilted-plant.webp at 314920d99 (edit target)",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp (approved migration)",
+                "apps/www/public/assets/plants/tomato_growing.png"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice game UI artwork. Image 1 is the existing wilted-dead plant lifecycle icon to restyle. Preserve one visibly wilted brown plant overhead silhouette, a thick short bent ochre stem and exactly three limp drooping muted brown leaves pointing down, rooted in a compact blocky brown soil plug. Images 2 and 3 are style references for current smooth plant and soil forms only; this silhouette and muted dry colors stay distinct from healthy green statuses. Make limbs follow smooth capsule curves, replace jagged facets with gentle broad curvature, reserve light dry beige tones for the upper surfaces and chestnut/cool rose for the undersides. Keep a little depth between drooping leaves so they read clearly at 20px and a clear separation between plant and ground. No bright greens, flower, seed, skull, pots, status signs or debris."
+        }
+    ]
+}
