@@ -5,7 +5,7 @@ import type { CompiledChunkSource } from './useCompiledChunk';
 
 export const smallTerrainEditPlacementLimit = 8;
 export const smallTerrainEditTriangleLimit = 4096;
-const immediateTerrainEditPacketLimit = 8;
+const immediateTerrainEditPacketLimit = 5;
 const immediateTerrainEditTriangleLimit = 8192;
 
 const editCommitBudgets = new WeakMap<

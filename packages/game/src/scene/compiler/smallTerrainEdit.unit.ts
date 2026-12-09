@@ -139,10 +139,10 @@ test('the per-packet limit sums indexed and nonindexed source triangles', () => 
     );
 });
 
-test('only eight terrain packets get the immediate commit for one edit', () => {
+test('only five terrain packets get the immediate commit for one edit', () => {
     const root = {};
     const edit = [stack(0, [block(1)])];
-    for (let packet = 0; packet < 8; packet++)
+    for (let packet = 0; packet < 5; packet++)
         assert.equal(reserveImmediateTerrainEditCommit(root, edit, 24), true);
     assert.equal(reserveImmediateTerrainEditCommit(root, edit, 24), false);
 
