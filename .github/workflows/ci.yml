@@ -36,6 +36,7 @@ jobs:
       - run: bash scripts/ci-isolated-tests.sh node --test scripts/check-ui-primitives.test.mjs
       - run: bash scripts/ci-isolated-tests.sh node --test scripts/blob-test-fixtures.test.mjs
       - run: node --test scripts/vercel-ignore-build.test.mjs
+      - run: node --test scripts/operation-cover-assets.test.ts
       - run: bash scripts/ci-isolated-tests.sh node scripts/ci-network-isolation-check.mjs
       - run: node scripts/check-ui-primitives.mjs
 
@@ -73,6 +74,7 @@ jobs:
               - packages/game/**
             app_www:
               - scripts/block-image-version.ts
+              - scripts/operation-cover-assets.ts
               - scripts/blob-test-fixtures.mjs
               - scripts/ci-blob-network-guard.mjs
               - scripts/ci-isolated-tests.sh
@@ -91,6 +93,8 @@ jobs:
               - pnpm-workspace.yaml
               - turbo.json
             app_news:
+              - scripts/block-image-version.ts
+              - scripts/operation-cover-assets.ts
               - scripts/blob-test-fixtures.mjs
               - scripts/ci-blob-network-guard.mjs
               - scripts/ci-isolated-tests.sh
@@ -98,6 +102,7 @@ jobs:
               - scripts/ci-font-fixtures.cjs
               - scripts/ci-api-fixtures.mjs
               - apps/news/**
+              - apps/www/public/assets/operation-icons/**
               - packages/js/**
               - packages/storage/**
               - packages/ui/**
@@ -107,6 +112,7 @@ jobs:
               - turbo.json
             app_garden:
               - scripts/block-image-version.ts
+              - scripts/operation-cover-assets.ts
               - scripts/blob-test-fixtures.mjs
               - scripts/ci-blob-network-guard.mjs
               - scripts/ci-isolated-tests.sh
@@ -115,6 +121,7 @@ jobs:
               - scripts/ci-api-fixtures.mjs
               - apps/garden/**
               - apps/www/public/assets/blocks/**
+              - apps/www/public/assets/operation-icons/**
               - packages/client/**
               - packages/game/**
               - packages/js/**
@@ -185,6 +192,8 @@ jobs:
               - package.json
               - pnpm-workspace.yaml
             app_app:
+              - scripts/block-image-version.ts
+              - scripts/operation-cover-assets.ts
               - scripts/blob-test-fixtures.mjs
               - scripts/ci-blob-network-guard.mjs
               - scripts/ci-isolated-tests.sh
@@ -192,6 +201,7 @@ jobs:
               - scripts/ci-font-fixtures.cjs
               - scripts/ci-api-fixtures.mjs
               - apps/app/**
+              - apps/www/public/assets/operation-icons/**
               - packages/auth/**
               - packages/client/**
               - packages/directory-types/**

@@ -35,6 +35,7 @@ const gitProjects = new Set([
     'status',
     'www',
 ]);
+const operationCoverProjects = new Set(['app', 'garden', 'news']);
 const commitHash = /^[a-f0-9]{40}$/;
 
 function run(command, args) {
@@ -100,6 +101,14 @@ function shouldSkip(project, liveCommit, requestedCommit) {
     const remaining = changed.filter((path) => !ignored(path));
     if (remaining.length === 0) return true;
     if (storybook) return false;
+    if (
+        operationCoverProjects.has(project) &&
+        remaining.some((path) =>
+            path.startsWith('apps/www/public/assets/operation-icons/'),
+        )
+    ) {
+        return false;
+    }
 
     // Let Vercel handle unknown repository inputs. Turbo can scope workspace changes.
     const workspaces = new Set();

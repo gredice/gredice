@@ -14,6 +14,7 @@ import {
 import { Droplet, Hammer, Leaf, Sprout, Store, Tally3, Upload } from '../icons';
 import { ShovelIcon } from '../ShovelIcon';
 import { cx } from '../utils';
+import { getOperationCoverImageUrl } from './operationCoverImageUrl';
 
 export type OperationImageProps = {
     operation: {
@@ -151,7 +152,7 @@ export function OperationImage({
             )}
         >
             <Image
-                src={operation.image.cover.url}
+                src={getOperationCoverImageUrl(operation.image.cover.url)}
                 fill
                 sizes={`${imageSize}px`}
                 style={{ objectFit: 'contain' }}

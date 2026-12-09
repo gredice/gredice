@@ -28,6 +28,10 @@ The refreshed packages use the current Garden models for rounded construction,
 materials and lighting. The [package refresh prompts](assets/package-refresh-prompts.json)
 record the references and export settings.
 
+The [mascot refresh prompts](assets/mascot-refresh-prompts.json) record the
+rounded Garden-style versions of the happy, sad, gift and Santa artwork. Each
+variant keeps the character, pose and distinct expression from its earlier render.
+
 The palette uses teal, green, blue and terracotta, with a golden wheelbarrow for Majstor vrtlar at the user’s request.
 
 ## Previews

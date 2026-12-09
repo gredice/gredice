@@ -45,7 +45,10 @@ async function fixture(t) {
     await copyFile(script, cli);
     const base = await commit({
         'apps/garden/package.json': '{"name":"garden"}',
+        'apps/app/package.json': '{"name":"app"}',
+        'apps/news/package.json': '{"name":"news"}',
         'apps/status/package.json': '{"name":"status"}',
+        'apps/www/package.json': '{"name":"www"}',
         'package.json': '{"devDependencies":{"turbo":"2.11.13"}}',
         'packages/game/package.json': '{"name":"@gredice/game"}',
     });
@@ -123,6 +126,24 @@ test('mixed changes require Turbo to confirm the deploying app is unaffected', a
     assert.equal(decision(['status'], answer()), 0);
     assert.equal(decision(['garden'], answer('garden')), 1);
     assert.equal(decision(['status'], { TURBO_TEST_RESULT: '{}' }), 1);
+});
+
+test('shared operation cover updates keep Garden, Admin and News builds eligible', async (t) => {
+    const { commit, decision } = await fixture(t);
+    await commit({
+        'apps/www/public/assets/operation-icons/illustrated/plantPhoto.webp':
+            'Updated cover bytes',
+        'GAME_ART.md': 'Updated guide',
+    });
+    const unaffected = {
+        TURBO_TEST_RESULT: JSON.stringify({
+            data: { affectedPackages: { items: [], length: 0 } },
+        }),
+    };
+    assert.equal(decision(['garden'], unaffected), 1);
+    assert.equal(decision(['app'], unaffected), 1);
+    assert.equal(decision(['news'], unaffected), 1);
+    assert.equal(decision(['status'], unaffected), 0);
 });
 
 test('Storybook compares against the live commit and keeps pending work eligible', async (t) => {
