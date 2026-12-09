@@ -8,6 +8,10 @@ for an isolated Three WebGL/WebGPU comparison, render-bundle and Wasm experiment
 and migration effort estimates. Those POC results are separate from full-game
 production profiling and physical-device acceptance.
 
+The [WebGPU static-packet culling replay](../packages/game/experiments/webgpu-culling/README.md)
+uses Garden's retained dense scene to compare CPU culling with GPU-selected
+indirect draws and verify shadow depth and CPU picking parity.
+
 Date: 2026-04-29
 
 Static inventory refreshed: 2026-08-30
