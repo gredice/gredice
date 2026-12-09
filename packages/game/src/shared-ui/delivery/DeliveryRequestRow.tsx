@@ -9,7 +9,10 @@ import {
     Truck,
 } from '@gredice/ui/icons';
 import { TimeRange } from '@gredice/ui/LocalDateTime';
-import { OperationImage } from '@gredice/ui/OperationImage';
+import {
+    getOperationCoverImageUrl,
+    OperationImage,
+} from '@gredice/ui/OperationImage';
 import { PaperNote } from '@gredice/ui/PaperNote';
 import { PlantOrSortImage } from '@gredice/ui/plants';
 import { Row } from '@gredice/ui/Row';
@@ -48,6 +51,7 @@ export function DeliveryRequestRow({
 }) {
     const canCancel = canCancelRequest(request);
     const operationData = request.operationData;
+    const operationCoverUrl = operationData?.image?.cover?.url;
     const plantSort = request.plantSort;
 
     // Prefer plantSort info over operation entity info when there's a field position
@@ -81,7 +85,13 @@ export function DeliveryRequestRow({
                             />
                         ) : (
                             <PlantOrSortImage
-                                coverUrl={operationData?.image?.cover?.url}
+                                coverUrl={
+                                    operationCoverUrl
+                                        ? getOperationCoverImageUrl(
+                                              operationCoverUrl,
+                                          )
+                                        : operationCoverUrl
+                                }
                                 alt={displayName || 'Biljka'}
                                 width={48}
                                 height={48}

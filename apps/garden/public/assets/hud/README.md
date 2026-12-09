@@ -3,6 +3,8 @@
 The tutorial clipboard and outlet seedling tag use rounded forms and matte
 painted materials. Their image-generation prompts are recorded in
 `tutorial-task-list.prompt.json` and `outlet-seedling-price-tag.prompt.json`.
+The website's outlet mark at `apps/www/public/assets/outlet/seedling-price-tag.webp`
+uses the same WebP bytes as the Garden tag.
 The inventory backpack and shopping basket match the shared
 `@gredice/ui/GameIcons` artwork byte-for-byte.
 

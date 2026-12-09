@@ -1,4 +1,5 @@
 import { NavigatingButton } from '@gredice/ui/NavigatingButton';
+import { getOperationCoverImageUrl } from '@gredice/ui/OperationImage';
 import { Typography } from '@gredice/ui/Typography';
 import Image from 'next/image';
 import type { ReactNode } from 'react';
@@ -26,7 +27,12 @@ export function LandingPricingCard({
     return (
         <div className="landing-price-card">
             <div aria-hidden className="landing-price-image">
-                <Image alt="" src={image} width={112} height={112} />
+                <Image
+                    alt=""
+                    src={getOperationCoverImageUrl(image)}
+                    width={112}
+                    height={112}
+                />
             </div>
             <Typography
                 level="h5"

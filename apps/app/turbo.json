@@ -3,6 +3,12 @@
     "extends": ["//"],
     "tasks": {
         "build": {
+            "inputs": [
+                "$TURBO_EXTENDS$",
+                "$TURBO_ROOT$/scripts/block-image-version.ts",
+                "$TURBO_ROOT$/scripts/operation-cover-assets.ts",
+                "$TURBO_ROOT$/apps/www/public/assets/operation-icons/**/*.webp"
+            ],
             "env": [
                 "ACS_CONNECTION_STRING",
                 "BLOB_READ_WRITE_TOKEN",

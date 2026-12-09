@@ -1,7 +1,11 @@
-import { stat } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import {
+    legacyOperationCoverDirectory,
+    readLegacyOperationCoverAssets,
+} from './read-legacy-operation-cover-assets';
 import { readOperationCoverIllustrations } from './read-operation-cover-illustrations';
 
 const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
@@ -80,6 +84,34 @@ async function validateIllustrationAssets(
     return errors;
 }
 
+async function validateLegacyAssets(
+    expected: Awaited<ReturnType<typeof readLegacyOperationCoverAssets>>,
+) {
+    const actual = await readdir(legacyOperationCoverDirectory, {
+        withFileTypes: true,
+    });
+    const errors = actual
+        .filter(
+            (entry) =>
+                entry.isFile() &&
+                entry.name.endsWith('.webp') &&
+                !expected.has(entry.name),
+        )
+        .map((entry) => `${entry.name}: missing legacy cover source.`);
+
+    for (const [fileName, bytes] of expected) {
+        const path = new URL(fileName, legacyOperationCoverDirectory);
+        const contents = await readFile(path).catch(() => undefined);
+        if (!contents?.equals(bytes)) {
+            errors.push(
+                `${fileName}: legacy cover missing or stale. Run generate/refresh-legacy-operation-cover-assets.ts.`,
+            );
+        }
+    }
+
+    return errors;
+}
+
 async function main() {
     const illustrations = await readOperationCoverIllustrations();
     if (illustrations.size === 0) {
@@ -92,10 +124,19 @@ async function main() {
         );
     }
 
+    const legacy = await readLegacyOperationCoverAssets(illustrations);
+    const legacyErrors = await validateLegacyAssets(legacy);
+    if (legacyErrors.length > 0) {
+        throw new Error(
+            `Invalid legacy operation covers:\n${legacyErrors.join('\n')}`,
+        );
+    }
+
     console.log(
         JSON.stringify(
             {
                 illustrationsChecked: illustrations.size,
+                legacyCoversChecked: legacy.size,
                 directory: join(repoRoot, publicIconPath, 'illustrated'),
             },
             null,

@@ -3,6 +3,7 @@ import {
     getAppAllowedDevOrigins,
     getAppByName,
 } from '../../scripts/app-registry.ts';
+import { getOperationCoverAssets } from '../../scripts/operation-cover-assets.ts';
 
 const app = getAppByName('news');
 const wwwApp = getAppByName('www');
@@ -44,6 +45,7 @@ const nextConfig: NextConfig = {
     reactStrictMode: true,
     typedRoutes: true,
     reactCompiler: true,
+    env: getOperationCoverAssets().env,
     logging: {
         browserToTerminal: true,
     },

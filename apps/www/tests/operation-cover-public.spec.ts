@@ -74,12 +74,25 @@ async function expectIllustratedCover(
     await image.scrollIntoViewIfNeeded();
     await expect
         .poll(() =>
-            image.evaluate(
-                (node) =>
-                    node instanceof HTMLImageElement &&
-                    node.complete &&
-                    node.naturalWidth > 0,
-            ),
+            image.evaluate((node, expectedPath) => {
+                if (
+                    !(node instanceof HTMLImageElement) ||
+                    !node.complete ||
+                    node.naturalWidth === 0
+                ) {
+                    return false;
+                }
+
+                const current = new URL(node.currentSrc);
+                const source = new URL(
+                    current.searchParams.get('url') ?? current.href,
+                    current.origin,
+                );
+                return (
+                    source.pathname === expectedPath &&
+                    /^[0-9a-f]{16}$/u.test(source.searchParams.get('v') ?? '')
+                );
+            }, imagePath),
         )
         .toBe(true);
 }

@@ -3,6 +3,11 @@
     "extends": ["//"],
     "tasks": {
         "build": {
+            "inputs": [
+                "$TURBO_EXTENDS$",
+                "$TURBO_ROOT$/scripts/block-image-version.ts",
+                "$TURBO_ROOT$/scripts/operation-cover-assets.ts"
+            ],
             "env": [
                 "BLOB_READ_WRITE_TOKEN",
                 "CHECKLY_ACCOUNT_ID",
