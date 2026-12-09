@@ -5,7 +5,8 @@ import type { CompiledChunkSource } from './useCompiledChunk';
 
 export const smallTerrainEditPlacementLimit = 8;
 export const smallTerrainEditTriangleLimit = 4096;
-const immediateTerrainEditPacketLimit = 5;
+// Publishing a packet can synchronously recheck faces in nearby chunks.
+const immediateTerrainEditPacketLimit = 3;
 const immediateTerrainEditTriangleLimit = 8192;
 
 const editCommitBudgets = new WeakMap<
