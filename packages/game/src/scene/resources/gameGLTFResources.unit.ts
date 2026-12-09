@@ -17,7 +17,9 @@ import { acquireGardenPacketMaterial } from '../gardenPacketMaterials';
 import {
     collectGameGLTFResources,
     disposeGameGLTFResources,
+    forgetFailedGameGLTF,
     getGameResourceCache,
+    loadGameGLTF,
     trackGameGLTF,
 } from './gameGLTFResources';
 import { isResidentGardenMaterial } from './gardenMaterialOrigins';
@@ -39,6 +41,40 @@ function createGLTF() {
 }
 
 describe('game GLTF resources', () => {
+    it('fetches a failed GLTF again only once the failure is forgotten', async (context) => {
+        let requests = 0;
+        context.mock.method(globalThis, 'fetch', async () => {
+            requests++;
+            return new Response(null, { status: 503 });
+        });
+        const url = 'https://assets.test/unit-unavailable.glb';
+
+        await assert.rejects(loadGameGLTF(url));
+        // The suspense cache keeps the error: reading again does not fetch.
+        await assert.rejects(loadGameGLTF(url));
+        assert.equal(requests, 1);
+
+        forgetFailedGameGLTF(url);
+        await assert.rejects(loadGameGLTF(url));
+        assert.equal(requests, 2);
+        forgetFailedGameGLTF(url);
+    });
+    it('leaves the loader cache alone for a GLTF the cache tracks', async (context) => {
+        let requests = 0;
+        context.mock.method(globalThis, 'fetch', async () => {
+            requests++;
+            return new Response(null, { status: 503 });
+        });
+        const url = 'https://assets.test/unit-tracked.glb';
+        await assert.rejects(loadGameGLTF(url));
+        // Tracked means a consumer may show it, so the entry must stay.
+        trackGameGLTF(url, { scene: createGLTF().scene });
+
+        forgetFailedGameGLTF(url);
+        await assert.rejects(loadGameGLTF(url));
+        assert.equal(requests, 1);
+        getGameResourceCache().evictIdle();
+    });
     it('measures unique geometry and texture bytes', () => {
         const { scene } = createGLTF();
         const resources = collectGameGLTFResources({ scene });

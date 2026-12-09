@@ -16,6 +16,14 @@ const avatarPositionSchema = z.tuple([
 ]);
 const visitorIdSchema = z.string().uuid();
 const visitorCapabilitySchema = z.string().uuid();
+// A built-in profile avatar id (`garden-frog`): lowercase words joined by
+// hyphens, so no account id, number, address or URL can pass. Clients show an
+// id they do not know as the default avatar, so a new avatar needs no API
+// change.
+const visitorAvatarSchema = z
+    .string()
+    .max(32)
+    .regex(/^[a-z]+(?:-[a-z]+){0,3}$/);
 
 export const publicGardenVisitorPresenceBodySchema = z.discriminatedUnion(
     'action',
@@ -23,6 +31,7 @@ export const publicGardenVisitorPresenceBodySchema = z.discriminatedUnion(
         z
             .object({
                 action: z.literal('presence'),
+                avatar: visitorAvatarSchema.optional(),
                 crouchAmount: z.number().finite().min(0).max(1),
                 grounded: z.boolean(),
                 headPitch: z
@@ -32,6 +41,7 @@ export const publicGardenVisitorPresenceBodySchema = z.discriminatedUnion(
                     .max(Math.PI / 2),
                 movingSpeed: z.number().finite().min(0).max(10),
                 position: avatarPositionSchema,
+                seated: z.boolean().optional(),
                 view: z.enum(['overview', 'third-person', 'first-person']),
                 visitorCapability: visitorCapabilitySchema.optional(),
                 visitorId: visitorIdSchema,
@@ -48,30 +58,41 @@ export const publicGardenVisitorPresenceBodySchema = z.discriminatedUnion(
     ],
 );
 
-const storedPublicGardenVisitorSchema = z
-    .object({
-        crouchAmount: z.number(),
-        grounded: z.boolean(),
-        headPitch: z.number(),
-        id: visitorIdSchema,
-        movingSpeed: z.number(),
-        position: avatarPositionSchema,
-        updatedAt: z.number().int(),
-        view: z.enum(['overview', 'third-person', 'first-person']),
-        yaw: z.number(),
-    })
-    .strict();
+// The entry keeps the shape API versions before avatar presence read with a
+// strict schema, so every version shares one list of visitors and one
+// capability. Readers drop fields they do not know instead of failing.
+const storedPublicGardenVisitorSchema = z.object({
+    crouchAmount: z.number(),
+    grounded: z.boolean(),
+    headPitch: z.number(),
+    id: visitorIdSchema,
+    movingSpeed: z.number(),
+    position: avatarPositionSchema,
+    updatedAt: z.number().int(),
+    view: z.enum(['overview', 'third-person', 'first-person']),
+    yaw: z.number(),
+});
 
-const storedVisitorEntrySchema = z
-    .object({
-        capabilityHash: z.string().regex(/^[0-9a-f]{64}$/),
-        visitor: storedPublicGardenVisitorSchema,
-    })
-    .strict();
+const storedVisitorEntrySchema = z.object({
+    capabilityHash: z.string().regex(/^[0-9a-f]{64}$/),
+    visitor: storedPublicGardenVisitorSchema,
+});
+
+// How a visitor looks, stored beside the entry under its own key so older
+// versions never read it, and written in the same transaction. Its
+// `updatedAt` is the entry's: a look applies only to the heartbeat that wrote
+// it, so a heartbeat without one (the default avatar standing, or one an
+// older version handled) shows the default.
+const storedVisitorLookSchema = z.object({
+    avatar: visitorAvatarSchema.optional(),
+    seated: z.boolean().optional(),
+    updatedAt: z.number().int(),
+});
 
 export type PublicGardenVisitorPresence = z.infer<
     typeof storedPublicGardenVisitorSchema
->;
+> &
+    Omit<z.infer<typeof storedVisitorLookSchema>, 'updatedAt'>;
 
 function presenceIndexKey(gardenId: number) {
     return `public-garden:${gardenId.toString()}:visitors:v2`;
@@ -81,32 +102,56 @@ function presenceEntryKey(gardenId: number, visitorId: string) {
     return `${presenceIndexKey(gardenId)}:${visitorId}`;
 }
 
+function presenceLookKey(gardenId: number, visitorId: string) {
+    return `${presenceEntryKey(gardenId, visitorId)}:look`;
+}
+
 function capabilityHash(capability: string) {
     return createHash('sha256').update(capability).digest('hex');
 }
 
 function parseStoredPresence(value: unknown) {
+    return parseStoredJson(storedPublicGardenVisitorSchema, value);
+}
+
+function parseStoredJson<T>(
+    schema: { safeParse(value: unknown): T },
+    value: unknown,
+) {
     if (typeof value !== 'string') {
-        return storedPublicGardenVisitorSchema.safeParse(value);
+        return schema.safeParse(value);
     }
 
     try {
-        return storedPublicGardenVisitorSchema.safeParse(JSON.parse(value));
+        return schema.safeParse(JSON.parse(value));
     } catch {
-        return storedPublicGardenVisitorSchema.safeParse(null);
+        return schema.safeParse(null);
     }
 }
 
-function parseStoredEntry(value: unknown) {
-    if (typeof value !== 'string') {
-        return storedVisitorEntrySchema.safeParse(value);
-    }
+/**
+ * Adds each visitor's stored look (avatar, seated) when it belongs to their
+ * current entry. A missing or older look is the default.
+ */
+export function attachPublicGardenVisitorLooks(
+    visitors: PublicGardenVisitorPresence[],
+    looks: Record<string, unknown>,
+): PublicGardenVisitorPresence[] {
+    return visitors.map((visitor) => {
+        const look = parseStoredJson(
+            storedVisitorLookSchema,
+            looks[visitor.id],
+        );
+        if (!look.success || look.data.updatedAt !== visitor.updatedAt) {
+            return visitor;
+        }
+        const { updatedAt: _, ...appearance } = look.data;
+        return { ...visitor, ...appearance };
+    });
+}
 
-    try {
-        return storedVisitorEntrySchema.safeParse(JSON.parse(value));
-    } catch {
-        return storedVisitorEntrySchema.safeParse(null);
-    }
+function parseStoredEntry(value: unknown) {
+    return parseStoredJson(storedVisitorEntrySchema, value);
 }
 
 function warnPresenceFailure(
@@ -225,13 +270,16 @@ async function readActiveVisitors({
         return [];
     }
 
-    const storedEntries = await client.mget<unknown[]>(
+    const stored = await client.mget<unknown[]>(
         ...visitorIds.map((id) => presenceEntryKey(gardenId, id)),
+        ...visitorIds.map((id) => presenceLookKey(gardenId, id)),
     );
     const entries: Record<string, unknown> = {};
+    const looks: Record<string, unknown> = {};
     for (const [index, id] of visitorIds.entries()) {
-        const parsed = parseStoredEntry(storedEntries[index]);
+        const parsed = parseStoredEntry(stored[index]);
         entries[id] = parsed.success ? parsed.data.visitor : null;
+        looks[id] = stored[visitorIds.length + index];
     }
     const selected = selectActivePublicGardenVisitors({
         entries,
@@ -241,7 +289,7 @@ async function readActiveVisitors({
     if (selected.staleVisitorIds.length > 0) {
         await client.zrem(indexKey, ...selected.staleVisitorIds);
     }
-    return selected.visitors;
+    return attachPublicGardenVisitorLooks(selected.visitors, looks);
 }
 
 export async function updatePublicGardenVisitorPresence({
@@ -262,6 +310,7 @@ export async function updatePublicGardenVisitorPresence({
     const now = Date.now();
     const indexKey = presenceIndexKey(gardenId);
     const entryKey = presenceEntryKey(gardenId, presence.visitorId);
+    const lookKey = presenceLookKey(gardenId, presence.visitorId);
     try {
         const existing = parseStoredEntry(await client.get(entryKey));
         if (
@@ -276,17 +325,24 @@ export async function updatePublicGardenVisitorPresence({
         const visitorCapability = presence.visitorCapability ?? randomUUID();
         const {
             action: _,
+            avatar,
+            seated,
             visitorCapability: __,
             visitorId,
-            ...avatar
+            ...motion
         } = presence;
-        const visitor: PublicGardenVisitorPresence = {
-            ...avatar,
-            id: visitorId,
-            updatedAt: now,
-        };
+        const visitor = { ...motion, id: visitorId, updatedAt: now };
 
-        await client.set(
+        // One transaction, so peers never see a new look at an old position.
+        const write = client.multi();
+        if (avatar !== undefined || seated !== undefined) {
+            write.set(
+                lookKey,
+                { avatar, seated, updatedAt: now },
+                { ex: presenceKeyLifetimeSeconds },
+            );
+        }
+        write.set(
             entryKey,
             {
                 capabilityHash: capabilityHash(visitorCapability),
@@ -294,6 +350,7 @@ export async function updatePublicGardenVisitorPresence({
             },
             { ex: presenceKeyLifetimeSeconds },
         );
+        await write.exec();
         await client.zadd(indexKey, { member: visitorId, score: now });
         await client.zremrangebyscore(
             indexKey,
@@ -349,7 +406,7 @@ export async function removePublicGardenVisitorPresence({
         }
 
         await Promise.all([
-            client.del(entryKey),
+            client.del(entryKey, presenceLookKey(gardenId, visitorId)),
             client.zrem(presenceIndexKey(gardenId), visitorId),
         ]);
         return { status: 'removed' as const };

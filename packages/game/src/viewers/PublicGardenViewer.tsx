@@ -9,6 +9,7 @@ import { cx } from '@gredice/ui/utils';
 import type { Frameloop } from '@react-three/fiber';
 import {
     QueryClient,
+    QueryClientContext,
     QueryClientProvider,
     useIsFetching,
 } from '@tanstack/react-query';
@@ -23,6 +24,7 @@ import {
     useMemo,
     useRef,
     useState,
+    useSyncExternalStore,
 } from 'react';
 import { type Group, Vector3 } from 'three';
 import { BlockInteractionLayer } from '../controls/BlockInteractionLayer';
@@ -31,8 +33,10 @@ import {
     type GameCameraCloseupFocus,
     GameCameraRig,
 } from '../controls/GameCameraRig';
+import type { GameAssetName } from '../data/models';
 import { GardenAvatar } from '../entities/avatar/GardenAvatar';
 import { GardenVisitorAvatar } from '../entities/avatar/GardenVisitorAvatar';
+import { resolveGardenAvatarAsset } from '../entities/avatar/gardenAvatarAssets';
 import type { GardenAvatarInteractionResult } from '../entities/avatar/gardenAvatarInteractions';
 import type { GardenAvatarPoint } from '../entities/avatar/gardenAvatarMovement';
 import type { GardenVisitorPresenceController } from '../entities/avatar/gardenVisitorPresence';
@@ -54,6 +58,7 @@ import { Squirrels } from '../entities/squirrels/Squirrels';
 import { GameSceneDetailContext } from '../GameSceneDetailContext';
 import { useBlockData } from '../hooks/useBlockData';
 import { currentGardenKeys } from '../hooks/useCurrentGarden';
+import { queryKey as currentUserQueryKey } from '../hooks/useCurrentUser';
 import { useDeferredSceneDetails } from '../hooks/useDeferredSceneDetails';
 import { GameThemeScene } from '../hooks/useGameThemeScene';
 import { useGardensKeys } from '../hooks/useGardens';
@@ -480,6 +485,7 @@ function PublicGardenScene({
     initialSnapshot,
     loadPlantSorts,
     localVisitorActivationRequest,
+    localVisitorAssetName,
     localVisitorSpawnPoint,
     noControls,
     noSound,
@@ -508,6 +514,7 @@ function PublicGardenScene({
     initialSnapshot?: PublicGardenHomeCamera;
     loadPlantSorts: boolean;
     localVisitorActivationRequest?: number;
+    localVisitorAssetName?: GameAssetName;
     localVisitorSpawnPoint?: Pick<GardenAvatarPoint, 'x' | 'z'>;
     noControls: boolean;
     noSound: boolean;
@@ -829,6 +836,9 @@ function PublicGardenScene({
                                                         activationRequest={
                                                             localVisitorActivationRequest
                                                         }
+                                                        assetName={
+                                                            localVisitorAssetName
+                                                        }
                                                         initialSpawnPoint={
                                                             localVisitorSpawnPoint
                                                         }
@@ -855,18 +865,21 @@ function PublicGardenScene({
                                                             retainedScene.stacks
                                                         }
                                                     />
-                                                    {visitorPresence.visitors.map(
-                                                        (visitor) => (
-                                                            <GardenVisitorAvatar
-                                                                key={visitor.id}
-                                                                presence={
-                                                                    visitor
-                                                                }
-                                                            />
-                                                        ),
-                                                    )}
                                                 </Suspense>
                                             ) : null}
+                                            {/* Each visitor on its own, so loading one never hides the player's avatar. */}
+                                            {visitorPresence?.visitors.map(
+                                                (visitor) => (
+                                                    <Suspense
+                                                        fallback={null}
+                                                        key={visitor.id}
+                                                    >
+                                                        <GardenVisitorAvatar
+                                                            presence={visitor}
+                                                        />
+                                                    </Suspense>
+                                                ),
+                                            )}
                                         </group>
                                         {!capture &&
                                         !gardenAvatarActive &&
@@ -1025,6 +1038,29 @@ function SeedPublicGardenQueryCache({
     return children(seededCacheKey === cacheKey);
 }
 
+function useCachedLocalVisitorAvatarAsset(enabled: boolean) {
+    // The host may already have loaded the profile for likes or reservations.
+    // Read its cache before the scene installs its own QueryClientProvider.
+    const hostQueryClient = useContext(QueryClientContext);
+    const profileCache = enabled ? hostQueryClient?.getQueryCache() : undefined;
+    const subscribe = useCallback(
+        (onStoreChange: () => void) =>
+            profileCache?.subscribe(onStoreChange) ?? (() => {}),
+        [profileCache],
+    );
+    const avatarUrl = useSyncExternalStore(
+        subscribe,
+        () =>
+            enabled
+                ? hostQueryClient?.getQueryData<{ avatarUrl?: string | null }>(
+                      currentUserQueryKey.currentUser,
+                  )?.avatarUrl
+                : undefined,
+        () => undefined,
+    );
+    return resolveGardenAvatarAsset(avatarUrl);
+}
+
 export function PublicGardenViewer({
     appBaseUrl,
     cameraMinZoom,
@@ -1056,6 +1092,14 @@ export function PublicGardenViewer({
     className,
     visitorPresence,
 }: PublicGardenViewerProps) {
+    const hostLocalAvatarUrl = visitorPresence?.localAvatarUrl;
+    const cachedLocalVisitorAssetName = useCachedLocalVisitorAvatarAsset(
+        Boolean(visitorPresence) && !capture && hostLocalAvatarUrl === undefined,
+    );
+    const localVisitorAssetName =
+        hostLocalAvatarUrl === undefined || capture
+            ? cachedLocalVisitorAssetName
+            : resolveGardenAvatarAsset(hostLocalAvatarUrl);
     const resolvedAppBaseUrl = appBaseUrl ?? 'https://vrt.gredice.com';
     const resolvedSpriteBaseUrl = spriteBaseUrl ?? resolvedAppBaseUrl;
     const initialTimeLocation = publicGardenTimeLocation(garden);
@@ -1331,6 +1375,9 @@ export function PublicGardenViewer({
                                     loadPlantSorts={loadPlantSorts}
                                     localVisitorActivationRequest={
                                         localVisitorActivationRequest
+                                    }
+                                    localVisitorAssetName={
+                                        localVisitorAssetName
                                     }
                                     localVisitorSpawnPoint={
                                         localVisitorSpawnPoint

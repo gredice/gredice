@@ -20,6 +20,10 @@ import { PendingHudPlacementPreview } from './controls/PendingHudPlacementPrevie
 import { CosmeticLeafRaking } from './cosmeticLeafRaking/CosmeticLeafRaking';
 import { DetailedInspectionFarmer } from './entities/avatar/DetailedInspectionFarmer';
 import { GardenAvatar } from './entities/avatar/GardenAvatar';
+import {
+    gardenAvatarAssetsById,
+    resolveGardenAvatarAsset,
+} from './entities/avatar/gardenAvatarAssets';
 import type { GardenAvatarInteractionResult } from './entities/avatar/gardenAvatarInteractions';
 import { Bats } from './entities/bats/Bats';
 import { Bees } from './entities/bees/Bees';
@@ -73,6 +77,7 @@ import { useBlockData } from './hooks/useBlockData';
 import { useBlockVariant } from './hooks/useBlockVariant';
 import { useClearSandboxEnvironmentOverrides } from './hooks/useClearSandboxEnvironmentOverrides';
 import { type CurrentGarden, useCurrentGarden } from './hooks/useCurrentGarden';
+import { useCurrentUser } from './hooks/useCurrentUser';
 import { useDeferredSceneDetails } from './hooks/useDeferredSceneDetails';
 import {
     type DetailedRaisedBedInspectionReport,
@@ -145,6 +150,8 @@ export type GameSceneProps = HTMLAttributes<HTMLDivElement> & {
     hideHud?: boolean;
     suppressOpeningHud?: boolean;
     debugHud?: boolean;
+    /** Debug: walk as this profile avatar's figure (an avatar id such as `rabbit`). */
+    debugAvatarId?: string;
     noWeather?: boolean;
     /** Debug weather switches (style, hidden layers, reduced motion). */
     weatherDebug?: WeatherDebugOptions;
@@ -333,6 +340,7 @@ export function GameScene({
     className,
     flags,
     debugHud,
+    debugAvatarId,
     quality,
     weather,
     deferDetails,
@@ -357,6 +365,9 @@ export function GameScene({
         (state) => state.localSandboxStorageKey !== null,
     );
     const isMock = useGameState((state) => state.isMock);
+    const authenticatedGardenQueriesEnabled = useGameState(
+        (state) => state.authenticatedGardenQueriesEnabled,
+    );
     const gardenAvatarView = useGameState((state) => state.gardenAvatarView);
     const setGardenAvatarView = useGameState(
         (state) => state.setGardenAvatarView,
@@ -378,6 +389,40 @@ export function GameScene({
         gardenAvatarEnabled && gardenAvatarView !== 'overview';
     const deferredRenderDetails = useDeferredSceneDetails(deferDetails);
     const renderDetails = renderDetailsOverride ?? deferredRenderDetails;
+    const sceneDetailsRendered = renderDetails && zoom !== 'far';
+    const shouldRenderGardenAvatar =
+        gardenAvatarEnabled && sceneDetailsRendered;
+    const shouldQueryAvatarProfile =
+        shouldRenderGardenAvatar &&
+        authenticatedGardenQueriesEnabled &&
+        !isLocalSandbox &&
+        !isMock;
+    const {
+        data: currentUser,
+        fetchStatus: avatarProfileFetchStatus,
+        isPending: avatarProfilePending,
+    } = useCurrentUser(shouldQueryAvatarProfile);
+    // Wait for the profile before mounting the avatar, so a returning player
+    // loads only the model they wear, not the default first. A profile that
+    // cannot load yet (offline) mounts the default instead. A mounted avatar
+    // stays mounted while the profile arrives and its model loads.
+    const avatarProfileSettled =
+        Boolean(debugAvatarId) ||
+        !shouldQueryAvatarProfile ||
+        !avatarProfilePending ||
+        avatarProfileFetchStatus !== 'fetching';
+    const [gardenAvatarMounted, setGardenAvatarMounted] = useState(false);
+    const gardenAvatarVisible =
+        shouldRenderGardenAvatar &&
+        (gardenAvatarMounted || avatarProfileSettled);
+    if (gardenAvatarVisible !== gardenAvatarMounted) {
+        setGardenAvatarMounted(gardenAvatarVisible);
+    }
+    const gardenAvatarAsset =
+        (debugAvatarId && gardenAvatarAssetsById.get(debugAvatarId)) ||
+        resolveGardenAvatarAsset(
+            shouldQueryAvatarProfile ? currentUser?.avatarUrl : undefined,
+        );
     const isOperationRewardDebug =
         isMock && isOperationVisualRewardDebugProfile(mockGardenProfile);
     const shouldRenderRaisedBedMulchOverlays =
@@ -441,7 +486,6 @@ export function GameScene({
         : undefined;
     const retainedScene = useRetainedGardenScene(garden?.stacks, blockData);
     const appBaseUrl = useGameState((state) => state.appBaseUrl);
-    const sceneDetailsRendered = renderDetails && zoom !== 'far';
     const sceneManifests = useGardenSceneManifests({
         details: sceneDetailsRendered,
         displayedGardenId:
@@ -901,11 +945,10 @@ export function GameScene({
                                         />
                                     </Suspense>
                                 )}
-                                {gardenAvatarEnabled &&
-                                    renderDetails &&
-                                    zoom !== 'far' && (
+                                {gardenAvatarVisible && (
                                         <Suspense fallback={null}>
                                             <GardenAvatar
+                                                assetName={gardenAvatarAsset}
                                                 firstRouteAnalyticsQualityTier={
                                                     trackAvatarFirstRoute &&
                                                     !isMock &&

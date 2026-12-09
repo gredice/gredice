@@ -1,4 +1,5 @@
-"""Rebuild animals as party-toy characters from their design modules.
+"""Rebuild animals and garden avatars as party-toy characters from their
+design modules.
 
 Each animal has a design module, `assets/scripts/party_animals/<name>.py`,
 that rebuilds every mesh node of `assets/game-assets/<Name>.blend` from the
@@ -9,6 +10,13 @@ own module makes (the frog's Frog_Blink, the slug's `place_pivots`, the
 bat's `set_wing_joints` and `set_wing_clips`). The rules are in GAME_ART.md,
 "Animals".
 
+Garden avatars (asset names ending in `Avatar`) have their modules in
+`assets/scripts/party_avatars/` and share its `figure` (GAME_ART.md,
+"Avatar"). A module with `FROM_SCRATCH = True` builds its whole rig in an
+empty file and saves it as `assets/game-assets/<Name>.blend`; the source file
+is output only, so it may not exist yet. `FarmerAvatar` rebuilds the nodes of
+its existing file, like the animals.
+
 Run from the repository root, then export the asset as usual:
 
     /Applications/Blender.app/Contents/MacOS/Blender -b \\
@@ -16,7 +24,7 @@ Run from the repository root, then export the asset as usual:
     (cd assets && Blender -b --python export-game-assets.py -- --asset Cow)
 
 Options:
-    --asset Name   animal to rebuild (repeatable, required)
+    --asset Name   animal or avatar to rebuild (repeatable, required)
     --out-dir DIR  save the rebuilt .blend there instead of over the source
     --glb-dir DIR  also export <Name>.glb there with the repo's settings
                    (for scratch reviews; the repo GLB comes from
@@ -54,10 +62,18 @@ def parse_args():
     return parser.parse_args(argv)
 
 
+def design_module(name):
+    package = "party_avatars" if name.endswith("Avatar") else "party_animals"
+    return importlib.import_module(f"{package}.{name.lower()}")
+
+
 def run(name, args):
-    module = importlib.import_module(f"party_animals.{name.lower()}")
+    module = design_module(name)
     source = ASSETS_DIR / f"{name}.blend"
-    bpy.ops.wm.open_mainfile(filepath=str(source))
+    if getattr(module, "FROM_SCRATCH", False):
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+    else:
+        bpy.ops.wm.open_mainfile(filepath=str(source))
     kit.REBUILT.clear()
     module.build(kit, party_style)
     prefix = module.PREFIX
