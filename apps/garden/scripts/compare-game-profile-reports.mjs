@@ -10,6 +10,7 @@ import {
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { assertSafeGameProfileOutputDirectory } from './game-profile-output.mjs';
+import { readGardenProfilePopulation } from './game-profile-population.mjs';
 
 const displayCadenceControlComparisonContractVersion = 4;
 const cadenceAndLifetimeComparisonContractVersion = 5;
@@ -2989,16 +2990,39 @@ function validateReport(
             const usesProfileFixture =
                 requested?.crossTierProfile === true ||
                 requested?.faunaProfile === true;
+            if (!usesProfileFixture) {
+                for (const [field, alias] of [
+                    ['stackCount', 'profileGardenStackCount'],
+                    ['blockCount', 'profileGardenBlockCount'],
+                    ['raisedBedCount', 'profileGardenRaisedBedCount'],
+                ]) {
+                    if (
+                        runtime[field] != null &&
+                        runtime[alias] != null &&
+                        runtime[field] !== runtime[alias]
+                    ) {
+                        errors.push(
+                            `${label} scenario ${key} runtime.${field} differs from runtime.${alias}`,
+                        );
+                    }
+                }
+            }
+            const population = usesProfileFixture
+                ? runtime
+                : readGardenProfilePopulation(
+                      runtime,
+                      requested?.gardenProfile,
+                  );
             validateStructuralCounts(
                 errors,
-                runtime,
+                population,
                 `${label} scenario ${key} runtime`,
                 usesProfileFixture ? 'profileGarden' : '',
             );
             if (requested?.gardenProfile !== 'fauna-heavy') {
                 validateGeneratedPlantCounts(
                     errors,
-                    runtime,
+                    population,
                     `${label} scenario ${key} runtime`,
                 );
             }
@@ -3182,8 +3206,20 @@ function pickFixedFaunaSpeciesCounts(speciesCounts) {
 }
 
 function scenarioFixtureSignature(scenario) {
+    const requested = scenario.requested;
+    const runtime = scenario.runtime;
     const signature = {
-        runtime: pick(scenario.runtime, runtimeFixtureFields),
+        runtime:
+            requested?.crossTierProfile === true ||
+            requested?.faunaProfile === true
+                ? pick(runtime, runtimeFixtureFields)
+                : {
+                      profileGardenId: runtime?.profileGardenId ?? null,
+                      ...readGardenProfilePopulation(
+                          runtime,
+                          requested?.gardenProfile,
+                      ),
+                  },
     };
     const fixedSpeciesCounts = pickFixedFaunaSpeciesCounts(
         scenario.runtime?.speciesCounts ??

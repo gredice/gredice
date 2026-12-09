@@ -14,6 +14,7 @@ import {
     resolveFencedFrameRequest,
 } from './game-profile-fenced-frames.mjs';
 import { assertSafeGameProfileOutputDirectory } from './game-profile-output.mjs';
+import { readGardenProfilePopulation } from './game-profile-population.mjs';
 import {
     allowMissingStaticCacheShadowPopulation,
     buildStaticCacheClearanceScenarioSets,
@@ -12166,6 +12167,20 @@ async function measureScenario(browser, baseUrl, scenario, options) {
         ? await measureFencedFrames(page, cdp, fencedFrameRequest)
         : null;
     await context.close();
+
+    if (
+        runtime &&
+        scenario.crossTierProfile !== true &&
+        scenario.faunaProfile !== true
+    ) {
+        runtime = {
+            ...runtime,
+            ...readGardenProfilePopulation(
+                runtime,
+                profileMetadata?.gardenProfile,
+            ),
+        };
+    }
 
     const roundedSample = roundSample(sample);
     const staticIdle =

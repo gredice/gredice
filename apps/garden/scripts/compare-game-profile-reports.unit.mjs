@@ -736,6 +736,71 @@ function compareConfirmedPartialReports(
     });
 }
 
+function denseReportPair() {
+    return reportPair((profileRun) => {
+        const scenario = normalScenario(profileRun);
+        scenario.requested.gardenProfile = 'dense';
+        scenario.runtime.profileGardenStackCount = 625;
+        scenario.runtime.profileGardenBlockCount = 661;
+        scenario.runtime.profileGardenRaisedBedCount = 0;
+        delete scenario.runtime.stackCount;
+        delete scenario.runtime.blockCount;
+        delete scenario.runtime.raisedBedCount;
+        for (const field of Object.keys(scenario.runtime)) {
+            if (field.startsWith('generatedPlant'))
+                scenario.runtime[field] = null;
+        }
+        return scenario;
+    });
+}
+
+test('compares measured dense population across legacy and canonical field names', () => {
+    const { baseline, candidate } = denseReportPair();
+    for (const scenario of candidate.scenarios) {
+        scenario.runtime.stackCount = 625;
+        scenario.runtime.blockCount = 661;
+        scenario.runtime.raisedBedCount = 0;
+        scenario.runtime.generatedPlantExpectedInstanceCount = 0;
+        scenario.runtime.generatedPlantFieldCount = 0;
+        scenario.runtime.generatedPlantInstanceCount = 0;
+        scenario.runtime.generatedPlantVisibleFieldCount = 0;
+        scenario.runtime.generatedPlantVisibleInstanceCount = 0;
+        delete scenario.runtime.profileGardenStackCount;
+        delete scenario.runtime.profileGardenBlockCount;
+        delete scenario.runtime.profileGardenRaisedBedCount;
+    }
+    const result = comparePartialReports(baseline, candidate);
+    assert.deepEqual(result.validationErrors, []);
+    assert.equal(result.status, 'pass');
+
+    candidate.scenarios[0].runtime.blockCount++;
+    assert.equal(comparePartialReports(baseline, candidate).status, 'invalid');
+});
+
+test('requires plant telemetry for planted or unwitnessed fixtures', () => {
+    for (const example of [
+        { profile: 'dense', beds: null },
+        { profile: 'dense', beds: 1 },
+        { profile: 'plant-heavy', beds: 0 },
+        { profile: 'high-target', beds: 0 },
+    ]) {
+        const { baseline, candidate } = denseReportPair();
+        const scenario = candidate.scenarios[0];
+        scenario.requested.gardenProfile = example.profile;
+        scenario.runtime.profileGardenRaisedBedCount = example.beds;
+        const result = comparePartialReports(baseline, candidate);
+        assert.equal(result.status, 'invalid');
+        assert.match(
+            result.validationErrors.join('\n'),
+            /runtime.generatedPlantInstanceCount must be/,
+        );
+    }
+
+    const { baseline, candidate } = denseReportPair();
+    candidate.scenarios[0].runtime.generatedPlantVisibleInstanceCount = 1;
+    assert.equal(comparePartialReports(baseline, candidate).status, 'invalid');
+});
+
 const regressionBaseNames = [
     'game-cross-tier-low-steady-desktop',
     'game-cross-tier-low-camera-motion-desktop',
