@@ -414,6 +414,8 @@ class PacketVisibility {
         Frustum | FrustumArray,
         Visibility
     >();
+    private lastFrustum: Frustum | FrustumArray | undefined;
+    private lastVisibility: Visibility | undefined;
     private readonly worldSphere = new Sphere();
 
     constructor(
@@ -422,11 +424,13 @@ class PacketVisibility {
     ) {}
 
     drawCount(index: number, camera: Camera, matrix: Matrix4) {
-        return this.drawCountInFrustum(index, cameraFrustum(camera), matrix);
+        return this.drawCountForVisibility(
+            index,
+            this.read(cameraFrustum(camera), matrix),
+        );
     }
 
-    drawCountInFrustum(index: number, frustum: Frustum, matrix: Matrix4) {
-        const entry = this.read(frustum, matrix);
+    drawCountForVisibility(index: number, entry: Visibility) {
         entry.counts ??= new Float64Array(this.ranges.length);
         const counts = entry.counts;
         if (!entry.countsReady) {
@@ -456,43 +460,64 @@ class PacketVisibility {
     }
 
     read(frustum: Frustum | FrustumArray, matrix: Matrix4) {
-        let entry = this.entries.get(frustum);
-        if (!entry) {
-            entry = {
-                all: false,
-                values: new Uint8Array(this.groups.length),
-                matrix: new Matrix4(),
-                planes: new Float64Array(24).fill(Number.NaN),
-                countsReady: false,
-            };
-            this.entries.set(frustum, entry);
-        }
-        let unchanged = entry.matrix.equals(matrix);
-        // Stereo frusta are less common; evaluating the actual union remains
-        // correct without assuming which child frustum changed.
-        if ('planes' in frustum) {
-            for (let index = 0; index < frustum.planes.length; index++) {
-                const plane = frustum.planes[index];
-                const offset = index * 4;
-                unchanged &&=
-                    entry.planes[offset] === plane.normal.x &&
-                    entry.planes[offset + 1] === plane.normal.y &&
-                    entry.planes[offset + 2] === plane.normal.z &&
-                    entry.planes[offset + 3] === plane.constant;
-                entry.planes[offset] = plane.normal.x;
-                entry.planes[offset + 1] = plane.normal.y;
-                entry.planes[offset + 2] = plane.normal.z;
-                entry.planes[offset + 3] = plane.constant;
+        let entry = this.lastVisibility;
+        if (this.lastFrustum !== frustum || !entry) {
+            entry = this.entries.get(frustum);
+            if (!entry) {
+                entry = {
+                    all: false,
+                    values: new Uint8Array(this.groups.length),
+                    matrix: new Matrix4(),
+                    planes: new Float64Array(24).fill(Number.NaN),
+                    countsReady: false,
+                };
+                this.entries.set(frustum, entry);
             }
-        } else unchanged = false;
-        if (unchanged) return entry;
+            this.lastFrustum = frustum;
+            this.lastVisibility = entry;
+        }
+
+        // Most requests come from consecutive siblings sharing the current
+        // visibility. Snapshot the planes only when the frustum moves.
+        // Stereo still evaluates the union because either eye may move.
+        if ('planes' in frustum) {
+            const planes = frustum.planes;
+            const cached = entry.planes;
+            let index = 0;
+            for (; index < planes.length; index++) {
+                const { normal, constant } = planes[index];
+                const offset = index * 4;
+                if (
+                    cached[offset] !== normal.x ||
+                    cached[offset + 1] !== normal.y ||
+                    cached[offset + 2] !== normal.z ||
+                    cached[offset + 3] !== constant
+                ) {
+                    break;
+                }
+            }
+
+            if (index === planes.length && entry.matrix.equals(matrix)) {
+                return entry;
+            }
+            for (; index < planes.length; index++) {
+                const { normal, constant } = planes[index];
+                const offset = index * 4;
+                cached[offset] = normal.x;
+                cached[offset + 1] = normal.y;
+                cached[offset + 2] = normal.z;
+                cached[offset + 3] = constant;
+            }
+        }
         entry.countsReady = false;
         entry.matrix.copy(matrix);
         entry.all = true;
+        const scale = matrix.getMaxScaleOnAxis();
         for (let index = 0; index < this.groups.length; index++) {
-            const visible = frustum.intersectsSphere(
-                this.worldSphere.copy(this.groups[index]).applyMatrix4(matrix),
-            );
+            const group = this.groups[index];
+            this.worldSphere.center.copy(group.center).applyMatrix4(matrix);
+            this.worldSphere.radius = group.radius * scale;
+            const visible = frustum.intersectsSphere(this.worldSphere);
             entry.values[index] = visible ? 1 : 0;
             entry.all &&= visible;
         }
@@ -539,10 +564,9 @@ export class StaticRenderPacketVisibilityMesh extends Mesh<
                   (!this.ranges.allowsRangeCoalescing ||
                       this.rangeIndex === undefined ||
                       !('planes' in frustum) ||
-                      this.visibility.drawCountInFrustum(
+                      this.visibility.drawCountForVisibility(
                           this.rangeIndex,
-                          frustum,
-                          this.matrixWorld,
+                          visible,
                       ) > 0);
     }
 
@@ -638,10 +662,9 @@ export class StaticRenderPacketVisibilityInstancedMesh extends InstancedMesh<
                   (!this.ranges.allowsRangeCoalescing ||
                       this.rangeIndex === undefined ||
                       !('planes' in frustum) ||
-                      this.visibility.drawCountInFrustum(
+                      this.visibility.drawCountForVisibility(
                           this.rangeIndex,
-                          frustum,
-                          this.matrixWorld,
+                          visible,
                       ) > 0);
     }
 
@@ -839,10 +862,9 @@ class NativeStaticRenderPacketMesh extends InstancedMesh<
                   visible.values[this.group] === 1 &&
                   (!this.ranges.allowsRangeCoalescing ||
                       !('planes' in frustum) ||
-                      this.visibility.drawCountInFrustum(
+                      this.visibility.drawCountForVisibility(
                           this.group,
-                          frustum,
-                          this.matrixWorld,
+                          visible,
                       ) > 0);
     }
     override raycast(raycaster: Raycaster, intersections: Intersection[]) {
