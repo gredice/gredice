@@ -175,6 +175,7 @@ export function SeedDryingRackFixture({
                             />
                             <Suspense fallback={null}>
                                 <EntityInstances
+                                    renderStaticProps={false}
                                     stacks={stacks}
                                     quality={quality}
                                     weather={weather}

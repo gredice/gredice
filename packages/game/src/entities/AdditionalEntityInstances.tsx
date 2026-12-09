@@ -67,6 +67,7 @@ import { resolveEntityNeighbors } from './helpers/useEntityNeighbors';
 import { resolveFenceConnectionState } from './helpers/useFenceConnectionState';
 import { litWaterSurfaceMaterialProps } from './helpers/WaterSurfaceMaterial';
 import { bridgeWeatherCreases } from './helpers/weatherCreaseBridges';
+import { transformNode } from './instanceNodeTransform';
 import {
     polishedStoneFenceExtensionName,
     polishedStoneFenceVariantNames,
@@ -150,9 +151,6 @@ type CommonWeatherProps = Pick<
     'renderSnow' | 'snowOverlayMinCoverage' | 'batchStaticMaterial'
 >;
 
-type ScaleTuple = [number, number, number];
-type ScaleInput = number | ScaleTuple | { x: number; y: number; z: number };
-type RotationTuple = [number, number, number];
 type AssetBlockMaterialProps =
     | {
           groundPatch?: GroundPatchSurface;
@@ -429,58 +427,6 @@ function AssetBlock(props: AssetBlockProps) {
             <LoadedAssetBlock {...props} />
         </GardenInitialAssetBoundary>
     );
-}
-
-function toScaleTuple(scale: ScaleInput): ScaleTuple {
-    if (typeof scale === 'number') {
-        return [scale, scale, scale];
-    }
-
-    if (Array.isArray(scale)) {
-        return scale;
-    }
-
-    return [scale.x, scale.y, scale.z];
-}
-
-function multiplyScale(left: ScaleInput, right: ScaleInput) {
-    const leftTuple = toScaleTuple(left);
-    const rightTuple = toScaleTuple(right);
-
-    return [
-        leftTuple[0] * rightTuple[0],
-        leftTuple[1] * rightTuple[1],
-        leftTuple[2] * rightTuple[2],
-    ] satisfies ScaleTuple;
-}
-
-function scaledPosition(
-    position: { x: number; y: number; z: number },
-    scale: ScaleInput,
-) {
-    const scaleTuple = toScaleTuple(scale);
-
-    return [
-        position.x * scaleTuple[0],
-        position.y * scaleTuple[1],
-        position.z * scaleTuple[2],
-    ] satisfies ScaleTuple;
-}
-
-function rotationTuple(rotation: { x: number; y: number; z: number }) {
-    return [rotation.x, rotation.y, rotation.z] satisfies RotationTuple;
-}
-
-function transformNode(
-    node: GLTFResult['nodes'][keyof GLTFResult['nodes']],
-    groupScale: ScaleInput,
-    localScale: ScaleInput = 1,
-) {
-    return {
-        localPosition: scaledPosition(node.position, groupScale),
-        localRotation: rotationTuple(node.rotation),
-        scale: multiplyScale(groupScale, multiplyScale(node.scale, localScale)),
-    };
 }
 
 function mapInstanceRotation(

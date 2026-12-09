@@ -50,6 +50,11 @@ import { MulchPatchInstances } from './raisedBed/MulchPatch';
 import { resolveMulchPieceDetail } from './raisedBed/mulchPatchGeometry';
 import { RaisedBedGeneratedPlantFieldBatches } from './raisedBed/RaisedBedGeneratedPlantFieldBatches';
 import { RAISED_BED_SUPPORT_SCALE } from './raisedBed/raisedBedDimensions';
+import {
+    StaticPropInstances,
+    staticPropInstancedBlockNames,
+    staticPropSnowPartCounts,
+} from './StaticPropInstances';
 import { TreeCanopyInstances } from './TreeCanopyInstances';
 import { TerrainRimInstances } from './terrainRim/TerrainRimInstances';
 import { TerrainVergeInstances } from './terrainRim/TerrainVergeInstances';
@@ -90,6 +95,7 @@ export const instancedBlockNames = [
     'DesertStoneMedium',
     'DesertStoneLarge',
     ...additionalInstancedBlockNames,
+    ...staticPropInstancedBlockNames,
 ];
 
 /** The flat snow blocks, drawn alike. */
@@ -180,12 +186,22 @@ const instancedSnowOverlayCounts = {
     Tulip: tulipBouquetStems.length * 2,
 } satisfies Partial<Record<(typeof instancedBlockNames)[number], number>>;
 
-function getInstancedSnowOverlayCount(blockName: string) {
+function getInstancedSnowOverlayCount(
+    blockName: string,
+    renderStaticProps: boolean,
+) {
     const count = Reflect.get(instancedSnowOverlayCounts, blockName);
-    return typeof count === 'number' ? count : 0;
+    return typeof count === 'number'
+        ? count
+        : renderStaticProps
+          ? (staticPropSnowPartCounts.get(blockName) ?? 0)
+          : 0;
 }
 
-function countInstancedSnowOverlays(stacks: Stack[] | undefined) {
+function countInstancedSnowOverlays(
+    stacks: Stack[] | undefined,
+    renderStaticProps: boolean,
+) {
     if (!stacks) {
         return 0;
     }
@@ -195,7 +211,8 @@ function countInstancedSnowOverlays(stacks: Stack[] | undefined) {
             sum +
             stack.blocks.reduce(
                 (blockSum, block) =>
-                    blockSum + getInstancedSnowOverlayCount(block.name),
+                    blockSum +
+                    getInstancedSnowOverlayCount(block.name, renderStaticProps),
                 0,
             ),
         0,
@@ -282,9 +299,11 @@ export function EntityInstances({
     gardenId,
     quality,
     renderGroundDecorations,
+    renderStaticProps = true,
     stacks,
     renderDetails = true,
     weather,
+    weatherDisabled,
 }: {
     deferGroundDecorations?: boolean;
     farmId?: number | null;
@@ -292,9 +311,12 @@ export function EntityInstances({
     gardenId?: number | null;
     quality?: GameQualityProfile;
     renderGroundDecorations?: boolean;
+    /** Art fixtures render these props individually to inspect their authored meshes. */
+    renderStaticProps?: boolean;
     stacks: Stack[] | undefined;
     renderDetails?: boolean;
     weather?: GroundDecorationWeather;
+    weatherDisabled?: boolean;
 }) {
     const entityBlockInstanceIndex = useEntityBlockInstanceIndex(stacks);
     const qualityProfile = quality ?? resolveGameQualityProfile();
@@ -307,7 +329,7 @@ export function EntityInstances({
     const snowOverlaysVisible =
         weatherSnowOverlaysVisible || localSnowCoverPresent;
     const instancedSnowOverlayCount = weatherSnowOverlaysVisible
-        ? countInstancedSnowOverlays(stacks)
+        ? countInstancedSnowOverlays(stacks, renderStaticProps)
         : 0;
     const shouldRenderGroundDecorations =
         (renderGroundDecorations ?? renderDetails) &&
@@ -916,6 +938,12 @@ export function EntityInstances({
                         {...commonSnowProps}
                     />
                 </GardenInitialAssetBoundary>
+                {renderStaticProps && (
+                    <StaticPropInstances
+                        stacks={stacks}
+                        weatherDisabled={weatherDisabled}
+                    />
+                )}
             </StaticRenderPacketBatchProvider>
         </EntityBlockInstanceIndexContext.Provider>
     );
