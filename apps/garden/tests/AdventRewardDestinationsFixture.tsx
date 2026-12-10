@@ -11,7 +11,6 @@ import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { useMemo, useState } from 'react';
 import { GameFlagsContext } from '../../../packages/game/src/GameFlagsContext';
 import { AdventHud } from '../../../packages/game/src/hud/AdventHud';
-import { AdventModal } from '../../../packages/game/src/modals/advent/AdventModal';
 import {
     createGameState,
     GameStateContext,
@@ -71,7 +70,6 @@ export function AdventRewardDestinationsFixture({
                                     }}
                                 >
                                     <AdventHud />
-                                    <AdventModal />
                                     <output data-testid="reward-destination">
                                         {destination}
                                     </output>
