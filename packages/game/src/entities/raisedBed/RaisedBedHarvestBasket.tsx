@@ -7,7 +7,6 @@ import { useOperations } from '../../hooks/useOperations';
 import { useAllSorts } from '../../hooks/usePlantSorts';
 import { resolveOperationVisualRewards } from '../../operationVisualRewards';
 import { GardenInitialAssetBoundary } from '../../scene/GardenInitialAssetBoundary';
-import { useGardenInitialDetail } from '../../scene/useGardenInitialDetail';
 import { useGardenInitialQuery } from '../../scene/useGardenInitialQuery';
 import { useGameState } from '../../useGameState';
 import { getRaisedBedBlockIds } from '../../utils/raisedBedBlocks';
@@ -247,10 +246,6 @@ export function RaisedBedHarvestBaskets() {
         isFetchNextPageError,
     } = history;
     useGardenInitialQuery(history);
-    useGardenInitialDetail(
-        history.isEnabled && hasNextPage && !isFetchNextPageError,
-        history.isEnabled && isFetchNextPageError,
-    );
     const isMock = useGameState((state) => state.isMock);
     const isLocalSandbox = useGameState(
         (state) => state.localSandboxStorageKey !== null,
@@ -259,8 +254,8 @@ export function RaisedBedHarvestBaskets() {
     useEffect(() => {
         if (
             history.isEnabled &&
+            history.fetchStatus === 'idle' &&
             hasNextPage &&
-            !isFetchingNextPage &&
             !isFetchNextPageError
         ) {
             void fetchNextPage();
@@ -268,9 +263,9 @@ export function RaisedBedHarvestBaskets() {
     }, [
         fetchNextPage,
         hasNextPage,
-        isFetchingNextPage,
         isFetchNextPageError,
         history.isEnabled,
+        history.fetchStatus,
     ]);
 
     const operationItems = useMemo(
