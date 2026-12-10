@@ -11,7 +11,7 @@ import {
 } from '../../generators/plant/lib/inGamePlantPresets';
 import { getApproximatePlantHeight } from '../../generators/plant/lib/plantRenderData';
 import { useIsSandboxGarden } from '../../hooks/useCurrentGarden';
-import { usePlantSort } from '../../hooks/usePlantSorts';
+import { usePlantSortVisuals } from '../../hooks/usePlantSortVisuals';
 import { useSnapshotTime } from '../../hooks/useSnapshotTime';
 import { animated, useSpring } from '../../scene/sceneSpring';
 import { useGameState } from '../../useGameState';
@@ -61,7 +61,10 @@ export function RaisedBedPlantField({
         supportedVisual,
     } = field;
     const fieldGroupRef = useRef<Group | null>(null);
-    const { data: sortData } = usePlantSort(plantSortId);
+    const { data: visuals } = usePlantSortVisuals(
+        plantSortId ? [plantSortId] : [],
+    );
+    const sortData = visuals?.[0];
     const isMock = useGameState((state) => state.isMock);
     const isSandbox = useIsSandboxGarden();
     const currentTime = useSnapshotTime();
@@ -73,8 +76,8 @@ export function RaisedBedPlantField({
     const multiplierY = orientation === 'vertical' ? 0.27 : 0.285;
 
     const { plantsPerRow, totalPlants } = calculatePlantsPerField(
-        sortData?.information?.plant.attributes?.seedingDistance,
-        sortData?.information.name ??
+        sortData?.seedingDistance ?? undefined,
+        sortData?.name ??
             mockPlantPresetLabelsBySortId[plantSortId ?? 0] ??
             `Plant sort #${plantSortId?.toString() ?? 'unknown'}`,
     );
@@ -106,9 +109,9 @@ export function RaisedBedPlantField({
     ]);
     const resolvedPlantPreset = useMemo(() => {
         return resolveInGamePlantPreset([
-            sortData?.information.name,
-            sortData?.information.plant.information?.name,
-            sortData?.information.plant.information?.latinName,
+            sortData?.name,
+            sortData?.plantName,
+            sortData?.latinName,
             isMock || isSandbox
                 ? mockPlantPresetLabelsBySortId[plantSortId ?? 0]
                 : undefined,
@@ -117,15 +120,13 @@ export function RaisedBedPlantField({
         isMock,
         isSandbox,
         plantSortId,
-        sortData?.information.name,
-        sortData?.information.plant.information?.latinName,
-        sortData?.information.plant.information?.name,
+        sortData?.name,
+        sortData?.latinName,
+        sortData?.plantName,
     ]);
     const maturityWindowDays = getPlantMaturityWindowDays({
-        germinationWindowMax:
-            sortData?.information.plant.attributes?.germinationWindowMax,
-        growthWindowMax:
-            sortData?.information.plant.attributes?.growthWindowMax,
+        germinationWindowMax: sortData?.germinationWindowMax ?? undefined,
+        growthWindowMax: sortData?.growthWindowMax ?? undefined,
     });
     const plantGeneration =
         plantSowDate && resolvedPlantPreset
