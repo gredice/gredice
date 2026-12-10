@@ -19,6 +19,7 @@ import {
     createFaunaPresentationSample,
     createFaunaSimulation,
     createFaunaWalkDistance,
+    type FaunaSimulationFrame,
 } from './faunaSimulation';
 
 import { createFaunaSimulationProfile } from './faunaSimulationProfile';
@@ -29,8 +30,12 @@ const faunaSimulationProfile = createFaunaSimulationProfile((stats) =>
 
 type FaunaSimulation = ReturnType<typeof createFaunaSimulation<RootState>>;
 const FaunaRuntimeContext = createContext<FaunaSimulation | null>(null);
+export const ProfileFaunaFrameContext = createContext<
+    FaunaSimulationFrame | undefined
+>(undefined);
 
 export function FaunaRuntimeProvider({ children }: PropsWithChildren) {
+    const profileFrame = useContext(ProfileFaunaFrameContext);
     const clock = useMemo(
         () =>
             ({
@@ -50,24 +55,23 @@ export function FaunaRuntimeProvider({ children }: PropsWithChildren) {
     );
     const simulationState = useRef<RootState | null>(null);
     const lastStatsTime = useRef(Number.NEGATIVE_INFINITY);
+    const withSimulationClock = useMemo(
+        () => (state: RootState, frame: FaunaSimulationFrame) => {
+            // Preserve the live R3F clock for input, rendering and other roots.
+            clock.elapsedTime = frame.now;
+            if (!simulationState.current)
+                simulationState.current = { ...state, clock };
+            else Object.assign(simulationState.current, state, { clock });
+            return simulationState.current;
+        },
+        [clock],
+    );
     const runtime = useMemo<FaunaSimulation>(
         () =>
             createFaunaSimulation<RootState>({
-                resolveStepState: (state, frame) => {
-                    // One stable stopped clock exposes absolute simulation
-                    // time without mutating R3F's render clock or other roots.
-                    clock.elapsedTime = frame.now;
-                    if (!simulationState.current) {
-                        simulationState.current = { ...state, clock };
-                    } else {
-                        Object.assign(simulationState.current, state, {
-                            clock,
-                        });
-                    }
-                    return simulationState.current;
-                },
+                resolveStepState: withSimulationClock,
             }),
-        [clock],
+        [withSimulationClock],
     );
     const profileRegistration = useRef<ReturnType<
         typeof faunaSimulationProfile.register
@@ -87,12 +91,21 @@ export function FaunaRuntimeProvider({ children }: PropsWithChildren) {
     // SceneTime (-1000) advances shared time first. All species movement then
     // runs here, before the render-cadence pose and grounding-shadow phase.
     useFrame((state, delta) => {
-        runtime.advance(state, { delta, now: state.clock.elapsedTime }, false);
+        if (profileFrame?.delta === 0) return;
+        runtime.advance(
+            state,
+            profileFrame ?? { delta, now: state.clock.elapsedTime },
+            false,
+        );
     }, -100);
     // Central mixers precede all manual poses, including actors mounted later.
     // The shadow batch (-10) observes both in this same rendered frame.
     useFrame((state, delta) => {
-        runtime.finishRender(state, { delta, now: state.clock.elapsedTime });
+        if (profileFrame?.delta === 0) return;
+        runtime.finishRender(
+            profileFrame ? withSimulationClock(state, profileFrame) : state,
+            profileFrame ?? { delta, now: state.clock.elapsedTime },
+        );
         if (
             state.clock.elapsedTime < lastStatsTime.current ||
             state.clock.elapsedTime - lastStatsTime.current >= 1

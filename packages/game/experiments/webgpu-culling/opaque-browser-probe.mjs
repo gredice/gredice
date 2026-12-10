@@ -126,7 +126,7 @@ export function installOpaqueGpuProbe({ timing, disableWebGpu = false }) {
     };
 }
 
-export function prepareOpaqueBenchmark({ timing }) {
+export function prepareOpaqueBenchmark({ timing, activity = false }) {
     const root = globalThis.gardenRoot();
     const { gl, camera, scene } = root;
     const profile = () => globalThis.__grediceGameProfile;
@@ -228,6 +228,8 @@ export function prepareOpaqueBenchmark({ timing }) {
             shadowLightCount: Number(canvas.dataset.gardenOpaqueShadowLights),
             revision: canvas.dataset.gardenOpaqueRevision ?? null,
             fallback: canvas.dataset.gardenOpaqueFallback ?? null,
+            activity: globalThis.gardenActivityWitness?.snapshot(),
+            activityStep: canvas.dataset.gardenActivityStep,
             adapter: gpu.adapter,
             glRenderer,
             outputVisible: Boolean(
@@ -267,6 +269,10 @@ export function prepareOpaqueBenchmark({ timing }) {
     gl.render = function (...args) {
         const frame = gpu.frame;
         const session = active;
+        if (session) {
+            session.webglCalls++;
+            if (args[0] === scene) session.sourceWebglCalls++;
+        }
         const start = frame ? performance.now() : 0;
         const presents = gl.getRenderTarget() === null;
         const query =
@@ -307,6 +313,7 @@ export function prepareOpaqueBenchmark({ timing }) {
                     gpuSubmittedAt: null,
                     gpuPasses: 0,
                     shadowRequested: pendingShadow,
+                    activity: activity ? {} : undefined,
                 };
                 pendingShadow = false;
                 gpu.frame = frame;
@@ -314,6 +321,10 @@ export function prepareOpaqueBenchmark({ timing }) {
                 queueMicrotask(() => {
                     frame.endedAt = performance.now();
                     frame.backend = canvas.dataset.gardenOpaqueRenderer;
+                    if (activity)
+                        frame.activityStep = Number(
+                            canvas.dataset.gardenActivityStep,
+                        );
                     frame.projectionRevision =
                         canvas.dataset.gardenOpaqueRevision;
                     gpu.frame = null;
@@ -415,7 +426,13 @@ export function prepareOpaqueBenchmark({ timing }) {
     async function animate(duration, { record = false, refresh = false } = {}) {
         if (record) {
             if (timer) context.getParameter(timer.GPU_DISJOINT_EXT);
-            active = { frames: [], commands: [], glQueries: [] };
+            active = {
+                frames: [],
+                commands: [],
+                glQueries: [],
+                webglCalls: 0,
+                sourceWebglCalls: 0,
+            };
             if (timing && gpu.device?.features.has('timestamp-query')) {
                 const size = 2048;
                 gpu.timestamps = {
@@ -432,26 +449,51 @@ export function prepareOpaqueBenchmark({ timing }) {
         const session = active;
         let start;
         let lightStep = 0;
+        const firstStep = Number(canvas.dataset.gardenActivityStep);
+        const steps = Math.round((duration * 60) / 1000);
+        if (activity && !Number.isInteger(firstStep))
+            throw new Error('Missing activity clock');
         await new Promise((resolve) => {
             function tick(timestamp) {
                 start ??= timestamp;
                 const elapsed = timestamp - start;
-                if (session) session.commands.push({ timestamp, lightStep });
-                if (elapsed >= duration) {
+                const advanced =
+                    Number(canvas.dataset.gardenActivityStep) - firstStep;
+                if (activity && elapsed > duration * 8 + 8000) {
                     resolve();
                     return;
                 }
-                const step = refresh ? 1 + Math.floor(elapsed / 250) : 0;
+                if (session) session.commands.push({ timestamp, lightStep });
+                if (activity ? advanced >= steps : elapsed >= duration) {
+                    resolve();
+                    return;
+                }
+                const phase = activity ? advanced / steps : elapsed / duration;
+                const step = refresh
+                    ? 1 + Math.floor((phase * duration) / 250)
+                    : 0;
                 if (step !== lightStep) {
                     setLight(step);
                     lightStep = step;
                 }
-                cameraCommand(pathPose(elapsed / duration));
+                if (activity)
+                    window.dispatchEvent(
+                        new CustomEvent('gredice:profile-activity-advance', {
+                            detail: firstStep + advanced + 1,
+                        }),
+                    );
+                cameraCommand(pathPose(phase));
                 requestAnimationFrame(tick);
             }
             requestAnimationFrame(tick);
         });
         active = undefined;
+        if (
+            activity &&
+            Number(canvas.dataset.gardenActivityStep) !== firstStep + steps
+        ) {
+            throw new Error('Activity did not complete the matched trajectory');
+        }
         if (!session) return;
         session.webgl = await readGlQueries(session.glQueries);
         session.webgpu = await readGpuQueries();

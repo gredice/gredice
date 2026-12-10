@@ -733,7 +733,7 @@ function createButterflyDebugEntry({
     };
 }
 
-function Butterfly({
+export function Butterfly({
     activeConditions,
     descriptor,
     habitat,
@@ -789,7 +789,9 @@ function Butterfly({
             scene: clone,
         };
     }, [gltf.scene, variant]);
-    useFaunaActorCulling(butterflyModel.scene);
+    useFaunaActorCulling(butterflyModel.scene, {
+        previewActor: `Butterfly/${descriptor.id}`,
+    });
     const updateGroundingShadow = useActorGroundingShadow({
         id: `butterfly:${descriptor.id}`,
         primaryCasterCount: butterflyModel.primaryCasterCount,

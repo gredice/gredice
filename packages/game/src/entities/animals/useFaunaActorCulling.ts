@@ -1,6 +1,11 @@
 import { useThree } from '@react-three/fiber';
 import { useCallback, useLayoutEffect, useMemo } from 'react';
 import type { Object3D } from 'three';
+import {
+    previewActorMeshes,
+    registerPreviewFauna,
+} from '../../scene/webgpu/previewFaunaSources';
+import { useGardenProjectionEnabled } from '../../scene/webgpu/staticPacketPreviewContext';
 import { useGameState } from '../../useGameState';
 import { configureFaunaActorCulling } from './faunaActorCulling';
 import { acquireRigidFaunaBatches } from './rigidFaunaBatches';
@@ -14,15 +19,31 @@ import { acquireRigidFaunaBatches } from './rigidFaunaBatches';
 export function useFaunaActorCulling(
     root: Object3D,
     {
+        previewActor,
         rigidSource,
         rigidParents,
     }: {
+        previewActor?: string;
         rigidSource?: Object3D;
         rigidParents?: readonly string[];
     } = {},
 ) {
     const faunaWorld = useGameState((state) => state.faunaWorld);
     const clock = useThree((state) => state.clock);
+    const scene = useThree((state) => state.scene);
+    const project = useGardenProjectionEnabled();
+    const meshes = useMemo(
+        () => (project && previewActor ? previewActorMeshes(root) : undefined),
+        [previewActor, project, root],
+    );
+    useLayoutEffect(() => {
+        if (meshes && previewActor)
+            return registerPreviewFauna(scene, {
+                kind: 'actor',
+                meshes,
+                id: previewActor,
+            });
+    }, [meshes, previewActor, scene]);
     const culling = useMemo(() => configureFaunaActorCulling(root), [root]);
     useLayoutEffect(() => {
         if (!rigidSource || !rigidParents) return;

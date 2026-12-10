@@ -10,6 +10,14 @@ export function installSceneProbe() {
             .find((state) =>
                 state?.scene?.getObjectByName('Particles:default'),
             );
+    globalThis.gardenPreviewScene = () =>
+        scenes
+            .map((ref) => ref.deref())
+            .findLast(
+                (scene) =>
+                    scene?.name === 'GardenRendererPreview' &&
+                    scene.children.length > 0,
+            );
 }
 
 /** Capture the production reference and freeze it for the culling replay. */

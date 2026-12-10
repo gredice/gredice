@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import {
     createContext,
     type PropsWithChildren,
@@ -21,6 +21,7 @@ import {
     Vector3,
 } from 'three';
 import {
+    actorGroundingShadowTintScale,
     contactShadowMultiplyBlending,
     contactShadowSurfaceLift,
     contactShadowTint,
@@ -30,6 +31,8 @@ import {
 } from '../../scene/contactShadowStyle';
 import { updateGameProfileMetadata } from '../../scene/gameProfileMetadata';
 import { useOptionalWeatherSurfaceUniformRegistry } from '../../scene/WeatherSurfaceUniformProvider';
+import { registerPreviewFauna } from '../../scene/webgpu/previewFaunaSources';
+import { useGardenProjectionEnabled } from '../../scene/webgpu/staticPacketPreviewContext';
 import { useOptionalGameState } from '../../useGameState';
 import type { ContactShadowReceiverLookup } from '../helpers/staticContactShadowLayout';
 import {
@@ -48,10 +51,6 @@ const actorGroundingShadowGeometry = new PlaneGeometry(2, 2);
 actorGroundingShadowGeometry.rotateX(-Math.PI / 2);
 actorGroundingShadowGeometry.name = 'ActorGroundingShadowGeometry';
 const actorGroundingShadowProfileReportIntervalSeconds = 0.25;
-
-// Profile opacities were tuned as black over alpha. The cool multiply keeps
-// roughly that darkness while tinting the shadow blue instead of black.
-const actorGroundingShadowTintScale = 1.8;
 
 const actorGroundingShadowMaterial = new ShaderMaterial({
     ...contactShadowMultiplyBlending,
@@ -254,6 +253,17 @@ function ActorGroundingShadowBatch({
     registry: ActorGroundingShadowRegistry;
 }) {
     const meshRef = useRef<InstancedMesh | null>(null);
+    const scene = useThree((state) => state.scene);
+    const project = useGardenProjectionEnabled();
+    useLayoutEffect(() => {
+        const root = meshRef.current;
+        if (project && root)
+            return registerPreviewFauna(scene, {
+                kind: 'shadows',
+                root,
+                registry,
+            });
+    }, [project, registry, scene]);
     const snowCoverage = useOptionalGameState((state) => state.snowCoverage, 0);
     // Local snow cover (the magic snow block) lifts a blob where it lies.
     const localSnowCover =
