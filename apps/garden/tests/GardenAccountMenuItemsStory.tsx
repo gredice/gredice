@@ -7,13 +7,20 @@ import {
 import * as ReactQuery from '@tanstack/react-query';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { type PropsWithChildren, StrictMode, useMemo } from 'react';
+import { GameRuntimeProvider } from '../../../packages/game/src/GameRuntimeProvider';
 import { GardenSelectionGate } from '../../../packages/game/src/GardenSelectionGate';
 import {
     currentGardenKeys,
     useCurrentGarden,
 } from '../../../packages/game/src/hooks/useCurrentGarden';
-import { gardenAccountGroupsKeys } from '../../../packages/game/src/hooks/useGardenAccountGroups';
-import { useGardensKeys } from '../../../packages/game/src/hooks/useGardens';
+import {
+    gardenAccountGroupsKeys,
+    gardenAccountGroupsQueryOptions,
+} from '../../../packages/game/src/hooks/useGardenAccountGroups';
+import {
+    useGardens,
+    useGardensKeys,
+} from '../../../packages/game/src/hooks/useGardens';
 import { GardenAccountMenuItems } from '../../../packages/game/src/hud/GardenAccountMenuItems';
 import {
     createGameState,
@@ -431,5 +438,46 @@ export function PostStartupCrossAccountSelectionStory() {
                 </GardenSelectionGate>
             </StrictMode>
         </GardenAccountMenuItemsTestProviders>
+    );
+}
+
+function CurrentAccountGardenListOutput() {
+    const { data, fetchStatus, status } = useGardens();
+    return (
+        <output
+            data-testid="current-account-garden-list"
+            data-fetch-status={fetchStatus}
+            data-status={status}
+        >
+            {data?.map((garden) => garden.id).join(',') || 'empty'}
+        </output>
+    );
+}
+
+export function ColdGardenSelectionStory() {
+    const queryClient = useMemo(() => new ReactQuery.QueryClient(), []);
+    return (
+        <NuqsTestingAdapter hasMemory searchParams="vrt=3">
+            <ReactQuery.QueryClientProvider client={queryClient}>
+                <button
+                    type="button"
+                    onClick={() => {
+                        void queryClient.prefetchQuery(
+                            gardenAccountGroupsQueryOptions({
+                                queryClient,
+                                selectedGardenId: 3,
+                                winterMode: 'summer',
+                            }),
+                        );
+                    }}
+                >
+                    Prefetch scene
+                </button>
+                <GameRuntimeProvider appBaseUrl="">
+                    <GardenSelectionOutputs />
+                    <CurrentAccountGardenListOutput />
+                </GameRuntimeProvider>
+            </ReactQuery.QueryClientProvider>
+        </NuqsTestingAdapter>
     );
 }

@@ -1,11 +1,13 @@
 import { clientAuthenticated } from '@gredice/client';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useGardensKeys } from './useGardens';
 
 type SwitchGardenAccountVariables = {
     accountId: string;
 };
 
 export function useSwitchGardenAccount() {
+    const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async ({ accountId }: SwitchGardenAccountVariables) => {
             const response =
@@ -19,6 +21,13 @@ export function useSwitchGardenAccount() {
             }
 
             return response.json();
+        },
+        onSuccess: () => {
+            // The owned garden list is keyed by the active session account.
+            void queryClient.resetQueries({
+                queryKey: useGardensKeys,
+                exact: true,
+            });
         },
         retry: 1,
     });
