@@ -1131,11 +1131,14 @@ test('renders the shared HUD over a React-only 2D garden overview', async ({
     await expect(
         overview.locator('img[src*="Raised_Bed_1"]').first(),
     ).toBeVisible();
+    // On phones the bottom-left buttons fold behind a gear.
+    await page.getByRole('button', { name: 'Prikaži gumbe' }).click();
     await page.getByTitle('Okreni desno').click();
     await expect(overview).toHaveAttribute('data-world-rotation', '1');
     await expect(
         overview.locator('img[src*="Raised_Bed_2"]').first(),
     ).toBeVisible();
+    await page.getByRole('button', { name: 'Sakrij gumbe' }).click();
 
     await page
         .getByRole('button', {
