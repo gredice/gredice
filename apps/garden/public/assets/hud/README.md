@@ -1,5 +1,10 @@
 # HUD artwork
 
+The autumn album motifs and camera rotation arrows are bundled from
+`packages/game/src/hud/assets` so they also render in embedded gardens.
+`action-confirm.webp` has a byte-identical copy there for the collected
+motif in the autumn album. Update both copies together.
+
 The tutorial clipboard and outlet seedling tag use rounded forms and matte
 painted materials. Their image-generation prompts are recorded in
 `tutorial-task-list.prompt.json` and `outlet-seedling-price-tag.prompt.json`.

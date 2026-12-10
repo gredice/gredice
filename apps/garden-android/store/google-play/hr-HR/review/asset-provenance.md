@@ -2,11 +2,18 @@
 
 ## Feature graphic
 
-Original Gredice artwork generated for this repository on 2026-08-03. The Garden runtime screenshot was the primary visual reference; the checked-in raised-bed, tree, and watering-can block images were reference-only and were not pasted or composited into the result. It contains no generated interface, customer data, third-party mark, or text.
+Original Gredice artwork generated for this repository on 2026-08-03 from a Garden runtime screenshot and checked-in block references. The 2026-12-09 refresh used the built-in ImageGen tool to carry the composition into the current rounded Garden style. The original graphic was the edit target. The current game screenshot, Garden island icon, and watering-can block render were visual references. The graphic is a text-free illustration of the game.
 
-Generation prompt summary: a true orthographic, low-poly Garden island with three familiar raised beds, a tree, fence, trellis, and watering can, using the muted grass, soil, timber, cream background, sparse details, and simple shadows of the in-game scene. A framing-only edit reduced and lifted the complete island so every edge and shadow remains visible with generous clear space below.
+The original is available at revision `fe0ef9561` with SHA-256 `2c98da1fd29dc378160fb1bfc68a2f7ddde20942a63711528fdb7b1c92bfafd9`. The current references are `docs/game-party-style/in-game-after.png`, `packages/ui/src/GameIcons/assets/garden-island.webp`, and `apps/garden/public/assets/blocks/top-down/WateringCan_1.webp`.
 
-- `feature-graphic-1024x500.png`: SHA-256 `2c98da1fd29dc378160fb1bfc68a2f7ddde20942a63711528fdb7b1c92bfafd9`
+The final render was cropped centrally to the listing aspect ratio, then resized to 1024 × 500 and saved as opaque RGB PNG. The SHA-256 for `feature-graphic-1024x500.png` is `8944c8fdafdc57dd34441ae0e0b2819b4d2d2ea50e626d60b4480318086728b3`.
+
+<details>
+<summary>Refresh prompt</summary>
+
+> Use case: style-transfer. Asset type: Gredice Garden Android Google Play landscape feature graphic. Edit the existing first image, preserving its true orthographic camera, single square lawn island, proportions, three distinct rectangular wooden raised beds, small round-canopy tree at back left, low rail fence at left, wooden lattice trellis at back right, and small cool-blue watering can in front. Keep the three original bed states: larger bare-soil bed at back-center, established plants in left bed, neat seedlings in right-front bed. The second image shows real updated Garden geometry and materials, the third image supplies the approved rounded 2D asset rendering and the fourth shows the actual compact watering-can silhouette. Re-render the original island to look recognizably like the current game: gently beveled grass over warm-soil blocks, legible matte honey-wood rails and posts with visible soil, rounded muted grass greens, round tree canopy with a simple trunk, soft chamfers and simple painted surfaces. Keep all six silhouettes and three beds in the same positions and count. Broad warm-ivory background matching image one, very subtle studio gradient, soft restrained light and grounded shadow. Use the same distant scale with the full island and shadow occupying the horizontal central 45–47% and vertical middle 65%; broad empty margins on all sides in the final 1024×500 crop. Keep the square lawn straight-edged and softly eased, preserving its original orthographic orientation. The complete result is a simple landscape feature graphic with no text, logo, watermark, UI, border, people, animals or extra objects.
+
+</details>
 
 ## Phone screenshots
 
