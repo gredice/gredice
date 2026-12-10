@@ -269,6 +269,9 @@ These layouts were agreed in the 2026-11-29 review.
 - The item tray on phones is a dock along the bottom edge. A category opens
   as a bottom sheet, and items are dragged out of it into the garden. The
   sheet closes with X, Escape, a tap outside or a swipe on its handle.
+- The dock, its sheet and the placement confirm card are never wider than
+  26rem, the dock's width on the widest phones. On small tablets below the
+  tablet breakpoint they stand centred, so the slots keep a phone's spacing.
 - On phones a touch tap on an item places it by tap-then-confirm (#5928,
   approved on 2026-12-01):
   - The sheet closes and the item waits in the garden with a footprint

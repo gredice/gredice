@@ -306,6 +306,47 @@ test('item picker stays centered on tablet layouts', async ({
     );
 });
 
+test('phone dock stops at a phone width on small tablets', async ({
+    mount,
+    page,
+}) => {
+    // iPad mini in portrait: below the tablet breakpoint, so still the dock.
+    const viewport = { width: 744, height: 1133 };
+    await page.setViewportSize(viewport);
+    await mount(<ItemsHudAlignmentStory />);
+
+    const dock = page.locator('[data-items-hud]');
+    await expect(dock).toBeVisible();
+    const dockBox = await dock.boundingBox();
+    if (!dockBox) throw new Error('Missing dock bounds');
+
+    // 26rem, the width the dock fills on the widest phones.
+    expect(dockBox.width).toBeLessThanOrEqual(416.5);
+    expect(
+        Math.abs(dockBox.x + dockBox.width / 2 - viewport.width / 2),
+    ).toBeLessThanOrEqual(1);
+
+    await page.getByRole('button', { name: 'Dekoracija', exact: true }).click();
+    const sheet = page.locator('[data-items-picker-layout="sheet"]');
+    await expect(sheet).toBeVisible();
+    const sheetBox = await sheet.boundingBox();
+    if (!sheetBox) throw new Error('Missing sheet bounds');
+    expect(Math.abs(sheetBox.width - dockBox.width)).toBeLessThanOrEqual(1);
+});
+
+test('phone dock fills the bottom edge on phones', async ({ mount, page }) => {
+    await page.setViewportSize(MOBILE_VIEWPORT);
+    await mount(<ItemsHudAlignmentStory />);
+
+    const dock = page.locator('[data-items-hud]');
+    await expect(dock).toBeVisible();
+    const dockBox = await dock.boundingBox();
+    if (!dockBox) throw new Error('Missing dock bounds');
+
+    expect(Math.round(dockBox.x)).toBe(12);
+    expect(Math.round(dockBox.width)).toBe(MOBILE_VIEWPORT.width - 24);
+});
+
 test('warms item thumbnails one menu level ahead while idle', async ({
     mount,
     page,
