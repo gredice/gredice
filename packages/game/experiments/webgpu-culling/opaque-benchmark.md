@@ -23,7 +23,9 @@ WebGL 2, unavailable WebGPU, and device-loss fallback.
 
 Omit the smoke argument for five interleaved pacing pairs, three separate GPU
 timer pairs, and three GPU timer pairs with directional-light movement. Give
-each capture its own output directory and keep other GPU-heavy work idle.
+each capture its own output directory and keep other GPU-heavy work idle. Use
+`--visual-only` for just the paired images and their scene census. Failed runs
+retain the available raw samples and a diagnostic screenshot.
 
 The pacing samples record browser main-thread task CPU through CDP and elapsed
 intervals between submitted scene frames. These intervals describe browser

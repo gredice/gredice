@@ -3,6 +3,7 @@ import {
     isValidElement,
     memo,
     type ReactNode,
+    useContext,
     useEffect,
     useId,
     useLayoutEffect,
@@ -52,6 +53,7 @@ import {
 } from '../scene/modelLod/useInstancedModelLod';
 import { getRenderedModelLodLevel } from '../scene/modelLodGeometries';
 import { useSceneBlockData } from '../scene/SceneBlockDataContext';
+import { useSceneRenderRequest } from '../scene/SceneTime';
 import {
     StaticOpaqueSceneCacheBoundary,
     type StaticOpaqueSceneCacheGroup,
@@ -77,6 +79,7 @@ import {
     registerWeatherSurfaceRenderEntry,
     type WeatherSurfaceMode,
 } from '../scene/weatherSurfaceRenderRegistry';
+import { StaticPacketPreviewContext } from '../scene/webgpu/staticPacketPreviewContext';
 import { createSnowOverlayGeometry } from '../snow/createSnowOverlayGeometry';
 import { localSnowCoverReaches } from '../snow/localSnowCover';
 import {
@@ -1649,6 +1652,17 @@ export const ChunkedInstancedMesh = memo(function ChunkedInstancedMesh({
         undefined,
     );
     const previousPlacementSignature = useRef<string | undefined>(undefined);
+    const preview = useContext(StaticPacketPreviewContext);
+    const requestRender = useSceneRenderRequest();
+    const markPreviewTopologyChanged =
+        preview &&
+        preview.mode !== 'webgpu' &&
+        (debugName.startsWith('BlockInstances:') ||
+            debugName.startsWith('MergedBlockChunk:')) &&
+        !debugName.includes(':lifted') &&
+        !debugName.includes(':lod-fade')
+            ? preview.markTopologyChanged
+            : undefined;
 
     useLayoutEffect(() => {
         const startedAt = placementAnimationProfileNow();
@@ -1687,13 +1701,29 @@ export const ChunkedInstancedMesh = memo(function ChunkedInstancedMesh({
                 transformedInstanceCount: chunk.instances.length,
             });
         }
+        if (
+            mesh &&
+            meshUsesCurrentConstructorArguments &&
+            markPreviewTopologyChanged
+        ) {
+            // These draws bypass the packet registry. A settled LOD can mount
+            // after the geometry compiler and packet topology have gone idle.
+            const invalidatePreview = () => {
+                markPreviewTopologyChanged();
+                requestRender('opaque-preview-instanced-mesh');
+            };
+            invalidatePreview();
+            return invalidatePreview;
+        }
     }, [
         chunk.instances,
         debugWireframe,
         geometry,
         localTransform,
+        markPreviewTopologyChanged,
         material,
         placementSignature,
+        requestRender,
         scale,
     ]);
 

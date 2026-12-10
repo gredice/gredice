@@ -11,10 +11,12 @@ import {
 const [origin, outputPath, ...flags] = process.argv.slice(2);
 assert(
     origin && outputPath,
-    'Usage: node opaque-benchmark.mjs <Garden URL> <output> [--smoke]',
+    'Usage: node opaque-benchmark.mjs <Garden URL> <output> [--smoke|--visual-only]',
 );
 const output = resolve(outputPath);
 const smoke = flags.includes('--smoke');
+const visualOnly = flags.includes('--visual-only');
+assert(!(smoke && visualOnly), 'Choose smoke or visual-only');
 const require = createRequire(
     new URL('../../../../apps/garden/package.json', import.meta.url),
 );
@@ -232,15 +234,24 @@ async function capture(backend, mode, round) {
     const { context, page, errors, warnings } = await newFixture(backend, {
         timing,
     });
+    let result;
     try {
         // Wait for terrain packet compilation after the profile's initial receipt.
         await page.waitForTimeout(smoke ? 1600 : 3500);
         await page.evaluate(prepareOpaqueBenchmark, { timing });
-        const before = await page.evaluate(() =>
-            gardenOpaqueBenchmark.inspect(),
+        const initial = await page.evaluate(() =>
+            gardenOpaqueBenchmark.waitForStableProjection(),
         );
-        assertActive(before, backend);
-        const result = { backend, mode, round, before, errors, warnings };
+        assertActive(initial, backend);
+        result = {
+            backend,
+            mode,
+            round,
+            initial,
+            before: initial,
+            errors,
+            warnings,
+        };
         if (mode === 'visual') {
             result.views = {};
             for (const [name, pose] of Object.entries({
@@ -248,14 +259,18 @@ async function capture(backend, mode, round) {
                 moved: { phase: 0.21 },
                 refreshed: { phase: 0.21, lightStep: 1 },
             })) {
-                const state = await page.evaluate(
+                await page.evaluate(
                     (pose) => gardenOpaqueBenchmark.place(pose),
                     pose,
+                );
+                const state = await page.evaluate(() =>
+                    gardenOpaqueBenchmark.waitForStableProjection(),
                 );
                 assertActive(state, backend);
                 result.views[name] = state;
                 await page.locator(canvasSelector).screenshot({
                     path: join(output, `${backend}-${name}.png`),
+                    style: '[role="status"] { visibility: hidden !important; }',
                 });
             }
         } else {
@@ -267,6 +282,16 @@ async function capture(backend, mode, round) {
                 (ms) => gardenOpaqueBenchmark.animate(ms),
                 smoke ? 900 : 2500,
             );
+            // Warm-up may change model LOD or finish worker results. Anchor the
+            // scored interval at the original pose after that state settles.
+            await page.evaluate(() =>
+                gardenOpaqueBenchmark.place({ phase: null }),
+            );
+            const before = await page.evaluate(() =>
+                gardenOpaqueBenchmark.waitForStableProjection(),
+            );
+            assertActive(before, backend);
+            result.before = before;
             const cpuBefore = metrics(
                 await session.send('Performance.getMetrics'),
             );
@@ -337,11 +362,32 @@ async function capture(backend, mode, round) {
                 backend,
                 mode,
                 round,
-                meshes: before.meshes,
+                meshes: result.before.meshes,
                 ...result.summary,
             }),
         );
         return result;
+    } catch (error) {
+        const diagnostic = {
+            backend,
+            mode,
+            round,
+            ...result,
+            failure: String(error),
+        };
+        await write(
+            [mode, round, backend, 'failure.json'].join('-'),
+            diagnostic,
+        );
+        await page
+            .screenshot({
+                path: join(
+                    output,
+                    [mode, round, backend, 'failure.png'].join('-'),
+                ),
+            })
+            .catch(() => undefined);
+        throw error;
     } finally {
         await context.close();
     }
@@ -508,16 +554,18 @@ async function compareImages(view) {
 
 try {
     await mkdir(output, { recursive: true });
-    const modes = smoke
-        ? [
-              ['pace', 1],
-              ['gpu', 1],
-          ]
-        : [
-              ['pace', 5],
-              ['gpu', 3],
-              ['shadow-gpu', 3],
-          ];
+    const modes = visualOnly
+        ? []
+        : smoke
+          ? [
+                ['pace', 1],
+                ['gpu', 1],
+            ]
+          : [
+                ['pace', 5],
+                ['gpu', 3],
+                ['shadow-gpu', 3],
+            ];
     const runs = [];
     for (const [mode, rounds] of modes) {
         for (let round = 1; round <= rounds; round++) {
@@ -553,9 +601,14 @@ try {
     for (const backend of backends)
         visual[backend] = await capture(backend, 'visual', 1);
     const comparisons = {};
+    const visualPairErrors = [];
     for (const name of Object.keys(visual.webgl.views)) {
-        verifyMatched(visual.webgl.views[name], visual.webgpu.views[name]);
         comparisons[name] = await compareImages(name);
+        try {
+            verifyMatched(visual.webgl.views[name], visual.webgpu.views[name]);
+        } catch (error) {
+            visualPairErrors.push({ name, error: String(error) });
+        }
     }
     if (smoke) await smokeFallback();
     await write('summary.json', {
@@ -566,9 +619,12 @@ try {
         fixture: fixture.href,
         projections: visual.webgl.before.meshes,
         smoke,
+        visualOnly,
         runs,
         comparisons,
+        visualPairErrors,
     });
+    assert.deepEqual(visualPairErrors, [], 'Rendered image scopes differ');
 } finally {
     await browser.close();
 }

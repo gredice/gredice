@@ -258,6 +258,7 @@ export function prepareOpaqueBenchmark({ timing }) {
             ],
             runtime: profile().runtimeFrameLoop,
             geometryRevision: profile().sceneGeometryRevision ?? null,
+            geometryPending: profile().sceneGeometryPending ?? null,
             packets: inventory(),
         };
     }
@@ -313,6 +314,8 @@ export function prepareOpaqueBenchmark({ timing }) {
                 queueMicrotask(() => {
                     frame.endedAt = performance.now();
                     frame.backend = canvas.dataset.gardenOpaqueRenderer;
+                    frame.projectionRevision =
+                        canvas.dataset.gardenOpaqueRevision;
                     gpu.frame = null;
                 });
             },
@@ -485,5 +488,46 @@ export function prepareOpaqueBenchmark({ timing }) {
         }
         return result;
     }
-    globalThis.gardenOpaqueBenchmark = { animate, inspect, place };
+    async function waitForStableProjection(quietMs = 700) {
+        let signature = '';
+        let stableSince = performance.now();
+        const deadline = stableSince + 10_000;
+        while (performance.now() < deadline) {
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+            const {
+                gardenOpaqueRenderer,
+                gardenOpaqueRevision,
+                gardenOpaqueCensus,
+            } = canvas.dataset;
+            const pending = profile().sceneGeometryPending ?? 0;
+            const next = JSON.stringify([
+                gardenOpaqueRenderer,
+                gardenOpaqueRevision,
+                gardenOpaqueCensus,
+                pending,
+            ]);
+            if (next !== signature) {
+                signature = next;
+                stableSince = performance.now();
+            }
+            if (
+                pending === 0 &&
+                gardenOpaqueRevision &&
+                (gardenOpaqueRenderer === 'webgl' ||
+                    gardenOpaqueRenderer === 'webgpu') &&
+                performance.now() - stableSince >= quietMs
+            )
+                return inspect();
+        }
+        throw new Error(
+            'Opaque projection did not settle at the requested pose',
+        );
+    }
+
+    globalThis.gardenOpaqueBenchmark = {
+        animate,
+        inspect,
+        place,
+        waitForStableProjection,
+    };
 }
