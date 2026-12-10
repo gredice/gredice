@@ -74,23 +74,25 @@ export function useSpriteAtlasTexture(
                 : null,
         [spriteBaseUrl, assetPaths],
     );
-    const [texture, setTexture] = useState<Texture | null>(null);
-    const [error, setError] = useState<Error | null>(null);
+    const cacheKey = resolvedUrls
+        ? `${resolvedUrls.primary}|${resolvedUrls.fallback}`
+        : null;
+    const [result, setResult] = useState<{
+        cacheKey: string;
+        texture: Texture | null;
+        error: Error | null;
+    }>();
 
     useEffect(() => {
-        if (!resolvedUrls) {
-            setTexture(null);
-            setError(null);
-            return;
-        }
+        if (!resolvedUrls || !cacheKey) return;
 
         let cancelled = false;
-        const cacheKey = `${resolvedUrls.primary}|${resolvedUrls.fallback}`;
         let request = textureCache.get(cacheKey);
 
         if (!request) {
             request = loadTexture(resolvedUrls.primary, resolvedUrls.fallback);
             textureCache.set(cacheKey, request);
+            request.catch(() => textureCache.delete(cacheKey));
         }
 
         request
@@ -99,22 +101,25 @@ export function useSpriteAtlasTexture(
                     return;
                 }
 
-                setTexture(loadedTexture);
-                setError(null);
+                setResult({ cacheKey, texture: loadedTexture, error: null });
             })
             .catch((loadError) => {
                 if (cancelled) {
                     return;
                 }
 
-                setTexture(null);
-                setError(toError(loadError));
+                setResult({
+                    cacheKey,
+                    texture: null,
+                    error: toError(loadError),
+                });
             });
 
         return () => {
             cancelled = true;
         };
-    }, [resolvedUrls]);
+    }, [cacheKey, resolvedUrls]);
 
-    return { error, texture };
+    const current = result?.cacheKey === cacheKey ? result : undefined;
+    return { error: current?.error ?? null, texture: current?.texture ?? null };
 }

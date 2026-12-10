@@ -1,11 +1,4 @@
-import {
-    Suspense,
-    useEffect,
-    useLayoutEffect,
-    useMemo,
-    useRef,
-    useState,
-} from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useBlockData } from '../../hooks/useBlockData';
 import { useCurrentGarden } from '../../hooks/useCurrentGarden';
 import { useDeliveryRequests } from '../../hooks/useDeliveryRequests';
@@ -13,6 +6,8 @@ import { useGardenOperations } from '../../hooks/useGardenOperations';
 import { useOperations } from '../../hooks/useOperations';
 import { useAllSorts } from '../../hooks/usePlantSorts';
 import { resolveOperationVisualRewards } from '../../operationVisualRewards';
+import { GardenInitialAssetBoundary } from '../../scene/GardenInitialAssetBoundary';
+import { useGardenInitialQuery } from '../../scene/useGardenInitialQuery';
 import { useGameState } from '../../useGameState';
 import { getRaisedBedBlockIds } from '../../utils/raisedBedBlocks';
 import { useGameGLTF } from '../../utils/useGameGLTF';
@@ -236,31 +231,56 @@ function RaisedBedHarvestBasketVisual({
 export function RaisedBedHarvestBaskets() {
     const { data: blockData } = useBlockData();
     const { data: garden } = useCurrentGarden();
-    const { data: operations } = useOperations();
+    const operationsQuery = useOperations();
+    const { data: operations } = operationsQuery;
+    const history = useGardenOperations({
+        enabled: Boolean(garden?.raisedBeds.length),
+        includeCompleted: false,
+        pageSize: harvestOperationPageSize,
+    });
     const {
         data: operationHistory,
         fetchNextPage,
         hasNextPage,
         isFetchingNextPage,
-    } = useGardenOperations({
-        enabled: Boolean(garden),
-        includeCompleted: false,
-        pageSize: harvestOperationPageSize,
-    });
+        isFetchNextPageError,
+    } = history;
+    useGardenInitialQuery(history);
     const isMock = useGameState((state) => state.isMock);
     const isLocalSandbox = useGameState(
         (state) => state.localSandboxStorageKey !== null,
     );
 
     useEffect(() => {
-        if (hasNextPage && !isFetchingNextPage) {
+        if (
+            history.isEnabled &&
+            history.fetchStatus === 'idle' &&
+            hasNextPage &&
+            !isFetchNextPageError
+        ) {
             void fetchNextPage();
         }
-    }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
+    }, [
+        fetchNextPage,
+        hasNextPage,
+        isFetchNextPageError,
+        history.isEnabled,
+        history.fetchStatus,
+    ]);
 
     const operationItems = useMemo(
         () => operationHistory?.pages.flatMap((page) => page.items) ?? [],
         [operationHistory?.pages],
+    );
+    useGardenInitialQuery(
+        operationsQuery,
+        operations === undefined &&
+            (operationItems.some((item) => item.raisedBedId != null) ||
+                Boolean(
+                    garden?.raisedBeds.some(
+                        (bed) => bed.appliedOperations?.length,
+                    ),
+                )),
     );
     const harvestCandidates = useMemo(() => {
         if (!garden || !operations) {
@@ -320,6 +340,7 @@ export function RaisedBedHarvestBaskets() {
     const deliveryRequests = useDeliveryRequests({
         enabled: deliveryRequestsRequired,
     });
+    useGardenInitialQuery(deliveryRequests, deliveryRequestsRequired);
     const hiddenHarvestOperationIdsResolved =
         !deliveryRequestsRequired || deliveryRequests.data !== undefined;
     const hiddenHarvestOperationIds = useMemo(
@@ -369,11 +390,15 @@ export function RaisedBedHarvestBaskets() {
                 : new Map(),
         [blockData, garden, harvestBaskets],
     );
-    const { data: sortData } = useAllSorts(
+    const sortQuery = useAllSorts(
         harvestBaskets.some(
-            (basket) => basket.state.producePlantSortIds.length > 0,
+            (basket) =>
+                basket.state.producePlantSortIds.length > 0 &&
+                harvestBasketPlacements.has(basket.raisedBed.id),
         ),
     );
+    useGardenInitialQuery(sortQuery);
+    const { data: sortData } = sortQuery;
     const sortDataById = useMemo(
         () => new Map((sortData ?? []).map((sort) => [sort.id, sort])),
         [sortData],
@@ -409,7 +434,7 @@ export function RaisedBedHarvestBaskets() {
     }, [harvestBaskets, harvestDataSettled]);
 
     return (
-        <Suspense fallback={null}>
+        <GardenInitialAssetBoundary>
             {harvestBaskets.map((basket) => {
                 const placement = harvestBasketPlacements.get(
                     basket.raisedBed.id,
@@ -441,6 +466,6 @@ export function RaisedBedHarvestBaskets() {
                     />
                 );
             })}
-        </Suspense>
+        </GardenInitialAssetBoundary>
     );
 }

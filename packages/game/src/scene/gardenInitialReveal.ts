@@ -8,11 +8,12 @@ type RevealFrame = {
 /** One attempt per displayed garden. Renderer and asset cache outlive it. */
 export class GardenInitialReveal {
     private pending = 0;
-    private requiredAssetsReady = false;
+    private requiredModelsSettled = false;
+    private requiredModelFailed = false;
     private modelProgress = 0;
     private readonly loadingProgressListeners = new Set<() => void>();
+    private requestSettledFrame?: () => void;
     private hadError = false;
-    private expired = false;
     private maskedFrame = false;
     private confirming = false;
     private preArmed = false;
@@ -25,6 +26,14 @@ export class GardenInitialReveal {
         this.invalidateConfirmation();
         return () => {
             this.pending--;
+            if (this.assetsReadyForConfirmation) this.requestSettledFrame?.();
+        };
+    }
+
+    onAssetsSettled(requestFrame: () => void) {
+        this.requestSettledFrame = requestFrame;
+        return () => {
+            this.requestSettledFrame = undefined;
         };
     }
 
@@ -37,10 +46,20 @@ export class GardenInitialReveal {
         };
     };
 
-    setRequiredAssetsReady(ready: boolean, modelProgress = Number(ready)) {
-        this.requiredAssetsReady = ready;
-        if (!ready) this.invalidateConfirmation();
-        if (this.outcome || this.modelProgress >= modelProgress) return;
+    setRequiredModels(
+        { resident, total }: { resident: number; total: number },
+        failed: number,
+    ) {
+        if (this.outcome) return;
+        const previouslySettled = this.requiredModelsSettled;
+        const settled = resident + failed;
+        this.requiredModelsSettled = settled === total;
+        this.requiredModelFailed = failed > 0;
+        if (!this.requiredModelsSettled) this.invalidateConfirmation();
+        if (!previouslySettled && this.assetsReadyForConfirmation)
+            this.requestSettledFrame?.();
+        const modelProgress = total ? settled / total : 1;
+        if (this.modelProgress >= modelProgress) return;
         this.modelProgress = modelProgress;
         for (const listener of this.loadingProgressListeners) listener();
     }
@@ -53,16 +72,12 @@ export class GardenInitialReveal {
         this.maskedFrame = true;
     }
 
-    expire() {
-        this.expired = true;
-    }
-
     get needsFullFrame() {
-        return !this.outcome && (this.confirming || this.expired);
+        return !this.outcome && this.confirming;
     }
 
     get requiresCurrentShadows() {
-        return this.preArmed && !this.expired && !this.outcome;
+        return this.needsFullFrame;
     }
 
     /**
@@ -75,7 +90,6 @@ export class GardenInitialReveal {
             !rendered ||
             !this.hasCoveredFrame ||
             this.confirming ||
-            this.expired ||
             this.outcome ||
             !this.canConfirm(prerequisitesReady)
         )
@@ -103,10 +117,13 @@ export class GardenInitialReveal {
         if (this.outcome) return null;
         const masked = this.maskedFrame;
         this.maskedFrame = false;
+        // A terminal error can leave the scene with no drawable objects.
+        // The renderer must still submit and confirm its settled fallback.
+        const degraded = this.requiredModelFailed || this.hadError;
         if (
             !rendered ||
-            (!this.expired &&
-                (!nonempty || !this.canConfirm(prerequisitesReady)))
+            (!nonempty && !degraded) ||
+            !this.canConfirm(prerequisitesReady)
         ) {
             if (this.preArmed || !rendered) {
                 this.invalidateConfirmation();
@@ -118,20 +135,21 @@ export class GardenInitialReveal {
         }
         // Give initial frame callbacks and layout effects a chance to commit
         // camera, instance and uniform updates before the final live draw.
-        if (!this.confirming && !this.expired) {
+        if (!this.confirming) {
             this.confirming = true;
             return 'confirm';
         }
 
-        if (masked || (this.requiresCurrentShadows && !shadowsCurrent))
-            return 'confirm';
+        if (masked || !shadowsCurrent) return 'confirm';
 
-        this.outcome = this.expired || this.hadError ? 'degraded' : 'ready';
+        this.outcome = degraded ? 'degraded' : 'ready';
         return this.outcome;
     }
 
     get assetsReadyForConfirmation() {
-        return !this.outcome && this.requiredAssetsReady && this.pending === 0;
+        return (
+            !this.outcome && this.requiredModelsSettled && this.pending === 0
+        );
     }
 
     private canConfirm(prerequisitesReady: boolean) {

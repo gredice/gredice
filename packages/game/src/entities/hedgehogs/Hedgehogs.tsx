@@ -8,6 +8,7 @@ import {
     useSceneFixedTimeSeconds,
     useSceneRuntimeVisible,
 } from '../../scene/SceneTime';
+import { useGardenInitialDetail } from '../../scene/useGardenInitialDetail';
 import type { Stack } from '../../types/Stack';
 import { useGameState } from '../../useGameState';
 import { usePathfindingResult } from '../pathfinding/usePathfinding';
@@ -55,6 +56,10 @@ export function Hedgehogs({
     const plannedHabitats = usePathfindingResult(
         'hedgehogHabitats',
         habitatInput,
+    );
+    useGardenInitialDetail(
+        enabled && habitatInput !== null && plannedHabitats === undefined,
+        enabled && plannedHabitats === null,
     );
     const plannedHabitat = plannedHabitats?.[0];
     const habitat = useMemo((): HedgehogHabitat | undefined => {

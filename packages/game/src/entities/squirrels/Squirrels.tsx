@@ -13,6 +13,7 @@ import {
     useSceneFixedTimeSeconds,
     useSceneTimeInvalidation,
 } from '../../scene/SceneTime';
+import { useGardenInitialDetail } from '../../scene/useGardenInitialDetail';
 import type { Stack } from '../../types/Stack';
 import { useGameState } from '../../useGameState';
 import { usePathfindingResult } from '../pathfinding/usePathfinding';
@@ -93,6 +94,7 @@ export function Squirrels({
     );
     const habitatsPending =
         habitatInput !== null && plannedHabitats === undefined;
+    useGardenInitialDetail(habitatsPending, plannedHabitats === null);
     const habitats = useMemo(
         () =>
             plannedHabitats?.map((habitat) => ({
