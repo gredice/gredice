@@ -1,13 +1,12 @@
 'use client';
 
 import { Button } from '@gredice/ui/Button';
-import { useSearchParam } from '@gredice/ui/hooks';
 import { Close } from '@gredice/ui/icons';
 import { Spinner } from '@gredice/ui/Spinner';
 import { Stack } from '@gredice/ui/Stack';
 import { cx } from '@gredice/ui/utils';
 import { useGameFlags } from '../../GameFlagsContext';
-import { useAdventCalendar } from '../../hooks/useAdventCalendar';
+import type { useAdventCalendar } from '../../hooks/useAdventCalendar';
 import { useAdventDateSimulation } from '../../hud/AdventDateSimulationProvider';
 import { GameModal } from '../../shared-ui/game-modal';
 import { GameMedallionButton } from '../../shared-ui/game-pieces/GamePieces';
@@ -15,16 +14,17 @@ import { AdventCalendarFlow } from './AdventCalendarFlow';
 import { AdventReminderSettings } from './AdventReminderSettings';
 import { LiveAdventCalendarFlow } from './LiveAdventCalendarFlow';
 
-export function AdventModal() {
-    const [adventParam, setAdventParam] = useSearchParam('advent');
+export function AdventModal({
+    calendar,
+    onClose,
+}: {
+    calendar: ReturnType<typeof useAdventCalendar>;
+    onClose: () => void;
+}) {
     const { enableAdventCalendarRedesignFlag: redesign } = useGameFlags();
     const simulation = useAdventDateSimulation();
-    const calendar = useAdventCalendar(!simulation.active);
     const scope = calendar.scope;
 
-    if (adventParam !== 'open' || (!scope && !simulation.active)) return null;
-
-    const onClose = () => void setAdventParam(undefined);
     const isUnavailable = simulation.active
         ? simulation.calendarState === 'error'
         : calendar.isError;
