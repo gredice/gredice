@@ -1,7 +1,10 @@
 import { useFrame, useStore, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { DirectionalLight, Vector2 } from 'three';
-import { useSceneRenderRequest } from '../SceneTime';
+import {
+    useSceneRenderRequest,
+    useSceneSubmittedFrameFlush,
+} from '../SceneTime';
 import { getSceneRootRuntime } from '../sceneRootRuntime';
 import { sceneKeyLightName } from '../weather/sky/sceneKeyLight';
 import { createStaticPacketPreview } from './createStaticPacketPreview';
@@ -32,8 +35,20 @@ export default function WebGpuStaticPacketPreview({
     const gl = useThree((state) => state.gl);
     const runtime = getSceneRootRuntime(useStore());
     const requestRender = useSceneRenderRequest();
+    const flushSubmittedFrame = useSceneSubmittedFrameFlush();
+    const submitted = useRef(false);
     const session = useRef<Session | null>(null);
     const size = useRef(new Vector2());
+
+    useEffect(
+        () =>
+            runtime.subscribeAfterFrame(() => {
+                if (!submitted.current) return;
+                submitted.current = false;
+                flushSubmittedFrame(performance.now());
+            }),
+        [flushSubmittedFrame, runtime],
+    );
 
     useEffect(() => {
         const { shadowSize } = config;
@@ -207,10 +222,12 @@ export default function WebGpuStaticPacketPreview({
                                     : undefined;
                         }
                         active.light?.target.updateWorldMatrix(true, false);
-                        active.snapshot.draw(camera, active.light);
-                        if (active.canvas.style.display === 'none')
-                            active.showWebGpu();
-                        return;
+                        if (active.snapshot.draw(camera, active.light)) {
+                            submitted.current = true;
+                            if (active.canvas.style.display === 'none')
+                                active.showWebGpu();
+                            return;
+                        }
                     }
                 }
             } catch {

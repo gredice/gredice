@@ -62,6 +62,10 @@ function inspectGarden() {
         webGl2: gl.getContext() instanceof WebGL2RenderingContext,
         picks,
         draws: gl.info.render.calls,
+        webGlFrame: gl.info.render.frame,
+        frameReceipts:
+            globalThis.__grediceGameProfile?.runtimeFrameLoop
+                ?.r3fFrameCallbackCount,
         gpuPasses: globalThis.gpuPasses,
     };
 }
@@ -270,6 +274,11 @@ try {
         results.native.moved.gpuPasses.color > results.native.gpuPasses.color,
     );
     assert.equal(results.native.webGlRendersDuringMotion, 0);
+    assert.equal(results.native.moved.webGlFrame, results.native.webGlFrame);
+    assert.ok(
+        results.native.moved.frameReceipts > results.native.frameReceipts,
+        'WebGPU submissions must acknowledge the shared scene scheduler',
+    );
     assert.equal(
         results.native.moved.gpuPasses.shadow,
         results.native.gpuPasses.shadow,

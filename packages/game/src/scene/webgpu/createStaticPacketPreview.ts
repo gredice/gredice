@@ -162,7 +162,7 @@ export async function createStaticPacketPreview(
                             });
                             depthView = depth.createView();
                         }
-                        if (!depthView) return;
+                        if (!depthView) return false;
 
                         cameraMatrix.multiplyMatrices(
                             camera.projectionMatrix,
@@ -246,6 +246,7 @@ export async function createStaticPacketPreview(
                             lastLightMatrix.copy(lightMatrix);
                             shadowReady = true;
                         }
+                        return true;
                     },
                     destroy() {
                         geometry?.destroy();
