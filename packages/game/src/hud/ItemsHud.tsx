@@ -2372,7 +2372,10 @@ export function ItemsHud({
                 className={cx(
                     gameCardClassName,
                     // A dock along the bottom edge on phones, a centred tray above.
-                    'pointer-events-auto relative mx-3 mb-3 min-w-0 flex-1 px-2.5 pb-2 pt-0.5 md:mx-auto md:mb-4 md:w-fit md:max-w-[calc(100vw-1rem)] md:flex-none md:px-3 xl:mb-5',
+                    // The dock stops at the widest phone's width, so on small
+                    // tablets its slots keep a phone's spacing instead of
+                    // spreading out.
+                    'pointer-events-auto relative mx-3 mb-3 min-w-0 max-w-[26rem] flex-1 px-2.5 pb-2 pt-0.5 md:mx-auto md:mb-4 md:w-fit md:max-w-[calc(100vw-1rem)] md:flex-none md:px-3 xl:mb-5',
                     'motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4 motion-safe:duration-300 motion-safe:ease-out',
                     dropTargetVisible &&
                         blockOptionsDropZoneClassName(dropTargetActive),
