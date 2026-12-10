@@ -11,16 +11,18 @@ import {
     gardenAccountGroupsKeys,
     useGardenAccountGroups,
 } from './hooks/useGardenAccountGroups';
-import { useGardensKeys } from './hooks/useGardens';
 import { useSwitchGardenAccount } from './hooks/useSwitchGardenAccount';
 import { usePendingHudPlacementStore } from './hud/pendingHudPlacement';
+import type { WinterMode } from './useGameState';
 import { useCurrentGardenIdParam } from './useUrlState';
 
 export function GardenSelectionGate({
     children,
     disabled = false,
+    winterMode = 'summer',
 }: PropsWithChildren<{
     disabled?: boolean;
+    winterMode?: WinterMode;
 }>) {
     const queryClient = useQueryClient();
     const pendingStore = usePendingHudPlacementStore();
@@ -33,7 +35,11 @@ export function GardenSelectionGate({
         data: accountGroups,
         isError: accountGroupsError,
         isLoading: accountGroupsLoading,
-    } = useGardenAccountGroups(disabled);
+    } = useGardenAccountGroups(disabled, {
+        queryClient,
+        selectedGardenId,
+        winterMode,
+    });
     const { mutate: switchGardenAccount } = useSwitchGardenAccount();
 
     useEffect(() => {
@@ -150,10 +156,6 @@ export function GardenSelectionGate({
                                 isCurrent: group.accountId === targetAccountId,
                             })),
                     );
-                    void queryClient.invalidateQueries({
-                        exact: true,
-                        queryKey: useGardensKeys,
-                    });
                     switchingAccountIdRef.current = null;
                     setSelectionResolved(true);
                 },

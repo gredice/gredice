@@ -1,9 +1,5 @@
-import { clientAuthenticated, type GardenResponse } from '@gredice/client';
-import {
-    defaultGameBackgroundPaletteKey,
-    type GameBackgroundPaletteKey,
-    isGameBackgroundPaletteKey,
-} from '@gredice/js/gameBackground';
+import { clientAuthenticated } from '@gredice/client';
+import { defaultGameBackgroundPaletteKey } from '@gredice/js/gameBackground';
 import {
     type UseQueryResult,
     useQuery,
@@ -11,7 +7,6 @@ import {
 } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import { createAllAnimalDebugStacks } from '../entities/animals/allAnimalDebugStacks';
-import type { GardenPreviewImage } from '../gardenPreview';
 import { useIsLocalHudPreview } from '../localPreview';
 import {
     type LocalSandboxGarden,
@@ -37,6 +32,11 @@ import {
     type WinterMode,
 } from '../useGameState';
 import { useCurrentGardenIdParam } from '../useUrlState';
+import {
+    type CurrentGarden,
+    currentGardenKeys,
+    toCurrentGarden,
+} from './currentGardenData';
 import { getCurrentGardenQueryPolicy } from './currentGardenQueryPolicy';
 import { shareCurrentGardenQueryData } from './currentGardenStructuralSharing';
 import { resolveCurrentAccountGardenId } from './gardenSelection';
@@ -50,69 +50,20 @@ import {
     resolveMockGardenProfileReferenceDate,
 } from './mockGardenProfileFixtures';
 import { useGardenAccountGroups } from './useGardenAccountGroups';
-import { useGardens, useGardensKeys } from './useGardens';
+import { useGardens } from './useGardens';
 
 const GARDEN_POSITION_X_OFFSET = -1;
 const GARDEN_POSITION_Z_OFFSET = -1;
 
-export const currentGardenKeys = (
-    winterMode: WinterMode,
-    gardenId?: number | null,
-    mockGardenProfile?: MockGardenProfile,
-    localSandboxStorageKey?: string | null,
-    mockGardenVariant?: string | null,
-) => [
-    ...useGardensKeys,
-    'current',
-    winterMode,
-    ...(gardenId != null ? [gardenId] : []),
-    ...(localSandboxStorageKey
-        ? ['local-sandbox', localSandboxStorageKey]
-        : []),
-    ...(mockGardenProfile != null ? [mockGardenProfile] : []),
-    ...(mockGardenVariant ? [mockGardenVariant] : []),
-];
+export { type CurrentGarden, currentGardenKeys } from './currentGardenData';
 
-type useCurrentGardenResponse = Omit<
-    GardenResponse,
-    | 'backgroundPalette'
-    | 'farmId'
-    | 'latitude'
-    | 'longitude'
-    | 'stacks'
-    | 'createdAt'
-    | 'updatedAt'
-    | 'previewImage'
-    | 'previewImages'
-    | 'previewSourceRevision'
-> & {
-    backgroundPalette: GameBackgroundPaletteKey;
-    farmId?: number | null;
-    previewImage?: GardenPreviewImage | null;
-    previewImages?: GardenResponse['previewImages'];
-    previewSourceRevision?: string | null;
-    stacks: GardenStack[];
-    location: {
-        lat: number;
-        lon: number;
-    };
-};
-
-export type CurrentGarden = useCurrentGardenResponse;
-
-type MockRaisedBed = useCurrentGardenResponse['raisedBeds'][number];
+type MockRaisedBed = CurrentGarden['raisedBeds'][number];
 type MockRaisedBedField = MockRaisedBed['fields'][number];
 
 function mockDaysAgoIso(daysAgo: number, referenceDate: string) {
     const date = new Date(referenceDate);
     date.setDate(date.getDate() - daysAgo);
     return date.toISOString();
-}
-
-function normalizeGardenBackgroundPalette(value: unknown) {
-    return isGameBackgroundPaletteKey(value)
-        ? value
-        : defaultGameBackgroundPaletteKey;
 }
 
 function mockRaisedBedField(
@@ -455,7 +406,7 @@ function addProfileRaisedBedPair({
     fieldOffset: number;
     id: number;
     now: string;
-    raisedBeds: useCurrentGardenResponse['raisedBeds'];
+    raisedBeds: CurrentGarden['raisedBeds'];
     stackByPosition: Map<string, GardenStack>;
     x: number;
     z: number;
@@ -738,7 +689,7 @@ function addOperationRewardDebugRaisedBed({
 }: {
     fieldOffset: number;
     now: string;
-    raisedBeds: useCurrentGardenResponse['raisedBeds'];
+    raisedBeds: CurrentGarden['raisedBeds'];
     stackByPosition: Map<string, GardenStack>;
     state: OperationVisualRewardDebugBedState;
     scenario: OperationVisualRewardDebugScenario;
@@ -771,13 +722,13 @@ function denseMockGarden(
         MockGardenProfile,
         'dense' | 'dense-autumn' | 'plant-heavy'
     >,
-): useCurrentGardenResponse {
+): CurrentGarden {
     const now = resolveMockGardenProfileReferenceDate(profile);
     const { stackByPosition, stacks } = createDenseMockStacks(
         winterMode,
         profile === 'dense-autumn',
     );
-    const raisedBeds: useCurrentGardenResponse['raisedBeds'] = [];
+    const raisedBeds: CurrentGarden['raisedBeds'] = [];
 
     if (profile === 'plant-heavy') {
         let raisedBedId = 1;
@@ -814,7 +765,7 @@ function denseMockGarden(
 }
 
 function applyHighTargetOperationVisualFixture(
-    raisedBeds: useCurrentGardenResponse['raisedBeds'],
+    raisedBeds: CurrentGarden['raisedBeds'],
 ) {
     const heavyWeedRaisedBed = raisedBeds.find(
         (raisedBed) =>
@@ -914,10 +865,10 @@ function applyHighTargetOperationVisualFixture(
 function highTargetMockGarden(
     winterMode: WinterMode,
     operationVisuals = false,
-): useCurrentGardenResponse {
+): CurrentGarden {
     const now = resolveMockGardenProfileReferenceDate('high-target');
     const { stackByPosition, stacks } = createHighTargetMockStacks(winterMode);
-    const raisedBeds: useCurrentGardenResponse['raisedBeds'] = [];
+    const raisedBeds: CurrentGarden['raisedBeds'] = [];
 
     for (const fixture of highTargetMockGardenRaisedBedFixtures) {
         const raisedBed = addProfileRaisedBedPair({
@@ -953,7 +904,7 @@ function highTargetMockGarden(
     };
 }
 
-function faunaHeavyMockGarden(): useCurrentGardenResponse {
+function faunaHeavyMockGarden(): CurrentGarden {
     return {
         id: 99995,
         name: 'Profile fauna-heavy garden',
@@ -967,13 +918,11 @@ function faunaHeavyMockGarden(): useCurrentGardenResponse {
     };
 }
 
-function operationRewardDebugMockGarden(
-    winterMode: WinterMode,
-): useCurrentGardenResponse {
+function operationRewardDebugMockGarden(winterMode: WinterMode): CurrentGarden {
     const now = operationVisualRewardDebugTimestamp;
     const { stackByPosition, stacks } =
         createOperationRewardDebugStacks(winterMode);
-    const raisedBeds: useCurrentGardenResponse['raisedBeds'] = [];
+    const raisedBeds: CurrentGarden['raisedBeds'] = [];
 
     operationVisualRewardDebugScenarios.forEach((scenario, index) => {
         const row = Math.floor(index / 3);
@@ -1021,7 +970,7 @@ export function createMockGarden(
     winterMode: WinterMode,
     profile: MockGardenProfile,
     highTargetOperationVisuals = false,
-): useCurrentGardenResponse {
+): CurrentGarden {
     if (isOperationVisualRewardDebugProfile(profile)) {
         return operationRewardDebugMockGarden(winterMode);
     }
@@ -1050,7 +999,7 @@ export function createMockGarden(
               : 'Tree';
     const isHolidayMode = winterMode === 'holiday';
     const now = new Date().toISOString();
-    const raisedBeds: useCurrentGardenResponse['raisedBeds'] = [
+    const raisedBeds: CurrentGarden['raisedBeds'] = [
         {
             id: 1,
             name: 'Raised Bed 1',
@@ -1307,12 +1256,12 @@ export function mergeMockGardenSandbox(
     };
 }
 
-export function useCurrentGarden(): UseQueryResult<useCurrentGardenResponse | null> {
+export function useCurrentGarden(): UseQueryResult<CurrentGarden | null> {
     return useCurrentGardenQuery().query;
 }
 
 export type GardenBlockMutationTarget = {
-    garden: useCurrentGardenResponse;
+    garden: CurrentGarden;
     gardenQueryKey: ReturnType<typeof currentGardenKeys>;
     localSandboxStorageKey: string | null;
 };
@@ -1437,53 +1386,7 @@ export function useCurrentGardenQuery() {
             }
             const garden = await currentGardenResponse.json();
 
-            // Transform garden stacks from flat list to nested
-            const rootStacks = garden.stacks ?? [];
-            const stacks: GardenStack[] = [];
-
-            const xPositions = Object.keys(rootStacks);
-            for (const x of xPositions) {
-                const yPositions = Object.keys(rootStacks[x]);
-                for (const y of yPositions) {
-                    const blocks = rootStacks[x][y];
-                    stacks.push({
-                        position: createGardenPosition(Number(x), 0, Number(y)),
-                        blocks: blocks
-                            ? blocks.map((block) => {
-                                  return {
-                                      id: block.id,
-                                      name: block.name,
-                                      rotation: block.rotation ?? 0,
-                                      variant: block.variant,
-                                      message: block.message,
-                                      paidSunflowers: block.paidSunflowers,
-                                  };
-                              })
-                            : [],
-                    });
-                }
-            }
-
-            return {
-                id: garden.id,
-                name: garden.name,
-                isSandbox: garden.isSandbox,
-                isPublic: garden.isPublic,
-                backgroundPalette: normalizeGardenBackgroundPalette(
-                    garden.backgroundPalette,
-                ),
-                homeCamera: garden.homeCamera ?? null,
-                farmId: garden.farmId,
-                stacks,
-                location: {
-                    lat: garden.latitude,
-                    lon: garden.longitude,
-                },
-                previewImage: garden.previewImage,
-                previewImages: garden.previewImages,
-                previewSourceRevision: garden.previewSourceRevision,
-                raisedBeds: garden.raisedBeds,
-            };
+            return toCurrentGarden(garden);
         },
         structuralSharing: shareCurrentGardenQueryData,
         retry: false,
@@ -1500,6 +1403,9 @@ export function useCurrentGardenQuery() {
 
 export function useCurrentGardenCache() {
     const queryClient = useQueryClient();
+    const authenticatedGardenQueriesEnabled = useGameState(
+        (state) => state.authenticatedGardenQueriesEnabled,
+    );
     const isMock = useGameState((state) => state.isMock);
     const localSandboxStorageKey = useGameState(
         (state) => state.localSandboxStorageKey,
@@ -1509,9 +1415,14 @@ export function useCurrentGardenCache() {
     const isLocalSandbox = localSandboxStorageKey !== null;
     const highTargetOperationVisuals =
         isMock && isHighTargetOperationVisualsProfile(mockGardenProfile);
-    const { data: gardens } = useGardens(isMock || isLocalSandbox);
+    const { accountGardenQueriesEnabled } = getCurrentGardenQueryPolicy({
+        authenticatedGardenQueriesEnabled,
+        isLocalSandbox,
+        isMock,
+    });
+    const { data: gardens } = useGardens(!accountGardenQueriesEnabled);
     const { data: accountGroups } = useGardenAccountGroups(
-        isMock || isLocalSandbox,
+        !accountGardenQueriesEnabled,
     );
     let selectedGardenId: number | null = null;
     if (!isMock && !isLocalSandbox) {
@@ -1547,9 +1458,8 @@ export function useCurrentGardenCache() {
 
     return useCallback(
         () =>
-            queryClient.getQueryData<useCurrentGardenResponse | null>(
-                gardenQueryKey,
-            ) ?? null,
+            queryClient.getQueryData<CurrentGarden | null>(gardenQueryKey) ??
+            null,
         [gardenQueryKey, queryClient],
     );
 }
