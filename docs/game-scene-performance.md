@@ -13,6 +13,10 @@ uses Garden's retained dense scene to compare CPU culling with GPU-selected
 indirect draws and verify shadow depth and CPU picking parity. The same kernel
 also drives the opt-in static-packet preview on the Garden profile route.
 
+The [opaque Garden renderer benchmark](../packages/game/experiments/webgpu-culling/opaque-benchmark.md)
+compares the two Three.js renderers on a shared dry, fixed-time terrain and prop
+scene. The profile keeps the live Garden scene for controls and CPU picking.
+
 Before changing the default renderer, port the Garden GLSL material hooks and
 effects to WebGPU-compatible materials, then verify terrain, transparent
 layers, weather, fauna, outlines, and capture paths on the full scene. The

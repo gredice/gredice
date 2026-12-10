@@ -942,7 +942,13 @@ export function HoverOutlineEffect() {
 
     useSceneAfterFrame(
         useCallback(() => {
-            if (!registry || !hasActiveTargets) {
+            const opaquePreview = gl.domElement.dataset.gardenOpaqueRenderer;
+            if (
+                !registry ||
+                !hasActiveTargets ||
+                opaquePreview === 'webgpu' ||
+                opaquePreview === 'webgl'
+            ) {
                 return;
             }
             const targets = registry.getActiveTargets();

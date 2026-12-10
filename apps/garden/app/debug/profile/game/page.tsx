@@ -340,8 +340,22 @@ export default async function GameProfilePage({
     searchParams: GameProfileSearchParams;
 }) {
     const params = await searchParams;
-    const profileWebGpuStaticPackets = firstValue(params.renderer) === 'webgpu';
+    const renderer = firstValue(params.renderer);
     const mode = resolveMode(firstValue(params.mode));
+    const fixedTimeSeconds = resolveNonNegativeNumber(
+        firstValue(params.fixedTimeSeconds),
+    );
+    const profileWebGpuStaticPackets = renderer === 'webgpu';
+    const profileOpaqueRenderer =
+        mode === 'details' && fixedTimeSeconds !== null
+            ? renderer === 'webgpu-opaque'
+                ? 'webgpu'
+                : renderer === 'webgl-opaque'
+                  ? 'webgl'
+                  : undefined
+            : undefined;
+    const rendererPreviewActive =
+        profileWebGpuStaticPackets || Boolean(profileOpaqueRenderer);
     const autumnLaunchSize = resolveAutumnLaunchSize(
         firstValue(params.autumnLaunch),
     );
@@ -350,7 +364,7 @@ export default async function GameProfilePage({
         : null;
     const renderDetails = firstValue(params.details) !== '0';
     const deferDetails =
-        !profileWebGpuStaticPackets &&
+        !rendererPreviewActive &&
         renderDetails &&
         firstValue(params.deferDetails) === '1';
     const showLegend = firstValue(params.legend) !== '0';
@@ -372,9 +386,6 @@ export default async function GameProfilePage({
     const closeupRaisedBedId = resolvePositiveInteger(
         firstValue(params.closeupRaisedBedId),
     );
-    const fixedTimeSeconds = resolveNonNegativeNumber(
-        firstValue(params.fixedTimeSeconds),
-    );
     const outlineProfile = firstValue(params.outline) === '1';
     const placementProfile = firstValue(params.placement) === '1';
     const operationVisuals =
@@ -388,7 +399,7 @@ export default async function GameProfilePage({
         firstValue(params.avatar),
         mockGardenProfile !== 'fauna-heavy',
     );
-    const staticSceneCacheMode = profileWebGpuStaticPackets
+    const staticSceneCacheMode = rendererPreviewActive
         ? 'legacy'
         : resolveGameProfileStaticSceneCache(
               firstValue(params.staticSceneCache),
@@ -559,6 +570,7 @@ export default async function GameProfilePage({
                 coordinateInitialReveal={deferDetails}
                 renderDetails={deferDetails ? undefined : renderDetails}
                 profileWebGpuStaticPackets={profileWebGpuStaticPackets}
+                profileOpaqueRenderer={profileOpaqueRenderer}
                 staticOpaqueSceneCache={staticSceneCacheMode === 'cache'}
                 weather={
                     leafWind === undefined

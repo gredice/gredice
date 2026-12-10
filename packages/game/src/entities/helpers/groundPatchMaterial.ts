@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Color, type Material, MeshStandardMaterial, Vector2 } from 'three';
+import { Color, Material, MeshStandardMaterial, Vector2 } from 'three';
 import {
     bindFrostSurfaceUniforms,
     type FrostSurfaceUniforms,
@@ -12,6 +12,7 @@ import {
     getGardenMaterialInstalledShaderHookSignature,
     registerGardenMaterialShaderHooks,
 } from '../../scene/gardenMaterials';
+import type { MaterialShaderHooks } from '../../scene/inactiveMaterialShader';
 import { inheritGardenMaterialOrigin } from '../../scene/resources/gardenMaterialOrigins';
 import { seasonalRoles } from '../../scene/seasonalRoles';
 import { weatherUniformKey } from '../../scene/weatherSurfaceMaterial';
@@ -163,6 +164,24 @@ const staticGroundPatchShaderHookPairs = new WeakMap<
     Material['onBeforeCompile'],
     Material['customProgramCacheKey']
 >();
+
+const dryGroundPatchShaders = new WeakMap<
+    Material['onBeforeCompile'],
+    {
+        cacheKey: Material['customProgramCacheKey'];
+        preset: GroundPatchPreset;
+        vertexPattern: boolean;
+    }
+>();
+
+/** The authored base pattern for a dry standard material. Callback identity
+ * follows stock packet clones and rejects arbitrary shader decorators. */
+export function readDryGroundPatchShader(hooks: MaterialShaderHooks) {
+    const pattern = dryGroundPatchShaders.get(hooks.onBeforeCompile);
+    return pattern?.cacheKey === hooks.customProgramCacheKey
+        ? pattern
+        : undefined;
+}
 
 export function hasStaticGroundPatchMaterialShaderHooks({
     customProgramCacheKey,
@@ -549,6 +568,10 @@ export function applyGroundPatchMaterial(
     }
     const baseHookSignature =
         getGardenMaterialInstalledShaderHookSignature(material);
+    const stockSource =
+        material.onBeforeCompile === Material.prototype.onBeforeCompile &&
+        material.customProgramCacheKey ===
+            Material.prototype.customProgramCacheKey;
     const originalOnBeforeCompile = material.onBeforeCompile.bind(material);
     const originalCustomProgramCacheKey =
         material.customProgramCacheKey.bind(material);
@@ -676,6 +699,13 @@ export function applyGroundPatchMaterial(
         onBeforeCompile,
         customProgramCacheKey,
     );
+    if (stockSource && !hasWetPatches && !options.frost) {
+        dryGroundPatchShaders.set(onBeforeCompile, {
+            cacheKey: customProgramCacheKey,
+            preset,
+            vertexPattern,
+        });
+    }
     if (baseHookSignature) {
         // The decorator is a pure function of these inputs, so equal patched
         // materials can share one instance and one static render packet.
