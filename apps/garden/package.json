@@ -49,7 +49,7 @@
         "generate:advent-calendar-art": "node scripts/generate-advent-calendar-art.mjs",
         "generate:models-types": "node ../../scripts/generate-game-model-types.mjs",
         "test:local": "pnpm run test:prepare && pnpm run test:run",
-        "test:posthog": "node --import tsx --test ./lib/posthog-server.node.spec.ts"
+        "test:posthog": "node --import tsx --test ./lib/posthog-server.node.spec.ts ./lib/analytics/*.node.spec.ts"
     },
     "dependencies": {
         "@flags-sdk/vercel": "1.6.2",

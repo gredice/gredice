@@ -17,7 +17,7 @@ const staticDataLoaders = [
     '../lib/sunflowerPackages.ts',
 ] as const;
 
-const twelveHourCatalogueRevalidationPages = [
+const dailyCatalogueRevalidationPages = [
     '../app/biljke/[alias]/page.tsx',
     '../app/biljke/[alias]/sorte/[sortAlias]/page.tsx',
     '../app/radnje/page.tsx',
@@ -42,20 +42,20 @@ test('static page data loaders do not call the public API', () => {
     }
 });
 
-test('catalogue pages declare a twelve-hour revalidation interval', () => {
-    for (const relativePath of twelveHourCatalogueRevalidationPages) {
+test('catalogue pages declare a daily revalidation interval', () => {
+    for (const relativePath of dailyCatalogueRevalidationPages) {
         const source = readFileSync(
             new URL(relativePath, import.meta.url),
             'utf8',
         );
-        assert.match(source, /export const revalidate = 43200;/u, relativePath);
+        assert.match(source, /export const revalidate = 86400;/u, relativePath);
     }
 
     const nextConfig = readFileSync(
         new URL('../next.config.ts', import.meta.url),
         'utf8',
     );
-    assert.match(nextConfig, /expireTime: 54000,/u);
+    assert.match(nextConfig, /expireTime: 97200,/u);
 });
 
 test('plant detail pages remain compatible with static generation', () => {
@@ -65,7 +65,7 @@ test('plant detail pages remain compatible with static generation', () => {
     );
 
     assert.match(source, /export async function generateStaticParams\(\)/u);
-    assert.match(source, /export const revalidate = 43200;/u);
+    assert.match(source, /export const revalidate = 86400;/u);
     assert.doesNotMatch(
         source,
         /flags\/next|recipesFlag|\bheaders\(|\bcookies\(|force-dynamic/u,

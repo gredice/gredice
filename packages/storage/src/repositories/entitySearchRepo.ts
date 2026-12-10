@@ -1,3 +1,5 @@
+import { publicReadCached } from '../cache/publicReadCache';
+import { publicCatalogTables } from '../cache/publicReadTables';
 import 'server-only';
 import {
     publicSearchCategoryForDirectoryEntityType,
@@ -749,7 +751,29 @@ export async function rebuildDirectorySearchIndex() {
         refreshedCount: publishedIds.length,
     };
 }
-export async function searchDirectoryEntities({
+export function searchDirectoryEntities(
+    options: SearchDirectoryEntitiesOptions,
+) {
+    const query = normalizeDirectorySearchText(options.query);
+    if (query.length < minSearchQueryLength) return Promise.resolve([]);
+    const filter = normalizeFilterValues(options.entityTypeNames).sort();
+    const category = normalizeFilterValues(options.publicCategories).sort();
+    const key = JSON.stringify([
+        'directory-search',
+        query,
+        filter,
+        category,
+        searchLimit(options.limit),
+        options.after,
+    ]);
+    return publicReadCached(
+        key,
+        () => readDirectorySearch(options),
+        publicCatalogTables,
+    );
+}
+
+async function readDirectorySearch({
     query,
     entityTypeNames,
     publicCategories,

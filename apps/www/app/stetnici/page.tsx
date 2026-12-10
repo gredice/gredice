@@ -22,7 +22,7 @@ const pageDescription =
     'Pregled štetnika koji mogu napasti biljke u gredicama, s pogođenim biljkama i preporučenim radnjama.';
 const pageCategory = 'Zdravlje biljaka';
 
-export const revalidate = 3600;
+export const revalidate = 86400;
 export const metadata: Metadata = createPublicMetadata({
     title: 'Štetnici biljaka',
     description: pageDescription,

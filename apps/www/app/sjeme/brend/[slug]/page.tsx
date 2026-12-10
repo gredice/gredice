@@ -24,7 +24,7 @@ import {
     seedPrimaryImageUrl,
 } from '../../seedPresentation';
 
-export const revalidate = 3600;
+export const revalidate = 86400;
 
 function stringParam(value: string | string[] | undefined) {
     return Array.isArray(value) ? (value[0] ?? '') : (value ?? '');

@@ -5,13 +5,19 @@
     "schedules": {
         "live-flush": {
             "path": "/api/live/flush",
-            "schedule": "*/10 * * * *",
+            "schedule": "0 * * * *",
+            "requestMethod": "GET",
+            "jitter": 1
+        },
+        "live-pressure": {
+            "path": "/api/live/pressure",
+            "schedule": "5-55/5 * * * *",
             "requestMethod": "GET",
             "jitter": 1
         },
         "live-retention": {
             "path": "/api/live/retention",
-            "schedule": "7 * * * *",
+            "schedule": "0 * * * *",
             "requestMethod": "GET",
             "jitter": 1
         }

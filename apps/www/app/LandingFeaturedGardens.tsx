@@ -446,6 +446,7 @@ export function LandingFeaturedGardens({
                     canStart={carouselVisible && sceneVisible}
                     garden={displayedGarden}
                     onSceneSettled={markSceneSettled}
+                    onRequestScene={() => setAutoplayPaused(true)}
                     prioritizePreview={
                         displayedGarden.garden.id ===
                         featuredGardens[0]?.garden.id

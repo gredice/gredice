@@ -4,6 +4,7 @@ export const DEFAULT_ADMIN_TIME_ZONE = 'Europe/Zagreb';
 
 export const SettingsKeys = {
     AdminGeneral: 'admin.general',
+    PublicReadCache: 'infrastructure.public-read-cache.v1',
     DashboardQuickActions: 'dashboard.quick_actions',
     GoogleCalendar: 'integrations.google_calendar',
 } as const;
@@ -30,6 +31,7 @@ export type GoogleCalendarSettingValue = {
 };
 
 export type SettingValue =
+    | { publicReadCacheEpoch: string }
     | AdminGeneralSettingValue
     | DashboardQuickActionsSettingValue
     | GoogleCalendarSettingValue;

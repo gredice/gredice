@@ -8,8 +8,9 @@ import {
     getCmsPageBySlug,
     getCommunityEditableFieldsForEntity,
     getEntityDisplayLabels,
-    getEntityFormatted,
+    getPublishedCmsPageBySlug,
     getPublishedEntitiesFormattedPage,
+    getPublishedEntityFormatted,
     getUser,
     listCommunityEditRequestsForSubmitter,
     listPublishedCmsPages,
@@ -193,7 +194,7 @@ const app = {
             const page = cursorPage(rows, query.limit, (row) =>
                 codec.encode(row.position),
             );
-            setCacheControl(context, cacheControlPresets.directories);
+            setCacheControl(context, cacheControlPresets.publicRead);
             return context.json({
                 nextCursor: page.nextCursor,
                 query: query.q,
@@ -230,7 +231,7 @@ const app = {
             const page = cursorPage(pages, limit, (row) =>
                 pagesCursor.encode(row.id),
             );
-            setCacheControl(context, cacheControlPresets.directories);
+            setCacheControl(context, cacheControlPresets.publicRead);
             return context.json({
                 nextCursor: page.nextCursor,
                 items: page.items.map(({ id: _id, ...summary }) => summary),
@@ -256,7 +257,9 @@ const app = {
                 Boolean(expectedPreviewSecret) &&
                 previewSecret === expectedPreviewSecret;
 
-            const page = await getCmsPageBySlug(slug);
+            const page = canAccessDraft
+                ? await getCmsPageBySlug(slug)
+                : await getPublishedCmsPageBySlug(slug);
             if (
                 !page ||
                 (!canAccessDraft &&
@@ -285,7 +288,7 @@ const app = {
             if (canAccessDraft) {
                 context.header('Cache-Control', 'private, no-store');
             } else {
-                setCacheControl(context, cacheControlPresets.directories);
+                setCacheControl(context, cacheControlPresets.publicRead);
             }
             return context.json({
                 slug: page.slug,
@@ -334,7 +337,7 @@ const app = {
                         cursor === undefined ? undefined : codec.decode(cursor),
                 },
             );
-            setCacheControl(context, cacheControlPresets.directories);
+            setCacheControl(context, cacheControlPresets.publicRead);
             return context.json(
                 cursorPage(entities, limit, (row) => codec.encode(row.id)),
             );
@@ -359,14 +362,16 @@ const app = {
                 );
             }
             const entity =
-                await getEntityFormatted<EntityStandardized>(entityIdNumber);
+                await getPublishedEntityFormatted<EntityStandardized>(
+                    entityIdNumber,
+                );
             if (!entity || entity.entityType?.name !== entityType) {
                 return context.json(
                     { error: 'Entity not found' },
                     { status: 404 },
                 );
             }
-            setCacheControl(context, cacheControlPresets.directories);
+            setCacheControl(context, cacheControlPresets.publicRead);
             return context.json(entity);
         },
     ),

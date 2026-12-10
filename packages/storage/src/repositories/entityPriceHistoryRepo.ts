@@ -2,6 +2,7 @@ import 'server-only';
 import type { AnchorPrice } from '@gredice/js/pricing';
 import { and, desc, eq, gte, inArray } from 'drizzle-orm';
 import { storage } from '..';
+import { publicReadCached } from '../cache/publicReadCache';
 import {
     attributeDefinitions,
     entityRevisions,
@@ -119,74 +120,88 @@ export async function getEntityPriceHistory(
         new Set(requests.map((request) => request.attributeName)),
     );
 
-    const definitions = await storage()
-        .select({
-            id: attributeDefinitions.id,
-            entityTypeName: attributeDefinitions.entityTypeName,
-            category: attributeDefinitions.category,
-            name: attributeDefinitions.name,
-        })
-        .from(attributeDefinitions)
-        .where(
-            and(
-                inArray(attributeDefinitions.entityTypeName, entityTypeNames),
-                inArray(attributeDefinitions.category, categories),
-                inArray(attributeDefinitions.name, names),
-                eq(attributeDefinitions.isDeleted, false),
-            ),
-        );
-    const requestedPaths = new Set(
-        requests.map((request) =>
-            attributePath(
-                request.entityTypeName,
-                request.attributeCategory,
-                request.attributeName,
-            ),
-        ),
-    );
-    const matchingDefinitions = definitions.filter((definition) =>
-        requestedPaths.has(
-            attributePath(
-                definition.entityTypeName,
-                definition.category,
-                definition.name,
-            ),
-        ),
-    );
-    const definitionIds = matchingDefinitions.map(
-        (definition) => definition.id,
-    );
-    const entityIds = Array.from(
-        new Set(requests.map((request) => request.entityId)),
-    );
-    const revisions =
-        definitionIds.length === 0
-            ? []
-            : await storage()
-                  .select({
-                      entityId: entityRevisions.entityId,
-                      attributeDefinitionId:
-                          entityRevisions.attributeDefinitionId,
-                      action: entityRevisions.action,
-                      previousValue: entityRevisions.previousValue,
-                      nextValue: entityRevisions.nextValue,
-                      createdAt: entityRevisions.createdAt,
-                  })
-                  .from(entityRevisions)
-                  .where(
-                      and(
-                          inArray(entityRevisions.entityId, entityIds),
-                          inArray(
-                              entityRevisions.attributeDefinitionId,
-                              definitionIds,
-                          ),
-                          gte(entityRevisions.createdAt, since),
-                      ),
-                  )
-                  .orderBy(
-                      desc(entityRevisions.createdAt),
-                      desc(entityRevisions.id),
-                  );
+    const earliest = new Date(since);
+    earliest.setUTCHours(0, 0, 0, 0);
+    const { matchingDefinitions, revisions } =
+        await publicReadCached(`price-history:${JSON.stringify(requests)}:${earliest.toISOString()}`, async () => {
+            const definitions = await storage()
+                .select({
+                    id: attributeDefinitions.id,
+                    entityTypeName: attributeDefinitions.entityTypeName,
+                    category: attributeDefinitions.category,
+                    name: attributeDefinitions.name,
+                })
+                .from(attributeDefinitions)
+                .where(
+                    and(
+                        inArray(
+                            attributeDefinitions.entityTypeName,
+                            entityTypeNames,
+                        ),
+                        inArray(attributeDefinitions.category, categories),
+                        inArray(attributeDefinitions.name, names),
+                        eq(attributeDefinitions.isDeleted, false),
+                    ),
+                );
+            const requestedPaths = new Set(
+                requests.map((request) =>
+                    attributePath(
+                        request.entityTypeName,
+                        request.attributeCategory,
+                        request.attributeName,
+                    ),
+                ),
+            );
+            const matchingDefinitions = definitions.filter((definition) =>
+                requestedPaths.has(
+                    attributePath(
+                        definition.entityTypeName,
+                        definition.category,
+                        definition.name,
+                    ),
+                ),
+            );
+            const definitionIds = matchingDefinitions.map(
+                (definition) => definition.id,
+            );
+            const entityIds = Array.from(
+                new Set(requests.map((request) => request.entityId)),
+            );
+            const revisions =
+                definitionIds.length === 0
+                    ? []
+                    : await storage()
+                          .select({
+                              entityId: entityRevisions.entityId,
+                              attributeDefinitionId:
+                                  entityRevisions.attributeDefinitionId,
+                              action: entityRevisions.action,
+                              previousValue: entityRevisions.previousValue,
+                              nextValue: entityRevisions.nextValue,
+                              createdAt: entityRevisions.createdAt,
+                          })
+                          .from(entityRevisions)
+                          .where(
+                              and(
+                                  inArray(entityRevisions.entityId, entityIds),
+                                  inArray(
+                                      entityRevisions.attributeDefinitionId,
+                                      definitionIds,
+                                  ),
+                                  gte(entityRevisions.createdAt, earliest),
+                              ),
+                          )
+                          .orderBy(
+                              desc(entityRevisions.createdAt),
+                              desc(entityRevisions.id),
+                          );
+            return { matchingDefinitions, revisions };
+        }, [
+            'attribute_definitions',
+            'entity_revisions',
+            'entities',
+            'entity_types',
+        ]);
     const definitionIdsByPath = new Map(
         matchingDefinitions.map((definition) => [
             attributePath(
@@ -200,7 +215,11 @@ export async function getEntityPriceHistory(
     const revisionsByPath = new Map<string, PriceRevision[]>();
 
     for (const revision of revisions) {
-        if (revision.attributeDefinitionId === null) {
+        if (
+            revision.attributeDefinitionId === null ||
+            revision.createdAt < since ||
+            revision.createdAt > now
+        ) {
             continue;
         }
         const path = revisionPath(

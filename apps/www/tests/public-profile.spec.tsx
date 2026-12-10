@@ -86,11 +86,46 @@ test.beforeEach(async ({ page }) => {
     });
 });
 
+test('keeps the profile and garden preview browsable without requesting the scene or block statistics', async ({
+    mount,
+    page,
+}) => {
+    const requests: string[] = [];
+    page.on('request', (request) => {
+        if (
+            /\/api\/(gardens\/\d+\/public|directories\/entities\/block)/.test(
+                request.url(),
+            )
+        ) {
+            requests.push(request.url());
+        }
+    });
+    await mount(<PublicProfileHarness profile={profile} />);
+    await page
+        .getByRole('radio', { name: 'Cvjetni vrt' })
+        .locator('..')
+        .click();
+    const preview = page.getByRole('region', { name: 'Vrt: Cvjetni vrt' });
+    await expect(
+        preview.getByRole('link', { name: 'Posjeti vrt' }),
+    ).toHaveAttribute('href', '/vrtovi/2');
+    expect(requests).toEqual([]);
+    await preview.getByRole('button', { name: 'Prikaži 3D vrt' }).click();
+    await expect(page.getByTestId('garden-scene')).toHaveAttribute(
+        'data-garden-id',
+        '2',
+    );
+    expect(requests.some((url) => url.endsWith('/gardens/2/public'))).toBe(
+        true,
+    );
+});
+
 test('shows custom award milestones and visible gardens without exposing the login name', async ({
     mount,
     page,
 }) => {
     await mount(<PublicProfileHarness profile={profile} />);
+    await page.getByRole('button', { name: 'Prikaži 3D vrt' }).click();
     await expect(
         page.getByRole('link', { name: 'Kako funkcioniraju XP i razine?' }),
     ).toHaveAttribute('href', '/iskustvo-i-razine');
@@ -206,6 +241,7 @@ test('switches the preview with keyboard selection and keeps the scene mounted',
     page,
 }) => {
     await mount(<PublicProfileHarness profile={profile} />);
+    await page.getByRole('button', { name: 'Prikaži 3D vrt' }).click();
     const scene = page.getByTestId('garden-scene');
     await expect(scene).toHaveAttribute('data-garden-id', '1');
     await scene.evaluate((element) =>
@@ -260,6 +296,7 @@ test('keeps garden facts available if optional block statistics cannot load', as
         route.fulfill({ status: 503, json: {} }),
     );
     await mount(<PublicProfileHarness profile={profile} />);
+    await page.getByRole('button', { name: 'Prikaži 3D vrt' }).click();
     const details = page.getByRole('region', { name: 'Vrt: Povrtnjak' });
     await expect(details.getByText('Biljaka').locator('..')).toContainText('1');
     await expect(
@@ -295,6 +332,7 @@ test('keeps a pending like on its original garden while switching gardens', asyn
         await route.fulfill({ json: { liked: true, likeCount: 8 } });
     });
     await mount(<PublicProfileHarness profile={profile} />);
+    await page.getByRole('button', { name: 'Prikaži 3D vrt' }).click();
     await page
         .getByRole('button', { name: 'Lajkaj vrt, 7', exact: true })
         .click();
@@ -331,6 +369,7 @@ test('keeps the latest selected garden when an earlier request finishes late', a
         await route.fulfill({ json: gardenDetails[1] });
     });
     await mount(<PublicProfileHarness profile={profile} />);
+    await page.getByRole('button', { name: 'Prikaži 3D vrt' }).click();
     const scene = page.getByTestId('garden-scene');
     await expect(scene).toHaveAttribute('data-garden-id', '1');
     await page
@@ -366,6 +405,7 @@ test('cancels an intermediate transition as soon as a newer garden starts loadin
         await route.fulfill({ json: gardenDetails[2] });
     });
     await mount(<PublicProfileHarness profile={profile} />);
+    await page.getByRole('button', { name: 'Prikaži 3D vrt' }).click();
     const scene = page.getByTestId('garden-scene');
     await expect(scene).toHaveAttribute('data-garden-id', '1');
     await page
@@ -397,6 +437,7 @@ test('recovers from a failed garden request', async ({ mount, page }) => {
             : route.fulfill({ json: gardenDetails[1] }),
     );
     await mount(<PublicProfileHarness profile={profile} />);
+    await page.getByRole('button', { name: 'Prikaži 3D vrt' }).click();
     await page
         .getByRole('radio', { name: 'Cvjetni vrt' })
         .locator('..')
@@ -428,6 +469,7 @@ test('fits mobile with long garden names and supports reduced motion', async ({
             }}
         />,
     );
+    await page.getByRole('button', { name: 'Prikaži 3D vrt' }).click();
     await expect(page.getByRole('radio', { name: longName })).toBeChecked();
     expect(
         await page.evaluate(
@@ -550,7 +592,14 @@ for (const width of [360, 1280]) {
         // The garden preview fades in; let it settle so axe reads final colours.
         await page.evaluate(() =>
             Promise.all(
-                document.getAnimations().map((animation) => animation.finished),
+                document
+                    .getAnimations()
+                    .filter(
+                        (animation) =>
+                            animation.effect?.getTiming().iterations !==
+                            Infinity,
+                    )
+                    .map((animation) => animation.finished),
             ),
         );
         expect((await new AxeBuilder({ page }).analyze()).violations).toEqual(

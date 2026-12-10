@@ -12,6 +12,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { PublicEmptyState } from '../../../components/shared/placeholders/PublicEmptyState';
 import { KnownPages } from '../../../src/KnownPages';
+import { PublicGardenPreviewImage } from '../../vrtovi/PublicGardenPreviewImage';
 import { PublicGardenStatsAccordion } from '../../vrtovi/PublicGardenStatsAccordion';
 import { PublicGardenSummary } from '../../vrtovi/PublicGardenSummary';
 import {
@@ -27,18 +28,19 @@ export function PublicProfileGardens({
     const [selectedGardenId, setSelectedGardenId] = useState<number | null>(
         null,
     );
+    const [showScene, setShowScene] = useState(false);
     const activeGarden =
         gardens.find((garden) => garden.id === selectedGardenId) ?? gardens[0];
     const blockDataQuery = useQuery({
         queryKey: ['public-garden-stat-blocks'],
-        enabled: Boolean(activeGarden),
+        enabled: showScene && Boolean(activeGarden),
         queryFn: async () => getDirectoryEntities('/entities/block'),
         staleTime: 60 * 60 * 1000,
         retry: false,
     });
     const gardenQuery = useQuery({
         queryKey: ['public-garden', activeGarden?.id],
-        enabled: Boolean(activeGarden),
+        enabled: showScene && Boolean(activeGarden),
         queryFn: async () => {
             const response = await clientPublic().api.gardens[
                 ':gardenId'
@@ -101,11 +103,48 @@ export function PublicProfileGardens({
                     <section
                         id="profile-garden-preview"
                         aria-label={`Vrt: ${activeGarden.name}`}
-                        aria-busy={!gardenQuery.error && isSwitchingGarden}
+                        aria-busy={
+                            showScene && !gardenQuery.error && isSwitchingGarden
+                        }
                         className="overflow-hidden rounded-3xl border border-b-4 border-tertiary bg-card"
                     >
                         <div className="relative h-[420px] sm:h-[520px]">
-                            {gardenQuery.error ? (
+                            {!showScene ? (
+                                <>
+                                    <PublicGardenPreviewImage
+                                        className="h-full"
+                                        gardenName={activeGarden.name}
+                                        dayPreviewImageUrl={
+                                            activeGarden.dayPreviewImageUrl
+                                        }
+                                        nightPreviewImageUrl={
+                                            activeGarden.nightPreviewImageUrl
+                                        }
+                                        sizes="(min-width: 1024px) 960px, 100vw"
+                                    />
+                                    <div className="absolute inset-x-0 bottom-5 flex flex-wrap items-center justify-center gap-2">
+                                        <h3 className="rounded-full bg-card px-3 py-1 font-semibold">
+                                            {activeGarden.name}
+                                        </h3>
+                                        <Button
+                                            variant="outlined"
+                                            className="bg-card"
+                                            onClick={() => setShowScene(true)}
+                                        >
+                                            Prikaži 3D vrt
+                                        </Button>
+                                        <Button
+                                            href={KnownPages.PublicGarden(
+                                                activeGarden.id,
+                                            )}
+                                            variant="outlined"
+                                            className="bg-card"
+                                        >
+                                            Posjeti vrt
+                                        </Button>
+                                    </div>
+                                </>
+                            ) : gardenQuery.error ? (
                                 <div
                                     role="alert"
                                     className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center"
@@ -148,7 +187,7 @@ export function PublicProfileGardens({
                                 </>
                             )}
                         </div>
-                        {displayedGarden && !gardenQuery.error && (
+                        {showScene && displayedGarden && !gardenQuery.error && (
                             <div
                                 className="border-t bg-card"
                                 inert={isSwitchingGarden}

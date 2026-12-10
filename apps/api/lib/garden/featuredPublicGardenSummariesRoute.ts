@@ -11,7 +11,7 @@ export function featuredPublicGardenSummariesRoute(
         '/public/featured/summaries',
         describeRoute({
             description:
-                'Get up to ten featured public garden summaries, with public owner fields and current day/night preview URLs. Ranking and active-plant counts share a 30–60 minute cache; every response rechecks public visibility and current preview metadata. Full scenes are loaded separately when opened.',
+                'Get up to ten featured public garden summaries, with public owner fields and current day/night preview URLs. The public projection refreshes on changes to visibility, preview metadata and ranking inputs. Full scenes are loaded separately when opened.',
             security: publicSecurity,
         }),
         async (context) => {
@@ -37,8 +37,7 @@ export function featuredPublicGardenSummariesRoute(
                         },
                     );
                 }
-                // Shared caching belongs to the ranking/count read model. Do not
-                // cache this visibility-checked response at a browser/CDN layer.
+                // Browser/CDN copies cannot participate in publication revocation.
                 context.header('Cache-Control', 'no-store');
                 context.header(
                     'Server-Timing',

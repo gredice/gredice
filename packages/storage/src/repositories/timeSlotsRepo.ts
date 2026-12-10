@@ -1,5 +1,6 @@
 import 'server-only';
 import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
+import { publicReadCached } from '../cache/publicReadCache';
 import { bustDeliveryRequestsCache } from '../cache/scheduleCache';
 import { assertTimeSlotClosesBeforeStart } from '../helpers/timeSlotAutomation';
 import {
@@ -232,10 +233,10 @@ export async function getTimeSlots(params: GetTimeSlotsParams = {}) {
     });
 }
 
-export function listTimeSlotsPage(
+async function readTimeSlotsPage(
     params: GetTimeSlotsParams,
     page: {
-        limit: number;
+        limit?: number;
         after?: { id: number; startAt: string };
     },
 ) {
@@ -256,6 +257,57 @@ export function listTimeSlotsPage(
         with: { location: true },
         limit: page.limit,
     });
+}
+
+// Calendar pages use rolling millisecond bounds. A bounded UTC-day envelope
+// lets consecutive requests share the same rows while retaining exact cutoffs.
+export async function listTimeSlotsPage(
+    params: GetTimeSlotsParams,
+    page: { limit: number; after?: { id: number; startAt: string } },
+) {
+    const { fromDate, toDate } = params;
+    const tables = ['time_slots', 'pickup_locations'];
+    if (
+        !fromDate ||
+        !toDate ||
+        toDate.getTime() - fromDate.getTime() > 32 * 86_400_000
+    ) {
+        return publicReadCached(
+            `delivery-slots-page:${JSON.stringify([params, page])}`,
+            () => readTimeSlotsPage(params, page),
+            tables,
+        );
+    }
+    const start = new Date(fromDate);
+    start.setUTCHours(0, 0, 0, 0);
+    const end = new Date(toDate);
+    end.setUTCHours(24, 0, 0, 0);
+    const envelope = { ...params, fromDate: start, toDate: end };
+    const rows = await publicReadCached(
+        `delivery-slots:${JSON.stringify(envelope)}`,
+        () => readTimeSlotsPage(envelope, {}),
+        tables,
+    );
+    const micros = (date: Date) => date.toISOString().replace('Z', '000Z');
+    const from = micros(fromDate);
+    const to = micros(toDate);
+    const boundary = page.after;
+    // Keep Postgres microseconds when comparing a cursor to rows sharing a millisecond.
+    const cursorTime = boundary?.startAt.replace(
+        /(?:\.(\d+))?Z$/,
+        (_, fraction = '') => `.${fraction.padEnd(6, '0')}Z`,
+    );
+    return rows
+        .filter(
+            (row) =>
+                row.cursorStartAt >= from &&
+                row.cursorStartAt <= to &&
+                (!boundary ||
+                    !cursorTime ||
+                    row.cursorStartAt > cursorTime ||
+                    (row.cursorStartAt === cursorTime && row.id > boundary.id)),
+        )
+        .slice(0, page.limit);
 }
 
 function timeSlotConditions(params: GetTimeSlotsParams) {

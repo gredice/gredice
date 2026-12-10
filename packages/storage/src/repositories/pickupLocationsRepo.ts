@@ -1,5 +1,6 @@
 import 'server-only';
 import { and, desc, eq, sql } from 'drizzle-orm';
+import { publicReadCached } from '../cache/publicReadCache';
 import {
     type InsertPickupLocation,
     pickupLocations,
@@ -26,22 +27,30 @@ export function listPickupLocationsPage(page: {
     limit: number;
     after?: { id: number; createdAt: string };
 }) {
-    return storage().query.pickupLocations.findMany({
-        extras: {
-            cursorCreatedAt:
-                sql<string>`to_char(${pickupLocations.createdAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
-                    'cursor_created_at',
+    return publicReadCached(
+        `pickup-locations:${page.limit}:${page.after?.createdAt ?? ''}:${page.after?.id ?? ''}`,
+        async () =>
+            storage().query.pickupLocations.findMany({
+                extras: {
+                    cursorCreatedAt:
+                        sql<string>`to_char(${pickupLocations.createdAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+                            'cursor_created_at',
+                        ),
+                },
+                where: and(
+                    eq(pickupLocations.isActive, true),
+                    page.after
+                        ? sql`(${pickupLocations.createdAt}, ${pickupLocations.id}) < (${page.after.createdAt}::timestamp, ${page.after.id})`
+                        : undefined,
                 ),
-        },
-        where: and(
-            eq(pickupLocations.isActive, true),
-            page.after
-                ? sql`(${pickupLocations.createdAt}, ${pickupLocations.id}) < (${page.after.createdAt}::timestamp, ${page.after.id})`
-                : undefined,
-        ),
-        orderBy: [desc(pickupLocations.createdAt), desc(pickupLocations.id)],
-        limit: page.limit,
-    });
+                orderBy: [
+                    desc(pickupLocations.createdAt),
+                    desc(pickupLocations.id),
+                ],
+                limit: page.limit,
+            }),
+        ['pickup_locations'],
+    );
 }
 
 // Get all pickup locations (including inactive, for admin)

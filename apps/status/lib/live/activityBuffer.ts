@@ -8,13 +8,21 @@ import {
     MAX_PENDING_DELIVERIES,
 } from './activityDelivery';
 
+import {
+    decodeRecentActivity,
+    HOUR_MS,
+    LIVE_WINDOW_HOURS,
+    recentActivityGroups,
+} from './recentSystemActivity';
+
 // No TTL on pending work: a worker outage never silently discards accepted data.
 // Capacity and age stop new admissions instead. Lua preserves concurrent dedup.
 export const enqueueActivityScript = `
+local cursor = tonumber(ARGV[6] or '-1') >= 0
 local function remember()
-    if #KEYS == 3 then redis.call('SET', KEYS[3], ARGV[6], 'EX', 604800) end
+    if cursor then redis.call('SET', KEYS[3], ARGV[6], 'EX', 604800) end
 end
-if #KEYS == 3 then
+if cursor then
     local admitted = redis.call('GET', KEYS[3])
     if admitted and tonumber(admitted) >= tonumber(ARGV[6]) then return 'duplicate' end
     if tonumber(ARGV[6]) ~= tonumber(admitted or '-1') + 1 then
@@ -37,6 +45,18 @@ if type(indexed) == 'table' and indexed.err then
     return redis.error_reply('Activity buffer index write failed')
 end
 remember()
+-- Only the public projection expires. Keep its replay marker through the
+-- delivery replay horizon: GitHub assigns a new receipt minute on redelivery.
+local offset = cursor and 3 or 2
+if #KEYS > offset and redis.call('SET', KEYS[offset+1], '1', 'NX', 'EX', 604800) then
+    for index, group in ipairs(cjson.decode(ARGV[7])) do
+        local counts = KEYS[offset+1+index]
+        for _, entry in ipairs(group.fields) do
+            redis.call('HINCRBY', counts, entry.field, entry.count)
+        end
+        redis.call('EXPIREAT', counts, group.expiresAt)
+    end
+end
 return 'buffered'
 `;
 
@@ -60,6 +80,7 @@ if redis.call('GET', KEYS[3]) ~= ARGV[1] then return 0 end
 for i = 2, #ARGV do
     redis.call('HDEL', KEYS[1], ARGV[i])
     redis.call('ZREM', KEYS[2], ARGV[i])
+    redis.call('SET', KEYS[i + 2], '1', 'EX', 604800)
 end
 return 1
 `;
@@ -138,14 +159,21 @@ export function createActivityBuffer(
             if (Buffer.byteLength(raw, 'utf8') > MAX_DELIVERY_BYTES) {
                 throw new Error('Activity delivery exceeds the buffer limit.');
             }
+            const groups = recentActivityGroups(delivery);
+            const admissionKeys = keys.slice(0, 2);
+            if (delivery.admission)
+                admissionKeys.push(
+                    `${credentials.prefix}:admission:${delivery.admission.parentId}`,
+                );
+            if (groups.length)
+                admissionKeys.push(
+                    `${credentials.prefix}:live-seen:${delivery.id}`,
+                );
+            for (const { hour } of groups)
+                admissionKeys.push(`${credentials.prefix}:live:${hour}`);
             const result = await evaluate(
                 enqueueActivityScript,
-                delivery.admission
-                    ? [
-                          ...keys.slice(0, 2),
-                          `${credentials.prefix}:admission:${delivery.admission.parentId}`,
-                      ]
-                    : keys.slice(0, 2),
+                admissionKeys,
                 [
                     delivery.id,
                     raw,
@@ -153,6 +181,7 @@ export function createActivityBuffer(
                     MAX_PENDING_DELIVERIES,
                     MAX_PENDING_AGE_MS,
                     delivery.admission?.index ?? -1,
+                    JSON.stringify(groups),
                 ],
             );
             if (result === 'buffered' || result === 'duplicate') return result;
@@ -160,6 +189,39 @@ export function createActivityBuffer(
             throw new Error(
                 'Activity buffer returned an invalid admission result.',
             );
+        },
+        async recent(now = Date.now()) {
+            const hour = Math.floor(now / HOUR_MS);
+            const hourKeys = Array.from(
+                { length: LIVE_WINDOW_HOURS + 1 },
+                (_, i) => `${credentials.prefix}:live:${hour - i}`,
+            );
+            const hashes = await evaluate(
+                "local r={} for i,key in ipairs(KEYS) do r[i]=redis.call('HGETALL',key) end return r",
+                hourKeys,
+                [],
+            );
+            return decodeRecentActivity(hashes, now);
+        },
+        async pressure(now = Date.now()) {
+            const result = await evaluate(
+                "local first=redis.call('ZRANGE',KEYS[1],0,0,'WITHSCORES') return {redis.call('ZCARD',KEYS[1]),first[2] or ''}",
+                [keys[1]],
+                [],
+            );
+            if (
+                !Array.isArray(result) ||
+                !Number.isSafeInteger(result[0]) ||
+                result[0] < 0 ||
+                typeof result[1] !== 'string' ||
+                (result[0] > 0 && !Number.isFinite(Number(result[1])))
+            )
+                throw new Error('Invalid activity buffer pressure.');
+            return {
+                pending: Number(result[0]),
+                oldestAgeMs:
+                    result[0] === 0 ? 0 : Math.max(0, now - Number(result[1])),
+            };
         },
         async read(token: string) {
             const result = await evaluate(readActivityScript, keys, [
@@ -182,10 +244,14 @@ export function createActivityBuffer(
             return { status: 'ready', deliveries };
         },
         async acknowledge(token: string, ids: string[]) {
-            const result = await evaluate(acknowledgeActivityScript, keys, [
-                token,
-                ...ids,
-            ]);
+            const markerKeys = ids.map(
+                (id) => `${credentials.prefix}:live-seen:${id}`,
+            );
+            const result = await evaluate(
+                acknowledgeActivityScript,
+                [...keys, ...markerKeys],
+                [token, ...ids],
+            );
             if (result !== 1)
                 throw new Error('Activity buffer flush lease expired.');
         },

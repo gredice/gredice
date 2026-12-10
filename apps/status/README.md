@@ -129,63 +129,50 @@ recovers. Pending work has **no expiry** and is never discarded to make room;
 the 24-hour threshold is an admission bound. Repeated deliveries already pending
 are accepted without changing their immutable contents.
 
-Vercel cron calls authenticated `/api/live/flush` every ten minutes, reads at most
-50 oldest deliveries at a time, and starts no more batches after forty batches
-(2,000 records) or 40 elapsed seconds. Empty
-or already-leased work does not open Postgres. A 60-second Redis lease reduces
-concurrent work; PostgreSQL deduplication remains authoritative even when a lease
-expires. Each batch uses three SQL round trips (`BEGIN` with a 20-second local
-statement timeout, one marker/bulk bucket statement, and `COMMIT`). Counts for
-new delivery markers are coalesced per source/type/minute and saturated at the
-PostgreSQL integer maximum. A failed transaction, ambiguous commit, or failed
-Redis acknowledgement leaves the same deliveries pending for replay. Markers
-are retained for seven days after persistence; replay after that horizon has
-never been guaranteed.
+The hourly `/api/live/flush` and `/api/live/retention` schedules share minute zero
+with API maintenance. In between, `/api/live/pressure` checks Redis every five
+minutes. It starts the same worker if at least 1,024 records are pending or the
+oldest receipt has waited 65 minutes. Smaller, younger queues stay in Redis.
+An authorized manual call to `/api/live/flush` always attempts a checkpoint.
+A fast burst can still fill the buffer between checks. New deliveries then get
+503 and can retry when a worker frees space.
 
-Authenticated `/api/live/retention` runs hourly at minute seven. One statement
-removes at most 10,000 old rows from each table, keeping seven-day delivery and
-24-hour event retention. At ordinary volume this adds at most one hour of
-cleanup latency; a large backlog drains across subsequent runs. Buffered flushes
-never run retention. The public three-hour feed still polls every 30 seconds,
-with up to ten minutes plus scheduled-run duration/cache delay before new pulses
-appear. Monitor `oldestAgeMs`, `batches`, `deliveries`, `duplicates`, and `buckets`
-from the authenticated flush response; a bounded response or recurring 503
-requires checking queue depth and cron/database health.
+Each worker reads up to 50 oldest deliveries per batch, starts no more than 40
+batches (2,000 records) and checks its 40-second time budget before each batch.
+Empty or leased queues return before opening Postgres. A 60-second lease
+coordinates workers. A single transaction commits new delivery markers and
+updates the corresponding source/type/minute buckets, with counts capped at the
+PostgreSQL integer maximum. An ambiguous commit or a failed Redis ACK leaves
+the deliveries eligible for replay. PostgreSQL deduplicates them for seven days
+after persistence. The hourly retention statement removes at most 10,000 rows
+per table and keeps 24 hours of event buckets and seven days of delivery markers.
 
-The initial production rollout on 2026-10-02 had 1,393 pending records and an
-oldest age of 1,192 seconds (about twenty minutes) during a production build-log
-burst. The original ten-batch limit could persist only 500 records per cadence.
-The forty-batch limit can cover that measured burst in one scheduled run when
-database/Redis latency permits, while preserving the ten-minute cadence,
-40-second elapsed-time check, 50-record SQL batches, 60-second lease, and
-2,048-record queue capacity. A full queue can leave 48 records for the next run;
-slow persistence can leave more. Pending work and replay/ACK safety are unchanged.
-Before this capacity fix deployed, the queue reached 1,828 records at 05:29 UTC.
-One authorized rollout intervention at 05:29:41 UTC persisted 500 records using
-the existing bounded worker; this manual invocation is separate from scheduled
-cron evidence and must be counted in the initial usage window.
+Buffered admission also updates Redis counts for recent allowlisted type/minute
+buckets. Separate seven-day delivery markers prevent a retry from adding the
+same pulse to the public view after a successful flush. Both the counts and the
+public view use the same event identities as PostgreSQL. At most four UTC hour
+hashes cover the rolling three-hour feed. Each hash expires once its newest
+minute is outside the feed. Acknowledged pending work has its own durable keys.
+
+The live page keeps its 30-second polling interval. The server combines recent
+Redis buckets with an hourly read of durable history and domain events, matches
+identical buckets, and drops expired events. The retention schedule warms the
+hourly read. An empty cache can also be populated by the first reader in that
+UTC hour. System pulses become visible within polling and cache delays. New
+domain events become visible after the next hourly read. A Redis outage leaves
+the last database checkpoint available. Direct mode keeps the existing
+PostgreSQL-backed 30-second snapshot.
 
 ### Cost and acceptance
 
-The audit baseline was 17,432 Vercel batches plus 368 GitHub deliveries per
-72 hours. Ten-minute persistence bounds normal scheduled transactions at 432
-per 72 hours (97.6% fewer than 17,800), provided batches stay within 50 deliveries.
-Hourly retention reduces the two per-delivery deletes to 144 bounded table
-cleanup operations (99.6% fewer than the Vercel-only 34,864 baseline).
-These are cadence/round-trip bounds, **not measured production savings**.
-Nonempty ten-minute flushes still wake Postgres. A hypothetical five-minute
-suspend delay could keep it active roughly half the time; actual suspend settings
-and provider rates remain unverified. Build bursts and the higher batch ceiling
-must be included in the comparable 72-hour capacity/cost/visualization check.
-
-[Upstash pay-as-you-go pricing](https://upstash.com/pricing/redis) lists $0.20
-per 100,000 commands and the first 1 GB of storage free. Conservatively counting
-EVAL and its nested commands, normal enqueue/read/ack work is approximately nine
-commands per delivery, plus small per-flush overhead: about $3.20 per 30 days at
-the audit rate in one primary region. Replicated read regions, retries, fixed
-plans, and existing shared usage change the total. The account's actual plan and
-combined Neon/Vercel bill must be read before claiming a net cost reduction;
-do not buy a separate fixed-price database for this low volume.
+The production burst on 2026-10-02 reached 1,393 pending records in roughly
+20 minutes and later 1,828 records. Monitor `pending` and `oldestAgeMs` on deferred
+pressure checks and `batches`, `deliveries`, `duplicates`, `buckets` and
+`oldestAgeMs` on active flushes. Investigate sustained 503 responses, bounded
+flushes or a backlog exceeding one checkpoint interval. Compare a matched
+72-hour window of Neon compute hours and Redis commands, queue age, overflow,
+replays and feed freshness. The schedules allow 72 routine checkpoint windows
+in 72 hours. High traffic can trigger additional flushes between those windows.
 
 Rollout: land validated code, configure Redis URL/token and `CRON_SECRET`, and
 check Redis connectivity/queue contents. In direct mode, an authenticated flush
@@ -209,4 +196,4 @@ remove their local Docker containers afterward.
 
 Large signed source batches are split into deterministic records within both the 16 KiB and 128-event limits. Buffer capacity counts these records. A partial admission returns 503; retrying the same provider delivery resumes its remaining records, while admitted or already persisted chunk IDs deduplicate. No raw identifiers are stored.
 
-Oversized batches additionally retain a hashed parent admission cursor for seven days. The cursor advances atomically with durable admission; it survives successful PG commit/Redis ACK. A retry therefore skips a flushed prefix and can admit its suffix with only partial queue headroom. Cursor expiry matches the PG replay horizon. At the configured ceiling of 2,000 records per 10 minutes, seven days can drain 2,016,000 records if the elapsed-time budget permits; checkpoint count is bounded by admitted parent deliveries within that seven-day horizon, including initially pending work. Manual flush invocations can increase throughput and must be included in capacity planning. Normal audited traffic is far smaller. Cursor keys add one GET and one SET per new oversized chunk; the common one-record delivery has no cursor overhead.
+Oversized batches additionally retain a hashed parent admission cursor for seven days. The cursor advances atomically with durable admission; it survives successful PG commit/Redis ACK. A retry therefore skips a flushed prefix and can admit its suffix with only partial queue headroom. Cursor expiry matches the PG replay horizon. The cursor count is bounded by admitted parent deliveries in that horizon, including initially pending work. Each new oversized chunk uses one GET and one SET for its cursor.

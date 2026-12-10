@@ -23,6 +23,8 @@ import {
     grediceCached,
     grediceCacheKeys,
 } from '../cache/grediceCached';
+import { publicReadCached } from '../cache/publicReadCache';
+import { publicGardenTables } from '../cache/publicReadTables';
 import { bustScheduleCache } from '../cache/scheduleCache';
 import {
     accountUsers,
@@ -321,7 +323,11 @@ async function rankFeaturedPublicGardens(
 }
 
 export async function getFeaturedPublicGardens() {
-    return rankFeaturedPublicGardens();
+    return publicReadCached(
+        'garden:featured-ids:v1',
+        () => rankFeaturedPublicGardens(),
+        publicGardenTables,
+    );
 }
 
 const featuredPublicGardenCacheTtl = 45 * 60;
@@ -355,21 +361,32 @@ async function getCachedPublicGardenActivePlantCounts(gardenIds: number[]) {
 
 /** Cached ranking/count read model with current public-only summary metadata. */
 export async function getFeaturedPublicGardenSummaries() {
-    const ranked = await grediceCached(
-        grediceCacheKeys.featuredPublicGardenIds,
-        () => rankFeaturedPublicGardens(getCachedPublicGardenActivePlantCounts),
-        featuredPublicGardenCacheTtl,
+    const summaries = (ranked: { id: number }[]) =>
+        getPublicGardenSummaries(ranked.map(({ id }) => id));
+    return publicReadCached(
+        'garden:featured-summaries:v1',
+        async () => summaries(await rankFeaturedPublicGardens()),
+        publicGardenTables,
+        undefined,
+        async () =>
+            summaries(
+                await grediceCached(
+                    grediceCacheKeys.featuredPublicGardenIds,
+                    () =>
+                        rankFeaturedPublicGardens(
+                            getCachedPublicGardenActivePlantCounts,
+                        ),
+                    featuredPublicGardenCacheTtl,
+                ),
+            ),
     );
-    return getPublicGardenSummaries(ranked.map(({ id }) => id));
 }
 
 export async function getPublicGardenSummaries(gardenIds: number[]) {
     if (gardenIds.length === 0) return [];
 
-    // Never put this visibility gate behind Redis or HTTP caches. A stale
-    // ranking, failed invalidation or in-flight cache fill must not disclose a
-    // garden after it is unpublished/deleted. Read the owner and previews in
-    // the same statement so the response uses one current database snapshot.
+    // A cold fill reads visibility, owner and previews in the same statement.
+    // The outer Redis generation prevents publishing a raced or revoked fill.
     const owner = new QueryBuilder()
         .select({
             userId: users.id,
@@ -455,10 +472,13 @@ export async function getPublicGardenSummaries(gardenIds: number[]) {
 
 type PublicGardenCursor = { id: number; sortAt: string };
 
-async function loadPublicGardens(page?: {
-    limit: number;
-    cursor?: PublicGardenCursor;
-}) {
+async function loadPublicGardens(
+    page?: {
+        limit: number;
+        cursor?: PublicGardenCursor;
+    },
+    readPlantCounts = getGardenActivePlantCounts,
+) {
     const db = storage();
     const cursor = page?.cursor;
     const query = db
@@ -497,9 +517,7 @@ async function loadPublicGardens(page?: {
                 publicGardens.map((garden) => garden.accountId),
             ),
             publicGardens.length > 0
-                ? getCachedPublicGardenActivePlantCounts(
-                      publicGardens.map(({ id }) => id),
-                  )
+                ? readPlantCounts(publicGardens.map(({ id }) => id))
                 : Promise.resolve(new Map<number, number>()),
         ],
     );
@@ -522,14 +540,32 @@ async function loadPublicGardens(page?: {
 }
 
 export async function getPublicGardens() {
-    return (await loadPublicGardens()).items;
+    return publicReadCached(
+        'garden:public-all:v1',
+        async () => (await loadPublicGardens()).items,
+        publicGardenTables,
+        undefined,
+        async () =>
+            (
+                await loadPublicGardens(
+                    undefined,
+                    getCachedPublicGardenActivePlantCounts,
+                )
+            ).items,
+    );
 }
 
 export function getPublicGardensPage(input: {
     limit: number;
     cursor?: PublicGardenCursor;
 }) {
-    return loadPublicGardens(input);
+    return publicReadCached(
+        `garden:public-page:v1:${JSON.stringify([input.limit, input.cursor?.sortAt, input.cursor?.id])}`,
+        () => loadPublicGardens(input),
+        publicGardenTables,
+        undefined,
+        () => loadPublicGardens(input, getCachedPublicGardenActivePlantCounts),
+    );
 }
 
 export type PublicGardenSitemapSource = {
@@ -549,15 +585,6 @@ function latestDate(...values: Array<Date | null | undefined>) {
         return !latest || value > latest ? value : latest;
     }, null);
 }
-
-/**
- * One hour, matching the directory entity cache. The sitemap route revalidates
- * every 12 hours, so this does not make `lastmod` meaningfully staler; what it
- * absorbs is the burst - a deployment, several Vercel regions warming their own
- * ISR entry, or the inventory script - where the same four aggregates would
- * otherwise run against the database once per build.
- */
-const publicGardenSitemapSourcesCacheTtl = 60 * 60;
 
 async function loadPublicGardenSitemapSources(): Promise<
     PublicGardenSitemapSource[]
@@ -688,16 +715,14 @@ async function loadPublicGardenSitemapSources(): Promise<
  * (how much has actually been built) plus the last content update, so page
  * `lastmod` values describe the garden instead of the deployment time.
  *
- * Cached in Redis like the directory entities and CMS pages the sitemap also
- * reads, so building it never depends on the database being able to take four
- * aggregates per build. A miss still falls through to the database, and
- * `redisCached` de-duplicates concurrent misses for the same key.
+ * Shared cache hits reuse the completed aggregates. Relevant writes fence
+ * the entry before changes to publication or content become visible.
  */
 export async function getPublicGardenSitemapSources() {
-    return grediceCached(
-        grediceCacheKeys.publicGardenSitemapSources,
+    return publicReadCached(
+        'garden:public-sitemap:v1',
         loadPublicGardenSitemapSources,
-        publicGardenSitemapSourcesCacheTtl,
+        publicGardenTables,
     );
 }
 
@@ -763,6 +788,34 @@ export async function countActiveRaisedBedsForGarden(
         );
 
     return result[0]?.count ?? 0;
+}
+
+/** Public profile cards do not need raised beds, blocks or operation history. */
+export function getPublicProfileGardens(accountId: string) {
+    const day = alias(gardenPreviews, 'profile_day_preview');
+    const night = alias(gardenPreviews, 'profile_night_preview');
+    return storage()
+        .select({
+            id: gardens.id,
+            name: gardens.name,
+            createdAt: gardens.createdAt,
+            dayPreviewImageUrl: day.imageUrl,
+            nightPreviewImageUrl: night.imageUrl,
+        })
+        .from(gardens)
+        .leftJoin(day, and(eq(day.gardenId, gardens.id), eq(day.phase, 'day')))
+        .leftJoin(
+            night,
+            and(eq(night.gardenId, gardens.id), eq(night.phase, 'night')),
+        )
+        .where(
+            and(
+                eq(gardens.accountId, accountId),
+                eq(gardens.isPublic, true),
+                eq(gardens.isDeleted, false),
+            ),
+        )
+        .orderBy(asc(gardens.id));
 }
 
 export async function getAccountGardens(

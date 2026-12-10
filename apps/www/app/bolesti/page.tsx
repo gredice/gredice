@@ -22,7 +22,7 @@ const pageDescription =
     'Pregled bolesti biljaka koje se mogu pojaviti u gredicama, s pogođenim biljkama i preporučenim radnjama.';
 const pageCategory = 'Zdravlje biljaka';
 
-export const revalidate = 3600;
+export const revalidate = 86400;
 export const metadata: Metadata = createPublicMetadata({
     title: 'Bolesti biljaka',
     description: pageDescription,

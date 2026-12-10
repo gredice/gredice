@@ -18,6 +18,8 @@ import {
     sql,
 } from 'drizzle-orm';
 import type { EntityStandardized } from '../@types/EntityStandardized';
+import { publicReadCached } from '../cache/publicReadCache';
+import { publicGardenTables } from '../cache/publicReadTables';
 import { getSelectedPlantingLifecycleDates } from '../helpers/raisedBedPlantOccupancy';
 import {
     farmUsers,
@@ -1425,7 +1427,19 @@ export async function getPublicHarvestTraceByToken(tokenValue: string) {
         return null;
     }
 
-    return buildPublicTrace(target);
+    // Authorize every scan in PostgreSQL. Only the public projection travels
+    // through Redis; the bearer token is attached after authorization.
+    const fingerprint = createHash('sha256')
+        .update(JSON.stringify(target))
+        .digest('hex');
+    const result =
+        await publicReadCached(`harvest-trace:${fingerprint}`, async () => {
+            const trace = await buildPublicTrace(target);
+            if (!trace) return null;
+            const { token: _token, ...contents } = trace;
+            return contents;
+        }, [...publicGardenTables, 'harvest_trace_links']);
+    return result ? { ...result, token } : null;
 }
 
 function normalizeUserAgentFamily(value: string | null | undefined) {

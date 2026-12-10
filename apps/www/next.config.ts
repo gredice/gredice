@@ -159,8 +159,8 @@ const nextConfig: NextConfig = {
         useTypeScriptCli: true,
     },
     // Preserve a 3-hour stale-while-revalidate window after the longest
-    // 12-hour catalogue revalidation interval.
-    expireTime: 54000,
+    // 24-hour catalogue revalidation interval.
+    expireTime: 97200,
     images: {
         localPatterns: [
             {

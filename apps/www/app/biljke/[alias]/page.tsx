@@ -31,7 +31,7 @@ import { getPlantSowingOffer } from './plantSowingOfferData';
 import { SowingAttributeCards } from './SowingAttributeCards';
 import { WateringAttributeCards } from './WateringAttributeCards';
 
-export const revalidate = 43200; // 12 hours
+export const revalidate = 86400;
 export async function generateMetadata(
     props: PageProps<'/biljke/[alias]'>,
 ): Promise<Metadata> {

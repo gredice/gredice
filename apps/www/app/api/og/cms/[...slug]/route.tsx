@@ -1,4 +1,5 @@
 import { CmsOgImage, cmsOgImageSize } from '@gredice/ui/cms';
+import { unstable_cache } from 'next/cache';
 import { ImageResponse } from 'next/og';
 import {
     type CmsRoutePage,
@@ -35,6 +36,23 @@ async function resolveCmsOgPage(normalizedSlug: string) {
     return sourcePage;
 }
 
+// Key derived pixels by the published card contents. A changed or removed page
+// selects a new card immediately while repeated social previews reuse rendering.
+const renderCard = unstable_cache(
+    async (
+        props: Parameters<typeof CmsOgImage>[0],
+        _pageUpdatedAt?: string | null,
+    ) => {
+        const image = new ImageResponse(
+            <CmsOgImage {...props} />,
+            cmsOgImageSize,
+        );
+        return Buffer.from(await image.arrayBuffer()).toString('base64');
+    },
+    ['cms-og-card-v1', process.env.VERCEL_GIT_COMMIT_SHA ?? 'local'],
+    { revalidate: 86400 },
+);
+
 export async function GET(
     _request: Request,
     {
@@ -50,17 +68,21 @@ export async function GET(
             ? await resolveCmsOgPage(normalizedSlug)
             : null;
 
-    return new ImageResponse(
-        <CmsOgImage
-            imageUrl={page?.metaImageUrl}
-            kind={pageOgKind(page?.contentKind)}
-            pointOfInterestX={page?.metaImagePoiX}
-            pointOfInterestY={page?.metaImagePoiY}
-            tags={page?.tags ?? []}
-            title={page?.title ?? 'Gredice'}
-        />,
+    const rendered = await renderCard(
         {
-            ...cmsOgImageSize,
+            imageUrl: page?.metaImageUrl,
+            kind: pageOgKind(page?.contentKind),
+            pointOfInterestX: page?.metaImagePoiX,
+            pointOfInterestY: page?.metaImagePoiY,
+            tags: page?.tags ?? [],
+            title: page?.title ?? 'Gredice',
         },
+        page?.updatedAt,
     );
+    return new Response(Buffer.from(rendered, 'base64'), {
+        headers: {
+            'Content-Type': 'image/png',
+            'Cache-Control': 'public, max-age=0, must-revalidate',
+        },
+    });
 }

@@ -15,7 +15,7 @@ const pageDescription =
     'Pregledaj brendove sjemena u Gredice katalogu i otvori njihove osnovne podatke te popis evidentiranih pakiranja sjemena.';
 const pageCategory = 'Katalog sjemena';
 
-export const revalidate = 3600;
+export const revalidate = 86400;
 
 export const metadata: Metadata = createPublicMetadata({
     title: pageTitle,

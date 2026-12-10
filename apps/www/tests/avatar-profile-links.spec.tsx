@@ -70,12 +70,18 @@ test('loads only the displayed public scene and reuses it when navigating back',
             featuredGardens={[...featuredGardens, otherGarden]}
         />,
     );
+    await expect(
+        page.getByRole('button', { name: 'Prikaži 3D vrt' }),
+    ).toBeVisible();
+    expect(requestedIds).toEqual([]);
+    await page.getByRole('button', { name: 'Prikaži 3D vrt' }).click();
     await expect(page.getByTestId('garden-scene')).toHaveAttribute(
         'data-garden-id',
         '1',
     );
     expect(requestedIds).toEqual([1]);
     await page.getByRole('button', { name: 'Sljedeći vrt' }).click();
+    await page.getByRole('button', { name: 'Prikaži 3D vrt' }).click();
     await expect(page.getByTestId('garden-scene')).toHaveAttribute(
         'data-garden-id',
         '2',
@@ -84,6 +90,7 @@ test('loads only the displayed public scene and reuses it when navigating back',
         page.getByRole('button', { name: 'Prethodni vrt' }),
     ).toBeEnabled();
     await page.getByRole('button', { name: 'Prethodni vrt' }).click();
+    await page.getByRole('button', { name: 'Prikaži 3D vrt' }).click();
     await expect(page.getByTestId('garden-scene')).toHaveAttribute(
         'data-garden-id',
         '1',
@@ -101,6 +108,7 @@ test('keeps the garden name and link on a scene error and allows retry', async (
     await mount(
         <AvatarProfileLinksHarness featuredGardens={featuredGardens} />,
     );
+    await page.getByRole('button', { name: 'Prikaži 3D vrt' }).click();
     const retry = page.getByRole('button', {
         name: 'Ponovno učitaj prikaz vrta',
     });
@@ -168,6 +176,10 @@ test('links the displayed garden owner and updates the link when the garden chan
     await page.keyboard.press('Tab');
     await expect(
         page.getByRole('link', { name: 'Moj novi vrt' }),
+    ).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(
+        page.getByRole('button', { name: 'Prikaži 3D vrt' }),
     ).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(ownerLink).toBeFocused();

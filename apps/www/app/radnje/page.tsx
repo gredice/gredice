@@ -24,7 +24,7 @@ import {
 
 const pageDescription = `Sve što trebaš znati o radnjama koje možeš obavljati u svojim gredicama.`;
 const pageCategory = 'Vrtlarske radnje';
-export const revalidate = 43200; // 12 hours
+export const revalidate = 86400;
 export const metadata: Metadata = createPublicMetadata({
     title: 'Radnje',
     description: pageDescription,

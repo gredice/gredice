@@ -752,6 +752,7 @@ export const documentedRoutes = defineRouteManifest({
     data: [
         { method: 'get', path: '/weather', route: weatherRoutes.getRoot },
         { method: 'get', path: '/weather/now', route: weatherRoutes.getNow },
+        { method: 'get', path: '/weather/sky', route: weatherRoutes.getSky },
         {
             method: 'get',
             path: '/weather/alerts',

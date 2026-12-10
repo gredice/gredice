@@ -31,7 +31,7 @@ import { BlocksList } from './BlocksList';
 
 const pageCategory = 'Vrtni blok';
 
-export const revalidate = 43200; // 12 hours
+export const revalidate = 86400;
 
 export async function generateMetadata(
     props: PageProps<'/blokovi/[alias]'>,

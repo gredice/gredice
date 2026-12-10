@@ -35,7 +35,7 @@ import { OperationAttributesCards } from './OperationAttributesCards';
 
 const pageCategory = 'Vrtlarska radnja';
 
-export const revalidate = 43200; // 12 hours
+export const revalidate = 86400;
 
 export async function generateMetadata(
     props: PageProps<'/radnje/[alias]'>,

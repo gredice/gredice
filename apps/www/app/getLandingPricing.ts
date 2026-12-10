@@ -3,7 +3,7 @@ import { getHqLocationsData } from '../lib/getHqLocationsData';
 import { getOperationsData } from '../lib/plants/getOperationsData';
 import { getPlantsData } from '../lib/plants/getPlantsData';
 import { KnownPages } from '../src/KnownPages';
-import { cacheLandingData } from './cacheLandingData';
+import { cacheLandingDirectoryData } from './cacheLandingData';
 import {
     buildDeliveryPricingRows,
     buildOperationPricingRows,
@@ -28,7 +28,10 @@ async function loadLandingPricing() {
     });
 }
 
-const readDailyLandingPricing = cacheLandingData('pricing', loadLandingPricing);
+const readDailyLandingPricing = cacheLandingDirectoryData(
+    'pricing',
+    loadLandingPricing,
+);
 
 async function getPricing(read: typeof loadLandingPricing) {
     try {

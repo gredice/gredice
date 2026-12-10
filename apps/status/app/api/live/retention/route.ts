@@ -1,3 +1,4 @@
+import { getActivityCheckpoint } from '../../../../lib/live/getLiveActivitySnapshot';
 import { pruneSystemActivity } from '../../../../lib/live/storeSystemActivity';
 
 export async function GET(request: Request) {
@@ -13,7 +14,10 @@ export async function GET(request: Request) {
         return Response.json({ status: 'disabled' }, { headers });
     }
     try {
-        const result = await pruneSystemActivity();
+        const [result] = await Promise.all([
+            pruneSystemActivity(),
+            getActivityCheckpoint(),
+        ]);
         return result
             ? Response.json(result, { headers })
             : new Response('Source unavailable', { status: 503, headers });

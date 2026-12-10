@@ -1,9 +1,9 @@
 import { clientPublic } from '@gredice/client';
 import { CountingNumber } from '@gredice/ui/CountingNumber';
-import { cacheLandingData } from '../../app/cacheLandingData';
+import { cache } from 'react';
 import { FactStrip } from '../shared/FactStrip';
 
-const readPlantStatistics = cacheLandingData('plant-statistics', async () => {
+const readPlantStatistics = cache(async () => {
     const response = await clientPublic().api.data.statistics.plants.$get();
     if (response.status !== 200) {
         throw new Error(

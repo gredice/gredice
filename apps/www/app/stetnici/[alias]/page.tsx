@@ -13,7 +13,7 @@ import { createPublicMetadata } from '../../../lib/seo/publicMetadata';
 import { KnownPages } from '../../../src/KnownPages';
 import { matchesPageAlias, toPageAlias } from '../../../src/pageAliases';
 
-export const revalidate = 3600;
+export const revalidate = 86400;
 
 export async function generateMetadata(
     props: PageProps<'/stetnici/[alias]'>,

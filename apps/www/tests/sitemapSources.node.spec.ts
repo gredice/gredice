@@ -338,11 +338,6 @@ test('every sitemap data source is cached, not queried per build', () => {
     const read = (path: string) =>
         readFileSync(new URL(path, import.meta.url), 'utf8');
 
-    // Building the sitemap reads four sources. Three of them were already
-    // Redis-cached; the garden aggregates are the one this PR added, and
-    // leaving them uncached would put four queries on the database for every
-    // sitemap build - the cache miss we hit when the catalogue pages moved to
-    // ISR.
     const gardensRepo = read(
         '../../../packages/storage/src/repositories/gardensRepo.ts',
     );
@@ -352,16 +347,13 @@ test('every sitemap data source is cached, not queried per build', () => {
                 'export async function getPublicGardenSitemapSources',
             ),
         ),
-        /grediceCached\(\s*grediceCacheKeys\.publicGardenSitemapSources/u,
+        /publicReadCached\(\s*'garden:public-sitemap:v1'/u,
     );
 
     const cmsPagesRepo = read(
         '../../../packages/storage/src/repositories/cmsPagesRepo.ts',
     );
-    assert.match(
-        cmsPagesRepo,
-        /directoriesCached\(\s*cacheKeys\.cmsPagesList/u,
-    );
+    assert.match(cmsPagesRepo, /publicReadCached\(\s*cacheKeys\.cmsPagesList/u);
 
     const entitiesRepo = read(
         '../../../packages/storage/src/repositories/entitiesRepo.ts',
@@ -370,7 +362,7 @@ test('every sitemap data source is cached, not queried per build', () => {
         entitiesRepo.slice(
             entitiesRepo.indexOf('export async function getEntitiesFormatted'),
         ),
-        /directoriesCached\(\s*cacheKeys\.entityTypeName/u,
+        /publicReadCached\(\s*cacheKeys\.entityTypeName/u,
     );
 
     // The regional calendar is derived from the cached catalogue data rather

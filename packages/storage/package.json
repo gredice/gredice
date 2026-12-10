@@ -35,6 +35,7 @@
         "test:db:start": "bash ./tests/startTestDb.sh",
         "test:db:migrate": "bash ./tests/migrateTestDb.sh",
         "test:db:stop": "bash ./tests/stopTestDb.sh",
+        "public-cache": "tsx --conditions=react-server ./scripts/managePublicReadCache.ts",
         "test:node": "bash ./tests/runNodeTests.sh",
         "stripe-payment-processing:drain-preflight": "tsx --conditions=react-server ./scripts/checkStripePaymentProcessingDrain.ts",
         "stripe-payment-claim:migration-readback": "tsx --conditions=react-server ./scripts/verifyStripePaymentMigration0078.ts",

@@ -12,12 +12,12 @@ export type CacheControlOptions = {
 };
 
 export const cacheControlPresets = {
-    directories: {
+    publicRead: {
         visibility: 'public',
-        maxAgeSeconds: 60 * 60,
-        sharedMaxAgeSeconds: 60 * 60,
-        staleWhileRevalidateSeconds: 24 * 60 * 60,
-        staleIfErrorSeconds: 24 * 60 * 60,
+        // The shared data cache is revisioned. A browser or CDN hit would bypass invalidation.
+        maxAgeSeconds: 0,
+        sharedMaxAgeSeconds: 0,
+        mustRevalidate: true,
     } satisfies CacheControlOptions,
     weatherShortTerm: {
         visibility: 'public',

@@ -1,10 +1,10 @@
 import type { ComponentProps } from 'react';
-import { cacheLandingData } from '../../app/cacheLandingData';
+import { cacheLandingDirectoryData } from '../../app/cacheLandingData';
 import { getFaqData } from '../../lib/plants/getFaqData';
 import { FaqSectionView } from './FaqSectionView';
 import { faqPlacements } from './faqPlacements';
 
-const getLandingFaqData = cacheLandingData('faq', getFaqData);
+const getLandingFaqData = cacheLandingDirectoryData('faq', getFaqData);
 
 export async function RelatedFaq({
     placement,

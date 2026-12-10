@@ -4,7 +4,7 @@ import { clientPublic } from '@gredice/client';
 import { getGardenBaseUrl } from '@gredice/js/urls';
 import { Button } from '@gredice/ui/Button';
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LandingGardenSceneBoundary } from './LandingGardenSceneBoundary';
 import { LandingPublicGardenViewer } from './LandingPublicGardenViewer';
 import type { LandingGarden } from './landingGardenCarousel';
@@ -15,39 +15,18 @@ export function LandingFeaturedGardenScene({
     garden,
     canStart,
     onSceneSettled,
+    onRequestScene,
     prioritizePreview,
 }: {
     garden: LandingGarden;
     canStart: boolean;
     onSceneSettled: () => void;
+    onRequestScene: () => void;
     prioritizePreview: boolean;
 }) {
-    const [previewSettled, setPreviewSettled] = useState(false);
-    const [loadScene, setLoadScene] = useState(false);
+    const [requested, setRequested] = useState(false);
     const [sceneReady, setSceneReady] = useState(false);
-    const markPreviewSettled = useCallback(() => setPreviewSettled(true), []);
-    const canSchedule =
-        canStart && (garden.source === 'owned' || previewSettled);
-    useEffect(() => {
-        if (!canSchedule || loadScene) return;
-
-        // Give the decoded preview a frame before starting 3D work.
-        let cancelIdle: (() => void) | undefined;
-        const frame = window.requestAnimationFrame(() => {
-            const start = () => setLoadScene(true);
-            if (typeof window.requestIdleCallback === 'function') {
-                const idle = window.requestIdleCallback(start);
-                cancelIdle = () => window.cancelIdleCallback(idle);
-            } else {
-                const timer = window.setTimeout(start, 200);
-                cancelIdle = () => window.clearTimeout(timer);
-            }
-        });
-        return () => {
-            window.cancelAnimationFrame(frame);
-            cancelIdle?.();
-        };
-    }, [canSchedule, loadScene]);
+    const loadScene = requested || (garden.source === 'owned' && canStart);
 
     const details = useQuery({
         queryKey: ['landing', 'public-garden', garden.garden.id],
@@ -102,10 +81,26 @@ export function LandingFeaturedGardenScene({
                         gardenName={garden.garden.name}
                         sizes="(min-width: 1280px) 1280px, 100vw"
                         priority={prioritizePreview}
-                        onSettled={markPreviewSettled}
+                        onSettled={onSceneSettled}
                     />
                 </div>
             ) : null}
+            {garden.source === 'featured' && !requested && (
+                <div className="absolute inset-x-0 top-1/3 flex justify-center">
+                    <Button
+                        type="button"
+                        variant="outlined"
+                        className="bg-card"
+                        onPointerDown={(event) => event.stopPropagation()}
+                        onClick={() => {
+                            onRequestScene();
+                            setRequested(true);
+                        }}
+                    >
+                        Prikaži 3D vrt
+                    </Button>
+                </div>
+            )}
             {details.isError && garden.source === 'featured' ? (
                 <div
                     role="status"

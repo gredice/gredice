@@ -1,11 +1,9 @@
 import { Container } from '@gredice/ui/Container';
+import { connection } from 'next/server';
 import { PublicBreadcrumbs } from '../../components/shared/seo/PublicBreadcrumbs';
 import { createPublicMetadata } from '../../lib/seo/publicMetadata';
 import { KnownPages } from '../../src/KnownPages';
 import { AchievementCatalog } from './AchievementCatalog';
-
-// Refresh seasonal availability without requiring a deployment.
-export const revalidate = 3600;
 
 export const metadata = createPublicMetadata({
     title: 'Postignuća: sve značke, uvjeti i nagrade',
@@ -14,7 +12,9 @@ export const metadata = createPublicMetadata({
     path: KnownPages.Achievements,
 });
 
-export default function AchievementsPage() {
+export default async function AchievementsPage() {
+    // Seasonal windows can change without a database write.
+    await connection();
     return (
         <Container maxWidth="lg" padded={false} className="py-8 sm:py-12">
             <PublicBreadcrumbs

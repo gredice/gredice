@@ -3,6 +3,7 @@ import { createHmac } from 'node:crypto';
 import test from 'node:test';
 import { GET as flush } from '../../app/api/live/flush/route';
 import { POST as ingest } from '../../app/api/live/ingest/[source]/route';
+import { GET as pressure } from '../../app/api/live/pressure/route';
 import { GET as retention } from '../../app/api/live/retention/route';
 
 test('signed buffered ingestion accepts only durable writes and returns retryable failures', async (t) => {
@@ -93,7 +94,7 @@ test('flush and retention cron routes require auth and no-op before buffer activ
     });
     process.env.CRON_SECRET = 'test-cron';
     process.env.GREDICE_LIVE_INGEST_MODE = 'direct';
-    for (const route of [flush, retention]) {
+    for (const route of [flush, pressure, retention]) {
         assert.equal(
             (await route(new Request('http://localhost/cron'))).status,
             401,
@@ -163,4 +164,50 @@ test('large signed raw records and many buckets are sanitized into accepted boun
     );
     assert.equal(response.status, 202);
     assert.ok(admitted.length > 1);
+});
+
+test('pressure checks stay in Redis until a high or aged queue needs the checkpoint worker', async (t) => {
+    const previous = { ...process.env };
+    t.after(() => {
+        process.env = previous;
+    });
+    Object.assign(process.env, {
+        GREDICE_LIVE_INGEST_MODE: 'buffered',
+        CRON_SECRET: 'test',
+        GREDICE_LIVE_BUFFER_REST_API_URL: 'https://buffer.invalid',
+        GREDICE_LIVE_BUFFER_REST_API_TOKEN: 'test',
+    });
+    const now = Date.now();
+    t.mock.method(Date, 'now', () => now);
+    let pending = 1023;
+    let oldest = now - 64 * 60_000;
+    let reads = 0;
+    t.mock.method(
+        globalThis,
+        'fetch',
+        async (
+            _input: Parameters<typeof fetch>[0],
+            init?: Parameters<typeof fetch>[1],
+        ) => {
+            const [, script] = JSON.parse(String(init?.body));
+            if (script.includes('ZCARD'))
+                return Response.json({ result: [pending, String(oldest)] });
+            if (script.includes('WITHSCORES') || script.includes('ZRANGE')) {
+                reads++;
+                return Response.json({ result: ['empty'] });
+            }
+            return Response.json({ result: 1 });
+        },
+    );
+    const request = new Request('http://localhost/api/live/pressure', {
+        headers: { Authorization: 'Bearer test' },
+    });
+    assert.equal((await (await pressure(request)).json()).status, 'deferred');
+    assert.equal(reads, 0);
+    pending = 1024;
+    assert.equal((await (await pressure(request)).json()).status, 'empty');
+    pending = 1;
+    oldest = now - 65 * 60_000;
+    assert.equal((await (await pressure(request)).json()).status, 'empty');
+    assert.equal(reads, 2);
 });

@@ -25,6 +25,8 @@ import {
     directoriesCached,
 } from '../cache/directoriesCached';
 import { bustEntityReadModelsForMutatedTypes } from '../cache/entityReadModelInvalidation';
+import { publicReadCached } from '../cache/publicReadCache';
+import { publicCatalogTables } from '../cache/publicReadTables';
 import { getEntityCompleteness } from '../helpers/entityCompleteness';
 import {
     attributeDefinitionPath,
@@ -951,7 +953,7 @@ async function assertPlantHealthIssueReferencesCanPublish(entity: {
 }
 
 export async function getEntitiesFormatted<T>(entityTypeName: string) {
-    return directoriesCached(
+    return publicReadCached(
         cacheKeys.entityTypeName(entityTypeName),
         async () => {
             const cache: EntityTypeCache = new Map();
@@ -986,11 +988,27 @@ export async function getEntitiesFormatted<T>(entityTypeName: string) {
                 applyPlantHealthIssueFormatting(entityTypeName, entity),
             );
         },
-        entityCacheTtl,
+        publicCatalogTables,
     );
 }
 
 export async function getPublishedEntitiesFormattedPage(
+    entityTypeName: string,
+    page: { afterId?: number; limit: number },
+) {
+    return publicReadCached(
+        JSON.stringify([
+            'directory-page',
+            entityTypeName,
+            page.afterId,
+            page.limit,
+        ]),
+        () => readPublishedEntitiesFormattedPage(entityTypeName, page),
+        publicCatalogTables,
+    );
+}
+
+async function readPublishedEntitiesFormattedPage(
     entityTypeName: string,
     page: { afterId?: number; limit: number },
 ) {
@@ -1030,52 +1048,63 @@ export async function getPublishedEntitiesFormattedPage(
     );
 }
 
-export async function getEntityFormatted<T>(id: number) {
+export function getEntityFormatted<T>(id: number) {
     return directoriesCached(
         cacheKeys.entity(id),
-        async () => {
-            const cache: EntityTypeCache = new Map();
-            const entity = (await getEntityRaw(id)) as
-                | EntityWithAttributesAndType
-                | undefined;
-            const formattedEntity = (await expandEntity(entity, cache)) as T;
-            if (entity?.entityTypeName !== 'plant') {
-                if (entity?.entityTypeName === 'plantSort') {
-                    const plantEntities = (await getEntitiesRaw(
-                        'plant',
-                        'published',
-                    )) as EntityWithAttributesAndType[];
-                    return applyPlantRelationshipReadModel(
-                        [formattedEntity],
-                        [entity, ...plantEntities],
-                    )[0];
-                }
-                return applyPlantHealthIssueFormatting(
-                    entity?.entityTypeName ?? '',
-                    formattedEntity,
-                );
-            }
+        async () => formatSingleEntity<T>(await getEntityRaw(id)),
+        entityCacheTtl,
+    );
+}
 
+export function getPublishedEntityFormatted<T>(id: number) {
+    return publicReadCached(
+        `directory-entity:${id}`,
+        async () => {
+            const entity = await getEntityRaw(id);
+            if (!entity || entity.state !== 'published') return null;
+            return formatSingleEntity<T>(entity);
+        },
+        publicCatalogTables,
+    );
+}
+
+async function formatSingleEntity<T>(
+    entity: Awaited<ReturnType<typeof getEntityRaw>>,
+) {
+    const cache: EntityTypeCache = new Map();
+    const formattedEntity = (await expandEntity(entity, cache)) as T;
+    if (entity?.entityTypeName !== 'plant') {
+        if (entity?.entityTypeName === 'plantSort') {
             const plantEntities = (await getEntitiesRaw(
                 'plant',
                 'published',
             )) as EntityWithAttributesAndType[];
-            const withRelationships = applyPlantRelationshipReadModel(
+            return applyPlantRelationshipReadModel(
                 [formattedEntity],
-                plantEntities,
-            );
-            const plantHealthReadModel =
-                await buildPlantHealthReadModelForPublishedPlants(
-                    plantEntities,
-                );
-            return applyPlantHealthReadModel(
-                withRelationships,
-                plantEntities,
-                plantHealthReadModel,
+                [entity, ...plantEntities],
             )[0];
-        },
-        entityCacheTtl,
+        }
+        return applyPlantHealthIssueFormatting(
+            entity?.entityTypeName ?? '',
+            formattedEntity,
+        );
+    }
+
+    const plantEntities = (await getEntitiesRaw(
+        'plant',
+        'published',
+    )) as EntityWithAttributesAndType[];
+    const withRelationships = applyPlantRelationshipReadModel(
+        [formattedEntity],
+        plantEntities,
     );
+    const plantHealthReadModel =
+        await buildPlantHealthReadModelForPublishedPlants(plantEntities);
+    return applyPlantHealthReadModel(
+        withRelationships,
+        plantEntities,
+        plantHealthReadModel,
+    )[0];
 }
 
 export async function getEntityRaw(id: number, db: DatabaseClient = storage()) {

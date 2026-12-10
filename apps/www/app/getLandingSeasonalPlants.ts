@@ -8,7 +8,7 @@ import {
     isPlantAvailableInStore,
     rankSowablePlants,
 } from './biljke/plantSeason';
-import { cacheLandingData } from './cacheLandingData';
+import { cacheLandingDirectoryData } from './cacheLandingData';
 
 const featuredPlantsCount = 4;
 const previewPlantsCount = 12;
@@ -51,7 +51,7 @@ async function loadLandingSeasonalPlants(currentMonth: number) {
     };
 }
 
-const readDailyLandingSeasonalPlants = cacheLandingData(
+const readDailyLandingSeasonalPlants = cacheLandingDirectoryData(
     'seasonal-plants',
     loadLandingSeasonalPlants,
 );

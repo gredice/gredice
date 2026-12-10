@@ -72,6 +72,7 @@ import {
     issueSessionTokens,
     revokeSessionToken,
 } from '../../../lib/auth/sessionTokens';
+import { trackTemporaryAccount } from '../../../lib/auth/temporaryAccountAnalytics';
 import {
     temporaryAccountClientAddress,
     temporaryAccountRateLimitAllows,
@@ -357,13 +358,24 @@ async function getPostLoginAccountId(
     });
 }
 
-async function retireTemporaryUserBestEffort(userId?: string) {
+async function retireTemporaryUserBestEffort(
+    userId: string | undefined,
+    provider: AuthProvider,
+) {
     if (!userId) {
         return false;
     }
 
     try {
-        return await retireTemporaryUserForCleanup(userId);
+        const retired = await retireTemporaryUserForCleanup(userId);
+        if (retired) {
+            await trackTemporaryAccount(
+                'temporary_account_retired_on_login',
+                userId,
+                provider,
+            );
+        }
+        return retired;
     } catch {
         console.warn(
             'Unable to retire temporary user after existing-user login',
@@ -480,6 +492,10 @@ const app = {
                 setRefreshCookie(context, refreshToken),
             ]);
             setActiveAccountCookie(context, temporary.accountId);
+            await trackTemporaryAccount(
+                'temporary_account_created',
+                temporary.userId,
+            );
 
             return context.json(
                 {
@@ -656,6 +672,7 @@ const app = {
             ]);
             const retiredTemporaryUser = await retireTemporaryUserBestEffort(
                 temporaryUserIdToRetire,
+                'password',
             );
             setActiveAccountCookie(
                 context,
@@ -782,6 +799,7 @@ const app = {
                 const retiredTemporaryUser =
                     await retireTemporaryUserBestEffort(
                         temporaryUserIdToRetire,
+                        'google',
                     );
                 setActiveAccountCookie(
                     context,
@@ -809,6 +827,14 @@ const app = {
                           }
                         : undefined,
                 });
+
+                if (isNewUser && currentUserId === userId) {
+                    await trackTemporaryAccount(
+                        'temporary_account_promoted',
+                        userId,
+                        'google',
+                    );
+                }
 
                 if (currentUserId && !isNewUser) {
                     await trackAuthEvent({
@@ -946,6 +972,7 @@ const app = {
                 const retiredTemporaryUser =
                     await retireTemporaryUserBestEffort(
                         temporaryUserIdToRetire,
+                        'facebook',
                     );
                 setActiveAccountCookie(
                     context,
@@ -973,6 +1000,14 @@ const app = {
                           }
                         : undefined,
                 });
+
+                if (isNewUser && currentUserId === userId) {
+                    await trackTemporaryAccount(
+                        'temporary_account_promoted',
+                        userId,
+                        'facebook',
+                    );
+                }
 
                 if (currentUserId && !isNewUser) {
                     await trackAuthEvent({
@@ -1256,7 +1291,7 @@ const app = {
                 event: 'user_signed_up',
                 provider: 'password',
                 properties: {
-                    upgraded_temporary_account: Boolean(temporaryClaims),
+                    signup_from_temporary_account: Boolean(temporaryClaims),
                 },
                 setOnceProperties: {
                     signed_up_at: new Date().toISOString(),
@@ -1466,25 +1501,26 @@ const app = {
                 });
             }
 
-            if (loginData.isVerified === true) {
-                if (user.isTemporary) {
-                    await promoteTemporaryUser({
-                        userId: user.id,
-                        userName: email,
-                    });
-                }
-                // Already verified
-                return await loginAndRespond(true);
+            const alreadyVerified = loginData.isVerified === true;
+            if (!alreadyVerified) {
+                await updateLoginData(userLogin.id, {
+                    ...loginData,
+                    isVerified: true,
+                });
             }
-            await updateLoginData(userLogin.id, {
-                ...loginData,
-                isVerified: true,
-            });
             if (user.isTemporary) {
                 await promoteTemporaryUser({
                     userId: user.id,
                     userName: email,
                 });
+                await trackTemporaryAccount(
+                    'temporary_account_promoted',
+                    user.id,
+                    'password',
+                );
+            }
+            if (alreadyVerified) {
+                return loginAndRespond(true);
             }
 
             await trackAuthEvent({

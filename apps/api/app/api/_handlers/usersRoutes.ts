@@ -3,14 +3,16 @@ import { safeUserDisplayName } from '@gredice/js/userDisplayName';
 import {
     countRegisteredUsers,
     getAccountAchievements,
-    getAccountGardens,
     getCommunityContributionSummaryForUser,
     getCommunityEditorLeaderboard,
     getEntityDisplayLabels,
     getLastBirthdayRewardEvent,
+    getPublicProfileGardens,
     getUser,
     getUserAchievementLeaderboard,
     getUserLoginMethodsPage,
+    publicProfileTables,
+    publicReadCached,
     updateUser,
 } from '@gredice/storage';
 import { z } from 'zod';
@@ -133,20 +135,28 @@ const app = {
             security: publicSecurity,
         }),
         async (context) => {
-            const [users, userCount, editors] = await Promise.all([
-                getUserAchievementLeaderboard(),
-                countRegisteredUsers(),
-                getCommunityEditorLeaderboard(),
-            ]);
             context.header('Cache-Control', 'no-store');
-            return context.json({
-                items: users.map(publicProfileUser),
-                userCount,
-                editors: editors.map((editor) => ({
-                    ...publicProfileUser(editor),
-                    acceptedEditCount: editor.acceptedEditCount,
-                })),
-            });
+            return context.json(
+                await publicReadCached(
+                    'users:public-leaderboard:v1',
+                    async () => {
+                        const [users, userCount, editors] = await Promise.all([
+                            getUserAchievementLeaderboard(),
+                            countRegisteredUsers(),
+                            getCommunityEditorLeaderboard(),
+                        ]);
+                        return {
+                            items: users.map(publicProfileUser),
+                            userCount,
+                            editors: editors.map((editor) => ({
+                                ...publicProfileUser(editor),
+                                acceptedEditCount: editor.acceptedEditCount,
+                            })),
+                        };
+                    },
+                    publicProfileTables,
+                ),
+            );
         },
     ),
     getPublicByPublicIdProfile: route(
@@ -169,59 +179,68 @@ const app = {
                 return context.json({ error: 'User not found' }, 404);
             }
 
-            const dbUser = await getUser(userId);
-            if (!dbUser) {
-                return context.json({ error: 'User not found' }, 404);
-            }
+            const profile = await publicReadCached(
+                `profile:v1:${userId}`,
+                async () => {
+                    const dbUser = await getUser(userId);
+                    if (!dbUser) {
+                        return null;
+                    }
 
-            const primaryAccountId = dbUser.accounts[0]?.accountId;
-            if (!primaryAccountId) {
-                return context.json({ error: 'User not found' }, 404);
-            }
+                    const primaryAccountId = dbUser.accounts[0]?.accountId;
+                    if (!primaryAccountId) {
+                        return null;
+                    }
 
-            const [gardens, achievements, contributions] = await Promise.all([
-                getAccountGardens(primaryAccountId),
-                getAccountAchievements(primaryAccountId),
-                getCommunityContributionSummaryForUser(userId),
-            ]);
-            const visibleGardens = gardens.filter((garden) => garden.isPublic);
-            const contributionEntityLabels = new Map(
-                (
-                    await getEntityDisplayLabels(
-                        contributions.pages.map((page) => page.entityId),
-                    )
-                ).map((entity) => [entity.id, entity.label]),
-            );
+                    const [gardens, achievements, contributions] =
+                        await Promise.all([
+                            getPublicProfileGardens(primaryAccountId),
+                            getAccountAchievements(primaryAccountId),
+                            getCommunityContributionSummaryForUser(userId),
+                        ]);
+                    const contributionEntityLabels = new Map(
+                        (
+                            await getEntityDisplayLabels(
+                                contributions.pages.map(
+                                    (page) => page.entityId,
+                                ),
+                            )
+                        ).map((entity) => [entity.id, entity.label]),
+                    );
 
-            return context.json({
-                user: publicProfileUser(dbUser),
-                gardens: visibleGardens.map((garden) => ({
-                    id: garden.id,
-                    name: garden.name,
-                    createdAt: garden.createdAt,
-                })),
-                achievements: achievements.map((achievement) => ({
-                    id: achievement.id,
-                    key: achievement.achievementKey,
-                    status: achievement.status,
-                    rewardSunflowers: achievement.rewardSunflowers,
-                    progressValue: achievement.progressValue,
-                    threshold: achievement.threshold,
-                    rewardGrantedAt:
-                        achievement.rewardGrantedAt?.toISOString() ?? null,
-                    createdAt: achievement.createdAt,
-                    updatedAt: achievement.updatedAt,
-                })),
-                contributions: {
-                    acceptedCount: contributions.acceptedCount,
-                    pages: contributions.pages.map((page) =>
-                        presentCommunityContributionPage(
-                            page,
-                            contributionEntityLabels,
-                        ),
-                    ),
+                    return {
+                        user: publicProfileUser(dbUser),
+                        gardens,
+                        achievements: achievements.map((achievement) => ({
+                            id: achievement.id,
+                            key: achievement.achievementKey,
+                            status: achievement.status,
+                            rewardSunflowers: achievement.rewardSunflowers,
+                            progressValue: achievement.progressValue,
+                            threshold: achievement.threshold,
+                            rewardGrantedAt:
+                                achievement.rewardGrantedAt?.toISOString() ??
+                                null,
+                            createdAt: achievement.createdAt,
+                            updatedAt: achievement.updatedAt,
+                        })),
+                        contributions: {
+                            acceptedCount: contributions.acceptedCount,
+                            pages: contributions.pages.map((page) =>
+                                presentCommunityContributionPage(
+                                    page,
+                                    contributionEntityLabels,
+                                ),
+                            ),
+                        },
+                    };
                 },
-            });
+                publicProfileTables,
+            );
+            context.header('Cache-Control', 'no-store');
+            return profile
+                ? context.json(profile)
+                : context.json({ error: 'User not found' }, 404);
         },
     ),
     getCurrent: route(

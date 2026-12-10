@@ -115,13 +115,33 @@ export function PublicEnvironmentProvider({
     const weatherQuery = useQuery({
         queryKey: ['public-environment-weather', apiBasePath],
         queryFn: async () => {
-            const response = await fetch(`${apiBasePath}/api/data/weather/now`);
+            const response = await fetch(`${apiBasePath}/api/data/weather/sky`);
             if (!response.ok) return null;
-            return parsePublicEnvironmentWeather(await response.json());
+            const payload: unknown = await response.json();
+            const weather = parsePublicEnvironmentWeather(payload);
+            if (!weather) return null;
+            const validUntil =
+                payload &&
+                typeof payload === 'object' &&
+                'validUntil' in payload &&
+                typeof payload.validUntil === 'string'
+                    ? Date.parse(payload.validUntil)
+                    : Number.NaN;
+            return { weather, validUntil };
         },
-        refetchInterval: 5 * 60 * 1000,
+        refetchInterval: (query) => {
+            const until = query.state.data?.validUntil;
+            return until && Number.isFinite(until)
+                ? Math.max(1000, until - Date.now() + 1000)
+                : 5 * 60_000;
+        },
         retry: 1,
-        staleTime: 5 * 60 * 1000,
+        staleTime: (query) => {
+            const until = query.state.data?.validUntil;
+            return until && Number.isFinite(until)
+                ? Math.max(0, until - query.state.dataUpdatedAt)
+                : 5 * 60_000;
+        },
     });
 
     const date = useMemo(() => {
@@ -136,7 +156,7 @@ export function PublicEnvironmentProvider({
             return publicEnvironmentWeatherPresets[weatherKind];
         }
         return (
-            weatherQuery.data ??
+            weatherQuery.data?.weather ??
             restoredWeather ??
             clearPublicEnvironmentWeather
         );

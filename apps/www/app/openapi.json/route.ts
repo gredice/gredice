@@ -264,10 +264,14 @@ const spec = {
     },
 };
 
+// This representation changes only when WWW is deployed.
+export const dynamic = 'force-static';
+
 export function GET() {
     return Response.json(spec, {
         headers: {
-            'Cache-Control': 'public, max-age=3600',
+            'Cache-Control':
+                'public, max-age=0, s-maxage=86400, must-revalidate',
         },
     });
 }

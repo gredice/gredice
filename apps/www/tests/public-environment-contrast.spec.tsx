@@ -41,7 +41,7 @@ async function prepare(page: Page) {
     await page.route('**/api/public-environment/debug', (route) =>
         route.fulfill({ json: { enabled: true } }),
     );
-    await page.route('**/api/data/weather/now', (route) =>
+    await page.route('**/api/data/weather/sky', (route) =>
         route.fulfill({ json: clear }),
     );
     await page.route('**/api/auth/current-claims', (route) =>

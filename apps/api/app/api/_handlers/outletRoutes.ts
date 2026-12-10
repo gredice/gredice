@@ -1,12 +1,8 @@
 import {
     type EntityStandardized,
     getEntitiesFormatted,
-    getOutletOffer,
-    getOutletOffers,
-    grediceCached,
-    grediceCacheKeys,
+    getPublicOutletOffers,
     type OutletOfferWithAvailability,
-    publicOutletOffersCacheTtlSeconds,
 } from '@gredice/storage';
 import { z } from 'zod';
 import { publicSecurity } from '../../../lib/docs/security';
@@ -56,7 +52,7 @@ function plantSortImageUrl(plantSort: EntityStandardized) {
 }
 
 function outletOfferResponse(
-    offer: OutletOfferWithAvailability,
+    offer: Omit<OutletOfferWithAvailability, 'adminNotes'>,
     plantSort: EntityStandardized,
 ) {
     const imageUrls =
@@ -114,8 +110,9 @@ async function getPlantSortsById() {
 }
 
 export function createOutletRoutes({
-    listOffers = getOutletOffers,
-    findOffer = getOutletOffer,
+    listOffers = getPublicOutletOffers,
+    findOffer = async (offerId: number) =>
+        (await listOffers()).find((offer) => offer.id === offerId) ?? null,
     loadPlantSorts = getPlantSortsById,
 } = {}) {
     return {
@@ -148,24 +145,14 @@ export function createOutletRoutes({
                 );
                 const boundary =
                     cursor === undefined ? undefined : codec.decode(cursor);
-                const items = await grediceCached(
-                    grediceCacheKeys.publicOutletOffers(includeSoldOut),
-                    async () => {
-                        const offers = await listOffers({ includeSoldOut });
-                        if (offers.length === 0) return [];
-
-                        const plantSortsById = await loadPlantSorts();
-                        return offers.flatMap((offer) => {
-                            const plantSort = plantSortsById.get(
-                                offer.plantSortId,
-                            );
-                            return plantSort
-                                ? [outletOfferResponse(offer, plantSort)]
-                                : [];
-                        });
-                    },
-                    publicOutletOffersCacheTtlSeconds,
-                );
+                const offers = await listOffers({ includeSoldOut });
+                const plantSortsById = offers.length
+                    ? await loadPlantSorts()
+                    : new Map<number, EntityStandardized>();
+                const items = offers.flatMap((offer) => {
+                    const sort = plantSortsById.get(offer.plantSortId);
+                    return sort ? [outletOfferResponse(offer, sort)] : [];
+                });
 
                 const now = Date.now();
                 setCacheControl(context, outletCacheControl);

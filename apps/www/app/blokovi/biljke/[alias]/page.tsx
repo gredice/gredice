@@ -14,7 +14,7 @@ import { matchesPageAlias, toPageAlias } from '../../../../src/pageAliases';
 import { resolveProceduralPlantType } from '../../plantNamesWithProceduralModels';
 import { PlantGrowthViewer } from './PlantGrowthViewer';
 
-export const revalidate = 43200; // 12 hours
+export const revalidate = 86400;
 
 export async function generateMetadata(
     props: PageProps<'/blokovi/biljke/[alias]'>,

@@ -9,6 +9,12 @@ export * from './automations/types';
 export * from './autumnActivityContract';
 export * from './cache/directoriesCached';
 export * from './cache/grediceCached';
+export { publicReadCached } from './cache/publicReadCache';
+export {
+    publicCatalogTables,
+    publicGardenTables,
+    publicProfileTables,
+} from './cache/publicReadTables';
 export * from './cache/redisCache';
 export * from './cache/scheduleCache';
 export * from './cmsPageContent';

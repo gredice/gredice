@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { unstable_cache } from 'next/cache';
 import type { NextRequest } from 'next/server';
 import { PUBLIC_SITE_ORIGIN } from '../../../../lib/seo/publicMetadata';
 import {
@@ -15,6 +17,31 @@ const markdownHeaders = {
     'X-Robots-Tag': 'noindex',
 };
 const redirectStatuses = new Set([301, 302, 303, 307, 308]);
+
+// Validate the current anonymous HTML before reusing its derived representation.
+// This preserves timed availability, redirects and unpublishing from any source.
+async function markdownForHtml(html: string, pageUrl: URL) {
+    const digest = createHash('sha256').update(html).digest('hex');
+    return unstable_cache(
+        async () => {
+            const page = renderPublicPageMarkdown(html, pageUrl);
+            return (
+                page && {
+                    body: page.body,
+                    language: page.language,
+                    canonical: page.canonical.href,
+                }
+            );
+        },
+        [
+            'public-markdown-v1',
+            process.env.VERCEL_GIT_COMMIT_SHA ?? 'local',
+            pageUrl.href,
+            digest,
+        ],
+        { revalidate: 86400 },
+    )();
+}
 
 function unavailable(method: string) {
     return new Response(
@@ -90,14 +117,14 @@ export async function GET(
             return unavailable(request.method);
         }
 
-        const page = renderPublicPageMarkdown(await html.text(), pageUrl);
+        const page = await markdownForHtml(await html.text(), pageUrl);
         if (!page) return markdownNotFoundResponse(request.method);
 
         return new Response(request.method === 'HEAD' ? null : page.body, {
             headers: {
                 ...markdownHeaders,
                 'Content-Language': page.language,
-                Link: `<${page.canonical.href}>; rel="canonical"`,
+                Link: `<${page.canonical}>; rel="canonical"`,
             },
         });
     } catch {
