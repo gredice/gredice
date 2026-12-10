@@ -22,6 +22,7 @@ export async function trackTemporaryAccount(
             properties: {
                 $process_person_profile: false,
                 $geoip_disable: true,
+                deployment_environment: process.env.VERCEL_ENV ?? 'local',
                 ...(provider ? { provider } : {}),
             },
         });

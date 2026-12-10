@@ -83,12 +83,14 @@ function mockRequests(
         gardenId: number | null;
         signal: AbortSignal;
         path: string;
+        hostname: string;
         traceId: string | null;
         headers: Headers;
     }[] = [];
     const fetchMock: typeof fetch = async (input, init) => {
-        const path = new URL(input instanceof Request ? input.url : input)
-            .pathname;
+        const { pathname: path, hostname } = new URL(
+            input instanceof Request ? input.url : input,
+        );
         const gardenId =
             path === '/api/gardens/public/featured/summaries' ||
             path === '/api/gardens/public'
@@ -100,6 +102,7 @@ function mockRequests(
             gardenId,
             signal: init.signal,
             path,
+            hostname,
             traceId: new Headers(init.headers).get('x-gredice-featured-trace'),
             headers: new Headers(init.headers),
         });
@@ -256,7 +259,7 @@ test('a rejection records safe platform and handler evidence without retrying or
     assert.equal(body.bodyUsed, false);
     assert.partialDeepStrictEqual(errors.mock.calls[0]?.arguments[1], {
         status: 403,
-        apiHost: 'api.gredice.com',
+        apiHost: requests[0]?.hostname,
         apiRequestId: 'fra1::rejected-request',
         apiContentType: 'text/html',
         apiErrorCode: 'TRUSTED_SOURCES_ENVIRONMENT_MISMATCH',

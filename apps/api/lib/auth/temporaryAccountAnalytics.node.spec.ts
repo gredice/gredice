@@ -131,10 +131,15 @@ test('guest creation and verified promotion use one private analytics identity',
     assert.deepEqual(
         captured.map((item) => item.properties),
         [
-            { $geoip_disable: true, $process_person_profile: false },
             {
                 $geoip_disable: true,
                 $process_person_profile: false,
+                deployment_environment: process.env.VERCEL_ENV ?? 'local',
+            },
+            {
+                $geoip_disable: true,
+                $process_person_profile: false,
+                deployment_environment: process.env.VERCEL_ENV ?? 'local',
                 provider: 'password',
             },
         ],
