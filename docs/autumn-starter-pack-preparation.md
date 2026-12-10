@@ -288,6 +288,14 @@ previews are kept. The
 lists every hash. **Refreshing the review images to main's current renders
 awaits the owner's visual review.**
 
+The terrain compiler and reveal work in PR #6130 changes four pinned
+renderer inputs. Fresh desktop and mobile captures of the integrated PR
+at `8a95bf16` and its main base at `6d74cafb` matched in all 72 scene
+images, three storefront previews and six capture records apart from
+source identity. The [input check record](autumn-starter-pack-review-2026/terrain-worker-input-check-2026-12-10.json)
+records all hashes and the source-pin refresh. The existing reviewed images,
+previews and capture records remain the approved visual evidence.
+
 The read-only public export observed **2026-10-02T18:28:09Z**, SHA256 `8c4fff1ebe0a5ac9f90f9ba52436d263c70b16f9cb5a85f1cc018b4674c88cde`, contained 144 rows. It was a CDN-cached public response (`X-Vercel-Cache: HIT`, `Age: 108`, `Cache-Control: public, max-age=3600`), not a direct database audit. Among the twelve included models, only StoneMedium (140, 5 sunflowers) and EnamelGardenLamp (758, 80 sunflowers) were present. Preparation is blocked for all three products by the other ten missing models. These observations are dated evidence, not configured production prices or IDs.
 
 Tests use an explicitly synthetic directory and published fixture versions solely inside isolated PGlite service/repository tests and browser mocks. They cover all three derived products: four-unit grants, partial exact placement, readback, independent repeat purchases, placement after catalogue withdrawal without extra charge and original-value idempotent refund. Three actual storefront card reviews cover mobile/keyboard input, precise pieces, excluded scenery, individual prices without invented savings and no automatic purchase/placement.
