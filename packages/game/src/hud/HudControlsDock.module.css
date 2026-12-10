@@ -1,0 +1,139 @@
+/*
+ * The bottom-left row of cream medallions. On phones the row folds behind a
+ * gear medallion: open, its buttons pop out of the gear one after another
+ * (30 % scale with a slight turn, a small overshoot, 45 ms apart) and stand
+ * beside it; closed, they slide back into the gear, last first. From the
+ * tablet breakpoint up the row always shows, as before, and the gear hides.
+ *
+ * `HudControlsDock` numbers the buttons (`--hud-control-index`) and counts
+ * them (`--hud-control-count`); `data-instant` skips the motion while a
+ * pop-up that measures its button holds the row out.
+ */
+
+.dock {
+    display: flex;
+    align-items: flex-end;
+}
+
+.group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.625rem;
+}
+
+@media (width >= 48rem) {
+    /* Two classes, to win over the medallion button's own display. */
+    .dock > .toggle {
+        display: none;
+    }
+}
+
+@media (width < 48rem) {
+    .dock {
+        position: relative;
+    }
+
+    /*
+     * Beside the gear, on its baseline. A second line, if the row does
+     * not fit, goes above the first, away from the item tray.
+     */
+    .group {
+        position: absolute;
+        bottom: 0;
+        left: calc(100% + 0.5rem);
+        width: max-content;
+        max-width: calc(
+            100vw -
+            var(--game-safe-area-left, 0px) -
+            var(--game-safe-area-right, 0px) -
+            4.375rem
+        );
+        flex-wrap: wrap-reverse;
+        gap: 0.5rem;
+        transition: visibility 0s linear 0s;
+    }
+
+    /* On the button, where its own index is set. */
+    .group [data-hud-control] {
+        --hud-control-pitch: 3.25rem;
+        --hud-control-open-delay: calc(var(--hud-control-index, 0) * 45ms);
+        --hud-control-close-delay: calc(
+            (var(--hud-control-count, 1) - 1 - var(--hud-control-index, 0)) *
+            25ms
+        );
+
+        transition:
+            translate 420ms cubic-bezier(0.34, 1.56, 0.64, 1)
+            var(--hud-control-open-delay),
+            scale 420ms cubic-bezier(0.34, 1.56, 0.64, 1)
+            var(--hud-control-open-delay),
+            rotate 420ms cubic-bezier(0.34, 1.56, 0.64, 1)
+            var(--hud-control-open-delay),
+            opacity 140ms ease-out var(--hud-control-open-delay);
+    }
+
+    /* Folded in: each button sits shrunk on the gear, its own pitch away. */
+    .group[data-open="false"] {
+        visibility: hidden;
+        transition: visibility 0s linear
+            calc(260ms + (var(--hud-control-count, 1) - 1) * 25ms);
+    }
+
+    .group[data-open="false"] [data-hud-control] {
+        translate: calc(
+                (var(--hud-control-index, 0) + 1) *
+                -1 *
+                var(--hud-control-pitch)
+            )
+            0;
+        scale: 0.3;
+        rotate: -14deg;
+        opacity: 0;
+        pointer-events: none;
+        transition:
+            translate 220ms cubic-bezier(0.4, 0, 1, 1)
+            var(--hud-control-close-delay),
+            scale 220ms cubic-bezier(0.4, 0, 1, 1)
+            var(--hud-control-close-delay),
+            rotate 220ms cubic-bezier(0.4, 0, 1, 1)
+            var(--hud-control-close-delay),
+            opacity 120ms ease-in calc(var(--hud-control-close-delay) + 100ms);
+    }
+
+    .group[data-instant],
+    .group[data-instant] [data-hud-control] {
+        transition: none;
+    }
+
+    /* The gear turns half a turn as the row comes out. */
+    .toggle [data-game-medallion] > svg {
+        transition: rotate 300ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .toggle[aria-expanded="true"] [data-game-medallion] > svg {
+        rotate: 180deg;
+        transition: rotate 450ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+}
+
+/* Reduced motion: the buttons only fade, and the gear stays still. */
+@media (width < 48rem) and (prefers-reduced-motion: reduce) {
+    .group [data-hud-control],
+    .group[data-open="false"] [data-hud-control] {
+        translate: none;
+        scale: none;
+        rotate: none;
+        transition: opacity 120ms ease-out;
+    }
+
+    .group[data-open="false"] {
+        transition: visibility 0s linear 120ms;
+    }
+
+    .toggle [data-game-medallion] > svg,
+    .toggle[aria-expanded="true"] [data-game-medallion] > svg {
+        rotate: none;
+        transition: none;
+    }
+}

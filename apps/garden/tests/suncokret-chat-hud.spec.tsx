@@ -1044,3 +1044,140 @@ test('completed AI cart actions refresh after a later stream error', async ({
     await expect(page.getByLabel('Verzija košarice')).toHaveText('2');
     expect(cartReads).toBe(2);
 });
+
+async function dismissControlsHelp(page: Page) {
+    await page.evaluate(() => {
+        const seen = { dismissedAt: Date.now(), seenVersion: 3 };
+        window.localStorage.setItem(
+            'game-controls-tooltip-v1',
+            JSON.stringify({ mobile: seen, tablet: seen, desktop: seen }),
+        );
+    });
+}
+
+test.describe('bottom-left button row', () => {
+    test('folds behind a gear on phones while Suncokret makes way', async ({
+        mount,
+        page,
+    }) => {
+        await page.setViewportSize(MOBILE_VIEWPORT);
+        await dismissControlsHelp(page);
+        await mockSuncokretRoutes(page);
+        await mount(<SuncokretChatHudStory controlsDock />);
+
+        const sunflower = page.getByRole('button', { name: 'Suncokret AI' });
+        const rotate = page.getByRole('button', { name: 'Okreni lijevo' });
+        await expect(sunflower).toBeVisible();
+        await expect(rotate).toBeHidden();
+
+        await page.getByRole('button', { name: 'Prikaži gumbe' }).click();
+        const gear = page.getByRole('button', { name: 'Sakrij gumbe' });
+        await expect(gear).toHaveAttribute('aria-expanded', 'true');
+        await expect(rotate).toBeVisible();
+        await expect(sunflower).toBeHidden();
+
+        // Once settled, the row stands on the gear's baseline, on screen.
+        const gearBox = await gear.boundingBox();
+        if (!gearBox) throw new Error('Missing gear bounds');
+        const controls = page.locator(
+            '[data-hud-controls-group] [data-hud-control]',
+        );
+        await expect(controls).toHaveCount(6);
+        await expect
+            .poll(() =>
+                controls.evaluateAll((nodes) => [
+                    ...new Set(
+                        nodes.map((node) =>
+                            Math.round(node.getBoundingClientRect().bottom),
+                        ),
+                    ),
+                ]),
+            )
+            .toEqual([Math.round(gearBox.y + gearBox.height)]);
+        const rightEdges = await controls.evaluateAll((nodes) =>
+            nodes.map((node) => node.getBoundingClientRect().right),
+        );
+        for (const right of rightEdges) {
+            expect(right).toBeLessThanOrEqual(MOBILE_VIEWPORT.width);
+        }
+
+        await gear.click();
+        await expect(
+            page.getByRole('button', { name: 'Prikaži gumbe' }),
+        ).toHaveAttribute('aria-expanded', 'false');
+        await expect(rotate).toBeHidden();
+        await expect(sunflower).toBeVisible();
+    });
+
+    test('stays out for the controls help and folding it closes the help', async ({
+        mount,
+        page,
+    }) => {
+        await page.setViewportSize(MOBILE_VIEWPORT);
+        await mockSuncokretRoutes(page);
+        await mount(<SuncokretChatHudStory controlsDock />);
+
+        // The help opens by itself for a new player, pointing at its button.
+        const help = page.locator('[data-controls-tooltip-hud="open"]');
+        const helpButton = page.getByRole('button', {
+            name: 'Sakrij kontrole',
+        });
+        await expect(help).toBeVisible();
+        await expect(helpButton).toBeVisible();
+        await expect(
+            page.getByRole('button', { name: 'Sakrij gumbe' }),
+        ).toHaveAttribute('aria-expanded', 'true');
+        await expect(
+            page.getByRole('button', { name: 'Suncokret AI' }),
+        ).toBeHidden();
+
+        const tail = page.locator('[data-controls-tooltip-tail]');
+        const [tailBox, buttonBox] = await Promise.all([
+            tail.boundingBox(),
+            helpButton.boundingBox(),
+        ]);
+        if (!tailBox || !buttonBox) throw new Error('Missing help bounds');
+        expect(
+            Math.abs(
+                tailBox.x +
+                    tailBox.width / 2 -
+                    (buttonBox.x + buttonBox.width / 2),
+            ),
+        ).toBeLessThanOrEqual(1.5);
+
+        await page.getByRole('button', { name: 'Sakrij gumbe' }).click();
+        await expect(help).toHaveCount(0);
+        await expect(
+            page.getByRole('button', { name: 'Prikaži gumbe' }),
+        ).toHaveAttribute('aria-expanded', 'false');
+        await expect(
+            page.getByRole('button', { name: 'Okreni lijevo' }),
+        ).toBeHidden();
+        await expect(
+            page.getByRole('button', { name: 'Suncokret AI' }),
+        ).toBeVisible();
+    });
+
+    test('shows the whole row and no gear from tablets up', async ({
+        mount,
+        page,
+    }) => {
+        await page.setViewportSize({ width: 820, height: 1180 });
+        await dismissControlsHelp(page);
+        await mockSuncokretRoutes(page);
+        await mount(<SuncokretChatHudStory controlsDock />);
+
+        await expect(
+            page.getByRole('button', { name: 'Okreni lijevo' }),
+        ).toBeVisible();
+        await expect(
+            page.getByRole('button', { name: 'Što je novo' }),
+        ).toBeVisible();
+        await expect(
+            page.getByRole('button', { name: 'Prikaži gumbe' }),
+        ).toBeHidden();
+        await expect(
+            page.getByRole('button', { name: 'Suncokret AI' }),
+        ).toBeVisible();
+    });
+});

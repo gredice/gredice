@@ -26,6 +26,10 @@ import { GardenActionHud } from './hud/GardenActionHud';
 import { GardenAvatarHud } from './hud/GardenAvatarHud';
 import { GardenPackStorefrontHud } from './hud/GardenPackStorefrontHud';
 import { GardenTargetHighlightHud } from './hud/GardenTargetHighlightHud';
+import {
+    HudControlsDock,
+    HudControlsDockProvider,
+} from './hud/HudControlsDock';
 import { InventoryHud } from './hud/InventoryHud';
 import { ItemsHud } from './hud/ItemsHud';
 import { LeafRakingHud } from './hud/LeafRakingHud';
@@ -329,85 +333,90 @@ export function GameHud({
                     />
                 )}
             </div>
-            {chatEnabled && (
-                <div
-                    data-game-hud-bottom-right
-                    className={cx(
-                        // The same insets as the bottom-left medallions: on
-                        // phones it stands just above the tray, like them.
-                        'pointer-events-none absolute right-[calc(var(--game-safe-area-right,0px)+0.75rem)] bottom-[calc(var(--game-safe-area-bottom,0px)+0.5rem)] z-40 md:right-[calc(var(--game-safe-area-right,0px)+1rem)] md:bottom-[calc(var(--game-safe-area-bottom,0px)+1rem)] xl:right-[calc(var(--game-safe-area-right,0px)+1.25rem)] xl:bottom-[calc(var(--game-safe-area-bottom,0px)+1.25rem)]',
-                        gameHudEntranceClassName,
-                        'motion-safe:slide-in-from-right-4',
-                    )}
-                >
-                    <SuncokretChatHud
-                        showGardenUpdates={
-                            openingFlowComplete &&
-                            currentUser?.isTemporary === false
-                        }
-                    />
-                </div>
-            )}
-            <div className={gameHudBottomBarClassName}>
-                <div
-                    data-game-hud-bottom-controls
-                    aria-hidden={
-                        isCloseup || packLayoutActive || blockExpandActive
-                    }
-                    inert={
-                        isCloseup || packLayoutActive || blockExpandActive
-                            ? true
-                            : undefined
-                    }
-                    className={cx(
-                        gameHudBottomControlsClassName,
-                        getGameHudBottomCloseupClassName(isCloseup),
-                    )}
-                >
-                    <CameraHud />
-                    {viewMode === '3d' ? <AudioHud /> : null}
-                    {viewMode === '3d' ? <AutumnPhotoHud /> : null}
-                    {viewMode === '3d' ? <LeafRakingHud /> : null}
-                    {viewMode === '3d' ? (
-                        <ControlsTooltipHud isCloseup={isCloseup} />
-                    ) : null}
-                    {whatsNewHudEnabled && (
-                        <HudControlButton
-                            icon={<GameIdeaIcon />}
-                            label="Što je novo"
-                            onClick={() =>
-                                setWhatsNewOpenRequestId(
-                                    (current) => current + 1,
-                                )
+            {/* On phones Suncokret makes way while the button row is out. */}
+            <HudControlsDockProvider>
+                {chatEnabled && (
+                    <div
+                        data-game-hud-bottom-right
+                        className={cx(
+                            // The same insets as the bottom-left medallions: on
+                            // phones it stands just above the tray, like them.
+                            'pointer-events-none absolute right-[calc(var(--game-safe-area-right,0px)+0.75rem)] bottom-[calc(var(--game-safe-area-bottom,0px)+0.5rem)] z-40 md:right-[calc(var(--game-safe-area-right,0px)+1rem)] md:bottom-[calc(var(--game-safe-area-bottom,0px)+1rem)] xl:right-[calc(var(--game-safe-area-right,0px)+1.25rem)] xl:bottom-[calc(var(--game-safe-area-bottom,0px)+1.25rem)]',
+                            gameHudEntranceClassName,
+                            'motion-safe:slide-in-from-right-4',
+                        )}
+                    >
+                        <SuncokretChatHud
+                            showGardenUpdates={
+                                openingFlowComplete &&
+                                currentUser?.isTemporary === false
                             }
                         />
-                    )}
-                </div>
-                <div
-                    data-game-hud-bottom-items
-                    aria-hidden={
-                        isCloseup || packLayoutActive || blockExpandActive
-                    }
-                    inert={
-                        isCloseup || packLayoutActive || blockExpandActive
-                            ? true
-                            : undefined
-                    }
-                    className={cx(
-                        gameHudBottomItemsClassName,
-                        getGameHudBottomCloseupClassName(isCloseup),
-                    )}
-                >
-                    <ItemsHud
-                        preloadOnIdle={
-                            !suppressOpeningHud &&
-                            !isCloseup &&
-                            !packLayoutActive &&
-                            !blockExpandActive
+                    </div>
+                )}
+                <div className={gameHudBottomBarClassName}>
+                    <div
+                        data-game-hud-bottom-controls
+                        aria-hidden={
+                            isCloseup || packLayoutActive || blockExpandActive
                         }
-                    />
+                        inert={
+                            isCloseup || packLayoutActive || blockExpandActive
+                                ? true
+                                : undefined
+                        }
+                        className={cx(
+                            gameHudBottomControlsClassName,
+                            getGameHudBottomCloseupClassName(isCloseup),
+                        )}
+                    >
+                        <HudControlsDock>
+                            <CameraHud />
+                            {viewMode === '3d' ? <AudioHud /> : null}
+                            {viewMode === '3d' ? <AutumnPhotoHud /> : null}
+                            {viewMode === '3d' ? <LeafRakingHud /> : null}
+                            {viewMode === '3d' ? (
+                                <ControlsTooltipHud isCloseup={isCloseup} />
+                            ) : null}
+                            {whatsNewHudEnabled && (
+                                <HudControlButton
+                                    icon={<GameIdeaIcon />}
+                                    label="Što je novo"
+                                    onClick={() =>
+                                        setWhatsNewOpenRequestId(
+                                            (current) => current + 1,
+                                        )
+                                    }
+                                />
+                            )}
+                        </HudControlsDock>
+                    </div>
+                    <div
+                        data-game-hud-bottom-items
+                        aria-hidden={
+                            isCloseup || packLayoutActive || blockExpandActive
+                        }
+                        inert={
+                            isCloseup || packLayoutActive || blockExpandActive
+                                ? true
+                                : undefined
+                        }
+                        className={cx(
+                            gameHudBottomItemsClassName,
+                            getGameHudBottomCloseupClassName(isCloseup),
+                        )}
+                    >
+                        <ItemsHud
+                            preloadOnIdle={
+                                !suppressOpeningHud &&
+                                !isCloseup &&
+                                !packLayoutActive &&
+                                !blockExpandActive
+                            }
+                        />
+                    </div>
                 </div>
-            </div>
+            </HudControlsDockProvider>
             {showGameHud && (
                 <RaisedBedFieldHud
                     instantTransition={viewMode === '2d'}

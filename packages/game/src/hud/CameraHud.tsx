@@ -2,10 +2,11 @@ import { useGameState } from '../useGameState';
 import { HudControlButton } from './components/HudControlButton';
 import { RotateArrowIcon } from './components/RotateArrowIcon';
 
+/** The two rotate buttons, laid out by the HUD row they stand in. */
 export function CameraHud() {
     const worldRotate = useGameState((state) => state.worldRotate);
     return (
-        <div className="flex items-center gap-2.5">
+        <>
             <HudControlButton
                 icon={<RotateArrowIcon direction="left" />}
                 label="Okreni lijevo"
@@ -16,6 +17,6 @@ export function CameraHud() {
                 label="Okreni desno"
                 onClick={worldRotate.bind(null, 'cw')}
             />
-        </div>
+        </>
     );
 }

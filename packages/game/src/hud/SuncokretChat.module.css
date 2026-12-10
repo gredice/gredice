@@ -26,6 +26,40 @@
     }
 }
 
+/*
+ * Phones: the bottom-left button row runs under the sunflower when it is
+ * out, so the medallion and greeting shrink away as it opens and pop back
+ * once its buttons have slid home. The pieces shrink with `scale`, which
+ * leaves the greeting's own pop animation alone, and the area keeps its
+ * size, so the item tray clearance measures it as before.
+ */
+@media (width < 48rem) {
+    .hudTrigger {
+        transition:
+            margin-bottom 200ms ease-out,
+            opacity 160ms ease-out 160ms,
+            visibility 0s linear 0s;
+    }
+
+    .hudTrigger > * {
+        transition: scale 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 160ms;
+    }
+
+    .hudTrigger[data-controls-open="true"] {
+        visibility: hidden;
+        opacity: 0;
+        transition:
+            margin-bottom 200ms ease-out,
+            opacity 140ms ease-in 40ms,
+            visibility 0s linear 180ms;
+    }
+
+    .hudTrigger[data-controls-open="true"] > * {
+        scale: 0.3;
+        transition: scale 180ms cubic-bezier(0.4, 0, 1, 1);
+    }
+}
+
 /* The artwork of a medallion fills 80 % by default; the mascot reads
  * better a little larger, as in the approved canvas. */
 [data-game-medallion] > .mascotArt {
@@ -460,6 +494,19 @@
 
 @media (prefers-reduced-motion: reduce) {
     .hudTrigger {
+        transition: none;
+    }
+
+    /* Making way for the button row on phones only fades. */
+    .hudTrigger[data-controls-open="true"] {
+        transition:
+            opacity 120ms ease-in,
+            visibility 0s linear 120ms;
+    }
+
+    .hudTrigger > *,
+    .hudTrigger[data-controls-open="true"] > * {
+        scale: none;
         transition: none;
     }
 
