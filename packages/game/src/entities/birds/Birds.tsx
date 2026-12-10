@@ -479,7 +479,7 @@ function createCircleTarget({
     } satisfies BirdTarget;
 }
 
-function createBirdHabitats(
+export function createBirdHabitats(
     stacks: Stack[] | undefined,
     blockData: BlockData[] | null | undefined,
 ) {
@@ -1524,7 +1524,7 @@ function getBirdShadowReceiverY(runtime: BirdRuntimeState) {
     return runtime.target.groundY;
 }
 
-function Bird({ habitat }: { habitat: BirdHabitat }) {
+export function Bird({ habitat }: { habitat: BirdHabitat }) {
     const gltf = useGameGLTF('BirdSmall');
     const clock = useThree((state) => state.clock);
     const groupRef = useRef<Group>(null);
@@ -1574,7 +1574,9 @@ function Bird({ habitat }: { habitat: BirdHabitat }) {
             scene: clone,
         };
     }, [gltf.scene]);
-    const shouldPoseBird = useFaunaActorCulling(birdModel.scene);
+    const shouldPoseBird = useFaunaActorCulling(birdModel.scene, {
+        previewActor: `Bird/${habitat.id}`,
+    });
     const { actions } = useFaunaAnimations(gltf.animations, birdModel.scene);
     const updateGroundingShadow = useActorGroundingShadow({
         id: `bird:${habitat.id}`,

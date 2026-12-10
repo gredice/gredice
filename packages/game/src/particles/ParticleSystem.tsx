@@ -1,4 +1,4 @@
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import {
     createContext,
     type PropsWithChildren,
@@ -21,6 +21,8 @@ import {
     useSceneRenderRequest,
     useSceneTimeInvalidation,
 } from '../scene/SceneTime';
+import { useGardenProjectionEnabled } from '../scene/webgpu/staticPacketPreviewContext';
+import { registerParticlePools } from './particlePools';
 
 export enum ParticleType {
     Default = 'default',
@@ -47,6 +49,7 @@ interface ParticleContextValue {
         type: ParticleType | null | undefined,
         position: Vector3,
         count?: number,
+        random?: () => number,
     ) => void;
 }
 
@@ -101,7 +104,15 @@ export function useParticles() {
     return ctx;
 }
 
-export function ParticleSystemProvider({ children }: PropsWithChildren) {
+export function ParticleSystemProvider({
+    children,
+    profileStep,
+}: PropsWithChildren<{
+    /** Optional deterministic simulation delta for paired renderer captures. */
+    profileStep?: () => number;
+}>) {
+    const scene = useThree((state) => state.scene);
+    const project = useGardenProjectionEnabled();
     const meshDefault = useRef<InstancedMesh>(null);
     const meshHay = useRef<InstancedMesh>(null);
     const meshLeaf = useRef<InstancedMesh>(null);
@@ -156,77 +167,81 @@ export function ParticleSystemProvider({ children }: PropsWithChildren) {
         ParticleType,
         {
             life: number;
-            offset?: () => { x: number; y: number; z: number };
-            velocity: () => Vector3;
+            offset?: (random: () => number) => {
+                x: number;
+                y: number;
+                z: number;
+            };
+            velocity: (random: () => number) => Vector3;
         }
     > = {
         [ParticleType.Default]: {
             life: 1.2,
-            offset: () => ({
-                x: Math.random() * 0.5,
+            offset: (random) => ({
+                x: random() * 0.5,
                 y: 0,
-                z: Math.random() * 0.5,
+                z: random() * 0.5,
             }),
-            velocity: () =>
+            velocity: (random) =>
                 new Vector3(
-                    (Math.random() - 0.5) * 2.0,
-                    Math.random() * 2 + 1,
-                    (Math.random() - 0.5) * 2.0,
+                    (random() - 0.5) * 2.0,
+                    random() * 2 + 1,
+                    (random() - 0.5) * 2.0,
                 ),
         },
         [ParticleType.Hay]: {
             life: 0.8,
-            velocity: () =>
+            velocity: (random) =>
                 new Vector3(
-                    (Math.random() - 0.5) * 2.5,
-                    Math.random() * 3 + 1,
-                    (Math.random() - 0.5) * 2.5,
+                    (random() - 0.5) * 2.5,
+                    random() * 3 + 1,
+                    (random() - 0.5) * 2.5,
                 ),
         },
         [ParticleType.Leaf]: {
             life: 2.0,
-            velocity: () =>
+            velocity: (random) =>
                 new Vector3(
-                    (Math.random() - 0.5) * 1.5,
-                    Math.random() * 1 + 1,
-                    (Math.random() - 0.5) * 1.5,
+                    (random() - 0.5) * 1.5,
+                    random() * 1 + 1,
+                    (random() - 0.5) * 1.5,
                 ),
         },
         [ParticleType.TreeLeaf]: {
             life: 1.5,
-            offset: () => ({
-                x: (Math.random() - 0.5) * 0.5,
-                y: (Math.random() - 0.5) * 2 + 1.5,
-                z: (Math.random() - 0.5) * 0.5,
+            offset: (random) => ({
+                x: (random() - 0.5) * 0.5,
+                y: (random() - 0.5) * 2 + 1.5,
+                z: (random() - 0.5) * 0.5,
             }),
-            velocity: () =>
+            velocity: (random) =>
                 new Vector3(
-                    (Math.random() - 0.5) * 1.5,
-                    Math.random() * 1,
-                    (Math.random() - 0.5) * 1.5,
+                    (random() - 0.5) * 1.5,
+                    random() * 1,
+                    (random() - 0.5) * 1.5,
                 ),
         },
         [ParticleType.Stone]: {
             life: 1.5,
-            velocity: () =>
+            velocity: (random) =>
                 new Vector3(
-                    (Math.random() - 0.5) * 1.5,
-                    Math.random() * 1 + 3,
-                    (Math.random() - 0.5) * 1.5,
+                    (random() - 0.5) * 1.5,
+                    random() * 1 + 3,
+                    (random() - 0.5) * 1.5,
                 ),
         },
         [ParticleType.Water]: {
             life: 0.9,
-            offset: () => ({
-                x: (Math.random() - 0.5) * 0.5,
+            offset: (random) => ({
+                x: (random() - 0.5) * 0.5,
                 y: 0,
-                z: (Math.random() - 0.5) * 0.5,
+                z: (random() - 0.5) * 0.5,
             }),
-            velocity: () =>
+            velocity: (random) =>
                 new Vector3(
-                    (Math.random() - 0.5) * 2.0,
-                    Math.random() * 2 + 1.5,
-                    (Math.random() - 0.5) * 2.0,
+                    (random() - 0.5) * 2.0,
+                    random() * 2 + 1.5,
+                    (random() - 0.5) * 2.0,
                 ),
         },
     };
@@ -235,6 +250,7 @@ export function ParticleSystemProvider({ children }: PropsWithChildren) {
         type: ParticleType | null | undefined,
         position: Vector3,
         count = defaultParticleBurstCount,
+        random = Math.random,
     ) => {
         // Use default particle type if none provided
         const particleType = type ?? ParticleType.Default;
@@ -252,12 +268,12 @@ export function ParticleSystemProvider({ children }: PropsWithChildren) {
             p.type = particleType;
             p.position = position
                 .clone()
-                .add(config.offset?.() ?? { x: 0, y: 0, z: 0 });
-            p.velocity = config.velocity();
+                .add(config.offset?.(random) ?? { x: 0, y: 0, z: 0 });
+            p.velocity = config.velocity(random);
             p.rotation = new Euler(
-                Math.random() * Math.PI,
-                Math.random() * Math.PI,
-                Math.random() * Math.PI,
+                random() * Math.PI,
+                random() * Math.PI,
+                random() * Math.PI,
             );
             p.life = 0;
             p.maxLife = config.life;
@@ -315,23 +331,25 @@ export function ParticleSystemProvider({ children }: PropsWithChildren) {
             meshTreeLeaf.current,
             meshStone.current,
             meshWater.current,
-        ];
+        ].filter((mesh) => mesh !== null);
 
         for (const mesh of meshes) {
-            if (!mesh) {
-                continue;
+            if (mesh.instanceMatrix.usage !== DynamicDrawUsage) {
+                mesh.count = 0;
+                mesh.visible = false;
+                mesh.instanceMatrix.setUsage(DynamicDrawUsage);
             }
-
-            mesh.count = 0;
-            mesh.visible = false;
-            mesh.instanceMatrix.setUsage(DynamicDrawUsage);
         }
-    }, []);
+        if (project) return registerParticlePools(scene, meshes);
+    }, [project, scene]);
 
-    useFrame((_, delta) => {
+    useFrame((_, frameDelta) => {
         if (!particlesActiveRef.current) {
             return;
         }
+
+        const delta = profileStep?.() ?? frameDelta;
+        if (profileStep && delta === 0) return;
 
         for (const type of particleTypes) activeCounts[type] = 0;
         let remaining = 0;

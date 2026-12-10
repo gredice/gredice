@@ -3,6 +3,7 @@
 import { cx } from '@gredice/ui/utils';
 import {
     type HTMLAttributes,
+    lazy,
     Suspense,
     useCallback,
     useEffect,
@@ -126,6 +127,7 @@ import { Scene } from './scene/Scene';
 import { SceneBlockDataProvider } from './scene/SceneBlockDataProvider';
 import { StaticOpaqueSceneCacheOcclusionFixture } from './scene/StaticOpaqueSceneCacheOcclusionFixture';
 import type { WeatherDebugOptions } from './scene/weather/weatherDebug';
+import { createProfileActivityClock } from './scene/webgpu/profileActivityClock';
 import {
     createStaticPacketPreviewConfig,
     StaticPacketPreviewContext,
@@ -202,12 +204,17 @@ export type GameSceneProps = HTMLAttributes<HTMLDivElement> & {
     enableGameProfileController?: boolean;
     profileWebGpuStaticPackets?: boolean;
     profileOpaqueRenderer?: 'webgl' | 'webgpu';
+    profileFaunaEffects?: 'live' | 'stepped';
     enableStaticOpaqueSceneCacheOcclusionFixture?: boolean;
     flags?: GameFeatureFlags;
     staticOpaqueSceneCache?: boolean;
 };
 
 type GameSceneInnerProps = Omit<GameSceneProps, 'initialQualitySetting'>;
+const DenseProfileActivity = lazy(
+    () => import('./scene/webgpu/DenseProfileActivity'),
+);
+
 const adaptiveHighInteractionHoldMs = 350;
 
 function useAutoQualityProfileMetrics(enabled: boolean) {
@@ -370,6 +377,7 @@ export function GameScene({
     staticOpaqueSceneCache = true,
     profileWebGpuStaticPackets,
     profileOpaqueRenderer,
+    profileFaunaEffects,
     ...rest
 }: GameSceneInnerProps) {
     useFocusPlacedBlock();
@@ -477,6 +485,13 @@ export function GameScene({
             qualityProfile.tier === 'high' &&
             (quality === 'high' ||
                 (quality === undefined && gameQualitySetting === 'high')),
+    );
+    const activityClock = useMemo(
+        () =>
+            profileFaunaEffects
+                ? createProfileActivityClock(profileFaunaEffects)
+                : undefined,
+        [profileFaunaEffects],
     );
     const staticPacketPreview = useMemo(() => {
         if (profileOpaqueRenderer) {
@@ -769,6 +784,7 @@ export function GameScene({
                         continuousRenderLeasesEnabled
                     }
                     fixedTimeSeconds={fixedTimeSeconds}
+                    profileFaunaFrame={activityClock?.frame}
                     gpuFramePacing={gpuFramePacing}
                     position={sceneCameraPosition}
                     quality={qualityProfile}
@@ -816,7 +832,9 @@ export function GameScene({
                         next={sceneManifests.next}
                         sceneLoadTelemetry={sceneLoadTelemetry}
                     />
-                    <ParticleSystemProvider>
+                    <ParticleSystemProvider
+                        profileStep={activityClock?.readDelta}
+                    >
                         <BlockInteractionRegistryProvider>
                             <PlacementGrid />
                             <CosmeticLeafRaking noSound={noSound} />
@@ -921,7 +939,23 @@ export function GameScene({
                                 />
                                 {renderDetails && zoom !== 'far' && (
                                     <GardenInitialAssetBoundary>
-                                        <Birds stacks={retainedScene.stacks} />
+                                        {activityClock ? (
+                                            garden &&
+                                            blockData && (
+                                                <DenseProfileActivity
+                                                    clock={activityClock}
+                                                    garden={garden}
+                                                    blockData={blockData}
+                                                    groundDecorationDensity={
+                                                        qualityProfile.groundDecorationDensity
+                                                    }
+                                                />
+                                            )
+                                        ) : (
+                                            <Birds
+                                                stacks={retainedScene.stacks}
+                                            />
+                                        )}
                                     </GardenInitialAssetBoundary>
                                 )}
                                 {renderDetails && zoom !== 'far' && (
@@ -1133,17 +1167,19 @@ export function GameScene({
                                             />
                                         </GardenInitialAssetBoundary>
                                         <GardenInitialAssetBoundary>
-                                            <Butterflies
-                                                farmId={garden?.farmId}
-                                                garden={garden}
-                                                groundDecorationDensity={
-                                                    qualityProfile.groundDecorationDensity
-                                                }
-                                                weather={weather}
-                                                weatherDisabled={
-                                                    weatherDisabled
-                                                }
-                                            />
+                                            {!activityClock && (
+                                                <Butterflies
+                                                    farmId={garden?.farmId}
+                                                    garden={garden}
+                                                    groundDecorationDensity={
+                                                        qualityProfile.groundDecorationDensity
+                                                    }
+                                                    weather={weather}
+                                                    weatherDisabled={
+                                                        weatherDisabled
+                                                    }
+                                                />
+                                            )}
                                         </GardenInitialAssetBoundary>
                                     </>
                                 )}

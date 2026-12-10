@@ -4,11 +4,15 @@ import {
     type Camera,
     Color,
     Light,
+    LinearSRGBColorSpace,
+    NoToneMapping,
+    SRGBColorSpace,
     Vector2,
     type WebGLRenderer,
     WebGPUCoordinateSystem,
 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
+import { gameToneMapping } from '../gameArtStyle';
 import {
     useSceneRenderRequest,
     useSceneSubmittedFrameFlush,
@@ -38,7 +42,7 @@ type OpaquePreviewSession = OpaquePreviewTarget & {
 };
 
 /** The normal Garden canvas keeps input, scheduling, and WebGL fallback.
- * The preview draws the same opaque projection with either Three renderer. */
+ * The preview draws the same Garden projection with either Three renderer. */
 export default function WebGpuOpaqueGardenPreview({
     config,
 }: {
@@ -96,7 +100,7 @@ export default function WebGpuOpaqueGardenPreview({
             delete targetCanvas.dataset.gardenOpaquePreview;
             if (overlay) overlay.style.display = 'none';
             clearProjectionStatus();
-            status('starting', 'Preparing opaque garden preview…');
+            status('starting', 'Preparing Garden preview…');
         };
         const activate = () => {
             if (targetCanvas.dataset.gardenOpaquePreview !== undefined) return;
@@ -104,7 +108,7 @@ export default function WebGpuOpaqueGardenPreview({
             if (overlay) overlay.style.display = 'block';
             status(
                 useWebGpu ? 'webgpu' : 'webgl',
-                useWebGpu ? 'WebGPU opaque garden' : 'WebGL 2 opaque garden',
+                useWebGpu ? 'WebGPU Garden preview' : 'WebGL 2 Garden preview',
             );
         };
         let stopped = false;
@@ -140,7 +144,7 @@ export default function WebGpuOpaqueGardenPreview({
             original.dataset.gardenOpaqueFallback = reason;
             status(
                 'webgl-fallback',
-                'WebGL 2 fallback · opaque preview unavailable',
+                'WebGL 2 fallback · Garden preview unavailable',
             );
             gl.shadowMap.needsUpdate = true;
             requestRender('opaque-garden-preview-fallback');
@@ -223,9 +227,18 @@ export default function WebGpuOpaqueGardenPreview({
             try {
                 const topology = config.readTopologyRevision();
                 const geometry = runtime.geometryUpdates.revision;
+                // Draw to the sRGB canvas in display values, as WebGL does.
+                // Texture backgrounds use Three's normal linear composition.
+                const displayOutput =
+                    active.backend === 'webgpu' &&
+                    gl.toneMapping === gameToneMapping &&
+                    gl.outputColorSpace === SRGBColorSpace &&
+                    (scene.background === null ||
+                        scene.background instanceof Color);
                 if (
                     active.topology !== topology ||
-                    active.geometry !== geometry
+                    active.geometry !== geometry ||
+                    active.projection?.displayOutput !== displayOutput
                 ) {
                     if (active.projection) {
                         active.projection.dispose();
@@ -236,6 +249,7 @@ export default function WebGpuOpaqueGardenPreview({
                         const projection = createOpaquePreviewScene(
                             scene,
                             active.backend,
+                            displayOutput,
                         );
                         if (projection.meshCount > 0) {
                             active.topology = topology;
@@ -288,6 +302,23 @@ export default function WebGpuOpaqueGardenPreview({
                         active.projection.update();
                         if (active.backend === 'webgpu') {
                             const { canvas, renderer } = active;
+                            renderer.outputColorSpace = displayOutput
+                                ? LinearSRGBColorSpace
+                                : gl.outputColorSpace;
+                            renderer.toneMapping = displayOutput
+                                ? NoToneMapping
+                                : gl.toneMapping;
+                            renderer.toneMappingExposure =
+                                gl.toneMappingExposure;
+                            if (!scene.background) {
+                                gl.getClearColor(clearColor.current);
+                                if (displayOutput)
+                                    clearColor.current.convertLinearToSRGB();
+                                renderer.setClearColor(
+                                    clearColor.current,
+                                    gl.getClearAlpha(),
+                                );
+                            }
                             if (canvas.width !== x || canvas.height !== y)
                                 renderer.setSize(x, y, false);
                             renderer.shadowMap.enabled = gl.shadowMap.enabled;

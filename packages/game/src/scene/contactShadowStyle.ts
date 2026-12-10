@@ -13,6 +13,9 @@ import {
  */
 export const contactShadowTint = [0.48, 0.55, 0.76] as const;
 
+/** Match the darkness of the original black alpha actor blobs with the cool multiply tint. */
+export const actorGroundingShadowTintScale = 1.8;
+
 /**
  * Overall strength of static blobs. Tiers with shadow maps already draw the
  * sun's cast shadow, so the blob only adds a soft contact line there.

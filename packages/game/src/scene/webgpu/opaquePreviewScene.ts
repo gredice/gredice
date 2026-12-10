@@ -1,6 +1,9 @@
 import {
     AmbientLight,
+    Color,
     DirectionalLight,
+    Fog,
+    FogExp2,
     HemisphereLight,
     InstancedBufferAttribute,
     InstancedMesh,
@@ -13,6 +16,8 @@ import {
 import { readStaticRenderPacketCullingSource } from '../compiler/staticRenderPacketVisibility';
 import { createOpaquePreviewLighting } from './opaquePreviewLighting';
 import { createOpaquePreviewMaterial } from './opaquePreviewMaterials';
+import { createPreviewEffects } from './previewEffects';
+import { createPreviewFauna } from './previewFauna';
 
 function isStableOpaqueGardenMesh(mesh: Mesh) {
     const { name } = mesh;
@@ -117,17 +122,22 @@ function mirrorSun(source: DirectionalLight, scene: Scene) {
     };
 }
 
-/** A matched draw scene for the dry opaque profile. The live Garden scene still
- * owns mesh resources and picking. Both preview renderers draw this projection
- * through Three's ordinary culling, lighting, and shadow paths. */
+/** The live Garden owns simulation, mesh resources, and picking. Both preview
+ * renderers draw its static projection and the same live actors and effects. */
 export function createOpaquePreviewScene(
     source: Scene,
     backend: 'webgl' | 'webgpu',
+    displayOutput = false,
 ) {
     source.updateMatrixWorld();
     const scene = new Scene();
+    scene.name = 'GardenRendererPreview';
     const lighting =
-        backend === 'webgpu' ? createOpaquePreviewLighting() : undefined;
+        backend === 'webgpu'
+            ? createOpaquePreviewLighting(displayOutput)
+            : undefined;
+    const displayBackground = new Color();
+    let displayFog: Scene['fog'] = null;
     let sourceHemisphere: HemisphereLight | undefined;
     let sourceSun: DirectionalLight | undefined;
     const meshes: Mesh[] = [];
@@ -222,8 +232,11 @@ export function createOpaquePreviewScene(
             terrainMeshes++;
     });
 
+    const fauna = createPreviewFauna(source, scene, lighting);
+    const effects = createPreviewEffects(source, scene, lighting);
     return {
         scene,
+        displayOutput,
         meshCount: meshes.length,
         stats: {
             texturedMeshes,
@@ -233,15 +246,39 @@ export function createOpaquePreviewScene(
             excludedMaterials: [...excludedMaterials].sort(),
         },
         update() {
-            scene.background = source.background;
+            scene.background =
+                displayOutput && source.background instanceof Color
+                    ? displayBackground.copyLinearToSRGB(source.background)
+                    : source.background;
             scene.environment = source.environment;
             scene.environmentIntensity = source.environmentIntensity;
             scene.environmentRotation.copy(source.environmentRotation);
-            scene.fog = source.fog;
+            if (displayOutput && source.fog) {
+                if (source.fog instanceof Fog) {
+                    if (!(displayFog instanceof Fog))
+                        displayFog = source.fog.clone();
+                    displayFog.near = source.fog.near;
+                    displayFog.far = source.fog.far;
+                } else {
+                    if (!(displayFog instanceof FogExp2))
+                        displayFog = source.fog.clone();
+                    displayFog.density = source.fog.density;
+                }
+                displayFog.color.copyLinearToSRGB(source.fog.color);
+                scene.fog = displayFog;
+            } else {
+                scene.fog = source.fog;
+            }
             for (const sync of lightUpdates) sync();
             lighting?.update(sourceHemisphere, sourceSun);
+            if (fauna.update()) {
+                for (const light of suns) light.shadow.needsUpdate = true;
+            }
+            effects.update();
         },
         dispose() {
+            effects.dispose();
+            fauna.dispose();
             for (const mesh of meshes) {
                 if (mesh instanceof InstancedMesh) mesh.dispose();
             }

@@ -2,6 +2,12 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
+import {
+    activityPixelRoles,
+    compareActivityPixels,
+    verifyActivityRestored,
+} from './activity-pixels.mjs';
+import { installActivityWitness } from './activity-witness.mjs';
 import { installSceneProbe } from './garden-fixture.mjs';
 import {
     installOpaqueGpuProbe,
@@ -15,6 +21,7 @@ assert(
 );
 const output = resolve(outputPath);
 const smoke = flags.includes('--smoke');
+const activity = flags.includes('--activity');
 const visualOnly = flags.includes('--visual-only');
 assert(!(smoke && visualOnly), 'Choose smoke or visual-only');
 const require = createRequire(
@@ -27,6 +34,10 @@ const fixture = new URL(
     '/debug/profile/game?mode=details&profile=dense&quality=medium&controls=1&cameraProfile=1&fixedTimeSeconds=0&staticSceneCache=legacy',
     origin,
 );
+if (activity) {
+    fixture.searchParams.set('activity', 'fauna-effects');
+    fixture.searchParams.set('activityClock', 'stepped');
+}
 const canvasSelector = 'canvas[data-garden-opaque-preview]';
 const backends = ['webgl', 'webgpu'];
 const launch = [
@@ -143,6 +154,8 @@ function summarize(backend, window, cpu, before, after) {
                 .map((frame) => frame.gpuSubmittedAt - frame.gpuEncodeStart),
         ),
         glRenderCalls: frames.reduce((sum, frame) => sum + frame.glRenders, 0),
+        allWebglCalls: window.webglCalls,
+        sourceWebglCalls: window.sourceWebglCalls,
         gpuQueueSubmissions: frames.reduce(
             (sum, frame) => sum + frame.gpuQueueSubmissions,
             0,
@@ -154,7 +167,10 @@ function summarize(backend, window, cpu, before, after) {
     };
 }
 
-async function newFixture(backend, { timing, disableWebGpu = false } = {}) {
+async function newFixture(
+    backend,
+    { timing, disableWebGpu = false, live = false } = {},
+) {
     const context = await browser.newContext({
         viewport,
         deviceScaleFactor: 1,
@@ -174,6 +190,7 @@ async function newFixture(backend, { timing, disableWebGpu = false } = {}) {
             disableWebGpu,
         });
         const target = new URL(fixture);
+        if (live) target.searchParams.delete('activityClock');
         if (backend) target.searchParams.set('renderer', `${backend}-opaque`);
         assert(
             (
@@ -219,6 +236,13 @@ function assertActive(state, backend) {
     assert(state.shadowLightCount > 0, 'No shadow lights in projection');
     assert(state.outputVisible, 'Opaque output canvas not visible');
     assert.deepEqual(state.population, [625, 661]);
+    if (process.env.GARDEN_BENCH_REVISION) {
+        assert.equal(
+            state.route.gameProfileSourceCommit,
+            process.env.GARDEN_BENCH_REVISION,
+        );
+        assert.equal(state.route.gameProfileSourceDirty, 'false');
+    }
     assert.deepEqual(state.viewport, [viewport.width, viewport.height]);
     assert.deepEqual(state.backing, [viewport.width, viewport.height]);
     assert.equal(state.dpr, 1);
@@ -238,11 +262,37 @@ async function capture(backend, mode, round) {
     try {
         // Wait for terrain packet compilation after the profile's initial receipt.
         await page.waitForTimeout(smoke ? 1600 : 3500);
-        await page.evaluate(prepareOpaqueBenchmark, { timing });
+        await page.evaluate(prepareOpaqueBenchmark, { timing, activity });
         const initial = await page.evaluate(() =>
             gardenOpaqueBenchmark.waitForStableProjection(),
         );
         assertActive(initial, backend);
+        const seek = async (step) => {
+            await page.evaluate(
+                (step) =>
+                    window.dispatchEvent(
+                        new CustomEvent('gredice:profile-activity-advance', {
+                            detail: step,
+                        }),
+                    ),
+                step,
+            );
+            await page.waitForFunction(
+                (wanted) =>
+                    Number(
+                        gardenRoot().gl.domElement.dataset.gardenActivityStep,
+                    ) === wanted,
+                step,
+            );
+        };
+        if (activity) {
+            await page.waitForFunction(
+                () =>
+                    gardenRoot().gl.domElement.dataset.gardenActivityReady ===
+                    'true',
+            );
+            await seek(72);
+        }
         result = {
             backend,
             mode,
@@ -253,12 +303,14 @@ async function capture(backend, mode, round) {
             warnings,
         };
         if (mode === 'visual') {
+            if (activity) await page.evaluate(installActivityWitness);
             result.views = {};
             for (const [name, pose] of Object.entries({
                 settled: { phase: null },
                 moved: { phase: 0.21 },
                 refreshed: { phase: 0.21, lightStep: 1 },
             })) {
+                if (activity && name === 'moved') await seek(96);
                 await page.evaluate(
                     (pose) => gardenOpaqueBenchmark.place(pose),
                     pose,
@@ -272,6 +324,52 @@ async function capture(backend, mode, round) {
                     path: join(output, `${backend}-${name}.png`),
                     style: '[role="status"] { visibility: hidden !important; }',
                 });
+                if (activity && name === 'settled') {
+                    const birds = [
+                        ...new Set(
+                            state.activity
+                                .map((o) => o.role)
+                                .filter((role) => role.startsWith('Bird/')),
+                        ),
+                    ].sort();
+                    assert.equal(birds.length, 2);
+                    for (const label of activityPixelRoles) {
+                        const role = label.startsWith('Bird-')
+                            ? birds[Number(label.slice(-1)) - 1]
+                            : ['leaf', 'water'].includes(label)
+                              ? `Particles:${label}`
+                              : label;
+                        await page.evaluate(
+                            (role) => gardenActivityWitness.hide(role),
+                            role,
+                        );
+                        await page.evaluate(
+                            (pose) => gardenOpaqueBenchmark.place(pose),
+                            pose,
+                        );
+                        await page.locator(canvasSelector).screenshot({
+                            path: join(
+                                output,
+                                `${backend}-without-${label}.png`,
+                            ),
+                            style: '[role="status"] { visibility: hidden !important; }',
+                        });
+                    }
+                    await page.evaluate(() => gardenActivityWitness.hide(null));
+                    await page.evaluate(
+                        (pose) => gardenOpaqueBenchmark.place(pose),
+                        pose,
+                    );
+                    await page.locator(canvasSelector).screenshot({
+                        path: join(output, `${backend}-settled-restored.png`),
+                        style: '[role="status"] { visibility: hidden !important; }',
+                    });
+                    result.restored = await verifyActivityRestored(
+                        sharp,
+                        output,
+                        backend,
+                    );
+                }
             }
         } else {
             const session = await context.newCDPSession(page);
@@ -287,6 +385,12 @@ async function capture(backend, mode, round) {
             await page.evaluate(() =>
                 gardenOpaqueBenchmark.place({ phase: null }),
             );
+            if (activity) {
+                await page.evaluate(installActivityWitness);
+                await page.evaluate(() =>
+                    gardenOpaqueBenchmark.place({ phase: null }),
+                );
+            }
             const before = await page.evaluate(() =>
                 gardenOpaqueBenchmark.waitForStableProjection(),
             );
@@ -341,7 +445,27 @@ async function capture(backend, mode, round) {
                 before,
                 result.after,
             );
+            if (timing) {
+                const { gpu, frameSubmissions } = result.summary;
+                const timer =
+                    backend === 'webgpu'
+                        ? gpu.gpuTimestampSpanMs
+                        : gpu.glRenderElapsedMs;
+                assert(
+                    timer.n >= frameSubmissions * 0.95 && timer.p50 > 0,
+                    'Missing GPU timer samples',
+                );
+                assert.equal(gpu.webgpuUntrackedPasses, 0);
+                assert.equal(gpu.webglDisjoint, false);
+                assert.equal(gpu.webglPending, 0);
+            }
+            assert.equal(
+                result.summary.sourceWebglCalls,
+                0,
+                'Source Garden also rendered',
+            );
             if (backend === 'webgpu') {
+                assert.equal(result.summary.allWebglCalls, 0);
                 assert.equal(
                     result.summary.glRenderCalls,
                     0,
@@ -375,10 +499,14 @@ async function capture(backend, mode, round) {
             ...result,
             failure: String(error),
         };
-        await write(
-            [mode, round, backend, 'failure.json'].join('-'),
-            diagnostic,
-        );
+        await write([mode, round, backend, 'failure.json'].join('-'), {
+            ...diagnostic,
+            errors,
+            warnings,
+            state: await page
+                .evaluate(() => globalThis.gardenOpaqueBenchmark?.inspect())
+                .catch(() => undefined),
+        });
         await page
             .screenshot({
                 path: join(
@@ -394,6 +522,81 @@ async function capture(backend, mode, round) {
 }
 
 async function smokeFallback() {
+    async function checkInput(page, fallback) {
+        const start = await page.evaluate(() => {
+            const { gl, scene, camera } = gardenRoot();
+            const check = { wheels: 0, sourceRenders: 0 };
+            globalThis.gardenInputCheck = check;
+            gl.domElement.addEventListener('wheel', () => check.wheels++, {
+                passive: true,
+                once: true,
+            });
+            const after = scene.onAfterRender;
+            scene.onAfterRender = function (...args) {
+                check.sourceRenders++;
+                after.apply(this, args);
+            };
+            return camera.zoom;
+        });
+        await page.mouse.move(640, 360);
+        await page.mouse.wheel(0, -180);
+        await page.waitForFunction(
+            ({ start, fallback }) =>
+                gardenInputCheck.wheels > 0 &&
+                Math.abs(gardenRoot().camera.zoom - start) > 0.001 &&
+                (!fallback || gardenInputCheck.sourceRenders > 0),
+            { start, fallback },
+            { timeout: 6000 },
+        );
+        return page.evaluate(() => ({
+            ...gardenInputCheck,
+            zoom: gardenRoot().camera.zoom,
+        }));
+    }
+    if (activity) {
+        const { page, context, errors } = await newFixture('webgpu', {
+            live: true,
+        });
+        try {
+            await page.waitForFunction(
+                () =>
+                    Number(
+                        gardenRoot().gl.domElement.dataset.gardenActivityStep,
+                    ) >= 72,
+            );
+            const start = await page.evaluate(() =>
+                Number(gardenRoot().gl.domElement.dataset.gardenActivityStep),
+            );
+            await page.waitForFunction(
+                (start) =>
+                    Number(
+                        gardenRoot().gl.domElement.dataset.gardenActivityStep,
+                    ) >=
+                    start + 30,
+                start,
+            );
+            await write(
+                'live-preview.json',
+                await page.evaluate(
+                    (start) => ({
+                        start,
+                        end: Number(
+                            gardenRoot().gl.domElement.dataset
+                                .gardenActivityStep,
+                        ),
+                        backend:
+                            gardenRoot().gl.domElement.dataset
+                                .gardenOpaqueRenderer,
+                        nativeSubmissions: gardenOpaqueGpuProbe.presented,
+                    }),
+                    start,
+                ),
+            );
+            assert.deepEqual(errors, []);
+        } finally {
+            await context.close();
+        }
+    }
     const standard = await newFixture(undefined);
     try {
         const state = await standard.page.evaluate(() => {
@@ -417,7 +620,15 @@ async function smokeFallback() {
             disableWebGpu,
         });
         try {
+            let nativeInput;
             if (!disableWebGpu) {
+                await page.waitForFunction(
+                    () =>
+                        gardenRoot().gl.domElement.dataset
+                            .gardenOpaqueRenderer === 'webgpu' &&
+                        gardenOpaqueGpuProbe.presented > 0,
+                );
+                nativeInput = await checkInput(page, false);
                 await page.evaluate(() => {
                     const { device } = globalThis.gardenOpaqueGpuProbe;
                     if (!device)
@@ -440,8 +651,13 @@ async function smokeFallback() {
                         gl.getContext() instanceof WebGL2RenderingContext,
                 };
             });
+            state.nativeInput = nativeInput;
+            state.fallbackInput = await checkInput(page, true);
             assert(state.nativeWebGL);
-            assert(state.gardenOpaqueFallback);
+            assert.equal(
+                state.gardenOpaqueFallback,
+                disableWebGpu ? 'unavailable' : 'device-lost',
+            );
             assert.deepEqual(errors, []);
             await write(
                 disableWebGpu
@@ -492,6 +708,14 @@ function verifyMatched(left, right) {
         close(left.light.target, right.light.target),
         'Light targets differ',
     );
+    if (activity) {
+        assert.equal(left.activityStep, right.activityStep);
+        assert.deepEqual(
+            left.activity,
+            right.activity,
+            'Submitted actor or effect poses differ',
+        );
+    }
 }
 
 async function compareImages(view) {
@@ -573,21 +797,66 @@ try {
             const pair = {};
             for (const backend of order)
                 pair[backend] = await capture(backend, mode, round);
-            assert.equal(
-                pair.webgl.before.meshes,
-                pair.webgpu.before.meshes,
-                'Projected mesh counts differ across matched pair',
-            );
-            assert.deepEqual(
-                pair.webgl.before.census,
-                pair.webgpu.before.census,
-                'Projected counts and material eligibility differ',
-            );
-            assert.deepEqual(
-                pair.webgl.before.packets,
-                pair.webgpu.before.packets,
-                'Authored packets differ across matched pair',
-            );
+            verifyMatched(pair.webgl.before, pair.webgpu.before);
+            if (activity) {
+                for (const result of Object.values(pair)) {
+                    for (const family of [
+                        'Bird',
+                        'Butterfly',
+                        'grounding',
+                        'Particles:leaf',
+                        'Particles:water',
+                    ]) {
+                        assert(
+                            result.window.frames.some((f) =>
+                                Object.keys(f.activity).some(
+                                    (role) => role.split('/')[0] === family,
+                                ),
+                            ),
+                            `No scored draws from ${family}`,
+                        );
+                    }
+                }
+                const timeline = (result) => {
+                    const first = Number(result.before.activityStep);
+                    const last = Number(result.after.activityStep);
+                    const byStep = new Map();
+                    for (const frame of result.window.frames) {
+                        if (
+                            frame.activityStep <= first ||
+                            (frame.gpuSubmittedAt === null &&
+                                frame.glSubmittedAt === null)
+                        )
+                            continue;
+                        if (byStep.has(frame.activityStep))
+                            assert.deepEqual(
+                                frame.activity,
+                                byStep.get(frame.activityStep),
+                            );
+                        byStep.set(frame.activityStep, frame.activity);
+                    }
+                    assert.equal(byStep.size, last - first);
+                    assert(last > first);
+                    for (const role of new Set(
+                        result.before.activity.map((o) => o.role),
+                    )) {
+                        const poses = (state) =>
+                            state.activity.filter((o) => o.role === role);
+                        assert.notDeepEqual(
+                            poses(result.before),
+                            poses(result.after),
+                            `Frozen ${role} throughout scored window`,
+                        );
+                    }
+                    return byStep;
+                };
+                assert.deepEqual(
+                    timeline(pair.webgl),
+                    timeline(pair.webgpu),
+                    'Per-step submitted activity differs',
+                );
+                verifyMatched(pair.webgl.after, pair.webgpu.after);
+            }
             runs.push({
                 mode,
                 round,
@@ -611,6 +880,15 @@ try {
         }
     }
     if (smoke) await smokeFallback();
+    const activityPixels = {};
+    if (activity) {
+        for (const role of activityPixelRoles)
+            activityPixels[role] = await compareActivityPixels(
+                sharp,
+                output,
+                role,
+            );
+    }
     await write('summary.json', {
         revision: process.env.GARDEN_BENCH_REVISION ?? null,
         chromium: browser.version(),
@@ -622,6 +900,7 @@ try {
         visualOnly,
         runs,
         comparisons,
+        activityPixels,
         visualPairErrors,
     });
     assert.deepEqual(visualPairErrors, [], 'Rendered image scopes differ');

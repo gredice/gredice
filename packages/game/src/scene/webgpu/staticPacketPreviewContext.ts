@@ -1,4 +1,4 @@
-import { createContext } from 'react';
+import { createContext, useContext } from 'react';
 
 export type StaticPacketPreviewMode =
     | 'webgpu'
@@ -23,3 +23,10 @@ export function createStaticPacketPreviewConfig(
 export const StaticPacketPreviewContext = createContext<ReturnType<
     typeof createStaticPacketPreviewConfig
 > | null>(null);
+
+export function useGardenProjectionEnabled() {
+    const preview = useContext(StaticPacketPreviewContext);
+    return (
+        preview?.mode === 'webgpu-opaque' || preview?.mode === 'webgl-opaque'
+    );
+}

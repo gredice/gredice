@@ -25,6 +25,7 @@ import {
 } from 'three';
 import { ActorGroundingShadowProvider } from '../entities/animals/ActorGroundingShadows';
 import { FaunaRuntimeProvider } from '../entities/animals/FaunaRuntimeProvider';
+import type { FaunaSimulationFrame } from '../entities/animals/faunaSimulation';
 import {
     HoverOutlineEffect,
     HoverOutlineProvider,
@@ -97,6 +98,7 @@ export type SceneProps = HTMLAttributes<HTMLDivElement> &
         pixelRatio?: number;
         position: FiberVector3;
         profileStats?: boolean;
+        profileFaunaFrame?: FaunaSimulationFrame;
         quality?: GameQualityProfile;
         rendererOptions?: WebGLRendererParameters;
         staticOpaqueCacheEnabled?: boolean;
@@ -349,6 +351,7 @@ export function Scene({
     pixelRatio,
     position,
     profileStats = false,
+    profileFaunaFrame,
     quality,
     rendererOptions,
     staticOpaqueCacheEnabled = false,
@@ -516,7 +519,9 @@ export function Scene({
                             {/* Contact blobs ground animals on every tier,
                                 including the one without shadow maps. */}
                             <ActorGroundingShadowProvider enabled>
-                                <FaunaRuntimeProvider>
+                                <FaunaRuntimeProvider
+                                    profileFrame={profileFaunaFrame}
+                                >
                                     <HoverOutlineProvider>
                                         <SceneDebugName />
                                         {gpuFramePacing ? (

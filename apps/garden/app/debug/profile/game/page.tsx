@@ -383,6 +383,14 @@ export default async function GameProfilePage({
     const mockGardenProfile = resolveMockGardenProfile(
         firstValue(params.profile),
     );
+    const profileFaunaEffects =
+        mode === 'details' &&
+        mockGardenProfile === 'dense' &&
+        firstValue(params.activity) === 'fauna-effects'
+            ? firstValue(params.activityClock) === 'stepped'
+                ? 'stepped'
+                : 'live'
+            : undefined;
     const closeupRaisedBedId = resolvePositiveInteger(
         firstValue(params.closeupRaisedBedId),
     );
@@ -571,6 +579,7 @@ export default async function GameProfilePage({
                 renderDetails={deferDetails ? undefined : renderDetails}
                 profileWebGpuStaticPackets={profileWebGpuStaticPackets}
                 profileOpaqueRenderer={profileOpaqueRenderer}
+                profileFaunaEffects={profileFaunaEffects}
                 staticOpaqueSceneCache={staticSceneCacheMode === 'cache'}
                 weather={
                     leafWind === undefined

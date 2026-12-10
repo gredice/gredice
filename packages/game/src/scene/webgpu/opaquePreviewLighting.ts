@@ -3,6 +3,8 @@ import {
     type DirectionalLight,
     type HemisphereLight,
     MeshStandardMaterial,
+    NoToneMapping,
+    SRGBColorSpace,
     Vector3,
 } from 'three';
 import {
@@ -13,6 +15,7 @@ import {
     positionViewDirection,
     positionWorld,
     renderGroup,
+    renderOutput,
     smoothstep,
     uniform,
     vec3,
@@ -23,7 +26,11 @@ import {
     type NodeBuilder,
     PhysicalLightingModel,
 } from 'three/webgpu';
-import { gameShadeVeil, gameSurfaceGradient } from '../gameArtStyle';
+import {
+    gameShadeVeil,
+    gameSurfaceGradient,
+    gameToneMapping,
+} from '../gameArtStyle';
 import { skyRimStrength } from '../skyRimShaderChunk';
 
 const lumaWeights = [0.2126, 0.7152, 0.0722] as const;
@@ -211,6 +218,7 @@ class GardenPreviewNodeMaterial extends MeshStandardNodeMaterial {
     constructor(
         private readonly gardenLights: LightUniforms,
         private readonly useSurfaceGradient: boolean,
+        private readonly displayOutput: boolean,
     ) {
         super();
     }
@@ -222,15 +230,29 @@ class GardenPreviewNodeMaterial extends MeshStandardNodeMaterial {
         );
     }
 
+    override setupOutput(builder: NodeBuilder, value: Node) {
+        if (!this.displayOutput) return super.setupOutput(builder, value);
+        // WebGL tones/encodes each fragment before fog, alpha blending, and
+        // MSAA resolve. Matching that order matters on tiny, colourful wings.
+        const display = renderOutput(
+            value,
+            this.toneMapped ? gameToneMapping : NoToneMapping,
+            SRGBColorSpace,
+        );
+        display.premultipliedAlpha = false;
+        return super.setupOutput(builder, display);
+    }
+
     override customProgramCacheKey() {
-        return `${super.customProgramCacheKey()}:garden-surface-gradient=${this.useSurfaceGradient}`;
+        return `${super.customProgramCacheKey()}:garden-surface-gradient=${this.useSurfaceGradient}:display-output=${this.displayOutput}`;
     }
 }
 
-export function createOpaquePreviewLighting() {
+export function createOpaquePreviewLighting(displayOutput = false) {
     const lightUniforms = createLightUniforms();
 
     return {
+        displayOutput,
         createMaterial(source: MeshStandardMaterial): MeshStandardNodeMaterial {
             const defines = source.defines;
             const useSurfaceGradient =
@@ -240,6 +262,7 @@ export function createOpaquePreviewLighting() {
             const material = new GardenPreviewNodeMaterial(
                 lightUniforms,
                 useSurfaceGradient,
+                displayOutput,
             );
             MeshStandardMaterial.prototype.copy.call(material, source);
             return material;
