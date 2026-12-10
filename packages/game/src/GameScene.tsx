@@ -126,6 +126,10 @@ import { Scene } from './scene/Scene';
 import { SceneBlockDataProvider } from './scene/SceneBlockDataProvider';
 import { StaticOpaqueSceneCacheOcclusionFixture } from './scene/StaticOpaqueSceneCacheOcclusionFixture';
 import type { WeatherDebugOptions } from './scene/weather/weatherDebug';
+import {
+    createStaticPacketPreviewConfig,
+    StaticPacketPreviewContext,
+} from './scene/webgpu/staticPacketPreviewContext';
 import type { Block } from './types/Block';
 import type { Stack } from './types/Stack';
 import {
@@ -472,6 +476,13 @@ export function GameScene({
             (quality === 'high' ||
                 (quality === undefined && gameQualitySetting === 'high')),
     );
+    const staticPacketPreview = useMemo(
+        () =>
+            profileWebGpuStaticPackets
+                ? createStaticPacketPreviewConfig(qualityProfile.shadowMapSize)
+                : null,
+        [profileWebGpuStaticPackets, qualityProfile.shadowMapSize],
+    );
     const staticOpaqueCacheEnabled = Boolean(
         staticOpaqueSceneCache && !gardenAvatarActive,
     );
@@ -742,7 +753,6 @@ export function GameScene({
                     onAdaptiveHighProfileChange={setAdaptiveHighProfile}
                     debugStats={showDebugHud}
                     profileStats={Boolean(enableGameProfileController)}
-                    profileWebGpuStaticPackets={profileWebGpuStaticPackets}
                     continuousRenderLeasesEnabled={
                         continuousRenderLeasesEnabled
                     }
@@ -1190,7 +1200,11 @@ export function GameScene({
         <GardenStartupShaderPrewarmContext.Provider value>
             <SceneBlockDataProvider data={blockData}>
                 <GardenInitialRevealContext.Provider value={initialReveal}>
-                    {content}
+                    <StaticPacketPreviewContext.Provider
+                        value={staticPacketPreview}
+                    >
+                        {content}
+                    </StaticPacketPreviewContext.Provider>
                 </GardenInitialRevealContext.Provider>
                 {!loadingContext && !initialSceneReady && (
                     <GardenLoadingIndicator

@@ -272,6 +272,8 @@ export class StaticOpaqueSceneCacheRegistry {
     }
 }
 
+import { StaticPacketPreviewContext } from './webgpu/staticPacketPreviewContext';
+
 const StaticOpaqueSceneCacheContext =
     createContext<StaticOpaqueSceneCacheRegistry | null>(null);
 
@@ -1919,17 +1921,16 @@ export function StaticOpaqueSceneCacheProvider({
     children,
     enabled,
     interactionActive,
-    webGpuPreviewShadowSize,
     qualityKey,
     wireframe,
 }: PropsWithChildren<{
     enabled: boolean;
     interactionActive: boolean;
-    webGpuPreviewShadowSize?: number;
     qualityKey: string;
     wireframe: boolean;
 }>) {
     const requestRender = useSceneRenderRequest();
+    const staticPacketPreview = useContext(StaticPacketPreviewContext);
     const startupShaderPrewarm = useContext(GardenStartupShaderPrewarmContext);
     const registry = useMemo(
         () =>
@@ -1953,11 +1954,9 @@ export function StaticOpaqueSceneCacheProvider({
     return (
         <StaticOpaqueSceneCacheContext.Provider value={registry}>
             {children}
-            {webGpuPreviewShadowSize !== undefined ? (
+            {staticPacketPreview ? (
                 <Suspense fallback={null}>
-                    <WebGpuStaticPacketPreview
-                        shadowSize={webGpuPreviewShadowSize}
-                    />
+                    <WebGpuStaticPacketPreview config={staticPacketPreview} />
                 </Suspense>
             ) : enabled || profileObserved ? (
                 <StaticOpaqueSceneCacheRenderer

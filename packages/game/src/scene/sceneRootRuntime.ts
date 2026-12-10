@@ -20,7 +20,6 @@ function readFenceContext(gl: RootState['gl']): GpuFrameFenceContext | null {
 /** Owns demand work independently of R3F's module-global loop. */
 export class SceneRootRuntime {
     readonly geometryUpdates = new SceneGeometryUpdates();
-    staticPacketTopologyRevision = 0;
     readonly frameEpoch = createRendererFrameEpoch();
     private visible = false;
     private connected = false;

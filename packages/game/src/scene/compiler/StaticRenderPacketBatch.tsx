@@ -30,6 +30,7 @@ import {
     useStaticOpaqueSceneCacheContent,
 } from '../StaticOpaqueSceneCache';
 import { getSceneRootRuntime } from '../sceneRootRuntime';
+import { StaticPacketPreviewContext } from '../webgpu/staticPacketPreviewContext';
 import { groupStaticRenderPacketsForCache } from './staticRenderPacketCacheGroups';
 import {
     recordStaticRenderPacketCompile,
@@ -138,14 +139,12 @@ function StaticRenderPackets({
         registry.getSnapshot,
     );
     const groups = useRetainedGroups(packets);
-    const runtime = getSceneRootRuntime(useStore());
+    const staticPacketPreview = useContext(StaticPacketPreviewContext);
     useLayoutEffect(() => {
-        if (packets.length === 0) return;
-        runtime.staticPacketTopologyRevision++;
-        return () => {
-            runtime.staticPacketTopologyRevision++;
-        };
-    }, [packets, runtime]);
+        if (!staticPacketPreview || packets.length === 0) return;
+        staticPacketPreview.markTopologyChanged();
+        return staticPacketPreview.markTopologyChanged;
+    }, [packets, staticPacketPreview]);
     const gl = useThree((state) => state.gl);
     const [drawRanges] = useState(() => new StaticRenderPacketDrawRanges());
     useLayoutEffect(

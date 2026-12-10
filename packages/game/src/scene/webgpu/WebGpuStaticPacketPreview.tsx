@@ -5,6 +5,7 @@ import { useSceneRenderRequest } from '../SceneTime';
 import { getSceneRootRuntime } from '../sceneRootRuntime';
 import { sceneKeyLightName } from '../weather/sky/sceneKeyLight';
 import { createStaticPacketPreview } from './createStaticPacketPreview';
+import type { createStaticPacketPreviewConfig } from './staticPacketPreviewContext';
 import { buildStaticPacketSnapshot } from './staticPacketSnapshot';
 
 type Preview = Awaited<ReturnType<typeof createStaticPacketPreview>>;
@@ -24,9 +25,9 @@ type Session = {
 
 /** Lives only on the opt-in profile route and shares its demand loop and CPU scene. */
 export default function WebGpuStaticPacketPreview({
-    shadowSize,
+    config,
 }: {
-    shadowSize: number;
+    config: ReturnType<typeof createStaticPacketPreviewConfig>;
 }) {
     const gl = useThree((state) => state.gl);
     const runtime = getSceneRootRuntime(useStore());
@@ -35,6 +36,7 @@ export default function WebGpuStaticPacketPreview({
     const size = useRef(new Vector2());
 
     useEffect(() => {
+        const { shadowSize } = config;
         const original = gl.domElement;
         const parent = original.parentElement;
         if (!parent) return;
@@ -142,7 +144,7 @@ export default function WebGpuStaticPacketPreview({
             delete original.dataset.gardenPreviewRenderer;
             delete original.dataset.gardenPreviewFallback;
         };
-    }, [gl, requestRender, shadowSize]);
+    }, [config, gl, requestRender]);
 
     useFrame(({ camera, scene }) => {
         const active = session.current;
@@ -150,7 +152,7 @@ export default function WebGpuStaticPacketPreview({
             try {
                 scene.updateMatrixWorld();
                 camera.updateWorldMatrix(true, false);
-                const topology = runtime.staticPacketTopologyRevision;
+                const topology = config.readTopologyRevision();
                 const geometry = runtime.geometryUpdates.revision;
                 if (
                     active.topology !== topology ||
