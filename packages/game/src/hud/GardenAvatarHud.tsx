@@ -1,16 +1,17 @@
 'use client';
 
-import { GameLogoutIcon, GameProfileIcon } from '@gredice/ui/GameIcons';
 import {
-    ArrowUp,
-    ChevronsDown,
-    Eye,
-    Footprints,
-    ZoomIn,
-    ZoomOut,
-} from '@gredice/ui/icons';
+    GameCrouchIcon,
+    GameJumpIcon,
+    GameLogoutIcon,
+    GameProfileIcon,
+    GameRunIcon,
+    GameZoomInIcon,
+    GameZoomOutIcon,
+} from '@gredice/ui/GameIcons';
+import { Eye } from '@gredice/ui/icons';
 import { cx } from '@gredice/ui/utils';
-import { type PointerEvent, type ReactNode, useEffect } from 'react';
+import { type PointerEvent, useEffect } from 'react';
 import { gardenAvatarCameraZoomStep } from '../entities/avatar/gardenAvatarCameraZoom';
 import {
     GameMedallionButton,
@@ -24,18 +25,6 @@ import { useGardenAvatarTouchControls } from './gardenAvatarTouchControls';
 
 /** Touch buttons are pressed and held, so they must not pan or select. */
 const avatarTouchActionButtonClassName = 'pointer-events-auto touch-none';
-
-/**
- * A line icon standing in a medallion at a fixed size: no game artwork
- * shows zooming, crouching, sprinting or jumping.
- */
-function MedallionLineIcon({ children }: { children: ReactNode }) {
-    return (
-        <span className="grid size-7 place-items-center [&>svg]:size-full">
-            {children}
-        </span>
-    );
-}
 
 export function GardenAvatarHud() {
     const showTouchControls = useGardenAvatarTouchControls();
@@ -139,9 +128,9 @@ export function GardenAvatarHud() {
                         view === 'first-person' ? (
                             <GameProfileIcon />
                         ) : (
-                            <MedallionLineIcon>
+                            <span className="grid size-7 place-items-center [&>svg]:size-full">
                                 <Eye aria-hidden strokeWidth={2.5} />
-                            </MedallionLineIcon>
+                            </span>
                         )
                     }
                     label={
@@ -199,14 +188,7 @@ export function GardenAvatarHud() {
                         <div className="absolute right-[calc(var(--game-safe-area-right,0px)+0.75rem)] bottom-[calc(var(--game-safe-area-bottom,0px)+0.75rem)] grid grid-cols-2 gap-2.5">
                             <GameMedallionButton
                                 className={avatarTouchActionButtonClassName}
-                                icon={
-                                    <MedallionLineIcon>
-                                        <ZoomOut
-                                            aria-hidden="true"
-                                            strokeWidth={2.5}
-                                        />
-                                    </MedallionLineIcon>
-                                }
+                                icon={<GameZoomOutIcon />}
                                 label="Udalji kameru"
                                 onClick={() =>
                                     scaleCameraZoom(
@@ -217,14 +199,7 @@ export function GardenAvatarHud() {
                             />
                             <GameMedallionButton
                                 className={avatarTouchActionButtonClassName}
-                                icon={
-                                    <MedallionLineIcon>
-                                        <ZoomIn
-                                            aria-hidden="true"
-                                            strokeWidth={2.5}
-                                        />
-                                    </MedallionLineIcon>
-                                }
+                                icon={<GameZoomInIcon />}
                                 label="Približi kameru"
                                 onClick={() =>
                                     scaleCameraZoom(gardenAvatarCameraZoomStep)
@@ -233,14 +208,7 @@ export function GardenAvatarHud() {
                             />
                             <GameMedallionButton
                                 className={avatarTouchActionButtonClassName}
-                                icon={
-                                    <MedallionLineIcon>
-                                        <ChevronsDown
-                                            aria-hidden="true"
-                                            strokeWidth={2.5}
-                                        />
-                                    </MedallionLineIcon>
-                                }
+                                icon={<GameCrouchIcon />}
                                 label="Čučni"
                                 onPointerDown={(event) =>
                                     startAction(event, setCrouchInput)
@@ -255,14 +223,7 @@ export function GardenAvatarHud() {
                             />
                             <GameMedallionButton
                                 className={avatarTouchActionButtonClassName}
-                                icon={
-                                    <MedallionLineIcon>
-                                        <Footprints
-                                            aria-hidden="true"
-                                            strokeWidth={2.5}
-                                        />
-                                    </MedallionLineIcon>
-                                }
+                                icon={<GameRunIcon />}
                                 label="Trči"
                                 onPointerDown={(event) =>
                                     startAction(event, setSprintInput)
@@ -280,14 +241,7 @@ export function GardenAvatarHud() {
                                     avatarTouchActionButtonClassName,
                                     'col-start-2',
                                 )}
-                                icon={
-                                    <MedallionLineIcon>
-                                        <ArrowUp
-                                            aria-hidden="true"
-                                            strokeWidth={3}
-                                        />
-                                    </MedallionLineIcon>
-                                }
+                                icon={<GameJumpIcon />}
                                 label="Skoči"
                                 onPointerDown={(event) => {
                                     event.preventDefault();
