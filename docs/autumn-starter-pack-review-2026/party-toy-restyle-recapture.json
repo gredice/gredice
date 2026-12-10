@@ -933,6 +933,12 @@
         "note": "Pin refresh only (#5960): the item picker flyout's tail gets a data-items-flyout-tail test hook, so specs can check that it continues the card's rim. Its look changes only in ItemsHud.module.css. The item picker is not drawn in the arrangement captures, so no image changed."
       },
       {
+        "path": "packages/game/src/hud/ItemsHud.tsx",
+        "previousSha256": "511f7215d7e41f45c85080803bd92d91c5391e75937857d0f4fa2f8ad4409e63",
+        "currentSha256": "c0aeafeb8acb597fdacd24765597c6e613c2b1049da04306d17c2fc4f814b27a",
+        "note": "PR #6134 delays picker image preloading until the opening HUD is visible. The arrangement fixture renders the scene without the picker."
+      },
+      {
         "path": "packages/game/src/rain/RainWetOverlay.tsx",
         "previousSha256": "5936bd2ac52183b4cb2a0c6ac7b494beddfc30add8ed1dabc2c606179e81cd5a",
         "currentSha256": "9a667f2b96d5f0aa38c459c4cda5b3b2dce4150d7d658370dc29b997a4a05b91"

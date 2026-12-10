@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "7fa5bd87620c87c4b5fe25f5768faa5dd8ce363f93738562e8e14317a4320d62"
+      "sha256": "8edf96a510939b0215790a41a18d63e5302c7bbb51ae5329edeee80cd1480ae2"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -338,7 +338,7 @@
     },
     {
       "path": "packages/game/src/entities/EntityFactory.tsx",
-      "sha256": "f102d8e3859d5de936b457608f6cc5df43430a4c4405c919e788ae666b32980e"
+      "sha256": "7a465f0ef584a1b94381b3cf7c5b1567fd7039fe170b3830d2e04aa2f2cadb4c"
     },
     {
       "path": "packages/game/src/entities/entityNameMap.ts",
@@ -442,7 +442,7 @@
     },
     {
       "path": "packages/game/src/hud/ItemsHud.tsx",
-      "sha256": "511f7215d7e41f45c85080803bd92d91c5391e75937857d0f4fa2f8ad4409e63"
+      "sha256": "c0aeafeb8acb597fdacd24765597c6e613c2b1049da04306d17c2fc4f814b27a"
     },
     {
       "path": "packages/game/src/internalSceneBlockData.ts",
