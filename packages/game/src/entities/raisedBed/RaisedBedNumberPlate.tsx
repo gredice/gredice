@@ -183,7 +183,10 @@ function createNumberPlateFaceTexture(
     texture.magFilter = LinearFilter;
     texture.anisotropy = 8;
     texture.needsUpdate = true;
-    const font = numberPlateFont(textureHeight, fontFamily);
+    // Load the primary face used for the number. An unavailable local face
+    // later in Next's fallback stack can reject a load of the whole stack.
+    const primaryFamily = fontFamily.split(',', 1)[0] ?? fallbackFontFamily;
+    const font = numberPlateFont(textureHeight, primaryFamily);
     const pendingFont =
         document.fonts && !document.fonts.check(font, label) ? font : null;
     return { canvas, pendingFont, texture };
