@@ -27,6 +27,7 @@ import {
     doesGardenLightInfluenceIntersectFrustum,
     resolveGardenLightBudget,
     selectActiveGardenLightKeys,
+    selectSubmittedGardenLightKeys,
 } from './gardenLightBudget';
 import { GardenLightRegistryStore } from './gardenLightRegistry';
 
@@ -103,6 +104,7 @@ export function GardenLightProvider({
 
     useFrame(() => {
         const registrations = registrationsRef.current.getEntries();
+        if (!registrations.length) return;
         const nightAmount = getNightGardenGlowAmount(timeOfDay);
         const cameraFrame =
             nightAmount > 0 ||
@@ -148,6 +150,11 @@ export function GardenLightProvider({
             activeKeysRef.current,
         );
         activeKeysRef.current = activeKeys;
+        const submittedKeys = selectSubmittedGardenLightKeys(
+            candidates,
+            budget,
+            activeKeys,
+        );
 
         for (const { instanceKey, registration } of registrations) {
             const frame = resolveNightGardenLightFrame({
@@ -156,6 +163,7 @@ export function GardenLightProvider({
                 emissivePeakIntensity: registration.emissivePeakIntensity,
                 lightIntensity: registration.lightIntensity,
                 physicalLightSelected: activeKeys.has(instanceKey),
+                keepProgramSlot: submittedKeys.has(instanceKey),
                 timeOfDay,
             });
 

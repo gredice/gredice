@@ -5,6 +5,7 @@ import {
     doesGardenLightInfluenceIntersectFrustum,
     resolveGardenLightBudget,
     selectActiveGardenLightKeys,
+    selectSubmittedGardenLightKeys,
 } from './gardenLightBudget';
 
 describe('resolveGardenLightBudget', () => {
@@ -15,6 +16,33 @@ describe('resolveGardenLightBudget', () => {
         assert.equal(resolveGardenLightBudget('custom'), 8);
         assert.equal(resolveGardenLightBudget('high'), 20);
     });
+});
+
+it('keeps the submitted night light count stable when the camera leaves their range', () => {
+    const candidates = ['near-bed', 'path', 'roof'].map((key) => ({
+        key,
+        influenceIntersectsFrustum: true,
+        x: 0,
+        y: 0,
+        z: 0,
+    }));
+    for (const inRange of [3, 1, 0]) {
+        const lights = candidates.map((candidate, index) => ({
+            ...candidate,
+            influenceIntersectsFrustum: index < inRange,
+        }));
+        const active = selectActiveGardenLightKeys(lights, 2);
+        const submitted = selectSubmittedGardenLightKeys(lights, 2, active);
+        assert.equal(active.size, Math.min(2, inRange));
+        assert.equal(submitted.size, 2);
+        for (const key of active) assert.ok(submitted.has(key));
+    }
+
+    assert.equal(selectSubmittedGardenLightKeys([], 8, new Set()).size, 0);
+    assert.equal(
+        selectSubmittedGardenLightKeys(candidates, 8, new Set()).size,
+        candidates.length,
+    );
 });
 
 describe('doesGardenLightInfluenceIntersectFrustum', () => {

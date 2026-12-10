@@ -40,6 +40,7 @@ export function resolveNightGardenLightFrame({
     emissivePeakIntensity,
     lightIntensity,
     physicalLightSelected,
+    keepProgramSlot = false,
     timeOfDay,
 }: {
     glowAmountOverride?: 0 | 1;
@@ -47,17 +48,18 @@ export function resolveNightGardenLightFrame({
     emissivePeakIntensity: number;
     lightIntensity: number;
     physicalLightSelected: boolean;
+    keepProgramSlot?: boolean;
     timeOfDay: number;
 }) {
     const amount = glowAmountOverride ?? getNightGardenGlowAmount(timeOfDay);
-    const lightVisible = physicalLightSelected && amount > 0.001;
+    const contributing = physicalLightSelected && amount > 0.001;
 
     return {
         emissiveIntensity:
             emissiveBaseIntensity +
             amount * (emissivePeakIntensity - emissiveBaseIntensity),
-        lightIntensity: lightVisible ? amount * lightIntensity : 0,
-        lightVisible,
+        lightIntensity: contributing ? amount * lightIntensity : 0,
+        lightVisible: contributing || (keepProgramSlot && amount > 0.001),
     };
 }
 

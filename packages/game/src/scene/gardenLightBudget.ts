@@ -78,3 +78,23 @@ export function selectActiveGardenLightKeys(
             .map((light) => light.key),
     );
 }
+
+/** Three includes the number of submitted point lights in every lit shader's
+ * program key. Fill unused slots with eligible, zero-intensity lamps so a
+ * camera move can change which lamps contribute without relinking the scene. */
+export function selectSubmittedGardenLightKeys(
+    candidates: readonly ProjectedGardenLight[],
+    budget: number,
+    activeKeys: ReadonlySet<string>,
+) {
+    if (activeKeys.size >= Math.min(budget, candidates.length)) {
+        return activeKeys;
+    }
+
+    const submitted = new Set(activeKeys);
+    for (const { key } of candidates) {
+        submitted.add(key);
+        if (submitted.size === budget) break;
+    }
+    return submitted;
+}
