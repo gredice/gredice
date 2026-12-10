@@ -96,7 +96,7 @@ export function FenceGate({ stack, block, rotation }: EntityInstanceProps) {
     const gl = useThree((state) => state.gl);
     const requestRender = useSceneRenderRequest();
     const { data: garden } = useCurrentGarden();
-    const { isPending, mutate: updateVariant } = useBlockVariant();
+    const { isPending, mutate: updateVariant } = useBlockVariant(garden);
     const hasActiveDragPreview = useGameState((state) =>
         Boolean(state.activeDragPreview),
     );

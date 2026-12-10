@@ -1,3 +1,4 @@
+import type { PlantSortData } from '@gredice/client';
 import {
     canRemovePlantWithoutOperation,
     getActivePlantCycleStatusChanges,
@@ -13,15 +14,10 @@ import {
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
-import { useCurrentGarden } from '../../hooks/useCurrentGarden';
-import { useLiveTime } from '../../hooks/useLiveTime';
-import { usePlantSort } from '../../hooks/usePlantSorts';
 import { usePreviewWriteNotice } from '../../hooks/usePreviewWriteNotice';
 import { useRaisedBedFieldRemove } from '../../hooks/useRaisedBedFieldRemove';
 import { KnownPages } from '../../knownPages';
 import {
-    findRaisedBedFieldWithPlant,
-    findRaisedBedOccupiedField,
     getRaisedBedFieldActivePlantIdentity,
     type RaisedBedFieldPlantHistoryEntry,
 } from '../../utils/raisedBedFields';
@@ -30,72 +26,33 @@ import {
     shouldShowPlantOperationRecommendations,
 } from './featuredOperations';
 import {
-    getPlantLifecycleProgressData,
     PlantLifecycleProgress,
+    type PlantLifecycleProgressData,
 } from './PlantLifecycleProgress';
 import { RaisedBedFieldStatusChange } from './RaisedBedFieldStatusChange';
 import { RecommendationsCard } from './RecommendationsCard';
 
-// TODO: Move to a separate file
-export function useRaisedBedFieldLifecycleData(
-    raisedBedId: number,
-    positionIndex: number,
-    includeInactive = false,
-    fieldOverride?: RaisedBedFieldPlantHistoryEntry,
-) {
-    const { data: garden } = useCurrentGarden();
-    const now = useLiveTime();
-    const raisedBed = garden?.raisedBeds.find((bed) => bed.id === raisedBedId);
-    const field =
-        fieldOverride ??
-        (includeInactive
-            ? findRaisedBedFieldWithPlant(raisedBed?.fields, positionIndex)
-            : findRaisedBedOccupiedField(raisedBed?.fields, positionIndex));
-    const plantSortId = field?.plantSortId;
-    const { data: plantSort } = usePlantSort(plantSortId);
-    return getPlantLifecycleProgressData({
-        field: raisedBed && field && plantSort ? field : null,
-        now,
-        plantAttributes: plantSort?.information.plant.attributes,
-    });
-}
-
 export function RaisedBedFieldLifecycleTab({
     raisedBedId,
     positionIndex,
-    includeInactive = false,
-    fieldOverride,
+    field,
+    plantSort,
+    lifecycleData,
+    gardenId,
     onShowOperations,
     disableFieldActions = false,
 }: {
     raisedBedId: number;
     positionIndex: number;
-    includeInactive?: boolean;
-    fieldOverride?: RaisedBedFieldPlantHistoryEntry;
+    field: RaisedBedFieldPlantHistoryEntry;
+    plantSort: PlantSortData;
+    lifecycleData: PlantLifecycleProgressData;
+    gardenId: number;
     onShowOperations?: () => void;
     disableFieldActions?: boolean;
 }) {
-    const { data: garden } = useCurrentGarden();
-    const lifecycleData = useRaisedBedFieldLifecycleData(
-        raisedBedId,
-        positionIndex,
-        includeInactive,
-        fieldOverride,
-    );
     const { blockPreviewWrite, notice } = usePreviewWriteNotice();
     const removeFieldMutation = useRaisedBedFieldRemove();
-
-    const raisedBed = garden?.raisedBeds.find((bed) => bed.id === raisedBedId);
-    const field =
-        fieldOverride ??
-        (includeInactive
-            ? findRaisedBedFieldWithPlant(raisedBed?.fields, positionIndex)
-            : findRaisedBedOccupiedField(raisedBed?.fields, positionIndex));
-    const { data: plantSort } = usePlantSort(field?.plantSortId);
-
-    if (!garden || !plantSort || !field) {
-        return null;
-    }
 
     const currentPlantIdentity = disableFieldActions
         ? undefined
@@ -234,7 +191,7 @@ export function RaisedBedFieldLifecycleTab({
                 showPlantOperationRecommendations && (
                     <RecommendationsCard
                         onShowOperations={onShowOperations}
-                        gardenId={garden.id}
+                        gardenId={gardenId}
                         raisedBedId={raisedBedId}
                         positionIndex={positionIndex}
                         plantStatus={plantStatus}

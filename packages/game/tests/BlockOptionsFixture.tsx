@@ -325,9 +325,9 @@ function BlockOptionsFixtureScene({
     // GameScene runs these hooks; the fixture mounts the same scene parts
     // in the same order (grid, drag preview, pending placement preview,
     // block options, entities, instances, interaction layer, camera rig).
-    useFocusPlacedBlock();
     const { data: blockData } = useBlockData();
     const { data: gardenData } = useCurrentGarden();
+    useFocusPlacedBlock(gardenData?.stacks);
     const garden = useSceneCurrentGarden(gardenData);
     const retainedScene = useRetainedGardenScene(garden?.stacks, blockData);
     const cameraPosition = useMemo(

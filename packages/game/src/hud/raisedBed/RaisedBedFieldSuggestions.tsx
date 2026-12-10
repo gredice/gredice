@@ -1,11 +1,20 @@
 import { Typography } from '@gredice/ui/Typography';
-import { useEffect } from 'react';
-import { useCurrentGarden } from '../../hooks/useCurrentGarden';
-import { useAllSorts } from '../../hooks/usePlantSorts';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+    type CurrentGarden,
+    useCurrentGardenQuery,
+} from '../../hooks/useCurrentGarden';
+import { useAllSortsQueryOptions } from '../../hooks/usePlantSorts';
 import { usePreviewWriteNotice } from '../../hooks/usePreviewWriteNotice';
 import { useSetShoppingCartItem } from '../../hooks/useSetShoppingCartItem';
-import { useShoppingCart } from '../../hooks/useShoppingCart';
+import {
+    type ShoppingCartData,
+    useShoppingCart,
+    useShoppingCartQueryKey,
+} from '../../hooks/useShoppingCart';
 import { useSnapshotTime } from '../../hooks/useSnapshotTime';
+import { isRaisedBedAbandoned } from '../../raisedBedConstants';
 import { ButtonGreen } from '../../shared-ui/ButtonGreen';
 import {
     countRaisedBedOccupiedFields,
@@ -204,13 +213,29 @@ export function RaisedBedFieldSuggestions({
 }) {
     const { blockPreviewWrite, isLocalHudPreview, notice } =
         usePreviewWriteNotice();
-    const { data: currentGarden } = useCurrentGarden();
+    const {
+        gardenQueryKey,
+        query: { data: currentGarden },
+    } = useCurrentGardenQuery();
     const raisedBed = currentGarden?.raisedBeds.find(
         (bed) => bed.id === raisedBedId,
     );
     const { data: shoppingCart, isLoading: isLoadingShoppingCart } =
         useShoppingCart();
-    const { data: allSorts, isLoading: isLoadingSorts } = useAllSorts();
+    const queryClient = useQueryClient();
+    const sortsOptions = useAllSortsQueryOptions();
+    const activeRequest = useRef<symbol | null>(null);
+    const [busy, setBusy] = useState(false);
+    const [errorMessage, setErrorMessage] = useState<string | null>(null);
+    const selectedQuery = JSON.stringify(gardenQueryKey);
+    // biome-ignore lint/correctness/useExhaustiveDependencies: switching query, garden or bed cancels its pending selection.
+    useLayoutEffect(() => {
+        setBusy(false);
+        setErrorMessage(null);
+        return () => {
+            activeRequest.current = null;
+        };
+    }, [gardenId, raisedBedId, selectedQuery, queryClient]);
     const setCartItem = useSetShoppingCartItem();
     const season = getSeasonForDate(useSnapshotTime());
     const hasRequiredData = Boolean(
@@ -263,43 +288,83 @@ export function RaisedBedFieldSuggestions({
     if (!seasonalOption && standardOptions.length === 0) return null;
 
     async function handleQuickPick(type: QuickSeedType) {
-        if (blockPreviewWrite()) return;
-        const layout = quickSeedOptions[type]?.layout;
-        if (!layout || !allSorts) return;
-        await Promise.all(
-            Array.from({ length: 18 }).map(async (_, index) => {
-                if (!raisedBed || !shoppingCart) return;
-
-                const sortId = layout[index];
-                if (!sortId) return;
-
-                // If not in store, ignore
-                const sort = allSorts.find((item) => item.id === sortId);
-                if (!sort?.store?.availableInStore) return;
-
-                if (findRaisedBedOccupiedField(raisedBed.fields, index)) return;
-                if (
-                    shoppingCart.items.find(
-                        (item) =>
-                            item.raisedBedId === raisedBedId &&
-                            item.positionIndex === index &&
-                            item.entityTypeName === 'plantSort' &&
-                            item.status === 'new',
+        if (
+            blockPreviewWrite() ||
+            activeRequest.current ||
+            currentGarden?.id !== gardenId
+        )
+            return;
+        const request = Symbol();
+        activeRequest.current = request;
+        setBusy(true);
+        setErrorMessage(null);
+        try {
+            const sorts = await queryClient.fetchQuery(sortsOptions);
+            if (activeRequest.current !== request) return;
+            const garden = queryClient.getQueryData<CurrentGarden | null>(
+                gardenQueryKey,
+            );
+            const bed =
+                garden?.id === gardenId
+                    ? garden.raisedBeds.find(
+                          (entry) => entry.id === raisedBedId,
+                      )
+                    : undefined;
+            const cart = queryClient.getQueryData<ShoppingCartData | null>(
+                useShoppingCartQueryKey,
+            );
+            if (!bed?.isValid || isRaisedBedAbandoned(bed.status) || !cart)
+                return;
+            const availableSortIds = new Set(
+                sorts
+                    .filter((sort) => sort.store?.availableInStore)
+                    .map((sort) => sort.id),
+            );
+            const writes = quickSeedOptions[type].layout.flatMap(
+                (sortId, index) => {
+                    if (
+                        !availableSortIds.has(sortId) ||
+                        findRaisedBedOccupiedField(bed.fields, index) ||
+                        cart.items.some(
+                            (item) =>
+                                item.raisedBedId === raisedBedId &&
+                                item.positionIndex === index &&
+                                item.entityTypeName === 'plantSort' &&
+                                item.status === 'new',
+                        )
                     )
-                )
-                    return;
-
-                if (sortId == null) return;
-                return setCartItem.mutateAsync({
-                    entityTypeName: 'plantSort',
-                    entityId: sortId.toString(),
-                    amount: 1,
-                    gardenId,
-                    raisedBedId,
-                    positionIndex: index,
-                });
-            }),
-        );
+                        return [];
+                    return [
+                        setCartItem.mutateAsync({
+                            entityTypeName: 'plantSort',
+                            entityId: sortId.toString(),
+                            amount: 1,
+                            gardenId,
+                            raisedBedId,
+                            positionIndex: index,
+                        }),
+                    ];
+                },
+            );
+            const results = await Promise.allSettled(writes);
+            if (
+                activeRequest.current === request &&
+                results.some((result) => result.status === 'rejected')
+            ) {
+                setErrorMessage(
+                    'Neke biljke nisu dodane u košaricu. Pokušaj ponovo.',
+                );
+            }
+        } catch {
+            if (activeRequest.current === request) {
+                setErrorMessage('Sorte nisu učitane. Pokušaj ponovo.');
+            }
+        } finally {
+            if (activeRequest.current === request) {
+                activeRequest.current = null;
+                setBusy(false);
+            }
+        }
     }
 
     return (
@@ -327,11 +392,7 @@ export function RaisedBedFieldSuggestions({
                             </span>
                         }
                         onClick={() => handleQuickPick(season)}
-                        loading={
-                            setCartItem.isPending ||
-                            isLoadingShoppingCart ||
-                            isLoadingSorts
-                        }
+                        loading={busy || isLoadingShoppingCart}
                     >
                         <span className="hidden md:block">
                             {seasonalOption.label}
@@ -350,16 +411,17 @@ export function RaisedBedFieldSuggestions({
                             <span className="text-xl">{option.emoji}</span>
                         }
                         onClick={() => handleQuickPick(type as QuickSeedType)}
-                        loading={
-                            setCartItem.isPending ||
-                            isLoadingShoppingCart ||
-                            isLoadingSorts
-                        }
+                        loading={busy || isLoadingShoppingCart}
                     >
                         <span className="hidden md:block">{option.label}</span>
                     </ButtonGreen>
                 ))}
             </div>
+            {errorMessage && (
+                <Typography level="body3" role="alert">
+                    {errorMessage}
+                </Typography>
+            )}
             {notice && (
                 <Typography level="body3" role="status">
                     {notice}

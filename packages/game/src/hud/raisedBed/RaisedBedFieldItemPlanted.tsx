@@ -25,7 +25,8 @@ import { Tabs, TabsContent } from '@gredice/ui/Tabs';
 import { Typography } from '@gredice/ui/Typography';
 import { type ReactElement, type ReactNode, useEffect, useState } from 'react';
 import { useGameAnalytics } from '../../analytics/GameAnalyticsContext';
-import { useCurrentGarden } from '../../hooks/useCurrentGarden';
+import type { CurrentGarden } from '../../hooks/useCurrentGarden';
+import { useLiveTime } from '../../hooks/useLiveTime';
 import { usePlantSort } from '../../hooks/usePlantSorts';
 import { KnownPages } from '../../knownPages';
 import { GameModal } from '../../shared-ui/game-modal';
@@ -47,6 +48,7 @@ import {
     isGreenhouseSeedlingField,
     useGreenhouseSeedlingProgressData,
 } from './greenhouseSeedlings';
+import { getPlantLifecycleProgressData } from './PlantLifecycleProgress';
 import {
     getRaisedBedFieldPlantingState,
     plantLifecycleMilestones,
@@ -67,10 +69,7 @@ import {
     raisedBedFieldBadgeGlyphClassName,
     raisedBedFieldCreamBadgeClassName,
 } from './RaisedBedFieldItemButton';
-import {
-    RaisedBedFieldLifecycleTab,
-    useRaisedBedFieldLifecycleData,
-} from './RaisedBedFieldLifecycleTab';
+import { RaisedBedFieldLifecycleTab } from './RaisedBedFieldLifecycleTab';
 import { RaisedBedFieldOperationsTab } from './RaisedBedFieldOperationsTab';
 import { RaisedBedFieldPlantHistoryModal } from './RaisedBedFieldPlantHistoryModal';
 import { RaisedBedFieldStatusChange } from './RaisedBedFieldStatusChange';
@@ -98,6 +97,8 @@ type RaisedBedFieldBadge = {
 };
 
 export function RaisedBedFieldItemPlanted({
+    raisedBed,
+    gardenId,
     raisedBedId,
     positionIndex,
     fieldOverride: providedFieldOverride,
@@ -112,6 +113,8 @@ export function RaisedBedFieldItemPlanted({
     triggerOverride,
     triggerVariant = 'field',
 }: {
+    raisedBed: CurrentGarden['raisedBeds'][number];
+    gardenId: number;
     raisedBedId: number;
     positionIndex: number;
     fieldOverride?: RaisedBedFieldPlantHistoryEntry;
@@ -130,9 +133,7 @@ export function RaisedBedFieldItemPlanted({
     triggerOverride?: ReactElement | null;
     triggerVariant?: 'field' | 'avatar';
 }) {
-    const { data: garden, isLoading: isGardenLoading } = useCurrentGarden();
     const { track } = useGameAnalytics();
-    const raisedBed = garden?.raisedBeds.find((bed) => bed.id === raisedBedId);
     const fieldOverride = selectedPlanting
         ? selectedPlantingField(selectedPlanting, positionIndex)
         : providedFieldOverride;
@@ -144,12 +145,13 @@ export function RaisedBedFieldItemPlanted({
     const plantSortId = field?.plantSortId;
     const { data: plantSort, isLoading: isPlantSortLoading } =
         usePlantSort(plantSortId);
-    const lifecycleData = useRaisedBedFieldLifecycleData(
-        raisedBedId,
-        positionIndex,
-        isHistorical,
-        fieldOverride,
-    );
+    const now = useLiveTime();
+    const plantAttributes = plantSort?.information.plant.attributes;
+    const lifecycleData = getPlantLifecycleProgressData({
+        field: plantSort ? field : null,
+        now,
+        plantAttributes,
+    });
     const {
         germinationValue,
         germinationPercentage,
@@ -158,7 +160,6 @@ export function RaisedBedFieldItemPlanted({
         harvestValue,
         harvestPercentage,
     } = lifecycleData;
-    const plantAttributes = plantSort?.information.plant.attributes;
     const greenhouseSeedlingLifecycleData = useGreenhouseSeedlingProgressData(
         field,
         plantAttributes,
@@ -182,9 +183,6 @@ export function RaisedBedFieldItemPlanted({
         }
     }, [open, requestedTab]);
 
-    if (!raisedBed) {
-        return null;
-    }
     if (!field?.plantSortId) {
         console.error(
             `Field not found for raised bed ${raisedBedId} at position index ${positionIndex}`,
@@ -194,8 +192,7 @@ export function RaisedBedFieldItemPlanted({
     }
 
     // Loading state
-    const isLoading =
-        isGardenLoading || (Boolean(plantSortId) && isPlantSortLoading);
+    const isLoading = Boolean(plantSortId) && isPlantSortLoading;
     if (isLoading) {
         if (triggerOverride !== undefined) {
             return triggerOverride;
@@ -495,6 +492,8 @@ export function RaisedBedFieldItemPlanted({
             )}
             {visiblePlantHistory.map((historyEntry) => (
                 <RaisedBedFieldItemPlanted
+                    raisedBed={raisedBed}
+                    gardenId={gardenId}
                     key={
                         historyEntry.plantPlaceEventId ??
                         `${historyEntry.positionIndex}-${historyEntry.plantSortId}`
@@ -621,7 +620,7 @@ export function RaisedBedFieldItemPlanted({
                                 <span>Detalji</span>
                             </Link>
                         </Stack>
-                        {garden && !isHistorical && (
+                        {!isHistorical && (
                             // Suncokret and the photos stand side by side as
                             // a pair of 44 px game pieces.
                             <Row spacing={2} className="shrink-0 items-center">
@@ -636,14 +635,14 @@ export function RaisedBedFieldItemPlanted({
                                                 raisedBedName: raisedBed.name,
                                                 uiContext: chatUiContext,
                                             }),
-                                        gardenId: garden.id,
+                                        gardenId: gardenId,
                                         positionIndex,
                                         raisedBedId,
                                         uiContext: chatUiContext,
                                     }}
                                 />
                                 <RaisedBedPhotosModal
-                                    gardenId={garden.id}
+                                    gardenId={gardenId}
                                     raisedBedId={raisedBedId}
                                     subjectName={plantSort.information.name}
                                     positionIndex={positionIndex}
@@ -670,20 +669,20 @@ export function RaisedBedFieldItemPlanted({
                         />
                         {!isHistorical && (
                             <TabsContent value="operations">
-                                {garden && selectedPlanting ? (
+                                {selectedPlanting ? (
                                     <SelectedPlantingOperations
-                                        gardenId={garden.id}
+                                        gardenId={gardenId}
                                         raisedBedId={raisedBedId}
                                         planting={selectedPlanting}
                                     />
-                                ) : garden ? (
+                                ) : (
                                     <RaisedBedFieldOperationsTab
-                                        gardenId={garden.id}
+                                        gardenId={gardenId}
                                         raisedBedId={raisedBedId}
                                         positionIndex={positionIndex}
                                         plantSortId={field.plantSortId}
                                     />
-                                ) : null}
+                                )}
                             </TabsContent>
                         )}
                         <TabsContent
@@ -691,39 +690,37 @@ export function RaisedBedFieldItemPlanted({
                             data-plant-details-confirmed={hasConfirmedPlanting(
                                 field.plantStatus,
                             )}
-                            data-plant-details-garden={garden?.id}
+                            data-plant-details-garden={gardenId}
                             data-plant-details-position={positionIndex}
                             data-plant-details-tab="diary"
                             value="diary"
                         >
-                            {garden && (
-                                <ScrollArea
-                                    className="-mx-4 md:-mx-6"
-                                    viewportClassName="max-h-96"
-                                    contentClassName="pl-4 pr-2 md:pl-6 md:pr-2"
-                                >
-                                    {selectedPlanting ? (
-                                        <SelectedPlantingDiary
-                                            gardenId={garden.id}
-                                            raisedBedId={raisedBedId}
-                                            plantingId={selectedPlanting.id}
-                                        />
-                                    ) : (
-                                        <RaisedBedOperationHistoryList
-                                            raisedBedId={raisedBed.id}
-                                            positionIndex={positionIndex}
-                                            disableActions={isHistorical}
-                                        />
-                                    )}
-                                </ScrollArea>
-                            )}
+                            <ScrollArea
+                                className="-mx-4 md:-mx-6"
+                                viewportClassName="max-h-96"
+                                contentClassName="pl-4 pr-2 md:pl-6 md:pr-2"
+                            >
+                                {selectedPlanting ? (
+                                    <SelectedPlantingDiary
+                                        gardenId={gardenId}
+                                        raisedBedId={raisedBedId}
+                                        plantingId={selectedPlanting.id}
+                                    />
+                                ) : (
+                                    <RaisedBedOperationHistoryList
+                                        raisedBedId={raisedBed.id}
+                                        positionIndex={positionIndex}
+                                        disableActions={isHistorical}
+                                    />
+                                )}
+                            </ScrollArea>
                         </TabsContent>
                         <TabsContent
                             data-plant-details-bed={raisedBedId}
                             data-plant-details-confirmed={hasConfirmedPlanting(
                                 field.plantStatus,
                             )}
-                            data-plant-details-garden={garden?.id}
+                            data-plant-details-garden={gardenId}
                             data-plant-details-position={positionIndex}
                             data-plant-details-tab="lifecycle"
                             value="lifecycle"
@@ -773,8 +770,10 @@ export function RaisedBedFieldItemPlanted({
                                     <RaisedBedFieldLifecycleTab
                                         raisedBedId={raisedBedId}
                                         positionIndex={positionIndex}
-                                        fieldOverride={fieldOverride}
-                                        includeInactive={isHistorical}
+                                        field={field}
+                                        plantSort={plantSort}
+                                        lifecycleData={lifecycleData}
+                                        gardenId={gardenId}
                                         disableFieldActions={Boolean(
                                             selectedPlanting,
                                         )}
@@ -783,25 +782,22 @@ export function RaisedBedFieldItemPlanted({
                                         }
                                     />
                                 )}
-                                {isGreenhouseSeedling &&
-                                    garden &&
-                                    !selectedPlanting && (
-                                        <GreenhouseSeedlingTransplantAction
-                                            gardenId={garden.id}
-                                            raisedBedId={raisedBedId}
-                                            positionIndex={positionIndex}
-                                        />
-                                    )}
+                                {isGreenhouseSeedling && !selectedPlanting && (
+                                    <GreenhouseSeedlingTransplantAction
+                                        gardenId={gardenId}
+                                        raisedBedId={raisedBedId}
+                                        positionIndex={positionIndex}
+                                    />
+                                )}
                                 {isGreenhouseSeedling &&
                                     !selectedPlanting &&
-                                    garden &&
                                     greenhouseRecommendationStatus &&
                                     typeof field.plantSortId === 'number' && (
                                         <RecommendationsCard
                                             onShowOperations={() =>
                                                 setActiveTab('operations')
                                             }
-                                            gardenId={garden.id}
+                                            gardenId={gardenId}
                                             raisedBedId={raisedBedId}
                                             positionIndex={positionIndex}
                                             plantStatus={

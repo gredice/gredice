@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { useCurrentGarden } from './hooks/useCurrentGarden';
+import type { CurrentGarden } from './hooks/useCurrentGarden';
 import { useGameState } from './useGameState';
 import { useRaisedBedCloseupParams } from './useUrlState';
 import { findRaisedBedByCloseupTarget } from './utils/raisedBedBlocks';
@@ -45,8 +45,7 @@ export function useSetRaisedBedCloseupParam() {
     };
 }
 
-export function useRaisedBedCloseup() {
-    const { data: garden } = useCurrentGarden();
+export function useRaisedBedCloseup(garden: CurrentGarden | null | undefined) {
     const [
         { gredica: raisedBedParam, 'gredica-id': raisedBedId },
         setRaisedBedCloseupParams,
@@ -58,7 +57,7 @@ export function useRaisedBedCloseup() {
 
     const blocks = useMemo(
         () => garden?.stacks.flatMap((stack) => stack.blocks) ?? [],
-        [garden],
+        [garden?.stacks],
     );
 
     useEffect(() => {

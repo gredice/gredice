@@ -7,9 +7,8 @@ import {
     getPreferredBlockPlacementPosition,
     resolveBlockPlacement,
 } from '../hooks/optimisticBlockPlacement';
-import { useBlockData } from '../hooks/useBlockData';
 import { useCurrentAccount } from '../hooks/useCurrentAccount';
-import { useCurrentGardenQuery } from '../hooks/useCurrentGarden';
+import type { CurrentGarden } from '../hooks/useCurrentGarden';
 import type { GardenStack } from '../types/Stack';
 import { useGameStateStore } from '../useGameState';
 import {
@@ -55,13 +54,16 @@ export function resolvePendingHudPlacementStartCell({
 }
 
 /** Starts tap-then-confirm placement of a tray item near the middle of the view. */
-export function useBeginPendingHudPlacement() {
+export function useBeginPendingHudPlacement({
+    blockData,
+    garden,
+    localSandboxStorageKey,
+}: {
+    blockData: BlockData[] | null | undefined;
+    garden: CurrentGarden | null | undefined;
+    localSandboxStorageKey: string | null;
+}) {
     const gameStore = useGameStateStore();
-    const { data: blockData } = useBlockData();
-    const {
-        query: { data: garden },
-        localSandboxStorageKey,
-    } = useCurrentGardenQuery();
     const accountId = useCurrentAccount().data?.id;
 
     return useCallback(

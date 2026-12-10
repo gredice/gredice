@@ -1096,6 +1096,7 @@ export function Environment({
             )}
             {!noBackground && (
                 <SunMoon
+                    location={location}
                     screenOffsetMultiplier={celestialOffsetMultiplier}
                     solarEclipse={solarEclipse}
                     visibility={closeupCameraSettled ? 0 : bodyVisibility}
@@ -1121,7 +1122,11 @@ export function Environment({
                         timeOfDay={timeOfDay}
                         weather={blendedWeather}
                     >
-                        <WeatherLayers stacks={displayedStacks} />
+                        <WeatherLayers
+                            displayedStacks={displayedStacks}
+                            gardenId={garden?.id}
+                            stacks={sceneGarden?.stacks}
+                        />
                     </WeatherFrameProvider>
                 </SceneBlockDataBoundary>
             )}

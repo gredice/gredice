@@ -381,8 +381,13 @@ export function GameScene({
     profileFaunaEffects,
     ...rest
 }: GameSceneInnerProps) {
-    useFocusPlacedBlock();
-    useRaisedBedCloseup();
+    const {
+        data: gardenData,
+        isLoading: gardenLoading,
+        isError: gardenError,
+    } = useCurrentGarden();
+    useFocusPlacedBlock(gardenData?.stacks);
+    useRaisedBedCloseup(gardenData);
     const weatherVisualizationDisabled = useGameState(
         (state) => state.weatherVisualizationDisabled,
     );
@@ -459,7 +464,10 @@ export function GameScene({
     const [sunflowerDropFlyOrigin, setSunflowerDropFlyOrigin] =
         useState<SunflowerDropFlyOrigin | null>(null);
     const detailedInspectionReportsQuery =
-        useDetailedRaisedBedInspectionReports();
+        useDetailedRaisedBedInspectionReports(
+            gardenData?.id,
+            Boolean(gardenData?.isSandbox),
+        );
     const markDetailedInspectionReportsSeen =
         useMarkDetailedRaisedBedInspectionReportsSeen();
     const [openedDetailedInspection, setOpenedDetailedInspection] = useState<{
@@ -523,15 +531,10 @@ export function GameScene({
     // Load picking metadata alongside the garden query.
     const blockCatalog = useBlockData();
     const blockData = blockCatalog.data;
-    const {
-        data: gardenData,
-        isLoading: gardenLoading,
-        isError: gardenError,
-    } = useCurrentGarden();
     const { displayedGarden: transitionedGardenData, sceneVisible } =
         useGardenSceneTransition(gardenData, coordinateInitialReveal);
     const { isPending: isBlockVariantPending, mutate: updateBlockVariant } =
-        useBlockVariant();
+        useBlockVariant(gardenData);
     const garden = useSceneCurrentGarden(transitionedGardenData);
     const matrixProfileSequence: unknown = garden
         ? Reflect.get(garden, 'matrixProfileSequence')

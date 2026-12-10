@@ -28,6 +28,111 @@ import {
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 const DESKTOP_VIEWPORT = { width: 1280, height: 800 };
 
+test('empty bed defers varieties until a quick pick and permits one retry after a lookup failure', async ({
+    mount,
+    page,
+}) => {
+    let requests = 0;
+    let unlock = () => {};
+    const lookup = new Promise<void>((resolve) => {
+        unlock = resolve;
+    });
+    const writes: unknown[] = [];
+    await page.route('**/entities/plantSort**', async (route) => {
+        requests++;
+        if (requests === 1) return route.fulfill({ status: 503 });
+        await lookup;
+        await route.fulfill({
+            json: {
+                items: [{ ...testSorts.tomato, id: 229 }],
+                nextCursor: null,
+            },
+        });
+    });
+    await page.route('**/shopping-cart', async (route) => {
+        if (route.request().method() === 'POST')
+            writes.push(route.request().postDataJSON());
+        await route.fulfill({ json: { items: [] } });
+    });
+    await mount(
+        <RaisedBedCloseupHudStory scenario={{ fields: [], sorts: null }} />,
+    );
+    const salad = page.getByRole('button', { name: /Salata mix/ });
+    await expect(salad).toBeEnabled();
+    await expect(
+        page.locator('[data-raised-bed-plant-picker-trigger]'),
+    ).toHaveCount(18);
+    expect(requests).toBe(0);
+    await salad.click();
+    await expect(page.getByRole('alert')).toHaveText(
+        'Sorte nisu učitane. Pokušaj ponovo.',
+    );
+    expect(writes).toEqual([]);
+
+    await salad.evaluate((button) => {
+        if (button instanceof HTMLButtonElement) {
+            button.click();
+            button.click();
+        }
+    });
+    await expect(salad).toBeDisabled();
+    await expect.poll(() => requests).toBe(2);
+    unlock();
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0]).toMatchObject({
+        entityId: '229',
+        gardenId: 1,
+        raisedBedId: 1,
+        positionIndex: 0,
+    });
+    await expect(salad).toBeEnabled();
+    expect(writes).toHaveLength(1);
+});
+
+test('switching beds during a cold quick pick cancels its pending writes', async ({
+    mount,
+    page,
+}) => {
+    let unlock = () => {};
+    const lookup = new Promise<void>((resolve) => {
+        unlock = resolve;
+    });
+    let requests = 0;
+    const writes: unknown[] = [];
+    await page.route('**/entities/plantSort**', async (route) => {
+        requests++;
+        await lookup;
+        await route.fulfill({
+            json: {
+                items: [{ ...testSorts.tomato, id: 229 }],
+                nextCursor: null,
+            },
+        });
+    });
+    await page.route('**/shopping-cart', async (route) => {
+        if (route.request().method() === 'POST')
+            writes.push(route.request().postDataJSON());
+        await route.fulfill({ json: { items: [] } });
+    });
+    const scenario = { fields: [], sorts: null };
+    const fixture = await mount(
+        <RaisedBedFieldSuggestionsStory scenario={scenario} />,
+    );
+    await page.getByRole('button', { name: /Salata mix/ }).click();
+    await expect.poll(() => requests).toBe(1);
+    await fixture.update(
+        <RaisedBedFieldSuggestionsStory scenario={scenario} raisedBedId={2} />,
+    );
+    await expect(
+        page.locator('[data-quick-sowing-recommendations]'),
+    ).toHaveCount(0);
+    const received = page.waitForResponse('**/entities/plantSort**');
+    unlock();
+    await (await received).finished();
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    expect(writes).toEqual([]);
+});
+
 for (const sowDays of [3, 20]) {
     test(`not sprouted confirmation explains refund at ${sowDays} days`, async ({
         mount,

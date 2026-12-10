@@ -7,8 +7,8 @@ import { useOperations } from '../hooks/useOperations';
 import { useAllSorts } from '../hooks/usePlantSorts';
 import { gameChipTabClassName } from '../shared-ui/game-pieces/GamePieces';
 import { isRaisedBedFieldOccupied } from '../utils/raisedBedFields';
+import { PlantPicker } from './raisedBed/PlantPicker';
 import { RaisedBedAiOperationChip } from './raisedBed/RaisedBedAiOperationMarkdown';
-import { PlantPicker } from './raisedBed/RaisedBedPlantPicker';
 import styles from './SuncokretChat.module.css';
 import { resolveOperationRecommendationTargets } from './suncokretOperationRecommendationTargets';
 
@@ -207,6 +207,7 @@ function SowingRecommendationChip({
 
     return (
         <PlantPicker
+            raisedBed={raisedBed}
             gardenId={recommendation.gardenId}
             positionIndex={recommendation.positionIndex}
             raisedBedId={recommendation.raisedBedId}

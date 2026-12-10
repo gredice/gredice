@@ -1,10 +1,11 @@
 import { GameBasketIcon } from '@gredice/ui/GameIcons';
 import { MoreHorizontal } from '@gredice/ui/icons';
 import { PlantOrSortImage } from '@gredice/ui/plants';
-import { useCurrentGarden } from '../../hooks/useCurrentGarden';
+import type { CurrentGarden } from '../../hooks/useCurrentGarden';
 import type { ShoppingCartItemData } from '../../hooks/useShoppingCart';
 import type { RaisedBedFieldPlantHistoryEntry } from '../../utils/raisedBedFields';
 import { readAdvancedSowingCartItemSelectionSummary } from './advancedSowingSubmission';
+import { PlantPicker } from './PlantPicker';
 import { RaisedBedFieldIconStack } from './RaisedBedFieldIconStack';
 import {
     RaisedBedFieldEmptyContent,
@@ -19,7 +20,6 @@ import {
 import { RaisedBedFieldItemPlanted } from './RaisedBedFieldItemPlanted';
 import { RaisedBedFieldOperationsModal } from './RaisedBedFieldOperationsModal';
 import { RaisedBedFieldPlantHistoryModal } from './RaisedBedFieldPlantHistoryModal';
-import { PlantPicker } from './RaisedBedPlantPicker';
 import { ScheduledSowingDateBadge } from './ScheduledSowingDateBadge';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -69,6 +69,7 @@ function parseCartPlantOptions(
 }
 
 export function RaisedBedFieldItemEmpty({
+    raisedBed,
     cartPlantItem,
     gardenId,
     isCartPending,
@@ -78,6 +79,7 @@ export function RaisedBedFieldItemEmpty({
     isDragging,
     showOperations = true,
 }: {
+    raisedBed: CurrentGarden['raisedBeds'][number];
     raisedBedId: number;
     gardenId: number;
     cartPlantItem: ShoppingCartItemData | null;
@@ -87,14 +89,9 @@ export function RaisedBedFieldItemEmpty({
     isDragging?: boolean;
     showOperations?: boolean;
 }) {
-    const { data: garden, isLoading: isGardenPending } = useCurrentGarden();
-    const raisedBed = garden?.raisedBeds.find((bed) => bed.id === raisedBedId);
     const cartPlantSortId = cartPlantItem
         ? Number(cartPlantItem.entityId)
         : null;
-    if (!raisedBed) {
-        return null;
-    }
 
     const cartPlantSort = cartPlantItem?.entityData;
     const cartPlantId = cartPlantSort?.information?.plant?.id;
@@ -119,7 +116,7 @@ export function RaisedBedFieldItemEmpty({
     const visiblePlantHistory = plantHistory.slice(-2);
     const shouldShowAllPlantHistory = plantHistory.length > 2;
 
-    const isLoading = isCartPending || isGardenPending;
+    const isLoading = isCartPending;
     if (isLoading) {
         return (
             <RaisedBedFieldItemButton
@@ -132,6 +129,7 @@ export function RaisedBedFieldItemEmpty({
     return (
         <div className="relative size-full">
             <PlantPicker
+                raisedBed={raisedBed}
                 trigger={
                     <RaisedBedFieldItemButton
                         aria-label={
@@ -210,6 +208,8 @@ export function RaisedBedFieldItemEmpty({
                 )}
                 {visiblePlantHistory.map((historyEntry) => (
                     <RaisedBedFieldItemPlanted
+                        raisedBed={raisedBed}
+                        gardenId={gardenId}
                         key={
                             historyEntry.plantPlaceEventId ??
                             `${historyEntry.positionIndex}-${historyEntry.plantSortId}`
@@ -223,6 +223,7 @@ export function RaisedBedFieldItemEmpty({
                 ))}
                 {cartPlantItem && (
                     <PlantPicker
+                        raisedBed={raisedBed}
                         trigger={
                             <button
                                 type="button"

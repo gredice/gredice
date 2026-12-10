@@ -11,12 +11,12 @@ import {
     groupAdvancedSowingGardenPlantingsByFootprint,
     indexAdvancedSowingPlantingsByPosition,
 } from './advancedSowingGardenVisuals';
+import { CurrentRaisedBedPlantDetails } from './CurrentRaisedBedPlantDetails';
 import { getRaisedBedFieldPlantingState } from './plantLifecycleMilestones';
 import {
     RaisedBedAdvancedSowingFieldItem,
     type RaisedBedAdvancedSowingFieldSegment,
 } from './RaisedBedAdvancedSowingFieldItem';
-import { RaisedBedFieldItemPlanted } from './RaisedBedFieldItemPlanted';
 import type { RaisedBedPlantTab } from './RaisedBedPlantTabsList';
 import { selectedPlantingField } from './selectedPlantingField';
 
@@ -327,7 +327,7 @@ export function RaisedBedAdvancedSowingOverlay({
                                                 positionIndex
                                             }
                                         >
-                                            <RaisedBedFieldItemPlanted
+                                            <CurrentRaisedBedPlantDetails
                                                 raisedBedId={raisedBedId}
                                                 positionIndex={positionIndex}
                                                 selectedPlanting={
@@ -367,7 +367,7 @@ export function RaisedBedAdvancedSowingOverlay({
                         {(isStandardFieldSelected ||
                             selectedAdvancedPlanting) &&
                         activeSelection ? (
-                            <RaisedBedFieldItemPlanted
+                            <CurrentRaisedBedPlantDetails
                                 key={`${activeSelection.positionIndex}:${activeSelection.value}`}
                                 selectedPlanting={selectedAdvancedPlanting}
                                 onOpenChange={(open) => {

@@ -1,6 +1,6 @@
 import { ADVANCED_SOWING_MAX_PLANTINGS_PER_FIELD } from '@gredice/js/plants';
 import { useEffect } from 'react';
-import { useCurrentGarden } from '../../hooks/useCurrentGarden';
+import type { CurrentGarden } from '../../hooks/useCurrentGarden';
 import type { ShoppingCartItemData } from '../../hooks/useShoppingCart';
 import {
     normalizeRaisedBedFieldTab,
@@ -18,6 +18,8 @@ import { RaisedBedFieldItemEmpty } from './RaisedBedFieldItemEmpty';
 import { RaisedBedFieldItemPlanted } from './RaisedBedFieldItemPlanted';
 
 export function RaisedBedFieldItem({
+    raisedBed,
+    isGardenLoading,
     cartPlantItem,
     gardenId,
     isCartPending,
@@ -29,6 +31,8 @@ export function RaisedBedFieldItem({
     plantingMode = false,
     detailsHandledByOverlay = false,
 }: {
+    raisedBed: CurrentGarden['raisedBeds'][number] | undefined;
+    isGardenLoading: boolean;
     raisedBedId: number;
     gardenId: number;
     cartPlantItem: ShoppingCartItemData | null;
@@ -40,11 +44,9 @@ export function RaisedBedFieldItem({
     plantingMode?: boolean;
     detailsHandledByOverlay?: boolean;
 }) {
-    const { data: garden, isLoading: isGardenLoading } = useCurrentGarden();
     const [fieldDetailsParams, setFieldDetailsParams] =
         useRaisedBedCloseupParams();
     const fieldDetailsParam = fieldDetailsParams.polje;
-    const raisedBed = garden?.raisedBeds.find((bed) => bed.id === raisedBedId);
 
     const field = findRaisedBedOccupiedField(raisedBed?.fields, positionIndex);
     const plantHistory = getRaisedBedFieldPlantHistory(
@@ -114,6 +116,7 @@ export function RaisedBedFieldItem({
     if (plantingMode && !plantingLimitReached) {
         return (
             <RaisedBedFieldItemEmpty
+                raisedBed={raisedBed}
                 cartPlantItem={cartPlantItem}
                 gardenId={gardenId}
                 plantHistory={visiblePlantHistory}
@@ -153,6 +156,7 @@ export function RaisedBedFieldItem({
         return (
             <>
                 <RaisedBedFieldItemEmpty
+                    raisedBed={raisedBed}
                     cartPlantItem={cartPlantItem}
                     gardenId={gardenId}
                     plantHistory={visiblePlantHistory}
@@ -163,6 +167,8 @@ export function RaisedBedFieldItem({
                 />
                 {focusedHistoryEntry && (
                     <RaisedBedFieldItemPlanted
+                        raisedBed={raisedBed}
+                        gardenId={gardenId}
                         fieldOverride={focusedHistoryEntry}
                         isHistorical
                         onOpenChange={handleFieldDetailsOpenChange}
@@ -182,6 +188,8 @@ export function RaisedBedFieldItem({
 
     return (
         <RaisedBedFieldItemPlanted
+            raisedBed={raisedBed}
+            gardenId={gardenId}
             onOpenChange={
                 isFieldDetailsFocused ? handleFieldDetailsOpenChange : undefined
             }

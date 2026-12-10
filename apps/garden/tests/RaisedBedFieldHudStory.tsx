@@ -2,7 +2,13 @@ import type { FavoriteItem } from '@gredice/client';
 import { Modal } from '@gredice/ui/Modal';
 import * as ReactQuery from '@tanstack/react-query';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
-import { type PropsWithChildren, useEffect, useMemo, useState } from 'react';
+import {
+    type ComponentProps,
+    type PropsWithChildren,
+    useEffect,
+    useMemo,
+    useState,
+} from 'react';
 import { GameAnalyticsProvider } from '../../../packages/game/src/analytics/GameAnalyticsContext';
 import { GameFlagsContext } from '../../../packages/game/src/GameFlagsContext';
 import { useCurrentGarden } from '../../../packages/game/src/hooks/useCurrentGarden';
@@ -97,7 +103,8 @@ function createScenarioQueryClient(
         queryClient.setQueryData(favoritesQueryKey, favorites);
     }
     queryClient.setQueryData(['plants'], scenario.plants ?? allPlants);
-    queryClient.setQueryData(['sorts'], scenario.sorts ?? allSorts);
+    if (scenario.sorts !== null)
+        queryClient.setQueryData(['sorts'], scenario.sorts ?? allSorts);
     queryClient.setQueryData(['operations'], scenario.operations ?? []);
     queryClient.setQueryData(
         operationDefinitionsQueryKey.all,
@@ -353,7 +360,7 @@ export function RaisedBedFieldHudStory({
                     margin: '40px',
                 }}
             >
-                <RaisedBedFieldItem
+                <CurrentRaisedBedFieldItem
                     cartPlantItem={cartItem}
                     gardenId={TEST_GARDEN_ID}
                     isCartPending={false}
@@ -437,14 +444,16 @@ function RaisedBedInfoModalStoryContent() {
 
 export function RaisedBedFieldSuggestionsStory({
     scenario,
+    raisedBedId = TEST_RAISED_BED_ID,
 }: {
     scenario: RaisedBedScenario;
+    raisedBedId?: number;
 }) {
     return (
         <RaisedBedHudTestProviders scenario={scenario}>
             <RaisedBedFieldSuggestions
                 gardenId={TEST_GARDEN_ID}
-                raisedBedId={TEST_RAISED_BED_ID}
+                raisedBedId={raisedBedId}
             />
         </RaisedBedHudTestProviders>
     );
@@ -477,5 +486,23 @@ export function RaisedBedFieldDndDialogStory({
                 />
             </div>
         </RaisedBedHudTestProviders>
+    );
+}
+
+function CurrentRaisedBedFieldItem(
+    props: Omit<
+        ComponentProps<typeof RaisedBedFieldItem>,
+        'raisedBed' | 'isGardenLoading'
+    >,
+) {
+    const { data: garden, isLoading } = useCurrentGarden();
+    return (
+        <RaisedBedFieldItem
+            {...props}
+            isGardenLoading={isLoading}
+            raisedBed={garden?.raisedBeds.find(
+                (bed) => bed.id === props.raisedBedId,
+            )}
+        />
     );
 }

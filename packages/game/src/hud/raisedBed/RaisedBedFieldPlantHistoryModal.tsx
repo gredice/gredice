@@ -6,7 +6,7 @@ import { type ReactElement, useMemo, useState } from 'react';
 import { useSorts } from '../../hooks/usePlantSorts';
 import { GameModal } from '../../shared-ui/game-modal';
 import type { RaisedBedFieldPlantHistoryEntry } from '../../utils/raisedBedFields';
-import { RaisedBedFieldItemPlanted } from './RaisedBedFieldItemPlanted';
+import { CurrentRaisedBedPlantDetails } from './CurrentRaisedBedPlantDetails';
 
 function formatHistoryDate(value: Date | string | null | undefined) {
     if (!value) {
@@ -129,7 +129,7 @@ export function RaisedBedFieldPlantHistoryModal({
                 </Stack>
             </GameModal>
             {selectedEntry && (
-                <RaisedBedFieldItemPlanted
+                <CurrentRaisedBedPlantDetails
                     key={selectedEntryKey}
                     fieldOverride={selectedEntry}
                     isHistorical

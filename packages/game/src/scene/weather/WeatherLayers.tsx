@@ -19,18 +19,26 @@ import { WindLayer } from './wind/WindLayer';
  * wind and the twinkle of the frost sparkles. Sky props switch themselves
  * off in the avatar views.
  *
- * `stacks` are the stacks the scene draws: the magic snow block's local
+ * `displayedStacks` are the stacks the scene draws: the magic snow block's local
  * snowfall stands on them and is the one layer that follows a block.
  */
-export function WeatherLayers({ stacks }: { stacks: Stack[] | undefined }) {
+export function WeatherLayers({
+    displayedStacks,
+    gardenId,
+    stacks,
+}: {
+    displayedStacks: Stack[] | undefined;
+    gardenId: number | undefined;
+    stacks: Stack[] | undefined;
+}) {
     return (
         <>
             <SkyClouds />
-            <CloudShadowDriver />
-            <RainLayer />
+            <CloudShadowDriver stacks={stacks} />
+            <RainLayer gardenId={gardenId} stacks={stacks} />
             <SnowLayer />
-            <MagicSnowLayer stacks={stacks} />
-            <FogLayer />
+            <MagicSnowLayer stacks={displayedStacks} />
+            <FogLayer gardenId={gardenId} stacks={stacks} />
             <StormLayer />
             <WindLayer />
             <FrostSparkleClock />
