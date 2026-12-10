@@ -460,12 +460,18 @@ export async function getCmsPages(options: GetCmsPagesOptions = {}) {
     }
 
     const stateKey = options.state ?? 'all';
+    const readDirectoryCache = () =>
+        directoriesCached(cacheKeys.cmsPagesList(stateKey), query, 300);
     if (stateKey === 'published') {
-        return publicReadCached(cacheKeys.cmsPagesList(stateKey), query, [
-            'cms_pages',
-        ]);
+        return publicReadCached(
+            cacheKeys.cmsPagesList(stateKey),
+            query,
+            ['cms_pages'],
+            86_400,
+            readDirectoryCache,
+        );
     }
-    return directoriesCached(cacheKeys.cmsPagesList(stateKey), query, 300);
+    return readDirectoryCache();
 }
 
 export function listPublishedCmsPages(page: {

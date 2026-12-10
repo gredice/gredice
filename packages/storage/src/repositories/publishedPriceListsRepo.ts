@@ -118,7 +118,7 @@ export async function getPublishedPriceListArchive(now = new Date()) {
                     ),
                 )
                 .orderBy(desc(events.id));
-        }, ['events']);
+        }, ['events:price-list']);
     return prices.filter(
         (price) => price.createdAt >= since && price.createdAt <= now,
     );
@@ -139,5 +139,5 @@ export async function getPublishedPriceList(id?: number) {
             .orderBy(desc(events.id))
             .limit(1);
         return row ? toPriceList(row) : null;
-    }, ['events']);
+    }, ['events:price-list']);
 }

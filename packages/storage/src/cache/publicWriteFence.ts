@@ -1,5 +1,12 @@
-import { knownEventTypes } from '../repositories/events/knownEventTypes';
-import { publicWriteFence } from './publicReadCache';
+import { sql } from 'drizzle-orm';
+import type { storage } from '../storage';
+import { publicEventScopes } from './publicEventScopes';
+import { markPublicWriteScopes } from './publicLegacyWriterGuard';
+import {
+    allowUnfencedPublicWrite,
+    type publicWriteFence,
+} from './publicReadCache';
+import { publicReadCacheActivationLock } from './publicReadMaintenance';
 import { trackedPublicTables } from './publicReadTables';
 
 type WriteFence = ReturnType<typeof publicWriteFence>;
@@ -26,18 +33,6 @@ function insertedEventTypes(statement: string, params: unknown[]) {
     return types.length ? types : null;
 }
 
-const unrelatedToGarden = new Set<string>([
-    ...Object.values(knownEventTypes.checkout),
-    ...Object.values(knownEventTypes.delivery),
-    ...Object.values(knownEventTypes.transactions),
-    ...Object.values(knownEventTypes.invoices),
-    ...Object.values(knownEventTypes.receipts),
-    ...Object.values(knownEventTypes.payouts),
-    ...Object.values(knownEventTypes.tutorialChecklist),
-    ...Object.values(knownEventTypes.users),
-    ...Object.values(knownEventTypes.accounts),
-]);
-
 export function publicMutationTables(
     sql: string,
     metadata?: { type: string; tables: string[] },
@@ -49,52 +44,44 @@ export function publicMutationTables(
     // Drizzle supplies metadata for ordinary mutations. Its execute(sql) and
     // data-changing CTEs have no outer mutation metadata, so cover them too.
     const statement = sql.replace(/\/\*[\s\S]*?\*\/|--[^\r\n]*/g, ' ');
-    if (/\b(?:truncate|alter\s+table|drop\s+table)\b/i.test(statement))
+    if (/(?:^|;)\s*(?:truncate|alter\s+table|drop\s+table)\b/i.test(statement))
         return [...trackedPublicTables];
     const writes =
         /\b(?:insert\s+into|update|delete\s+from|merge\s+into)\s+(?:only\s+)?(?:"?public"?\s*\.\s*)?"?([a-z_][a-z_0-9]*)"?/gi;
     for (const match of statement.matchAll(writes)) targets.add(match[1]);
     if (targets.has('events')) {
-        const types = insertedEventTypes(statement, params);
-        if (!types || types.some((type) => !unrelatedToGarden.has(type)))
-            targets.add('events:garden');
-        if (
-            !types ||
-            types.includes(knownEventTypes.raisedBedFields.plantPlace)
-        )
-            targets.add('events:plant-placements');
+        for (const scope of publicEventScopes(
+            insertedEventTypes(statement, params),
+        )) {
+            targets.add(scope);
+        }
+    }
+    // A hard delete of these parents also mutates tracked tables through FKs.
+    if (/\bdelete\s+from\b/i.test(statement)) {
+        if (targets.has('gardens')) {
+            targets.add('users');
+            targets.add('garden_previews');
+        }
+        if (targets.has('users')) targets.add('garden_likes');
     }
     return [...targets].filter((table) => trackedPublicTables.has(table));
 }
 
-function knownStatementRejection(error: unknown): boolean {
-    if (!error || typeof error !== 'object') return false;
-    if (
-        'code' in error &&
-        typeof error.code === 'string' &&
-        /^(22|23|40|42|P0)\w{3}$/.test(error.code)
-    )
-        return true;
-    return 'cause' in error && knownStatementRejection(error.cause);
-}
-
 export async function fencedPublicMutation<T>(
+    tx: ReturnType<typeof storage>,
     tables: string[],
     run: () => Promise<T>,
-    unfenced: () => Promise<T>,
-    transaction?: WriteFence,
+    fence: WriteFence,
 ) {
-    const fence = transaction ?? publicWriteFence();
-    if (!(await fence.before(tables))) return unfenced();
-    try {
-        const value = await run();
-        if (!transaction) await fence.finish();
-        return value;
-    } catch (error) {
-        // A provider disconnect while committing has an unknown outcome.
-        // Leave the fence in Redis until it can safely be recovered.
-        if (!transaction && knownStatementRejection(error))
-            await fence.finish();
-        throw error;
+    // The generation cannot change between a witnessed fence and the database
+    // write. Hold this transaction lock before contacting either Redis store.
+    await tx.execute(
+        sql`select pg_advisory_xact_lock_shared(${publicReadCacheActivationLock}::bigint)`,
+    );
+    if (await fence.before(tables)) {
+        await markPublicWriteScopes(tx, tables, await fence.epochs(tables));
+    } else {
+        await allowUnfencedPublicWrite(tx);
     }
+    return run();
 }

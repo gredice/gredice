@@ -16,7 +16,7 @@ if (action === 'recover' && !process.argv.includes('--writers-drained')) {
     );
 }
 try {
-    console.info(await managePublicReadCache(action));
+    console.info(JSON.stringify(await managePublicReadCache(action), null, 2));
 } finally {
     await closeStorage();
 }

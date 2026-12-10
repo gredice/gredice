@@ -9,6 +9,7 @@ function publicDirectoryEntityType(
     value: unknown,
 ): PublicDirectoryEntityType | null {
     switch (value) {
+        case 'catalog':
         case 'faq':
         case 'faq-category':
         case 'block':

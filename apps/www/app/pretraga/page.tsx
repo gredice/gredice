@@ -14,7 +14,7 @@ import { Card } from '../../components/shared/Card';
 import { SearchInteractive } from './SearchInteractive';
 import { SearchPageControls } from './SearchPageControls';
 
-export const revalidate = 86400;
+export const dynamic = 'force-dynamic';
 
 const pageDescription =
     'Pronađi biljke, sorte, radnje, bolesti, štetnike, blokove i sjeme na Gredice webu.';

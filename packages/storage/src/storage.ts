@@ -18,10 +18,7 @@ import type { PgliteDatabase } from 'drizzle-orm/pglite';
 // @ts-expect-error Type definitions for 'pg' ESM entry may not be resolved under NodeNext; runtime is fine for tests
 import { Pool as PgPool } from 'pg';
 import WebSocket from 'ws';
-import {
-    allowUnfencedPublicWrite,
-    publicWriteFence,
-} from './cache/publicReadCache';
+import { publicWriteFence } from './cache/publicReadCache';
 import {
     fencedPublicMutation,
     publicMutationTables,
@@ -242,27 +239,21 @@ function installDueWorkTransactionSignals(
             );
             if (tables.length) {
                 const execute = prepared.execute.bind(prepared);
-                prepared.execute = (...params) =>
-                    fencedPublicMutation(
-                        tables,
-                        () => execute(...params),
-                        async () => {
-                            if (parentFence) {
-                                await allowUnfencedPublicWrite(client);
-                                return execute(...params);
-                            }
-                            // Upgrade this one implicit statement to a transaction only
-                            // for the disabled/unavailable cache fallback. Re-prepare
-                            // on its connection, with the original result mapper.
-                            return transaction(async (tx) => {
-                                await allowUnfencedPublicWrite(tx);
-                                return tx._.session
-                                    .prepareQuery(...args)
-                                    .execute(...params);
-                            });
-                        },
-                        parentFence,
+                prepared.execute = (...params) => {
+                    if (parentFence) {
+                        return fencedPublicMutation(
+                            client,
+                            tables,
+                            () => execute(...params),
+                            parentFence,
+                        );
+                    }
+                    // Use the ordinary transaction wrapper so its Redis fence is
+                    // released only after PostgreSQL acknowledges the commit.
+                    return client.transaction((tx) =>
+                        tx._.session.prepareQuery(...args).execute(...params),
                     );
+                };
             }
             return prepared;
         };

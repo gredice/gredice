@@ -95,7 +95,6 @@ import {
     PublicGardenLikeTargetNotFoundError,
     type PublicGardenRaisedBed,
     publicGardenTables,
-    publicReadCached,
     queueGardenPreviewBlobDeletion,
     recordGardenPreviewBlobDeletionFailures,
     releaseGardenPreviewCaptureLease,
@@ -192,6 +191,7 @@ import {
     paginationQuery,
     paginationResponse,
 } from '../../../lib/http/pagination';
+import { readCachedPublicResponse } from '../../../lib/http/publicResponseCache';
 import { queryBooleanSchema } from '../../../lib/http/queryBoolean';
 import {
     getAdventGiftBoxStatus,
@@ -2154,7 +2154,8 @@ const app = {
             }
 
             context.header('Cache-Control', 'no-store');
-            const scene = await publicReadCached(
+            const scene = await readCachedPublicResponse(
+                context,
                 `garden:public-scene:v1:${gardenIdNumber}`,
                 async () => {
                     const [garden, blocks] = await Promise.all([

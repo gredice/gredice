@@ -1,10 +1,12 @@
 import 'server-only';
 import {
     publicPriceEntityTypes,
+    publicReadDatabaseIdentity,
     publishPublicPriceList,
 } from '@gredice/storage';
 
 type PublicDirectoryEntityType =
+    | 'catalog'
     | 'faq'
     | 'faq-category'
     | 'block'
@@ -40,7 +42,8 @@ function publicDirectoryEntityType(
         case 'sunflowerPackage':
             return entityTypeName;
         default:
-            return null;
+            // Admin-defined types can feed public pages through entity references.
+            return entityTypeName?.trim() ? 'catalog' : null;
     }
 }
 
@@ -116,44 +119,59 @@ export async function revalidatePublicDirectoryPagesForEntityTypes(
         return;
     }
 
-    const baseUrl = publicWwwBaseUrl();
-    if (!baseUrl) {
-        console.warn(
-            'Skipping public directory page revalidation because GREDICE_WWW_REVALIDATE_URL is not configured for this environment.',
-        );
-        return;
-    }
+    const isPreview =
+        (process.env.VERCEL_ENV ?? process.env.NEXT_PUBLIC_VERCEL_ENV) ===
+        'preview';
+    const identity = isPreview ? publicReadDatabaseIdentity() : null;
+    if (isPreview && !identity) return;
+    // The scoped endpoint exists only on releases that check database identity.
+    // Scope explicit Preview overrides as well as the production destination.
+    const path = isPreview
+        ? `${publicWwwRevalidationPath}/for-database`
+        : publicWwwRevalidationPath;
+    const origins = new Set([publicWwwBaseUrl()]);
+    if (isPreview) origins.add('https://www.gredice.com');
+    await Promise.all(
+        [...origins].map(async (origin) => {
+            if (!origin) return;
+            try {
+                const url = new URL(path, origin);
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'content-type': 'application/json',
+                        'x-revalidate-secret': secret,
+                        ...(identity ? { 'x-gredice-database': identity } : {}),
+                    },
+                    body: JSON.stringify({
+                        entityTypes: Array.from(entityTypes),
+                        reason,
+                    }),
+                    cache: 'no-store',
+                    signal: AbortSignal.timeout(5000),
+                });
 
-    const url = new URL(publicWwwRevalidationPath, baseUrl);
-
-    try {
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: {
-                'content-type': 'application/json',
-                'x-revalidate-secret': secret,
-            },
-            body: JSON.stringify({
-                entityTypes: Array.from(entityTypes),
-                reason,
-            }),
-            cache: 'no-store',
-            signal: AbortSignal.timeout(5000),
-        });
-
-        if (!response.ok) {
-            const responseText = await response.text().catch(() => '');
-            console.error('Failed to revalidate public directory pages', {
-                status: response.status,
-                statusText: response.statusText,
-                body: responseText,
-            });
-        }
-    } catch (error) {
-        console.error('Failed to request public directory page revalidation', {
-            error,
-        });
-    }
+                if (!response.ok) {
+                    const responseText = await response.text().catch(() => '');
+                    console.error(
+                        'Failed to revalidate public directory pages',
+                        {
+                            status: response.status,
+                            statusText: response.statusText,
+                            body: responseText,
+                        },
+                    );
+                }
+            } catch (error) {
+                console.error(
+                    'Failed to request public directory page revalidation',
+                    {
+                        error,
+                    },
+                );
+            }
+        }),
+    );
 }
 
 export async function revalidatePublicDirectoryPagesForEntityType(

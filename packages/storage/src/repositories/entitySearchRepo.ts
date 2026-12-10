@@ -756,37 +756,38 @@ export function searchDirectoryEntities(
 ) {
     const query = normalizeDirectorySearchText(options.query);
     if (query.length < minSearchQueryLength) return Promise.resolve([]);
-    const filter = normalizeFilterValues(options.entityTypeNames).sort();
-    const category = normalizeFilterValues(options.publicCategories).sort();
+    const entityTypes = normalizeFilterValues(options.entityTypeNames).sort();
+    const categories = normalizeFilterValues(options.publicCategories).sort();
+    const limit = searchLimit(options.limit);
     const key = JSON.stringify([
         'directory-search',
         query,
-        filter,
-        category,
-        searchLimit(options.limit),
+        entityTypes,
+        categories,
+        limit,
         options.after,
     ]);
     return publicReadCached(
         key,
-        () => readDirectorySearch(options),
+        () =>
+            readDirectorySearch(
+                query,
+                entityTypes,
+                categories,
+                limit,
+                options.after,
+            ),
         publicCatalogTables,
     );
 }
 
-async function readDirectorySearch({
-    query,
-    entityTypeNames,
-    publicCategories,
-    limit,
-    after,
-}: SearchDirectoryEntitiesOptions): Promise<DirectoryEntitySearchRow[]> {
-    const normalizedQuery = normalizeDirectorySearchText(query);
-    if (normalizedQuery.length < minSearchQueryLength) {
-        return [];
-    }
-
-    const entityTypeFilter = normalizeFilterValues(entityTypeNames);
-    const categoryFilter = normalizeFilterValues(publicCategories);
+async function readDirectorySearch(
+    normalizedQuery: string,
+    entityTypeFilter: string[],
+    categoryFilter: string[],
+    requestedLimit: number,
+    after: SearchDirectoryEntitiesOptions['after'],
+): Promise<DirectoryEntitySearchRow[]> {
     const exactTsQuery = sql`websearch_to_tsquery('simple', ${normalizedQuery})`;
     const prefixQueryText = searchPrefixQueryText(normalizedQuery);
     const prefixTsQuery = prefixQueryText
@@ -886,7 +887,6 @@ async function readDirectorySearch({
         )
         .sort(compareSearchPositions);
 
-    const requestedLimit = searchLimit(limit);
     const results: DirectoryEntitySearchRow[] = [];
     // A public URL can disappear between candidate selection and expansion.
     // Refill past such rows so the route can still detect the next page.

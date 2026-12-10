@@ -14,6 +14,8 @@ import { SowingHero } from './SowingHero';
 import { SowingHowItWorks } from './SowingHowItWorks';
 import { SowingSeasonalBenefits } from './SowingSeasonalBenefits';
 
+export const revalidate = 86400;
+
 export const metadata = createPublicMetadata({
     title: 'Sjetva biljaka',
     description:

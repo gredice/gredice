@@ -33,6 +33,7 @@ import {
     paginationQuery,
     paginationResponse,
 } from '../../../lib/http/pagination';
+import { readCachedPublicResponse } from '../../../lib/http/publicResponseCache';
 import { getPostHogClient } from '../../../lib/posthog-server';
 import {
     type BirthdayRewardUser,
@@ -179,7 +180,8 @@ const app = {
                 return context.json({ error: 'User not found' }, 404);
             }
 
-            const profile = await publicReadCached(
+            const profile = await readCachedPublicResponse(
+                context,
                 `profile:v1:${userId}`,
                 async () => {
                     const dbUser = await getUser(userId);

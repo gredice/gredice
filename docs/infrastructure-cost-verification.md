@@ -95,6 +95,64 @@ Validate these paths with the featured-public-garden storage suites and
 `apps/api/lib/outlet/outletRoutes.node.spec.ts`. Compare matched billing windows
 after deployment; fewer hydrated rows are not proof of lower Neon CU-hours.
 
+### Activating the versioned public read cache
+
+The public read cache shares selected anonymous projections for up to 24 hours.
+A warm response checks the current revisions and pending writes independently
+in the Gredice and Plants Redis stores. Its payload lives only in Gredice Redis.
+Garden unpublish, deletion, preview replacement and other relevant writes mark
+at least one store before changing PostgreSQL. Readers use live data whenever a
+store is unavailable, revisions differ from the stored payload, or a relevant
+transaction is pending. Build and environment are part of the payload key.
+The invalidation namespace follows the physical database across deployments.
+
+Use a trusted environment with the target `POSTGRES_URL`, `GREDICE_SILO_KV_REST_API_URL`,
+`GREDICE_SILO_KV_REST_API_TOKEN`, `PLANTS_SILO_KV_REST_API_URL` and
+`PLANTS_SILO_KV_REST_API_TOKEN`. Supply write-capable tokens for two independent
+stores. Deploy the current writer code before enabling. The PostgreSQL role
+used for activation must be able to install triggers on the tracked tables.
+Old deployments that submit writes affecting a cached response receive a database
+error while active. Other tables and recognized unrelated delivery events keep
+their usual write path.
+
+```bash
+pnpm --filter @gredice/storage public-cache status
+pnpm --filter @gredice/storage public-cache enable
+pnpm --filter @gredice/storage public-cache status
+```
+
+Expect `enabled: true`, `writerProtection: true` and two `reachable: true`,
+`current: true` witnesses. `pendingWriters` counts open marks by table or event
+family. Both reads and writes work through one unavailable store by falling back
+to live reads and fencing through the other. When both stores are unreachable,
+PostgreSQL rejects cache-relevant writes while protection is active. Retrying
+`enable` installs a fresh epoch across both stores. An activation that stops
+after the database commit can leave `writerProtection: true` with `enabled: false`.
+Each store stages write permission before this commit, so ordinary writes can still
+proceed through either store. `canFenceCurrent` shows which store can protect
+the active epoch. Retry `enable` when both stores are reachable, or `pause`
+through one reachable store to restore the previous behavior. The management lock is nonblocking. If a
+writer or maintenance operation holds it, retry after that transaction finishes.
+
+Pause before a planned bulk SQL operation on tracked data, restore, or rollback
+to a release that predates the writer guard. Verify `enabled: false` and
+`writerProtection: false` before proceeding. After the operation finishes, enable
+the cache with the current writer code. Uncertainty about a commit can leave a
+pending mark. Associated projections read live until recovery. After pausing,
+verify that the in-flight writers have completed and both witnesses are reachable
+and have `hasEpoch: false` (repeat `pause` to reach a recovered store).
+Then clear the marks and obtain a fresh epoch.
+
+```bash
+pnpm --filter @gredice/storage public-cache pause
+pnpm --filter @gredice/storage public-cache status
+pnpm --filter @gredice/storage public-cache recover --writers-drained
+pnpm --filter @gredice/storage public-cache enable
+```
+
+Compare matched provider billing windows after activation. Count both Redis
+probes per warm read along with Neon CU-hours and Vercel function execution.
+
 ## CI infrastructure isolation
 
 Routine Next.js builds and test shards run through

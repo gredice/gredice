@@ -12,6 +12,8 @@ import { FirstBedGuideHero } from './FirstBedGuideHero';
 import { FirstBedGuideOverview } from './FirstBedGuideOverview';
 import { FirstBedGuideTasks } from './FirstBedGuideTasks';
 
+export const revalidate = 86400;
+
 export const metadata = createPublicMetadata({
     title: 'Vodič za prvu gredicu',
     description:

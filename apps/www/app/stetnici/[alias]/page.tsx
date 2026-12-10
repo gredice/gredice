@@ -11,9 +11,10 @@ import { getEntityContributors } from '../../../lib/community/getEntityContribut
 import { getPlantPestsData } from '../../../lib/plants/getPlantHealthIssuesData';
 import { createPublicMetadata } from '../../../lib/seo/publicMetadata';
 import { KnownPages } from '../../../src/KnownPages';
-import { matchesPageAlias, toPageAlias } from '../../../src/pageAliases';
+import { matchesPageAlias } from '../../../src/pageAliases';
 
-export const revalidate = 86400;
+// Contributor names and avatars can change outside the directory editor.
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(
     props: PageProps<'/stetnici/[alias]'>,
@@ -37,13 +38,6 @@ export async function generateMetadata(
         path: KnownPages.PlantPest(issue.slug || title),
         category: 'Štetnik biljaka',
     });
-}
-
-export async function generateStaticParams() {
-    const issues = await getPlantPestsData();
-    return issues.map((issue) => ({
-        alias: issue.slug || toPageAlias(plantHealthIssueTitle(issue)),
-    }));
 }
 
 export default async function PlantPestPage(

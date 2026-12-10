@@ -3,6 +3,7 @@
 import { clientPublic } from '@gredice/client';
 import { getGardenBaseUrl } from '@gredice/js/urls';
 import { Button } from '@gredice/ui/Button';
+import { Spinner } from '@gredice/ui/Spinner';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { LandingGardenSceneBoundary } from './LandingGardenSceneBoundary';
@@ -101,6 +102,23 @@ export function LandingFeaturedGardenScene({
                     </Button>
                 </div>
             )}
+            {garden.source === 'featured' &&
+                requested &&
+                !sceneReady &&
+                !details.isError && (
+                    <div
+                        role="status"
+                        className="pointer-events-none absolute inset-x-0 top-1/3 flex justify-center"
+                    >
+                        <span className="inline-flex items-center gap-2 rounded-full bg-card px-3 py-1">
+                            <Spinner
+                                loadingLabel="Učitavanje 3D vrta"
+                                aria-hidden
+                            />
+                            Učitavanje 3D vrta…
+                        </span>
+                    </div>
+                )}
             {details.isError && garden.source === 'featured' ? (
                 <div
                     role="status"

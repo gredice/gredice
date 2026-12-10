@@ -9,7 +9,11 @@ export * from './automations/types';
 export * from './autumnActivityContract';
 export * from './cache/directoriesCached';
 export * from './cache/grediceCached';
-export { publicReadCached } from './cache/publicReadCache';
+export {
+    publicReadCached,
+    publicReadDatabaseIdentity,
+} from './cache/publicReadCache';
+export { lockPausedPublicReadCache } from './cache/publicReadMaintenance';
 export {
     publicCatalogTables,
     publicGardenTables,

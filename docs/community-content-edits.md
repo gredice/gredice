@@ -57,7 +57,7 @@ All of it lives in `apps/www/components/community-edits`.
 - **Dialogs**: the edit dialog and the suggestion dialog share `CommunityDialogFrame` (context line with entity and section, one review-promise sentence, sticky footer, one `role="alert"` error style). The edit dialog keeps a draft while the visitor stays on the page, marks changed fields with “Izmijenjeno” and “Vrati”, lists the changes beside “Pošalji prijedlog”, validates ranges, and shows the next community-editing badge from `@gredice/js/achievements`. Fields the dialog cannot edit safely (references without options, raw JSON) show a notice instead of an input.
 - **After sending**: the success state shows the three steps (Poslano, Pregled, Objava) and links to `/moji-prijedlozi`.
 - **Moji prijedlozi** (`apps/www/app/moji-prijedlozi`): client-rendered, `noindex`, outside the sitemap. Lists the visitor's requests with status, dates, the moderator's reply, a link to the published page, and “Predloži ponovno” for conflicted requests. Linked from the footer, the leaderboard and the dialog success state.
-- **Contributor data on static pages**: `apps/www/lib/community/getEntityContributors.ts` reads `getCommunityEntityContributors` from storage during rendering (cached per request, empty on failure). Approval already revalidates the public directory pages, which refreshes the avatars.
+- **Contributor data on static pages**: `apps/www/lib/community/getEntityContributors.ts` renders contributor names and avatars per request. Shared storage caches the approved contributions and user information with write invalidation. An approved edit, profile rename or avatar update is reflected on the next visit.
 - **Profile and leaderboard**: `/korisnici/{publicId}` shows a “Doprinosi” count and “Poboljšane stranice”; `/korisnici` lists “Urednici”. Both read the new API fields defensively, so a `www` deployment that is ahead of the API hides those parts instead of failing.
 
 ## Review reply and submitter status
@@ -173,5 +173,5 @@ Production/staging notes:
 
 - Migration `0095_community_edit_submitter_message` adds the nullable `submitter_message` column. The API production build applies it through `pnpm --filter @gredice/storage migrate:deploy`. Until that build finishes, the admin community-edit pages of a newer `app` deployment fail on the missing column; public contributor reads are unaffected.
 - `GREDICE_WWW_REVALIDATE_SECRET` must be configured for app-to-www revalidation in production.
-- `GREDICE_WWW_REVALIDATE_URL` should point at the target `www` deployment outside local development.
+- `GREDICE_WWW_REVALIDATE_URL` can point at a matching WWW preview for preview-specific HTML. For Vercel Preview edits, the production WWW callback also compares a database fingerprint before invalidating HTML. An isolated preview branch leaves production HTML cached.
 - If those variables are absent outside production, approval still mutates storage but public ISR cache may not refresh immediately.

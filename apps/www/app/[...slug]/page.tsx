@@ -19,6 +19,8 @@ import {
 } from './cmsPageRouteUtils';
 import { getSourceCmsPageBySlug } from './sourceCmsPages';
 
+export const dynamic = 'force-dynamic';
+
 export default async function CmsPublishedPageRoute({
     params,
 }: {

@@ -41,7 +41,8 @@ export const publicGardenTables = [
 
 export const trackedPublicTables = new Set<string>([
     ...publicGardenTables,
-    'events',
+    'events:outlet',
+    'events:price-list',
     'events:plant-placements',
     'cms_pages',
     'harvest_trace_links',

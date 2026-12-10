@@ -1,4 +1,5 @@
 import { Client } from 'pg';
+import { lockPausedPublicReadCache } from '../src/cache/publicReadMaintenance';
 
 const FIELD_EVENT_TYPES = [
     'raisedBedField.create',
@@ -327,6 +328,7 @@ await client.connect();
 try {
     if (execute) {
         await client.query('begin');
+        await lockPausedPublicReadCache(client);
     }
 
     const [orphanFields, physicalOneMappings] = await Promise.all([

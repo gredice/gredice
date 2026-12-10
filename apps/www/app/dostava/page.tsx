@@ -16,6 +16,8 @@ import { DeliverySummaryCard } from './DeliverySummaryCard';
 import { DeliveryZones } from './DeliveryZones';
 import { deliveryFacts } from './deliverySummary';
 
+export const revalidate = 86400;
+
 export const metadata = createPublicMetadata({
     title: 'Dostava',
     description: 'Sve informacije o dostavi povrća iz tvojih gredica.',

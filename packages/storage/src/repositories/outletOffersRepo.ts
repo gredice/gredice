@@ -475,7 +475,7 @@ export async function getPublicOutletOffers({ includeSoldOut = false } = {}) {
     const inventory = await publicReadCached(
         'outlet-public-inventory',
         readPublicOutletInventory,
-        ['outlet_offers', 'outlet_offer_reservations', 'events'],
+        ['outlet_offers', 'outlet_offer_reservations', 'events:outlet'],
     );
     return publicOutletOffersAt(inventory, new Date(), includeSoldOut);
 }
