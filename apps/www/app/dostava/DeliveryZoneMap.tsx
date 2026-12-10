@@ -148,7 +148,7 @@ export function DeliveryZoneMap({ apiKey }: { apiKey: string }) {
     };
 
     return (
-        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg border bg-muted sm:aspect-[16/9]">
+        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-tertiary bg-muted sm:aspect-[16/9] dark:bg-accent">
             <section
                 ref={containerRef}
                 aria-label="Interaktivna karta zona dostave"

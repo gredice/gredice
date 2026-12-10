@@ -28,14 +28,24 @@ export const deliverySummaryFacts = [
 ];
 
 /**
- * The three facts a visitor needs before reading on, shown as tiles beside the
- * address checker. Each one restates a sentence from `deliverySummaryFacts`.
+ * The figures a visitor needs before reading on, shown as a strip under the
+ * hero. Each one restates a sentence from `deliverySummaryFacts`.
  */
-export const deliveryFactTiles = [
-    { label: 'Zagreb', value: 'Besplatna dostava na adresu' },
-    { label: 'Gredice HQ', value: 'Besplatno osobno preuzimanje' },
+export const deliveryFacts = [
+    { key: 'zagreb', value: '0 €', label: 'dostava na adresu u Zagrebu' },
     {
-        label: 'Zakazivanje',
-        value: 'Najmanje 48 sati unaprijed, u 2-satnim terminima',
+        key: 'per-kilometre',
+        value: formatPrice(deliveryPricePerKilometre),
+        label: 'po kilometru izvan Zagreba',
+    },
+    {
+        key: 'range',
+        value: `${maximumDeliveryDistanceKilometres} km`,
+        label: 'najveća udaljenost dostave, samo unutar Hrvatske',
+    },
+    {
+        key: 'notice',
+        value: '48 sati',
+        label: 'najmanje unaprijed, u 2-satnim terminima',
     },
 ];
