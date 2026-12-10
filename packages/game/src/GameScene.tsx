@@ -20,6 +20,7 @@ import { GameCameraRig } from './controls/GameCameraRig';
 import { HudPlacementDragPreview } from './controls/HudPlacementDragPreview';
 import { PendingHudPlacementPreview } from './controls/PendingHudPlacementPreview';
 import { CosmeticLeafRaking } from './cosmeticLeafRaking/CosmeticLeafRaking';
+import { ProfileFaunaFrameContext } from './entities/animals/FaunaRuntimeProvider';
 import { DetailedInspectionFarmer } from './entities/avatar/DetailedInspectionFarmer';
 import { GardenAvatar } from './entities/avatar/GardenAvatar';
 import {
@@ -784,7 +785,6 @@ export function GameScene({
                         continuousRenderLeasesEnabled
                     }
                     fixedTimeSeconds={fixedTimeSeconds}
-                    profileFaunaFrame={activityClock?.frame}
                     gpuFramePacing={gpuFramePacing}
                     position={sceneCameraPosition}
                     quality={qualityProfile}
@@ -1256,7 +1256,11 @@ export function GameScene({
                     <StaticPacketPreviewContext.Provider
                         value={staticPacketPreview}
                     >
-                        {content}
+                        <ProfileFaunaFrameContext.Provider
+                            value={activityClock?.frame}
+                        >
+                            {content}
+                        </ProfileFaunaFrameContext.Provider>
                     </StaticPacketPreviewContext.Provider>
                 </GardenInitialRevealContext.Provider>
                 {!loadingContext && !initialSceneReady && (

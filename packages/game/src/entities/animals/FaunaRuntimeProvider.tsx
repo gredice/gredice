@@ -30,11 +30,12 @@ const faunaSimulationProfile = createFaunaSimulationProfile((stats) =>
 
 type FaunaSimulation = ReturnType<typeof createFaunaSimulation<RootState>>;
 const FaunaRuntimeContext = createContext<FaunaSimulation | null>(null);
+export const ProfileFaunaFrameContext = createContext<
+    FaunaSimulationFrame | undefined
+>(undefined);
 
-export function FaunaRuntimeProvider({
-    children,
-    profileFrame,
-}: PropsWithChildren<{ profileFrame?: FaunaSimulationFrame }>) {
+export function FaunaRuntimeProvider({ children }: PropsWithChildren) {
+    const profileFrame = useContext(ProfileFaunaFrameContext);
     const clock = useMemo(
         () =>
             ({
