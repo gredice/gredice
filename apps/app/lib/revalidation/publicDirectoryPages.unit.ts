@@ -8,10 +8,14 @@ test('preview directory edits send the writer database fingerprint once per WWW 
     t.after(() => {
         process.env = original;
     });
-    process.env.VERCEL_ENV = 'preview';
-    process.env.GREDICE_WWW_REVALIDATE_SECRET = 'fixture';
-    process.env.POSTGRES_URL =
-        'postgresql://fixture@isolated-pooler.example/gredice';
+    process.env = {
+        ...original,
+        VERCEL_ENV: 'preview',
+        NEXT_PUBLIC_VERCEL_ENV: 'preview',
+        NODE_ENV: 'production',
+        GREDICE_WWW_REVALIDATE_SECRET: 'fixture',
+        POSTGRES_URL: 'postgresql://fixture@isolated-pooler.example/gredice',
+    };
     delete process.env.GREDICE_WWW_REVALIDATE_URL;
     const origin = 'https://www.gredice.com';
     const path = '/api/revalidate/directories/for-database';
