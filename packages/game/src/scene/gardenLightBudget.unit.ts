@@ -18,31 +18,54 @@ describe('resolveGardenLightBudget', () => {
     });
 });
 
-it('keeps the submitted night light count stable when the camera leaves their range', () => {
-    const candidates = ['near-bed', 'path', 'roof'].map((key) => ({
-        key,
-        influenceIntersectsFrustum: true,
-        x: 0,
-        y: 0,
-        z: 0,
-    }));
-    for (const inRange of [3, 1, 0]) {
+it('keeps the five-lamp shader as the close-up camera culls two roof lanterns', () => {
+    const candidates = ['pole', 'arch-1', 'arch-2', 'roof-1', 'roof-2'].map(
+        (key) => ({
+            key,
+            influenceIntersectsFrustum: true,
+            x: 0,
+            y: 0,
+            z: 0,
+        }),
+    );
+    for (const inRange of [5, 4, 3]) {
         const lights = candidates.map((candidate, index) => ({
             ...candidate,
             influenceIntersectsFrustum: index < inRange,
         }));
-        const active = selectActiveGardenLightKeys(lights, 2);
-        const submitted = selectSubmittedGardenLightKeys(lights, 2, active);
-        assert.equal(active.size, Math.min(2, inRange));
-        assert.equal(submitted.size, 2);
+        const active = selectActiveGardenLightKeys(lights, 8);
+        const submitted = selectSubmittedGardenLightKeys(lights, 8, active);
+        assert.equal(active.size, inRange);
+        assert.equal(submitted.size, 5);
         for (const key of active) assert.ok(submitted.has(key));
     }
+});
 
-    assert.equal(selectSubmittedGardenLightKeys([], 8, new Set()).size, 0);
-    assert.equal(
-        selectSubmittedGardenLightKeys(candidates, 8, new Set()).size,
-        candidates.length,
-    );
+it('bounds inactive shader slots in a large garden and drops all slots in an empty view', () => {
+    const candidates = Array.from({ length: 35 }, (_, index) => ({
+        key: String(index),
+        influenceIntersectsFrustum: false,
+        x: 0,
+        y: 0,
+        z: 0,
+    }));
+    for (const budget of [4, 8, 20]) {
+        for (let count = 0; count <= budget; count++) {
+            const active = new Set(
+                candidates
+                    .slice(candidates.length - count)
+                    .map((light) => light.key),
+            );
+            const submitted = selectSubmittedGardenLightKeys(
+                candidates,
+                budget,
+                active,
+            );
+            assert.ok(submitted.size <= Math.min(count + 2, budget));
+            if (!count) assert.equal(submitted.size, 0);
+            for (const key of active) assert.ok(submitted.has(key));
+        }
+    }
 });
 
 describe('doesGardenLightInfluenceIntersectFrustum', () => {
