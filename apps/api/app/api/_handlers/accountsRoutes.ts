@@ -1,5 +1,6 @@
 import { tz } from '@date-fns/tz';
 import { sendEmail } from '@gredice/email/acs';
+import { resolvePreferredGarden } from '@gredice/js/gardenSelection';
 import { safeUserDisplayName } from '@gredice/js/userDisplayName';
 import {
     AccountDeletionRequiresReviewError,
@@ -14,7 +15,7 @@ import {
     getAccount,
     getAccountAchievementActivity,
     getAccountAchievements,
-    getAccountGardens,
+    getAccountGardensMetadata,
     getAccountInvitationByToken,
     getAccountInvitations,
     getAccountReferralState,
@@ -63,6 +64,10 @@ import {
 } from '../../../lib/auth/sessionConfig';
 import { authSecurity } from '../../../lib/docs/security';
 import { sendAccountInvitation } from '../../../lib/email/transactional';
+import {
+    getAuthorizedGardenScene,
+    serializeGardenListItem,
+} from '../../../lib/garden/gardenSceneDetails';
 import { getSunflowerDropSpawnChance } from '../../../lib/garden/sunflowerDropChance';
 import { isSunflowerDropWeatherEligible } from '../../../lib/garden/sunflowerDropWeather';
 import { setCookie as setResponseCookie } from '../../../lib/http/apiCookies';
@@ -81,6 +86,7 @@ import {
     paginationQuery,
     paginationResponse,
 } from '../../../lib/http/pagination';
+import { queryBooleanSchema } from '../../../lib/http/queryBoolean';
 import { getPostHogClient } from '../../../lib/posthog-server';
 import {
     getSunflowerPackageCatalogPage,
@@ -1141,27 +1147,66 @@ const app = {
         '/gardens',
         describeRoute({
             description:
-                'Get garden picker groups for every account the current user can access.',
+                'Get garden picker groups for every account the current user can access. With scene=true, a complete first page includes scene.currentAccountGardens and the selected current-account scene.garden. The garden is null when an account switch is required or no garden is available.',
             security: authSecurity,
-            responses: paginationResponse({
-                type: 'object',
-                properties: {
-                    accountId: { type: 'string' },
-                    name: { type: 'string' },
-                    isCurrent: { type: 'boolean' },
-                    gardens: { type: 'array', items: { type: 'object' } },
+            responses: paginationResponse(
+                {
+                    type: 'object',
+                    properties: {
+                        accountId: { type: 'string' },
+                        name: { type: 'string' },
+                        isCurrent: { type: 'boolean' },
+                        gardens: { type: 'array', items: { type: 'object' } },
+                    },
                 },
-            }),
+                undefined,
+                {
+                    scene: {
+                        type: 'object',
+                        required: ['garden', 'currentAccountGardens'],
+                        properties: {
+                            garden: {
+                                type: ['object', 'null'],
+                                description:
+                                    'The private garden detail returned by GET /gardens/{gardenId} for the current account.',
+                            },
+                            currentAccountGardens: {
+                                type: 'array',
+                                items: { type: 'object' },
+                                description:
+                                    'All current-account garden list items ordered by ID.',
+                            },
+                        },
+                    },
+                },
+            ),
         }),
         authValidator(['user', 'admin']),
-        zValidator('query', z.object(paginationQuery())),
+        zValidator(
+            'query',
+            z.object({
+                ...paginationQuery(),
+                scene: queryBooleanSchema
+                    .optional()
+                    .describe('Include startup data on a complete first page.'),
+                gardenId: z.coerce
+                    .number<string>()
+                    .int()
+                    .positive()
+                    .optional()
+                    .describe(
+                        'Explicit garden selection for the startup scene.',
+                    ),
+            }),
+        ),
         async (context) => {
             const {
                 accountId: currentAccountId,
                 user,
                 userId,
             } = context.get('authContext');
-            const { cursor, limit } = context.req.valid('query');
+            const { cursor, limit, scene, gardenId } =
+                context.req.valid('query');
             const codec = cursorCodec(
                 JSON.stringify(['account-gardens', userId, currentAccountId]),
                 z.object({ otherAccount: z.boolean(), id: z.string() }),
@@ -1179,38 +1224,66 @@ const app = {
                 .filter((entry) => !boundary || compare(entry, boundary) > 0)
                 .sort(compare);
             const page = cursorPage(groups, limit, codec.encode);
-            const [currentUser, defaultGarden] = await Promise.all([
-                getUser(userId),
-                getUserDefaultGarden(userId),
-            ]);
-            const fallbackEmail = currentUser?.userName ?? 'Gredice';
-            const accountGardenGroups = await Promise.all(
-                page.items.map(async ({ id: accountId }) => {
-                    const [accountUsers, gardens] = await Promise.all([
-                        getAccountUsers(accountId),
-                        getAccountGardens(accountId),
-                    ]);
-                    const accountEmail =
-                        accountUsers[0]?.user.userName ?? fallbackEmail;
+            const [currentUser, defaultGarden, accountRows] = await Promise.all(
+                [
+                    getUser(userId),
+                    getUserDefaultGarden(userId),
+                    Promise.all(
+                        page.items.map(async ({ id: accountId }) => {
+                            const [accountUsers, gardens] = await Promise.all([
+                                getAccountUsers(accountId),
+                                getAccountGardensMetadata(accountId),
+                            ]);
 
-                    return {
-                        accountId,
-                        name: `${accountEmail} račun`,
-                        isCurrent: accountId === currentAccountId,
-                        gardens: gardens.map((garden) => ({
-                            id: garden.id,
-                            name: garden.name,
-                            isDefault: garden.id === defaultGarden?.id,
-                            isSandbox: garden.isSandbox,
-                            createdAt: garden.createdAt,
-                        })),
-                    };
+                            return {
+                                accountId,
+                                accountEmail: accountUsers[0]?.user.userName,
+                                gardens,
+                            };
+                        }),
+                    ),
+                ],
+            );
+            const items = accountRows.map(
+                ({ accountId, accountEmail, gardens }) => ({
+                    accountId,
+                    name: `${accountEmail ?? currentUser?.userName ?? 'Gredice'} račun`,
+                    isCurrent: accountId === currentAccountId,
+                    gardens: gardens.map((garden) => ({
+                        id: garden.id,
+                        name: garden.name,
+                        isDefault: garden.id === defaultGarden?.id,
+                        isSandbox: garden.isSandbox,
+                        createdAt: garden.createdAt,
+                    })),
                 }),
             );
-
+            const includeScene =
+                scene && cursor === undefined && page.nextCursor === null;
+            if (includeScene)
+                context.header('Cache-Control', 'private, no-store');
+            const selected = includeScene
+                ? resolvePreferredGarden(items, gardenId ?? null)
+                : null;
+            const currentGardens = accountRows.find(
+                ({ accountId }) => accountId === currentAccountId,
+            )?.gardens;
             return context.json({
-                items: accountGardenGroups,
+                items,
                 nextCursor: page.nextCursor,
+                ...(includeScene && {
+                    scene: {
+                        garden: selected?.isCurrent
+                            ? await getAuthorizedGardenScene(
+                                  selected.garden.id,
+                                  { accountId: currentAccountId },
+                              )
+                            : null,
+                        currentAccountGardens: (currentGardens ?? [])
+                            .toSorted((left, right) => left.id - right.id)
+                            .map(serializeGardenListItem),
+                    },
+                }),
             });
         },
     ),

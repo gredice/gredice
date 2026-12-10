@@ -124,8 +124,11 @@ export function GameRuntimeProvider({
                 >
                     <AdventDateSimulationProvider>
                         <GardenSelectionGate
+                            winterMode={winterMode}
                             disabled={Boolean(
-                                mockGarden || localSandboxStorageKey,
+                                !authenticatedGardenQueriesEnabled ||
+                                    mockGarden ||
+                                    localSandboxStorageKey,
                             )}
                         >
                             {children}
