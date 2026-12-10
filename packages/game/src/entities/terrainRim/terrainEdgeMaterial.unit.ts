@@ -32,8 +32,10 @@ describe('terrain edge material', () => {
         assert.equal(edge.name, `Material.Grass${terrainEdgeMaterialTag}`);
         assert.equal(edge.color.getHexString(), lawn.color.getHexString());
         assert.equal(edge.roughness, lawn.roughness);
-        assert.match(edge.customProgramCacheKey(), /ground-patch:grass/);
-        assert.match(edge.customProgramCacheKey(), /:vertex-pattern$/);
+        assert.match(
+            edge.customProgramCacheKey(),
+            /:ground-patch:vertex-pattern$/,
+        );
         // The block top keeps its own name and per-pixel pattern.
         assert.equal(lawn.name, 'Material.Grass');
     });

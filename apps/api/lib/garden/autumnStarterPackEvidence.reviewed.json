@@ -702,7 +702,7 @@
             },
             {
                 "path": "packages/game/src/entities/helpers/nightGardenLight.ts",
-                "sha256": "8810a4076baee9dc07d6c3db70aefd9a235be0578d1dfad890d0a5ce758edd8f"
+                "sha256": "b680e709827a658d7ce9442609e198d8210d2df9ed7c038d02a212505bedca62"
             },
             {
                 "path": "packages/game/src/entities/helpers/timeDrivenMaterialAnimation.ts",
@@ -738,7 +738,7 @@
             },
             {
                 "path": "packages/game/src/scene/GardenLightProvider.tsx",
-                "sha256": "124385e5d171ed4c36c06c900c418ab64c82d1f377de12fb42fce363c0c17447"
+                "sha256": "71205b209f9e45ce171fe176aeba63749dbcf89542e42a02ffb6415b53667601"
             },
             {
                 "path": "packages/game/src/scene/Scene.tsx",
@@ -762,7 +762,7 @@
             },
             {
                 "path": "packages/game/src/scene/gardenLightBudget.ts",
-                "sha256": "7729d1fe29c92391c9d3924a0bbd786414558731eec9ded548ac415b81eb0153"
+                "sha256": "3f5b6fbe895fbeafd694f11961ce31f6787c59ed19b6dade6dd8dff59eb4301f"
             },
             {
                 "path": "packages/game/src/scene/gardenLightRegistry.ts",
@@ -1650,7 +1650,7 @@
             },
             {
                 "path": "packages/game/src/entities/helpers/nightGardenLight.ts",
-                "sha256": "8810a4076baee9dc07d6c3db70aefd9a235be0578d1dfad890d0a5ce758edd8f"
+                "sha256": "b680e709827a658d7ce9442609e198d8210d2df9ed7c038d02a212505bedca62"
             },
             {
                 "path": "packages/game/src/entities/helpers/timeDrivenMaterialAnimation.ts",
@@ -1686,7 +1686,7 @@
             },
             {
                 "path": "packages/game/src/scene/GardenLightProvider.tsx",
-                "sha256": "124385e5d171ed4c36c06c900c418ab64c82d1f377de12fb42fce363c0c17447"
+                "sha256": "71205b209f9e45ce171fe176aeba63749dbcf89542e42a02ffb6415b53667601"
             },
             {
                 "path": "packages/game/src/scene/Scene.tsx",
@@ -1710,7 +1710,7 @@
             },
             {
                 "path": "packages/game/src/scene/gardenLightBudget.ts",
-                "sha256": "7729d1fe29c92391c9d3924a0bbd786414558731eec9ded548ac415b81eb0153"
+                "sha256": "3f5b6fbe895fbeafd694f11961ce31f6787c59ed19b6dade6dd8dff59eb4301f"
             },
             {
                 "path": "packages/game/src/scene/gardenLightRegistry.ts",
@@ -2595,7 +2595,7 @@
             },
             {
                 "path": "packages/game/src/entities/helpers/nightGardenLight.ts",
-                "sha256": "8810a4076baee9dc07d6c3db70aefd9a235be0578d1dfad890d0a5ce758edd8f"
+                "sha256": "b680e709827a658d7ce9442609e198d8210d2df9ed7c038d02a212505bedca62"
             },
             {
                 "path": "packages/game/src/entities/helpers/timeDrivenMaterialAnimation.ts",
@@ -2631,7 +2631,7 @@
             },
             {
                 "path": "packages/game/src/scene/GardenLightProvider.tsx",
-                "sha256": "124385e5d171ed4c36c06c900c418ab64c82d1f377de12fb42fce363c0c17447"
+                "sha256": "71205b209f9e45ce171fe176aeba63749dbcf89542e42a02ffb6415b53667601"
             },
             {
                 "path": "packages/game/src/scene/Scene.tsx",
@@ -2655,7 +2655,7 @@
             },
             {
                 "path": "packages/game/src/scene/gardenLightBudget.ts",
-                "sha256": "7729d1fe29c92391c9d3924a0bbd786414558731eec9ded548ac415b81eb0153"
+                "sha256": "3f5b6fbe895fbeafd694f11961ce31f6787c59ed19b6dade6dd8dff59eb4301f"
             },
             {
                 "path": "packages/game/src/scene/gardenLightRegistry.ts",

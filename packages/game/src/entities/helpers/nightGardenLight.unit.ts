@@ -70,6 +70,45 @@ describe('resolveNightGardenLightFrame', () => {
             },
         );
     });
+
+    it('submits culled lamps at zero intensity only while their glow is enabled', () => {
+        const input = {
+            emissiveBaseIntensity: 0.3,
+            emissivePeakIntensity: 3,
+            lightIntensity: 2,
+            physicalLightSelected: false,
+            keepProgramSlot: true,
+        };
+        assert.deepEqual(
+            resolveNightGardenLightFrame({ ...input, timeOfDay: 0 }),
+            {
+                emissiveIntensity: 3,
+                lightIntensity: 0,
+                lightVisible: true,
+            },
+        );
+        assert.equal(
+            resolveNightGardenLightFrame({ ...input, timeOfDay: 0.5 })
+                .lightVisible,
+            false,
+        );
+        assert.equal(
+            resolveNightGardenLightFrame({
+                ...input,
+                glowAmountOverride: 0,
+                timeOfDay: 0,
+            }).lightVisible,
+            false,
+        );
+        assert.equal(
+            resolveNightGardenLightFrame({
+                ...input,
+                glowAmountOverride: 1,
+                timeOfDay: 0.5,
+            }).lightVisible,
+            true,
+        );
+    });
 });
 
 describe('night garden light phase', () => {

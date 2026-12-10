@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Color, MeshStandardMaterial } from 'three';
 import { createFrostSurfaceUniforms } from '../../scene/cold/frostSurfaceShader';
+import { getGardenMaterialInstalledShaderHookSignature } from '../../scene/gardenMaterials';
 import { dryGroundBaseColor } from '../dryGroundPalette';
 import {
     applyGroundPatchMaterial,
@@ -73,6 +74,37 @@ describe('ground patch material presets', () => {
         ]) {
             const color = new Color(value);
             assert.ok(color.r > color.b, `${value} leans warm`);
+        }
+    });
+
+    it('shares the shader across surface presets while keeping each material’s uniforms and packet identity', () => {
+        for (const pattern of ['vertex', 'pixel'] as const) {
+            const grass = applyGroundPatchMaterial(
+                new MeshStandardMaterial(),
+                'grass',
+                { pattern },
+            );
+            const sand = applyGroundPatchMaterial(
+                new MeshStandardMaterial(),
+                'sand',
+                { pattern },
+            );
+            const grassShader = compile(grass);
+            const sandShader = compile(sand);
+            assert.equal(
+                grass.customProgramCacheKey(),
+                sand.customProgramCacheKey(),
+            );
+            assert.equal(grassShader.vertexShader, sandShader.vertexShader);
+            assert.equal(grassShader.fragmentShader, sandShader.fragmentShader);
+            assert.notDeepEqual(
+                grassShader.uniforms.uGroundPatchMode,
+                sandShader.uniforms.uGroundPatchMode,
+            );
+            assert.notEqual(
+                getGardenMaterialInstalledShaderHookSignature(grass),
+                getGardenMaterialInstalledShaderHookSignature(sand),
+            );
         }
     });
 
