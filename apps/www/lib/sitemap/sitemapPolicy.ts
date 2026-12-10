@@ -34,6 +34,8 @@ export const excludedSitemapRoutes = [
     '/manifest.json',
     '/opengraph-image',
     '/**/opengraph-image',
+    // HUD artwork proxied from Garden for the homepage garden.
+    '/assets/hud/*',
     // Machine-readable resources stay crawlable but are not pages.
     '/index.md',
     '/index.md/negotiated',
