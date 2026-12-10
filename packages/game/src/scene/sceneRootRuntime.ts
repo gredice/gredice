@@ -32,20 +32,10 @@ export class SceneRootRuntime {
     private afterFrame = new Set<() => void>();
     private animationEvents: (() => void)[] = [];
     private gpuFramePacer: GpuFramePacer | null = null;
-    private webGpuFrameSubmissions = 0;
 
     constructor(private readonly store: RootStore) {}
 
     isVisible = () => this.visible;
-
-    // Three counts WebGL renders. The preview reports its own submissions.
-    readFrameSubmissionVersion = () =>
-        this.store.getState().gl.info.render.frame +
-        this.webGpuFrameSubmissions;
-
-    recordWebGpuFrameSubmission = () => {
-        this.webGpuFrameSubmissions++;
-    };
 
     readAnimationActivity = () => {
         let active = 0;

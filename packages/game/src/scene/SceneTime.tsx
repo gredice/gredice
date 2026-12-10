@@ -74,6 +74,7 @@ type SceneTimeContextValue = {
     ) => () => void;
     subscribeSceneResume: (listener: () => void) => () => void;
     flushScenePostRender: (timestampMs: number) => boolean;
+    flushSubmittedFrame: (timestampMs: number) => boolean;
     timeUniform: IUniform<number>;
     readElapsedTimeSeconds: () => number;
     readWallClockSeconds: () => number;
@@ -351,7 +352,7 @@ export function SceneTimeProvider({
     }, [gl, scheduler, suspendWhenOffscreen]);
 
     useFrame(({ clock: sceneClock }) => {
-        frameStartRef.current = rootRuntime.readFrameSubmissionVersion();
+        frameStartRef.current = gl.info.render.frame;
         timeUniform.value = fixedTime ?? sceneClock.elapsedTime;
         postRenderDispatcher.markRenderedFrame();
     }, sceneTimeFramePriority);
@@ -367,8 +368,7 @@ export function SceneTimeProvider({
             flushScenePostRender: (timestampMs) => {
                 if (
                     frameStartRef.current === null ||
-                    rootRuntime.readFrameSubmissionVersion() <=
-                        frameStartRef.current ||
+                    gl.info.render.frame <= frameStartRef.current ||
                     !postRenderDispatcher.hasRenderedFramePending()
                 ) {
                     return false;
@@ -381,6 +381,7 @@ export function SceneTimeProvider({
                 }
                 return true;
             },
+            flushSubmittedFrame: postRenderDispatcher.flushRenderedFrame,
             getRuntimeVisible: () => scheduler.getEffectiveVisibility(),
             readContinuousRender: () => scheduler.isRenderingContinuously(),
             requestRender: (reason, frames) =>
@@ -403,6 +404,7 @@ export function SceneTimeProvider({
         [
             continuousRenderLeasesEnabled,
             fixedTime,
+            gl,
             postRenderDispatcher,
             rootRuntime,
             scheduler,
@@ -560,6 +562,10 @@ export function useSceneRenderRequest() {
 
 export function useScenePostRenderFlush() {
     return useSceneTimeContext().flushScenePostRender;
+}
+
+export function useSceneSubmittedFrameFlush() {
+    return useSceneTimeContext().flushSubmittedFrame;
 }
 
 export function useSceneAfterRenderSubscription() {
