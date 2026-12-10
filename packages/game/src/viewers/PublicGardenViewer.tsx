@@ -62,7 +62,7 @@ import { queryKey as currentUserQueryKey } from '../hooks/useCurrentUser';
 import { useDeferredSceneDetails } from '../hooks/useDeferredSceneDetails';
 import { GameThemeScene } from '../hooks/useGameThemeScene';
 import { useGardensKeys } from '../hooks/useGardens';
-import { useAllSorts } from '../hooks/usePlantSorts';
+import { useRaisedBedPlantSortVisuals } from '../hooks/usePlantSortVisuals';
 import { GardenAvatarHud } from '../hud/GardenAvatarHud';
 import { ParticleSystemProvider } from '../particles/ParticleSystem';
 import { useRetainedGardenScene } from '../scene/compiler/useRetainedGardenScene';
@@ -537,8 +537,15 @@ function PublicGardenScene({
         blockDataQuery.data,
     );
     const blockDataLoaded = Boolean(blockDataQuery.data);
-    const plantSortsQuery = useAllSorts(loadPlantSorts);
-    const plantSortsLoaded = Boolean(plantSortsQuery.data);
+    const plantSortsQuery = useRaisedBedPlantSortVisuals(
+        garden,
+        null,
+        loadPlantSorts,
+    );
+    const plantSortsLoaded =
+        Boolean(plantSortsQuery.data) &&
+        !plantSortsQuery.isPending &&
+        !plantSortsQuery.isLoadingError;
     const fetchingQueryCount = useIsFetching();
     const gardenAvatarView = useGameState((state) => state.gardenAvatarView);
     const gardenAvatarActive =
@@ -1094,7 +1101,9 @@ export function PublicGardenViewer({
 }: PublicGardenViewerProps) {
     const hostLocalAvatarUrl = visitorPresence?.localAvatarUrl;
     const cachedLocalVisitorAssetName = useCachedLocalVisitorAvatarAsset(
-        Boolean(visitorPresence) && !capture && hostLocalAvatarUrl === undefined,
+        Boolean(visitorPresence) &&
+            !capture &&
+            hostLocalAvatarUrl === undefined,
     );
     const localVisitorAssetName =
         hostLocalAvatarUrl === undefined || capture

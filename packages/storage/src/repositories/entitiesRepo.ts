@@ -265,19 +265,20 @@ export async function getEntitiesRaw(
     entityTypeName: string,
     state?: string,
     db: DatabaseClient = storage(),
-    page?: { afterId?: number; limit: number },
+    selection?: { afterId?: number; limit?: number; ids?: number[] },
 ) {
     const entityRows = await db.query.entities.findMany({
         where: and(
             eq(entities.entityTypeName, entityTypeName),
             state ? eq(entities.state, state) : undefined,
             sql`${entities.isDeleted} = false`,
-            page?.afterId === undefined
+            selection?.ids && inArray(entities.id, selection.ids),
+            selection?.afterId === undefined
                 ? undefined
-                : gt(entities.id, page.afterId),
+                : gt(entities.id, selection.afterId),
         ),
-        orderBy: page ? asc(entities.id) : desc(entities.updatedAt),
-        limit: page?.limit,
+        orderBy: selection ? asc(entities.id) : desc(entities.updatedAt),
+        limit: selection?.limit,
     });
 
     if (entityRows.length === 0) {
@@ -647,6 +648,13 @@ async function expandEntityAttributes<T extends Record<string, unknown>>(
     return expandedEntity;
 }
 
+function parseEntityNumber(value: string | null) {
+    const trimmed = value?.trim();
+    return trimmed && /^-?\d+(?:\.\d+)?$/u.test(trimmed)
+        ? Number(trimmed)
+        : null;
+}
+
 async function expandValue(
     value: string | null | undefined,
     attributeDefinition: SelectAttributeDefinition,
@@ -660,10 +668,7 @@ async function expandValue(
         return await resolveRef(value, attributeDefinition, cache);
     }
     if (attributeDefinition.dataType === 'number') {
-        const trimmed = value.trim();
-        return /^-?\d+(?:\.\d+)?$/u.test(trimmed)
-            ? Number(trimmed)
-            : Number.NaN;
+        return parseEntityNumber(value) ?? Number.NaN;
     } else if (
         attributeDefinition.dataType === 'range' ||
         attributeDefinition.dataType.startsWith('range|')
@@ -997,6 +1002,65 @@ export async function getEntitiesFormatted<T>(entityTypeName: string) {
                 read,
                 entityCacheTtl,
             ),
+    );
+}
+
+/** Read the effective CMS fields used to render plants, without expanding unrelated references. */
+export async function getPublishedPlantSortVisuals(ids: number[]) {
+    const sorts = await getEntitiesRaw('plantSort', 'published', storage(), {
+        ids,
+    });
+    const referencedPlants = sorts.map((sort) => ({
+        id: sort.id,
+        name: visualAttribute(sort, 'information', 'name'),
+        plantId: parseEntityRefId(
+            visualAttribute(sort, 'information', 'plant'),
+        ),
+    }));
+    const plantIds = [
+        ...new Set(
+            referencedPlants.flatMap(({ plantId }) =>
+                plantId === null ? [] : [plantId],
+            ),
+        ),
+    ];
+    const plants = plantIds.length
+        ? await getEntitiesRaw('plant', 'published', storage(), {
+              ids: plantIds,
+          })
+        : [];
+    const plantsById = new Map(plants.map((plant) => [plant.id, plant]));
+    return referencedPlants.map(({ id, name, plantId }) => {
+        const plant = plantId === null ? undefined : plantsById.get(plantId);
+        return {
+            id,
+            name,
+            plantName: visualAttribute(plant, 'information', 'name'),
+            latinName: visualAttribute(plant, 'information', 'latinName'),
+            seedingDistance: parseEntityNumber(
+                visualAttribute(plant, 'attributes', 'seedingDistance'),
+            ),
+            germinationWindowMax: parseEntityNumber(
+                visualAttribute(plant, 'attributes', 'germinationWindowMax'),
+            ),
+            growthWindowMax: parseEntityNumber(
+                visualAttribute(plant, 'attributes', 'growthWindowMax'),
+            ),
+        };
+    });
+}
+
+function visualAttribute(
+    entity: EntityWithAttributesAndDefinitions | undefined,
+    category: string,
+    name: string,
+) {
+    return (
+        entity?.attributes.findLast(
+            ({ attributeDefinition }) =>
+                attributeDefinition.category === category &&
+                attributeDefinition.name === name,
+        )?.value ?? null
     );
 }
 
