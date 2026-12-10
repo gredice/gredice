@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import {
+    ColdGardenSelectionStory,
     CreateOnlySandboxGardenAccountMenuItemsStory,
     DefaultGardenMutationGateStory,
     DefaultGardenSelectionGateStory,
@@ -84,6 +85,116 @@ const otherAccountGardenDetail = {
 };
 
 test.describe('Garden account menu items', () => {
+    test('uses the startup snapshot when the selection gate mounts before scene prefetch', async ({
+        mount,
+        page,
+    }) => {
+        const queries: string[] = [];
+        const extraReads: string[] = [];
+        const releaseSnapshot = Promise.withResolvers<void>();
+        await page.route(
+            (url) => url.pathname.endsWith('/api/accounts/gardens'),
+            async (route) => {
+                queries.push(new URL(route.request().url()).search);
+                await releaseSnapshot.promise;
+                await route.fulfill({
+                    json: {
+                        items: accountGroupsWithOtherDefault.map((group) => ({
+                            ...group,
+                            isCurrent: group.accountId === 'other-account',
+                        })),
+                        nextCursor: null,
+                        scene: {
+                            garden: otherAccountGardenDetail,
+                            currentAccountGardens: otherAccountGardenList,
+                        },
+                    },
+                });
+            },
+        );
+        await page.route(
+            (url) => /\/api\/gardens(?:\/\d+)?$/.test(url.pathname),
+            async (route) => {
+                extraReads.push(new URL(route.request().url()).pathname);
+                await route.fulfill({ status: 503 });
+            },
+        );
+
+        await mount(<ColdGardenSelectionStory />);
+        await expect.poll(() => queries.length).toBe(1);
+        // Keep the gate's fetch in flight when the outer scene starts its prefetch.
+        await page.getByRole('button', { name: 'Prefetch scene' }).click();
+        releaseSnapshot.resolve();
+        const query = new URLSearchParams(queries[0]);
+        expect(query.get('scene')).toBe('true');
+        expect(query.get('gardenId')).toBe('3');
+        await expect(page.getByTestId('current-garden-id')).toHaveText('3');
+        await expect(
+            page.getByTestId('current-account-garden-list'),
+        ).toHaveText('3');
+        expect(queries).toHaveLength(1);
+        expect(extraReads).toEqual([]);
+    });
+
+    test('drops the original account list during a cold deep-link switch even when the destination list fails', async ({
+        mount,
+        page,
+    }) => {
+        const startupRequests: URL[] = [];
+        const switches: string[] = [];
+        const releaseList = Promise.withResolvers<void>();
+        const destinationReads: string[] = [];
+        await page.route(
+            (url) => url.pathname.endsWith('/api/accounts/gardens'),
+            (route) => {
+                startupRequests.push(new URL(route.request().url()));
+                return route.fulfill({
+                    json: {
+                        items: accountGroupsWithCurrentDefault,
+                        nextCursor: null,
+                        scene: {
+                            garden: null,
+                            currentAccountGardens:
+                                accountGroupsWithCurrentDefault[0].gardens,
+                        },
+                    },
+                });
+            },
+        );
+        await page.route(
+            '**/api/gredice/api/accounts/switch',
+            async (route) => {
+                switches.push(route.request().postDataJSON().accountId);
+                await route.fulfill({
+                    json: { success: true, accountId: 'other-account' },
+                });
+            },
+        );
+        await page.route('**/api/gredice/api/gardens/3', (route) =>
+            route.fulfill({ json: otherAccountGardenDetail }),
+        );
+        await page.route('**/api/gredice/api/gardens', async (route) => {
+            destinationReads.push(route.request().url());
+            await releaseList.promise;
+            await route.fulfill({ status: 503 });
+        });
+
+        await mount(<ColdGardenSelectionStory />);
+        await expect.poll(() => destinationReads.length).toBe(1);
+        expect(startupRequests).toHaveLength(1);
+        expect(startupRequests[0].searchParams.get('scene')).toBe('true');
+        expect(startupRequests[0].searchParams.get('gardenId')).toBe('3');
+        expect(switches).toEqual(['other-account']);
+        await expect(page.getByTestId('current-garden-id')).toHaveText('3');
+        const list = page.getByTestId('current-account-garden-list');
+        await expect(list).toHaveAttribute('data-fetch-status', 'fetching');
+        await expect(list).toHaveText('empty');
+        releaseList.resolve();
+        await expect(list).toHaveAttribute('data-status', 'error');
+        await expect(list).toHaveText('empty');
+        await expect(page.getByTestId('current-garden-id')).toHaveText('3');
+    });
+
     test('switches gardens in both directions before account queries refresh', async ({
         mount,
         page,

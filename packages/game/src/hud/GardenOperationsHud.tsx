@@ -2064,7 +2064,7 @@ export function GardenOperationsHud({
         [fieldPlantSortIds, sowingPlantSortIds],
     );
     const { data: operationPlantSorts } = useSorts(
-        operationPlantSortIds.length > 0 ? operationPlantSortIds : undefined,
+        isOpen ? operationPlantSortIds : undefined,
     );
 
     const pendingOperations = useMemo(

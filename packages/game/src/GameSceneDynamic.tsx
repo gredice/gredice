@@ -2,6 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
+import { parseAsInteger } from 'nuqs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useGameAnalytics } from './analytics/GameAnalyticsContext';
 import { GardenSceneLoadTelemetry } from './analytics/gardenSceneLoadTelemetry';
@@ -28,11 +29,24 @@ export function GameSceneDynamic(props: GameSceneProps) {
         props.authenticatedGardenQueriesEnabled !== false &&
         !props.mockGarden &&
         props.localSandboxStorageKey == null;
+    const winterMode = props.winterMode ?? 'summer';
     useEffect(() => {
         if (loadAccountGardens) {
-            void queryClient.prefetchQuery(gardenAccountGroupsQueryOptions());
+            const gardenParam = new URLSearchParams(window.location.search).get(
+                'vrt',
+            );
+            void queryClient.prefetchQuery(
+                gardenAccountGroupsQueryOptions({
+                    queryClient,
+                    selectedGardenId:
+                        gardenParam === null
+                            ? null
+                            : parseAsInteger.parse(gardenParam),
+                    winterMode,
+                }),
+            );
         }
-    }, [loadAccountGardens, queryClient]);
+    }, [loadAccountGardens, queryClient, winterMode]);
     const [isReady, setIsReady] = useState(false);
     const [showIndicator, setShowIndicator] = useState(false);
     const [loadingStage, setLoadingStage] =

@@ -7,6 +7,7 @@ import aiSuncokretRoutes from './aiSuncokretRoutes';
 import authRoutes from './authRoutes';
 import autumnActivityRoutes from './autumnActivityRoutes';
 import checkoutRoutes from './checkoutRoutes';
+import { getPlantSortVisuals } from './data/plantSortVisualsRoute';
 import statisticsRoutes from './data/statisticsRoutes';
 import weatherRoutes from './data/weatherRoutes';
 import deliveryMobileRoutes from './deliveryMobileRoutes';
@@ -750,6 +751,11 @@ export const documentedRoutes = defineRouteManifest({
         },
     ],
     data: [
+        {
+            method: 'get',
+            path: '/plant-sort-visuals',
+            route: getPlantSortVisuals,
+        },
         { method: 'get', path: '/weather', route: weatherRoutes.getRoot },
         { method: 'get', path: '/weather/now', route: weatherRoutes.getNow },
         {

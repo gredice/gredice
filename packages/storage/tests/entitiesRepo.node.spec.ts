@@ -16,6 +16,7 @@ import {
     getEntityFormatted,
     getEntityIncomingLinks,
     getEntityRaw,
+    getPublishedPlantSortVisuals,
     updateEntity,
     upsertAttributeValue,
     upsertEntityType,
@@ -1129,6 +1130,64 @@ test('plant sort relationships include parent plant links and direct sort links'
     const formattedPlants = await getEntitiesFormatted<FormattedPlant>('plant');
     const fennel = formattedPlants.find((plant) => plant.id === fennelId);
     assert.equal(fennel?.relationships?.antagonists, undefined);
+});
+
+test('plant visuals select requested published varieties and effective attributes of published plants', async () => {
+    createTestDb();
+    const { createPlant } = await createPlantRelationshipTestData();
+    await upsertEntityType({ name: 'plantSort', label: 'Plant Sort' });
+    const plantId = await createPlant('Visual tomato');
+    const spacing = await createAttributeDefinition({
+        entityTypeName: 'plant',
+        category: 'attributes',
+        name: 'seedingDistance',
+        label: 'Spacing',
+        dataType: 'number',
+    });
+    await upsertAttributeValue({
+        attributeDefinitionId: spacing,
+        entityTypeName: 'plant',
+        entityId: plantId,
+        value: '7.5',
+    });
+    const reference = await createAttributeDefinition({
+        entityTypeName: 'plantSort',
+        category: 'information',
+        name: 'plant',
+        label: 'Plant',
+        dataType: 'ref:plant',
+    });
+    const parent = await createEntity('plantSort');
+    await upsertAttributeValue({
+        attributeDefinitionId: reference,
+        entityTypeName: 'plantSort',
+        entityId: parent,
+        value: String(plantId),
+    });
+    const variant = await createEntity('plantSort');
+    await updateEntity({ id: variant, parentId: parent, state: 'published' });
+    const draft = await createEntity('plantSort');
+    const deleted = await createEntity('plantSort');
+    await updateEntity({ id: deleted, state: 'published' });
+    await deleteEntity(deleted);
+    const rows = await getPublishedPlantSortVisuals([
+        parent,
+        variant,
+        plantId,
+        draft,
+        deleted,
+        variant,
+    ]);
+    assert.deepEqual(
+        rows.map((row) => row.id),
+        [variant],
+    );
+    assert.equal(rows[0].plantName, 'Visual tomato');
+    assert.equal(rows[0].seedingDistance, 7.5);
+    await updateEntity({ id: plantId, state: 'draft' });
+    const [withoutPlant] = await getPublishedPlantSortVisuals([variant]);
+    assert.equal(withoutPlant.plantName, null);
+    assert.equal(withoutPlant.seedingDistance, null);
 });
 
 test('plant health read model derives diseases and pests from affected plant refs', async () => {

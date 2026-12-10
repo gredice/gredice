@@ -34,13 +34,21 @@ export function paginationQuery(defaultLimit = 50, maxLimit = 100) {
 export function paginationResponse(
     itemSchema: object = { type: 'object' },
     metadata?: Record<string, object>,
+    optionalMetadata?: Record<string, object>,
 ) {
+    const schema = paginationSchema(itemSchema, metadata);
     return {
         200: {
             description: 'One page of results.',
             content: {
                 'application/json': {
-                    schema: paginationSchema(itemSchema, metadata),
+                    schema: {
+                        ...schema,
+                        properties: {
+                            ...schema.properties,
+                            ...optionalMetadata,
+                        },
+                    },
                 },
             },
         },

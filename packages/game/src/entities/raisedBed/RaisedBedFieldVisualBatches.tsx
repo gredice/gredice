@@ -26,7 +26,7 @@ import { resolveInGamePlantPreset } from '../../generators/plant/lib/inGamePlant
 import { highTargetMockPlantRenderAttributesBySortId } from '../../hooks/mockGardenProfileFixtures';
 import type { CurrentGarden } from '../../hooks/useCurrentGarden';
 import { useOperations } from '../../hooks/useOperations';
-import { useAllSorts } from '../../hooks/usePlantSorts';
+import { useRaisedBedPlantSortVisuals } from '../../hooks/usePlantSortVisuals';
 import { useShoppingCart } from '../../hooks/useShoppingCart';
 import {
     type OperationVisualDefinitionInput,
@@ -39,7 +39,6 @@ import { useGameState } from '../../useGameState';
 import { isRaisedBedFieldOccupied } from '../../utils/raisedBedFields';
 import type { RaisedBedOrientation } from '../../utils/raisedBedOrientation';
 import { useGameGLTF } from '../../utils/useGameGLTF';
-import { needsRaisedBedPlantSorts } from './needsRaisedBedPlantSorts';
 import { mockPlantPresetLabelsBySortId } from './RaisedBedPlantField';
 import { raisedBedAccessoryPalette } from './raisedBedAccessoryPalette';
 import {
@@ -66,7 +65,7 @@ import { resolveRaisedBedSupportPositions } from './raisedBedSupportRewards';
 import { resolveRaisedBedFieldWeedLevel } from './raisedBedWeedState';
 
 type PlantSortData = NonNullable<
-    ReturnType<typeof useAllSorts>['data']
+    ReturnType<typeof useRaisedBedPlantSortVisuals>['data']
 >[number];
 type ShoppingCartData = NonNullable<ReturnType<typeof useShoppingCart>['data']>;
 
@@ -236,9 +235,9 @@ function addSeedInstances({
         ? highTargetMockPlantRenderAttributesBySortId[plantSortId]
         : undefined;
     const resolvedPlantPreset = resolveInGamePlantPreset([
-        sort?.information.name,
-        sort?.information.plant.information?.name,
-        sort?.information.plant.information?.latinName,
+        sort?.name,
+        sort?.plantName,
+        sort?.latinName,
         isMock || isSandbox
             ? mockPlantPresetLabelsBySortId[plantSortId]
             : undefined,
@@ -249,8 +248,9 @@ function addSeedInstances({
 
     const { plantsPerRow, totalPlants } = calculatePlantsPerField(
         highTargetAttributes?.seedingDistance ??
-            sort?.information.plant.attributes?.seedingDistance,
-        sort?.information.name ??
+            sort?.seedingDistance ??
+            undefined,
+        sort?.name ??
             mockPlantPresetLabelsBySortId[plantSortId] ??
             `Plant sort #${plantSortId.toString()}`,
     );
@@ -751,11 +751,10 @@ export function RaisedBedFieldVisualBatches({
     const { data: cart } = useShoppingCart(
         includePendingCartPlants && renderDetails && !isLocalSandbox && !isMock,
     );
-    const { data: sortData } = useAllSorts(
-        !isMock &&
-            renderDetails &&
-            blocks.length > 0 &&
-            needsRaisedBedPlantSorts(currentGarden, cart),
+    const { data: sortData } = useRaisedBedPlantSortVisuals(
+        currentGarden,
+        cart,
+        !isMock && renderDetails && blocks.length > 0,
     );
     const materials = useMemo(createFieldVisualMaterials, []);
     const geometries = useMemo(createFieldVisualGeometries, []);

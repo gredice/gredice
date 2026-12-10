@@ -669,9 +669,7 @@ export function InventoryHud({
         );
     }, [allItems]);
 
-    const { data: sortData } = useSorts(
-        plantSortIds.length > 0 ? plantSortIds : undefined,
-    );
+    const { data: sortData } = useSorts(isOpen ? plantSortIds : undefined);
 
     const operationLookup = useMemo(() => {
         if (!operations) {
