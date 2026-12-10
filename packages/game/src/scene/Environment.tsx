@@ -66,6 +66,7 @@ import { SunMoon } from './SunMoon';
 import {
     buildDirectionalShadowDepthSignature,
     buildGardenShadowGeometrySignature,
+    countDisplayedPlacementAnimations,
 } from './shadowMapScheduling';
 import {
     resolveEnvironmentSkyBackgroundColors,
@@ -297,6 +298,7 @@ export function environmentState(
 
 export type EnvironmentProps = {
     celestialOffsetMultiplier?: number;
+    displayedBlocks?: Pick<ReadonlySet<string>, 'has'>;
     /**
      * The stacks the scene draws with `EntityInstances`. The magic snow
      * block's local snowfall stands on them; they are not always the current
@@ -646,6 +648,7 @@ const inertAtmosphereFog = {
 
 export function Environment({
     celestialOffsetMultiplier,
+    displayedBlocks,
     displayedStacks,
     noBackground,
     noSound,
@@ -678,8 +681,11 @@ export function Environment({
     const closeupBlockId = useGameState((state) => state.closeupBlock?.id);
     const pickupBlockId = useGameState((state) => state.pickupBlock?.id);
     const winterMode = useGameState((state) => state.winterMode);
-    const activePlacementCount = useGameState(
-        (state) => Object.keys(state.blockPlacementDropAnimations).length,
+    const activePlacementCount = useGameState((state) =>
+        countDisplayedPlacementAnimations(
+            state.blockPlacementDropAnimations,
+            displayedBlocks,
+        ),
     );
     const setRainSurfaceIntensity = useGameState(
         (state) => state.setRainSurfaceIntensity,

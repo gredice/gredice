@@ -1,0 +1,1036 @@
+{
+    "mode": "Built-in image_gen",
+    "artDirection": "Refresh every award with the current Garden forms, materials and lighting while preserving its original subject and its visual grade within the family.",
+    "assets": [
+        {
+            "file": "community-edit-1.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/community-edit-1.webp at a67d22671 (edit target)",
+                "packages/ui/src/GameIcons/assets/journal.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice community-edit achievement award. Image 1 is the exact current achievement tier edit target. Images 2 onward are the approved Gredice UI geometry, lighting, timber, foliage and journal materials. Preserve the original silhouette, three-quarter angle, major parts, motif arrangement, base and color hierarchy, including all grade-specific details. Upgrade the surfaces to the current rounded toy-diorama style: broad softened bevels, matte painted soft surfaces, modest warm upper-left highlights, cool muted side shadows, gently blended green foliage and plain quiet timber. Preserve the artwork's exact complexity relative to lower and higher ranks, with easy-to-identify large masses at 32 and 64 CSS px. Keep strong contrast between warm cream paper and leaf greens. One trophy illustration on its existing integrated pedestal, with true clean alpha background outside and inside its real open gaps, no square backdrop, floor, text, letters, tier numerals, people, cartoon face, glowing effect, frame, metallic glare or cast shadow beyond the base. Compact centered complete silhouette with generous margin and all original components visible. This tier shows: One cream plant notebook on a small low round gray stone rim, a bold green two-leaf sprout drawn in raised relief on the cover, two dark teal binding rings along the left edge, one upright thick orange yellow pencil with graphite tip on the right, and a few green basal leaves. Elementary and compact starter award.",
+            "processing": "Trim transparent margins and clear alpha below 4/255 before resampling. Fit within the prior award silhouette bounds. Center in those horizontal bounds and align along the same lower edge on a 512 × 512 canvas. Encode WebP at quality 90 and alpha quality 100.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/community-edit-1.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "de718d402d7cb4b94eccf3de695b1ec79fcab89b9419705edffdeae1c76eb708"
+        },
+        {
+            "file": "community-edit-10.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/community-edit-10.webp at a67d22671 (edit target)",
+                "packages/ui/src/GameIcons/assets/journal.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice community-edit achievement award. Image 1 is the exact current achievement tier edit target. Images 2 onward are the approved Gredice UI geometry, lighting, timber, foliage and journal materials. Preserve the original silhouette, three-quarter angle, major parts, motif arrangement, base and color hierarchy, including all grade-specific details. Upgrade the surfaces to the current rounded toy-diorama style: broad softened bevels, matte painted soft surfaces, modest warm upper-left highlights, cool muted side shadows, gently blended green foliage and plain quiet timber. Preserve the artwork's exact complexity relative to lower and higher ranks, with easy-to-identify large masses at 32 and 64 CSS px. Keep strong contrast between warm cream paper and leaf greens. One trophy illustration on its existing integrated pedestal, with true clean alpha background outside and inside its real open gaps, no square backdrop, floor, text, letters, tier numerals, people, cartoon face, glowing effect, frame, metallic glare or cast shadow beyond the base. Compact centered complete silhouette with generous margin and all original components visible. This tier shows: One open ring-bound cream notebook showing a few large green leaf subjects on each half, at a raised angle on a low square wood-and-soft-gray stone base, surrounded by substantial but restrained foliage. Preserve the notebook's dark two ring hinges, cream pages, two-column arrangement and low rectangular base.",
+            "processing": "Trim transparent margins and clear alpha below 4/255 before resampling. Fit within the prior award silhouette bounds. Center in those horizontal bounds and align along the same lower edge on a 512 × 512 canvas. Encode WebP at quality 90 and alpha quality 100.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/community-edit-10.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "179a5389f81b7707b6f6a0cc39ccd084c141d2783da413b033b777d7778468ff"
+        },
+        {
+            "file": "community-edit-100.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/community-edit-100.webp at a67d22671 (edit target)",
+                "packages/ui/src/GameIcons/assets/journal.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice community-edit achievement award. Image 1 is the exact current achievement tier edit target. Images 2 onward are the approved Gredice UI geometry, lighting, timber, foliage and journal materials. Preserve the original silhouette, three-quarter angle, major parts, motif arrangement, base and color hierarchy, including all grade-specific details. Upgrade the surfaces to the current rounded toy-diorama style: broad softened bevels, matte painted soft surfaces, modest warm upper-left highlights, cool muted side shadows, gently blended green foliage and plain quiet timber. Preserve the artwork's exact complexity relative to lower and higher ranks, with easy-to-identify large masses at 32 and 64 CSS px. Keep strong contrast between warm cream paper and leaf greens. One trophy illustration on its existing integrated pedestal, with true clean alpha background outside and inside its real open gaps, no square backdrop, floor, text, letters, tier numerals, people, cartoon face, glowing effect, frame, metallic glare or cast shadow beyond the base. Compact centered complete silhouette with generous margin and all original components visible. This tier shows: One ornate OPEN cream journal with a large two-leaf sprout spread over the pages, topped by a single upright sunflower centered just behind the book. Fresh leaf wreath on both sides, a thicker golden pedestal with a center gold square detail, squat pale-gray stone foundation. The iconic single sunflower rises above an open book and must stay the topmost element.",
+            "processing": "Trim transparent margins and clear alpha below 4/255 before resampling. Fit within the prior award silhouette bounds. Center in those horizontal bounds and align along the same lower edge on a 512 × 512 canvas. Encode WebP at quality 90 and alpha quality 100.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/community-edit-100.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "f1023a081bd587079ce820691b455a90b0ed112646fe5913b1368cea1b3b63d3"
+        },
+        {
+            "file": "community-edit-1000.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/community-edit-1000.webp at a67d22671 (edit target)",
+                "packages/ui/src/GameIcons/assets/journal.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice community-edit achievement award. Image 1 is the exact current achievement tier edit target. Images 2 onward are the approved Gredice UI geometry, lighting, timber, foliage and journal materials. Preserve the original silhouette, three-quarter angle, major parts, motif arrangement, base and color hierarchy, including all grade-specific details. Upgrade the surfaces to the current rounded toy-diorama style: broad softened bevels, matte painted soft surfaces, modest warm upper-left highlights, cool muted side shadows, gently blended green foliage and plain quiet timber. Preserve the artwork's exact complexity relative to lower and higher ranks, with easy-to-identify large masses at 32 and 64 CSS px. Keep strong contrast between warm cream paper and leaf greens. One trophy illustration on its existing integrated pedestal, with true clean alpha background outside and inside its real open gaps, no square backdrop, floor, text, letters, tier numerals, people, cartoon face, glowing effect, frame, metallic glare or cast shadow beyond the base. Compact centered complete silhouette with generous margin and all original components visible. This tier shows: A compact tall cylindrical botanical-library tower with saturated teal-gold upper trim and discrete vertical compartments housing colorful spines, leafy vines beside it, and one large open cream book with a green raised plant sitting on the upper crown. A large green upright seedling rises above that book. Preserve the cylindrical tower form, sheer tier height, one top book, simple book blocks and circular green-and-cream stone footing.",
+            "processing": "Trim transparent margins and clear alpha below 4/255 before resampling. Fit within the prior award silhouette bounds. Center in those horizontal bounds and align along the same lower edge on a 512 × 512 canvas. Encode WebP at quality 90 and alpha quality 100.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/community-edit-1000.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "7ff3c89c75c54d8a12104136a9daedfa80f783de5b32b5a532c482171967597f"
+        },
+        {
+            "file": "community-edit-150.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/community-edit-150.webp at a67d22671 (edit target)",
+                "packages/ui/src/GameIcons/assets/journal.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice community-edit achievement award. Image 1 is the exact current achievement tier edit target. Images 2 onward are the approved Gredice UI geometry, lighting, timber, foliage and journal materials. Preserve the original silhouette, three-quarter angle, major parts, motif arrangement, base and color hierarchy, including all grade-specific details. Upgrade the surfaces to the current rounded toy-diorama style: broad softened bevels, matte painted soft surfaces, modest warm upper-left highlights, cool muted side shadows, gently blended green foliage and plain quiet timber. Preserve the artwork's exact complexity relative to lower and higher ranks, with easy-to-identify large masses at 32 and 64 CSS px. Keep strong contrast between warm cream paper and leaf greens. One trophy illustration on its existing integrated pedestal, with true clean alpha background outside and inside its real open gaps, no square backdrop, floor, text, letters, tier numerals, people, cartoon face, glowing effect, frame, metallic glare or cast shadow beyond the base. Compact centered complete silhouette with generous margin and all original components visible. This tier shows: One open warm cream botanical book with a bold green two-leaf sprout spanning the spread, a single rich purple bookmark descending at right, supported by two crossed warm wooden legs on a small polygonal gray/teal stone platform. A restrained raised green leaf fan behind it. The X-footrest and purple stripe distinguish this tier.",
+            "processing": "Trim transparent margins and clear alpha below 4/255 before resampling. Fit within the prior award silhouette bounds. Center in those horizontal bounds and align along the same lower edge on a 512 × 512 canvas. Encode WebP at quality 90 and alpha quality 100.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/community-edit-150.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "573e18212b1169f9299b946ffad378924ce333cafca602739137712fd42e6192"
+        },
+        {
+            "file": "community-edit-1500.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/community-edit-1500.webp at a67d22671 (edit target)",
+                "packages/ui/src/GameIcons/assets/journal.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice community-edit achievement award. Image 1 is the exact current achievement tier edit target. Images 2 onward are the approved Gredice UI geometry, lighting, timber, foliage and journal materials. Preserve the original silhouette, three-quarter angle, major parts, motif arrangement, base and color hierarchy, including all grade-specific details. Upgrade the surfaces to the current rounded toy-diorama style: broad softened bevels, matte painted soft surfaces, modest warm upper-left highlights, cool muted side shadows, gently blended green foliage and plain quiet timber. Preserve the artwork's exact complexity relative to lower and higher ranks, with easy-to-identify large masses at 32 and 64 CSS px. Keep strong contrast between warm cream paper and leaf greens. One trophy illustration on its existing integrated pedestal, with true clean alpha background outside and inside its real open gaps, no square backdrop, floor, text, letters, tier numerals, people, cartoon face, glowing effect, frame, metallic glare or cast shadow beyond the base. Compact centered complete silhouette with generous margin and all original components visible. This tier shows: The grandest botanical library arch with two prominent emerald-teal and gold columns, taller thick garden bookshelves with clean coral and teal spines, rich rounded leaf garland over the opening, one crown of two green leaves, and large open cream folio front-center on a raised timber lectern. Low cream stone steps and little warm yellow crest at the foot. Preserve wide triumphal gateway and opposing pillars, exact vined height hierarchy, central journal and modest gold details.",
+            "processing": "Trim transparent margins and clear alpha below 4/255 before resampling. Fit within the prior award silhouette bounds. Center in those horizontal bounds and align along the same lower edge on a 512 × 512 canvas. Encode WebP at quality 90 and alpha quality 100.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/community-edit-1500.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "fd6e8bac54f676fd85e2701e4e39cee76a55a85370fd629f6fb45eafeeab1814"
+        },
+        {
+            "file": "community-edit-200.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/community-edit-200.webp at a67d22671 (edit target)",
+                "packages/ui/src/GameIcons/assets/journal.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice community-edit achievement award. Image 1 is the exact current achievement tier edit target. Images 2 onward are the approved Gredice UI geometry, lighting, timber, foliage and journal materials. Preserve the original silhouette, three-quarter angle, major parts, motif arrangement, base and color hierarchy, including all grade-specific details. Upgrade the surfaces to the current rounded toy-diorama style: broad softened bevels, matte painted soft surfaces, modest warm upper-left highlights, cool muted side shadows, gently blended green foliage and plain quiet timber. Preserve the artwork's exact complexity relative to lower and higher ranks, with easy-to-identify large masses at 32 and 64 CSS px. Keep strong contrast between warm cream paper and leaf greens. One trophy illustration on its existing integrated pedestal, with true clean alpha background outside and inside its real open gaps, no square backdrop, floor, text, letters, tier numerals, people, cartoon face, glowing effect, frame, metallic glare or cast shadow beyond the base. Compact centered complete silhouette with generous margin and all original components visible. This tier shows: One bronze-and-teal upright lectern with an open botanical book, green sprout or leaves on left and one large ripe red tomato on right. The base is a compact small garden with vegetables and lush green accents on a segmented warm pale stone footing. Large teal shield and modest gold leaf badge on the existing central column; keep exact original planting accents and higher narrow posture.",
+            "processing": "Trim transparent margins and clear alpha below 4/255 before resampling. Fit within the prior award silhouette bounds. Center in those horizontal bounds and align along the same lower edge on a 512 × 512 canvas. Encode WebP at quality 90 and alpha quality 100.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/community-edit-200.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "b244ff90d6c235d7b68870369020ed3b858b8e53412b4befd0da589141725a05"
+        },
+        {
+            "file": "community-edit-25.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/community-edit-25.webp at a67d22671 (edit target)",
+                "packages/ui/src/GameIcons/assets/journal.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice community-edit achievement award. Image 1 is the exact current achievement tier edit target. Images 2 onward are the approved Gredice UI geometry, lighting, timber, foliage and journal materials. Preserve the original silhouette, three-quarter angle, major parts, motif arrangement, base and color hierarchy, including all grade-specific details. Upgrade the surfaces to the current rounded toy-diorama style: broad softened bevels, matte painted soft surfaces, modest warm upper-left highlights, cool muted side shadows, gently blended green foliage and plain quiet timber. Preserve the artwork's exact complexity relative to lower and higher ranks, with easy-to-identify large masses at 32 and 64 CSS px. Keep strong contrast between warm cream paper and leaf greens. One trophy illustration on its existing integrated pedestal, with true clean alpha background outside and inside its real open gaps, no square backdrop, floor, text, letters, tier numerals, people, cartoon face, glowing effect, frame, metallic glare or cast shadow beyond the base. Compact centered complete silhouette with generous margin and all original components visible. This tier shows: One raised open cream botanical journal on the original taller honey-wood easel, with a green seedling drawing left and golden sunflower portrait right, backed by fresh foliage with tiny white flower accents, on a low angular gray stone plinth. The plant pair, high bookstand and easel legs distinguish the grade from 10.",
+            "processing": "Trim transparent margins and clear alpha below 4/255 before resampling. Fit within the prior award silhouette bounds. Center in those horizontal bounds and align along the same lower edge on a 512 × 512 canvas. Encode WebP at quality 90 and alpha quality 100.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/community-edit-25.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "52728857c38935e5ace782097169ce3e6bbf64a813e5e5a7ec5150929b8ec81e"
+        },
+        {
+            "file": "community-edit-300.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/community-edit-300.webp at a67d22671 (edit target)",
+                "packages/ui/src/GameIcons/assets/journal.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice community-edit achievement award. Image 1 is the exact current achievement tier edit target. Images 2 onward are the approved Gredice UI geometry, lighting, timber, foliage and journal materials. Preserve the original silhouette, three-quarter angle, major parts, motif arrangement, base and color hierarchy, including all grade-specific details. Upgrade the surfaces to the current rounded toy-diorama style: broad softened bevels, matte painted soft surfaces, modest warm upper-left highlights, cool muted side shadows, gently blended green foliage and plain quiet timber. Preserve the artwork's exact complexity relative to lower and higher ranks, with easy-to-identify large masses at 32 and 64 CSS px. Keep strong contrast between warm cream paper and leaf greens. One trophy illustration on its existing integrated pedestal, with true clean alpha background outside and inside its real open gaps, no square backdrop, floor, text, letters, tier numerals, people, cartoon face, glowing effect, frame, metallic glare or cast shadow beyond the base. Compact centered complete silhouette with generous margin and all original components visible. This tier shows: One raised open book with green seedling spread, under a curled rounded leafy plant canopy over a tiny warm upright timber lectern. Smaller gold crest at the peak, short coral and bright green planting accents at the feet, on a teal-and-cream round base with segmented support. Preserve the distinct asymmetric curled green roof, open bright book and simple structure. No built solid roof.",
+            "processing": "Trim transparent margins and clear alpha below 4/255 before resampling. Fit within the prior award silhouette bounds. Center in those horizontal bounds and align along the same lower edge on a 512 × 512 canvas. Encode WebP at quality 90 and alpha quality 100.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/community-edit-300.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "5b83305056be5796ed1b522f4013d0acd25029c39c7eedc6439c798468b0d6a5"
+        },
+        {
+            "file": "community-edit-5.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/community-edit-5.webp at a67d22671 (edit target)",
+                "packages/ui/src/GameIcons/assets/journal.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice community-edit achievement award. Image 1 is the exact current achievement tier edit target. Images 2 onward are the approved Gredice UI geometry, lighting, timber, foliage and journal materials. Preserve the original silhouette, three-quarter angle, major parts, motif arrangement, base and color hierarchy, including all grade-specific details. Upgrade the surfaces to the current rounded toy-diorama style: broad softened bevels, matte painted soft surfaces, modest warm upper-left highlights, cool muted side shadows, gently blended green foliage and plain quiet timber. Preserve the artwork's exact complexity relative to lower and higher ranks, with easy-to-identify large masses at 32 and 64 CSS px. Keep strong contrast between warm cream paper and leaf greens. One trophy illustration on its existing integrated pedestal, with true clean alpha background outside and inside its real open gaps, no square backdrop, floor, text, letters, tier numerals, people, cartoon face, glowing effect, frame, metallic glare or cast shadow beyond the base. Compact centered complete silhouette with generous margin and all original components visible. This tier shows: One closed deep green journal with a simple raised green sprout on the cover, gold-orange rounded corner mounts, brown spine, sitting upright on a single warm amber wooden base with a few bright green leaves. No pencil, loose paper, stand or extra foliage coming high over the book.",
+            "processing": "Trim transparent margins and clear alpha below 4/255 before resampling. Fit within the prior award silhouette bounds. Center in those horizontal bounds and align along the same lower edge on a 512 × 512 canvas. Encode WebP at quality 90 and alpha quality 100.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/community-edit-5.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "e168eda413d875fcb80c2a25e3ef70c4bd2fcc43e85a76e7480bc668532572f4"
+        },
+        {
+            "file": "community-edit-50.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/community-edit-50.webp at a67d22671 (edit target)",
+                "packages/ui/src/GameIcons/assets/journal.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice community-edit achievement award. Image 1 is the exact current achievement tier edit target. Images 2 onward are the approved Gredice UI geometry, lighting, timber, foliage and journal materials. Preserve the original silhouette, three-quarter angle, major parts, motif arrangement, base and color hierarchy, including all grade-specific details. Upgrade the surfaces to the current rounded toy-diorama style: broad softened bevels, matte painted soft surfaces, modest warm upper-left highlights, cool muted side shadows, gently blended green foliage and plain quiet timber. Preserve the artwork's exact complexity relative to lower and higher ranks, with easy-to-identify large masses at 32 and 64 CSS px. Keep strong contrast between warm cream paper and leaf greens. One trophy illustration on its existing integrated pedestal, with true clean alpha background outside and inside its real open gaps, no square backdrop, floor, text, letters, tier numerals, people, cartoon face, glowing effect, frame, metallic glare or cast shadow beyond the base. Compact centered complete silhouette with generous margin and all original components visible. This tier shows: One ornate closed deep-green evergreen reference book with wide honey-brass clasp/trim and a prominent large raised gold leaf medallion centered on the front, sturdy warm wood bracket around base, a squat gray stone foundation, and a fresh green sprout rising from behind the short book. The closed book should still be broad, chunky and easily legible, with no text or emblem reshuffling.",
+            "processing": "Trim transparent margins and clear alpha below 4/255 before resampling. Fit within the prior award silhouette bounds. Center in those horizontal bounds and align along the same lower edge on a 512 × 512 canvas. Encode WebP at quality 90 and alpha quality 100.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/community-edit-50.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "62a74599ba55092d01b714cfdc8485120e4574145837fda7c083adbe361d5be9"
+        },
+        {
+            "file": "community-edit-500.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/community-edit-500.webp at a67d22671 (edit target)",
+                "packages/ui/src/GameIcons/assets/journal.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice community-edit achievement award. Image 1 is the exact current achievement tier edit target. Images 2 onward are the approved Gredice UI geometry, lighting, timber, foliage and journal materials. Preserve the original silhouette, three-quarter angle, major parts, motif arrangement, base and color hierarchy, including all grade-specific details. Upgrade the surfaces to the current rounded toy-diorama style: broad softened bevels, matte painted soft surfaces, modest warm upper-left highlights, cool muted side shadows, gently blended green foliage and plain quiet timber. Preserve the artwork's exact complexity relative to lower and higher ranks, with easy-to-identify large masses at 32 and 64 CSS px. Keep strong contrast between warm cream paper and leaf greens. One trophy illustration on its existing integrated pedestal, with true clean alpha background outside and inside its real open gaps, no square backdrop, floor, text, letters, tier numerals, people, cartoon face, glowing effect, frame, metallic glare or cast shadow beyond the base. Compact centered complete silhouette with generous margin and all original components visible. This tier shows: An open cream botanical journal with one green seedling spanning the pages, housed on a honey-wood stand in a teal pitched-roof pavilion with two wide supports. The roof has one golden leaf finial and small trailing greenery. Tiny vegetable planter groups sit on either side of the open entrance, cream and teal low masonry base and steps below. Keep the facade pieces matching the original humble pavilion grade, without side bookcases yet.",
+            "processing": "Trim transparent margins and clear alpha below 4/255 before resampling. Fit within the prior award silhouette bounds. Center in those horizontal bounds and align along the same lower edge on a 512 × 512 canvas. Encode WebP at quality 90 and alpha quality 100.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/community-edit-500.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "5daa06f34fffcb8c0572b91694c6d99550fe83c194c6b5ee6ee75804a5e42c63"
+        },
+        {
+            "file": "community-edit-750.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/community-edit-750.webp at a67d22671 (edit target)",
+                "packages/ui/src/GameIcons/assets/journal.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice community-edit achievement award. Image 1 is the exact current achievement tier edit target. Images 2 onward are the approved Gredice UI geometry, lighting, timber, foliage and journal materials. Preserve the original silhouette, three-quarter angle, major parts, motif arrangement, base and color hierarchy, including all grade-specific details. Upgrade the surfaces to the current rounded toy-diorama style: broad softened bevels, matte painted soft surfaces, modest warm upper-left highlights, cool muted side shadows, gently blended green foliage and plain quiet timber. Preserve the artwork's exact complexity relative to lower and higher ranks, with easy-to-identify large masses at 32 and 64 CSS px. Keep strong contrast between warm cream paper and leaf greens. One trophy illustration on its existing integrated pedestal, with true clean alpha background outside and inside its real open gaps, no square backdrop, floor, text, letters, tier numerals, people, cartoon face, glowing effect, frame, metallic glare or cast shadow beyond the base. Compact centered complete silhouette with generous margin and all original components visible. This tier shows: An open cream botanical journal with a green sprout spread on a raised central pedestal, with low open warm wood library shelving full of blocks of coral/teal/mustard book spines on three sides. A round leafy wreath crowns the back middle; two short warm columns stand on opposite sides. Greenery is lush but the broad colorful bookshelf arrangement remains readable. Keep the old base, pale rounded sandstone steps and exact three-wall open-top library structure.",
+            "processing": "Trim transparent margins and clear alpha below 4/255 before resampling. Fit within the prior award silhouette bounds. Center in those horizontal bounds and align along the same lower edge on a 512 × 512 canvas. Encode WebP at quality 90 and alpha quality 100.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/community-edit-750.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "2697c5bc57ee929802eb8d2ce11f3f95f981f7a48f41dce50d3c30eba5bc6b6f"
+        },
+        {
+            "file": "garden-diversity-10.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/garden-diversity-10.webp at a67d22671 (edit target)",
+                "packages/ui/src/GameIcons/assets/garden-island.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice garden-diversity achievement award. Image 1 is the exact current achievement tier edit target. Images 2 onward are approved Gredice UI geometry, lighting, timber, foliage and produce materials. Preserve the original silhouette, three-quarter angle, major parts, motif arrangement, base and palette hierarchy including grade-specific landmarks. Upgrade surfaces to the current rounded toy-diorama style: broad softened bevels, matte painted soft surfaces, modest warm upper-left highlights, cool muted side shadows, gently blended green foliage and plain quiet timber. Use clear large produce masses with bold distinct orange, purple, red and green accents. Preserve this tier's exact complexity relative to lower and higher ranks, with easy-to-identify large masses at 32 and 64 CSS px. One unified trophy illustration on its existing integrated pedestal, with true clean alpha background outside and inside its real open gaps, no square backdrop, floor, text, letters, tier numerals, people, cartoon face, glowing effect, frame, metallic glare or cast shadow beyond the base. Compact centered complete silhouette with generous margin and all original components visible. This tier shows: One two-level teal-rimmed circular growing set, broad low front stone-footed basin with tightly grouped orange, purple and lime greens, and one higher single narrow circular tier covered by red tomatoes and fresh leaves. Preserve the compact teal spiral/ring forms, light gray segmented plinth and simple low tower silhouette. Clearly distinguish top and bottom basin with rounded raised rims.",
+            "processing": "Trim transparent margins and clear alpha below 4/255 before resampling. Fit within the prior award silhouette bounds. Center in those horizontal bounds and align along the same lower edge on a 512 × 512 canvas. Encode WebP at quality 90 and alpha quality 100.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/garden-diversity-10.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "220ebe3cfa99150502ebaa2cfd5d2bc5de86f49a70acec2ea572579520198d51"
+        },
+        {
+            "file": "garden-diversity-15.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/garden-diversity-15.webp at a67d22671 (edit target)",
+                "packages/ui/src/GameIcons/assets/garden-island.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice garden-diversity achievement award. Image 1 is the exact current achievement tier edit target. Images 2 onward are approved Gredice UI geometry, lighting, timber, foliage and produce materials. Preserve the original silhouette, three-quarter angle, major parts, motif arrangement, base and palette hierarchy including grade-specific landmarks. Upgrade surfaces to the current rounded toy-diorama style: broad softened bevels, matte painted soft surfaces, modest warm upper-left highlights, cool muted side shadows, gently blended green foliage and plain quiet timber. Use clear large produce masses with bold distinct orange, purple, red and green accents. Preserve this tier's exact complexity relative to lower and higher ranks, with easy-to-identify large masses at 32 and 64 CSS px. One unified trophy illustration on its existing integrated pedestal, with true clean alpha background outside and inside its real open gaps, no square backdrop, floor, text, letters, tier numerals, people, cartoon face, glowing effect, frame, metallic glare or cast shadow beyond the base. Compact centered complete silhouette with generous margin and all original components visible. This tier shows: One compact square terraced garden with three ascending soil-bed levels around simple pale gray stairs at its front. Preserve teal-rimmed timber and stone beds filled with low lime lettuce, red tomatoes, dark-purple eggplant and orange carrots, a thin green upright tomato stem on the tallest tier, and pale stone posts. The viewer can see all three height levels and the ascending paths. This tier uses a square footprint, rather than a round amphitheater.",
+            "processing": "Trim transparent margins and clear alpha below 4/255 before resampling. Fit within the prior award silhouette bounds. Center in those horizontal bounds and align along the same lower edge on a 512 × 512 canvas. Encode WebP at quality 90 and alpha quality 100.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/garden-diversity-15.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "49f881436060cba9dca9d038f5aff33c522c2a474845a4edd37953b7472ae955"
+        },
+        {
+            "file": "garden-diversity-20.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/garden-diversity-20.webp at a67d22671 (edit target)",
+                "packages/ui/src/GameIcons/assets/garden-island.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice garden-diversity achievement award. Image 1 is the exact current achievement tier edit target. Images 2 onward are approved Gredice UI geometry, lighting, timber, foliage and produce materials. Preserve the original silhouette, three-quarter angle, major parts, motif arrangement, base and palette hierarchy including grade-specific landmarks. Upgrade surfaces to the current rounded toy-diorama style: broad softened bevels, matte painted soft surfaces, modest warm upper-left highlights, cool muted side shadows, gently blended green foliage and plain quiet timber. Use clear large produce masses with bold distinct orange, purple, red and green accents. Preserve this tier's exact complexity relative to lower and higher ranks, with easy-to-identify large masses at 32 and 64 CSS px. One unified trophy illustration on its existing integrated pedestal, with true clean alpha background outside and inside its real open gaps, no square backdrop, floor, text, letters, tier numerals, people, cartoon face, glowing effect, frame, metallic glare or cast shadow beyond the base. Compact centered complete silhouette with generous margin and all original components visible. This tier shows: A compact single circular tiered garden on a gray stone round base, green planting around a prominent tomato vine climbing the rear center, visible broad teal curved bed rim, abundant orange carrots, purple eggplants and lime leafy forms. Preserve the small bright blue butterfly perched near the curving top of the tomato vine. Rounded leafy forms and broad stone; keep one open rear vine curve, without engineered greenhouse frame.",
+            "processing": "Trim transparent margins and clear alpha below 4/255 before resampling. Fit within the prior award silhouette bounds. Center in those horizontal bounds and align along the same lower edge on a 512 × 512 canvas. Encode WebP at quality 90 and alpha quality 100.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/garden-diversity-20.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "3f2b4276852bfc56ff489aafde93db78077e7708f700abc436d6a3266c7db2d7"
+        },
+        {
+            "file": "garden-diversity-25.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/garden-diversity-25.webp at a67d22671 (edit target)",
+                "packages/ui/src/GameIcons/assets/garden-island.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice garden-diversity achievement award. Image 1 is the exact current achievement tier edit target. Images 2 onward are approved Gredice UI geometry, lighting, timber, foliage and produce materials. Preserve the original silhouette, three-quarter angle, major parts, motif arrangement, base and palette hierarchy including grade-specific landmarks. Upgrade surfaces to the current rounded toy-diorama style: broad softened bevels, matte painted soft surfaces, modest warm upper-left highlights, cool muted side shadows, gently blended green foliage and plain quiet timber. Use clear large produce masses with bold distinct orange, purple, red and green accents. Preserve this tier's exact complexity relative to lower and higher ranks, with easy-to-identify large masses at 32 and 64 CSS px. One unified trophy illustration on its existing integrated pedestal, with true clean alpha background outside and inside its real open gaps, no square backdrop, floor, text, letters, tier numerals, people, cartoon face, glowing effect, frame, metallic glare or cast shadow beyond the base. Compact centered complete silhouette with generous margin and all original components visible. This tier shows: One taller stacked three-level circular terrace, slate circular foundation and three broad distinct turquoise rim levels, topped by clustered red tomatoes spilling gently over the top. Distinct lime greens, purple eggplants and pale orange crops around the lower shelves. Keep the central tier heights and rounded stepped round structure, with no trellis or domes. The top has small green plants and red fruit only.",
+            "processing": "Trim transparent margins and clear alpha below 4/255 before resampling. Fit within the prior award silhouette bounds. Center in those horizontal bounds and align along the same lower edge on a 512 × 512 canvas. Encode WebP at quality 90 and alpha quality 100.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/garden-diversity-25.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "a70c531841b6e642404b45e9742e328f0c4961cbdd9c77c570046e16ee6604ef"
+        },
+        {
+            "file": "garden-diversity-3.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/garden-diversity-3.webp at a67d22671 (edit target)",
+                "packages/ui/src/GameIcons/assets/garden-island.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice garden-diversity achievement award. Image 1 is the exact current achievement tier edit target. Images 2 onward are approved Gredice UI geometry, lighting, timber, foliage and produce materials. Preserve the original silhouette, three-quarter angle, major parts, motif arrangement, base and palette hierarchy including grade-specific landmarks. Upgrade surfaces to the current rounded toy-diorama style: broad softened bevels, matte painted soft surfaces, modest warm upper-left highlights, cool muted side shadows, gently blended green foliage and plain quiet timber. Use clear large produce masses with bold distinct orange, purple, red and green accents. Preserve this tier's exact complexity relative to lower and higher ranks, with easy-to-identify large masses at 32 and 64 CSS px. One unified trophy illustration on its existing integrated pedestal, with true clean alpha background outside and inside its real open gaps, no square backdrop, floor, text, letters, tier numerals, people, cartoon face, glowing effect, frame, metallic glare or cast shadow beyond the base. Compact centered complete silhouette with generous margin and all original components visible. This tier shows: The first compact small square empty-bottom terracotta raised planter. Preserve three visually distinct plant forms next to one another: low leafy lime lettuce, upright bushier deep green garnish foliage and clear bright red cherry tomatoes. Shallow terracotta-orange box with squat corner posts as ordinary garden joinery. The planter has no separate stone foundation, tier, arch, path or steps at this grade.",
+            "processing": "Trim transparent margins and clear alpha below 4/255 before resampling. Fit within the prior award silhouette bounds. Center in those horizontal bounds and align along the same lower edge on a 512 × 512 canvas. Encode WebP at quality 90 and alpha quality 100.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/garden-diversity-3.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "efed15cffdfd534edae6e27f2cf6da1863638f2a60a0e151a831d75db2ae11dd"
+        },
+        {
+            "file": "garden-diversity-30.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/garden-diversity-30.webp at a67d22671 (edit target)",
+                "packages/ui/src/GameIcons/assets/garden-island.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice garden-diversity achievement award. Image 1 is the exact current achievement tier edit target. Images 2 onward are approved Gredice UI geometry, lighting, timber, foliage and produce materials. Preserve the original silhouette, three-quarter angle, major parts, motif arrangement, base and palette hierarchy including grade-specific landmarks. Upgrade surfaces to the current rounded toy-diorama style: broad softened bevels, matte painted soft surfaces, modest warm upper-left highlights, cool muted side shadows, gently blended green foliage and plain quiet timber. Use clear large produce masses with bold distinct orange, purple, red and green accents. Preserve this tier's exact complexity relative to lower and higher ranks, with easy-to-identify large masses at 32 and 64 CSS px. One unified trophy illustration on its existing integrated pedestal, with true clean alpha background outside and inside its real open gaps, no square backdrop, floor, text, letters, tier numerals, people, cartoon face, glowing effect, frame, metallic glare or cast shadow beyond the base. Compact centered complete silhouette with generous margin and all original components visible. This tier shows: One triangular teal A-frame trellis centered over a square textured growing bed, light gray squared steps and large bright vegetables. Vines thread across tall dark turquoise beams with red tomatoes at top, and carrots, leafy greens and purple crops clearly visible inside the lower bed. Preserve triangular open structure, origination at a low garden step, lower rectangular raised bed and lively green edge foliage.",
+            "processing": "Trim transparent margins and clear alpha below 4/255 before resampling. Fit within the prior award silhouette bounds. Center in those horizontal bounds and align along the same lower edge on a 512 × 512 canvas. Encode WebP at quality 90 and alpha quality 100.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/garden-diversity-30.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "3cd92a5e8bfbebdec9c25e3614525e8f6d26491b7d15cd764a3774db8800d884"
+        },
+        {
+            "file": "garden-diversity-35.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/garden-diversity-35.webp at a67d22671 (edit target)",
+                "packages/ui/src/GameIcons/assets/garden-island.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice garden-diversity achievement award. Image 1 is the exact current achievement tier edit target. Images 2 onward are approved Gredice UI geometry, lighting, timber, foliage and produce materials. Preserve the original silhouette, three-quarter angle, major parts, motif arrangement, base and palette hierarchy including grade-specific landmarks. Upgrade surfaces to the current rounded toy-diorama style: broad softened bevels, matte painted soft surfaces, modest warm upper-left highlights, cool muted side shadows, gently blended green foliage and plain quiet timber. Use clear large produce masses with bold distinct orange, purple, red and green accents. Preserve this tier's exact complexity relative to lower and higher ranks, with easy-to-identify large masses at 32 and 64 CSS px. One unified trophy illustration on its existing integrated pedestal, with true clean alpha background outside and inside its real open gaps, no square backdrop, floor, text, letters, tier numerals, people, cartoon face, glowing effect, frame, metallic glare or cast shadow beyond the base. Compact centered complete silhouette with generous margin and all original components visible. This tier shows: One broad circular planted garden crowned with a clean pale sandstone half-round arbor planted in purple climbing flowers. At center a high upright vertical red tomato vine. Preserve curved turquoise raised-bed band, matching pale stone plinth and broad mixed low crops around the base. Keep the airy stone arch silhouette and fresh separated blooms, easy to distinguish from the teal triangular frame in the neighboring tier.",
+            "processing": "Trim transparent margins and clear alpha below 4/255 before resampling. Fit within the prior award silhouette bounds. Center in those horizontal bounds and align along the same lower edge on a 512 × 512 canvas. Encode WebP at quality 90 and alpha quality 100.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/garden-diversity-35.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "efb2126a6c9ad9a61e4656a3801e9eaefb011a5bd6c4c41d6c58b5d6d2443666"
+        },
+        {
+            "file": "garden-diversity-40.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/garden-diversity-40.webp at a67d22671 (edit target)",
+                "packages/ui/src/GameIcons/assets/garden-island.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice garden-diversity achievement award. Image 1 is the exact current achievement tier edit target. Images 2 onward are approved Gredice UI geometry, lighting, timber, foliage and produce materials. Preserve the original silhouette, three-quarter angle, major parts, motif arrangement, base and palette hierarchy including grade-specific landmarks. Upgrade surfaces to the current rounded toy-diorama style: broad softened bevels, matte painted soft surfaces, modest warm upper-left highlights, cool muted side shadows, gently blended green foliage and plain quiet timber. Use clear large produce masses with bold distinct orange, purple, red and green accents. Preserve this tier's exact complexity relative to lower and higher ranks, with easy-to-identify large masses at 32 and 64 CSS px. One unified trophy illustration on its existing integrated pedestal, with true clean alpha background outside and inside its real open gaps, no square backdrop, floor, text, letters, tier numerals, people, cartoon face, glowing effect, frame, metallic glare or cast shadow beyond the base. Compact centered complete silhouette with generous margin and all original components visible. This tier shows: One single large glass-and-teal greenhouse DOME centered over a creamy stepped beige platform. Preserve curved turquoise structural bars and the small warm copper ornamental finial on its roof, open front arch, tall tomato crop under the dome, and two rich broad crop displays flanking the entry. Original details: side purple blossoms, low teal planting rims, pale rounded circular stone footprint. Keep exactly one domed main building.",
+            "processing": "Trim transparent margins and clear alpha below 4/255 before resampling. Fit within the prior award silhouette bounds. Center in those horizontal bounds and align along the same lower edge on a 512 × 512 canvas. Encode WebP at quality 90 and alpha quality 100.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/garden-diversity-40.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "7de10427ad6538bcbbaaf9c1c6a2f4783872277a985c8a25e074dc10f1075ffd"
+        },
+        {
+            "file": "garden-diversity-45.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/garden-diversity-45.webp at a67d22671 (edit target)",
+                "packages/ui/src/GameIcons/assets/garden-island.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice garden-diversity achievement award. Image 1 is the exact current achievement tier edit target. Images 2 onward are approved Gredice UI geometry, lighting, timber, foliage and produce materials. Preserve the original silhouette, three-quarter angle, major parts, motif arrangement, base and palette hierarchy including grade-specific landmarks. Upgrade surfaces to the current rounded toy-diorama style: broad softened bevels, matte painted soft surfaces, modest warm upper-left highlights, cool muted side shadows, gently blended green foliage and plain quiet timber. Use clear large produce masses with bold distinct orange, purple, red and green accents. Preserve this tier's exact complexity relative to lower and higher ranks, with easy-to-identify large masses at 32 and 64 CSS px. One unified trophy illustration on its existing integrated pedestal, with true clean alpha background outside and inside its real open gaps, no square backdrop, floor, text, letters, tier numerals, people, cartoon face, glowing effect, frame, metallic glare or cast shadow beyond the base. Compact centered complete silhouette with generous margin and all original components visible. This tier shows: The highest lush tier with one taller grand central pale arch filled by a vine of red tomatoes, one small teal curved greenhouse dome to either side, and a single bright blue butterfly centered above the high arch. The foot has original low curved pale stone plinth and steps, turquoise railings and broad separate planting plots with green, red and purple vegetable accents. Preserve the textured welcoming botanical pavilion silhouette, all three major towers, butterfly, and original exact amount of structural complexity without added effects.",
+            "processing": "Trim transparent margins and clear alpha below 4/255 before resampling. Fit within the prior award silhouette bounds. Center in those horizontal bounds and align along the same lower edge on a 512 × 512 canvas. Encode WebP at quality 90 and alpha quality 100.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/garden-diversity-45.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "ef9b7e39f911b0c96dcf487fc661dd02c939ea2afa478c11ac490c57245c9f4e"
+        },
+        {
+            "file": "garden-diversity-5.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/garden-diversity-5.webp at a67d22671 (edit target)",
+                "packages/ui/src/GameIcons/assets/garden-island.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: Gredice garden-diversity achievement award. Image 1 is the exact current achievement tier edit target. Images 2 onward are approved Gredice UI geometry, lighting, timber, foliage and produce materials. Preserve the original silhouette, three-quarter angle, major parts, motif arrangement, base and palette hierarchy including grade-specific landmarks. Upgrade surfaces to the current rounded toy-diorama style: broad softened bevels, matte painted soft surfaces, modest warm upper-left highlights, cool muted side shadows, gently blended green foliage and plain quiet timber. Use clear large produce masses with bold distinct orange, purple, red and green accents. Preserve this tier's exact complexity relative to lower and higher ranks, with easy-to-identify large masses at 32 and 64 CSS px. One unified trophy illustration on its existing integrated pedestal, with true clean alpha background outside and inside its real open gaps, no square backdrop, floor, text, letters, tier numerals, people, cartoon face, glowing effect, frame, metallic glare or cast shadow beyond the base. Compact centered complete silhouette with generous margin and all original components visible. This tier shows: One shallow square honey-terra cotta slat raised bed on a low square stone edging, filled with five clearly distinct plant silhouettes where possible, including squat lime lettuce, broad dark-purple eggplant, orange carrots with leaves, red tomato and an upright leafy herb. A few leaf accents around the base. Keep the square footprint and sturdy light blue-gray foundation with block seams.",
+            "processing": "Trim transparent margins and clear alpha below 4/255 before resampling. Fit within the prior award silhouette bounds. Center in those horizontal bounds and align along the same lower edge on a 512 × 512 canvas. Encode WebP at quality 90 and alpha quality 100.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/garden-diversity-5.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "31969f72200b62d5ad68c325b5371a5f4bd742691bef6a48a42d3d16d33e9cb2"
+        },
+        {
+            "file": "harvest-1.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/harvest-1.webp",
+                "packages/ui/src/GameIcons/assets/harvest-ready.webp",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: ONE existing Gredice garden achievement illustration. Image 1 is the existing award to migrate. Preserve exactly the original award type, viewing angle and signature silhouette, relative sizes, number and kind of major objects, tier-specific accents, colour hierarchy and basic arrangement. Maintain the distinctive individual grade and its level of detail as depicted in Image 1. Redraw the entire artwork in the Gredice sunny toy garden style: chunky smoothly rounded solid masses, broad soft bevels, matte painted finishes, naturally saturated greens and orange, soft warm upper-left highlights and gentle cool slightly mauve shaded sides. Model big details as simple forms and shade smoothly. Refresh surfaces and round geometry without adding, removing or reinterpreting components. A bold compact silhouette should read at 32 and 64 pixels. One centered standalone illustration, complete and isolated on true alpha, including visible space between the objects. No bevel facets, flat illustration, checkerboard, room, floor outside the attached foundation, ground shadows, outside dust, new emblem, new props, people, words, numbers, UI or watermark. Image 2 is a reference only for the current smooth rounded carrot form and green leaf tops. Image 3 is a reference only for the current softly rounded honey timber crates and rich rounded fruit palette. The original subject brief was: One carrot resting on a plain wooden token. Use that brief to identify the intended award while using Image 1 for the exact individual design.",
+            "processing": "Trim transparent margins after clearing alpha values below 4 of 255. Fit inside the source artwork’s 476 × 480 content rectangle on a 512 × 512 canvas. Preserve its 16 px baseline margin. Encode as WebP quality 90 with full-quality alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/harvest-1.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "11ca947bf2905a9f5178d3f67d635ffa121f4381ae72843920c77a714d648ff7"
+        },
+        {
+            "file": "harvest-10.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/harvest-10.webp",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp",
+                "apps/www/public/assets/operation-icons/illustrated/harvestRaisedBedMature.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: ONE existing Gredice garden achievement illustration. Image 1 is the existing award to migrate. Preserve exactly the original award type, viewing angle and signature silhouette, relative sizes, number and kind of major objects, tier-specific accents, colour hierarchy and basic arrangement. Maintain the distinctive individual grade and its level of detail as depicted in Image 1. Redraw the entire artwork in the Gredice sunny toy garden style: chunky smoothly rounded solid masses, broad soft bevels, matte painted finishes, naturally saturated greens and orange, soft warm upper-left highlights and gentle cool slightly mauve shaded sides. Model big details as simple forms and shade smoothly. Refresh surfaces and round geometry without adding, removing or reinterpreting components. A bold compact silhouette should read at 32 and 64 pixels. One centered standalone illustration, complete and isolated on true alpha, including visible space between the objects. No bevel facets, flat illustration, checkerboard, room, floor outside the attached foundation, ground shadows, outside dust, new emblem, new props, people, words, numbers, UI or watermark. Image 2 is a reference only for the current softly rounded honey timber crates and rich rounded fruit palette. Image 3 is a reference only for the current softly rounded honey timber, ripe tomatoes, and rich garden material palette. The original subject brief was: Small wooden produce bowl with two distinct vegetables. Use that brief to identify the intended award while using Image 1 for the exact individual design.",
+            "processing": "Trim transparent margins after clearing alpha values below 48 of 255. Fit inside the source artwork’s 479 × 480 content rectangle on a 512 × 512 canvas. Preserve its 16 px baseline margin. Encode as WebP quality 90 with full-quality alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/harvest-10.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "6f357516a90701f6d2c44e58111b14c12304c463b22e9f17042a906c8f848855"
+        },
+        {
+            "file": "harvest-100.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/harvest-100.webp",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp",
+                "apps/www/public/assets/operation-icons/illustrated/harvestRaisedBedMature.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: ONE existing Gredice garden achievement illustration. Image 1 is the existing award to migrate. Preserve exactly the original award type, viewing angle and signature silhouette, relative sizes, number and kind of major objects, tier-specific accents, colour hierarchy and basic arrangement. Maintain the distinctive individual grade and its level of detail as depicted in Image 1. Redraw the entire artwork in the Gredice sunny toy garden style: chunky smoothly rounded solid masses, broad soft bevels, matte painted finishes, naturally saturated greens and orange, soft warm upper-left highlights and gentle cool slightly mauve shaded sides. Model big details as simple forms and shade smoothly. Refresh surfaces and round geometry without adding, removing or reinterpreting components. A bold compact silhouette should read at 32 and 64 pixels. One centered standalone illustration, complete and isolated on true alpha, including visible space between the objects. No bevel facets, flat illustration, checkerboard, room, floor outside the attached foundation, ground shadows, outside dust, new emblem, new props, people, words, numbers, UI or watermark. Image 2 is a reference only for the current softly rounded honey timber crates and rich rounded fruit palette. Image 3 is a reference only for the current softly rounded honey timber, ripe tomatoes, and rich garden material palette. The original subject brief was: Silver-trimmed harvest crate on a low stone base. Use that brief to identify the intended award while using Image 1 for the exact individual design.",
+            "processing": "Trim transparent margins after clearing alpha values below 4 of 255. Fit inside the source artwork’s 460 × 480 content rectangle on a 512 × 512 canvas. Preserve its 16 px baseline margin. Encode as WebP quality 90 with full-quality alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/harvest-100.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "f66a8fc3de4233196f5357d2fa7b34c58f05d349819bdd494b20bb9e8eb6bd81"
+        },
+        {
+            "file": "harvest-150.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/harvest-150.webp",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp",
+                "apps/www/public/assets/operation-icons/illustrated/harvestRaisedBedMature.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: ONE existing Gredice garden achievement illustration. Image 1 is the existing award to migrate. Preserve exactly the original award type, viewing angle and signature silhouette, relative sizes, number and kind of major objects, tier-specific accents, colour hierarchy and basic arrangement. Maintain the distinctive individual grade and its level of detail as depicted in Image 1. Redraw the entire artwork in the Gredice sunny toy garden style: chunky smoothly rounded solid masses, broad soft bevels, matte painted finishes, naturally saturated greens and orange, soft warm upper-left highlights and gentle cool slightly mauve shaded sides. Model big details as simple forms and shade smoothly. Refresh surfaces and round geometry without adding, removing or reinterpreting components. A bold compact silhouette should read at 32 and 64 pixels. One centered standalone illustration, complete and isolated on true alpha, including visible space between the objects. No bevel facets, flat illustration, checkerboard, room, floor outside the attached foundation, ground shadows, outside dust, new emblem, new props, people, words, numbers, UI or watermark. Image 2 is a reference only for the current softly rounded honey timber crates and rich rounded fruit palette. Image 3 is a reference only for the current softly rounded honey timber, ripe tomatoes, and rich garden material palette. The original subject brief was: Two stacked produce crates with silver handles and larger produce. Use that brief to identify the intended award while using Image 1 for the exact individual design.",
+            "processing": "Trim transparent margins after clearing alpha values below 4 of 255. Fit inside the source artwork’s 403 × 480 content rectangle on a 512 × 512 canvas. Preserve its 16 px baseline margin. Encode as WebP quality 90 with full-quality alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/harvest-150.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "4741e3bf1ec5fcd45b5ab2e63b34328ea8591f860aceb5b3c572fb7fe2844d63"
+        },
+        {
+            "file": "harvest-20.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/harvest-20.webp",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp",
+                "apps/www/public/assets/operation-icons/illustrated/harvestRaisedBedMature.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: ONE existing Gredice garden achievement illustration. Image 1 is the existing award to migrate. Preserve exactly the original award type, viewing angle and signature silhouette, relative sizes, number and kind of major objects, tier-specific accents, colour hierarchy and basic arrangement. Maintain the distinctive individual grade and its level of detail as depicted in Image 1. Redraw the entire artwork in the Gredice sunny toy garden style: chunky smoothly rounded solid masses, broad soft bevels, matte painted finishes, naturally saturated greens and orange, soft warm upper-left highlights and gentle cool slightly mauve shaded sides. Model big details as simple forms and shade smoothly. Refresh surfaces and round geometry without adding, removing or reinterpreting components. A bold compact silhouette should read at 32 and 64 pixels. One centered standalone illustration, complete and isolated on true alpha, including visible space between the objects. No bevel facets, flat illustration, checkerboard, room, floor outside the attached foundation, ground shadows, outside dust, new emblem, new props, people, words, numbers, UI or watermark. Image 2 is a reference only for the current softly rounded honey timber crates and rich rounded fruit palette. Image 3 is a reference only for the current softly rounded honey timber, ripe tomatoes, and rich garden material palette. The original subject brief was: Copper-trimmed wooden produce basket. Use that brief to identify the intended award while using Image 1 for the exact individual design.",
+            "processing": "Trim transparent margins after clearing alpha values below 4 of 255. Fit inside the source artwork’s 457 × 480 content rectangle on a 512 × 512 canvas. Preserve its 16 px baseline margin. Encode as WebP quality 90 with full-quality alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/harvest-20.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "7521acfdf20720787030a9d784aa2b80a5800f000fb7460d86ed8446793223f8"
+        },
+        {
+            "file": "harvest-200.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/harvest-200.webp",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp",
+                "apps/www/public/assets/operation-icons/illustrated/harvestRaisedBedMature.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: ONE existing Gredice garden achievement illustration. Image 1 is the existing award to migrate. Preserve exactly the original award type, viewing angle and signature silhouette, relative sizes, number and kind of major objects, tier-specific accents, colour hierarchy and basic arrangement. Maintain the distinctive individual grade and its level of detail as depicted in Image 1. Redraw the entire artwork in the Gredice sunny toy garden style: chunky smoothly rounded solid masses, broad soft bevels, matte painted finishes, naturally saturated greens and orange, soft warm upper-left highlights and gentle cool slightly mauve shaded sides. Model big details as simple forms and shade smoothly. Refresh surfaces and round geometry without adding, removing or reinterpreting components. A bold compact silhouette should read at 32 and 64 pixels. One centered standalone illustration, complete and isolated on true alpha, including visible space between the objects. No bevel facets, flat illustration, checkerboard, room, floor outside the attached foundation, ground shadows, outside dust, new emblem, new props, people, words, numbers, UI or watermark. Image 2 is a reference only for the current softly rounded honey timber crates and rich rounded fruit palette. Image 3 is a reference only for the current softly rounded honey timber, ripe tomatoes, and rich garden material palette. The original subject brief was: Gold-trimmed harvest cart with two large visible wheels. Use that brief to identify the intended award while using Image 1 for the exact individual design.",
+            "processing": "Trim transparent margins after clearing alpha values below 4 of 255. Fit inside the source artwork’s 480 × 447 content rectangle on a 512 × 512 canvas. Preserve its 16 px baseline margin. Encode as WebP quality 90 with full-quality alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/harvest-200.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "c01518a388738b6d8fcdad868d12bf76994fa5b715cac5b415159eec32942c01"
+        },
+        {
+            "file": "harvest-300.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/harvest-300.webp",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp",
+                "apps/www/public/assets/operation-icons/illustrated/harvestRaisedBedMature.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: ONE existing Gredice garden achievement illustration. Image 1 is the existing award to migrate. Preserve exactly the original award type, viewing angle and signature silhouette, relative sizes, number and kind of major objects, tier-specific accents, colour hierarchy and basic arrangement. Maintain the distinctive individual grade and its level of detail as depicted in Image 1. Redraw the entire artwork in the Gredice sunny toy garden style: chunky smoothly rounded solid masses, broad soft bevels, matte painted finishes, naturally saturated greens and orange, soft warm upper-left highlights and gentle cool slightly mauve shaded sides. Model big details as simple forms and shade smoothly. Refresh surfaces and round geometry without adding, removing or reinterpreting components. A bold compact silhouette should read at 32 and 64 pixels. One centered standalone illustration, complete and isolated on true alpha, including visible space between the objects. No bevel facets, flat illustration, checkerboard, room, floor outside the attached foundation, ground shadows, outside dust, new emblem, new props, people, words, numbers, UI or watermark. Image 2 is a reference only for the current softly rounded honey timber crates and rich rounded fruit palette. Image 3 is a reference only for the current softly rounded honey timber, ripe tomatoes, and rich garden material palette. The original subject brief was: An abundant raised harvest basket in a tall gold carrying frame. Use that brief to identify the intended award while using Image 1 for the exact individual design.",
+            "processing": "Trim transparent margins after clearing alpha values below 4 of 255. Fit inside the source artwork’s 405 × 480 content rectangle on a 512 × 512 canvas. Preserve its 16 px baseline margin. Encode as WebP quality 90 with full-quality alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/harvest-300.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "0d37bfd3615ef84910d2fac05c0f3b68060997a2d5e91370037f2fdbab2f65d5"
+        },
+        {
+            "file": "harvest-50.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/harvest-50.webp",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp",
+                "apps/www/public/assets/operation-icons/illustrated/harvestRaisedBedMature.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: ONE existing Gredice garden achievement illustration. Image 1 is the existing award to migrate. Preserve exactly the original award type, viewing angle and signature silhouette, relative sizes, number and kind of major objects, tier-specific accents, colour hierarchy and basic arrangement. Maintain the distinctive individual grade and its level of detail as depicted in Image 1. Redraw the entire artwork in the Gredice sunny toy garden style: chunky smoothly rounded solid masses, broad soft bevels, matte painted finishes, naturally saturated greens and orange, soft warm upper-left highlights and gentle cool slightly mauve shaded sides. Model big details as simple forms and shade smoothly. Refresh surfaces and round geometry without adding, removing or reinterpreting components. A bold compact silhouette should read at 32 and 64 pixels. One centered standalone illustration, complete and isolated on true alpha, including visible space between the objects. No bevel facets, flat illustration, checkerboard, room, floor outside the attached foundation, ground shadows, outside dust, new emblem, new props, people, words, numbers, UI or watermark. Image 2 is a reference only for the current softly rounded honey timber crates and rich rounded fruit palette. Image 3 is a reference only for the current softly rounded honey timber, ripe tomatoes, and rich garden material palette. The original subject brief was: A low produce crate with a substantial copper carrying frame. Use that brief to identify the intended award while using Image 1 for the exact individual design.",
+            "processing": "Trim transparent margins after clearing alpha values below 4 of 255. Fit inside the source artwork’s 480 × 439 content rectangle on a 512 × 512 canvas. Preserve its 16 px baseline margin. Encode as WebP quality 90 with full-quality alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/harvest-50.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "cb6b9916239962d478f8ca4c7095b2f3b0ce47b5166ea270afd1927e57138154"
+        },
+        {
+            "file": "harvest-500.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/harvest-500.webp",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp",
+                "apps/www/public/assets/operation-icons/illustrated/harvestRaisedBedMature.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: ONE existing Gredice garden achievement illustration. Image 1 is the existing award to migrate. Preserve exactly the original award type, viewing angle and signature silhouette, relative sizes, number and kind of major objects, tier-specific accents, colour hierarchy and basic arrangement. Maintain the distinctive individual grade and its level of detail as depicted in Image 1. Redraw the entire artwork in the Gredice sunny toy garden style: chunky smoothly rounded solid masses, broad soft bevels, matte painted finishes, naturally saturated greens and orange, soft warm upper-left highlights and gentle cool slightly mauve shaded sides. Model big details as simple forms and shade smoothly. Refresh surfaces and round geometry without adding, removing or reinterpreting components. A bold compact silhouette should read at 32 and 64 pixels. One centered standalone illustration, complete and isolated on true alpha, including visible space between the objects. No bevel facets, flat illustration, checkerboard, room, floor outside the attached foundation, ground shadows, outside dust, new emblem, new props, people, words, numbers, UI or watermark. Image 2 is a reference only for the current softly rounded honey timber crates and rich rounded fruit palette. Image 3 is a reference only for the current softly rounded honey timber, ripe tomatoes, and rich garden material palette. The original subject brief was: Grand gold-and-wood bounty chest, large produce and a sunflower/laurel crest. Use that brief to identify the intended award while using Image 1 for the exact individual design.",
+            "processing": "Trim transparent margins after clearing alpha values below 4 of 255. Fit inside the source artwork’s 439 × 480 content rectangle on a 512 × 512 canvas. Preserve its 16 px baseline margin. Encode as WebP quality 90 with full-quality alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/harvest-500.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "4a1e297a5dd4ffe4c97367bf2068dc277e5c8d93068e2858ebeea1c7aae1620e"
+        },
+        {
+            "file": "planting-1.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/planting-1.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: one standalone Gredice achievement award. Image 1 is the existing award to migrate and the exact design/crop target. Image 2 supplies the approved smooth leaf volumes, raised stem and muted terracotta soil as appropriate. A humble single early sprout, one stout central stem and exactly two wide green leaves of different sizes, rooted in a low circular terracotta earth token. Preserve the rim around the root and a little irregular earth in the soil center. Keep the token low and visually distinct from the standing nursery pot of the next tier; no copper band, support leaves or flowers. In the currently approved Gredice garden style, use thick gently rounded forms with smooth rolled bevels and broad readable surfaces, matte ceramics, wood, stone and painted metal, restrained warm upper-left highlights, cooler lilac shaded planes, and quiet clean soil. Treat water as soft chunky solid cyan shapes, with blue gradients in the deep sections. Preserve Image 1's subject and arrangement, the same composition, tier distinctness, outline and scale of the whole; round hard bevels and replace angular faceting. Use the same angle and complete silhouette, generous safe margins, clear at 32 and 64 px. The attached soil or trophy pedestal is part of the one coherent award. Genuine transparent alpha throughout the space around the award and through genuine open holes; no ground, stage, grey background, checkerboard, external cast shadow, border, medal outline, extra elements, detached decorations, text, letters, numbers, watermark or label.",
+            "processing": "Clear alpha values below 4 of 255, trim the transparent margin, fit the full award within 480 px, center horizontally and align to the 16 px bottom margin on a 512 × 512 transparent WebP at quality 90. Preserve remaining generated alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/planting-1.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "82262548998788b3eb2cc7dc339aeca6ec43f6ac97defd0ad4734f4a5097eada"
+        },
+        {
+            "file": "planting-10.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/planting-10.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: one standalone Gredice achievement award. Image 1 is the existing award to migrate and the exact design/crop target. Image 2 supplies the approved smooth leaf volumes, raised stem and muted terracotta soil as appropriate. One substantial young green sprout with two broad leaves in an upright single stout terracotta nursery pot. Preserve the warm orange rolled rim and a shallow body step below it, cinnamon soil, and the original three small supporting leaves hugging the pot’s outside at soil level. Keep the pot appreciably taller than the first award's soil token; no blossom, extra sprout or metal fitting. In the currently approved Gredice garden style, use thick gently rounded forms with smooth rolled bevels and broad readable surfaces, matte ceramics, wood, stone and painted metal, restrained warm upper-left highlights, cooler lilac shaded planes, and quiet clean soil. Treat water as soft chunky solid cyan shapes, with blue gradients in the deep sections. Preserve Image 1's subject and arrangement, the same composition, tier distinctness, outline and scale of the whole; round hard bevels and replace angular faceting. Use the same angle and complete silhouette, generous safe margins, clear at 32 and 64 px. The attached soil or trophy pedestal is part of the one coherent award. Genuine transparent alpha throughout the space around the award and through genuine open holes; no ground, stage, grey background, checkerboard, external cast shadow, border, medal outline, extra elements, detached decorations, text, letters, numbers, watermark or label.",
+            "processing": "Clear alpha values below 4 of 255, trim the transparent margin, fit the full award within 480 px, center horizontally and align to the 16 px bottom margin on a 512 × 512 transparent WebP at quality 90. Preserve remaining generated alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/planting-10.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "dab3aee1a6973b16924d424d0a392e2a889d5486ebb1888705b84c94c1c2e4ac"
+        },
+        {
+            "file": "planting-100.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/planting-100.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: one standalone Gredice achievement award. Image 1 is the existing award to migrate and the exact design/crop target. Image 2 supplies the approved rounded warm timber rails, posts and quiet soil as appropriate. Image 3 supplies the approved smooth leaf volumes, raised stem and muted terracotta soil as appropriate. One silver-rimmed two-tier planter with central large leafy plant. Keep the bottom broad square timber bed with a tall upper square planter nested on top, silver side brackets and substantial cool silver-gray posts/rails, warm brown timber between the bars, and subtle greens around the lower level. Preserve the bold leafy top, stepped layered profile and cool silver accents; no roof, dome or gold. In the currently approved Gredice garden style, use thick gently rounded forms with smooth rolled bevels and broad readable surfaces, matte ceramics, wood, stone and painted metal, restrained warm upper-left highlights, cooler lilac shaded planes, and quiet clean soil. Treat water as soft chunky solid cyan shapes, with blue gradients in the deep sections. Preserve Image 1's subject and arrangement, the same composition, tier distinctness, outline and scale of the whole; round hard bevels and replace angular faceting. Use the same angle and complete silhouette, generous safe margins, clear at 32 and 64 px. The attached soil or trophy pedestal is part of the one coherent award. Genuine transparent alpha throughout the space around the award and through genuine open holes; no ground, stage, grey background, checkerboard, external cast shadow, border, medal outline, extra elements, detached decorations, text, letters, numbers, watermark or label.",
+            "processing": "Clear alpha values below 4 of 255, trim the transparent margin, fit the full award within 480 px, center horizontally and align to the 16 px bottom margin on a 512 × 512 transparent WebP at quality 90. Preserve remaining generated alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/planting-100.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "d952b0508a873be25a4c908edd1c64588f67004da547f4c9ed2d32747128b2aa"
+        },
+        {
+            "file": "planting-150.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/planting-150.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: one standalone Gredice achievement award. Image 1 is the existing award to migrate and the exact design/crop target. Image 2 supplies the approved rounded warm timber rails, posts and quiet soil as appropriate. Image 3 supplies the approved smooth leaf volumes, raised stem and muted terracotta soil as appropriate. One small silver-framed peaked greenhouse sculpture with open front and a healthy broad leafy plant inside. Preserve Image 1's clean slate-silver roof outline with three large supporting bars and gently blue transparent side glazing, low honey wood bed lifted by a few silver corner feet, thin gold details at the roof finial and post corners, and low rounded green leaf details. Greenhouse shape and cool silver must stand apart from the preceding open tiered planter. No secondary roof, no text. In the currently approved Gredice garden style, use thick gently rounded forms with smooth rolled bevels and broad readable surfaces, matte ceramics, wood, stone and painted metal, restrained warm upper-left highlights, cooler lilac shaded planes, and quiet clean soil. Treat water as soft chunky solid cyan shapes, with blue gradients in the deep sections. Preserve Image 1's subject and arrangement, the same composition, tier distinctness, outline and scale of the whole; round hard bevels and replace angular faceting. Use the same angle and complete silhouette, generous safe margins, clear at 32 and 64 px. The attached soil or trophy pedestal is part of the one coherent award. Genuine transparent alpha throughout the space around the award and through genuine open holes; no ground, stage, grey background, checkerboard, external cast shadow, border, medal outline, extra elements, detached decorations, text, letters, numbers, watermark or label.",
+            "processing": "Clear alpha values below 4 of 255, trim the transparent margin, fit the full award within 480 px, center horizontally and align to the 16 px bottom margin on a 512 × 512 transparent WebP at quality 90. Preserve remaining generated alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/planting-150.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "2213d5bab11b00ade95da41208a04111a57c2b757b32ffbb6e133680767f002c"
+        },
+        {
+            "file": "planting-20.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/planting-20.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: one standalone Gredice achievement award. Image 1 is the existing award to migrate and the exact design/crop target. Image 2 supplies the approved rounded warm timber rails, posts and quiet soil as appropriate. Image 3 supplies the approved smooth leaf volumes, raised stem and muted terracotta soil as appropriate. One short rectangular raised bed with exactly two sprouts, the small one on the left and larger one at the back right as in Image 1. Keep the golden honey wood rails, orange copper rounded corner braces and small visible copper fasteners, and quiet earth. Match Image 1's orientation and moderately low sidewall; no pot, flower, stone or silver. In the currently approved Gredice garden style, use thick gently rounded forms with smooth rolled bevels and broad readable surfaces, matte ceramics, wood, stone and painted metal, restrained warm upper-left highlights, cooler lilac shaded planes, and quiet clean soil. Treat water as soft chunky solid cyan shapes, with blue gradients in the deep sections. Preserve Image 1's subject and arrangement, the same composition, tier distinctness, outline and scale of the whole; round hard bevels and replace angular faceting. Use the same angle and complete silhouette, generous safe margins, clear at 32 and 64 px. The attached soil or trophy pedestal is part of the one coherent award. Genuine transparent alpha throughout the space around the award and through genuine open holes; no ground, stage, grey background, checkerboard, external cast shadow, border, medal outline, extra elements, detached decorations, text, letters, numbers, watermark or label.",
+            "processing": "Clear alpha values below 4 of 255, trim the transparent margin, fit the full award within 480 px, center horizontally and align to the 16 px bottom margin on a 512 × 512 transparent WebP at quality 90. Preserve remaining generated alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/planting-20.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "6a2997bb87f280e5ab80eb379ca7474484d73957e7fc4a70705b06ff8b473db3"
+        },
+        {
+            "file": "planting-200.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/planting-200.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: one standalone Gredice achievement award. Image 1 is the existing award to migrate and the exact design/crop target. Image 2 supplies the approved rounded warm timber rails, posts and quiet soil as appropriate. Image 3 supplies the approved smooth leaf volumes, raised stem and muted terracotta soil as appropriate. One mature central leafy plant rising from a rounded bright golden pedestal planter, two broad tall green laurels curling upward at its sides, and the existing short circular base with alternating cool silver and golden blocks plus a large central golden facet-shaped emblem softened into a clean dimensional form. Keep this simpler trophy narrower and lower than the next two monuments. No flower or steps; gold remains a defining material. In the currently approved Gredice garden style, use thick gently rounded forms with smooth rolled bevels and broad readable surfaces, matte ceramics, wood, stone and painted metal, restrained warm upper-left highlights, cooler lilac shaded planes, and quiet clean soil. Treat water as soft chunky solid cyan shapes, with blue gradients in the deep sections. Preserve Image 1's subject and arrangement, the same composition, tier distinctness, outline and scale of the whole; round hard bevels and replace angular faceting. Use the same angle and complete silhouette, generous safe margins, clear at 32 and 64 px. The attached soil or trophy pedestal is part of the one coherent award. Genuine transparent alpha throughout the space around the award and through genuine open holes; no ground, stage, grey background, checkerboard, external cast shadow, border, medal outline, extra elements, detached decorations, text, letters, numbers, watermark or label.",
+            "processing": "Clear alpha values below 4 of 255, trim the transparent margin, fit the full award within 480 px, center horizontally and align to the 16 px bottom margin on a 512 × 512 transparent WebP at quality 90. Preserve remaining generated alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/planting-200.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "3e33f4ed85215b1a4389f056f8b5bde38aed2f8c9d8469e295ac7071c0e986b6"
+        },
+        {
+            "file": "planting-300.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/planting-300.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: one standalone Gredice achievement award. Image 1 is the existing award to migrate and the exact design/crop target. Image 2 supplies the approved rounded warm timber rails, posts and quiet soil as appropriate. Image 3 supplies the approved smooth leaf volumes, raised stem and muted terracotta soil as appropriate. One wide gold-framed stacked garden monument: two planted tiers with broad green leaves and pale cream daisy-like buds, two high sweeping gold side arcs capped by a single small golden sunflower, thick green laurels flanking it. Preserve its gold-and-slate stepped footprint and broad undivided full-width front planter edge. Do not add central stairs or enlarge the flower; the following award owns those cues. In the currently approved Gredice garden style, use thick gently rounded forms with smooth rolled bevels and broad readable surfaces, matte ceramics, wood, stone and painted metal, restrained warm upper-left highlights, cooler lilac shaded planes, and quiet clean soil. Treat water as soft chunky solid cyan shapes, with blue gradients in the deep sections. Preserve Image 1's subject and arrangement, the same composition, tier distinctness, outline and scale of the whole; round hard bevels and replace angular faceting. Use the same angle and complete silhouette, generous safe margins, clear at 32 and 64 px. The attached soil or trophy pedestal is part of the one coherent award. Genuine transparent alpha throughout the space around the award and through genuine open holes; no ground, stage, grey background, checkerboard, external cast shadow, border, medal outline, extra elements, detached decorations, text, letters, numbers, watermark or label.",
+            "processing": "Clear alpha values below 4 of 255, trim the transparent margin, fit the full award within 480 px, center horizontally and align to the 16 px bottom margin on a 512 × 512 transparent WebP at quality 90. Preserve remaining generated alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/planting-300.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "2d2055ed855f654d06af2f51c58f8f82130bf1657e4f4e61e0a5b68c75a08ef1"
+        },
+        {
+            "file": "planting-50.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/planting-50.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: one standalone Gredice achievement award. Image 1 is the existing award to migrate and the exact design/crop target. Image 2 supplies the approved rounded warm timber rails, posts and quiet soil as appropriate. Image 3 supplies the approved smooth leaf volumes, raised stem and muted terracotta soil as appropriate. One compact square tall deep nursery raised-bed planter with honey timber horizontal side rails, substantial muted warm copper corner posts and rounded fasteners. Preserve the young flowering plant with broad green leaves, one large pale ivory-yellow blossom and the little pale buds, leaving soil in view. The deep box and central pale bloom identify this higher copper tier. No extra seedlings or container. In the currently approved Gredice garden style, use thick gently rounded forms with smooth rolled bevels and broad readable surfaces, matte ceramics, wood, stone and painted metal, restrained warm upper-left highlights, cooler lilac shaded planes, and quiet clean soil. Treat water as soft chunky solid cyan shapes, with blue gradients in the deep sections. Preserve Image 1's subject and arrangement, the same composition, tier distinctness, outline and scale of the whole; round hard bevels and replace angular faceting. Use the same angle and complete silhouette, generous safe margins, clear at 32 and 64 px. The attached soil or trophy pedestal is part of the one coherent award. Genuine transparent alpha throughout the space around the award and through genuine open holes; no ground, stage, grey background, checkerboard, external cast shadow, border, medal outline, extra elements, detached decorations, text, letters, numbers, watermark or label.",
+            "processing": "Clear alpha values below 4 of 255, trim the transparent margin, fit the full award within 480 px, center horizontally and align to the 16 px bottom margin on a 512 × 512 transparent WebP at quality 90. Preserve remaining generated alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/planting-50.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "ced223b473b056d67aa67eeedef5ee5a9b2ab3dccb10a822c919ea1b08a95918"
+        },
+        {
+            "file": "planting-500.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/planting-500.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: one standalone Gredice achievement award. Image 1 is the existing award to migrate and the exact design/crop target. Image 2 supplies the approved rounded warm timber rails, posts and quiet soil as appropriate. Image 3 supplies the approved smooth leaf volumes, raised stem and muted terracotta soil as appropriate. The grand final planting monument. Keep a single oversized golden sunflower above two broad densely planted terraced beds, two gold rounded uprights and a deep emerald laurel arch, a clear short SILVER-GRAY CENTRAL STAIR ascending from the front toward the sunflower, and gold detailed corner blocks on the broad base. Preserve the silhouette with an open upper arch and distinguish it from the previous tier’s smaller flower and continuous front rail. Keep all foliage attached. In the currently approved Gredice garden style, use thick gently rounded forms with smooth rolled bevels and broad readable surfaces, matte ceramics, wood, stone and painted metal, restrained warm upper-left highlights, cooler lilac shaded planes, and quiet clean soil. Treat water as soft chunky solid cyan shapes, with blue gradients in the deep sections. Preserve Image 1's subject and arrangement, the same composition, tier distinctness, outline and scale of the whole; round hard bevels and replace angular faceting. Use the same angle and complete silhouette, generous safe margins, clear at 32 and 64 px. The attached soil or trophy pedestal is part of the one coherent award. Genuine transparent alpha throughout the space around the award and through genuine open holes; no ground, stage, grey background, checkerboard, external cast shadow, border, medal outline, extra elements, detached decorations, text, letters, numbers, watermark or label.",
+            "processing": "Clear alpha values below 4 of 255, trim the transparent margin, fit the full award within 480 px, center horizontally and align to the 16 px bottom margin on a 512 × 512 transparent WebP at quality 90. Preserve remaining generated alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/planting-500.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "5c8e1d0fe1b3d7ceae5ef878049b4aee558031829d17a702d4f51d9a17311739"
+        },
+        {
+            "file": "registration.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/registration.webp",
+                "docs/game-party-style/in-game-after.png",
+                "packages/ui/src/GameIcons/assets/seedling.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: ONE existing Gredice garden achievement illustration. Image 1 is the existing award to migrate. Preserve exactly the original award type, viewing angle and signature silhouette, relative sizes, number and kind of major objects, tier-specific accents, colour hierarchy and basic arrangement. Maintain the distinctive individual grade and its level of detail as depicted in Image 1. Redraw the entire artwork in the Gredice sunny toy garden style: chunky smoothly rounded solid masses, broad soft bevels, matte painted finishes, naturally saturated greens and orange, soft warm upper-left highlights and gentle cool slightly mauve shaded sides. Model big details as simple forms and shade smoothly. Refresh surfaces and round geometry without adding, removing or reinterpreting components. A bold compact silhouette should read at 32 and 64 pixels. One centered standalone illustration, complete and isolated on true alpha, including visible space between the objects. No bevel facets, flat illustration, checkerboard, room, floor outside the attached foundation, ground shadows, outside dust, new emblem, new props, people, words, numbers, UI or watermark. Image 2 is a reference only for actual current game set material and colors, rounded garden structure, leafy greens. Image 3 is a reference only for the current rounded seedling leaves, rich green palette and matte cinnamon tones. The original subject brief was: Small wooden garden gate with a sunflower welcome emblem; friendly and humble. Use that brief to identify the intended award while using Image 1 for the exact individual design.",
+            "processing": "Trim transparent margins after clearing alpha values below 4 of 255. Fit inside the source artwork’s 480 × 425 content rectangle on a 512 × 512 canvas. Preserve its 16 px baseline margin. Encode as WebP quality 90 with full-quality alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/registration.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "fe597fbeb46f30ba08426fab375abfdbeb0dc2c67129b592c734df8f454270c5"
+        },
+        {
+            "file": "season-2026-autumn.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/season-2026-autumn.webp",
+                "docs/game-party-style/in-game-after.png",
+                "apps/www/public/assets/operation-icons/illustrated/harvestRaisedBedMature.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: ONE existing Gredice garden achievement illustration. Image 1 is the existing award to migrate. Preserve exactly the original award type, viewing angle and signature silhouette, relative sizes, number and kind of major objects, tier-specific accents, colour hierarchy and basic arrangement. Maintain the distinctive individual grade and its level of detail as depicted in Image 1. Redraw the entire artwork in the Gredice sunny toy garden style: chunky smoothly rounded solid masses, broad soft bevels, matte painted finishes, naturally saturated greens and orange, soft warm upper-left highlights and gentle cool slightly mauve shaded sides. Model big details as simple forms and shade smoothly. Refresh surfaces and round geometry without adding, removing or reinterpreting components. A bold compact silhouette should read at 32 and 64 pixels. One centered standalone illustration, complete and isolated on true alpha, including visible space between the objects. No bevel facets, flat illustration, checkerboard, room, floor outside the attached foundation, ground shadows, outside dust, new emblem, new props, people, words, numbers, UI or watermark. Image 2 is a reference only for actual current game set material and colors, rounded garden structure, leafy greens. Image 3 is a reference only for the current softly rounded honey timber, ripe tomatoes, and rich garden material palette. The original subject brief was: A cozy autumn garden keepsake: one broad orange pumpkin and purple beetroot in a low dark teal harvest basket, on a simple gray stone foot surrounded by two attached broad russet-red and ochre maple leaves. Rich orange, plum, teal and warm wood, substantial smooth sculptural harvest object, no text. Use that brief to identify the intended award while using Image 1 for the exact individual design.",
+            "processing": "Trim transparent margins after clearing alpha values below 4 of 255. Fit inside the source artwork’s 453 × 480 content rectangle on a 512 × 512 canvas. Preserve its 16 px baseline margin. Encode as WebP quality 90 with full-quality alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/season-2026-autumn.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "625dbd4baf0202be04f5a1cd46a9fef2f826d067a3038abc94c919e71e936441"
+        },
+        {
+            "file": "season-2026-spring.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/season-2026-spring.webp",
+                "docs/game-party-style/in-game-after.png",
+                "packages/ui/src/GameIcons/assets/seedling.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: ONE existing Gredice garden achievement illustration. Image 1 is the existing award to migrate. Preserve exactly the original award type, viewing angle and signature silhouette, relative sizes, number and kind of major objects, tier-specific accents, colour hierarchy and basic arrangement. Maintain the distinctive individual grade and its level of detail as depicted in Image 1. Redraw the entire artwork in the Gredice sunny toy garden style: chunky smoothly rounded solid masses, broad soft bevels, matte painted finishes, naturally saturated greens and orange, soft warm upper-left highlights and gentle cool slightly mauve shaded sides. Model big details as simple forms and shade smoothly. Refresh surfaces and round geometry without adding, removing or reinterpreting components. A bold compact silhouette should read at 32 and 64 pixels. One centered standalone illustration, complete and isolated on true alpha, including visible space between the objects. No bevel facets, flat illustration, checkerboard, room, floor outside the attached foundation, ground shadows, outside dust, new emblem, new props, people, words, numbers, UI or watermark. Image 2 is a reference only for actual current game set material and colors, rounded garden structure, leafy greens. Image 3 is a reference only for the current rounded seedling leaves, rich green palette and matte cinnamon tones. The original subject brief was: A small fresh spring garden keepsake: one terracotta seedling bed with bright lime-green young shoots and two pale pink flowers, sheltered by a broad curled green leaf arch with one sculpted clear blue dew droplet. Simple compact organic silhouette, spring growth, no writing. Use that brief to identify the intended award while using Image 1 for the exact individual design.",
+            "processing": "Trim transparent margins after clearing alpha values below 4 of 255. Fit inside the source artwork’s 443 × 480 content rectangle on a 512 × 512 canvas. Preserve its 16 px baseline margin. Encode as WebP quality 90 with full-quality alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/season-2026-spring.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "cf08f298cb7fec4eb12d977f15c48b19847b97a9266e123016d5e2ef5014257a"
+        },
+        {
+            "file": "season-2026-summer.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/season-2026-summer.webp",
+                "docs/game-party-style/in-game-after.png",
+                "apps/www/public/assets/operation-icons/illustrated/harvestRaisedBedMature.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: ONE existing Gredice garden achievement illustration. Image 1 is the existing award to migrate. Preserve exactly the original award type, viewing angle and signature silhouette, relative sizes, number and kind of major objects, tier-specific accents, colour hierarchy and basic arrangement. Maintain the distinctive individual grade and its level of detail as depicted in Image 1. Redraw the entire artwork in the Gredice sunny toy garden style: chunky smoothly rounded solid masses, broad soft bevels, matte painted finishes, naturally saturated greens and orange, soft warm upper-left highlights and gentle cool slightly mauve shaded sides. Model big details as simple forms and shade smoothly. Refresh surfaces and round geometry without adding, removing or reinterpreting components. A bold compact silhouette should read at 32 and 64 pixels. One centered standalone illustration, complete and isolated on true alpha, including visible space between the objects. No bevel facets, flat illustration, checkerboard, room, floor outside the attached foundation, ground shadows, outside dust, new emblem, new props, people, words, numbers, UI or watermark. Image 2 is a reference only for actual current game set material and colors, rounded garden structure, leafy greens. Image 3 is a reference only for the current softly rounded honey timber, ripe tomatoes, and rich garden material palette. The original subject brief was: A sunny summer garden keepsake: a warm wooden raised planter with a ripe red tomato vine and one plump yellow pepper, beside a small blue watering vessel. A small attached sculpted warm yellow sun disk rises behind the broad green foliage on a discreet support. Bold ripe produce, no faces. Use that brief to identify the intended award while using Image 1 for the exact individual design.",
+            "processing": "Trim transparent margins after clearing alpha values below 4 of 255. Fit inside the source artwork’s 424 × 480 content rectangle on a 512 × 512 canvas. Preserve its 16 px baseline margin. Encode as WebP quality 90 with full-quality alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/season-2026-summer.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "b062f534fdc6b0b913c4e63dbf662f7cfa1ee0ae9fd1b7fad4ee6600130e72cf"
+        },
+        {
+            "file": "seed-to-table-1.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/seed-to-table-1.webp",
+                "apps/www/public/assets/operation-icons/illustrated/harvestRaisedBedMature.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: ONE existing Gredice garden achievement illustration. Image 1 is the existing award to migrate. Preserve exactly the original award type, viewing angle and signature silhouette, relative sizes, number and kind of major objects, tier-specific accents, colour hierarchy and basic arrangement. Maintain the distinctive individual grade and its level of detail as depicted in Image 1. Redraw the entire artwork in the Gredice sunny toy garden style: chunky smoothly rounded solid masses, broad soft bevels, matte painted finishes, naturally saturated greens and orange, soft warm upper-left highlights and gentle cool slightly mauve shaded sides. Model big details as simple forms and shade smoothly. Refresh surfaces and round geometry without adding, removing or reinterpreting components. A bold compact silhouette should read at 32 and 64 pixels. One centered standalone illustration, complete and isolated on true alpha, including visible space between the objects. No bevel facets, flat illustration, checkerboard, room, floor outside the attached foundation, ground shadows, outside dust, new emblem, new props, people, words, numbers, UI or watermark. Image 2 is a reference only for the current softly rounded honey timber, ripe tomatoes, and rich garden material palette. Image 3 is a reference only for the current rounded seedling leaves, rich green palette and matte cinnamon tones. The original subject brief was: A humble thick round wooden cutting board holding one freshly picked orange carrot with green leaves and one tiny terracotta seedling pot beside it. Bold simple shapes that connect growing to food. No knife, no eating utensils, no badge. Use that brief to identify the intended award while using Image 1 for the exact individual design.",
+            "processing": "Trim transparent margins after clearing alpha values below 4 of 255. Fit inside the source artwork’s 475 × 480 content rectangle on a 512 × 512 canvas. Preserve its 16 px baseline margin. Encode as WebP quality 90 with full-quality alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/seed-to-table-1.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "7cf4a6a201976a6a2f36b9c441126cbda78b381b0e99d86b315fc60e2a82470c"
+        },
+        {
+            "file": "seed-to-table-10.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/seed-to-table-10.webp",
+                "apps/www/public/assets/operation-icons/illustrated/harvestRaisedBedMature.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: ONE existing Gredice garden achievement illustration. Image 1 is the existing award to migrate. Preserve exactly the original award type, viewing angle and signature silhouette, relative sizes, number and kind of major objects, tier-specific accents, colour hierarchy and basic arrangement. Maintain the distinctive individual grade and its level of detail as depicted in Image 1. Redraw the entire artwork in the Gredice sunny toy garden style: chunky smoothly rounded solid masses, broad soft bevels, matte painted finishes, naturally saturated greens and orange, soft warm upper-left highlights and gentle cool slightly mauve shaded sides. Model big details as simple forms and shade smoothly. Refresh surfaces and round geometry without adding, removing or reinterpreting components. A bold compact silhouette should read at 32 and 64 pixels. One centered standalone illustration, complete and isolated on true alpha, including visible space between the objects. No bevel facets, flat illustration, checkerboard, room, floor outside the attached foundation, ground shadows, outside dust, new emblem, new props, people, words, numbers, UI or watermark. Image 2 is a reference only for the current softly rounded honey timber, ripe tomatoes, and rich garden material palette. Image 3 is a reference only for the current rounded seedling leaves, rich green palette and matte cinnamon tones. The original subject brief was: A sturdy miniature round garden table with green legs and a blue ceramic serving bowl of whole fresh tomatoes, carrots and lettuce, paired with a little terracotta seedling planter on the same tabletop. Silver rim on the bowl. A clear freestanding table silhouette. Use that brief to identify the intended award while using Image 1 for the exact individual design.",
+            "processing": "Trim transparent margins after clearing alpha values below 4 of 255. Fit inside the source artwork’s 377 × 480 content rectangle on a 512 × 512 canvas. Preserve its 16 px baseline margin. Encode as WebP quality 90 with full-quality alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/seed-to-table-10.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "b0c08f289572c1bacdd92b5bb27fc6b0f0ba9ac550cbd5544556ed04fa778d4d"
+        },
+        {
+            "file": "seed-to-table-100.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/seed-to-table-100.webp",
+                "docs/game-party-style/in-game-after.png",
+                "apps/www/public/assets/operation-icons/illustrated/harvestRaisedBedMature.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: ONE existing Gredice garden achievement illustration. Image 1 is the existing award to migrate. Preserve exactly the original award type, viewing angle and signature silhouette, relative sizes, number and kind of major objects, tier-specific accents, colour hierarchy and basic arrangement. Maintain the distinctive individual grade and its level of detail as depicted in Image 1. Redraw the entire artwork in the Gredice sunny toy garden style: chunky smoothly rounded solid masses, broad soft bevels, matte painted finishes, naturally saturated greens and orange, soft warm upper-left highlights and gentle cool slightly mauve shaded sides. Model big details as simple forms and shade smoothly. Refresh surfaces and round geometry without adding, removing or reinterpreting components. A bold compact silhouette should read at 32 and 64 pixels. One centered standalone illustration, complete and isolated on true alpha, including visible space between the objects. No bevel facets, flat illustration, checkerboard, room, floor outside the attached foundation, ground shadows, outside dust, new emblem, new props, people, words, numbers, UI or watermark. Image 2 is a reference only for actual current game set material and colors, rounded garden structure, leafy greens. Image 3 is a reference only for the current softly rounded honey timber, ripe tomatoes, and rich garden material palette. The original subject brief was: A splendid covered garden market cart award: substantial walnut body with two large teal wheels, thick curved striped teal-and-cream fabric canopy on four wooden posts, side planter with a living tomato vine. Front counter overflows with bold blue ceramic bowls of colorful homegrown vegetables and a small terracotta seedling pot. Pale stone oval base, restrained brass axle. Distinct wheeled canopy silhouette, no text, no people. Use that brief to identify the intended award while using Image 1 for the exact individual design.",
+            "processing": "Trim transparent margins after clearing alpha values below 4 of 255. Fit inside the source artwork’s 443 × 480 content rectangle on a 512 × 512 canvas. Preserve its 16 px baseline margin. Encode as WebP quality 90 with full-quality alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/seed-to-table-100.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "c0f15df54768d2bfcd06279060e6fbe33fbf6ef923edbf7202e383deafadeef2"
+        },
+        {
+            "file": "seed-to-table-150.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/seed-to-table-150.webp",
+                "docs/game-party-style/in-game-after.png",
+                "apps/www/public/assets/operation-icons/illustrated/harvestRaisedBedMature.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: ONE existing Gredice garden achievement illustration. Image 1 is the existing award to migrate. Preserve exactly the original award type, viewing angle and signature silhouette, relative sizes, number and kind of major objects, tier-specific accents, colour hierarchy and basic arrangement. Maintain the distinctive individual grade and its level of detail as depicted in Image 1. Redraw the entire artwork in the Gredice sunny toy garden style: chunky smoothly rounded solid masses, broad soft bevels, matte painted finishes, naturally saturated greens and orange, soft warm upper-left highlights and gentle cool slightly mauve shaded sides. Model big details as simple forms and shade smoothly. Refresh surfaces and round geometry without adding, removing or reinterpreting components. A bold compact silhouette should read at 32 and 64 pixels. One centered standalone illustration, complete and isolated on true alpha, including visible space between the objects. No bevel facets, flat illustration, checkerboard, room, floor outside the attached foundation, ground shadows, outside dust, new emblem, new props, people, words, numbers, UI or watermark. Image 2 is a reference only for actual current game set material and colors, rounded garden structure, leafy greens. Image 3 is a reference only for the current softly rounded honey timber, ripe tomatoes, and rich garden material palette. The original subject brief was: A grand farm-to-table outdoor kitchen award: a compact round terracotta wood-fired oven with a tall short chimney and teal ceramic dome at the back, attached walnut preparation counter in front with bright blue bowls of tomatoes, carrots and eggplants. A large green seedling in a pot stands at the counter end, leafy vine around chimney. Slate and limestone base, copper oven door edge. Recognizable oven-dome and chimney silhouette, no flames or smoke. Use that brief to identify the intended award while using Image 1 for the exact individual design.",
+            "processing": "Trim transparent margins after clearing alpha values below 4 of 255. Fit inside the source artwork’s 470 × 478 content rectangle on a 512 × 512 canvas. Preserve its 18 px baseline margin. Encode as WebP quality 90 with full-quality alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/seed-to-table-150.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "6560504108136c4e0bd7203790c8ae9401f950df5fbe9dca63ae98ccce51ba60"
+        },
+        {
+            "file": "seed-to-table-200.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/seed-to-table-200.webp",
+                "docs/game-party-style/in-game-after.png",
+                "apps/www/public/assets/operation-icons/illustrated/harvestRaisedBedMature.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: ONE existing Gredice garden achievement illustration. Image 1 is the existing award to migrate. Preserve exactly the original award type, viewing angle and signature silhouette, relative sizes, number and kind of major objects, tier-specific accents, colour hierarchy and basic arrangement. Maintain the distinctive individual grade and its level of detail as depicted in Image 1. Redraw the entire artwork in the Gredice sunny toy garden style: chunky smoothly rounded solid masses, broad soft bevels, matte painted finishes, naturally saturated greens and orange, soft warm upper-left highlights and gentle cool slightly mauve shaded sides. Model big details as simple forms and shade smoothly. Refresh surfaces and round geometry without adding, removing or reinterpreting components. A bold compact silhouette should read at 32 and 64 pixels. One centered standalone illustration, complete and isolated on true alpha, including visible space between the objects. No bevel facets, flat illustration, checkerboard, room, floor outside the attached foundation, ground shadows, outside dust, new emblem, new props, people, words, numbers, UI or watermark. Image 2 is a reference only for actual current game set material and colors, rounded garden structure, leafy greens. Image 3 is a reference only for the current softly rounded honey timber, ripe tomatoes, and rich garden material palette. The original subject brief was: A magnificent garden feast rotunda: a broad round walnut banquet table with three bold turquoise serving dishes of colorful fresh vegetables under an open octagonal pergola. Six sturdy emerald posts and a terracotta-red shallow pyramidal roof frame the table, with two open front sides revealing produce and a small living seedling planter. Pale stone octagonal two-step base, leafy vines at corners and small brass joints. Strong roofed rotunda silhouette. Use that brief to identify the intended award while using Image 1 for the exact individual design.",
+            "processing": "Trim transparent margins after clearing alpha values below 4 of 255. Fit inside the source artwork’s 428 × 462 content rectangle on a 512 × 512 canvas. Preserve its 29 px baseline margin. Encode as WebP quality 90 with full-quality alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/seed-to-table-200.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "65f856c9de68d0da018fbc765f676861d3bf868db69ce43b159ce09a69523291"
+        },
+        {
+            "file": "seed-to-table-25.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/seed-to-table-25.webp",
+                "apps/www/public/assets/operation-icons/illustrated/harvestRaisedBedMature.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: ONE existing Gredice garden achievement illustration. Image 1 is the existing award to migrate. Preserve exactly the original award type, viewing angle and signature silhouette, relative sizes, number and kind of major objects, tier-specific accents, colour hierarchy and basic arrangement. Maintain the distinctive individual grade and its level of detail as depicted in Image 1. Redraw the entire artwork in the Gredice sunny toy garden style: chunky smoothly rounded solid masses, broad soft bevels, matte painted finishes, naturally saturated greens and orange, soft warm upper-left highlights and gentle cool slightly mauve shaded sides. Model big details as simple forms and shade smoothly. Refresh surfaces and round geometry without adding, removing or reinterpreting components. A bold compact silhouette should read at 32 and 64 pixels. One centered standalone illustration, complete and isolated on true alpha, including visible space between the objects. No bevel facets, flat illustration, checkerboard, room, floor outside the attached foundation, ground shadows, outside dust, new emblem, new props, people, words, numbers, UI or watermark. Image 2 is a reference only for the current softly rounded honey timber, ripe tomatoes, and rich garden material palette. Image 3 is a reference only for the current rounded seedling leaves, rich green palette and matte cinnamon tones. The original subject brief was: A substantial miniature rustic garden serving cart with two large dark wheels, teal wooden shelves and handles, full orange carrots, purple eggplant and red tomatoes in a ceramic bowl on the top shelf, and a green seedling growing in a terracotta planter on the bottom shelf. Restrained brass axle and corner details. A structurally coherent garden-to-kitchen award. Use that brief to identify the intended award while using Image 1 for the exact individual design.",
+            "processing": "Trim transparent margins after clearing alpha values below 4 of 255. Fit inside the source artwork’s 472 × 480 content rectangle on a 512 × 512 canvas. Preserve its 16 px baseline margin. Encode as WebP quality 90 with full-quality alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/seed-to-table-25.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "32814f645c19c38430c23f07cccae569f45d92c6461881f2394bbf10a8eb6462"
+        },
+        {
+            "file": "seed-to-table-300.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/seed-to-table-300.webp",
+                "docs/game-party-style/in-game-after.png",
+                "apps/www/public/assets/operation-icons/illustrated/harvestRaisedBedMature.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: ONE existing Gredice garden achievement illustration. Image 1 is the existing award to migrate. Preserve exactly the original award type, viewing angle and signature silhouette, relative sizes, number and kind of major objects, tier-specific accents, colour hierarchy and basic arrangement. Maintain the distinctive individual grade and its level of detail as depicted in Image 1. Redraw the entire artwork in the Gredice sunny toy garden style: chunky smoothly rounded solid masses, broad soft bevels, matte painted finishes, naturally saturated greens and orange, soft warm upper-left highlights and gentle cool slightly mauve shaded sides. Model big details as simple forms and shade smoothly. Refresh surfaces and round geometry without adding, removing or reinterpreting components. A bold compact silhouette should read at 32 and 64 pixels. One centered standalone illustration, complete and isolated on true alpha, including visible space between the objects. No bevel facets, flat illustration, checkerboard, room, floor outside the attached foundation, ground shadows, outside dust, new emblem, new props, people, words, numbers, UI or watermark. Image 2 is a reference only for actual current game set material and colors, rounded garden structure, leafy greens. Image 3 is a reference only for the current softly rounded honey timber, ripe tomatoes, and rich garden material palette. The original subject brief was: The ultimate seed-to-table harvest hall award: a grand compact miniature open-front garden banquet pavilion with a tall central green curved leaf roof and two lower terracotta side awnings on walnut beams. Beneath, one broad U-shaped wooden serving table holds large cobalt dishes of red tomatoes, orange carrots, purple eggplant and leafy lettuce. Two substantial planted supports grow tomato vines into the roof, a small seedling planter is clearly visible at front. Broad three-step limestone foundation, restrained copper joinery. Three-part roof skyline, monumental but readable, no people, no text. Use that brief to identify the intended award while using Image 1 for the exact individual design.",
+            "processing": "Trim transparent margins after clearing alpha values below 4 of 255. Fit inside the source artwork’s 458 × 478 content rectangle on a 512 × 512 canvas. Preserve its 18 px baseline margin. Encode as WebP quality 90 with full-quality alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/seed-to-table-300.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "cb998b21aee468c52645ea12f236c1b5c99cd99fd7b9d5ce52ae269989459d8d"
+        },
+        {
+            "file": "seed-to-table-5.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/seed-to-table-5.webp",
+                "apps/www/public/assets/operation-icons/illustrated/harvestRaisedBedMature.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: ONE existing Gredice garden achievement illustration. Image 1 is the existing award to migrate. Preserve exactly the original award type, viewing angle and signature silhouette, relative sizes, number and kind of major objects, tier-specific accents, colour hierarchy and basic arrangement. Maintain the distinctive individual grade and its level of detail as depicted in Image 1. Redraw the entire artwork in the Gredice sunny toy garden style: chunky smoothly rounded solid masses, broad soft bevels, matte painted finishes, naturally saturated greens and orange, soft warm upper-left highlights and gentle cool slightly mauve shaded sides. Model big details as simple forms and shade smoothly. Refresh surfaces and round geometry without adding, removing or reinterpreting components. A bold compact silhouette should read at 32 and 64 pixels. One centered standalone illustration, complete and isolated on true alpha, including visible space between the objects. No bevel facets, flat illustration, checkerboard, room, floor outside the attached foundation, ground shadows, outside dust, new emblem, new props, people, words, numbers, UI or watermark. Image 2 is a reference only for the current softly rounded honey timber, ripe tomatoes, and rich garden material palette. Image 3 is a reference only for the current rounded seedling leaves, rich green palette and matte cinnamon tones. The original subject brief was: A small wooden harvest serving tray with sturdy teal handles, containing a red tomato, a carrot and a leafy lettuce, and a small rooted seedling in a terracotta cup at the back corner. A compact keepsake that connects plant to produce. Use that brief to identify the intended award while using Image 1 for the exact individual design.",
+            "processing": "Trim transparent margins after clearing alpha values below 4 of 255. Fit inside the source artwork’s 477 × 480 content rectangle on a 512 × 512 canvas. Preserve its 16 px baseline margin. Encode as WebP quality 90 with full-quality alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/seed-to-table-5.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "8083ba0e562092c7e726ee3005d697b125d5f535d229bfa54029f60219012009"
+        },
+        {
+            "file": "seed-to-table-50.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/seed-to-table-50.webp",
+                "apps/www/public/assets/operation-icons/illustrated/harvestRaisedBedMature.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: ONE existing Gredice garden achievement illustration. Image 1 is the existing award to migrate. Preserve exactly the original award type, viewing angle and signature silhouette, relative sizes, number and kind of major objects, tier-specific accents, colour hierarchy and basic arrangement. Maintain the distinctive individual grade and its level of detail as depicted in Image 1. Redraw the entire artwork in the Gredice sunny toy garden style: chunky smoothly rounded solid masses, broad soft bevels, matte painted finishes, naturally saturated greens and orange, soft warm upper-left highlights and gentle cool slightly mauve shaded sides. Model big details as simple forms and shade smoothly. Refresh surfaces and round geometry without adding, removing or reinterpreting components. A bold compact silhouette should read at 32 and 64 pixels. One centered standalone illustration, complete and isolated on true alpha, including visible space between the objects. No bevel facets, flat illustration, checkerboard, room, floor outside the attached foundation, ground shadows, outside dust, new emblem, new props, people, words, numbers, UI or watermark. Image 2 is a reference only for the current softly rounded honey timber, ripe tomatoes, and rich garden material palette. Image 3 is a reference only for the current rounded seedling leaves, rich green palette and matte cinnamon tones. The original subject brief was: A grand miniature garden banquet pavilion collectible: a broad rustic wooden table laden with three bold blue ceramic dishes of colorful fresh vegetables, a simple sturdy green vine arch rising from two terracotta planted supports behind the table, on a pale stone base with one low step. Tomato vine and large leaves connect growing and serving. Elegant small brass joints, majority green, teal, orange and red. Monumental compact silhouette, no people, no sunflower. Use that brief to identify the intended award while using Image 1 for the exact individual design.",
+            "processing": "Trim transparent margins after clearing alpha values below 4 of 255. Fit inside the source artwork’s 467 × 480 content rectangle on a 512 × 512 canvas. Preserve its 16 px baseline margin. Encode as WebP quality 90 with full-quality alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/seed-to-table-50.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "d1e5464f74f381c7859a8c2ea7338935899be0449215cdcdc89931fdac6e01e0"
+        },
+        {
+            "file": "seed-to-table-75.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/seed-to-table-75.webp",
+                "docs/game-party-style/in-game-after.png",
+                "apps/www/public/assets/operation-icons/illustrated/harvestRaisedBedMature.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: ONE existing Gredice garden achievement illustration. Image 1 is the existing award to migrate. Preserve exactly the original award type, viewing angle and signature silhouette, relative sizes, number and kind of major objects, tier-specific accents, colour hierarchy and basic arrangement. Maintain the distinctive individual grade and its level of detail as depicted in Image 1. Redraw the entire artwork in the Gredice sunny toy garden style: chunky smoothly rounded solid masses, broad soft bevels, matte painted finishes, naturally saturated greens and orange, soft warm upper-left highlights and gentle cool slightly mauve shaded sides. Model big details as simple forms and shade smoothly. Refresh surfaces and round geometry without adding, removing or reinterpreting components. A bold compact silhouette should read at 32 and 64 pixels. One centered standalone illustration, complete and isolated on true alpha, including visible space between the objects. No bevel facets, flat illustration, checkerboard, room, floor outside the attached foundation, ground shadows, outside dust, new emblem, new props, people, words, numbers, UI or watermark. Image 2 is a reference only for actual current game set material and colors, rounded garden structure, leafy greens. Image 3 is a reference only for the current softly rounded honey timber, ripe tomatoes, and rich garden material palette. The original subject brief was: A grand double-level harvest serving table on a pale stone oval foot. Lower broad walnut tabletop carries bold teal ceramic bowls of whole red tomatoes, orange carrots, purple eggplants and green lettuce. A short upper shelf supported by two sturdy posts holds two terracotta pots with growing tomato vines. Plum cloth runner, small copper brackets. Broad horizontal stepped hutch silhouette, no arch or roof. Use that brief to identify the intended award while using Image 1 for the exact individual design.",
+            "processing": "Trim transparent margins after clearing alpha values below 4 of 255. Fit inside the source artwork’s 474 × 468 content rectangle on a 512 × 512 canvas. Preserve its 25 px baseline margin. Encode as WebP quality 90 with full-quality alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/seed-to-table-75.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "b835c10ba4e35f98d9b4f0f38d0b30fe3dcf7bbeb0c21b2ce7a6dd9e99bb8f4c"
+        },
+        {
+            "file": "watering-1.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/watering-1.webp",
+                "apps/www/public/assets/blocks/WateringCan.webp",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: one standalone Gredice achievement award. Image 1 is the existing award to migrate and the exact design/crop target. Image 2 supplies the exact actual in-game galvanized oval zinc can and brass shower rose, using Image 1's mirrored view if needed. Image 3 supplies the approved toy-diorama shading, cyan water, matte leaves, clay soil and rounded timber where applicable. One small upright zinc blue-gray watering can set on the original plain low terracotta soil token, with the original few green foot leaves and cyan raised droplet emblem. Replace the old green can’s physical body with the exact current softly rounded oval blue-gray zinc drum, broad overhead arch with one timber grip, exposed water at its fill opening, and short brass disk rose at its left spout as in Image 1’s composition. No stream, extra can, golden ring around the body or square bed. Keep it humble. In the currently approved Gredice garden style, use thick gently rounded forms with smooth rolled bevels and broad readable surfaces, matte ceramics, wood, stone and painted metal, restrained warm upper-left highlights, cooler lilac shaded planes, and quiet clean soil. Treat water as soft chunky solid cyan shapes, with blue gradients in the deep sections. Preserve Image 1's subject and arrangement, the same composition, tier distinctness, outline and scale of the whole; round hard bevels and replace angular faceting. Use the same angle and complete silhouette, generous safe margins, clear at 32 and 64 px. The attached soil or trophy pedestal is part of the one coherent award. Genuine transparent alpha throughout the space around the award and through genuine open holes; no ground, stage, grey background, checkerboard, external cast shadow, border, medal outline, extra elements, detached decorations, text, letters, numbers, watermark or label.",
+            "processing": "Clear alpha values below 4 of 255, trim the transparent margin, fit the full award within 480 px, center horizontally and align to the 16 px bottom margin on a 512 × 512 transparent WebP at quality 90. Preserve remaining generated alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/watering-1.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "21e010161581f3bbbe063b4173f905c26781161df342e815a8392b114477f6dc"
+        },
+        {
+            "file": "watering-10.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/watering-10.webp",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: one standalone Gredice achievement award. Image 1 is the existing award to migrate and the exact design/crop target. Image 2 supplies the approved toy-diorama shading, cyan water, matte leaves, clay soil and rounded timber where applicable. One upright evergreen watering can with warm amber bands around its rim and foot and broad amber-wood top carry handle. One left-facing sturdy forest-green spout with round golden-yellow perforated shower rose. Keep the existing rectangular copper-cornered honey timber bed base with a few bright green leaves. Conserve this tier's saturated green body and warm trim so it is distinct from the zinc can on a terracotta token. No water stream. In the currently approved Gredice garden style, use thick gently rounded forms with smooth rolled bevels and broad readable surfaces, matte ceramics, wood, stone and painted metal, restrained warm upper-left highlights, cooler lilac shaded planes, and quiet clean soil. Treat water as soft chunky solid cyan shapes, with blue gradients in the deep sections. Preserve Image 1's subject and arrangement, the same composition, tier distinctness, outline and scale of the whole; round hard bevels and replace angular faceting. Use the same angle and complete silhouette, generous safe margins, clear at 32 and 64 px. The attached soil or trophy pedestal is part of the one coherent award. Genuine transparent alpha throughout the space around the award and through genuine open holes; no ground, stage, grey background, checkerboard, external cast shadow, border, medal outline, extra elements, detached decorations, text, letters, numbers, watermark or label.",
+            "processing": "Clear alpha values below 4 of 255, trim the transparent margin, fit the full award within 480 px, center horizontally and align to the 16 px bottom margin on a 512 × 512 transparent WebP at quality 90. Preserve remaining generated alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/watering-10.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "d01efba835e426691121ada2152d470ffb26dca60c82397e8090a915ddadbe0c"
+        },
+        {
+            "file": "watering-100.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/watering-100.webp",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: one standalone Gredice achievement award. Image 1 is the existing award to migrate and the exact design/crop target. Image 2 supplies the approved toy-diorama shading, cyan water, matte leaves, clay soil and rounded timber where applicable. One cool brushed silver/slate watering can with amber trim and overhead loop handle tilting at upper right, pouring short clear cyan jets from its rose into a vivid round cobalt garden basin. Keep the original lowered square timber-and-silver stone pedestal and attached leafy flanks. Keep the silver can, square slate- ochre base and blue circular bowl distinct from the previous pouring copper can with planted bed. In the currently approved Gredice garden style, use thick gently rounded forms with smooth rolled bevels and broad readable surfaces, matte ceramics, wood, stone and painted metal, restrained warm upper-left highlights, cooler lilac shaded planes, and quiet clean soil. Treat water as soft chunky solid cyan shapes, with blue gradients in the deep sections. Preserve Image 1's subject and arrangement, the same composition, tier distinctness, outline and scale of the whole; round hard bevels and replace angular faceting. Use the same angle and complete silhouette, generous safe margins, clear at 32 and 64 px. The attached soil or trophy pedestal is part of the one coherent award. Genuine transparent alpha throughout the space around the award and through genuine open holes; no ground, stage, grey background, checkerboard, external cast shadow, border, medal outline, extra elements, detached decorations, text, letters, numbers, watermark or label.",
+            "processing": "Clear alpha values below 4 of 255, trim the transparent margin, fit the full award within 480 px, center horizontally and align to the 16 px bottom margin on a 512 × 512 transparent WebP at quality 90. Preserve remaining generated alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/watering-100.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "1e65561bf2845520c5328a3d1e4870bd37015d2071d056690e37d215fa0cbeee"
+        },
+        {
+            "file": "watering-1000.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/watering-1000.webp",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: one standalone Gredice achievement award. Image 1 is the existing award to migrate and the exact design/crop target. Image 2 supplies the approved toy-diorama shading, cyan water, matte leaves, clay soil and rounded timber where applicable. One broad dark turquoise large waterwheel with distinct proud thick spokes and external scoops behind a low circular blue-water basin. Preserve the central cyan teardrop at the wheel hub, short pale stone left spout, cream rounded stones at the foot and robust green leaf fans with small red flower clusters, all attached to its base. Maintain the big clearly round rim and real see-through gaps between spokes; asymmetric stone wood support on both sides. No arch bridge or giant elevated droplet. In the currently approved Gredice garden style, use thick gently rounded forms with smooth rolled bevels and broad readable surfaces, matte ceramics, wood, stone and painted metal, restrained warm upper-left highlights, cooler lilac shaded planes, and quiet clean soil. Treat water as soft chunky solid cyan shapes, with blue gradients in the deep sections. Preserve Image 1's subject and arrangement, the same composition, tier distinctness, outline and scale of the whole; round hard bevels and replace angular faceting. Use the same angle and complete silhouette, generous safe margins, clear at 32 and 64 px. The attached soil or trophy pedestal is part of the one coherent award. Genuine transparent alpha throughout the space around the award and through genuine open holes; no ground, stage, grey background, checkerboard, external cast shadow, border, medal outline, extra elements, detached decorations, text, letters, numbers, watermark or label.",
+            "processing": "Clear alpha values below 4 of 255, trim the transparent margin, fit the full award within 480 px, center horizontally and align to the 16 px bottom margin on a 512 × 512 transparent WebP at quality 90. Preserve remaining generated alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/watering-1000.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "6a5fb1486e627874d74457087286c2a63d1cc5ab1213980ebddd6c7587da416e"
+        },
+        {
+            "file": "watering-150.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/watering-150.webp",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: one standalone Gredice achievement award. Image 1 is the existing award to migrate and the exact design/crop target. Image 2 supplies the approved toy-diorama shading, cyan water, matte leaves, clay soil and rounded timber where applicable. One ornate wide rounded bronze-gold pouring vessel with amber shoulder and arch handle, dark sage-green decorative leaf enamel around the body, and a broad blue ribbon flowing from its open orange lip into the original irregular silver-blue leaf-shaped basin. Keep the wide rectangular stone and warm timber base with a small gold front corner band and dense large green leaves. A deliberate ornate colored vessel and broad flowing stream, distinct from plain silver watered round bowl and following solid golden can. In the currently approved Gredice garden style, use thick gently rounded forms with smooth rolled bevels and broad readable surfaces, matte ceramics, wood, stone and painted metal, restrained warm upper-left highlights, cooler lilac shaded planes, and quiet clean soil. Treat water as soft chunky solid cyan shapes, with blue gradients in the deep sections. Preserve Image 1's subject and arrangement, the same composition, tier distinctness, outline and scale of the whole; round hard bevels and replace angular faceting. Use the same angle and complete silhouette, generous safe margins, clear at 32 and 64 px. The attached soil or trophy pedestal is part of the one coherent award. Genuine transparent alpha throughout the space around the award and through genuine open holes; no ground, stage, grey background, checkerboard, external cast shadow, border, medal outline, extra elements, detached decorations, text, letters, numbers, watermark or label.",
+            "processing": "Clear alpha values below 4 of 255, trim the transparent margin, fit the full award within 480 px, center horizontally and align to the 16 px bottom margin on a 512 × 512 transparent WebP at quality 90. Preserve remaining generated alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/watering-150.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "6f7e1fa040edeb6f6a1563618b0e90b303349c348d8fbd39ceb719c1d82f6eb5"
+        },
+        {
+            "file": "watering-1500.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/watering-1500.webp",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: one standalone Gredice achievement award. Image 1 is the existing award to migrate and the exact design/crop target. Image 2 supplies the approved toy-diorama shading, cyan water, matte leaves, clay soil and rounded timber where applicable. One broad pale limestone aqueduct monument with three attached rounded arch openings and a continuous teal water channel visibly pouring into the existing broad blue hexagonal catch basin. One modest cobalt drop with two small jade leaves sits centered above the arched colonnade. Preserve squat pale horizontal bridge silhouette, warm copper rim and rich garden foliage, not a rotating wheel and not the tall four-leaf sanctuary crown. In the currently approved Gredice garden style, use thick gently rounded forms with smooth rolled bevels and broad readable surfaces, matte ceramics, wood, stone and painted metal, restrained warm upper-left highlights, cooler lilac shaded planes, and quiet clean soil. Treat water as soft chunky solid cyan shapes, with blue gradients in the deep sections. Preserve Image 1's subject and arrangement, the same composition, tier distinctness, outline and scale of the whole; round hard bevels and replace angular faceting. Use the same angle and complete silhouette, generous safe margins, clear at 32 and 64 px. The attached soil or trophy pedestal is part of the one coherent award. Genuine transparent alpha throughout the space around the award and through genuine open holes; no ground, stage, grey background, checkerboard, external cast shadow, border, medal outline, extra elements, detached decorations, text, letters, numbers, watermark or label.",
+            "processing": "Clear alpha values below 4 of 255, trim the transparent margin, fit the full award within 480 px, center horizontally and align to the 16 px bottom margin on a 512 × 512 transparent WebP at quality 90. Preserve remaining generated alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/watering-1500.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "55edeb5d85463f077e9567b14d9f29e29efc296ba37582df93189f93b58bcf41"
+        },
+        {
+            "file": "watering-20.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/watering-20.webp",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: one standalone Gredice achievement award. Image 1 is the existing award to migrate and the exact design/crop target. Image 2 supplies the approved toy-diorama shading, cyan water, matte leaves, clay soil and rounded timber where applicable. One upright copper watering can, terracotta-copper orange body and large rounded spout ending with copper perforated brass-orange rose, the original deep forest-green grip at the crest of its round copper arch. Preserve the circular slate-silver stone plinth and two broad vivid green side leaves, body upright and no flowing water. Copper vessel and cooler round plinth identify this stage. In the currently approved Gredice garden style, use thick gently rounded forms with smooth rolled bevels and broad readable surfaces, matte ceramics, wood, stone and painted metal, restrained warm upper-left highlights, cooler lilac shaded planes, and quiet clean soil. Treat water as soft chunky solid cyan shapes, with blue gradients in the deep sections. Preserve Image 1's subject and arrangement, the same composition, tier distinctness, outline and scale of the whole; round hard bevels and replace angular faceting. Use the same angle and complete silhouette, generous safe margins, clear at 32 and 64 px. The attached soil or trophy pedestal is part of the one coherent award. Genuine transparent alpha throughout the space around the award and through genuine open holes; no ground, stage, grey background, checkerboard, external cast shadow, border, medal outline, extra elements, detached decorations, text, letters, numbers, watermark or label.",
+            "processing": "Clear alpha values below 4 of 255, trim the transparent margin, fit the full award within 480 px, center horizontally and align to the 16 px bottom margin on a 512 × 512 transparent WebP at quality 90. Preserve remaining generated alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/watering-20.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "51abf53d914d58b57211aaa9b0cb0c488ded6e46be783324dc4470844b47abb7"
+        },
+        {
+            "file": "watering-200.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/watering-200.webp",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: one standalone Gredice achievement award. Image 1 is the existing award to migrate and the exact design/crop target. Image 2 supplies the approved toy-diorama shading, cyan water, matte leaves, clay soil and rounded timber where applicable. One substantial tilted gilded yellow-gold watering can with arched handle, golden shower rose and rounded cap forms, pouring a bold thick cyan stream into a cobalt circular gold-trimmed bowl. Preserve dark cool slate circular tiered plinth with broad gold blocks and matching green leaf fans at sides. Keep gold vessel the primary silhouette, no water tower or arches. In the currently approved Gredice garden style, use thick gently rounded forms with smooth rolled bevels and broad readable surfaces, matte ceramics, wood, stone and painted metal, restrained warm upper-left highlights, cooler lilac shaded planes, and quiet clean soil. Treat water as soft chunky solid cyan shapes, with blue gradients in the deep sections. Preserve Image 1's subject and arrangement, the same composition, tier distinctness, outline and scale of the whole; round hard bevels and replace angular faceting. Use the same angle and complete silhouette, generous safe margins, clear at 32 and 64 px. The attached soil or trophy pedestal is part of the one coherent award. Genuine transparent alpha throughout the space around the award and through genuine open holes; no ground, stage, grey background, checkerboard, external cast shadow, border, medal outline, extra elements, detached decorations, text, letters, numbers, watermark or label.",
+            "processing": "Clear alpha values below 4 of 255, trim the transparent margin, fit the full award within 480 px, center horizontally and align to the 16 px bottom margin on a 512 × 512 transparent WebP at quality 90. Preserve remaining generated alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/watering-200.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "70be4adeec0cb4f59097012ff7ed163b3b5d7339409ce7843f001e057513fa2f"
+        },
+        {
+            "file": "watering-2000.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/watering-2000.webp",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: one standalone Gredice achievement award. Image 1 is the existing award to migrate and the exact design/crop target. Image 2 supplies the approved toy-diorama shading, cyan water, matte leaves, clay soil and rounded timber where applicable. One tallest grand rain sanctuary: huge cobalt-and-cyan central upright teardrop cradled by the original four tall curved emerald leaves above a broad three-tier pale limestone-and-turquoise cascade. Keep the wide chamfered lower pool, visible cyan descending streams joining the three tiers, green-and-stone buttresses and small attached pink flowers. Big crown and mostly symmetric imposing silhouette, no see-through aqueduct, no wheel or gold arch. In the currently approved Gredice garden style, use thick gently rounded forms with smooth rolled bevels and broad readable surfaces, matte ceramics, wood, stone and painted metal, restrained warm upper-left highlights, cooler lilac shaded planes, and quiet clean soil. Treat water as soft chunky solid cyan shapes, with blue gradients in the deep sections. Preserve Image 1's subject and arrangement, the same composition, tier distinctness, outline and scale of the whole; round hard bevels and replace angular faceting. Use the same angle and complete silhouette, generous safe margins, clear at 32 and 64 px. The attached soil or trophy pedestal is part of the one coherent award. Genuine transparent alpha throughout the space around the award and through genuine open holes; no ground, stage, grey background, checkerboard, external cast shadow, border, medal outline, extra elements, detached decorations, text, letters, numbers, watermark or label.",
+            "processing": "Clear alpha values below 4 of 255, trim the transparent margin, fit the full award within 480 px, center horizontally and align to the 16 px bottom margin on a 512 × 512 transparent WebP at quality 90. Preserve remaining generated alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/watering-2000.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "685b91a15947296e9ad2fa960b8412f8b144c80b9d4aca26b3d5da9cddf94ad7"
+        },
+        {
+            "file": "watering-300.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/watering-300.webp",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: one standalone Gredice achievement award. Image 1 is the existing award to migrate and the exact design/crop target. Image 2 supplies the approved toy-diorama shading, cyan water, matte leaves, clay soil and rounded timber where applicable. One tall cylindrical gold water tower sculpture, capped with a short pointed golden lid, on four substantial warm gold framework legs. Preserve two clearly visible blue splash/leaf basins at its sides below, two short sculptured cyan flows, broad jade leaves, and the round slate stone-and-gold pedestal. Tall architecturally straight tower is unmistakable compared with the watering cans and arch. No watering-can handle or spout. In the currently approved Gredice garden style, use thick gently rounded forms with smooth rolled bevels and broad readable surfaces, matte ceramics, wood, stone and painted metal, restrained warm upper-left highlights, cooler lilac shaded planes, and quiet clean soil. Treat water as soft chunky solid cyan shapes, with blue gradients in the deep sections. Preserve Image 1's subject and arrangement, the same composition, tier distinctness, outline and scale of the whole; round hard bevels and replace angular faceting. Use the same angle and complete silhouette, generous safe margins, clear at 32 and 64 px. The attached soil or trophy pedestal is part of the one coherent award. Genuine transparent alpha throughout the space around the award and through genuine open holes; no ground, stage, grey background, checkerboard, external cast shadow, border, medal outline, extra elements, detached decorations, text, letters, numbers, watermark or label.",
+            "processing": "Clear alpha values below 4 of 255, trim the transparent margin, fit the full award within 480 px, center horizontally and align to the 16 px bottom margin on a 512 × 512 transparent WebP at quality 90. Preserve remaining generated alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/watering-300.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "2935af184f1c14dd220f4fb87f792ba87f31320691bf8069265fa19a183fc55a"
+        },
+        {
+            "file": "watering-50.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/watering-50.webp",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: one standalone Gredice achievement award. Image 1 is the existing award to migrate and the exact design/crop target. Image 2 supplies the approved toy-diorama shading, cyan water, matte leaves, clay soil and rounded timber where applicable. Image 3 supplies the approved rounded warm timber rails, posts and quiet soil as appropriate. One tilted warm copper watering can with rounded arch, gold fittings and wide round brass rose, pouring one thick continuous cyan ribbon into the compact shallow rectangular seedling bed beneath. Keep the bed's original warm wood rails and orange copper corner braces above a short slate limestone base, plus broad lush attached leaf clumps and the water entering near the plants. Unique feature is copper can pouring over a planted timber bed, not a round basin. In the currently approved Gredice garden style, use thick gently rounded forms with smooth rolled bevels and broad readable surfaces, matte ceramics, wood, stone and painted metal, restrained warm upper-left highlights, cooler lilac shaded planes, and quiet clean soil. Treat water as soft chunky solid cyan shapes, with blue gradients in the deep sections. Preserve Image 1's subject and arrangement, the same composition, tier distinctness, outline and scale of the whole; round hard bevels and replace angular faceting. Use the same angle and complete silhouette, generous safe margins, clear at 32 and 64 px. The attached soil or trophy pedestal is part of the one coherent award. Genuine transparent alpha throughout the space around the award and through genuine open holes; no ground, stage, grey background, checkerboard, external cast shadow, border, medal outline, extra elements, detached decorations, text, letters, numbers, watermark or label.",
+            "processing": "Clear alpha values below 4 of 255, trim the transparent margin, fit the full award within 480 px, center horizontally and align to the 16 px bottom margin on a 512 × 512 transparent WebP at quality 90. Preserve remaining generated alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/watering-50.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "e31d55fc7bb668ec80df56c58124465b22bc7cf292f47dc3f8b4fde660cc940c"
+        },
+        {
+            "file": "watering-500.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/watering-500.webp",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: one standalone Gredice achievement award. Image 1 is the existing award to migrate and the exact design/crop target. Image 2 supplies the approved toy-diorama shading, cyan water, matte leaves, clay soil and rounded timber where applicable. One prestigious sculptural spring: a tapering round tiered blue-water basin rising above a dark stone and gold foot, one large center blue tear-shaped droplet, framed by the original golden pointed arch and a broad pair of green laurels. Preserve the prominent gold crown/arch and large gold front centerpiece on the base, basin’s blue falling water and open holes through the arch. Do not add loose confetti or greenery in holes. In the currently approved Gredice garden style, use thick gently rounded forms with smooth rolled bevels and broad readable surfaces, matte ceramics, wood, stone and painted metal, restrained warm upper-left highlights, cooler lilac shaded planes, and quiet clean soil. Treat water as soft chunky solid cyan shapes, with blue gradients in the deep sections. Preserve Image 1's subject and arrangement, the same composition, tier distinctness, outline and scale of the whole; round hard bevels and replace angular faceting. Use the same angle and complete silhouette, generous safe margins, clear at 32 and 64 px. The attached soil or trophy pedestal is part of the one coherent award. Genuine transparent alpha throughout the space around the award and through genuine open holes; no ground, stage, grey background, checkerboard, external cast shadow, border, medal outline, extra elements, detached decorations, text, letters, numbers, watermark or label.",
+            "processing": "Clear alpha values below 4 of 255, trim the transparent margin, fit the full award within 480 px, center horizontally and align to the 16 px bottom margin on a 512 × 512 transparent WebP at quality 90. Preserve remaining generated alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/watering-500.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "e01efbcce7618ab80b8b3192ce55557718210065f711b6a3f1f1f906471a7b4c"
+        },
+        {
+            "file": "watering-750.webp",
+            "references": [
+                "packages/ui/src/AchievementAwards/assets/watering-750.webp",
+                "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: one standalone Gredice achievement award. Image 1 is the existing award to migrate and the exact design/crop target. Image 2 supplies the approved toy-diorama shading, cyan water, matte leaves, clay soil and rounded timber where applicable. One grand stepped spring trophy with broad offset turquoise ceramic basins cascading on three different levels to the right, a tall central cobalt droplet at the top, low cream limestone ring and copper lips, broad attached jade foliage, and the original orange/pink flower accents. Keep the asymmetrical stepped basin silhouette, open channel, colorful details near base and smaller centerpiece drop, clearly distinct from the later broad symmetric rain sanctuary. No separate gold arch. In the currently approved Gredice garden style, use thick gently rounded forms with smooth rolled bevels and broad readable surfaces, matte ceramics, wood, stone and painted metal, restrained warm upper-left highlights, cooler lilac shaded planes, and quiet clean soil. Treat water as soft chunky solid cyan shapes, with blue gradients in the deep sections. Preserve Image 1's subject and arrangement, the same composition, tier distinctness, outline and scale of the whole; round hard bevels and replace angular faceting. Use the same angle and complete silhouette, generous safe margins, clear at 32 and 64 px. The attached soil or trophy pedestal is part of the one coherent award. Genuine transparent alpha throughout the space around the award and through genuine open holes; no ground, stage, grey background, checkerboard, external cast shadow, border, medal outline, extra elements, detached decorations, text, letters, numbers, watermark or label.",
+            "processing": "Clear alpha values below 4 of 255, trim the transparent margin, fit the full award within 480 px, center horizontally and align to the 16 px bottom margin on a 512 × 512 transparent WebP at quality 90. Preserve remaining generated alpha.",
+            "editTarget": {
+                "path": "packages/ui/src/AchievementAwards/assets/watering-750.webp",
+                "revision": "a67d22671"
+            },
+            "sha256": "4a0a5f9a023608b468645d57476225227bdd87d784614e0459a999f867a34f79"
+        }
+    ]
+}

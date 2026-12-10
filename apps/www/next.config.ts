@@ -6,6 +6,7 @@ import {
     localAppHostnameUrl,
 } from '../../scripts/app-registry.ts';
 import { getBlockImageAssetVersion } from '../../scripts/block-image-version.ts';
+import { getOperationCoverAssets } from '../../scripts/operation-cover-assets.ts';
 import { homepageMarkdownPath } from './src/landingContent.ts';
 
 const app = getAppByName('www');
@@ -14,6 +15,7 @@ const newsApp = getAppByName('news');
 const blockImageAssetVersion = getBlockImageAssetVersion([
     new URL('./public/assets/blocks/', import.meta.url),
 ]);
+const operationCoverAssets = getOperationCoverAssets();
 // Use the Vercel deployment ID (or git commit SHA) as a cache-busting tag.
 // Assets are not truly immutable – they change when game models or sprites are updated.
 // CDN (s-maxage) is purged automatically by Vercel on each deployment.
@@ -49,6 +51,7 @@ const nextConfig: NextConfig = {
     reactCompiler: true,
     env: {
         NEXT_PUBLIC_BLOCK_IMAGE_VERSION: blockImageAssetVersion,
+        ...operationCoverAssets.env,
     },
     logging: {
         browserToTerminal: true,
@@ -170,6 +173,7 @@ const nextConfig: NextConfig = {
                 pathname: '/assets/blocks/**',
                 search: `?v=${blockImageAssetVersion}`,
             },
+            ...operationCoverAssets.localPatterns,
         ],
         remotePatterns: [
             {

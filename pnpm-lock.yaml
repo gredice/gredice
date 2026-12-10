@@ -272,8 +272,8 @@ importers:
         specifier: 3.12.0
         version: 3.12.0(@aws-sdk/credential-provider-web-identity@3.972.93)(ws@8.21.3)
       '@vercel/sandbox':
-        specifier: 4.1.0
-        version: 4.1.0
+        specifier: 5.1.0
+        version: 5.1.0
       ai:
         specifier: 7.0.187
         version: 7.0.187(zod@4.6.7)
@@ -1254,8 +1254,8 @@ importers:
         specifier: 18.0.10
         version: 18.0.10
       motion:
-        specifier: 14.14.0
-        version: 14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 15.0.0
+        version: 15.0.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       postcss:
         specifier: 8.5.34
         version: 8.5.34
@@ -1559,6 +1559,9 @@ importers:
       '@use-gesture/react':
         specifier: 10.3.1
         version: 10.3.1(react@19.3.1)
+      '@webgpu/types':
+        specifier: 0.1.74
+        version: 0.1.74
       chroma-js:
         specifier: 3.3.0
         version: 3.3.0
@@ -1911,8 +1914,8 @@ importers:
         specifier: 1.86.0
         version: 1.86.0(@types/react@19.3.3)(react@19.3.1)
       motion:
-        specifier: 14.14.0
-        version: 14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 15.0.0
+        version: 15.0.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       next:
         specifier: 16.5.0
         version: 16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2)
@@ -5835,10 +5838,6 @@ packages:
     resolution: {integrity: sha512-g9XerViJ/paZujufXYcu5XYI2vU2rtB4sgdpjUHde5RnOkdmpu0ngH46LCFGHoPXO/C+qDPSczIHIRN+8Q2YKQ==}
     engines: {node: '>= 18'}
 
-  '@vercel/detect-agent@1.2.5':
-    resolution: {integrity: sha512-0krENrjuitlW8s6TJu0MlqCevyCU7K7JK63jZAf7xZ6n17tx+vUEwzHT3sTxawtwZxaW21hu+oFUpoOrm49FsQ==}
-    engines: {node: '>=14'}
-
   '@vercel/detect-agent@1.2.7':
     resolution: {integrity: sha512-5tWaC9V+u4SHcSMKBz9FQb3Dhl/1A2lQ6QqHovu8uQeb8dTyjEevpJMANm/uQEn/usYB63fpdjWYjkJ8/bGtjA==}
     engines: {node: '>=14'}
@@ -5898,8 +5897,8 @@ packages:
     resolution: {integrity: sha512-lDKpcgVemApinr+DfFd3LYUac9yarx+Q/I0yJpdSfTdYQMK/Qso7BBYIc1YIgo6czRnpBi3hZTGBrmOrm/A+Xg==}
     engines: {node: '>= 20'}
 
-  '@vercel/sandbox@4.1.0':
-    resolution: {integrity: sha512-i18DyS69fyHxKKhaxPtDSYqF89+kCjm4InHwhLf6mF/2za+dq1y31ggIrOyOIznhYAKNcke9D6myaFqcYehBDQ==}
+  '@vercel/sandbox@5.1.0':
+    resolution: {integrity: sha512-UmVPpA2E1u24GF1vwUbYAgL9nwFfXz8/w80lqtEhUTjtbvSkeT3CM/7BpKyfgUXI1RzXFWwv4Cnt25DISLEh9A==}
     engines: {node: '>=22.19.0'}
 
   '@vitejs/plugin-react@6.1.1':
@@ -6015,6 +6014,9 @@ packages:
 
   '@vvo/tzdb@6.208.0':
     resolution: {integrity: sha512-94DXNIWWOlxjcLPIU4PwzKGtTJluN50zuZUZ2KekG/fuTngAjreYCC1EutKsqr81ASlWb9Lh8JdLsYU0nxl/5A==}
+
+  '@webgpu/types@0.1.74':
+    resolution: {integrity: sha512-lgiI4hbuLcI9unnm2cL/tvCaQU45dp0xcLWJh5uB/9MBGvIA4F8XIk7nSiBeg+K4xWGYwgZKn80LmERI5CxoTA==}
 
   '@workflow/serde@4.1.0':
     resolution: {integrity: sha512-pav4F2BoirECWR7Nf1TKt+2eETcBj7jj4cBefQ8VXQCA6NPkaKeLfj/zMgi+3zYV5ZIBT4GuUiphsj0/b9hPQQ==}
@@ -6940,8 +6942,8 @@ packages:
     resolution: {integrity: sha512-HqD3yTBfnBxIrbnM1DoD6Pcq8NECnh8d4As1Qgh0z5Gg3jRRIqijury0CL3ghu/edArpUYiYqQiDUQBIs4np3Q==}
     engines: {node: '>=10.0.0'}
 
-  engine.io@6.6.10:
-    resolution: {integrity: sha512-9/lX2bdlizlCXMHRMOIm03VBQHQYC7VvydcxtTAUJRxNW1QzM/2PMFSmr6h/lCiMHcyCP6abK+t9Q+j4vekk8Q==}
+  engine.io@6.6.13:
+    resolution: {integrity: sha512-KoGsH77uceU1N1dyTEYgHTsEk9aEpwraBlzGtgph/OiCX5v3S27h/uwqKi8K2QLxWNoHDKWE/jW0bWbQrwwSmQ==}
     engines: {node: '>=10.2.0'}
 
   enhanced-resolve@5.25.1:
@@ -7184,8 +7186,8 @@ packages:
     resolution: {integrity: sha512-buRG0fpBtRHSTCOASe6hD258tEubFoRLb4ZNA6NxMVHNw2gOcwHo9wyablzMzOA5z9xA9L1KNjk/Nt6MT9aYow==}
     engines: {node: '>= 0.6'}
 
-  framer-motion@14.14.0:
-    resolution: {integrity: sha512-fidRX0VzkZdA9OovFiBSzJtt9/jLcJpna78Z+KCqQQZIWoIpN3tOhEXAhhAw/FObUUh+o3Y18yx1F4BP0mVJ8Q==}
+  framer-motion@15.0.0:
+    resolution: {integrity: sha512-dzdbePBCNuwYnEPreWvdLFQyVlKG23LVfJYVza4WV5OwTYJohPa2DxXHbyyhkl2Pfm6obNTDAzhVHndgSLikwg==}
     peerDependencies:
       react: 19.3.1
       react-dom: 19.3.1
@@ -8220,14 +8222,14 @@ packages:
   module-alias@2.3.4:
     resolution: {integrity: sha512-bOclZt8hkpuGgSSoG07PKmvzTizROilUTvLNyrMqvlC9snhs7y7GzjNWAVbISIOlhCP1T14rH1PDAV9iNyBq/w==}
 
-  motion-dom@14.14.0:
-    resolution: {integrity: sha512-IAxcKhYkuQA2W0Tlx1AvVgImfqEoF3/t3IovbPQJlYkefmGsmrXjn967lMII5VmFmLpQEab4+ZkHo/ijJ4Esig==}
+  motion-dom@15.0.0:
+    resolution: {integrity: sha512-b9ATxRrlwkEKOO3rKLffmY/k10OSQmvbxOdE3ghD97Ln7e8XieubByF4Iq3t8V1l+YADwlVHDbayo+xAk4DEdQ==}
 
-  motion-utils@14.7.0:
-    resolution: {integrity: sha512-woO0/Nb7ys75f94fjvQi/6leiHGvZUYkeHUPEZ3vxsV+9OpEVhkxp01x8MlRwX0zt31EqgXsKDAoBoJLC148Tw==}
+  motion-utils@15.0.0:
+    resolution: {integrity: sha512-n1UOgSR8ec3XouH9/QG9JCPYgnzzETEAYtbb1CzMHgm2n2hz+udAY30PzyecDOsSBd8Mh7ZdOq3VwyqQieAnFg==}
 
-  motion@14.14.0:
-    resolution: {integrity: sha512-a306U6sV5VKq1abtzKiinB+UQjiY88jrsvQzWORP3WPv/DFANyoYVlPbdnmJPMEbusyPXB4GyQJVANaq/pSIYQ==}
+  motion@15.0.0:
+    resolution: {integrity: sha512-mnrj9mmvmFKLxyuU8SdJa/KXZXERmmTPwUjimpUL1lSx13hrHUt8DN/JRoF5PFwm7hhcghc9DhwUFgpy3EVoAA==}
     peerDependencies:
       react: 19.3.1
       react-dom: 19.3.1
@@ -9594,10 +9596,6 @@ packages:
   undici@7.30.1:
     resolution: {integrity: sha512-03KrMbjIFDWQR5RNPrSw3bd1r12JpyFQl9/yxjUbJtqkjmllqC5lFjZh6ujeuJCKr8EOQvRW872Oy/az+nLYxg==}
     engines: {node: '>=20.18.1'}
-
-  undici@8.13.1:
-    resolution: {integrity: sha512-Kt7EaPjh0s93lJH/PmW3d5rhkcpUa6fS3jqZ7+YGxNd9L7Xy/i827xe4C2uhhq+pJebM4tQOl5AgHmW11G5Skg==}
-    engines: {node: '>=22.19.0'}
 
   undici@8.14.0:
     resolution: {integrity: sha512-MqM6wqORYo0jb1WFUwFKZTFWFz6VeBMPj9op5Hq+RvlrQjISQCyLEfx5+/iqOLWC/LL1HliJ5t0NP1BgYpXeVQ==}
@@ -14284,8 +14282,6 @@ snapshots:
     dependencies:
       execa: 5.1.1
 
-  '@vercel/detect-agent@1.2.5': {}
-
   '@vercel/detect-agent@1.2.7': {}
 
   '@vercel/drives@1.0.0':
@@ -14297,7 +14293,7 @@ snapshots:
       async-retry: 1.3.3
       ms: 2.1.3
       picocolors: 1.1.1
-      undici: 8.13.1
+      undici: 8.14.0
       zod: 4.6.7
 
   '@vercel/firewall@1.2.6': {}
@@ -14357,9 +14353,9 @@ snapshots:
       '@vercel/cli-config': 0.4.0
       '@vercel/cli-exec': 1.0.1
 
-  '@vercel/sandbox@4.1.0':
+  '@vercel/sandbox@5.1.0':
     dependencies:
-      '@vercel/detect-agent': 1.2.5
+      '@vercel/detect-agent': 1.2.7
       '@vercel/drives': 1.0.0
       '@vercel/oidc': 4.0.0
       '@workflow/serde': 4.1.0-beta.2
@@ -14370,7 +14366,7 @@ snapshots:
       ms: 2.1.3
       picocolors: 1.1.1
       tar-stream: 3.1.7
-      undici: 8.13.1
+      undici: 8.14.0
       xdg-app-paths: 5.1.0
       zod: 4.6.7
     transitivePeerDependencies:
@@ -14482,6 +14478,8 @@ snapshots:
       vue: 3.5.46(typescript@7.0.2)
 
   '@vvo/tzdb@6.208.0': {}
+
+  '@webgpu/types@0.1.74': {}
 
   '@workflow/serde@4.1.0': {}
 
@@ -15404,7 +15402,7 @@ snapshots:
 
   engine.io-parser@5.2.3: {}
 
-  engine.io@6.6.10(supports-color@10.2.2):
+  engine.io@6.6.13(supports-color@10.2.2):
     dependencies:
       '@types/cors': 2.8.19
       '@types/node': 26.6.11
@@ -15414,7 +15412,7 @@ snapshots:
       cors: 2.8.6
       debug: 4.4.3(supports-color@10.2.2)
       engine.io-parser: 5.2.3
-      ws: 8.21.3
+      ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -15730,11 +15728,10 @@ snapshots:
 
   forwarded@0.2.0: {}
 
-  framer-motion@14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  framer-motion@15.0.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
-      motion-dom: 14.14.0
-      motion-utils: 14.7.0
-      tslib: 2.8.1
+      motion-dom: 15.0.0
+      motion-utils: 15.0.0
     optionalDependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -17111,16 +17108,15 @@ snapshots:
 
   module-alias@2.3.4: {}
 
-  motion-dom@14.14.0:
+  motion-dom@15.0.0:
     dependencies:
-      motion-utils: 14.7.0
+      motion-utils: 15.0.0
 
-  motion-utils@14.7.0: {}
+  motion-utils@15.0.0: {}
 
-  motion@14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  motion@15.0.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
-      framer-motion: 14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      tslib: 2.8.1
+      framer-motion: 15.0.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     optionalDependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -18233,7 +18229,7 @@ snapshots:
       base64id: 2.0.0
       cors: 2.8.6
       debug: 4.4.3(supports-color@10.2.2)
-      engine.io: 6.6.10(supports-color@10.2.2)
+      engine.io: 6.6.13(supports-color@10.2.2)
       socket.io-adapter: 2.5.8(supports-color@10.2.2)
       socket.io-parser: 4.2.7(supports-color@10.2.2)
     transitivePeerDependencies:
@@ -18658,8 +18654,6 @@ snapshots:
 
   undici@7.30.1:
     optional: true
-
-  undici@8.13.1: {}
 
   undici@8.14.0: {}
 

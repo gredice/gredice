@@ -1,18 +1,31 @@
-import { Leaf } from '@gredice/ui/icons';
+/// <reference types="next/image-types/global" />
 
-export function AutumnActivityMotifIcon({ kind }: { kind: 'leaf' | 'acorn' }) {
-    if (kind === 'leaf') return <Leaf aria-hidden className="size-6" />;
+import Image from 'next/image';
+import collected from './assets/action-confirm.webp';
+import acorn from './assets/autumn-activity-acorn.webp';
+import leaf from './assets/autumn-activity-leaf.webp';
+
+const motifArtwork = {
+    leaf,
+    acorn,
+    collected,
+};
+
+export function AutumnActivityMotifIcon({
+    kind,
+}: {
+    kind: keyof typeof motifArtwork;
+}) {
     return (
-        <svg
+        <Image
             aria-hidden
-            viewBox="0 0 24 24"
-            className="size-6"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-        >
-            <path d="M12 3V6M5 11C5 5 19 5 19 11H5ZM7 11V14C7 18 10 20 12 21C14 20 17 18 17 14V11" />
-            <path d="M8 8L10 10M11 7L13 10M15 8L16 10" />
-        </svg>
+            alt=""
+            className="size-6 shrink-0 object-contain"
+            draggable={false}
+            height={24}
+            src={motifArtwork[kind]}
+            unoptimized
+            width={24}
+        />
     );
 }

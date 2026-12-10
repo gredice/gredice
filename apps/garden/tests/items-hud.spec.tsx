@@ -1611,9 +1611,9 @@ test.describe('phone item socket', () => {
         await expect(stone).toHaveAttribute('aria-expanded', 'false');
 
         await stone.tap();
-        await expect(page.locator('[data-pending-placement-hint]')).toHaveText(
-            'Povuci Kamen ili dodirni mjesto',
-        );
+        await expect(
+            page.locator('[data-pending-placement-hint] [aria-live="polite"]'),
+        ).toHaveText('Povuci Kamen ili dodirni mjesto');
         await expect(
             page.locator('[data-items-picker-layout="sheet"]'),
         ).toBeHidden();
@@ -1676,9 +1676,9 @@ test.describe('phone item socket', () => {
 
         // A fling must not swallow it: the tap starts tap placement.
         await stone.tap();
-        await expect(page.locator('[data-pending-placement-hint]')).toHaveText(
-            'Povuci Kamen ili dodirni mjesto',
-        );
+        await expect(
+            page.locator('[data-pending-placement-hint] [aria-live="polite"]'),
+        ).toHaveText('Povuci Kamen ili dodirni mjesto');
         await expect(stone).toHaveAttribute('aria-expanded', 'false');
     });
 });

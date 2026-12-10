@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "3b6dad701a225ee105de32a9ee8512e0d0735d2e20b0e15e6fc8ecd3d1b8dc6f"
+      "sha256": "7fa5bd87620c87c4b5fe25f5768faa5dd8ce363f93738562e8e14317a4320d62"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -242,7 +242,7 @@
     },
     {
       "path": "assets/game-assets.json",
-      "sha256": "85a46a600faf6dea88003808a8b2e0267668e6d61c8b830e0f52096aab117e06"
+      "sha256": "6ed92ba963449776c75dd08d9c280223933a70415ca4c2fdf286f18a482f2d90"
     },
     {
       "path": "docs/autumn-arrangements-2026/evening-seat.json",
@@ -310,7 +310,7 @@
     },
     {
       "path": "packages/game/src/data/gameAssetModels.generated.ts",
-      "sha256": "3441ec1ba4b889403bc40e9a5b2a1b4ba0ace6fbfc89203be5b0df13a78e83b5"
+      "sha256": "3204a285bbdc0cc53b56b0fdcead834edfac285d33d6c4b3f3be39fc9901df59"
     },
     {
       "path": "packages/game/src/entities/AutumnAsterPot.tsx",
@@ -466,7 +466,7 @@
     },
     {
       "path": "packages/game/src/scene/Environment.tsx",
-      "sha256": "739294e554766917c657853b48ec2d2eb222d100ecb06592690503c737828130"
+      "sha256": "08358d9623525960ca904bad442ce5109b66a3601f339c7762f3601599f15025"
     },
     {
       "path": "packages/game/src/scene/gameQuality.ts",
@@ -570,15 +570,15 @@
     },
     {
       "path": "packages/game/src/scene/ShadowMapController.tsx",
-      "sha256": "28cb47b924c551af5641ca4f213b656aa984cec32580007136c750b804ea5c9b"
+      "sha256": "697a08d48953005d2b386527b924b1db3ac9772d40a3274430960fb60b2f205c"
     },
     {
       "path": "packages/game/src/scene/shadowMapScheduling.ts",
-      "sha256": "d82a3e2921f2cbaf09263d4d8a3d03d7d849f7018c312e7140d13391c246edc3"
+      "sha256": "9014474edf845e164ea73da1acf32e1add36fbd1e17af49ebb89812a08cd3ce2"
     },
     {
       "path": "packages/game/src/scene/sceneRootRuntime.ts",
-      "sha256": "a93897201fd58a1bbf8150eae7c41e8e9606f4cbd714ee74b2cefe1ef0fdda35"
+      "sha256": "4695d108e3522757616852e22b5bf0e7e69b9c1e82dae8b9d971be6471087099"
     },
     {
       "path": "packages/game/src/scene/sceneGeometryUpdates.ts",

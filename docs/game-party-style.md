@@ -440,8 +440,9 @@ Helpers only one animal needs live in its module, for example the horse's
 normal blending (`adopt_normals`, `blend_normals`, `shared_normals`), the
 piglet's `snout_disc` and the squirrel's plume. The old `PartySource:`
 meshes are gone from the 17 animal .blend files.
-`party-pass-animals.py` now restyles only `FarmerAvatar` (its output is
-byte-identical to before) and refuses animal names.
+`party-pass-animals.py` went on restyling only `FarmerAvatar` until
+2026-12-07, when the avatar got its own module and the pass was retired
+(see [Avatar redesign](#avatar-redesign)).
 
 ### What changed
 
@@ -811,6 +812,55 @@ Known limitations:
 - The bee, butterfly, ladybug, piglet and rabbit are exported with Blender
   5.2.2 (see below), the other 13 with 5.3.0; the kit uses no geometry
   nodes or modifiers, so mesh names match 5.1.
+
+## Avatar redesign
+
+Done 2026-12-07. The farmer avatar was the last figure still carrying the
+in-place pass: the old blocky model with its edges rounded. It is now
+rebuilt from scratch as the gardener of the profile portraits, to the rules
+in GAME_ART.md, "Avatar". Three variants were built on the same rig and
+captured in the game renderer; the owner picked the one closest to the
+portraits.
+
+![The avatar before and after the redesign](game-party-style/avatar-before-after.webp)
+
+Both are captured in the game at midday, zoom 200, on the high quality
+tier.
+
+- Colours follow the gardener portraits: straw hat with a forest-green
+  band, cream shirt, green overalls with gold buckles, chestnut hair. The
+  old figure wore a red shirt and blue overalls.
+- The rig is unchanged: the same nodes, transforms, parents, mesh names and
+  17 material names, one material per node, so `GardenAvatar.tsx` needed no
+  change. `gardenAvatarModels.unit.ts` pins it.
+- 6,806 triangles against 3,020, and the GLB grew from 105,160 to 153,640
+  bytes. The figure is 1.65 game units tall against 1.54.
+- `assets/scripts/party-animals.py -- --asset FarmerAvatar` runs
+  `party_avatars/farmeravatar.py`; a rerun gives a byte-identical GLB. It
+  was saved and exported with Blender 5.3.0.
+- `docs/farmer-avatar-2026` holds the captures, checked by
+  `playwright.farmer-avatar.config.ts`.
+
+## Garden avatars
+
+Done 2026-12-08. Every built-in profile portrait now has its own figure,
+and the game puts the player in the one that matches their portrait
+(GAME_ART.md, "Avatar"). `FarmerAvatar` stays the default.
+
+- 29 avatars, each built from scratch in its own module in
+  `assets/scripts/party_avatars/` on the shared `figure.py` kit. Groups of
+  figures share helpers: creatures, costumes, outfits, robots and bugs.
+- 25 are two-legged figures on the default rig. At the owner's request the
+  bumblebee and the butterfly are hovering bugs, the ladybug crawls on six
+  legs, and the garden frog hops. Each of the four has its own rig kind and
+  motion (GAME_ART.md, "Kinds").
+- 5,056 to 7,500 triangles each (mean 6,650). The GLBs are 111 to 171 KB,
+  4.0 MB in all, and each loads only when it is worn.
+- Each figure was designed against its portrait and reviewed by a separate
+  art director. Anything that did not pass was revised, then checked again
+  against the review.
+- `docs/garden-avatars-2026` holds each figure's capture next to its
+  portrait, checked by `playwright.garden-avatars.config.ts`.
 
 ## Not done yet
 

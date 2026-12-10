@@ -15,9 +15,11 @@ import {
     type Material,
     MeshStandardMaterial,
 } from 'three';
+import { chunkCompilerProfileObserver } from '../scene/compiler/chunkCompilerProfile';
 import { useSceneRenderRequest } from '../scene/SceneTime';
 import { useStaticOpaqueSceneCacheContent } from '../scene/StaticOpaqueSceneCache';
 import { liftsSnowSurface } from '../scene/weatherSurfaceMaterial';
+import type { Stack } from '../types/Stack';
 import { type BlockFaceCoverage, indexBlockFaces } from './blockFaceCoverage';
 import { BlockFaceNeighbors } from './blockFaceNeighbors';
 import {
@@ -27,21 +29,46 @@ import {
     prepareBlockGeometry,
 } from './greedyBlockGeometry';
 
-const Context = createContext<BlockFaceNeighbors | null>(null);
+const Context = createContext<{
+    store: BlockFaceNeighbors;
+    terrainEdit?: readonly Stack[];
+} | null>(null);
 const empty: readonly BlockFaceCoverage[] = [];
 const noop = () => {};
 
 export function BlockFaceNeighborsProvider({
     children,
+    terrainEdit,
 }: {
     children: ReactNode;
+    terrainEdit?: readonly Stack[];
 }) {
-    const [neighbors] = useState(() => new BlockFaceNeighbors());
-    return <Context.Provider value={neighbors}>{children}</Context.Provider>;
+    const [store] = useState(() => new BlockFaceNeighbors());
+    const value = useMemo(() => ({ store, terrainEdit }), [store, terrainEdit]);
+    return <Context.Provider value={value}>{children}</Context.Provider>;
+}
+
+export function useBlockFaceNeighborhood() {
+    return useContext(Context);
+}
+
+export type PreparedBlockMesh = {
+    plan: ReturnType<typeof prepareBlockGeometry>;
+    geometry: BufferGeometry;
+    coverage?: BlockFaceCoverage;
+    neighbors: readonly BlockFaceCoverage[];
+    hidden: ReadonlySet<number>;
+};
+
+function sameOffsets(left: ReadonlySet<number>, right: ReadonlySet<number>) {
+    if (left === right) return true;
+    if (left.size !== right.size) return false;
+    for (const offset of left) if (!right.has(offset)) return false;
+    return true;
 }
 
 function useBlockFaceNeighbors(key: string) {
-    const store = useContext(Context);
+    const store = useContext(Context)?.store;
     return useSyncExternalStore(
         useCallback(
             (listener) => store?.subscribe(key, listener) ?? noop,
@@ -56,45 +83,73 @@ function useMeshedBlockGeometry(
     chunkKey: string,
     plan: ReturnType<typeof prepareBlockGeometry>,
     solid: boolean,
+    prepared?: PreparedBlockMesh,
 ) {
-    const store = useContext(Context);
+    const store = useContext(Context)?.store;
     const own = useMemo(
-        () => (solid ? indexBlockFaces(plan.boundaries.values()) : undefined),
-        [solid, plan],
+        () =>
+            prepared
+                ? prepared.coverage
+                : solid
+                  ? indexBlockFaces(plan.boundaries.values())
+                  : undefined,
+        [solid, plan, prepared],
     );
     useLayoutEffect(
         () => (own?.size ? store?.register(chunkKey, own) : undefined),
         [chunkKey, own, store],
     );
     const neighbors = useBlockFaceNeighbors(chunkKey);
-    const hidden = useMemo(
-        () =>
-            hiddenBlockFaces(
-                plan,
-                own?.size && !neighbors.includes(own)
-                    ? [...neighbors, own]
-                    : neighbors,
-            ),
-        [plan, neighbors, own],
-    );
-    // A neighbor packet finishing compilation may leave every face visible
-    // exactly as before. Keep that draw's GPU buffers in place.
+    const hidden = useMemo(() => {
+        if (prepared) {
+            const peers = neighbors.filter((faces) => faces !== own);
+            if (
+                peers.length === prepared.neighbors.length &&
+                peers.every(
+                    (faces, index) => faces === prepared.neighbors[index],
+                )
+            )
+                return prepared.hidden;
+        }
+        const observer = prepared ? chunkCompilerProfileObserver() : undefined;
+        const startedAt = observer ? performance.now() : 0;
+        const offsets = hiddenBlockFaces(
+            plan,
+            own?.size && !neighbors.includes(own)
+                ? [...neighbors, own]
+                : neighbors,
+        );
+        observer?.({
+            stage: 'terrain-sync-neighbors',
+            durationMs: performance.now() - startedAt,
+        });
+        return offsets;
+    }, [plan, neighbors, own, prepared]);
+    // Coverage may change without changing visibility in this draw.
     const previous = useRef(hidden);
-    if (
-        previous.current.size !== hidden.size ||
-        [...hidden].some((offset) => !previous.current.has(offset))
-    )
-        previous.current = hidden;
+    if (!sameOffsets(previous.current, hidden)) previous.current = hidden;
     const stableHidden = previous.current;
-    const result = useMemo(
-        () => meshBlockSurfaces(plan, stableHidden),
-        [plan, stableHidden],
-    );
+    const result = useMemo(() => {
+        if (!prepared) return meshBlockSurfaces(plan, stableHidden);
+        const observer = chunkCompilerProfileObserver();
+        if (sameOffsets(stableHidden, prepared.hidden)) {
+            observer?.({ stage: 'terrain-worker-draw', durationMs: 0 });
+            return prepared.geometry;
+        }
+        const startedAt = observer ? performance.now() : 0;
+        const corrected = meshBlockSurfaces(plan, stableHidden);
+        observer?.({
+            stage: 'terrain-sync-remesh',
+            durationMs: performance.now() - startedAt,
+        });
+        return corrected;
+    }, [plan, prepared, stableHidden]);
     useEffect(
         () => () => {
-            if (result !== plan.source) result.dispose();
+            if (result !== plan.source && result !== prepared?.geometry)
+                result.dispose();
         },
-        [result, plan],
+        [result, plan, prepared],
     );
     return result;
 }
@@ -130,12 +185,14 @@ export function GreedyBlockMesh({
     material,
     chunkKey,
     solid,
+    prepared,
     ...meshProps
 }: {
     geometry: BufferGeometry;
     material: Material;
     chunkKey: string;
     solid: boolean;
+    prepared?: PreparedBlockMesh;
     name: string;
     castShadow: boolean;
     receiveShadow: boolean;
@@ -146,10 +203,10 @@ export function GreedyBlockMesh({
     const uv = blockMaterialUvMode(material);
     const strips = liftsSnowSurface(material) ? 'lift' : 'drop';
     const plan = useMemo(
-        () => prepareBlockGeometry(geometry, { uv, strips }),
-        [geometry, strips, uv],
+        () => prepared?.plan ?? prepareBlockGeometry(geometry, { uv, strips }),
+        [geometry, prepared, strips, uv],
     );
-    const result = useMeshedBlockGeometry(chunkKey, plan, solid);
+    const result = useMeshedBlockGeometry(chunkKey, plan, solid, prepared);
     const requestRender = useSceneRenderRequest();
     useStaticOpaqueSceneCacheContent(result, true);
     // biome-ignore lint/correctness/useExhaustiveDependencies: a changed neighbor can replace just the optimized geometry.

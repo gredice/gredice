@@ -6,6 +6,7 @@ import {
     localAppHostnameUrl,
 } from '../../scripts/app-registry.ts';
 import { getBlockImageAssetVersion } from '../../scripts/block-image-version.ts';
+import { getOperationCoverAssets } from '../../scripts/operation-cover-assets.ts';
 import { isAdventEpicPreviewEnabled } from './app/adventEpicPreview.ts';
 
 const app = getAppByName('garden');
@@ -14,6 +15,7 @@ const blockImageAssetVersion = getBlockImageAssetVersion([
     new URL('./public/assets/blocks/', import.meta.url),
     new URL('../www/public/assets/blocks/', import.meta.url),
 ]);
+const operationCoverAssets = getOperationCoverAssets();
 // Use the Vercel deployment ID (or git commit SHA) as a cache-busting tag.
 // Assets are not truly immutable – they change when game models or sprites are updated.
 // CDN (s-maxage) is purged automatically by Vercel on each deployment.
@@ -60,6 +62,7 @@ const nextConfig: NextConfig = {
     env: {
         NEXT_PUBLIC_ADVENT_SIMULATION_RULES_URL: adventSimulationRulesUrl ?? '',
         NEXT_PUBLIC_BLOCK_IMAGE_VERSION: blockImageAssetVersion,
+        ...operationCoverAssets.env,
         NEXT_PUBLIC_GAME_PROFILE_COMPARISON_CONTRACT_VERSION:
             gameProfileComparisonContractVersion,
         NEXT_PUBLIC_GAME_PROFILE_SOURCE_COMMIT: gameProfileSourceCommit,

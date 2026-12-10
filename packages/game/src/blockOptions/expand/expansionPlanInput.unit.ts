@@ -53,7 +53,14 @@ function startExpand(
 
 describe('getBlockExpansionMaxSide', () => {
     it('allows 10 per side for instanced block types and 5 otherwise', () => {
-        for (const name of ['Block_Grass', 'Bush', 'Tulip', 'StoneSmall']) {
+        for (const name of [
+            'Block_Grass',
+            'Bush',
+            'Tulip',
+            'StoneSmall',
+            'StoneWalkway',
+            'HarvestPumpkinGroupOrange',
+        ]) {
             assert.ok(instancedBlockNames.includes(name));
             assert.equal(getBlockExpansionMaxSide(name), 10, name);
         }

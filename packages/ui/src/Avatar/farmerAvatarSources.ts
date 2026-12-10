@@ -13,6 +13,11 @@ function artworkUrl(artwork: AvatarArtwork) {
     return typeof artwork === 'string' ? artwork : artwork.src;
 }
 
+/** Look up the built-in avatar selected for a stored profile URL. */
+export function getBuiltInAvatarId(source: string) {
+    return avatarsByUrl.get(source)?.id;
+}
+
 /** Resolve built-in avatars locally while preserving custom image URLs. */
 export function resolveAvatarSource(source: string) {
     const avatar = avatarsByUrl.get(source);

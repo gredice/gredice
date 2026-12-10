@@ -94,8 +94,8 @@ export function ProfileNavItem({
             ? ''
             : "before:absolute before:-left-3 before:top-1/2 before:h-px before:w-3 before:bg-border/55 before:content-['']";
     const triggerClassName = [
-        'group/nav-item relative flex w-full items-center gap-2 rounded-md text-foreground text-sm outline-hidden transition-colors hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-        compact ? 'h-9 justify-center px-0' : 'h-8 pr-2 pl-1',
+        'group/nav-item relative flex items-center gap-2 rounded-md text-foreground text-sm outline-hidden transition-colors hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+        compact ? 'size-9 justify-center' : 'h-8 w-full pr-2 pl-1',
         guideLineClassName,
     ]
         .filter(Boolean)

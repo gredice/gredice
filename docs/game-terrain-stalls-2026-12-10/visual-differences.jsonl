@@ -1,0 +1,6 @@
+{"scenario":"edit","moment":"before","diff":{"mae":0.018063151041666666,"pixels":921600,"any":295,"threshold12":293,"centerMAE":0.04816129564213614,"centerPixels":345651,"centerThreshold12":293}}
+{"scenario":"edit","moment":"after","diff":{"mae":0.016574074074074074,"pixels":921600,"any":275,"threshold12":274,"centerMAE":0.044191009621458256,"centerPixels":345651,"centerThreshold12":274}}
+{"scenario":"snow","moment":"before","diff":{"mae":0.01648075810185185,"pixels":921600,"any":273,"threshold12":272,"centerMAE":0.04394220374501062,"centerPixels":345651,"centerThreshold12":272}}
+{"scenario":"snow","moment":"after","diff":{"mae":0.01547996238425926,"pixels":921600,"any":261,"threshold12":261,"centerMAE":0.041273808938302896,"centerPixels":345651,"centerThreshold12":261}}
+{"scenario":"snowFull","moment":"before","diff":{"mae":0.003914930555555555,"pixels":921600,"any":951,"threshold12":178,"centerMAE":0.0041371209688385105,"centerPixels":345651,"centerThreshold12":87}}
+{"scenario":"snowFull","moment":"after","diff":{"mae":0.0007222945601851852,"pixels":921600,"any":141,"threshold12":21,"centerMAE":0.0007695623620356949,"centerPixels":345651,"centerThreshold12":6}}

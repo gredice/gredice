@@ -1,8 +1,10 @@
-import { Suspense, useEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { type Material, MeshStandardMaterial } from 'three';
 import type { GameAssetName } from '../data/models';
 import type { GLTFResult } from '../models/GameAssets';
 import { StaticRenderPacketBatchProvider } from '../scene/compiler/StaticRenderPacketBatch';
+import { isSmallTerrainEdit } from '../scene/compiler/smallTerrainEdit';
+import { GardenInitialAssetBoundary } from '../scene/GardenInitialAssetBoundary';
 import { updateGameProfileMetadata } from '../scene/gameProfileMetadata';
 import {
     type GameQualityProfile,
@@ -49,6 +51,11 @@ import { MulchPatchInstances } from './raisedBed/MulchPatch';
 import { resolveMulchPieceDetail } from './raisedBed/mulchPatchGeometry';
 import { RaisedBedGeneratedPlantFieldBatches } from './raisedBed/RaisedBedGeneratedPlantFieldBatches';
 import { RAISED_BED_SUPPORT_SCALE } from './raisedBed/raisedBedDimensions';
+import {
+    StaticPropInstances,
+    staticPropInstancedBlockNames,
+    staticPropSnowPartCounts,
+} from './StaticPropInstances';
 import { TreeCanopyInstances } from './TreeCanopyInstances';
 import { TerrainRimInstances } from './terrainRim/TerrainRimInstances';
 import { TerrainVergeInstances } from './terrainRim/TerrainVergeInstances';
@@ -89,6 +96,7 @@ export const instancedBlockNames = [
     'DesertStoneMedium',
     'DesertStoneLarge',
     ...additionalInstancedBlockNames,
+    ...staticPropInstancedBlockNames,
 ];
 
 /** The flat snow blocks, drawn alike. */
@@ -179,12 +187,22 @@ const instancedSnowOverlayCounts = {
     Tulip: tulipBouquetStems.length * 2,
 } satisfies Partial<Record<(typeof instancedBlockNames)[number], number>>;
 
-function getInstancedSnowOverlayCount(blockName: string) {
+function getInstancedSnowOverlayCount(
+    blockName: string,
+    renderStaticProps: boolean,
+) {
     const count = Reflect.get(instancedSnowOverlayCounts, blockName);
-    return typeof count === 'number' ? count : 0;
+    return typeof count === 'number'
+        ? count
+        : renderStaticProps
+          ? (staticPropSnowPartCounts.get(blockName) ?? 0)
+          : 0;
 }
 
-function countInstancedSnowOverlays(stacks: Stack[] | undefined) {
+function countInstancedSnowOverlays(
+    stacks: Stack[] | undefined,
+    renderStaticProps: boolean,
+) {
     if (!stacks) {
         return 0;
     }
@@ -194,7 +212,8 @@ function countInstancedSnowOverlays(stacks: Stack[] | undefined) {
             sum +
             stack.blocks.reduce(
                 (blockSum, block) =>
-                    blockSum + getInstancedSnowOverlayCount(block.name),
+                    blockSum +
+                    getInstancedSnowOverlayCount(block.name, renderStaticProps),
                 0,
             ),
         0,
@@ -269,9 +288,9 @@ function EntityInstancesAssetBlock(props: EntityInstancesAssetBlockProps) {
     }
 
     return (
-        <Suspense fallback={null}>
+        <GardenInitialAssetBoundary>
             <LoadedEntityInstancesAssetBlock {...props} />
-        </Suspense>
+        </GardenInitialAssetBoundary>
     );
 }
 
@@ -281,9 +300,11 @@ export function EntityInstances({
     gardenId,
     quality,
     renderGroundDecorations,
+    renderStaticProps = true,
     stacks,
     renderDetails = true,
     weather,
+    weatherDisabled,
 }: {
     deferGroundDecorations?: boolean;
     farmId?: number | null;
@@ -291,11 +312,34 @@ export function EntityInstances({
     gardenId?: number | null;
     quality?: GameQualityProfile;
     renderGroundDecorations?: boolean;
+    /** Art fixtures render these props individually to inspect their authored meshes. */
+    renderStaticProps?: boolean;
     stacks: Stack[] | undefined;
     renderDetails?: boolean;
     weather?: GroundDecorationWeather;
+    weatherDisabled?: boolean;
 }) {
     const entityBlockInstanceIndex = useEntityBlockInstanceIndex(stacks);
+    const previousTerrain = useRef<{ gardenId: number; stacks: Stack[] }>(
+        undefined,
+    );
+    const terrainEdit = useMemo(() => {
+        const previous = previousTerrain.current;
+        return stacks &&
+            previous?.gardenId === gardenId &&
+            isSmallTerrainEdit(previous?.stacks, stacks)
+            ? stacks
+            : undefined;
+    }, [gardenId, stacks]);
+    useLayoutEffect(() => {
+        const previous = previousTerrain.current;
+        previousTerrain.current =
+            gardenId != null &&
+            stacks &&
+            (previous?.gardenId === gardenId || previous?.stacks !== stacks)
+                ? { gardenId, stacks }
+                : undefined;
+    }, [gardenId, stacks]);
     const qualityProfile = quality ?? resolveGameQualityProfile();
     const snowCoverage = useGameState((state) => state.snowCoverage);
     const weatherSnowOverlaysVisible =
@@ -306,7 +350,7 @@ export function EntityInstances({
     const snowOverlaysVisible =
         weatherSnowOverlaysVisible || localSnowCoverPresent;
     const instancedSnowOverlayCount = weatherSnowOverlaysVisible
-        ? countInstancedSnowOverlays(stacks)
+        ? countInstancedSnowOverlays(stacks, renderStaticProps)
         : 0;
     const shouldRenderGroundDecorations =
         (renderGroundDecorations ?? renderDetails) &&
@@ -369,14 +413,14 @@ export function EntityInstances({
                 snowOverlayMinCoverage={qualityProfile.snowOverlayMinCoverage}
                 stacks={stacks}
             />
-            <StaticRenderPacketBatchProvider>
+            <StaticRenderPacketBatchProvider terrainEdit={terrainEdit}>
                 <TerrainRimInstances stacks={stacks} {...commonSnowProps} />
-                <Suspense fallback={null}>
+                <GardenInitialAssetBoundary>
                     <TerrainVergeInstances
                         stacks={stacks}
                         {...commonSnowProps}
                     />
-                </Suspense>
+                </GardenInitialAssetBoundary>
                 <EntityInstancesAssetBlock
                     assetName="BlockGrass"
                     stacks={stacks}
@@ -680,7 +724,12 @@ export function EntityInstances({
                     {...commonSnowProps}
                 />
                 <EntityBlockPresenceGate names={['Tree']} stacks={stacks}>
-                    <TreeCanopyInstances stacks={stacks} {...commonSnowProps} />
+                    <GardenInitialAssetBoundary initialRevealOnly>
+                        <TreeCanopyInstances
+                            stacks={stacks}
+                            {...commonSnowProps}
+                        />
+                    </GardenInitialAssetBoundary>
                 </EntityBlockPresenceGate>
                 <EntityInstancesAssetBlock
                     assetName="Pine"
@@ -896,20 +945,26 @@ export function EntityInstances({
                     geometry={(gltf) => gltf.nodes.Seed.geometry}
                     material={(gltf) => gltf.nodes.Seed.material}
                 />
-                <Suspense fallback={null}>
+                <GardenInitialAssetBoundary>
                     <RaisedBedGeneratedPlantInstances
                         quality={qualityProfile}
                         stacks={stacks}
                     />
-                </Suspense>
-                <Suspense fallback={null}>
+                </GardenInitialAssetBoundary>
+                <GardenInitialAssetBoundary>
                     <AdditionalEntityInstances
                         stacks={stacks}
                         batchStaticMaterial
                         tier={qualityProfile.tier}
                         {...commonSnowProps}
                     />
-                </Suspense>
+                </GardenInitialAssetBoundary>
+                {renderStaticProps && (
+                    <StaticPropInstances
+                        stacks={stacks}
+                        weatherDisabled={weatherDisabled}
+                    />
+                )}
             </StaticRenderPacketBatchProvider>
         </EntityBlockInstanceIndexContext.Provider>
     );

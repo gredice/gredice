@@ -6,11 +6,14 @@ import type {
     GardenVisitorPresenceController,
 } from '@gredice/game';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCurrentUser } from '../../hooks/useCurrentUser';
 
 const visitorSessionStorageKey = 'gredice-public-garden-visitor-id';
 const visitorCapabilitySessionStorageKey =
     'gredice-public-garden-visitor-capability';
 const presenceRefreshMs = 500;
+// The API rejects a faster sample (a cactus bounce can report about 20).
+const maximumPresenceSpeed = 10;
 const visitorIdPattern =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -30,6 +33,8 @@ function isGardenVisitorPresence(
     }
     const position = value.position;
     return (
+        (value.avatar === undefined || typeof value.avatar === 'string') &&
+        (value.seated === undefined || typeof value.seated === 'boolean') &&
         typeof value.id === 'string' &&
         Array.isArray(position) &&
         position.length === 3 &&
@@ -43,6 +48,24 @@ function isGardenVisitorPresence(
             value.view === 'third-person' ||
             value.view === 'first-person') &&
         isFiniteNumber(value.updatedAt)
+    );
+}
+
+/**
+ * Whether a 400 says the API does not know `avatar` or `seated`, as an API
+ * from before avatar presence answers. Any other 400 is a bad sample.
+ */
+function rejectsLook(value: unknown) {
+    return (
+        isRecord(value) &&
+        Array.isArray(value.error) &&
+        value.error.some(
+            (issue) =>
+                isRecord(issue) &&
+                issue.code === 'unrecognized_keys' &&
+                Array.isArray(issue.keys) &&
+                issue.keys.some((key) => key === 'avatar' || key === 'seated'),
+        )
     );
 }
 
@@ -85,6 +108,13 @@ function getVisitorIdentity() {
 export function usePublicGardenVisitorPresence(
     gardenId: number,
 ): GardenVisitorPresenceController {
+    // The viewer dresses the local avatar from this profile, and presence
+    // then shares that avatar with the other visitors.
+    const { data: currentUser, isPending: currentUserPending } =
+        useCurrentUser();
+    const localAvatarUrl = currentUserPending
+        ? undefined
+        : (currentUser?.avatarUrl ?? null);
     const latestPresenceRef = useRef<GardenAvatarPresenceState | null>(null);
     const visitorCapabilityRef = useRef<string | null>(null);
     const [visitorId, setVisitorId] = useState<string | null>(null);
@@ -112,6 +142,10 @@ export function usePublicGardenVisitorPresence(
         const abortController = new AbortController();
         let active = true;
         let timeout: ReturnType<typeof setTimeout> | undefined;
+        // An API from before avatar presence rejects `avatar` and `seated`
+        // as unrecognized keys (400). Without them, for the rest of this
+        // visit, the visitor still shares their position.
+        let sendLook = true;
 
         const expireStaleVisitors = () => {
             const staleBefore = Date.now() - 15_000;
@@ -130,11 +164,22 @@ export function usePublicGardenVisitorPresence(
                 return;
             }
 
+            const { avatar, seated, ...motion } = presence;
+            const look =
+                sendLook && (avatar !== undefined || seated !== undefined)
+                    ? { avatar, seated }
+                    : undefined;
+            let retryNow = false;
             try {
                 const response = await fetch(endpoint, {
                     body: JSON.stringify({
                         action: 'presence',
-                        ...presence,
+                        ...motion,
+                        movingSpeed: Math.min(
+                            motion.movingSpeed,
+                            maximumPresenceSpeed,
+                        ),
+                        ...look,
                         visitorCapability:
                             visitorCapabilityRef.current ?? undefined,
                         visitorId,
@@ -157,6 +202,13 @@ export function usePublicGardenVisitorPresence(
                         }
                         setVisitors(readVisitors(body));
                     }
+                } else if (
+                    response.status === 400 &&
+                    look &&
+                    rejectsLook(await response.json().catch(() => null))
+                ) {
+                    sendLook = false;
+                    retryNow = true;
                 } else if (active) {
                     expireStaleVisitors();
                 }
@@ -167,7 +219,7 @@ export function usePublicGardenVisitorPresence(
                 }
             } finally {
                 if (active) {
-                    schedule();
+                    schedule(retryNow ? 0 : presenceRefreshMs);
                 }
             }
         };
@@ -209,10 +261,11 @@ export function usePublicGardenVisitorPresence(
 
     return useMemo(
         () => ({
+            localAvatarUrl,
             localVisitorId: visitorId ?? 'visitor-initializing',
             onLocalPresenceChange,
             visitors,
         }),
-        [onLocalPresenceChange, visitorId, visitors],
+        [localAvatarUrl, onLocalPresenceChange, visitorId, visitors],
     );
 }

@@ -22,6 +22,7 @@ import {
     recordPlacementAnimationChunkRebuild,
     shouldRecordPlacementAnimationChunkRebuild,
 } from '../../entities/placementAnimationProfileMetrics';
+import type { Stack } from '../../types/Stack';
 import { useGardenPacketFallbackResources } from '../gardenPacketFallbackResources';
 import { useSceneRenderRequest } from '../SceneTime';
 import {
@@ -30,6 +31,7 @@ import {
     useStaticOpaqueSceneCacheContent,
 } from '../StaticOpaqueSceneCache';
 import { getSceneRootRuntime } from '../sceneRootRuntime';
+import { StaticPacketPreviewContext } from '../webgpu/staticPacketPreviewContext';
 import { groupStaticRenderPacketsForCache } from './staticRenderPacketCacheGroups';
 import {
     recordStaticRenderPacketCompile,
@@ -62,13 +64,15 @@ export function useStaticRenderPacketRegistry() {
  */
 export function StaticRenderPacketBatchProvider({
     children,
+    terrainEdit,
 }: {
     children: ReactNode;
+    terrainEdit?: readonly Stack[];
 }) {
     const [registry] = useState(() => new StaticRenderPacketRegistry());
     return (
         <StaticRenderPacketContext.Provider value={registry}>
-            <BlockFaceNeighborsProvider>
+            <BlockFaceNeighborsProvider terrainEdit={terrainEdit}>
                 {children}
                 <StaticRenderPackets registry={registry} />
             </BlockFaceNeighborsProvider>
@@ -138,6 +142,12 @@ function StaticRenderPackets({
         registry.getSnapshot,
     );
     const groups = useRetainedGroups(packets);
+    const staticPacketPreview = useContext(StaticPacketPreviewContext);
+    useLayoutEffect(() => {
+        if (!staticPacketPreview || packets.length === 0) return;
+        staticPacketPreview.markTopologyChanged();
+        return staticPacketPreview.markTopologyChanged;
+    }, [packets, staticPacketPreview]);
     const gl = useThree((state) => state.gl);
     const [drawRanges] = useState(() => new StaticRenderPacketDrawRanges());
     useLayoutEffect(
@@ -284,7 +294,13 @@ const StaticRenderPacketCompiledMesh = memo(
         const blockSurface = packet.contributions[0]?.blockSurface;
         const build = useCompiledChunkSources(
             packet.sources,
-            blockSurface ? packet.chunkKey : undefined,
+            blockSurface
+                ? {
+                      chunkKey: packet.chunkKey,
+                      solid: blockSurface === 'solid',
+                      material: packet.material,
+                  }
+                : undefined,
         );
         useStaticOpaqueSceneCacheContent(
             build?.geometry,
@@ -363,6 +379,7 @@ const StaticRenderPacketCompiledMesh = memo(
                     chunkKey={packet.chunkKey}
                     solid={blockSurface === 'solid'}
                     geometry={build.geometry}
+                    prepared={build.prepared}
                     material={packet.material}
                     name={debugName}
                     castShadow={packet.castShadow}

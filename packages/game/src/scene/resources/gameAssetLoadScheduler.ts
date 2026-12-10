@@ -39,6 +39,8 @@ export type GameAssetLoadSchedulerSnapshot = {
     paused: GameAssetLoadPauseReason[];
     /** Every current-priority request of this plan is resident. */
     currentReady: boolean;
+    /** Decoded models and total models in the displayed garden's plan. */
+    currentModels: { resident: number; total: number };
     /** Current and transition-next requests are resident. */
     transitionReady: boolean;
     /** Planned requests that failed and will not be retried. */
@@ -140,14 +142,22 @@ export class GameAssetLoadScheduler<Key extends string> {
         }
         // A failed asset is settled but not resident, so it never counts as
         // ready; the lifecycle stays in `loading` instead of false success.
-        const resident = (priorities: GardenSceneAssetPriority[]) =>
-            this.plan.every(
-                (request) =>
-                    !priorities.includes(request.priority) ||
-                    (!this.inFlight.has(request.name) &&
-                        !this.failedKeys.has(request.name) &&
-                        this.options.isLoaded(request.name)),
-            );
+        const currentModels = { resident: 0, total: 0 };
+        let nextReady = true;
+        for (const { name, priority } of this.plan) {
+            if (priority === 'idle') continue;
+            const resident =
+                !this.inFlight.has(name) &&
+                !this.failedKeys.has(name) &&
+                this.options.isLoaded(name);
+            if (priority === 'current') {
+                currentModels.total++;
+                if (resident) currentModels.resident++;
+            } else if (!resident) {
+                nextReady = false;
+            }
+        }
+        const currentReady = currentModels.resident === currentModels.total;
         return {
             generation: this.generation,
             queued,
@@ -159,8 +169,9 @@ export class GameAssetLoadScheduler<Key extends string> {
             cancelled: this.cancelled,
             staleCompletions: this.staleCompletions,
             paused: [...this.paused].sort(),
-            currentReady: resident(['current']),
-            transitionReady: resident(['current', 'transition-next']),
+            currentReady,
+            currentModels,
+            transitionReady: currentReady && nextReady,
             failedRequests,
         };
     }

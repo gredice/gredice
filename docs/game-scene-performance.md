@@ -8,6 +8,21 @@ for an isolated Three WebGL/WebGPU comparison, render-bundle and Wasm experiment
 and migration effort estimates. Those POC results are separate from full-game
 production profiling and physical-device acceptance.
 
+The [WebGPU static-packet culling replay](../packages/game/experiments/webgpu-culling/README.md)
+uses Garden's retained dense scene to compare CPU culling with GPU-selected
+indirect draws and verify shadow depth and CPU picking parity. The same kernel
+also drives the opt-in static-packet preview on the Garden profile route.
+
+Before changing the default renderer, port the Garden GLSL material hooks and
+effects to WebGPU-compatible materials, then verify terrain, transparent
+layers, weather, fauna, outlines, and capture paths on the full scene. The
+WebGL render cache, GPU pacing, shader warmup, timers, and context recovery each
+need a WebGPU implementation or a measured reason to retire that path. Keep CPU
+picking and game state independent of GPU visibility. Validate visual shadow
+and picking parity, live garden edits and switches, and device-loss fallback.
+Use paired full-scene CPU profiles and peak memory measurements on supported
+physical desktop and mobile devices before promoting the renderer.
+
 Date: 2026-04-29
 
 Static inventory refreshed: 2026-08-30
@@ -27,6 +42,27 @@ materials after the initial frame in small batches on the live renderer.
 Terrain chunks keep their instanced fallback while merged geometry commits
 in frame-budgeted groups. The block picker uses the logical terrain data
 throughout both stages.
+
+The signed-in Garden keeps its loading indicator over the canvas while the
+displayed garden's required models decode and its initial blocks and fauna
+mount. Once the scene can accept input, the renderer submits a full live
+frame with shader staging disabled for that draw. The loader and input lock
+then clear together. Each displayed garden gets its own reveal on the same
+renderer. Asset failures can reveal a partial scene after a 2.5-second
+deadline and a frame receipt. Optional ground-cover details and authored
+animal and weather motion continue through their existing lifecycles.
+
+The indicator estimates progress across runtime startup, the garden data
+query, model decoding and scene preparation. Decoded models advance the
+current garden's part of the estimate. The bar eases between updates and
+reserves completion for the reveal frame. An interrupted garden switch
+starts a fresh estimate for the newly displayed garden.
+
+Exercise the interactive startup path on the production profile route with
+`controls=1&cameraProfile=1&deferDetails=1`. Measure both when the loader
+clears and when the first complete frame is visible. The canvas's
+`data-garden-initial-reveal` attribute reports `ready` or `degraded` after
+the renderer submits the reveal frame.
 
 For startup comparisons, run the medium-quality 625-stack, 661-block fixture
 from a production build. Record the first canvas draw, picker readiness, the

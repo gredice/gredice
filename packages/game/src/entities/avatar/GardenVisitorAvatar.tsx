@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { type Group, MathUtils, Vector3 } from 'three';
+import type { GameAssetName } from '../../data/models';
 import {
     sceneFrameRates,
     useSceneTimeInvalidation,
@@ -14,17 +15,35 @@ import {
     dampGardenAvatarAngle,
     prepareGardenAvatarModel,
 } from './GardenAvatar';
+import { resolveGardenAvatarAssetById } from './gardenAvatarAssets';
 import type { GardenVisitorPresence } from './gardenVisitorPresence';
+import { useGardenAvatarAsset } from './useGardenAvatarAsset';
 
 const remotePositionDamping = 9;
 const remoteRotationDamping = 12;
 
+/** Another visitor, wearing their profile avatar once it has loaded. */
 export function GardenVisitorAvatar({
     presence,
 }: {
     presence: GardenVisitorPresence;
 }) {
-    const gltf = useGameGLTF('FarmerAvatar');
+    const assetName = useGardenAvatarAsset(
+        resolveGardenAvatarAssetById(presence.avatar),
+    );
+    return assetName ? (
+        <GardenVisitorActor assetName={assetName} presence={presence} />
+    ) : null;
+}
+
+function GardenVisitorActor({
+    assetName,
+    presence,
+}: {
+    assetName: GameAssetName;
+    presence: GardenVisitorPresence;
+}) {
+    const gltf = useGameGLTF(assetName);
     const localView = useGameState((state) => state.gardenAvatarView);
     const actorRef = useRef<Group>(null);
     const targetPositionRef = useRef(new Vector3(...presence.position));
@@ -33,13 +52,14 @@ export function GardenVisitorAvatar({
     const targetCrouchAmountRef = useRef(presence.crouchAmount);
     const targetHeadPitchRef = useRef(presence.headPitch);
     const targetGroundedRef = useRef(presence.grounded);
+    const targetSeatedRef = useRef(presence.seated ?? false);
     const movingSpeedRef = useRef(presence.movingSpeed);
     const crouchAmountRef = useRef(presence.crouchAmount);
     const distanceWalkedRef = useRef(0);
     const model = useMemo(() => {
         const scene = gltf.scene.clone(true);
-        return { ...prepareGardenAvatarModel(scene), scene };
-    }, [gltf.scene]);
+        return { ...prepareGardenAvatarModel(scene, assetName), scene };
+    }, [assetName, gltf.scene]);
     const castsRealShadow = localView !== 'overview';
     const updateActorGroundingShadow = useActorGroundingShadow({
         id: `garden-visitor-${presence.id}`,
@@ -53,6 +73,7 @@ export function GardenVisitorAvatar({
     targetCrouchAmountRef.current = presence.crouchAmount;
     targetHeadPitchRef.current = presence.headPitch;
     targetGroundedRef.current = presence.grounded;
+    targetSeatedRef.current = presence.seated ?? false;
 
     useSceneTimeInvalidation(
         'visitor-avatar',
@@ -81,7 +102,7 @@ export function GardenVisitorAvatar({
         [model.shadowOnlyMaterial],
     );
 
-    useFrame(({ gl }, frameDelta) => {
+    useFrame(({ clock, gl }, frameDelta) => {
         const actor = actorRef.current;
         if (!actor) {
             return;
@@ -136,10 +157,16 @@ export function GardenVisitorAvatar({
             crouchAmount: crouchAmountRef.current,
             delta,
             distanceWalked: distanceWalkedRef.current,
+            elapsed: clock.elapsedTime,
             grounded: targetGroundedRef.current,
             headPitch: targetHeadPitchRef.current,
             rig: model.rig,
-            walkAmount: MathUtils.clamp(movingSpeedRef.current / 2.15, 0, 1),
+            // As for the player: a seat or the boat takes the seated pose,
+            // and the boat's speed never walks the legs.
+            seated: targetSeatedRef.current,
+            walkAmount: targetSeatedRef.current
+                ? 0
+                : MathUtils.clamp(movingSpeedRef.current / 2.15, 0, 1),
         });
 
         if (castsRealShadow) {

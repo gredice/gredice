@@ -8,7 +8,14 @@ import {
     useRef,
     useState,
 } from 'react';
-import { Euler, type InstancedMesh, Object3D, Vector3 } from 'three';
+import {
+    DynamicDrawUsage,
+    Euler,
+    type InstancedMesh,
+    Matrix4,
+    Quaternion,
+    Vector3,
+} from 'three';
 import { isWaterBlockName } from '../entities/waterBlockNames';
 import {
     useSceneRenderRequest,
@@ -133,6 +140,18 @@ export function ParticleSystemProvider({ children }: PropsWithChildren) {
         return temp;
     }, []);
 
+    const activeSlots = useMemo<number[]>(() => [], []);
+    const activeCounts = useMemo<Record<ParticleType, number>>(
+        () => ({
+            [ParticleType.Default]: 0,
+            [ParticleType.Hay]: 0,
+            [ParticleType.Leaf]: 0,
+            [ParticleType.TreeLeaf]: 0,
+            [ParticleType.Stone]: 0,
+            [ParticleType.Water]: 0,
+        }),
+        [],
+    );
     const configs: Record<
         ParticleType,
         {
@@ -222,7 +241,8 @@ export function ParticleSystemProvider({ children }: PropsWithChildren) {
 
         let activatedParticles = 0;
         const config = configs[particleType];
-        for (const p of particles) {
+        for (let slot = 0; slot < particles.length; slot++) {
+            const p = particles[slot];
             // Skip still active particles
             if (p.life < p.maxLife) {
                 continue;
@@ -242,19 +262,31 @@ export function ParticleSystemProvider({ children }: PropsWithChildren) {
             p.life = 0;
             p.maxLife = config.life;
             p.ground = position.y;
+            activeSlots.push(slot);
             activatedParticles++;
             if (activatedParticles >= count) {
                 break;
             }
         }
         if (activatedParticles > 0) {
+            // Keep the original slot order for instance IDs and the water draw.
+            activeSlots.sort((a, b) => a - b);
             particlesActiveRef.current = true;
             setParticlesActive(true);
             requestRender('particle-burst-spawned', 2);
         }
     };
 
-    const dummy = useMemo(() => new Object3D(), []);
+    const { angles, matrix, position, quaternion, scale } = useMemo(
+        () => ({
+            angles: new Euler(),
+            matrix: new Matrix4(),
+            position: new Vector3(),
+            quaternion: new Quaternion(),
+            scale: new Vector3(),
+        }),
+        [],
+    );
 
     const getParticleMesh = (type: ParticleType) => {
         switch (type) {
@@ -292,6 +324,7 @@ export function ParticleSystemProvider({ children }: PropsWithChildren) {
 
             mesh.count = 0;
             mesh.visible = false;
+            mesh.instanceMatrix.setUsage(DynamicDrawUsage);
         }
     }, []);
 
@@ -300,26 +333,17 @@ export function ParticleSystemProvider({ children }: PropsWithChildren) {
             return;
         }
 
-        const activeCounts: Record<ParticleType, number> = {
-            [ParticleType.Default]: 0,
-            [ParticleType.Hay]: 0,
-            [ParticleType.Leaf]: 0,
-            [ParticleType.TreeLeaf]: 0,
-            [ParticleType.Stone]: 0,
-            [ParticleType.Water]: 0,
-        };
-        const touchedMeshes = new Set<InstancedMesh>();
+        for (const type of particleTypes) activeCounts[type] = 0;
+        let remaining = 0;
         let activeParticleCount = 0;
+        const soilDrag = 0.98 ** (delta * 60);
+        const lightDrag = 0.99 ** (delta * 60);
 
-        for (const p of particles) {
-            if (p.life >= p.maxLife) {
-                continue;
-            }
-
+        for (const slot of activeSlots) {
+            const p = particles[slot];
             // Apply gravity
             p.velocity.y = p.velocity.y - 9 * delta;
 
-            // p.position.addScaledVector(p.velocity, delta);
             switch (p.type) {
                 case ParticleType.Hay: {
                     // Light gravity with air resistance for hay
@@ -337,22 +361,7 @@ export function ParticleSystemProvider({ children }: PropsWithChildren) {
                     p.rotation.z += 0.8 * delta;
                     break;
                 }
-                case ParticleType.Leaf: {
-                    // Gentle gravity with swaying motion for leaves
-                    p.velocity.y += 7 * delta;
-                    // Add gentle swaying motion
-                    const time = (p.maxLife - p.life) * 3;
-                    p.velocity.x += Math.sin(time) * 0.2 * delta;
-                    p.velocity.z += Math.cos(time * 0.7) * 0.2 * delta;
-                    // Air resistance
-                    p.velocity.x *= 0.99 ** (delta * 60);
-                    p.velocity.z *= 0.99 ** (delta * 60);
-                    // Gentle floating rotation
-                    p.rotation.x += delta * 0.5;
-                    p.rotation.y += delta * 0.3;
-                    p.rotation.z += Math.sin(time * 0.5) * delta * 0.2;
-                    break;
-                }
+                case ParticleType.Leaf:
                 case ParticleType.TreeLeaf: {
                     // Gentle gravity with swaying motion for leaves
                     p.velocity.y += 7 * delta;
@@ -361,8 +370,8 @@ export function ParticleSystemProvider({ children }: PropsWithChildren) {
                     p.velocity.x += Math.sin(time) * 0.2 * delta;
                     p.velocity.z += Math.cos(time * 0.7) * 0.2 * delta;
                     // Air resistance
-                    p.velocity.x *= 0.99 ** (delta * 60);
-                    p.velocity.z *= 0.99 ** (delta * 60);
+                    p.velocity.x *= lightDrag;
+                    p.velocity.z *= lightDrag;
                     // Gentle floating rotation
                     p.rotation.x += delta * 0.5;
                     p.rotation.y += delta * 0.3;
@@ -375,14 +384,14 @@ export function ParticleSystemProvider({ children }: PropsWithChildren) {
                     break;
                 }
                 case ParticleType.Water: {
-                    p.velocity.x *= 0.99 ** (delta * 60);
-                    p.velocity.z *= 0.99 ** (delta * 60);
+                    p.velocity.x *= lightDrag;
+                    p.velocity.z *= lightDrag;
                     break;
                 }
                 default: {
                     // Basic physics with simple tumbling rotation
-                    p.velocity.x *= 0.98 ** (delta * 60);
-                    p.velocity.z *= 0.98 ** (delta * 60);
+                    p.velocity.x *= soilDrag;
+                    p.velocity.z *= soilDrag;
                     p.rotation.x += 1.5 * delta;
                     p.rotation.y += 1.2 * delta;
                     p.rotation.z += 0.9 * delta;
@@ -405,21 +414,10 @@ export function ParticleSystemProvider({ children }: PropsWithChildren) {
                 p.velocity.y = 0;
             }
 
-            dummy.position.set(p.position.x, p.position.y, p.position.z);
-
-            // Calculate scale factor: starts at 1, goes to 0 as life approaches maxLife
-            // Use gentler easing - scale factor of ~0.8 at 50% life
-            const lifeProgress = p.life / p.maxLife;
-            const scaleFactor = (1 - lifeProgress) ** 1.5;
-            dummy.scale.set(scaleFactor, scaleFactor, scaleFactor);
-
-            dummy.rotation.set(p.rotation.x, p.rotation.y, p.rotation.z);
-            dummy.updateMatrix();
-
-            p.life = p.life + delta;
-            if (p.life >= p.maxLife) {
-                continue;
-            }
+            const age = p.life;
+            p.life += delta;
+            if (p.life >= p.maxLife) continue;
+            activeSlots[remaining++] = slot;
 
             const targetMesh = getParticleMesh(p.type);
             if (!targetMesh) {
@@ -429,9 +427,17 @@ export function ParticleSystemProvider({ children }: PropsWithChildren) {
             const matrixIndex = activeCounts[p.type];
             activeCounts[p.type] += 1;
             activeParticleCount += 1;
-            targetMesh.setMatrixAt(matrixIndex, dummy.matrix);
-            touchedMeshes.add(targetMesh);
+            position.set(p.position.x, p.position.y, p.position.z);
+            scale.setScalar((1 - age / p.maxLife) ** 1.5);
+            quaternion.setFromEuler(
+                angles.set(p.rotation.x, p.rotation.y, p.rotation.z),
+            );
+            targetMesh.setMatrixAt(
+                matrixIndex,
+                matrix.compose(position, quaternion, scale),
+            );
         }
+        activeSlots.length = remaining;
 
         for (const type of particleTypes) {
             const mesh = getParticleMesh(type);
@@ -441,14 +447,13 @@ export function ParticleSystemProvider({ children }: PropsWithChildren) {
 
             const nextCount = activeCounts[type];
             mesh.visible = nextCount > 0;
-            if (mesh.count !== nextCount) {
-                mesh.count = nextCount;
-                mesh.instanceMatrix.needsUpdate = true;
-                continue;
-            }
-
-            if (nextCount > 0 && touchedMeshes.has(mesh)) {
-                mesh.instanceMatrix.needsUpdate = true;
+            mesh.count = nextCount;
+            if (nextCount > 0) {
+                const attribute = mesh.instanceMatrix;
+                // The latest active prefix supersedes any queued offscreen upload.
+                attribute.clearUpdateRanges();
+                attribute.addUpdateRange(0, nextCount * attribute.itemSize);
+                attribute.needsUpdate = true;
             }
         }
 

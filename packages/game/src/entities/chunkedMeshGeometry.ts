@@ -26,6 +26,22 @@ export type MeshInstanceLocalTransform = {
 
 export type MeshInstanceScale = number | [number, number, number] | undefined;
 
+const instanceComponents = 4;
+
+/** Compact XYZ and turn count for the worker. Use the same precision as placement. */
+export function packChunkInstances(instances: readonly ChunkedMeshInstance[]) {
+    const packed = new Float64Array(instances.length * instanceComponents);
+    for (let index = 0; index < instances.length; index++) {
+        const { position, rotation } = instances[index];
+        const offset = index * instanceComponents;
+        packed[offset] = position[0];
+        packed[offset + 1] = position[1];
+        packed[offset + 2] = position[2];
+        packed[offset + 3] = rotation;
+    }
+    return packed;
+}
+
 export function chunkInstanceKey(
     position: [number, number, number],
     chunkSize = meshChunkSize,
@@ -105,7 +121,7 @@ export function createMeshInstanceMatrix(
 
 /** The callback borrows one scratch matrix; copy it if retaining it. */
 export function writeMeshInstanceMatrices(
-    instances: readonly ChunkedMeshInstance[],
+    instances: readonly ChunkedMeshInstance[] | Float64Array,
     localTransform: MeshInstanceLocalTransform,
     scale: MeshInstanceScale,
     write: (matrix: Matrix4, index: number) => void,
@@ -129,13 +145,26 @@ export function writeMeshInstanceMatrices(
         localScale,
     );
 
-    for (let index = 0; index < instances.length; index++) {
-        const instance = instances[index];
-        rootPosition.set(...instance.position);
-        rootQuaternion.setFromAxisAngle(
-            rootAxis,
-            instance.rotation * (Math.PI / 2),
-        );
+    const count =
+        instances instanceof Float64Array
+            ? instances.length / instanceComponents
+            : instances.length;
+    for (let index = 0; index < count; index++) {
+        let rotation: number;
+        if (instances instanceof Float64Array) {
+            const offset = index * instanceComponents;
+            rootPosition.set(
+                instances[offset],
+                instances[offset + 1],
+                instances[offset + 2],
+            );
+            rotation = instances[offset + 3];
+        } else {
+            const instance = instances[index];
+            rootPosition.set(...instance.position);
+            rotation = instance.rotation;
+        }
+        rootQuaternion.setFromAxisAngle(rootAxis, rotation * (Math.PI / 2));
         rootMatrix.compose(rootPosition, rootQuaternion, rootScale);
         rootMatrix.multiply(localMatrix);
         write(rootMatrix, index);
@@ -143,7 +172,7 @@ export function writeMeshInstanceMatrices(
     observer?.({
         stage: 'write',
         durationMs: performance.now() - startedAt,
-        instances: instances.length,
+        instances: count,
     });
 }
 
@@ -171,11 +200,15 @@ export function createMergedChunkGeometry<T extends ChunkedMeshInstance>({
 }
 
 export function createChunkMatrices(
-    instances: readonly ChunkedMeshInstance[],
+    instances: readonly ChunkedMeshInstance[] | Float64Array,
     localTransform: MeshInstanceLocalTransform,
     scale: MeshInstanceScale,
 ) {
-    const matrices = new Float64Array(instances.length * 16);
+    const count =
+        instances instanceof Float64Array
+            ? instances.length / instanceComponents
+            : instances.length;
+    const matrices = new Float64Array(count * 16);
     writeMeshInstanceMatrices(
         instances,
         localTransform,

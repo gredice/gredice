@@ -127,9 +127,9 @@ compatibility, and dependency-audit decisions.
   Escape handling and focus restoration to the opener. Closed navigation is unmounted.
 - The desktop admin navigation toggle (`DesktopNavToggle`) stays a plain icon
   button in both states, so an open sidebar does not leave it highlighted.
-- Admin sidebar rows (`NavItem`, `NavGroup`, `ProfileNavItem`) use a 4px left
-  inset so their icons line up with the `NavSection` titles; the nested-group
-  guide line (`ml-[14px]`) sits under the group icon, so move both together.
+- The desktop admin sidebar is sticky from top to bottom. Its module panel has
+  equal side insets, and its section labels line up with the visible row icons.
+  The rail and module list scroll vertically in short windows.
 - Admin sidebar group chevrons (`NavGroup`) stay hidden on mouse and trackpad
   devices until the group header is hovered or keyboard-focused; touch devices
   always show them.

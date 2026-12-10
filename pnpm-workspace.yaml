@@ -11,6 +11,9 @@ allowBuilds:
   protobufjs: true
   sharp: true
   vue-demi: true
+permissions:
+  ai:
+    skills: false
 packageExtensions:
   'openapi-typescript@7.13.0':
     dependencies:

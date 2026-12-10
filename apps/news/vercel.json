@@ -1,5 +1,6 @@
 {
     "$schema": "https://openapi.vercel.sh/vercel.json",
+    "ignoreCommand": "node ../../scripts/vercel-ignore-build.mjs news",
     "schedules": {
         "news-revalidation": {
             "path": "/novosti/api/revalidate",

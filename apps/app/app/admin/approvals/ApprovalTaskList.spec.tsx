@@ -110,18 +110,76 @@ test('filters the queue by raised beds that have requests', async ({
         'Gredica #118',
     ]);
     await page.getByRole('option', { name: 'Gredica 2' }).click();
-    const list = page.getByRole('list', { name: 'Zahtjevi za odobrenje' });
-    await expect(list.getByRole('listitem')).toHaveCount(1);
+    const queue = page.getByRole('region', { name: 'Zahtjevi za odobrenje' });
+    await expect(queue.getByRole('listitem')).toHaveCount(2);
     await expect(
-        list.getByText('Polje 15: Grah Borlotto lingua di fuoco nano'),
+        queue.getByText('Polje 15: Grah Borlotto lingua di fuoco nano'),
     ).toBeVisible();
-    await list.getByRole('button', { name: 'Odobri', exact: true }).click();
+    const approve = queue.getByRole('button', { name: 'Odobri', exact: true });
+    await approve.first().click();
+    await approve.click();
     await expect(page.getByRole('status')).toHaveText(
         'Nema zahtjeva za odobrenje za odabranu gredicu.',
     );
     await filter.click();
     await page.getByRole('option', { name: 'Sve gredice' }).click();
-    await expect(list.getByRole('listitem')).toHaveCount(3);
+    await expect(queue.getByRole('listitem')).toHaveCount(2);
+});
+
+test('groups by physical identifier and combines the bed and requester filters', async ({
+    mount,
+    page,
+}) => {
+    await mount(<ApprovalTaskListHarness grouped />);
+
+    const queue = page.getByRole('region', { name: 'Zahtjevi za odobrenje' });
+    const headings = queue.getByRole('heading', { level: 2 });
+    const bedLabels = [
+        'Gredica 2',
+        'Gredica 10',
+        'Gredica #118',
+        'Bez gredice',
+    ];
+    await expect(headings).toHaveCount(bedLabels.length);
+    for (const [index, label] of bedLabels.entries()) {
+        await expect(headings.nth(index)).toHaveAccessibleName(label);
+    }
+    const bed = queue.getByRole('list', { name: 'Gredica 2', exact: true });
+    const rows = bed.getByRole('listitem');
+    await expect(rows).toHaveCount(3);
+    await expect(rows.first()).toContainText('Grah Borlotto');
+    await expect(rows.last()).toContainText('Špinat matador');
+    await expect(rows.last().getByRole('link')).toHaveAttribute(
+        'href',
+        '/admin/raised-beds/320',
+    );
+    await expect(
+        queue.getByRole('link', { name: 'Gredica 10', exact: true }),
+    ).toHaveAttribute('href', '/admin/raised-beds/400');
+
+    const requester = page.getByRole('combobox', { name: 'Zatražio' });
+    await requester.click();
+    await expect(page.getByRole('option')).toHaveText([
+        'Svi podnositelji',
+        'AI analiza gredice',
+        'Automatizacija nakon berbe',
+    ]);
+    await page
+        .getByRole('option', { name: 'Automatizacija nakon berbe' })
+        .click();
+    await expect(queue.getByRole('listitem')).toHaveCount(2);
+    const bedFilter = page.getByRole('combobox', { name: 'Gredica' });
+    await bedFilter.click();
+    await page.getByRole('option', { name: 'Gredica 2', exact: true }).click();
+    await expect(queue.getByRole('heading', { level: 2 })).toHaveText([
+        'Gredica 2',
+    ]);
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText('Špinat matador');
+    await requester.click();
+    await page.getByRole('option', { name: 'AI analiza gredice' }).click();
+    await expect(rows).toHaveCount(2);
+    await expect(bed.getByText('Polje 6: Špinat matador')).toHaveCount(0);
 });
 
 for (const decision of ['Odobri', 'Odbij']) {
@@ -161,6 +219,12 @@ for (const decision of ['Odobri', 'Odbij']) {
         await expect(
             page.getByText('Polje 18: Rajčica saint pierre', { exact: true }),
         ).toHaveCount(0);
+        await expect(
+            page.getByRole('heading', { name: 'Gredica 2' }),
+        ).toHaveCount(0);
+        await expect(
+            page.getByRole('button', { name: 'Verificiraj' }).first(),
+        ).toBeFocused();
         await expect.poll(() => requests.length).toBe(2);
         release?.();
         await expect(page.getByRole('status')).not.toContainText(
@@ -191,7 +255,7 @@ for (const width of [390, 1440]) {
             });
             await mount(<ApprovalTaskListHarness />);
 
-            const list = page.getByRole('list', {
+            const list = page.getByRole('region', {
                 name: 'Zahtjevi za odobrenje',
             });
             const untouchedAction = list

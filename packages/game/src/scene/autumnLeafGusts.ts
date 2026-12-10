@@ -161,6 +161,16 @@ export function sampleAutumnGustWindow(
     };
 }
 
+export function createAutumnGustLeafDescriptor(id: string, index: number) {
+    const phase = autumnSeed(`${id}:${index}:phase`);
+    return {
+        phase,
+        x: (phase - 0.5) * 0.16,
+        z: (autumnSeed(`${id}:${index}:z`) - 0.5) * 0.16,
+        rotation: phase * Math.PI * 2,
+    };
+}
+
 export function sampleAutumnGustLeaf(
     id: string,
     index: number,
@@ -170,19 +180,17 @@ export function sampleAutumnGustLeaf(
 ) {
     const wind = resolveWindClass({ windSpeed });
     const direction = (windDirection * Math.PI) / 180;
-    const phase = autumnSeed(`${id}:${index}:phase`);
+    const { phase, x, z, rotation } = createAutumnGustLeafDescriptor(id, index);
     const travel = progress * (0.32 + wind * 0.16);
     const lift = Math.sin(progress * Math.PI) * (0.06 + phase * 0.09);
     return {
         x:
-            (phase - 0.5) * 0.16 +
+            x +
             Math.sin(direction) * travel +
             Math.sin(progress * 12 + phase * 6) * 0.025,
         y: lift,
-        z:
-            (autumnSeed(`${id}:${index}:z`) - 0.5) * 0.16 -
-            Math.cos(direction) * travel,
-        rotation: phase * Math.PI * 2 + progress * 8,
+        z: z - Math.cos(direction) * travel,
+        rotation: rotation + progress * 8,
         scale: Math.max(0, Math.min(0.85, progress * 8, (1 - progress) * 8)),
     };
 }

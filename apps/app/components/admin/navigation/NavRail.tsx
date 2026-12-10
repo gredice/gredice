@@ -50,7 +50,7 @@ function NavRailModuleButton({
                     {badge > 0 ? (
                         <span
                             aria-hidden
-                            className="absolute -top-1 -right-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-semibold text-[10px] text-primary-foreground leading-none ring-2 ring-background"
+                            className="absolute -top-1 right-0 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-semibold text-[10px] text-primary-foreground leading-none ring-2 ring-background"
                         >
                             {badge > 99 ? '99+' : badge}
                         </span>
@@ -80,7 +80,7 @@ export function NavRail({
 }) {
     return (
         <div
-            className="flex w-14 flex-none flex-col items-center gap-1 overflow-y-auto border-border/60 border-r px-2.5 py-1"
+            className="flex w-14 flex-none flex-col items-center gap-1 overflow-x-hidden overflow-y-auto border-border/60 border-r py-1 *:shrink-0 md:py-4"
             data-gredice-admin-nav-rail
         >
             <ProfileNavItem onItemClick={onItemClick} compact />

@@ -1,0 +1,11 @@
+{
+    "mode": "Built-in image_gen",
+    "file": "apps/www/public/seo-fallback.png",
+    "editTarget": {
+        "path": "apps/www/public/seo-fallback.png",
+        "revision": "a67d22671"
+    },
+    "styleReferences": ["docs/game-party-style/in-game-after.png"],
+    "prompt": "Use case: style-transfer. Asset type: Gredice 16:9 website metadata fallback, a stylized picture of the default garden. Image 1 is the composition to migrate. Preserve exactly the simple centered garden: one shallow rectangular grassy island, one low empty timber raised bed centered on the island, and one broad-leaf tree toward its upper-right edge. Keep its three-quarter raised orthographic camera with the front corner near the center bottom and its intentionally large silhouette on a uniform warm off-white backdrop close to #fefaf6. Image 2 is the real Gredice game's present art direction: bright spring grass with a rounded grassy lip over a cinnamon soil slab, smoothly bevelled grass/earth edges, a low raised bed with two horizontal honey-timber rails and softened square posts at the corners, smooth solid softly rounded canopy and sturdy warm trunk, warm sunward upper-left and gentle cool lavender tinted shadows. Preserve Image 1's airy, restrained composition, with the entire island legible at small OG sharing sizes and enough space around all four sides. The bed stays empty with a quiet cocoa soil surface. Only the original bed and tree, plus a few restrained small grass flecks for scale. No UI, badge, dev indicator, people, birds, flower pots, house, text, logo, label, sky or horizon. One fully opaque non-transparent 16:9 landscape image with plain cream background to all edges.",
+    "processing": "Fit to the existing 1920 × 1080 opaque PNG canvas. Encode a 256-color palette with error-diffusion dithering using Sharp."
+}

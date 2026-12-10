@@ -9,6 +9,8 @@ Transparent square images include padding to keep hats, ears, wings and
 shoulders inside the circular avatar crop. Each optimized WebP is 512px square.
 The original prompts are in `assets/prompts.json`; the new collection's prompts
 and processing settings are in `assets/collection-prompts.json`.
+The [Garden style refresh](assets/garden-art-refresh-prompts.json) records the
+rounded portraits and their matching thumbnail exports.
 
 ## Saved choices and shared rendering
 

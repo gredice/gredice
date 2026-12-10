@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { GardenInitialAssetBoundary } from '../scene/GardenInitialAssetBoundary';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import {
     resolveBlockPlacementDropAnimationRenderIdentity,
@@ -18,13 +18,13 @@ export function RetainedEntitySlot({
         ),
     );
     return (
-        <Suspense key={renderIdentity} fallback={null}>
+        <GardenInitialAssetBoundary key={renderIdentity}>
             <EntityFactory
                 {...props}
                 name={props.block.name}
                 noControl={noControl}
                 noRenderInView={instancedBlockNames}
             />
-        </Suspense>
+        </GardenInitialAssetBoundary>
     );
 }

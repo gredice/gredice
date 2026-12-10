@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { type BufferGeometry, Vector3 } from 'three';
 import {
     type ActiveDragPreviewTarget,
@@ -8,6 +8,7 @@ import {
 import { useBlockData } from '../../hooks/useBlockData';
 import { useCurrentGarden } from '../../hooks/useCurrentGarden';
 import { useOperations } from '../../hooks/useOperations';
+import { GardenInitialAssetBoundary } from '../../scene/GardenInitialAssetBoundary';
 import { updateGameProfileMetadata } from '../../scene/gameProfileMetadata';
 import {
     type GameQualityProfile,
@@ -581,7 +582,7 @@ export function RaisedBedMulchOverlays({
             {renderGroups.map((group) => (
                 // The mulch model is small and loads on first use: only an
                 // applied operation, not a garden block, names the mulch.
-                <Suspense key={group.key} fallback={null}>
+                <GardenInitialAssetBoundary key={group.key}>
                     <RaisedBedMulchGroup
                         detail={detail}
                         group={group}
@@ -594,7 +595,7 @@ export function RaisedBedMulchOverlays({
                                 : Number.POSITIVE_INFINITY
                         }
                     />
-                </Suspense>
+                </GardenInitialAssetBoundary>
             ))}
         </>
     );

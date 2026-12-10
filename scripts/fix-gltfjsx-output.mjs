@@ -122,10 +122,18 @@ async function includeSplitAssetNodeTypes(content) {
     );
     const loader = new GLTFLoader();
     // Node names do not depend on textures, and generation needs no DOM/network.
-    loader.register(() => ({
-        name: 'type-nodes-without-textures',
-        loadTexture: () => Promise.resolve(null),
-    }));
+    // The built-in texture extensions (an embedded WebP, say) run before any
+    // registered plugin and decode through the parser, so stub it there too.
+    // A required KHR_texture_basisu throws without a KTX2 loader; the stub
+    // is never called, because loadTextureImage returns before using it.
+    loader.setKTX2Loader({});
+    loader.register((parser) => {
+        parser.loadTextureImage = () => Promise.resolve(null);
+        return {
+            name: 'type-nodes-without-textures',
+            loadTexture: () => Promise.resolve(null),
+        };
+    });
     const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
     const additions = new Map();
     const nodesBlock =

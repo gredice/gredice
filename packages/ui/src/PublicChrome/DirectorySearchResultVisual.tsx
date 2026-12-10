@@ -9,7 +9,10 @@ import {
     GameSeedlingIcon,
     GameSeedPacketIcon,
 } from '../GameIcons';
-import { OperationCategoryIcon } from '../OperationImage';
+import {
+    getOperationCoverImageUrl,
+    OperationCategoryIcon,
+} from '../OperationImage';
 import { cx } from '../utils';
 
 type DirectorySearchResult = {
@@ -54,6 +57,10 @@ export function DirectorySearchResultVisual({
 }) {
     const fallbackKey = resultFallbackKey(result);
     const Icon = resultFallbackIcons[result.entityType] ?? GameJournalIcon;
+    const imageUrl =
+        result.entityType === 'operation' && result.imageUrl
+            ? getOperationCoverImageUrl(result.imageUrl)
+            : result.imageUrl;
 
     return (
         <span
@@ -62,9 +69,9 @@ export function DirectorySearchResultVisual({
                 className,
             )}
         >
-            {result.imageUrl ? (
+            {imageUrl ? (
                 <Image
-                    src={result.imageUrl}
+                    src={imageUrl}
                     alt={result.imageAlt ?? ''}
                     width={imageSize}
                     height={imageSize}

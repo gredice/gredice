@@ -45,7 +45,7 @@ test('links a bounded set of first-frame programs without reparenting or masking
     const batches: Mesh[][] = [];
     const warmup = createGardenStartupShaderPrewarm({
         compile: async () => assert.fail('initial programs only start linking'),
-        linkInitialPrograms: (batch, batchCamera, targetScene) => {
+        linkPrograms: (batch, batchCamera, targetScene) => {
             assert.equal(batchCamera, camera);
             assert.equal(targetScene, scene);
             assert.equal(waterfall.parent, group);
@@ -91,7 +91,7 @@ test('restores a two-pass material when initial linking throws', () => {
     let attempts = 0;
     const warmup = createGardenStartupShaderPrewarm({
         compile: async () => assert.fail('follow-up warmup has stopped'),
-        linkInitialPrograms: () => {
+        linkPrograms: () => {
             attempts++;
             material.side = FrontSide;
             throw new Error('shader link interrupted');
@@ -141,7 +141,7 @@ test('warms a bounded group of new terrain variants without reparenting or hidin
             batch.traverse(({ id }) => ids.push(id));
             submitted.push(ids);
         },
-        linkInitialPrograms: () => {},
+        linkPrograms: () => {},
         requestRender: () => {
             renders += 1;
         },
@@ -205,7 +205,7 @@ test('a rejected warmup restores the regular renderer', async () => {
         compile: async () => {
             throw new Error('shader compile failed');
         },
-        linkInitialPrograms: () => {},
+        linkPrograms: () => {},
         requestRender: () => {
             renders += 1;
         },
@@ -236,7 +236,7 @@ test('a staged caster preserves the one-shot shadow refresh for its first full r
     const shadowMap = { autoUpdate: false, enabled: true, needsUpdate: false };
     const warmup = createGardenStartupShaderPrewarm({
         compile: async () => {},
-        linkInitialPrograms: () => {},
+        linkPrograms: () => {},
         requestRender: () => {},
         scene,
         shadowMap,
@@ -262,5 +262,51 @@ test('a staged caster preserves the one-shot shadow refresh for its first full r
         warmup.stop();
         material.dispose();
         geometry.dispose();
+    }
+});
+
+test('starts bounded late links on an existing covered frame without replacing a pending material program', () => {
+    const scene = new Scene();
+    const camera = new OrthographicCamera();
+    const geometry = new PlaneGeometry();
+    const existing = new Mesh(geometry, new MeshStandardMaterial());
+    const compiling = new Mesh(geometry, new MeshStandardMaterial());
+    const otherVariant = new InstancedMesh(geometry, compiling.material, 1);
+    const late = Array.from(
+        { length: 10 },
+        () => new Mesh(geometry, new MeshStandardMaterial()),
+    );
+    const linked: number[][] = [];
+    const warmup = createGardenStartupShaderPrewarm({
+        compile: () => new Promise<never>(() => {}),
+        linkPrograms: (batch) => {
+            const ids: number[] = [];
+            batch.traverse(({ id }) => ids.push(id));
+            linked.push(ids);
+        },
+        requestRender: () => assert.fail('confirmation adds no render request'),
+        scene,
+        shadowMap: { autoUpdate: false, enabled: true, needsUpdate: true },
+    });
+
+    try {
+        scene.add(existing);
+        assert.equal(warmup.prepareFrame(camera, 0), null);
+        scene.add(compiling);
+        assert.ok(warmup.prepareFrame(camera, 20));
+        scene.add(otherVariant, ...late);
+        assert.ok(warmup.prepareFrame(camera, 40, true));
+        assert.deepEqual(linked, [
+            [existing.id],
+            late.slice(0, 8).map(({ id }) => id),
+        ]);
+        assert.ok(warmup.prepareFrame(camera, 60, true));
+        assert.equal(linked.length, 2);
+        assert.equal(late[0]?.parent, scene);
+    } finally {
+        warmup.stop();
+        geometry.dispose();
+        for (const mesh of [existing, compiling, ...late])
+            mesh.material.dispose();
     }
 });

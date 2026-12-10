@@ -19,6 +19,10 @@ export default async function DebugSandboxPage({
     const freezeTime = resolveGameProfileDate(
         Array.isArray(query.date) ? query.date[0] : query.date,
     );
+    // ?avatar=<profile avatar id> walks as that avatar's figure.
+    const avatarId = Array.isArray(query.avatar)
+        ? query.avatar[0]
+        : query.avatar;
     const managedFlags = await getGardenGameFlags();
     const debugSandboxFlags = {
         ...managedFlags,
@@ -31,6 +35,7 @@ export default async function DebugSandboxPage({
             <DebugGameScene
                 className="h-full w-full"
                 dayNightCycleDisabled={false}
+                debugAvatarId={avatarId}
                 deferDetails={false}
                 flags={debugSandboxFlags}
                 freezeTime={serializeGameProfileDate(freezeTime)}

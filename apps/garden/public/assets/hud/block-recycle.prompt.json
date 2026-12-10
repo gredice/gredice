@@ -1,20 +1,21 @@
 {
     "mode": "Built-in image_gen",
-    "useCase": "stylized-concept",
+    "useCase": "style-transfer",
     "file": "block-recycle.webp",
-    "prompt": "Create an original chunky 3D low-poly farming-game HUD icon. The FIRST, SECOND and THIRD images are exact rendering STYLE REFERENCES: match the backpack, shopping basket and tutorial clipboard's thick beveled polygonal geometry, forest greens, warm golden-orange wood, dark contact shadows, matte material shading and soft upper-left highlights. Subject: One chunky open-top wooden compost crate with dark cocoa soil plainly visible inside. Thick bevels, broad warm golden-orange wood boards, a raised flat timber rim, and a few large plank seams. One bold C-shaped, three-dimensional grass-green arrow in a steeply tilted loop around the outside of the crate. The arrow starts low and right at a squared-off tail, sweeps across the front below the wooden rim, rises along the left edge and curves over the upper-left corner, ending in one large arrowhead aimed down into the open compost crate. Keep the soil clearly visible. The entire arrow is a single continuous curved piece of molded toy plastic, with one clear open space between the tail and tip, no seams, no detached arcs, no standard triangular recycling logo, no leaves, and no extra objects. Slightly elevated three-quarter front view that clearly shows the object's right-edge thickness and physical depth. Compact centered silhouette readable at 36px, like an actual Blender toy-prop render. Rich coherent shadows, not flat vector art or a pale technical model screenshot. Use broad bevels and restrained low-poly detail, with the full silhouette filling a square frame evenly. Complete icon on a genuinely transparent background with a small transparent margin. No ground plane, backdrop graphics, shadows beyond the object, letters, numbers, words or extra props.",
+    "prompt": "Use case: style-transfer. Asset type: Gredice Garden block-options HUD icon. Image 1 is the existing Recycle icon to restyle. Image 2 is current game timber construction, Image 3 the approved illustration style. Keep one compact square open compost crate filled with narrow visible dark soil and one large C-shaped grass-green arrow. Redraw the existing crate with gently rounded rectangular honey timber posts, two chunky horizontal rails, softened joins, and quiet warm cocoa soil visibly inside. Keep the arrow in its current configuration: starts low right at one blunt tail, sweeps left across the near face, curves up around the left side, and ends in one large tip pointing down into the open compost. No other arrowheads, no disjoint sections, no leaves, no triangle symbol, no sharp molded facets. Match the Gredice garden's current sunny toy diorama from the supplied references. Model forms as rounded three-dimensional masses with large smooth rolled bevels and broad readable surfaces. Use matte painted finishes, restrained warm upper-left highlights, cooler lavender-blue bounce on shaded side and underside, and soft contact shading where parts touch. Protect the original action meaning and main compositional hierarchy. Keep a slightly elevated orthographic view, compact balanced silhouette, and large, simple detail for the 32-pixel insert on a colored candy medallion. One isolated centered design, square canvas, all artwork inside a small safe margin. Genuine transparent alpha around the object and through holes; no floor, scene, backdrop, shadow outside the object, border, letters, badges or checkerboard.",
     "inputs": [
         {
-            "role": "Style reference",
-            "file": "inventory-backpack.webp"
+            "role": "Previous artwork used as edit target",
+            "file": "block-recycle.webp",
+            "revision": "314920d99"
         },
         {
-            "role": "Style reference",
-            "file": "shopping-basket.webp"
+            "role": "Current timber construction reference",
+            "file": "apps/www/public/assets/blocks/Raised_Bed.webp"
         },
         {
-            "role": "Style reference",
-            "file": "tutorial-task-list.png"
+            "role": "Approved operation illustration style",
+            "file": "apps/www/public/assets/operation-icons/illustrated/watterSurfaceRaisedBed.webp"
         }
     ],
     "processing": "Clear alpha values below 4 of 255, trim empty alpha margins, fit within 320x320 with transparent padding, add an 8px transparent border, and save as a 336x336 WebP with real alpha using cwebp -q 90 -alpha_q 100."

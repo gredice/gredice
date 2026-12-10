@@ -1,0 +1,499 @@
+{
+    "mode": "Built-in image_gen",
+    "processing": "Trim empty alpha and minimize isolated low-opacity matte specks. Fit to prior optical silhouette, with any required inset for the original circular crop. Export 512 × 512 transparent WebP at quality 92 and alpha quality 100. Produce the 128 × 128 thumbnail from that WebP using cwebp -q 82 -alpha_q 90 -m 6 -resize 128 128.",
+    "assets": [
+        {
+            "file": "bald-gardener.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/bald-gardener.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/bald-gardener.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: Friendly bald adult male gardener, warm medium skin, round green spectacles, bright terracotta neckerchief, cream shirt and forest-green overalls. Smooth bald head, no hat. Keep the old circular green spectacles, sparse neat rear hair, orange terracotta neckerchief, warm tan bald head and warm smile.",
+            "sha256": "43f83c117ba5e748c9266cefaeb75e5a678e11ee7a97e4a131b60df983e29fdb",
+            "thumbnail": {
+                "file": "thumbnails/bald-gardener.webp",
+                "sha256": "89794fd98bd90711299edae95ecb3248fd0d7976ca994f6ddd136e24dffaf680"
+            }
+        },
+        {
+            "file": "bearded-farmer.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/bearded-farmer.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/bearded-farmer.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: Friendly adult male farmer with a thick chestnut beard, golden straw hat with forest-green band, red and cream checked shirt, green overalls. Light warm skin. Keep the existing amount and rich brown color of facial hair, red and cream checks, warm hat and optional dimple exactly as the primary portrait.",
+            "sha256": "ae59adbb5ac62e3a7c2743565513921cbd986415a2b1af56e875d50449f08e1e",
+            "thumbnail": {
+                "file": "thumbnails/bearded-farmer.webp",
+                "sha256": "f8b5678149bbfccc87aa1d6fa9c96b936cde5bf11a69d739c8f0f6a610352952"
+            }
+        },
+        {
+            "file": "beekeeper.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/beekeeper.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/beekeeper.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: Friendly adult woman beekeeper with medium warm skin inside a rounded cream beekeeping hood. Sparse simple dark mesh around the hood edges, central face unobscured and clearly visible. Cream protective suit, green trim. Preserve the visible open face, thin mesh around edges, warm brown hair, soft cream bonnet with muted green strip and cream suit.",
+            "sha256": "a3dc97a9bf08bbf8d72bf259865cae7d5a9efa82866bf7566423f62d1d160dc6",
+            "thumbnail": {
+                "file": "thumbnails/beekeeper.webp",
+                "sha256": "bebe045528ac8ab1b3d237b600ea00c5ea17b4313d27c92dcbf0638216cb088a"
+            }
+        },
+        {
+            "file": "botanist.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/botanist.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/botanist.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: Friendly adult woman botanist with medium olive skin, short dark curls, round spectacles, one broad green leaf tucked behind an ear, cream shirt and a sage-green field vest. Keep the original asymmetric bushy brown curls, small green leaf, round dark glasses, warm brown eyes and sage clothing silhouette.",
+            "sha256": "6de1a2e3f6cb558f647670e112ffa8c56a51ad511de94c5eae9b3da70d1e80aa",
+            "thumbnail": {
+                "file": "thumbnails/botanist.webp",
+                "sha256": "8ef716750dd85a47aeb5e095f45f25ce3472fd37aa629f9e5201c3d49fe4063a"
+            }
+        },
+        {
+            "file": "braided-gardener.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/braided-gardener.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/braided-gardener.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: Friendly adult woman with deep brown skin, thick long dark braids framing the face, a simple warm terracotta patterned headband, cream shirt and green overalls. Retain original two thick long chestnut-dark braids and zigzag headband detail, warm deep-brown skin, waist-level braid ends and exact friendly face.",
+            "sha256": "54b6482025396380d32386034f125db887e4da57c3b5fb65e8ee15351ec5269c",
+            "thumbnail": {
+                "file": "thumbnails/braided-gardener.webp",
+                "sha256": "54ea15cb48351494eca6d2048dfae9007fccf652348e984e667cb62102b416f7"
+            }
+        },
+        {
+            "file": "bumblebee.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/bumblebee.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/bumblebee.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: One friendly bumblebee character, plump golden-yellow and dark-brown striped body, subtle chunky fluffy texture, two tiny antennae, cheerful dark eyes, small cream translucent wings. Whole compact character, not human. Maintain the original two short antennae with tiny yellow tips, friendly brown-hooded face, plump striped body and visible pale wings.",
+            "sha256": "fd9ba4e833c5f66cff4b3f60b81c35e86b74fb2eff064d8d477a97af983d5f13",
+            "thumbnail": {
+                "file": "thumbnails/bumblebee.webp",
+                "sha256": "0444f53e98eae4f6004118e72b981639d7514ca118d6c9a17987c147b75a5312"
+            }
+        },
+        {
+            "file": "butterfly.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/butterfly.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/butterfly.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: One friendly butterfly character with a small expressive face, warm cream segmented body and two antennae, large symmetrical colorful orange and turquoise wings framing the face. Whole compact character, wings fully visible, not human. Retain the original butterfly's orange, coral, gold and turquoise wing panels, pale dot patterns, compact body and open front-sided wing angle.",
+            "sha256": "74f257a24b7225ae3c26648d1a222eb4b70f6b2b1cc74f34ae6e0f0d83756098",
+            "thumbnail": {
+                "file": "thumbnails/butterfly.webp",
+                "sha256": "35cdc1495c3a6c61b69bddfac3b45be70b9332dd0e52b4b3a98b1c9b7b097325"
+            }
+        },
+        {
+            "file": "farmer-female.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/farmer-female.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/farmer-female.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: Existing cheerful adult gardener with two dark chestnut braids, a broad honey straw hat and forest-green band, cream shirt and rich green bib overalls with small bronze buckles, smiling friendly. Match existing skin tone, pose, face and hair ties exactly. Preserve the distinct dark plaits with their hair ties, and the original angle, broad straw brim and blushing smile.",
+            "sha256": "c3f78b0375310e6f19346c44000cac18bffa25e18685e92b7b860c10eff40cb1",
+            "thumbnail": {
+                "file": "thumbnails/farmer-female.webp",
+                "sha256": "9421d35c051e563abcf5abc9133978c60f9632dd07c7c9bffd670a35d330da00"
+            }
+        },
+        {
+            "file": "farmer-male.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/farmer-male.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/farmer-male.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: Existing cheerful adult gardener in chestnut hair with a broad honey straw hat and forest-green band, cream open-collared shirt and rich green bib overalls with small bronze buckles, smiling gently. Face shape and profile pose stay exact. Keep the existing head angle, cheek blush, fringe directions, warm skin undertone and the old signature slightly sloping hat brim.",
+            "sha256": "b23cdf928ea227b5bb30debf4739c730fb212f73dbdf3f42f5c08eb5a839e910",
+            "thumbnail": {
+                "file": "thumbnails/farmer-male.webp",
+                "sha256": "6a1e41605714903179be72828a55582734362eb8c1b17e17af1572eca9c9d4d5"
+            }
+        },
+        {
+            "file": "flower-gardener.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/flower-gardener.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/flower-gardener.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: Friendly adult woman with dark wavy hair, a small crown of cream daisies and pink flowers, green overalls and cream shirt. Medium olive skin. No sunflowers. Preserve wreath of several warm cream-pink blossoms, dark flowing waves of hair, warm olive skin and green overalls. Avoid changing the angle.",
+            "sha256": "adabcce4f452a2a75a53f7539f554aa8dcaf086fb9f4692acbc915a58a1ac29e",
+            "thumbnail": {
+                "file": "thumbnails/flower-gardener.webp",
+                "sha256": "f3470b0945422f9aa7e032a07bab1cd95e865a11be9cddec01cbdd1f67a26b80"
+            }
+        },
+        {
+            "file": "fox-gardener.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/fox-gardener.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/fox-gardener.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: One friendly fox gardener portrait, rich orange fur, cream cheek tufts and muzzle, expressive dark eyes, small forest-green work cap between upright ears. Head and upper body, not human. Keep the existing orange fur and bright cream cheek markings, original forest-green cap and shorts-width upper overalls; match the old exact white and brown accent placement.",
+            "sha256": "28489922665a9cbbccb16b6b3993546665979dd021607fdb0295578dd7494e99",
+            "thumbnail": {
+                "file": "thumbnails/fox-gardener.webp",
+                "sha256": "f7a7c41b2e48db2d3a707741c88e6b620ae8cb21235a0c613e32dc524c4a79f1"
+            }
+        },
+        {
+            "file": "garden-cat.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/garden-cat.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/garden-cat.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: One friendly ginger tabby cat portrait with head and upper chest, broad orange and cream fur volumes, subtle darker stripes, expressive dark eyes, green bandana around the neck. Rounded ears fully visible, not human. Preserve the original dark-ginger tabby forehead and cheek stripes, pale cheek ruff, pink inner ears and dark green folded neckerchief.",
+            "sha256": "3d8c7bfbe34afa6ec3bd80542894bd9345a6d05a6506d3cd0a5f1864f6905e71",
+            "thumbnail": {
+                "file": "thumbnails/garden-cat.webp",
+                "sha256": "90e13855eb7de83d8c51cfaab21be11954a45dc15609a87105655476c144fef2"
+            }
+        },
+        {
+            "file": "garden-chef.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/garden-chef.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/garden-chef.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: Friendly adult male garden chef with warm deep brown skin, small moustache, soft tall cream chef hat with a little herb sprig tucked into its band, cream jacket and forest-green apron. Maintain the old tall slightly off-center cream toque with green herb decoration, small neatly dark moustache, warm deep-brown skin and green apron.",
+            "sha256": "583a2bd328b8fb8155e194e374222a78453605644f05c94050593427b17d650b",
+            "thumbnail": {
+                "file": "thumbnails/garden-chef.webp",
+                "sha256": "1983b428de55d957b5f0e3859220af32f582d87ed946022d0e1a992df43e7476"
+            }
+        },
+        {
+            "file": "garden-frog.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/garden-frog.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/garden-frog.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: One friendly bright moss-green frog portrait with head and upper body, large expressive eyes, warm cream throat, and a little broad lily leaf worn as a hat. Compact rounded 3D character, not human. Keep Image 1's existing lily-leaf headwear exactly; the figure's different headwear is not an edit instruction.",
+            "sha256": "9d58fbcd80162a63aecb1d730c10f0b8fbb25c4c8a9e05952eef3b1cb1cd6d06",
+            "thumbnail": {
+                "file": "thumbnails/garden-frog.webp",
+                "sha256": "938205710ec4fccb0d7d310a90723c8ff13da094f59b35d6c55d65a053c0edb6"
+            }
+        },
+        {
+            "file": "garden-gnome.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/garden-gnome.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/garden-gnome.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: One friendly garden gnome portrait, tall soft red pointed hat, warm rounded peach nose, visible expressive eyes, thick white beard, green tunic. Head and shoulders, entire hat inside frame. Chunky charming garden toy character. Keep the old floppy tip of the tall warm red cap, opening around eyes, conspicuous white beard, warm nose and forest-green clothing.",
+            "sha256": "296d4568c6b35e2605f6c3db949e5c5622998103bddc18ba43fba65cc7fe4d7e",
+            "thumbnail": {
+                "file": "thumbnails/garden-gnome.webp",
+                "sha256": "0e1f18bc69ed48cb3743db39cb5676d5fdb41723e8078c2ebcbed9bb0fe27b3e"
+            }
+        },
+        {
+            "file": "garden-robot.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/garden-robot.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/garden-robot.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: One friendly rounded toy garden robot portrait with head and shoulders, chunky sage-green and warm cream metal panels, expressive softly glowing amber eyes, a tiny living green sprout antenna. No letters or screen text. Preserve the visible dark visor with two small amber eyes, muted pale green and ivory helmet and small two-leaf sprout.",
+            "sha256": "b9e114e0ce1043727889244c36de905d6253a11749e0e2099a7d29d80c74538a",
+            "thumbnail": {
+                "file": "thumbnails/garden-robot.webp",
+                "sha256": "f92271f6b0ef12cb10a91f523d1f2f1bf62e2eaf3b443e09db5967b07f81adca"
+            }
+        },
+        {
+            "file": "grandma-gardener.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/grandma-gardener.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/grandma-gardener.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: Friendly elderly woman with silver curls, round spectacles, terracotta floral headscarf, and green gardening apron. Warm brown skin, gentle smile. Preserve the terracotta scarf, its cream daisy motif, large dark circular glasses, silver curls, cheek shade and kind exact original expression.",
+            "sha256": "3057e1d4c4d7d5aab60f21285c2aa0b8979dc20f56f60882ff8d892a8917204b",
+            "thumbnail": {
+                "file": "thumbnails/grandma-gardener.webp",
+                "sha256": "bd5b7cc7c15a87ea5416740b91229e4e026bf55749030e13ed14bc1b3a4e4d78"
+            }
+        },
+        {
+            "file": "grandpa-gardener.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/grandpa-gardener.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/grandpa-gardener.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: Friendly elderly man with a silver moustache, weathered straw hat, smiling face, subtle age lines, cream shirt and moss-green overalls. Warm light skin. Keep the existing gray brows, pale white drooping mustache, fine smile lines, green overalls and warm straw hat shape and band.",
+            "sha256": "d85017f9621bc89b3024f9e405c5e6a4ac36fb38624f77c1bbe6f25deb15d162",
+            "thumbnail": {
+                "file": "thumbnails/grandpa-gardener.webp",
+                "sha256": "316c7e48849dcbb32f835ae5187aafd90dab0b49184596841e161c3489939074"
+            }
+        },
+        {
+            "file": "hedgehog.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/hedgehog.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/hedgehog.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: One friendly hedgehog portrait, warm cream face, rounded brown nose, broad chunky soft brown spikes framing the head, one small green leaf caught among the spikes. Head and upper body, not human. Retain the compact clustered brown spines over the rounded brow, little green leaf, light face, black nose and relaxed original smile.",
+            "sha256": "c7767aaf5b701b624518084b26c9a33ec9f10679705f5eebc62eade296ac154d",
+            "thumbnail": {
+                "file": "thumbnails/hedgehog.webp",
+                "sha256": "a422e2793adff3d97bcc1039f904480efc3d70e857e24c6c5624f300759af0d3"
+            }
+        },
+        {
+            "file": "ladybug.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/ladybug.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/ladybug.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: One friendly ladybug character, rounded glossy red shell with distinct large black spots, small charcoal head with expressive eyes and two antennae, tiny tucked legs. Compact three-quarter view showing face and shell, not human. Keep the full original red shell angle, distinct spots visible, dark expressive head, relaxed antenna curves and tucked legs, with no change to the species silhouette.",
+            "sha256": "8870b38bbd5c7e152661f86d7187bf583df15f360a3231721df51e67c9d8996b",
+            "thumbnail": {
+                "file": "thumbnails/ladybug.webp",
+                "sha256": "962f420c6ba93cbc5d448db50bbfa94af8267d0e51559c0b9bc9b7e3a84689c4"
+            }
+        },
+        {
+            "file": "mushroom-sprite.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/mushroom-sprite.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/mushroom-sprite.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: One friendly mushroom sprite, small warm cream round face and short upper body beneath a broad chunky red mushroom cap with cream spots. Simple dark oval eyes and gentle smile, tiny leaf collar. Magical garden toy character. Preserve the specific irregular cream spots and old broad tilted cap shape, round young tan face, dark brown hair and large green leaf collar.",
+            "sha256": "32d409685387bde0d12297e4d9243b1239cb6ec86d2c826fd8fb0e37efea11dc",
+            "thumbnail": {
+                "file": "thumbnails/mushroom-sprite.webp",
+                "sha256": "da1b37891bf3beb4ccdadbdffa88271295b9e23915c6723f563f0d730a1e107e"
+            }
+        },
+        {
+            "file": "orchard-keeper.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/orchard-keeper.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/orchard-keeper.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: Friendly adult woman with broad curly dark hair, deep brown skin, golden straw hat with one small red apple tucked into the band, sage shirt and forest-green overalls. Keep the existing warm-brown skin, dark voluminous curls and recognizably red apple in the hatband.",
+            "sha256": "33173df2388d870f105da8874814ccaf8f4df9513daea373567baa25a5463278",
+            "thumbnail": {
+                "file": "thumbnails/orchard-keeper.webp",
+                "sha256": "b20288f10dbe853da7bc64e7f5eab340565a1385e05cad56c0efe57ae31164f6"
+            }
+        },
+        {
+            "file": "rabbit.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/rabbit.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/rabbit.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: One friendly cream rabbit portrait with expressive dark eyes, pink nose, upright long ears and tiny golden straw hat nestled between the ears with green band. Head and upper body, ears fully visible, not human. Preserve two tall cream ears with pink interiors, the little pale honey straw hat with green band, cream chest and green overalls.",
+            "sha256": "f33c9e6985df005ddc08b3f779b33887e1ee279ff52f4f6a778d702b4a9a204a",
+            "thumbnail": {
+                "file": "thumbnails/rabbit.webp",
+                "sha256": "76d8cf10eab44a810c7b39b512ede34598d3719c28f7d2fd0b122a9dc1500079"
+            }
+        },
+        {
+            "file": "rain-gardener.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/rain-gardener.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/rain-gardener.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: Friendly adult woman in a chunky matte golden-yellow rain hat and matching raincoat, short dark hair, deep warm brown skin. Clean dry portrait, no rain background. Preserve the warm tan trim and vivid sunny yellow sou’wester, yellow raincoat and her existing dark face and short brown hair.",
+            "sha256": "a5a5cdb99a50cff8cea41a9df7b8f4acad83c295d1c9348db3b0ad501eaaca96",
+            "thumbnail": {
+                "file": "thumbnails/rain-gardener.webp",
+                "sha256": "4b7c9ca05221072c9c4adceba4ab2b863e9a863be15b62e6f2f86e8e83f00f11"
+            }
+        },
+        {
+            "file": "teen-gardener.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/teen-gardener.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/teen-gardener.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: Friendly teenage gardener with a backwards forest-green cap, tousled dark hair, warm medium skin, yellow shirt and green overall straps. Youthful face, fully clothed. Maintain the original dark green brim and rear cap, warm youthful face, golden yellow shirt and green overalls.",
+            "sha256": "a2a04aaa74f88c9d0d0b74e2383de688202adfd4ce9a36724f94f6a861fb424f",
+            "thumbnail": {
+                "file": "thumbnails/teen-gardener.webp",
+                "sha256": "e980033994fe40b39aa2ffbf31b2ba2bcabfc7fb1b8396f09e76713fb22aa3cc"
+            }
+        },
+        {
+            "file": "winter-gardener.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/winter-gardener.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/winter-gardener.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: Friendly adult male gardener with knitted forest-green beanie, rosy cheeks, short beard, thick cream scarf and warm terracotta jacket. Light skin. No snow background. Preserve the rounded tall knitted green hat with ribbed band, old short red-brown beard, cream scarf and red-terracotta coat.",
+            "sha256": "fc76bd560aa79fc1526f59c3c4edbb5a4a637e06ff7243e4791e32c2ae499576",
+            "thumbnail": {
+                "file": "thumbnails/winter-gardener.webp",
+                "sha256": "55e0a6211d865401b38e9715b22dd84ec36ad7f865989ab842d317bb463ca2f2"
+            }
+        },
+        {
+            "file": "wooden-robot.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/wooden-robot.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/wooden-robot.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: One friendly carved wooden garden robot portrait, broad beveled oak-brown head and shoulders, expressive dark eyes, simple smile, small patches of soft green moss and two leaf details. Distinctly wooden, chunky 3D. Maintain the carved wood head, small upper green leaf, exact gold and dark hardware on the head and existing wooden outfit; keep any torso details visible in Image 1 without added mechanisms.",
+            "sha256": "b177c5a3973a93bc66c40982a874c09809b46d17b8767add98112f2f35afd84a",
+            "thumbnail": {
+                "file": "thumbnails/wooden-robot.webp",
+                "sha256": "b400271593578bec13ba92feeeb04e9393825c76ce9c0bf4419b4b48e8062753"
+            }
+        },
+        {
+            "file": "young-farmer-boy.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/young-farmer-boy.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/young-farmer-boy.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: Friendly young boy child, oversized straw hat with green band, freckles, short sandy hair, cream shirt and green overalls. Clearly childlike round face and proportions, fully clothed. Keep existing straw hat with forest-green band, short sandy hair, small freckles and the friendly youthful expression.",
+            "sha256": "45d60f89fa3994bc36c1ab386dae3324e591350dd42af56f8d70d76525e14250",
+            "thumbnail": {
+                "file": "thumbnails/young-farmer-boy.webp",
+                "sha256": "fa9a8d446e04f0a78446bda5d538b9b7c30ec30b43671b684795b76074c73fb8"
+            }
+        },
+        {
+            "file": "young-farmer-girl.webp",
+            "editTarget": {
+                "path": "packages/ui/src/Avatar/assets/young-farmer-girl.webp",
+                "revision": "6150ecf98"
+            },
+            "references": [
+                "docs/garden-avatars-2026/young-farmer-girl.png (crop of the matching in-game figure)",
+                "packages/ui/src/GameIcons/assets/profile.webp (rounded surface style)"
+            ],
+            "prompt": "Use case: style-transfer. Asset: existing selectable Gredice profile avatar. Image 1 is the exact current portrait to edit and is the authority for character identity, emotional expression, pose, crop, visible costume and all details. Image 2 is the matching real figure in the current Garden; use its softly curved volumes and matte game materials only, ignore its background, exact pose, camera and tiny color variation. Image 3 shows the approved general rounded icon finish, not a character to imitate. Update surfaces only, turning sharp polygonal facets into continuous, broad simple toy-like sculpted forms with gently rounded bevels. Use upper-left warm daylight and restrained cool fill, clean fresh matte materials, painted color variation instead of noisy texture. Retain the same recognisable outfit, silhouette, hat/hair/accessories, exact skin/fur tone, gaze, eye glints, tiny brows and facial proportions as Image 1. This is the same stored identity, so do not redesign, recolor, enlarge the eyes, change the expression, alter pose, add detail, swap clothing or copy another character. Preserve the existing head-and-shoulders crop, or the whole bug body if that is what Image 1 already shows. The complete silhouette fits a circle centered in the square canvas, with adequate room for hat, wings, ears, shoulders, and no truncation. Genuine transparent alpha outside and in open gaps; clean non-glowing edges. No floor, shadow behind, real person, flat emoji, background, checkerboard, words, label, badge or new prop. It should look like the supplied portrait made from softly rounded current Gredice materials, readable as itself at 24px.\nCharacter cues: Friendly young girl child with two short pigtails and a small white daisy hair clip, warm brown skin, cream shirt and green overalls. Clearly childlike round face and proportions, fully clothed. No sunflowers. Keep existing small pale daisy clip, two dark pigtails, deep cream shadows and youthful proportions; no pose change.",
+            "sha256": "30b14acb41e39146efc49a5c9b8358cfcc6bccd7149afae39f64fa613e832c29",
+            "thumbnail": {
+                "file": "thumbnails/young-farmer-girl.webp",
+                "sha256": "cf7f922a2603500e46668ac5d166e8716c1c530f2ddd18c81c99c6daa542647e"
+            }
+        }
+    ]
+}

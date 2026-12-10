@@ -2,36 +2,56 @@
     "generatedWith": "built-in image_gen",
     "references": [
         "packages/ui/src/GameIcons/assets/harvest-crate.webp",
+        "packages/ui/src/GameIcons/assets/raised-bed.webp",
         "apps/www/assets/RaisedBedMaintenance.webp"
     ],
-    "processing": "Trim transparent margins, contain within 480px, pad to 512px, WebP quality 90 and alphaQuality 100. Preserve source transparency.",
+    "processing": "Trim transparent margins. Contain within 480px and center on a 512px canvas. WebP quality 90 and alpha quality 100. Remove alpha values below 4/255 before resampling.",
     "assets": [
         {
             "file": "using-beds.webp",
-            "prompt": "Use case: stylized-concept. Asset type: reusable FAQ category artwork for Gredice, a friendly gardening game. Generate ONE original compact 3D low-poly illustrated icon. The attached harvest crate and raised-bed care scene are STYLE REFERENCES ONLY. Match their chunky beveled geometry, clearly visible three-dimensional top/front/side faces, matte faceted toy materials, soft upper-left lighting and rich natural colors. Elevated three-quarter camera, centered complete silhouette, roughly square compact composition, 8 percent clear margin. Real transparent alpha background, no floor or background, no external drop shadow. Must be clear at 64px and attractive at 192px. No text, letters, numerals, logos, watermark, medal, gold trim or surrounding badge. Subject: one small square cedar wooden raised garden bed filled with dark brown soil and three thriving green vegetable seedlings. Arrange seedlings with clear space between them. Chunky warm terracotta-brown timber boards with simple silver-gray corner fasteners, rich lime and forest-green leaves. The raised bed and plants alone; no watering can, tools, fence or extra props.",
-            "sourceSha256": "11ee14f9aa2cc307c755d630de2e006af4daf51614d94bb5b4f78f2720e2fdbe"
+            "references": [
+                "apps/www/public/assets/faq-categories/using-beds.webp at a67d22671",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp",
+                "packages/ui/src/GameIcons/assets/seedling.webp",
+                "apps/www/public/assets/blocks/Raised_Bed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: FAQ category illustration for planting and planning a raised bed. Image 1 is the existing icon to migrate, and Images 2–4 show the actual current in-game bed and seedlings. Preserve the existing compact filled wooden bed and exactly three differently posed broad-leaf seedlings in their own spaces, with a mostly visible cinnamon soil surface. Change the obsolete sharp cedar boards to present game geometry: two softly rounded honey-brown rails on each face, four squat rounded square posts, slightly warm top and cool rosy shade below. Use big smooth leaf lobes and thin warm highlights and a few subtle earthy tonal variations. Do not add a fence, tools, water, pots, grass base, or metal bolts. Friendly current Gredice garden art. Smooth rounded chunky shapes, wider soft bevels, matte painted toy materials, warm upper-left highlights, cooler blue-violet secondary shading, broad readable leaf and timber forms, mild soil texture. Preserve the existing three-quarter angle and compact composition. Genuine transparent RGBA outside the complete centered subject and in its natural gaps, with breathing room all around. No external shadow, floor, sky, checkerboard, border, letters, text, logo, badge behind the artwork or extra objects. Clear at 24–56 CSS px and attractive at 192 px.",
+            "sourceSha256": "1e0c4a86e28d6bc524a1e172b8bd0471c74010957b2ecd0540c3bc108cc4744e"
         },
         {
             "file": "harvest-safety.webp",
-            "prompt": "Use case: stylized-concept. Asset type: reusable FAQ category artwork for Gredice, a friendly gardening game. Generate ONE original compact 3D low-poly illustrated icon. The attached harvest crate and raised-bed care scene are STYLE REFERENCES ONLY. Match their chunky beveled geometry, clearly visible three-dimensional top/front/side faces, matte faceted toy materials, soft upper-left lighting and rich natural colors. Elevated three-quarter camera, centered complete silhouette, roughly square compact composition, 8 percent clear margin. Real transparent alpha background, no floor or background, no external drop shadow. Must be clear at 64px and attractive at 192px. No text, letters, numerals, logos, watermark, medal, gold trim or surrounding badge. Subject: one protective thick rounded TEAL BLUE shield standing behind a compact cluster of fresh vegetables: a rich red tomato with green stem, a vivid orange carrot with green leaves, and a small leafy cabbage. Shield face is plain teal with a simple large raised green leaf, not a certification seal or checkmark. Shield is mostly visible above vegetables, all objects coherent and lightly overlapping. Dark blue shaded side of shield, clear bevels. No pedestal, ribbons, wings or stars.",
-            "sourceSha256": "18e7aa64b8f9286b96ac0b8aaccdaa61b49c1180ee57427d1226acae7baad932"
+            "references": [
+                "apps/www/public/assets/faq-categories/harvest-safety.webp at a67d22671",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp",
+                "packages/ui/src/GameIcons/assets/harvest-ready.webp",
+                "packages/ui/src/GameIcons/assets/shovel.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: FAQ category illustration for harvest quality and safety. Image 1 is the current artwork to migrate. Images 2–4 show approved produce shapes and painted material style. Preserve the combined silhouette of one tall teal-blue open-faced protective shield with a single visibly broad raised green leaf, and in front a compact grouping of exactly three fresh vegetables: one ripe red tomato with green calyx, one clear orange carrot angled up-right with green leaves, and one small green cabbage. The upper shield keeps its own identifiable blue silhouette with a slightly raised smooth blue rim, darker blue shaded depth and enough unobstructed face for the leaf. Produce is three large simple overlapping matte shapes, with smoothly rounded leaves and no glossy faceting. The shield indicates general care, so no tick, certificate, lettering, ribbons, extra ingredients or secondary symbols. Friendly current Gredice garden art. Smooth rounded chunky shapes, wider soft bevels, matte painted toy materials, warm upper-left highlights, cooler blue-violet secondary shading, broad readable leaf and timber forms, mild soil texture. Preserve the existing three-quarter angle and compact composition. Genuine transparent RGBA outside the complete centered subject and in its natural gaps, with breathing room all around. No external shadow, floor, sky, checkerboard, border, letters, text, logo, badge behind the artwork or extra objects. Clear at 24–56 CSS px and attractive at 192 px.",
+            "sourceSha256": "10cc63e35f1d24c465e0191cde4e26e924d4a6981dcb20505ab8a301d0033fe3"
         },
         {
             "file": "service.webp",
-            "prompt": "Use case: stylized-concept. Asset type: reusable FAQ category artwork for Gredice, a friendly gardening game. Generate ONE original compact 3D low-poly illustrated icon. The attached harvest crate and raised-bed care scene are STYLE REFERENCES ONLY. Match their chunky beveled geometry, clearly visible three-dimensional top/front/side faces, matte faceted toy materials, soft upper-left lighting and rich natural colors. Elevated three-quarter camera, centered complete silhouette, roughly square compact composition, 8 percent clear margin. Real transparent alpha background, no floor or background, no external drop shadow. Must be clear at 64px and attractive at 192px. No text, letters, numerals, logos, watermark, medal, gold trim or surrounding badge. Subject: one small friendly farm shed with a deep teal pitched roof, warm ivory walls, a terracotta wooden open door, and a wooden vegetable crate at its front. Crate holds a bright red tomato and two green leafy vegetables. One small green seedling beside shed completes this tiny farming service scene. Clear shed silhouette and thick roof edges; compact cozy original game prop. No clock, phone, text, delivery van, people, coins or extra buildings.",
-            "sourceSha256": "a8d9f9cebb33259fbe8e915419ffb49037fab390fbc009073e773a4459c804f2"
+            "references": [
+                "apps/www/public/assets/faq-categories/service.webp at a67d22671",
+                "apps/www/public/assets/blocks/BirdHouse.webp",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp",
+                "packages/ui/src/GameIcons/assets/raised-bed.webp"
+            ],
+            "prompt": "Use case: style-transfer. Asset type: FAQ illustration explaining how the Gredice service works. Image 1 is the existing shed and small produce crate illustration to migrate. Images 2–4 supply current in-game wood, rounded roof, bed and crate shape references. Preserve the same compact shape, three-quarter angle and volume ordering: one miniature farm shed with a dark teal pitched roof, warm creamy sides, a small open brown wood door revealing a simple shadowed interior, a small harvest crate with one red tomato and two lush green vegetables directly outside, and one very small seedling tucked at the side. Model the roof as two softly rounded thick teal panels with only a few broad ridges, simple real-game honey rails on the crate, wood door in soft terracotta planks, and quiet warm upper surfaces with cool lavender touch in occlusion. The crate and shed both read as individual silhouettes at small size. No farmyard stage, actual floor, product branding, vehicles, coins, people or extra buildings. Friendly current Gredice garden art. Smooth rounded chunky shapes, wider soft bevels, matte painted toy materials, warm upper-left highlights, cooler blue-violet secondary shading, broad readable leaf and timber forms, mild soil texture. Preserve the existing three-quarter angle and compact composition. Genuine transparent RGBA outside the complete centered subject and in its natural gaps, with breathing room all around. No external shadow, floor, sky, checkerboard, border, letters, text, logo, badge behind the artwork or extra objects. Clear at 24–56 CSS px and attractive at 192 px.",
+            "sourceSha256": "1ab36de2797ffed4306311d711d68168af5a0d3c6f39084d7fa9603ad2016eef",
+            "editPrompt": "Use case: precise-object-edit. Remove only the tiny shovel from the shaded inside of the garden shed doorway. The doorway should remain naturally empty with its simple warm timber floor and shaded interior. Keep the existing shed, thick teal roof, cream siding, corner timber, open coral door, seedling, stuffed vegetable crate, paint rendering, proportions and camera exactly as supplied. Preserve clean true alpha around the whole compact art illustration and through its natural openings. No floor beyond the piece, letters, text, frame or watermark."
         }
     ],
     "reused": [
         {
             "file": "harvest.webp",
             "source": "packages/ui/src/GameIcons/assets/harvest-crate.webp",
-            "sourceSha256": "9465e87b8fc77844d1bfa8a09b8f08ffa87ba62dde31e32d996e1ca5b2b72198"
+            "sourceSha256": "f9cbdc66e065152af10fa90d15390fea9fbcbf0cd7e715c770b2c328079c6454"
         },
         {
             "file": "maintenance.webp",
             "source": "apps/www/assets/RaisedBedMaintenance.webp",
-            "sourceSha256": "45b49c1909e4aecec74359f1a4361010687969b9d6e13ac0530404f7024d035b"
+            "sourceSha256": "d9a9fae4a2967c57d0c1e17eb46f146baa52f5c730f806aaee4e447a4294faa3"
         }
     ]
 }

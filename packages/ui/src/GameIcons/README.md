@@ -1,19 +1,21 @@
 # Rendered game icons
 
 Use `@gredice/ui/GameIcons` for the garden's illustrated actions and objects.
-The images share chunky low-poly geometry, beveled edges, tactile shaded materials
-and soft lighting across the game library. Use colors that suit each object:
-leaf greens, blue water, pink flowers, red fruit, terracotta, cream and natural skin
-tones. Warm wood and gold belong where the material or meaning calls for them,
-such as a basket or trophy; they are not a default palette for every new asset.
+The images share chunky toy forms, beveled edges, matte materials and soft
+lighting. Use the current game models as references for objects players see
+in the garden. Choose colors appropriate to each object. Warm wood and gold suit
+specific materials and meanings, such as a wooden basket or a trophy.
 
 - `assets/*.webp` contains the selected transparent rendered artwork, generated
-  with the built-in image tool. The exact prompts and reference descriptions are
-  recorded in `assets/prompts.json`. `backpack.webp` reuses the existing
-  `apps/garden/public/assets/hud/inventory-backpack.webp` byte-for-byte; the
-  public copy remains available for the existing inventory HUD image URLs.
-  Both backpack copies use a lossless re-encoding of the original artwork to
-  avoid browser decoding failures, with all visible pixels preserved.
+  with the built-in image tool. Original prompts and reference descriptions are
+  recorded in `assets/prompts.json`. The updated artwork uses the prompts and
+  current game references in `assets/garden-art-refresh-prompts.json`.
+  The shared backpack and basket match their public HUD copies byte-for-byte.
+  The public shopping basket also uses those same basket bytes.
+  The backpack uses lossless WebP encoding for browser compatibility.
+  The three-arrow recycling artwork is shared by the drag target and sunflower
+  history. Its [prompt](assets/recycle.prompt.json) records the source and the
+  matching PNG at the original Garden texture URL.
 - Exports retain `SVGProps<SVGSVGElement>`. An SVG frame embeds the bitmap, so
   existing sizing, titles, accessibility attributes and event handlers still work.
 - Static imports let Next.js and Storybook bundle and cache the assets. There
@@ -26,7 +28,7 @@ such as a basket or trophy; they are not a default palette for every new asset.
 - `login-garden-hero.webp` uses a 480 × 320 content area for the garden sign-in card.
 - Keep the default outline appearance of `RaisedBedIcon` unchanged.
 
-Review `packages/ui/Icons/GameIcons` in Storybook beside the original backpack
+Review `packages/ui/Icons/GameIcons` in Storybook beside the HUD backpack
 and basket, at 16–64px and in light/dark themes. The story checks that every
 bitmap loads and that physical identifiers stay clear of artwork and nearby text.
 
@@ -112,10 +114,9 @@ photography. Those two assets retain a 768px content edge for 192px page visuals
 compact category cards use the same artwork at 40px.
 
 `assets/www-prompts.json` records the exact selected prompts and style references.
-Calendar, Blossom and Harvest reuse the existing lifecycle calendar, flower and harvest crate;
-Basket copies the garden HUD shopping basket byte-for-byte. Sun, Moon and
-Snowflake move unchanged from the game's weather assets into this shared package.
-The composed weather renderer still uses the same images and arrangement.
+The public calendar, blossom, harvest crate and basket use the shared artwork.
+The forecast compositions share their sun, moon, snowflake, cloud, lightning,
+and water artwork with the standalone icons through `gameWeatherArtwork`.
 
 Public pages use `PublicGardenIllustration` to reuse the existing delivery, sowing
 and raised-bed-care compositions. Keep real catalog images and public garden

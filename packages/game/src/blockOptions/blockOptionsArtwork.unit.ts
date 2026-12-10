@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
@@ -51,5 +51,19 @@ describe('block options artwork', () => {
                 `${src} prompt`,
             );
         }
+    });
+
+    it('shares the same confirm artwork with the bundled autumn album', () => {
+        const gardenConfirm = new URL(
+            `.${blockOptionsArtSrc.confirm}`,
+            `${gardenPublic}/`,
+        );
+        const bundledConfirm = new URL(
+            '../hud/assets/action-confirm.webp',
+            import.meta.url,
+        );
+        assert.ok(
+            readFileSync(bundledConfirm).equals(readFileSync(gardenConfirm)),
+        );
     });
 });
