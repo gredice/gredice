@@ -3,10 +3,19 @@ import { Agent, request as undiciRequest } from 'undici';
 import type { UserSettings } from '../@types/UserSettings';
 import { createClientAsync as createClientAsyncEduc } from '../generated/1-9-0-educ/fiskalizacijaservice/client';
 import { createClientAsync as createClientAsyncProd } from '../generated/1-9-0-prod/fiskalizacijaservice/client';
+import { educationCa, productionCa } from './cisTrust';
 import { signXml } from './signXml';
 
 const testEndpoint = 'https://cistest.apis-it.hr:8449/FiskalizacijaServiceTest';
 const prodEndpoint = 'https://cis.porezna-uprava.hr:8449/FiskalizacijaServic';
+const publicAgent = new Agent({ connect: { rejectUnauthorized: true } });
+const educationAgent = new Agent({
+    connect: { ca: educationCa, rejectUnauthorized: true },
+});
+const productionAgent = new Agent({
+    connect: { ca: productionCa, rejectUnauthorized: true },
+});
+
 function getEndpoint(env: 'educ' | 'prod') {
     return env === 'educ' ? testEndpoint : prodEndpoint;
 }
@@ -27,7 +36,7 @@ interface RequestConfig {
  * Minimal axios-compatible request function using undici.
  * The soap library expects an AxiosInstance-like callable for its internal HTTP client.
  */
-export function createSoapRequest(agent: Agent) {
+export function createSoapRequest(agent: Agent | ((url: URL) => Agent)) {
     return async (urlOrConfig: string | RequestConfig) => {
         const config: RequestConfig =
             typeof urlOrConfig === 'string'
@@ -40,7 +49,8 @@ export function createSoapRequest(agent: Agent) {
             method,
             headers: config.headers,
             body: config.data ?? undefined,
-            dispatcher: agent,
+            dispatcher:
+                typeof agent === 'function' ? agent(new URL(config.url)) : agent,
         });
 
         let responseData: unknown;
@@ -70,13 +80,12 @@ export function createSoapRequest(agent: Agent) {
 }
 
 export async function fisClient(env: 'educ' | 'prod') {
-    const agent = new Agent({
-        connect: {
-            // TODO: For demo purposes, we ignore SSL errors
-            rejectUnauthorized: false,
-        },
-    });
-    const request = createSoapRequest(agent);
+    const endpoint = getEndpoint(env);
+    const origin = new URL(endpoint).origin;
+    const cisAgent = env === 'educ' ? educationAgent : productionAgent;
+    const request = createSoapRequest((url) =>
+        url.origin === origin ? cisAgent : publicAgent,
+    );
 
     const wsdlBaseUrl = `https://cdn.gredice.com/fiscal/1-9-0-${env}/wsdl/`;
     const wsdlUrl = `https://cdn.gredice.com/fiscal/1-9-0-${env}/wsdl/FiskalizacijaService.wsdl`;
@@ -105,7 +114,6 @@ export async function fisClient(env: 'educ' | 'prod') {
         });
     });
 
-    const endpoint = getEndpoint(env);
     const clientOptions = {
         // biome-ignore lint/suspicious/noExplicitAny: soap requires AxiosInstance type but undici wrapper is compatible at runtime
         request: request as any,
