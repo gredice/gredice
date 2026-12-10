@@ -689,8 +689,10 @@ export function applyGroundPatchMaterial(
                 );
         }
     };
+    // The surface preset changes uniforms and the material signature below.
+    // Wet patches, frost and the pattern stage change the shader source.
     const customProgramCacheKey: Material['customProgramCacheKey'] = () =>
-        `${originalCustomProgramCacheKey()}:ground-patch:${surface}${hasWetPatches ? ':wet-patches' : ''}${
+        `${originalCustomProgramCacheKey()}:ground-patch${hasWetPatches ? ':wet-patches' : ''}${
             options.frost ? ':frost' : ''
         }${vertexPattern ? ':vertex-pattern' : ''}`;
     material.onBeforeCompile = onBeforeCompile;
