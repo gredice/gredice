@@ -4,6 +4,12 @@ import { instancedBlockNames } from './EntityInstances';
 import { RetainedEntitySlot } from './RetainedEntitySlot';
 import { SceneDependentEntitySlot } from './SceneDependentEntitySlot';
 
+const instancedNames: ReadonlySet<string> = new Set(instancedBlockNames);
+
+export function isInstancedEntity(name: string) {
+    return instancedNames.has(name);
+}
+
 export type RetainedEntityChunkProps = Pick<
     ComponentProps<typeof RetainedEntitySlot>,
     'farmId' | 'noControl' | 'weather' | 'weatherDisabled'
@@ -31,10 +37,7 @@ export const RetainedEntityChunk = memo(function RetainedEntityChunk({
     return (
         <group name={`RetainedEntityChunk:${chunk.key}`}>
             {chunk.interactions.map(({ stack, block, blockIndex }) => {
-                if (
-                    !includeInstancedDebug &&
-                    instancedBlockNames.includes(block.name)
-                )
+                if (!includeInstancedDebug && isInstancedEntity(block.name))
                     return null;
                 const Slot = sceneDependentNames.has(block.name)
                     ? SceneDependentEntitySlot

@@ -87,6 +87,11 @@ export default function RootLayout({
                                 capture_exceptions: true,
                                 debug: process.env.NODE_ENV === 'development',
                                 defaults: '2026-01-30',
+                                // The garden canvas dominates replay payloads
+                                // that the SDK compresses again on pagehide.
+                                session_recording: {
+                                    canvasCapture: { resolutionScale: 0.5 },
+                                },
                                 ui_host: postHogUiHost ?? null,
                             }}
                         >

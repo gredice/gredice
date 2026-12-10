@@ -11,6 +11,7 @@ import { animated } from '../scene/sceneSpring';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { getWaterBlockDepthSamples } from './waterBlockDepth';
 import {
+    createWaterNeighborLookup,
     resolveWaterFoamCorners,
     resolveWaterFoamEdges,
     resolveWaterRimExposure,
@@ -131,18 +132,17 @@ export function BlockWater({ stack, block, stacks }: EntityInstanceProps) {
         blockData,
         stack,
     });
-    const foamEdges = useMemo(
-        () => resolveWaterFoamEdges({ block, blockData, stack, stacks }),
-        [block, blockData, stack, stacks],
-    );
-    const foamCorners = useMemo(
-        () => resolveWaterFoamCorners({ block, blockData, stack, stacks }),
-        [block, blockData, stack, stacks],
-    );
-    const rim = useMemo(
-        () => resolveWaterRimExposure({ block, blockData, stack, stacks }),
-        [block, blockData, stack, stacks],
-    );
+    const { foamEdges, foamCorners, rim } = useMemo(() => {
+        const neighbors = stack.blocks.includes(block)
+            ? createWaterNeighborLookup(stacks ?? [stack], blockData)
+            : undefined;
+        const context = { block, blockData, stack, neighbors };
+        return {
+            foamEdges: resolveWaterFoamEdges(context),
+            foamCorners: resolveWaterFoamCorners(context),
+            rim: resolveWaterRimExposure(context),
+        };
+    }, [block, blockData, stack, stacks]);
     // The light bank edge belongs to a shore; an exposed side rounds over
     // instead, and its lip is lit, not painted.
     const bankEdges = useMemo(

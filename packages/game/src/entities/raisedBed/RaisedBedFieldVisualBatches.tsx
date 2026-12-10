@@ -42,6 +42,7 @@ import { useGameState } from '../../useGameState';
 import { isRaisedBedFieldOccupied } from '../../utils/raisedBedFields';
 import type { RaisedBedOrientation } from '../../utils/raisedBedOrientation';
 import { useGameGLTF } from '../../utils/useGameGLTF';
+import { needsRaisedBedPlantSorts } from './needsRaisedBedPlantSorts';
 import { mockPlantPresetLabelsBySortId } from './RaisedBedPlantField';
 import { raisedBedAccessoryPalette } from './raisedBedAccessoryPalette';
 import {
@@ -752,9 +753,14 @@ export function RaisedBedFieldVisualBatches({
     const isLocalSandbox = useGameState(
         (state) => state.localSandboxStorageKey !== null,
     );
-    const { data: sortData } = useAllSorts(!isMock);
     const { data: cart } = useShoppingCart(
         includePendingCartPlants && renderDetails && !isLocalSandbox && !isMock,
+    );
+    const { data: sortData } = useAllSorts(
+        !isMock &&
+            renderDetails &&
+            blocks.length > 0 &&
+            needsRaisedBedPlantSorts(currentGarden, cart),
     );
     const materials = useMemo(createFieldVisualMaterials, []);
     const geometries = useMemo(createFieldVisualGeometries, []);

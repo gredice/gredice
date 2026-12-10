@@ -398,7 +398,14 @@ export function GameHud({
                         getGameHudBottomCloseupClassName(isCloseup),
                     )}
                 >
-                    <ItemsHud />
+                    <ItemsHud
+                        preloadOnIdle={
+                            !suppressOpeningHud &&
+                            !isCloseup &&
+                            !packLayoutActive &&
+                            !blockExpandActive
+                        }
+                    />
                 </div>
             </div>
             {showGameHud && (

@@ -611,7 +611,6 @@ export function RaisedBedOnboardingModal({
 }: RaisedBedOnboardingModalProps) {
     const { track } = useGameAnalytics();
     const gardenQuery = useCurrentGarden();
-    const sortsQuery = useAllSorts();
     const cartQuery = useShoppingCart(enabled);
     const setCartItem = useSetShoppingCartItem();
     const setView = useGameState((state) => state.setView);
@@ -655,53 +654,6 @@ export function RaisedBedOnboardingModal({
             ? dismissedSnapshot.dismissed
             : true;
     const shouldAutoOpen = autoOpen ?? enabled;
-
-    const crops = useMemo(
-        () => resolveRaisedBedOnboardingCrops(sortsQuery.data),
-        [sortsQuery.data],
-    );
-    const layouts = useMemo(
-        () => getRaisedBedOnboardingLayouts({ care, crops, goal }),
-        [care, crops, goal],
-    );
-    const selectedLayout =
-        layouts.find((layout) => layout.id === selectedLayoutId) ??
-        layouts[0] ??
-        null;
-    const showPlan = step === 'layouts' || step === 'tasks';
-    const companionOptions = useMemo(
-        () =>
-            selectedLayout && showPlan
-                ? getRaisedBedOnboardingCompanions(
-                      selectedLayout,
-                      sortsQuery.data ?? [],
-                  )
-                : [],
-        [selectedLayout, showPlan, sortsQuery.data],
-    );
-    const selectedCompanion =
-        companionChoice?.layoutId === selectedLayout?.id
-            ? companionOptions.find(
-                  (option) =>
-                      option.cropDetails.sortId === companionChoice?.sortId,
-              )
-            : undefined;
-    const planPlacements = selectedCompanion
-        ? [...(selectedLayout?.placements ?? []), selectedCompanion]
-        : (selectedLayout?.placements ?? []);
-    const plan =
-        selectedLayout && showPlan
-            ? buildRaisedBedOnboardingPlan(
-                  planPlacements,
-                  raisedBedOnboardingFirstDraftDate(),
-              )
-            : null;
-    const selectedLayoutIndex = Math.max(
-        0,
-        selectedLayout
-            ? layouts.findIndex((layout) => layout.id === selectedLayout.id)
-            : 0,
-    );
 
     const targetRaisedBed = useMemo(() => {
         if (!currentGarden || currentGarden.isSandbox) {
@@ -750,6 +702,61 @@ export function RaisedBedOnboardingModal({
         );
     }, [currentGarden, targetRaisedBed]);
 
+    const hasEligibleTarget =
+        enabled && cartQuery.isFetched && Boolean(targetBlock);
+    const needsSorts =
+        hasEligibleTarget &&
+        (open ||
+            Boolean(showTrigger) ||
+            (shouldAutoOpen && dismissedReady && !dismissed));
+    const sortsQuery = useAllSorts(needsSorts);
+    const crops = useMemo(
+        () => resolveRaisedBedOnboardingCrops(sortsQuery.data),
+        [sortsQuery.data],
+    );
+    const layouts = useMemo(
+        () => getRaisedBedOnboardingLayouts({ care, crops, goal }),
+        [care, crops, goal],
+    );
+    const selectedLayout =
+        layouts.find((layout) => layout.id === selectedLayoutId) ??
+        layouts[0] ??
+        null;
+    const showPlan = step === 'layouts' || step === 'tasks';
+    const companionOptions = useMemo(
+        () =>
+            selectedLayout && showPlan
+                ? getRaisedBedOnboardingCompanions(
+                      selectedLayout,
+                      sortsQuery.data ?? [],
+                  )
+                : [],
+        [selectedLayout, showPlan, sortsQuery.data],
+    );
+    const selectedCompanion =
+        companionChoice?.layoutId === selectedLayout?.id
+            ? companionOptions.find(
+                  (option) =>
+                      option.cropDetails.sortId === companionChoice?.sortId,
+              )
+            : undefined;
+    const planPlacements = selectedCompanion
+        ? [...(selectedLayout?.placements ?? []), selectedCompanion]
+        : (selectedLayout?.placements ?? []);
+    const plan =
+        selectedLayout && showPlan
+            ? buildRaisedBedOnboardingPlan(
+                  planPlacements,
+                  raisedBedOnboardingFirstDraftDate(),
+              )
+            : null;
+    const selectedLayoutIndex = Math.max(
+        0,
+        selectedLayout
+            ? layouts.findIndex((layout) => layout.id === selectedLayout.id)
+            : 0,
+    );
+
     const onboardingAnalyticsProperties = useCallback(
         (analyticsStep: RaisedBedOnboardingStep = step) => {
             const layoutIndex =
@@ -783,11 +790,11 @@ export function RaisedBedOnboardingModal({
 
     const dataReady =
         gardenQuery.isFetched &&
-        sortsQuery.isFetched &&
+        (!needsSorts || sortsQuery.isFetched) &&
         cartQuery.isFetched &&
         dismissedReady &&
         !gardenQuery.isFetching &&
-        !sortsQuery.isFetching &&
+        (!needsSorts || !sortsQuery.isFetching) &&
         !cartQuery.isFetching;
     const canRenderOnboarding = Boolean(
         enabled &&
@@ -935,7 +942,7 @@ export function RaisedBedOnboardingModal({
         }
 
         function openFromTutorial() {
-            if (!enabled || !canRenderOnboarding) {
+            if (!hasEligibleTarget) {
                 return;
             }
 
@@ -958,7 +965,7 @@ export function RaisedBedOnboardingModal({
                 RAISED_BED_ONBOARDING_OPEN_EVENT,
                 openFromTutorial,
             );
-    }, [canRenderOnboarding, enabled, onboardingAnalyticsProperties, track]);
+    }, [hasEligibleTarget, onboardingAnalyticsProperties, track]);
 
     function selectLayoutAtIndex(
         nextIndex: number,

@@ -25,6 +25,7 @@ import {
     hiddenBlockFaces,
     meshBlockSurfaces,
     prepareBlockGeometry,
+    trackHiddenBlockFaces,
 } from './greedyBlockGeometry';
 import { bridgeWeatherCreases } from './helpers/weatherCreaseBridges';
 
@@ -153,6 +154,28 @@ test('retained plans recheck coverage when an occluding neighbor is removed', ()
         hiddenBlockFaces(plan, [leftFaces, unrelated, rightFaces]),
         first,
     );
+});
+
+test('incremental visibility matches complete checks for arrivals, replacements and removals', () => {
+    const plan = prepareBlockGeometry(blocks(grid(3)));
+    const own = indexBlockFaces(plan.boundaries.values());
+    const adjacent = coverage(blocks([[3, 0, 0]]));
+    const partial = coverage(blocks([[3, 0.15, 0]]));
+    const distant = coverage(blocks([[7, 0, 7]]));
+    const initial = hiddenBlockFaces(plan, [own]);
+    const resolve = trackHiddenBlockFaces(plan, {
+        neighbors: [own],
+        hidden: initial,
+    });
+    assert.equal(resolve([own, distant]), initial);
+    const occluded = resolve([own, distant, adjacent]);
+    assert.deepEqual(occluded, hiddenBlockFaces(plan, [own, adjacent]));
+    assert.equal(occluded.size, initial.size + 2);
+    assert.equal(resolve([adjacent, own]), occluded);
+    assert.deepEqual(resolve([own, partial]), initial);
+    assert.deepEqual(resolve([]), new Set());
+    assert.deepEqual(resolve([adjacent, own]), occluded);
+    assert.deepEqual(initial, hiddenBlockFaces(plan, [own]));
 });
 
 test('preserves tiled texture phase and refuses discontinuous UVs and vertex colors', () => {

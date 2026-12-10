@@ -106,6 +106,7 @@ import {
     type WaterBlockDepthSamples,
 } from './waterBlockDepth';
 import {
+    createWaterNeighborLookup,
     resolveWaterFoamCorners,
     resolveWaterFoamEdges,
     resolveWaterRimExposure,
@@ -685,16 +686,28 @@ function WaterBlockInstances({
         names: waterBlockNames,
         stacks,
     });
+    const hasWater = Boolean(baseWaterInstances?.length);
+    const neighbors = useMemo(
+        () =>
+            hasWater && stacks
+                ? createWaterNeighborLookup(stacks, blockData)
+                : undefined,
+        [hasWater, stacks, blockData],
+    );
     const waterfallColumns = useMemo(() => {
         const columns = new Map<string, WaterfallColumn>();
-        for (const column of resolveWaterfallColumns({ blockData, stacks })) {
+        for (const column of resolveWaterfallColumns({
+            blockData,
+            stacks,
+            neighbors,
+        })) {
             columns.set(
                 waterfallColumnKeyOf(column.x, column.z, column.surfaceY),
                 column,
             );
         }
         return columns;
-    }, [blockData, stacks]);
+    }, [blockData, stacks, neighbors]);
     const waterInstances = useMemo(
         () =>
             baseWaterInstances?.map((instance): WaterBlockInstance => {
@@ -715,7 +728,7 @@ function WaterBlockInstances({
                     block: instance.block,
                     blockData,
                     stack: instance.stack,
-                    stacks,
+                    neighbors,
                 });
                 const surfaceY = getWaterBlockColumnSurfaceY({
                     block: instance.block,
@@ -770,7 +783,7 @@ function WaterBlockInstances({
                     waterHeight,
                 };
             }),
-        [baseWaterInstances, blockData, stacks, waterfallColumns],
+        [baseWaterInstances, blockData, neighbors, waterfallColumns],
     );
     const topSurfaceInstances = useMemo(() => {
         const topInstances =
@@ -781,13 +794,13 @@ function WaterBlockInstances({
                         block: instance.block,
                         blockData,
                         stack: instance.stack,
-                        stacks,
+                        neighbors,
                     });
                     const foamCorners = resolveWaterFoamCorners({
                         block: instance.block,
                         blockData,
                         stack: instance.stack,
-                        stacks,
+                        neighbors,
                     });
 
                     return {
@@ -819,7 +832,7 @@ function WaterBlockInstances({
             shoreDepthSamples:
                 shoreDepthSamples[index] ?? emptyWaterDepthSamples,
         }));
-    }, [blockData, stacks, waterInstances]);
+    }, [blockData, neighbors, waterInstances]);
     const sideSurfaceInstances = useMemo(() => {
         const samplesByColumn = new Map<string, WaterTopChunkInstance>();
 

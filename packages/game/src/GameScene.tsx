@@ -852,6 +852,9 @@ export function GameScene({
                                 <group ref={blockSurfaces}>
                                     <RetainedEntityChunks
                                         scene={retainedScene}
+                                        shareInteractionActions={
+                                            !noControls && Boolean(garden)
+                                        }
                                         farmId={garden?.farmId}
                                         noControl={
                                             noControls ||
