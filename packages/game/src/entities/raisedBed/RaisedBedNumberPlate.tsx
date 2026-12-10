@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
     CanvasTexture,
     ExtrudeGeometry,
@@ -11,6 +11,7 @@ import {
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { useSceneRenderRequest } from '../../scene/SceneTime';
 import { seasonalRoles } from '../../scene/seasonalRoles';
+import { useGardenInitialDetail } from '../../scene/useGardenInitialDetail';
 import { useGameState } from '../../useGameState';
 import {
     getRaisedBedNumberPlateTransform,
@@ -182,7 +183,13 @@ function createNumberPlateFaceTexture(
     texture.magFilter = LinearFilter;
     texture.anisotropy = 8;
     texture.needsUpdate = true;
-    return { canvas, texture };
+    // Load the primary face used for the number. An unavailable local face
+    // later in Next's fallback stack can reject a load of the whole stack.
+    const primaryFamily = fontFamily.split(',', 1)[0] ?? fallbackFontFamily;
+    const font = numberPlateFont(textureHeight, primaryFamily);
+    const pendingFont =
+        document.fonts && !document.fonts.check(font, label) ? font : null;
+    return { canvas, pendingFont, texture };
 }
 
 /**
@@ -192,30 +199,40 @@ function createNumberPlateFaceTexture(
 function useNumberPlateFaceTexture(label: string, aspect: number) {
     const fontFamily = useMemo(resolveNumberPlateFontFamily, []);
     const requestRender = useSceneRenderRequest();
-    const { canvas, texture } = useMemo(
+    const { canvas, pendingFont, texture } = useMemo(
         () => createNumberPlateFaceTexture(label, aspect, fontFamily),
         [aspect, fontFamily, label],
     );
 
+    const [settled, setSettled] = useState<{
+        texture: CanvasTexture;
+        failed: boolean;
+    } | null>(null);
+    useGardenInitialDetail(
+        pendingFont !== null && settled?.texture !== texture,
+        settled?.texture === texture && settled.failed,
+    );
     useEffect(() => {
-        const font = numberPlateFont(textureHeight, fontFamily);
-        if (!document.fonts || document.fonts.check(font, label)) return;
+        if (pendingFont === null) return;
 
         let cancelled = false;
         document.fonts
-            .load(font, label)
+            .load(pendingFont, label)
             .then(() => {
                 if (cancelled) return;
                 drawNumberPlateFace(canvas, label, fontFamily);
                 texture.needsUpdate = true;
+                setSettled({ texture, failed: false });
                 requestRender('raised-bed-number-plate-font');
             })
             // The fallback font stays on the plate.
-            .catch(() => undefined);
+            .catch(() => {
+                if (!cancelled) setSettled({ texture, failed: true });
+            });
         return () => {
             cancelled = true;
         };
-    }, [canvas, fontFamily, label, requestRender, texture]);
+    }, [canvas, fontFamily, label, pendingFont, requestRender, texture]);
 
     useEffect(() => () => texture.dispose(), [texture]);
 

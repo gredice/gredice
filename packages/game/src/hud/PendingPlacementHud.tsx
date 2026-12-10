@@ -368,7 +368,7 @@ export function PendingPlacementHud() {
         <>
             {noticeStack}
             <div
-                className="pointer-events-auto mx-3 mb-3 flex min-w-0 flex-1 flex-col gap-2 md:mx-auto md:mb-4 md:w-[26rem] md:flex-none xl:mb-5"
+                className="pointer-events-auto mx-3 mb-3 flex min-w-0 max-w-[26rem] flex-1 flex-col gap-2 md:mx-auto md:mb-4 md:w-[26rem] md:flex-none xl:mb-5"
                 data-items-hud-surface="true"
                 data-pending-placement-hud
             >

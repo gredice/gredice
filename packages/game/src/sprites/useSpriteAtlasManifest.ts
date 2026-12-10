@@ -39,8 +39,11 @@ export function useSpriteAtlasManifest(manifestUrl: string) {
         () => resolveAppAssetUrl(spriteBaseUrl, manifestUrl),
         [spriteBaseUrl, manifestUrl],
     );
-    const [manifest, setManifest] = useState<SpriteAtlasManifest | null>(null);
-    const [error, setError] = useState<Error | null>(null);
+    const [result, setResult] = useState<{
+        url: string;
+        manifest: SpriteAtlasManifest | null;
+        error: Error | null;
+    }>();
 
     useEffect(() => {
         let cancelled = false;
@@ -49,24 +52,27 @@ export function useSpriteAtlasManifest(manifestUrl: string) {
         if (!request) {
             request = loadSpriteAtlasManifest(resolvedManifestUrl);
             manifestCache.set(resolvedManifestUrl, request);
+            request.catch(() => manifestCache.delete(resolvedManifestUrl));
         }
 
         request
-            .then((result) => {
+            .then((manifest) => {
                 if (cancelled) {
                     return;
                 }
 
-                setManifest(result);
-                setError(null);
+                setResult({ url: resolvedManifestUrl, manifest, error: null });
             })
             .catch((loadError) => {
                 if (cancelled) {
                     return;
                 }
 
-                setManifest(null);
-                setError(toError(loadError));
+                setResult({
+                    url: resolvedManifestUrl,
+                    manifest: null,
+                    error: toError(loadError),
+                });
             });
 
         return () => {
@@ -74,5 +80,9 @@ export function useSpriteAtlasManifest(manifestUrl: string) {
         };
     }, [resolvedManifestUrl]);
 
-    return { error, manifest };
+    const current = result?.url === resolvedManifestUrl ? result : undefined;
+    return {
+        error: current?.error ?? null,
+        manifest: current?.manifest ?? null,
+    };
 }

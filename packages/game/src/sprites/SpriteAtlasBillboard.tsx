@@ -10,6 +10,7 @@ import {
     useSceneTimeInvalidation,
     useSceneTimeUniform,
 } from '../scene/SceneTime';
+import { useGardenInitialDetail } from '../scene/useGardenInitialDetail';
 import { useGameState } from '../useGameState';
 import { resolveSpriteAtlasAssetPaths } from './resolveSpriteAtlasAssetPaths';
 import { getSpriteBrightness } from './spriteLighting';
@@ -298,6 +299,10 @@ export function SpriteAtlasBillboard({
     );
     const { error: textureError, texture } =
         useSpriteAtlasTexture(pageAssetPaths);
+    const artworkFailed = Boolean(
+        manifestError || textureError || (manifest && !atlasPage),
+    );
+    useGardenInitialDetail(!artworkFailed && !texture, artworkFailed);
 
     const geometry = useMemo(() => {
         if (!atlasPage || !sprite) {

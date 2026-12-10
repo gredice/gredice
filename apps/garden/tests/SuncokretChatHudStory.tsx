@@ -1,7 +1,17 @@
+import {
+    GameCameraIcon,
+    GameIdeaIcon,
+    GameSpeakerIcon,
+} from '@gredice/ui/GameIcons';
 import * as ReactQuery from '@tanstack/react-query';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { type ReactNode, useMemo } from 'react';
 import { GameFlagsContext } from '../../../packages/game/src/GameFlagsContext';
+import {
+    gameHudBottomBarClassName,
+    gameHudBottomControlsClassName,
+    gameHudBottomItemsClassName,
+} from '../../../packages/game/src/GameHud';
 import {
     currentGardenKeys,
     useCurrentGarden,
@@ -10,6 +20,13 @@ import { gardenAccountGroupsKeys } from '../../../packages/game/src/hooks/useGar
 import { gardenOperationsQueryKey } from '../../../packages/game/src/hooks/useGardenOperations';
 import { raisedBedGardenNotificationsQueryKey } from '../../../packages/game/src/hooks/useRaisedBedGardenNotifications';
 import { useShoppingCartQueryKey } from '../../../packages/game/src/hooks/useShoppingCart';
+import { CameraHud } from '../../../packages/game/src/hud/CameraHud';
+import { ControlsTooltipHud } from '../../../packages/game/src/hud/ControlsTooltipHud';
+import { HudControlButton } from '../../../packages/game/src/hud/components/HudControlButton';
+import {
+    HudControlsDock,
+    HudControlsDockProvider,
+} from '../../../packages/game/src/hud/HudControlsDock';
 import { RaisedBedDiaryAiAction } from '../../../packages/game/src/hud/raisedBed/RaisedBedDiaryAiAction';
 import { SuncokretChatHud } from '../../../packages/game/src/hud/SuncokretChatHud';
 import {
@@ -285,6 +302,57 @@ function ChatProvider({ children }: { children: ReactNode }) {
     );
 }
 
+/**
+ * The bottom of the game HUD as `GameHud` lays it out: Suncokret in the
+ * corner and the button row in its dock above a stand-in item tray.
+ */
+function ControlsDockFrame({ children }: { children: ReactNode }) {
+    return (
+        <HudControlsDockProvider>
+            <div className="relative h-screen w-screen overflow-hidden">
+                <div
+                    data-game-hud-bottom-right
+                    className="pointer-events-none absolute right-3 bottom-2 z-40 md:right-4 md:bottom-4"
+                >
+                    {children}
+                </div>
+                <div className={gameHudBottomBarClassName}>
+                    <div
+                        data-testid="bottom-controls"
+                        className={gameHudBottomControlsClassName}
+                    >
+                        <HudControlsDock>
+                            <CameraHud />
+                            <HudControlButton
+                                icon={<GameSpeakerIcon />}
+                                label="Ugasi zvuk"
+                            />
+                            <HudControlButton
+                                icon={<GameCameraIcon />}
+                                label="Jesenski foto trenuci"
+                            />
+                            <ControlsTooltipHud />
+                            <HudControlButton
+                                icon={<GameIdeaIcon />}
+                                label="Što je novo"
+                            />
+                        </HudControlsDock>
+                    </div>
+                    <div
+                        data-game-hud-bottom-items
+                        className={gameHudBottomItemsClassName}
+                    >
+                        <div
+                            data-testid="stand-in-tray"
+                            className="pointer-events-auto mx-3 mb-3 h-[98px] max-w-[26rem] flex-1 rounded-[22px] border-[3px] border-b-[6px] bg-background md:mx-auto md:mb-4 md:w-[30rem] md:flex-none"
+                        />
+                    </div>
+                </div>
+            </div>
+        </HudControlsDockProvider>
+    );
+}
+
 function GardenSwitch() {
     const [, setGardenId] = useCurrentGardenIdParam();
     return (
@@ -324,7 +392,10 @@ export function SuncokretChatHudStory({
     observeShoppingCart = false,
     settingsSection,
     returnVisit,
+    controlsDock = false,
 }: {
+    /** Lay Suncokret out beside the bottom-left button row, as in the game. */
+    controlsDock?: boolean;
     reviewImageUrls?: string[];
     review?: boolean;
     reviewInModal?: boolean;
@@ -427,9 +498,17 @@ export function SuncokretChatHudStory({
                                     target={contextTarget}
                                 />
                             ) : null}
-                            <SuncokretChatHud
-                                showGardenUpdates={Boolean(returnVisit)}
-                            />
+                            {controlsDock ? (
+                                <ControlsDockFrame>
+                                    <SuncokretChatHud
+                                        showGardenUpdates={Boolean(returnVisit)}
+                                    />
+                                </ControlsDockFrame>
+                            ) : (
+                                <SuncokretChatHud
+                                    showGardenUpdates={Boolean(returnVisit)}
+                                />
+                            )}
                             {returnVisit ? <ReturnDestinationProbe /> : null}
                         </ChatProvider>
                     </GameFlagsContext.Provider>

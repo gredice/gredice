@@ -1,4 +1,5 @@
-import { type PropsWithChildren, Suspense } from 'react';
+import type { PropsWithChildren } from 'react';
+import { GardenInitialAssetBoundary } from '../scene/GardenInitialAssetBoundary';
 import type { Stack } from '../types/Stack';
 import {
     hasIndexedEntityBlocks,
@@ -23,5 +24,5 @@ export function EntityBlockPresenceGate({
         return null;
     }
 
-    return <Suspense fallback={null}>{children}</Suspense>;
+    return <GardenInitialAssetBoundary>{children}</GardenInitialAssetBoundary>;
 }

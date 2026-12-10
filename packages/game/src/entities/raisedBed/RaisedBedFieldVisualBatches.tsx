@@ -4,7 +4,6 @@ import { calculatePlantsPerField } from '@gredice/js/plants';
 import {
     memo,
     type ReactNode,
-    Suspense,
     useEffect,
     useLayoutEffect,
     useMemo,
@@ -36,6 +35,7 @@ import {
     type OperationVisualDefinitionInput,
     resolveOperationVisualRewards,
 } from '../../operationVisualRewards';
+import { GardenInitialAssetBoundary } from '../../scene/GardenInitialAssetBoundary';
 import { updateGameProfileMetadata } from '../../scene/gameProfileMetadata';
 import { animated, useSpring } from '../../scene/sceneSpring';
 import { useGameState } from '../../useGameState';
@@ -898,21 +898,19 @@ export function RaisedBedFieldVisualBatches({
                         );
                     case 'seed-sown':
                         return (
-                            <Suspense
+                            <GardenInitialAssetBoundary
                                 key={`${batch.key}:${batch.capacity}`}
-                                fallback={null}
                             >
                                 <SeedFieldVisualInstancedMesh
                                     batch={batch}
                                     material={materials.seedSown}
                                 />
-                            </Suspense>
+                            </GardenInitialAssetBoundary>
                         );
                     case 'seed-pending':
                         return (
-                            <Suspense
+                            <GardenInitialAssetBoundary
                                 key={`${batch.key}:${batch.capacity}`}
-                                fallback={null}
                             >
                                 <SeedFieldVisualInstancedMesh batch={batch}>
                                     <animated.meshStandardMaterial
@@ -922,7 +920,7 @@ export function RaisedBedFieldVisualBatches({
                                         transparent
                                     />
                                 </SeedFieldVisualInstancedMesh>
-                            </Suspense>
+                            </GardenInitialAssetBoundary>
                         );
                     default:
                         return null;

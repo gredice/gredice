@@ -12,15 +12,15 @@ import {
 } from './SceneTime';
 import { getSceneRootRuntime } from './sceneRootRuntime';
 
-const initialRevealTimeoutMs = 2_500;
-
 export function GardenInitialRevealFrame({
+    hasPlacedBlocks,
     onReveal,
     prerequisitesReady,
     profile = false,
     reveal,
     sceneVisible,
 }: {
+    hasPlacedBlocks: boolean;
     onReveal: (reveal: GardenInitialReveal) => void;
     prerequisitesReady: boolean;
     profile?: boolean;
@@ -55,10 +55,12 @@ export function GardenInitialRevealFrame({
     // before shadows and renderer callbacks on the first frame that can reveal.
     useFrame(() => {
         if (
-            runtime.hasRevealedGarden &&
             reveal.prepareConfirmationFrame({
-                prerequisitesReady,
+                prerequisitesReady:
+                    prerequisitesReady &&
+                    runtime.geometryUpdates.pendingCount === 0,
                 rendered:
+                    runtime.hasRevealedGarden &&
                     sceneVisible &&
                     gl.domElement.width > 0 &&
                     gl.domElement.height > 0,
@@ -73,21 +75,23 @@ export function GardenInitialRevealFrame({
         [store, reveal],
     );
 
-    useLayoutEffect(() => {
-        const timeout = window.setTimeout(() => {
-            reveal.expire();
-            requestRender('garden-initial-reveal-deadline');
-        }, initialRevealTimeoutMs);
-        return () => window.clearTimeout(timeout);
-    }, [requestRender, reveal]);
+    useLayoutEffect(
+        () =>
+            reveal.onAssetsSettled(() =>
+                requestRender('garden-initial-assets-settled'),
+            ),
+        [requestRender, reveal],
+    );
 
     useLayoutEffect(() => {
         const canvas = gl.domElement;
         delete canvas.dataset.gardenInitialReveal;
         const unsubscribe = subscribeFrame(() => {
             const result = reveal.frame({
-                prerequisitesReady,
-                nonempty: gl.info.render.calls > 0,
+                prerequisitesReady:
+                    prerequisitesReady &&
+                    runtime.geometryUpdates.pendingCount === 0,
+                nonempty: !hasPlacedBlocks || gl.info.render.calls > 0,
                 shadowsCurrent:
                     !gl.shadowMap.enabled ||
                     (!gl.shadowMap.needsUpdate &&
@@ -129,6 +133,7 @@ export function GardenInitialRevealFrame({
         return unsubscribe;
     }, [
         gl,
+        hasPlacedBlocks,
         onReveal,
         prerequisitesReady,
         profile,

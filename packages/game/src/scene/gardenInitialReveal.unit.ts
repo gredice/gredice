@@ -2,12 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GardenInitialReveal } from './gardenInitialReveal';
 
-const rendered = { prerequisitesReady: true, rendered: true };
+const rendered = {
+    prerequisitesReady: true,
+    rendered: true,
+    shadowsCurrent: true,
+};
+const loadedModels = { resident: 1, total: 1 };
 
 test('only an unmasked frame after the initial assets and input are ready can reveal', () => {
     const reveal = new GardenInitialReveal();
     const loaded = reveal.addPending();
-    reveal.setRequiredAssetsReady(true);
+    reveal.setRequiredModels(loadedModels, 0);
 
     assert.equal(reveal.frame(rendered), null);
     loaded();
@@ -27,7 +32,7 @@ test('only an unmasked frame after the initial assets and input are ready can re
 test('a late suspension invalidates a frame awaiting confirmation', () => {
     const reveal = new GardenInitialReveal();
     assert.equal(reveal.frame(rendered), null);
-    reveal.setRequiredAssetsReady(true);
+    reveal.setRequiredModels(loadedModels, 0);
     assert.equal(reveal.frame(rendered), 'confirm');
 
     const loaded = reveal.addPending();
@@ -36,16 +41,57 @@ test('a late suspension invalidates a frame awaiting confirmation', () => {
     assert.equal(reveal.frame(rendered), 'ready');
 });
 
-test('the deadline releases a partial scene after a valid draw', () => {
+test('slow models and mounted details keep the cover until both settle', () => {
     const reveal = new GardenInitialReveal();
-    reveal.addPending();
-    reveal.expire();
+    const draws: string[] = [];
+    const unsubscribe = reveal.onAssetsSettled(() => draws.push('draw'));
+    const finishDetail = reveal.addPending();
+    reveal.setRequiredModels({ resident: 0, total: 2 }, 1);
 
-    assert.equal(reveal.frame({ ...rendered, rendered: false }), null);
+    assert.equal(reveal.frame(rendered), null);
+    finishDetail();
+    assert.deepEqual(draws, []);
+    assert.equal(reveal.frame(rendered), null);
+    reveal.setRequiredModels({ resident: 1, total: 2 }, 1);
+    assert.deepEqual(draws, ['draw']);
+    assert.equal(reveal.getModelProgress(), 1);
     assert.equal(
         reveal.frame({ ...rendered, prerequisitesReady: false }),
-        'degraded',
+        null,
     );
+    assert.equal(reveal.frame(rendered), 'confirm');
+    assert.equal(
+        reveal.frame({ ...rendered, shadowsCurrent: false }),
+        'confirm',
+    );
+    assert.equal(reveal.frame(rendered), 'degraded');
+    unsubscribe();
+});
+
+test('the last scheduled detail requests a frame on a stationary canvas', () => {
+    const reveal = new GardenInitialReveal();
+    const draws: string[] = [];
+    const unsubscribe = reveal.onAssetsSettled(() => draws.push('draw'));
+    const finishDetail = reveal.addPending();
+    reveal.setRequiredModels(loadedModels, 0);
+    assert.deepEqual(draws, []);
+    finishDetail();
+    assert.deepEqual(draws, ['draw']);
+    unsubscribe();
+    const finishLater = reveal.addPending();
+    finishLater();
+    assert.deepEqual(draws, ['draw']);
+});
+
+test('a scene with only failed models can confirm its empty fallback', () => {
+    const reveal = new GardenInitialReveal();
+    const frame = { ...rendered, nonempty: false };
+    reveal.setRequiredModels({ resident: 0, total: 2 }, 1);
+    assert.equal(reveal.frame(frame), null);
+    reveal.setRequiredModels({ resident: 0, total: 2 }, 2);
+    assert.equal(reveal.frame({ ...frame, rendered: false }), null);
+    assert.equal(reveal.frame(frame), 'confirm');
+    assert.equal(reveal.frame(frame), 'degraded');
 });
 
 test('a failed asset or a late completion belongs to its own garden attempt', () => {
@@ -54,14 +100,15 @@ test('a failed asset or a late completion belongs to its own garden attempt', ()
     const current = new GardenInitialReveal();
     const finishCurrentAsset = current.addPending();
     old.assetUnavailable();
-    old.expire();
+    old.setRequiredModels(loadedModels, 0);
     finishOldAsset();
 
+    assert.equal(old.frame(rendered), 'confirm');
     assert.equal(old.frame(rendered), 'degraded');
     assert.equal(current.frame(rendered), null);
     finishCurrentAsset();
     assert.equal(current.frame(rendered), null);
-    current.setRequiredAssetsReady(true);
+    current.setRequiredModels(loadedModels, 0);
     assert.equal(current.frame(rendered), 'confirm');
     assert.equal(current.frame(rendered), 'ready');
 });
@@ -74,10 +121,10 @@ test('loading progress follows only the active reveal and never retreats within 
         observations.push(current.getModelProgress());
     });
 
-    current.setRequiredAssetsReady(false, 0.4);
-    current.setRequiredAssetsReady(false, 0.2);
-    previous.setRequiredAssetsReady(true);
-    current.setRequiredAssetsReady(true);
+    current.setRequiredModels({ resident: 2, total: 5 }, 0);
+    current.setRequiredModels({ resident: 1, total: 5 }, 0);
+    previous.setRequiredModels(loadedModels, 0);
+    current.setRequiredModels(loadedModels, 0);
     assert.deepEqual(observations, [0.4, 1]);
     assert.equal(current.frame(rendered), 'confirm');
     assert.equal(current.frame(rendered), 'ready');
@@ -88,7 +135,7 @@ const covered = { ...rendered, prerequisitesReady: false, nonempty: true };
 
 test('only an unmasked, nonempty covered draw can pre-arm a reused canvas', () => {
     const reveal = new GardenInitialReveal();
-    reveal.setRequiredAssetsReady(true);
+    reveal.setRequiredModels(loadedModels, 0);
 
     assert.equal(reveal.prepareConfirmationFrame(rendered), false);
     assert.equal(reveal.frame({ ...covered, nonempty: false }), null);
@@ -111,9 +158,9 @@ test('asset readiness and new suspensions invalidate the covered witness', () =>
     assert.equal(reveal.frame(covered), null);
     assert.equal(reveal.prepareConfirmationFrame(rendered), false);
 
-    reveal.setRequiredAssetsReady(true);
-    reveal.setRequiredAssetsReady(false);
-    reveal.setRequiredAssetsReady(true);
+    reveal.setRequiredModels(loadedModels, 0);
+    reveal.setRequiredModels({ resident: 0, total: 1 }, 0);
+    reveal.setRequiredModels(loadedModels, 0);
     assert.equal(reveal.prepareConfirmationFrame(rendered), false);
 
     assert.equal(reveal.frame(covered), null);
@@ -127,7 +174,7 @@ test('asset readiness and new suspensions invalidate the covered witness', () =>
 
 test('a pre-armed draw retries masked and missing or stale shadow witnesses', () => {
     const reveal = new GardenInitialReveal();
-    reveal.setRequiredAssetsReady(true);
+    reveal.setRequiredModels(loadedModels, 0);
     assert.equal(reveal.frame(covered), null);
     assert.equal(reveal.prepareConfirmationFrame(rendered), true);
     reveal.recordShadowFrame(4);
@@ -141,7 +188,10 @@ test('a pre-armed draw retries masked and missing or stale shadow witnesses', ()
 
     assert.equal(reveal.prepareConfirmationFrame(rendered), false);
     assert.equal(reveal.hasCurrentShadowFrame(4), false);
-    assert.equal(reveal.frame(rendered), 'confirm');
+    assert.equal(
+        reveal.frame({ ...rendered, shadowsCurrent: false }),
+        'confirm',
+    );
     assert.equal(reveal.prepareConfirmationFrame(rendered), false);
     reveal.recordShadowFrame(5);
     assert.equal(
@@ -155,7 +205,7 @@ test('a pre-armed draw retries masked and missing or stale shadow witnesses', ()
 
 test('conditions invalidated during a pre-armed draw return to ordinary confirmation', () => {
     const reveal = new GardenInitialReveal();
-    reveal.setRequiredAssetsReady(true);
+    reveal.setRequiredModels(loadedModels, 0);
     assert.equal(reveal.frame(covered), null);
     assert.equal(reveal.prepareConfirmationFrame(rendered), true);
     assert.equal(reveal.frame({ ...covered, shadowsCurrent: true }), null);
@@ -166,13 +216,21 @@ test('conditions invalidated during a pre-armed draw return to ordinary confirma
     assert.equal(reveal.frame(rendered), 'ready');
 });
 
-test('the existing deadline still degrades a pre-armed draw without current shadows', () => {
+test('the first garden also requires a current shadow frame and committed geometry', () => {
     const reveal = new GardenInitialReveal();
-    reveal.setRequiredAssetsReady(true);
-    assert.equal(reveal.frame(covered), null);
-    assert.equal(reveal.prepareConfirmationFrame(rendered), true);
+    reveal.setRequiredModels(loadedModels, 0);
     assert.equal(reveal.frame(rendered), 'confirm');
-    reveal.expire();
-    assert.equal(reveal.requiresCurrentShadows, false);
-    assert.equal(reveal.frame({ ...rendered, nonempty: false }), 'degraded');
+    assert.equal(reveal.requiresCurrentShadows, true);
+    assert.equal(
+        reveal.frame({ ...rendered, shadowsCurrent: false }),
+        'confirm',
+    );
+    assert.equal(
+        reveal.frame({ ...rendered, prerequisitesReady: false }),
+        null,
+    );
+    assert.equal(reveal.frame(rendered), 'confirm');
+    assert.equal(reveal.frame({ ...rendered, nonempty: false }), null);
+    assert.equal(reveal.frame(rendered), 'confirm');
+    assert.equal(reveal.frame(rendered), 'ready');
 });

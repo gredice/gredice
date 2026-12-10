@@ -14,6 +14,7 @@ import { HudControlButton } from './components/HudControlButton';
 import type { DeviceType } from './controls-tooltip';
 import { ControlsVisualization } from './controls-tooltip';
 import styles from './controls-tooltip/ControlsTooltip.module.css';
+import { useHudControlsDockPin } from './HudControlsDock';
 
 const STORAGE_KEY = 'game-controls-tooltip-v1';
 const TOOLTIP_VERSION = 3;
@@ -184,6 +185,10 @@ export function ControlsTooltipHud({
         };
         writeStorage(storageKey, map);
     };
+
+    // On phones the card's button folds away in the button row: the card
+    // holds the row out while it shows, and folding the row in closes it.
+    useHudControlsDockPin(open, dismiss);
 
     const handleOpenChange = (nextOpen: boolean) => {
         if (nextOpen) {

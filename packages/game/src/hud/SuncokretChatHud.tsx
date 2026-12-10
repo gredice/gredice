@@ -34,6 +34,7 @@ import { findRaisedBedByBlockId } from '../utils/raisedBedBlocks';
 import { isRaisedBedFieldOccupied } from '../utils/raisedBedFields';
 import { gardenOperationsTimeZone } from './gardenOperationsDayGrouping';
 import { selectGardenReturnUpdate } from './gardenReturnUpdate';
+import { useHudControlsDockOpen } from './HudControlsDock';
 import {
     getRaisedBedNotificationCloseup,
     resolveRaisedBedNotificationHref,
@@ -383,6 +384,7 @@ export function SuncokretChatHud({
         () => null,
     );
     const trayClearance = useItemTrayClearance(triggerArea);
+    const controlsOpen = useHudControlsDockOpen();
     const chatOpen = chat?.open ?? false;
     useEffect(() => {
         if (chatOpen) {
@@ -441,6 +443,11 @@ export function SuncokretChatHud({
                 <div
                     ref={setTriggerArea}
                     className={styles.hudTrigger}
+                    // On phones the medallion and greeting make way for the
+                    // bottom-left button row; an open chat keeps its anchor.
+                    data-controls-open={
+                        controlsOpen && !chat.open ? 'true' : undefined
+                    }
                     data-suncokret-hud-trigger
                     style={
                         trayClearance
