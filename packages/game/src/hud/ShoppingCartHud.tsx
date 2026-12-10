@@ -31,6 +31,8 @@ export function ShoppingCartHud({
     const {
         data: cart,
         isPending,
+        isError,
+        isLoading,
         refetch: refetchCart,
     } = useShoppingCart(enabled);
     const { track } = useGameAnalytics();
@@ -43,7 +45,9 @@ export function ShoppingCartHud({
 
     useEffect(() => {
         if (enabled && isOpen && !isLocalHudPreview) {
-            void refetchCart();
+            // Open and refresh in parallel with loading the panel. Join a
+            // cart request that is already updating the badge.
+            void refetchCart({ cancelRefetch: false });
         }
     }, [enabled, isOpen, isLocalHudPreview, refetchCart]);
 
@@ -135,6 +139,7 @@ export function ShoppingCartHud({
                 }
             >
                 <ShoppingCart
+                    cartQuery={{ data: cart, isError, isLoading }}
                     checkoutStep={checkoutStep}
                     deliverySummary={deliverySummary}
                     onCheckoutStepChange={setCheckoutStep}

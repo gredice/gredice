@@ -820,6 +820,77 @@ test.describe('shopping cart item presence', () => {
         await expect(reopenedCart).toContainText('Ukupno');
     });
 
+    test('opens a cold cart deep link with one GET', async ({
+        mount,
+        page,
+    }) => {
+        let reads = 0;
+        await page.route('**/api/gredice/**/shopping-cart', (route) => {
+            reads++;
+            return route.fulfill({
+                json: createShoppingCartServerData([shoppingCartServerItem]),
+            });
+        });
+        await mount(
+            <ShoppingCartHudItemsPresenceStory cartCache="missing" cartOpen />,
+        );
+        await expect(
+            page
+                .getByRole('dialog', { name: 'Košara' })
+                .locator('[data-shopping-cart-item-id="1"]'),
+        ).toBeVisible();
+        expect(reads).toBe(1);
+    });
+
+    test('joins an in-flight stale cart GET and refreshes again on reopen', async ({
+        mount,
+        page,
+    }) => {
+        let reads = 0;
+        const response = Promise.withResolvers<void>();
+        await page.route('**/api/gredice/**/shopping-cart', async (route) => {
+            reads++;
+            await response.promise;
+            await route.fulfill({
+                json: createShoppingCartServerData(
+                    reads === 1 ? [{ ...shoppingCartServerItem, id: 2 }] : [],
+                ),
+            });
+        });
+        await mount(<ShoppingCartHudItemsPresenceStory cartCache="stale" />);
+        await expect.poll(() => reads).toBe(1);
+        await page.getByTitle('Košara').click();
+        const dialog = page.getByRole('dialog', { name: 'Košara' });
+        await expect(
+            dialog.locator('[data-shopping-cart-item-id="1"]'),
+        ).toBeVisible();
+        expect(reads).toBe(1);
+        response.resolve();
+        await expect(dialog.locator('[data-shopping-cart-item-id="2"]')).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+        await page.getByTitle('Košara').click();
+        await expect(dialog).toContainText('Košara je prazna');
+        expect(reads).toBe(2);
+    });
+
+    test('opens the local HUD preview without fetching a cart', async ({
+        mount,
+        page,
+    }) => {
+        let reads = 0;
+        await page.route('**/api/gredice/**/shopping-cart', (route) => {
+            reads++;
+            return route.fulfill({ json: createShoppingCartServerData([]) });
+        });
+        await mount(<ShoppingCartHudItemsPresenceStory localPreview />);
+        await page.getByTitle('Košara').click();
+        await expect(
+            page.getByRole('dialog', { name: 'Košara' }),
+        ).toContainText('Košara je prazna');
+        expect(reads).toBe(0);
+    });
+
     test('refreshes the shopping cart when the production modal opens', async ({
         mount,
         page,
@@ -1031,6 +1102,7 @@ test.describe('shopping cart item presence', () => {
         page,
     }) => {
         let shoppingCartGetCount = 0;
+        let recovered = false;
 
         await page.route('**/api/gredice/**/shopping-cart', async (route) => {
             if (route.request().method() !== 'GET') {
@@ -1040,9 +1112,13 @@ test.describe('shopping cart item presence', () => {
 
             shoppingCartGetCount += 1;
             await route.fulfill({
-                body: JSON.stringify({ error: 'Temporary failure' }),
+                body: JSON.stringify(
+                    recovered
+                        ? createShoppingCartServerData([])
+                        : { error: 'Temporary failure' },
+                ),
                 contentType: 'application/json',
-                status: 500,
+                status: recovered ? 200 : 500,
             });
         });
 
@@ -1050,7 +1126,6 @@ test.describe('shopping cart item presence', () => {
 
         await page.getByTitle('Košara').click();
 
-        await expect.poll(() => shoppingCartGetCount).toBe(1);
         await expect(
             page.getByText('Greška prilikom učitavanja košare'),
         ).toBeVisible();
@@ -1064,6 +1139,16 @@ test.describe('shopping cart item presence', () => {
             page.getByRole('button', { name: 'Očisti košaru' }),
         ).toBeEnabled();
         await expect(page.getByRole('button', { name: 'Plati' })).toBeEnabled();
+        expect(shoppingCartGetCount).toBe(1);
+
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog', { name: 'Košara' })).toBeHidden();
+        recovered = true;
+        await page.getByTitle('Košara').click();
+        await expect(
+            page.getByRole('dialog', { name: 'Košara' }),
+        ).toContainText('Košara je prazna');
+        expect(shoppingCartGetCount).toBe(2);
     });
 
     test('reuses an exiting row when an optimistic removal rolls back', async ({

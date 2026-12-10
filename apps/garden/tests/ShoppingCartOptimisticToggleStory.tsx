@@ -12,6 +12,7 @@ import { ShoppingCartItem } from '../../../packages/game/src/hud/components/shop
 import { PaymentSuccessfulMessage } from '../../../packages/game/src/hud/PaymentSuccessfulMessage';
 import { ShoppingCart } from '../../../packages/game/src/hud/ShoppingCart';
 import { ShoppingCartHud } from '../../../packages/game/src/hud/ShoppingCartHud';
+import { LocalHudPreviewContext } from '../../../packages/game/src/localPreview';
 import {
     createGameState,
     GameStateContext,
@@ -204,10 +205,12 @@ function cartTotal(items: ShoppingCartItemData[]) {
     );
 }
 
+type InitialCartCache = 'fresh' | 'stale' | 'missing' | 'loading';
+
 function createOptimisticToggleQueryClient(
     items = onePresenceItem,
     totalSunflowers = 0,
-    cartLoading = false,
+    cartCache: InitialCartCache = 'fresh',
 ) {
     const queryClient = new ReactQuery.QueryClient({
         defaultOptions: {
@@ -248,37 +251,43 @@ function createOptimisticToggleQueryClient(
     });
     queryClient.setQueryData(['sorts'], allSorts);
     queryClient.setQueryData(['inventory'], { items: [] });
-    if (cartLoading) {
+    if (cartCache === 'loading') {
         void queryClient.prefetchQuery({
             queryKey: ['shopping-cart'],
             queryFn: () => new Promise<never>(() => undefined),
         });
-    } else {
-        queryClient.setQueryData(['shopping-cart'], {
-            allowPurchase: true,
-            hasDeliverableItems: false,
-            id: 1,
-            items,
-            notes: [],
-            total: items.some((item) => item.currency === 'eur')
-                ? cartTotal(items)
-                : 0,
-            totalSunflowers,
-        });
+    } else if (cartCache !== 'missing') {
+        queryClient.setQueryData(
+            ['shopping-cart'],
+            {
+                allowPurchase: true,
+                hasDeliverableItems: false,
+                id: 1,
+                items,
+                notes: [],
+                total: items.some((item) => item.currency === 'eur')
+                    ? cartTotal(items)
+                    : 0,
+                totalSunflowers,
+            },
+            { updatedAt: cartCache === 'stale' ? 1 : Date.now() },
+        );
     }
 
     return queryClient;
 }
 
 function ShoppingCartOptimisticToggleProviders({
-    cartLoading = false,
+    cartCache = 'fresh',
+    cartOpen = false,
     children,
     hasMemory = false,
     item,
     items,
     totalSunflowers,
 }: PropsWithChildren<{
-    cartLoading?: boolean;
+    cartCache?: InitialCartCache;
+    cartOpen?: boolean;
     hasMemory?: boolean;
     item?: ShoppingCartItemData;
     items?: ShoppingCartItemData[];
@@ -293,9 +302,9 @@ function ShoppingCartOptimisticToggleProviders({
             createOptimisticToggleQueryClient(
                 initialItems,
                 totalSunflowers,
-                cartLoading,
+                cartCache,
             ),
-        [cartLoading, initialItems, totalSunflowers],
+        [cartCache, initialItems, totalSunflowers],
     );
     const gameStore = useMemo(
         () =>
@@ -309,7 +318,10 @@ function ShoppingCartOptimisticToggleProviders({
     );
 
     return (
-        <NuqsTestingAdapter hasMemory={hasMemory}>
+        <NuqsTestingAdapter
+            hasMemory={hasMemory}
+            searchParams={cartOpen ? 'kosarica=true' : undefined}
+        >
             <ReactQuery.QueryClientProvider client={queryClient}>
                 <GameStateContext.Provider value={gameStore}>
                     <GameAnalyticsProvider capture={() => undefined}>
@@ -344,7 +356,7 @@ function ShoppingCartItemsPresencePanel({
     useProductionHud?: boolean;
 }) {
     const queryClient = ReactQuery.useQueryClient();
-    const { data: cart } = useShoppingCart();
+    const { data: cart, isError, isLoading } = useShoppingCart();
 
     return (
         <div className="w-[40rem] max-w-full p-8">
@@ -402,6 +414,7 @@ function ShoppingCartItemsPresencePanel({
                 <ShoppingCartHud />
             ) : (
                 <ShoppingCart
+                    cartQuery={{ data: cart, isError, isLoading }}
                     checkoutStep="cart"
                     deliverySummary={null}
                     onCheckoutStepChange={() => undefined}
@@ -500,20 +513,32 @@ export function ShoppingCartItemsPresenceStory({
     );
 }
 
-export function ShoppingCartHudItemsPresenceStory() {
+export function ShoppingCartHudItemsPresenceStory({
+    cartCache = 'fresh',
+    cartOpen = false,
+    localPreview = false,
+}: {
+    cartCache?: InitialCartCache;
+    cartOpen?: boolean;
+    localPreview?: boolean;
+} = {}) {
     return (
         <ShoppingCartOptimisticToggleProviders
+            cartCache={cartCache}
+            cartOpen={cartOpen}
             hasMemory
             items={onePresenceItem}
         >
-            <ShoppingCartItemsPresencePanel useProductionHud />
+            <LocalHudPreviewContext value={localPreview}>
+                <ShoppingCartItemsPresencePanel useProductionHud />
+            </LocalHudPreviewContext>
         </ShoppingCartOptimisticToggleProviders>
     );
 }
 
 export function ShoppingCartHudLoadingStory() {
     return (
-        <ShoppingCartOptimisticToggleProviders cartLoading hasMemory>
+        <ShoppingCartOptimisticToggleProviders cartCache="loading" hasMemory>
             <ShoppingCartHud />
         </ShoppingCartOptimisticToggleProviders>
     );
