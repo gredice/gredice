@@ -1,7 +1,8 @@
 'use client';
 
 import { useFrame, useStore, useThree } from '@react-three/fiber';
-import { useCallback, useLayoutEffect, useRef } from 'react';
+import { useCallback, useContext, useLayoutEffect, useRef } from 'react';
+import { GardenInitialRevealContext } from './GardenInitialRevealContext';
 import { updateGameProfileMetadata } from './gameProfileMetadata';
 import { useSceneRenderRequest, useSceneResume } from './SceneTime';
 import { getSceneRootRuntime } from './sceneRootRuntime';
@@ -9,6 +10,7 @@ import {
     consumeDeferredShadowRefresh,
     createDeferredShadowRefreshState,
     requestPrimaryShadowMapRefresh,
+    shouldRefreshRevealShadowMap,
     transitionDeferredShadowRefresh,
 } from './shadowMapScheduling';
 
@@ -26,6 +28,9 @@ export function ShadowMapController({
     const gl = useThree((state) => state.gl);
     const geometryUpdates = getSceneRootRuntime(useStore()).geometryUpdates;
     const requestRender = useSceneRenderRequest();
+    const initialReveal = useContext(GardenInitialRevealContext);
+    const refreshedRevealRef = useRef<typeof initialReveal>(null);
+    const previousRevealRef = useRef(initialReveal);
     const activePlacementCountRef = useRef(activePlacementCount);
     activePlacementCountRef.current = activePlacementCount;
     const deferredRefreshRef = useRef(
@@ -138,20 +143,37 @@ export function ShadowMapController({
         const invalidationChanged =
             previousInvalidationKeyRef.current !== invalidationKey;
         const geometryChanged = previousGeometryKeyRef.current !== geometryKey;
+        if (
+            initialReveal?.requiresCurrentShadows &&
+            (invalidationChanged || geometryChanged)
+        ) {
+            refreshedRevealRef.current = null;
+        }
         previousInvalidationKeyRef.current = invalidationKey;
         previousGeometryKeyRef.current = geometryKey;
+        const gardenChanged =
+            initialReveal !== null &&
+            previousRevealRef.current !== initialReveal;
+        previousRevealRef.current = initialReveal;
+        if (gardenChanged) {
+            // A placement cycle from the outgoing garden does not own the
+            // shadow map of the newly displayed garden on the retained canvas.
+            deferredRefreshRef.current =
+                createDeferredShadowRefreshState(activePlacementCount);
+        }
         if (enabled && invalidationChanged) {
             invalidationCountRef.current += 1;
         }
         queueDeferredRefresh({
             activeCount: activePlacementCount,
-            forceDirty: invalidationChanged,
+            forceDirty: invalidationChanged || gardenChanged,
             geometryChanged,
         });
     }, [
         activePlacementCount,
         enabled,
         geometryKey,
+        initialReveal,
         invalidationKey,
         queueDeferredRefresh,
     ]);
@@ -165,19 +187,50 @@ export function ShadowMapController({
             return;
         }
 
+        const reveal = initialReveal?.needsFullFrame ? initialReveal : null;
+        if (!reveal) refreshedRevealRef.current = null;
+
+        const pending = geometryUpdates.pendingCount;
+        const revision = geometryUpdates.revision;
         const consumption = consumeDeferredShadowRefresh(
             deferredRefreshRef.current,
-            geometryUpdates.pendingCount,
+            pending,
         );
-        if (!consumption.shouldRefresh) {
+        if (consumption.shouldRefresh) {
+            deferredRefreshRef.current = consumption.state;
+            if (consumption.placementFlush) {
+                placementFlushCountRef.current += 1;
+            }
+            requestShadowRefresh(false);
+            reveal?.recordShadowFrame(revision);
             return;
         }
 
-        deferredRefreshRef.current = consumption.state;
-        if (consumption.placementFlush) {
-            placementFlushCountRef.current += 1;
+        if (!reveal) return;
+        const state = deferredRefreshRef.current;
+        const alreadyRefreshed = refreshedRevealRef.current === reveal;
+        const staleRevision = appliedGeometryRevisionRef.current !== revision;
+        if (
+            (!alreadyRefreshed ||
+                (reveal.requiresCurrentShadows && staleRevision)) &&
+            shouldRefreshRevealShadowMap(state, pending, staleRevision)
+        ) {
+            refreshedRevealRef.current = reveal;
+            // Keep the deferred refresh pending for the final compiled meshes.
+            if (gl.shadowMap.needsUpdate) {
+                appliedGeometryRevisionRef.current = revision;
+                reportShadowMapState();
+            } else {
+                requestShadowRefresh(false);
+            }
+            reveal.recordShadowFrame(revision);
+        } else if (
+            !staleRevision &&
+            !state.placementCyclePending &&
+            (!state.dirty || alreadyRefreshed)
+        ) {
+            reveal.recordShadowFrame(revision);
         }
-        requestShadowRefresh(false);
     });
 
     return null;

@@ -1,0 +1,686 @@
+[
+  {
+    "filename": "diagnostic.json",
+    "label": "diagnostic-baseline-dense-1-cold",
+    "phase": "open",
+    "gardenId": 99998,
+    "ready": 2048.899999976158,
+    "exact": null,
+    "confirmations": [],
+    "firstConfirmationPreviousReceipt": null,
+    "paintedAtMs": null,
+    "paintedAfterFirstConfirmationAttemptMs": null,
+    "paintedFrameDistanceFromFirstConfirmationAttempt": null,
+    "observedReadyAfterPaintMs": null,
+    "domExposureAfterPaintMs": null,
+    "sameFrameReceipt": null,
+    "shadowCurrentOnExactReady": null,
+    "preceding": {
+      "at": 2042,
+      "shadowCurrent": false,
+      "geometryPending": 80
+    },
+    "subsequent": {
+      "at": 2061.2999999523163,
+      "shadowCurrent": false,
+      "geometryPending": 76
+    }
+  },
+  {
+    "filename": "diagnostic.json",
+    "label": "diagnostic-baseline-dense-1-warm",
+    "phase": "open",
+    "gardenId": 99998,
+    "ready": 970.5,
+    "exact": null,
+    "confirmations": [],
+    "firstConfirmationPreviousReceipt": null,
+    "paintedAtMs": null,
+    "paintedAfterFirstConfirmationAttemptMs": null,
+    "paintedFrameDistanceFromFirstConfirmationAttempt": null,
+    "observedReadyAfterPaintMs": null,
+    "domExposureAfterPaintMs": null,
+    "sameFrameReceipt": null,
+    "shadowCurrentOnExactReady": null,
+    "preceding": {
+      "at": 962,
+      "shadowCurrent": false,
+      "geometryPending": 48
+    },
+    "subsequent": {
+      "at": 973.8999999761581,
+      "shadowCurrent": false,
+      "geometryPending": 42
+    }
+  },
+  {
+    "filename": "diagnostic.json",
+    "label": "diagnostic-baseline-dense-1-warm",
+    "phase": "switch",
+    "gardenId": 99996,
+    "ready": 696.1000000238419,
+    "exact": null,
+    "confirmations": [],
+    "firstConfirmationPreviousReceipt": null,
+    "paintedAtMs": null,
+    "paintedAfterFirstConfirmationAttemptMs": null,
+    "paintedFrameDistanceFromFirstConfirmationAttempt": null,
+    "observedReadyAfterPaintMs": null,
+    "domExposureAfterPaintMs": null,
+    "sameFrameReceipt": null,
+    "shadowCurrentOnExactReady": null,
+    "preceding": {
+      "at": 688.5,
+      "shadowCurrent": false,
+      "geometryPending": 19
+    },
+    "subsequent": {
+      "at": 705.6000000238419,
+      "shadowCurrent": false,
+      "geometryPending": 11
+    }
+  },
+  {
+    "filename": "diagnostic.json",
+    "label": "diagnostic-baseline-fauna-1-cold",
+    "phase": "open",
+    "gardenId": 99995,
+    "ready": 2362.600000023842,
+    "exact": null,
+    "confirmations": [],
+    "firstConfirmationPreviousReceipt": null,
+    "paintedAtMs": null,
+    "paintedAfterFirstConfirmationAttemptMs": null,
+    "paintedFrameDistanceFromFirstConfirmationAttempt": null,
+    "observedReadyAfterPaintMs": null,
+    "domExposureAfterPaintMs": null,
+    "sameFrameReceipt": null,
+    "shadowCurrentOnExactReady": null,
+    "preceding": {
+      "at": 2358.5,
+      "shadowCurrent": true,
+      "geometryPending": 0
+    },
+    "subsequent": {
+      "at": 2390.100000023842,
+      "shadowCurrent": true,
+      "geometryPending": 0
+    }
+  },
+  {
+    "filename": "diagnostic.json",
+    "label": "diagnostic-baseline-fauna-1-warm",
+    "phase": "open",
+    "gardenId": 99995,
+    "ready": 1060.0999999046326,
+    "exact": null,
+    "confirmations": [],
+    "firstConfirmationPreviousReceipt": null,
+    "paintedAtMs": null,
+    "paintedAfterFirstConfirmationAttemptMs": null,
+    "paintedFrameDistanceFromFirstConfirmationAttempt": null,
+    "observedReadyAfterPaintMs": null,
+    "domExposureAfterPaintMs": null,
+    "sameFrameReceipt": null,
+    "shadowCurrentOnExactReady": null,
+    "preceding": {
+      "at": 1049.8999999761581,
+      "shadowCurrent": false,
+      "geometryPending": 6
+    },
+    "subsequent": {
+      "at": 1066.2999999523163,
+      "shadowCurrent": false,
+      "geometryPending": 3
+    }
+  },
+  {
+    "filename": "diagnostic.json",
+    "label": "diagnostic-baseline-edit-1-cold",
+    "phase": "open",
+    "gardenId": 0,
+    "ready": 1998.3999999761581,
+    "exact": null,
+    "confirmations": [],
+    "firstConfirmationPreviousReceipt": null,
+    "paintedAtMs": null,
+    "paintedAfterFirstConfirmationAttemptMs": null,
+    "paintedFrameDistanceFromFirstConfirmationAttempt": null,
+    "observedReadyAfterPaintMs": null,
+    "domExposureAfterPaintMs": null,
+    "sameFrameReceipt": null,
+    "shadowCurrentOnExactReady": null,
+    "preceding": {
+      "at": 1989.2999999523163,
+      "shadowCurrent": false,
+      "geometryPending": 35
+    },
+    "subsequent": {
+      "at": 2011.0999999046326,
+      "shadowCurrent": false,
+      "geometryPending": 31
+    }
+  },
+  {
+    "filename": "diagnostic.json",
+    "label": "diagnostic-baseline-edit-1-warm",
+    "phase": "open",
+    "gardenId": 0,
+    "ready": 934.3999999761581,
+    "exact": null,
+    "confirmations": [],
+    "firstConfirmationPreviousReceipt": null,
+    "paintedAtMs": null,
+    "paintedAfterFirstConfirmationAttemptMs": null,
+    "paintedFrameDistanceFromFirstConfirmationAttempt": null,
+    "observedReadyAfterPaintMs": null,
+    "domExposureAfterPaintMs": null,
+    "sameFrameReceipt": null,
+    "shadowCurrentOnExactReady": null,
+    "preceding": {
+      "at": 920.8999999761581,
+      "shadowCurrent": false,
+      "geometryPending": 33
+    },
+    "subsequent": {
+      "at": 944.6999999284744,
+      "shadowCurrent": false,
+      "geometryPending": 21
+    }
+  },
+  {
+    "filename": "diagnostic.json",
+    "label": "diagnostic-candidate-dense-1-cold",
+    "phase": "open",
+    "gardenId": 99998,
+    "ready": 2028.8999999761581,
+    "exact": {
+      "outcome": "ready",
+      "gardenId": 99998,
+      "frame": 20,
+      "geometryRevision": 85,
+      "geometryPending": 90,
+      "shadowRevision": 85,
+      "shadowEnabled": true,
+      "shadowNeedsUpdate": false
+    },
+    "confirmations": [
+      {
+        "gardenId": 99998,
+        "beforeDraw": false,
+        "at": 1952.8000000715256,
+        "previousFrame": 19,
+        "geometryRevision": 80,
+        "geometryPending": 95
+      }
+    ],
+    "firstConfirmationPreviousReceipt": {
+      "frame": 19,
+      "at": 1952.8000000715256,
+      "geometry": {
+        "pending": 95,
+        "revision": 80
+      },
+      "shadowRevision": 0,
+      "shadowNeedsUpdate": false,
+      "shadowCurrent": false
+    },
+    "paintedAtMs": 2019.8999999761581,
+    "paintedAfterFirstConfirmationAttemptMs": 67.09999990463257,
+    "paintedFrameDistanceFromFirstConfirmationAttempt": 1,
+    "observedReadyAfterPaintMs": 9,
+    "domExposureAfterPaintMs": 8.900000095367432,
+    "sameFrameReceipt": true,
+    "shadowCurrentOnExactReady": true,
+    "preceding": {
+      "at": 2019.8999999761581,
+      "shadowCurrent": true,
+      "geometryPending": 90
+    },
+    "subsequent": {
+      "at": 2046.8000000715256,
+      "shadowCurrent": false,
+      "geometryPending": 80
+    }
+  },
+  {
+    "filename": "diagnostic.json",
+    "label": "diagnostic-candidate-dense-1-warm",
+    "phase": "open",
+    "gardenId": 99998,
+    "ready": 974.1000000238419,
+    "exact": {
+      "outcome": "ready",
+      "gardenId": 99998,
+      "frame": 15,
+      "geometryRevision": 109,
+      "geometryPending": 64,
+      "shadowRevision": 109,
+      "shadowEnabled": true,
+      "shadowNeedsUpdate": false
+    },
+    "confirmations": [
+      {
+        "gardenId": 99998,
+        "beforeDraw": false,
+        "at": 900.8999999761581,
+        "previousFrame": 14,
+        "geometryRevision": 102,
+        "geometryPending": 71
+      }
+    ],
+    "firstConfirmationPreviousReceipt": {
+      "frame": 14,
+      "at": 900.8999999761581,
+      "geometry": {
+        "pending": 71,
+        "revision": 102
+      },
+      "shadowRevision": 0,
+      "shadowNeedsUpdate": false,
+      "shadowCurrent": false
+    },
+    "paintedAtMs": 963.2999999523163,
+    "paintedAfterFirstConfirmationAttemptMs": 62.39999997615814,
+    "paintedFrameDistanceFromFirstConfirmationAttempt": 1,
+    "observedReadyAfterPaintMs": 10.800000071525574,
+    "domExposureAfterPaintMs": 9.800000071525574,
+    "sameFrameReceipt": true,
+    "shadowCurrentOnExactReady": true,
+    "preceding": {
+      "at": 963.2999999523163,
+      "shadowCurrent": true,
+      "geometryPending": 64
+    },
+    "subsequent": {
+      "at": 990.2000000476837,
+      "shadowCurrent": false,
+      "geometryPending": 50
+    }
+  },
+  {
+    "filename": "diagnostic.json",
+    "label": "diagnostic-candidate-dense-1-warm",
+    "phase": "switch",
+    "gardenId": 99996,
+    "ready": 669.8999999761581,
+    "exact": {
+      "outcome": "ready",
+      "gardenId": 99996,
+      "frame": 51,
+      "geometryRevision": 266,
+      "geometryPending": 9,
+      "shadowRevision": 266,
+      "shadowEnabled": true,
+      "shadowNeedsUpdate": false
+    },
+    "confirmations": [
+      {
+        "gardenId": 99996,
+        "beforeDraw": true,
+        "at": 1790.7000000476837,
+        "previousFrame": 50,
+        "geometryRevision": 266,
+        "geometryPending": 9
+      }
+    ],
+    "firstConfirmationPreviousReceipt": {
+      "frame": 50,
+      "at": 636.8999999761581,
+      "geometry": {
+        "pending": 16,
+        "revision": 257
+      },
+      "shadowRevision": 191,
+      "shadowNeedsUpdate": false,
+      "shadowCurrent": false
+    },
+    "paintedAtMs": 658.7999999523163,
+    "paintedAfterFirstConfirmationAttemptMs": 6.599999904632568,
+    "paintedFrameDistanceFromFirstConfirmationAttempt": 1,
+    "observedReadyAfterPaintMs": 11.100000023841858,
+    "domExposureAfterPaintMs": 11,
+    "sameFrameReceipt": true,
+    "shadowCurrentOnExactReady": true,
+    "preceding": {
+      "at": 658.7999999523163,
+      "shadowCurrent": true,
+      "geometryPending": 9
+    },
+    "subsequent": {
+      "at": 673.6000000238419,
+      "shadowCurrent": false,
+      "geometryPending": 3
+    }
+  },
+  {
+    "filename": "diagnostic.json",
+    "label": "diagnostic-candidate-fauna-1-cold",
+    "phase": "open",
+    "gardenId": 99995,
+    "ready": 2560.8000000715256,
+    "exact": {
+      "outcome": "ready",
+      "gardenId": 99995,
+      "frame": 48,
+      "geometryRevision": 22,
+      "geometryPending": 0,
+      "shadowRevision": 22,
+      "shadowEnabled": true,
+      "shadowNeedsUpdate": false
+    },
+    "confirmations": [
+      {
+        "gardenId": 99995,
+        "beforeDraw": false,
+        "at": 2419.3000000715256,
+        "previousFrame": 47,
+        "geometryRevision": 22,
+        "geometryPending": 0
+      }
+    ],
+    "firstConfirmationPreviousReceipt": {
+      "frame": 47,
+      "at": 2419.399999976158,
+      "geometry": {
+        "pending": 0,
+        "revision": 22
+      },
+      "shadowRevision": 22,
+      "shadowNeedsUpdate": true,
+      "shadowCurrent": false
+    },
+    "paintedAtMs": 2557.3000000715256,
+    "paintedAfterFirstConfirmationAttemptMs": 138,
+    "paintedFrameDistanceFromFirstConfirmationAttempt": 1,
+    "observedReadyAfterPaintMs": 3.5,
+    "domExposureAfterPaintMs": 3.399999976158142,
+    "sameFrameReceipt": true,
+    "shadowCurrentOnExactReady": true,
+    "preceding": {
+      "at": 2557.3000000715256,
+      "shadowCurrent": true,
+      "geometryPending": 0
+    },
+    "subsequent": {
+      "at": 2575.3000000715256,
+      "shadowCurrent": true,
+      "geometryPending": 0
+    }
+  },
+  {
+    "filename": "diagnostic.json",
+    "label": "diagnostic-candidate-fauna-1-warm",
+    "phase": "open",
+    "gardenId": 99995,
+    "ready": 1056.3000000715256,
+    "exact": {
+      "outcome": "ready",
+      "gardenId": 99995,
+      "frame": 18,
+      "geometryRevision": 16,
+      "geometryPending": 6,
+      "shadowRevision": 16,
+      "shadowEnabled": true,
+      "shadowNeedsUpdate": false
+    },
+    "confirmations": [
+      {
+        "gardenId": 99995,
+        "beforeDraw": false,
+        "at": 892,
+        "previousFrame": 17,
+        "geometryRevision": 10,
+        "geometryPending": 12
+      }
+    ],
+    "firstConfirmationPreviousReceipt": {
+      "frame": 17,
+      "at": 892.1000000238419,
+      "geometry": {
+        "pending": 12,
+        "revision": 10
+      },
+      "shadowRevision": 8,
+      "shadowNeedsUpdate": false,
+      "shadowCurrent": false
+    },
+    "paintedAtMs": 1047.2000000476837,
+    "paintedAfterFirstConfirmationAttemptMs": 155.20000004768372,
+    "paintedFrameDistanceFromFirstConfirmationAttempt": 1,
+    "observedReadyAfterPaintMs": 9.100000023841858,
+    "domExposureAfterPaintMs": 9.100000023841858,
+    "sameFrameReceipt": true,
+    "shadowCurrentOnExactReady": true,
+    "preceding": {
+      "at": 1047.2000000476837,
+      "shadowCurrent": true,
+      "geometryPending": 6
+    },
+    "subsequent": {
+      "at": 1062.8000000715256,
+      "shadowCurrent": false,
+      "geometryPending": 3
+    }
+  },
+  {
+    "filename": "diagnostic.json",
+    "label": "diagnostic-candidate-edit-1-cold",
+    "phase": "open",
+    "gardenId": 0,
+    "ready": 1935.3999999761581,
+    "exact": {
+      "outcome": "ready",
+      "gardenId": 0,
+      "frame": 16,
+      "geometryRevision": 30,
+      "geometryPending": 35,
+      "shadowRevision": 30,
+      "shadowEnabled": true,
+      "shadowNeedsUpdate": false
+    },
+    "confirmations": [
+      {
+        "gardenId": 0,
+        "beforeDraw": false,
+        "at": 1881,
+        "previousFrame": 15,
+        "geometryRevision": 26,
+        "geometryPending": 39
+      }
+    ],
+    "firstConfirmationPreviousReceipt": {
+      "frame": 15,
+      "at": 1881,
+      "geometry": {
+        "pending": 39,
+        "revision": 26
+      },
+      "shadowRevision": 26,
+      "shadowNeedsUpdate": false,
+      "shadowCurrent": true
+    },
+    "paintedAtMs": 1924,
+    "paintedAfterFirstConfirmationAttemptMs": 43,
+    "paintedFrameDistanceFromFirstConfirmationAttempt": 1,
+    "observedReadyAfterPaintMs": 11.399999976158142,
+    "domExposureAfterPaintMs": 3.100000023841858,
+    "sameFrameReceipt": true,
+    "shadowCurrentOnExactReady": true,
+    "preceding": {
+      "at": 1924,
+      "shadowCurrent": true,
+      "geometryPending": 35
+    },
+    "subsequent": {
+      "at": 1959.2000000476837,
+      "shadowCurrent": false,
+      "geometryPending": 27
+    }
+  },
+  {
+    "filename": "diagnostic.json",
+    "label": "diagnostic-candidate-edit-1-warm",
+    "phase": "open",
+    "gardenId": 0,
+    "ready": 918.1000000238419,
+    "exact": {
+      "outcome": "ready",
+      "gardenId": 0,
+      "frame": 14,
+      "geometryRevision": 27,
+      "geometryPending": 32,
+      "shadowRevision": 27,
+      "shadowEnabled": true,
+      "shadowNeedsUpdate": false
+    },
+    "confirmations": [
+      {
+        "gardenId": 0,
+        "beforeDraw": false,
+        "at": 853.6000000238419,
+        "previousFrame": 13,
+        "geometryRevision": 21,
+        "geometryPending": 38
+      }
+    ],
+    "firstConfirmationPreviousReceipt": {
+      "frame": 13,
+      "at": 853.6000000238419,
+      "geometry": {
+        "pending": 38,
+        "revision": 21
+      },
+      "shadowRevision": 20,
+      "shadowNeedsUpdate": false,
+      "shadowCurrent": false
+    },
+    "paintedAtMs": 904.9000000953674,
+    "paintedAfterFirstConfirmationAttemptMs": 51.300000071525574,
+    "paintedFrameDistanceFromFirstConfirmationAttempt": 1,
+    "observedReadyAfterPaintMs": 13.199999928474426,
+    "domExposureAfterPaintMs": 2.899999976158142,
+    "sameFrameReceipt": true,
+    "shadowCurrentOnExactReady": true,
+    "preceding": {
+      "at": 904.9000000953674,
+      "shadowCurrent": true,
+      "geometryPending": 32
+    },
+    "subsequent": {
+      "at": 930.7000000476837,
+      "shadowCurrent": false,
+      "geometryPending": 20
+    }
+  },
+  {
+    "filename": "placement-candidate.json",
+    "label": "placement-candidate-candidate-dense-1-cold",
+    "phase": "open",
+    "gardenId": 99998,
+    "ready": 1852.2000000476837,
+    "exact": {
+      "outcome": "ready",
+      "gardenId": 99998,
+      "frame": 7,
+      "geometryRevision": 36,
+      "geometryPending": 143,
+      "shadowRevision": 36,
+      "shadowEnabled": true,
+      "shadowNeedsUpdate": false
+    },
+    "confirmations": [
+      {
+        "gardenId": 99998,
+        "beforeDraw": false,
+        "at": 1668.6000000238419,
+        "previousFrame": 6,
+        "geometryRevision": 32,
+        "geometryPending": 147
+      }
+    ],
+    "firstConfirmationPreviousReceipt": {
+      "frame": 6,
+      "at": 1668.6000000238419,
+      "geometry": {
+        "pending": 147,
+        "revision": 32
+      },
+      "shadowRevision": 28,
+      "shadowNeedsUpdate": false,
+      "shadowCurrent": false
+    },
+    "paintedAtMs": 1845.7000000476837,
+    "paintedAfterFirstConfirmationAttemptMs": 177.10000002384186,
+    "paintedFrameDistanceFromFirstConfirmationAttempt": 1,
+    "observedReadyAfterPaintMs": 6.5,
+    "domExposureAfterPaintMs": null,
+    "sameFrameReceipt": true,
+    "shadowCurrentOnExactReady": true,
+    "preceding": {
+      "at": 1845.7000000476837,
+      "shadowCurrent": true,
+      "geometryPending": 143
+    },
+    "subsequent": {
+      "at": 1865.2999999523163,
+      "shadowCurrent": false,
+      "geometryPending": 135
+    }
+  },
+  {
+    "filename": "placement-candidate.json",
+    "label": "placement-candidate-candidate-dense-1-cold",
+    "phase": "switch",
+    "gardenId": 99996,
+    "ready": 699.7999999523163,
+    "exact": {
+      "outcome": "ready",
+      "gardenId": 99996,
+      "frame": 57,
+      "geometryRevision": 282,
+      "geometryPending": 0,
+      "shadowRevision": 282,
+      "shadowEnabled": true,
+      "shadowNeedsUpdate": false
+    },
+    "confirmations": [
+      {
+        "gardenId": 99996,
+        "beforeDraw": true,
+        "at": 3056.7999999523163,
+        "previousFrame": 56,
+        "geometryRevision": 282,
+        "geometryPending": 0
+      }
+    ],
+    "firstConfirmationPreviousReceipt": {
+      "frame": 56,
+      "at": 662.8999999761581,
+      "geometry": {
+        "pending": 9,
+        "revision": 273
+      },
+      "shadowRevision": 179,
+      "shadowNeedsUpdate": false,
+      "shadowCurrent": false
+    },
+    "paintedAtMs": 690.8999999761581,
+    "paintedAfterFirstConfirmationAttemptMs": 4.300000071525574,
+    "paintedFrameDistanceFromFirstConfirmationAttempt": 1,
+    "observedReadyAfterPaintMs": 8.899999976158142,
+    "domExposureAfterPaintMs": 2.100000023841858,
+    "sameFrameReceipt": true,
+    "shadowCurrentOnExactReady": true,
+    "preceding": {
+      "at": 690.8999999761581,
+      "shadowCurrent": true,
+      "geometryPending": 0
+    },
+    "subsequent": {
+      "at": 702.5999999046326,
+      "shadowCurrent": true,
+      "geometryPending": 0
+    }
+  }
+]

@@ -734,7 +734,7 @@
             },
             {
                 "path": "packages/game/src/scene/Environment.tsx",
-                "sha256": "739294e554766917c657853b48ec2d2eb222d100ecb06592690503c737828130"
+                "sha256": "08358d9623525960ca904bad442ce5109b66a3601f339c7762f3601599f15025"
             },
             {
                 "path": "packages/game/src/scene/GardenLightProvider.tsx",
@@ -822,15 +822,15 @@
             },
             {
                 "path": "packages/game/src/scene/ShadowMapController.tsx",
-                "sha256": "28cb47b924c551af5641ca4f213b656aa984cec32580007136c750b804ea5c9b"
+                "sha256": "697a08d48953005d2b386527b924b1db3ac9772d40a3274430960fb60b2f205c"
             },
             {
                 "path": "packages/game/src/scene/shadowMapScheduling.ts",
-                "sha256": "d82a3e2921f2cbaf09263d4d8a3d03d7d849f7018c312e7140d13391c246edc3"
+                "sha256": "9014474edf845e164ea73da1acf32e1add36fbd1e17af49ebb89812a08cd3ce2"
             },
             {
                 "path": "packages/game/src/scene/sceneRootRuntime.ts",
-                "sha256": "a93897201fd58a1bbf8150eae7c41e8e9606f4cbd714ee74b2cefe1ef0fdda35"
+                "sha256": "4695d108e3522757616852e22b5bf0e7e69b9c1e82dae8b9d971be6471087099"
             },
             {
                 "path": "packages/game/src/scene/sceneGeometryUpdates.ts",
@@ -1682,7 +1682,7 @@
             },
             {
                 "path": "packages/game/src/scene/Environment.tsx",
-                "sha256": "739294e554766917c657853b48ec2d2eb222d100ecb06592690503c737828130"
+                "sha256": "08358d9623525960ca904bad442ce5109b66a3601f339c7762f3601599f15025"
             },
             {
                 "path": "packages/game/src/scene/GardenLightProvider.tsx",
@@ -1770,15 +1770,15 @@
             },
             {
                 "path": "packages/game/src/scene/ShadowMapController.tsx",
-                "sha256": "28cb47b924c551af5641ca4f213b656aa984cec32580007136c750b804ea5c9b"
+                "sha256": "697a08d48953005d2b386527b924b1db3ac9772d40a3274430960fb60b2f205c"
             },
             {
                 "path": "packages/game/src/scene/shadowMapScheduling.ts",
-                "sha256": "d82a3e2921f2cbaf09263d4d8a3d03d7d849f7018c312e7140d13391c246edc3"
+                "sha256": "9014474edf845e164ea73da1acf32e1add36fbd1e17af49ebb89812a08cd3ce2"
             },
             {
                 "path": "packages/game/src/scene/sceneRootRuntime.ts",
-                "sha256": "a93897201fd58a1bbf8150eae7c41e8e9606f4cbd714ee74b2cefe1ef0fdda35"
+                "sha256": "4695d108e3522757616852e22b5bf0e7e69b9c1e82dae8b9d971be6471087099"
             },
             {
                 "path": "packages/game/src/scene/sceneGeometryUpdates.ts",
@@ -2627,7 +2627,7 @@
             },
             {
                 "path": "packages/game/src/scene/Environment.tsx",
-                "sha256": "739294e554766917c657853b48ec2d2eb222d100ecb06592690503c737828130"
+                "sha256": "08358d9623525960ca904bad442ce5109b66a3601f339c7762f3601599f15025"
             },
             {
                 "path": "packages/game/src/scene/GardenLightProvider.tsx",
@@ -2719,15 +2719,15 @@
             },
             {
                 "path": "packages/game/src/scene/ShadowMapController.tsx",
-                "sha256": "28cb47b924c551af5641ca4f213b656aa984cec32580007136c750b804ea5c9b"
+                "sha256": "697a08d48953005d2b386527b924b1db3ac9772d40a3274430960fb60b2f205c"
             },
             {
                 "path": "packages/game/src/scene/shadowMapScheduling.ts",
-                "sha256": "d82a3e2921f2cbaf09263d4d8a3d03d7d849f7018c312e7140d13391c246edc3"
+                "sha256": "9014474edf845e164ea73da1acf32e1add36fbd1e17af49ebb89812a08cd3ce2"
             },
             {
                 "path": "packages/game/src/scene/sceneRootRuntime.ts",
-                "sha256": "a93897201fd58a1bbf8150eae7c41e8e9606f4cbd714ee74b2cefe1ef0fdda35"
+                "sha256": "4695d108e3522757616852e22b5bf0e7e69b9c1e82dae8b9d971be6471087099"
             },
             {
                 "path": "packages/game/src/scene/sceneGeometryUpdates.ts",

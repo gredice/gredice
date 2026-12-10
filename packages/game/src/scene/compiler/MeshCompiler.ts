@@ -1,4 +1,5 @@
 import type { BufferGeometry } from 'three';
+import type { BlockFaceCoverage } from '../../entities/blockFaceCoverage';
 import { recordChunkCompilerMetrics } from './chunkCompilerMetrics';
 import { chunkCompilerProfileObserver } from './chunkCompilerProfile';
 import {
@@ -10,9 +11,18 @@ import {
     packMeshGeometry,
 } from './meshBuffers';
 import type {
+    FusedTerrainResult,
     MeshCompilerRequest,
     MeshCompilerResponse,
 } from './meshCompiler.worker';
+import {
+    packTerrainCoverage,
+    packTerrainInstances,
+    type TerrainMeshOptions,
+    terrainCoverageByteLength,
+    terrainCoverageTransferables,
+} from './terrainMeshBuffers';
+import type { CompiledChunkSource } from './useCompiledChunk';
 
 export type MeshCompilerWorker = {
     onmessage: ((event: MessageEvent<MeshCompilerResponse>) => void) | null;
@@ -29,10 +39,19 @@ export type MeshCompilerSource = {
     matrices: Float64Array;
 };
 
+type Deliver = (
+    packet: PackedMeshGeometry | null,
+    durationMs: number,
+    terrain?: FusedTerrainResult,
+) => void;
+
 type Job = {
     id: number;
-    sources: MeshCompilerSource[];
-    deliver: (packet: PackedMeshGeometry | null, durationMs: number) => void;
+    prepare: (id: number) => {
+        message: MeshCompilerRequest;
+        transfers: ArrayBuffer[];
+    };
+    deliver: Deliver;
 };
 
 // The benchmark covers the threshold, and total synchronous work is limited per task.
@@ -62,7 +81,11 @@ export class MeshCompiler {
             }),
     ) {}
 
-    request(sources: MeshCompilerSource[], deliver: Job['deliver']) {
+    request(
+        sources: MeshCompilerSource[],
+        deliver: Deliver,
+        smallTerrainEdit = false,
+    ) {
         if (this.disposed) return () => {};
         const components = sources.reduce(
             (total, { geometry, matrices }) =>
@@ -71,8 +94,9 @@ export class MeshCompiler {
             0,
         );
         if (
-            components <= synchronousChunkComponentLimit &&
-            this.syncSpentMs < synchronousChunkBudgetMs
+            smallTerrainEdit ||
+            (components <= synchronousChunkComponentLimit &&
+                this.syncSpentMs < synchronousChunkBudgetMs)
         ) {
             const started = performance.now();
             const observer = chunkCompilerProfileObserver();
@@ -89,7 +113,7 @@ export class MeshCompiler {
                 sources: sources.length,
             });
             observer?.({
-                stage: 'sync',
+                stage: smallTerrainEdit ? 'terrain-sync-edit' : 'sync',
                 durationMs: duration - (packedAt - started),
             });
             this.syncSpentMs += duration;
@@ -108,7 +132,59 @@ export class MeshCompiler {
             deliver(packet, duration);
             return () => {};
         }
-        const job = { id: ++this.nextId, sources, deliver };
+        return this.enqueue((id) => {
+            const packed = sources.map(({ geometry, matrices }) => ({
+                source: packMeshGeometry(geometry),
+                matrices,
+            }));
+            return {
+                message: { id, sources: packed },
+                transfers: packed.flatMap(({ source, matrices }) => [
+                    ...meshBufferTransferables(source),
+                    ...(matrices.buffer instanceof ArrayBuffer
+                        ? [matrices.buffer]
+                        : []),
+                ]),
+            };
+        }, deliver);
+    }
+
+    requestTerrain(
+        sources: readonly CompiledChunkSource[],
+        options: TerrainMeshOptions,
+        solid: boolean,
+        readNeighbors: () => readonly BlockFaceCoverage[],
+        deliver: Deliver,
+    ) {
+        return this.enqueue((id) => {
+            const packed = sources.map(
+                ({ geometry, instances, localTransform, scale }) => ({
+                    source: packMeshGeometry(geometry),
+                    instances: packTerrainInstances(instances),
+                    localTransform,
+                    scale,
+                }),
+            );
+            const neighbors = readNeighbors().map(packTerrainCoverage);
+            return {
+                message: {
+                    id,
+                    terrain: { sources: packed, neighbors, options, solid },
+                },
+                transfers: [
+                    ...packed.flatMap(({ source, instances }) => [
+                        ...meshBufferTransferables(source),
+                        instances.buffer,
+                    ]),
+                    ...neighbors.flatMap(terrainCoverageTransferables),
+                ],
+            };
+        }, deliver);
+    }
+
+    private enqueue(prepare: Job['prepare'], deliver: Deliver) {
+        if (this.disposed) return () => {};
+        const job = { id: ++this.nextId, prepare, deliver };
         this.queue.push(job);
         this.publishPending();
         this.dispatch();
@@ -132,10 +208,18 @@ export class MeshCompiler {
         });
     }
 
+    private stopWorker() {
+        const worker = this.worker;
+        this.worker = null;
+        if (!worker) return;
+        worker.onerror = null;
+        worker.onmessage = null;
+        worker.terminate();
+    }
+
     private fail() {
         clearTimeout(this.timeout);
-        this.worker?.terminate();
-        this.worker = null;
+        this.stopWorker();
         this.unavailable = true;
         const active = this.active;
         this.active = null;
@@ -156,10 +240,13 @@ export class MeshCompiler {
         }
         try {
             if (!this.worker) {
-                this.worker = this.createWorker();
-                this.worker.onerror = () => this.fail();
-                this.worker.onmessage = ({ data }) => {
-                    if (this.disposed) return;
+                const worker = this.createWorker();
+                this.worker = worker;
+                worker.onerror = () => {
+                    if (!this.disposed && this.worker === worker) this.fail();
+                };
+                worker.onmessage = ({ data }) => {
+                    if (this.disposed || this.worker !== worker) return;
                     if (data.id !== this.active?.id) {
                         recordChunkCompilerMetrics((metrics) => {
                             metrics.staleResults++;
@@ -179,14 +266,50 @@ export class MeshCompiler {
                             metrics.transferredBytes += meshBufferByteLength(
                                 data.packet,
                             );
+                        if (data.terrain?.raw)
+                            metrics.transferredBytes += meshBufferByteLength(
+                                data.terrain.raw,
+                            );
+                        if (data.terrain?.coverage)
+                            metrics.transferredBytes +=
+                                terrainCoverageByteLength(
+                                    data.terrain.coverage,
+                                );
                         if (!deliver) metrics.staleResults++;
                         if (data.error) metrics.workerFailures++;
                     });
-                    chunkCompilerProfileObserver()?.({
-                        stage: 'worker',
+                    const observer = chunkCompilerProfileObserver();
+                    observer?.({
+                        stage: data.terrain ? 'terrain-worker' : 'worker',
                         durationMs: data.durationMs,
                     });
-                    deliver?.(data.packet ?? null, data.durationMs);
+                    if (observer && data.phases) {
+                        observer({
+                            stage: 'terrain-worker-matrices',
+                            durationMs: data.phases.matricesMs,
+                        });
+                        observer({
+                            stage: 'terrain-worker-merge',
+                            durationMs: data.phases.mergeMs,
+                        });
+                        observer({
+                            stage: 'terrain-worker-prepare',
+                            durationMs: data.phases.prepareMs,
+                        });
+                        observer({
+                            stage: 'terrain-worker-mesh',
+                            durationMs: data.phases.meshMs,
+                        });
+                        observer({
+                            stage: 'terrain-worker-coverage-pack',
+                            durationMs: data.phases.coveragePackMs,
+                        });
+                    }
+                    deliver?.(
+                        data.packet ?? null,
+                        data.durationMs,
+                        data.terrain,
+                    );
                     this.publishPending();
                     this.dispatch();
                 };
@@ -196,31 +319,24 @@ export class MeshCompiler {
             this.active = { id: job.id, deliver: job.deliver };
             const started = performance.now();
             const observer = chunkCompilerProfileObserver();
-            const sources = job.sources.map(({ geometry, matrices }) => ({
-                source: packMeshGeometry(geometry),
-                matrices,
-            }));
+            const { message, transfers } = job.prepare(job.id);
             const packedAt = observer ? performance.now() : started;
-            const bytes = sources.reduce(
-                (total, { source, matrices }) =>
-                    total + meshBufferByteLength(source) + matrices.byteLength,
+            const buffers = [...new Set(transfers)];
+            const bytes = buffers.reduce(
+                (total, buffer) => total + buffer.byteLength,
                 0,
             );
-            this.worker.postMessage({ id: job.id, sources }, [
-                ...new Set(
-                    sources.flatMap(({ source, matrices }) => [
-                        ...meshBufferTransferables(source),
-                        matrices.buffer,
-                    ]),
-                ),
-            ]);
+            const terrain = 'terrain' in message;
+            this.worker.postMessage(message, buffers);
             observer?.({
-                stage: 'pack',
+                stage: terrain ? 'terrain-pack' : 'pack',
                 durationMs: packedAt - started,
-                sources: sources.length,
+                sources: terrain
+                    ? message.terrain.sources.length
+                    : message.sources.length,
             });
             observer?.({
-                stage: 'transfer',
+                stage: terrain ? 'terrain-transfer' : 'transfer',
                 durationMs: performance.now() - packedAt,
             });
             recordChunkCompilerMetrics((metrics) => {
@@ -240,8 +356,7 @@ export class MeshCompiler {
         this.disposed = true;
         clearTimeout(this.timeout);
         clearTimeout(this.budgetReset);
-        this.worker?.terminate();
-        this.worker = null;
+        this.stopWorker();
         this.active = null;
         this.queue.length = 0;
         this.publishPending();

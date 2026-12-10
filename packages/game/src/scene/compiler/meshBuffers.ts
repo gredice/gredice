@@ -53,11 +53,15 @@ export function allocateLike(array: TypedArray, length: number): TypedArray {
 
 function packAttribute(
     attribute: BufferAttribute | InterleavedBufferAttribute,
+    ownsBuffers: boolean,
 ): PackedMeshAttribute {
-    const array = allocateLike(
-        attribute.array,
-        attribute.count * attribute.itemSize,
-    );
+    const array =
+        ownsBuffers && attribute instanceof BufferAttribute
+            ? attribute.array
+            : allocateLike(
+                  attribute.array,
+                  attribute.count * attribute.itemSize,
+              );
     if ('isInterleavedBufferAttribute' in attribute) {
         for (let i = 0; i < attribute.count; i++) {
             for (let c = 0; c < attribute.itemSize; c++) {
@@ -67,7 +71,7 @@ function packAttribute(
                     ];
             }
         }
-    } else array.set(attribute.array);
+    } else if (array !== attribute.array) array.set(attribute.array);
     return {
         array,
         itemSize: attribute.itemSize,
@@ -82,20 +86,54 @@ function packAttribute(
 
 /** Copies each shared source buffer once; transferring this never detaches a GLTF. */
 export function packMeshGeometry(geometry: BufferGeometry): PackedMeshGeometry {
+    return packGeometry(geometry, false);
+}
+
+/** Reuses disposable geometry buffers for a transfer, preserving index size and bounds. */
+export function packOwnedMeshGeometry(
+    geometry: BufferGeometry,
+): PackedMeshGeometry {
+    const packet = packGeometry(geometry, true);
+    if (geometry.boundingBox && geometry.boundingSphere)
+        packet.bounds = {
+            min: geometry.boundingBox.min.toArray(),
+            max: geometry.boundingBox.max.toArray(),
+            center: geometry.boundingSphere.center.toArray(),
+            radius: geometry.boundingSphere.radius,
+        };
+    return packet;
+}
+
+function packGeometry(
+    geometry: BufferGeometry,
+    ownsBuffers: boolean,
+): PackedMeshGeometry {
+    const index = geometry.index?.array;
     return {
         attributes: Object.fromEntries(
             Object.entries(geometry.attributes).map(([name, attribute]) => [
                 name,
-                packAttribute(attribute),
+                packAttribute(attribute, ownsBuffers),
             ]),
         ),
         morphAttributes: Object.fromEntries(
             Object.entries(geometry.morphAttributes).map(
-                ([name, attributes]) => [name, attributes.map(packAttribute)],
+                ([name, attributes]) => [
+                    name,
+                    attributes.map((attribute) =>
+                        packAttribute(attribute, ownsBuffers),
+                    ),
+                ],
             ),
         ),
         morphTargetsRelative: geometry.morphTargetsRelative,
-        index: geometry.index ? new Uint32Array(geometry.index.array) : null,
+        index:
+            ownsBuffers &&
+            (index instanceof Uint16Array || index instanceof Uint32Array)
+                ? index
+                : index
+                  ? new Uint32Array(index)
+                  : null,
     };
 }
 

@@ -1748,7 +1748,9 @@ const ChunkedMergedMesh = memo(function ChunkedMergedMesh({
         chunk.instances,
         localTransform,
         scale,
-        blockSurface ? chunk.key : undefined,
+        blockSurface && material && !Array.isArray(material)
+            ? { chunkKey: chunk.key, solid: blockSurface === 'solid', material }
+            : undefined,
     );
     const previous = useRef<
         { instances: EntityBlockInstance[]; signature: string } | undefined
@@ -1798,6 +1800,7 @@ const ChunkedMergedMesh = memo(function ChunkedMergedMesh({
                 chunkKey={chunk.key}
                 solid={blockSurface === 'solid'}
                 geometry={mergedGeometry}
+                prepared={build?.prepared}
                 material={material}
                 name={debugName}
                 castShadow={castShadow}

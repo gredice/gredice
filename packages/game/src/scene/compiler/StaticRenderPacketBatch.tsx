@@ -22,6 +22,7 @@ import {
     recordPlacementAnimationChunkRebuild,
     shouldRecordPlacementAnimationChunkRebuild,
 } from '../../entities/placementAnimationProfileMetrics';
+import type { Stack } from '../../types/Stack';
 import { useGardenPacketFallbackResources } from '../gardenPacketFallbackResources';
 import { useSceneRenderRequest } from '../SceneTime';
 import {
@@ -63,13 +64,15 @@ export function useStaticRenderPacketRegistry() {
  */
 export function StaticRenderPacketBatchProvider({
     children,
+    terrainEdit,
 }: {
     children: ReactNode;
+    terrainEdit?: readonly Stack[];
 }) {
     const [registry] = useState(() => new StaticRenderPacketRegistry());
     return (
         <StaticRenderPacketContext.Provider value={registry}>
-            <BlockFaceNeighborsProvider>
+            <BlockFaceNeighborsProvider terrainEdit={terrainEdit}>
                 {children}
                 <StaticRenderPackets registry={registry} />
             </BlockFaceNeighborsProvider>
@@ -291,7 +294,13 @@ const StaticRenderPacketCompiledMesh = memo(
         const blockSurface = packet.contributions[0]?.blockSurface;
         const build = useCompiledChunkSources(
             packet.sources,
-            blockSurface ? packet.chunkKey : undefined,
+            blockSurface
+                ? {
+                      chunkKey: packet.chunkKey,
+                      solid: blockSurface === 'solid',
+                      material: packet.material,
+                  }
+                : undefined,
         );
         useStaticOpaqueSceneCacheContent(
             build?.geometry,
@@ -370,6 +379,7 @@ const StaticRenderPacketCompiledMesh = memo(
                     chunkKey={packet.chunkKey}
                     solid={blockSurface === 'solid'}
                     geometry={build.geometry}
+                    prepared={build.prepared}
                     material={packet.material}
                     name={debugName}
                     castShadow={packet.castShadow}

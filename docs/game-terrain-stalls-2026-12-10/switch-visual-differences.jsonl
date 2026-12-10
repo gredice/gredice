@@ -1,0 +1,2 @@
+{"scenario":"dense","moment":"before","diff":{"mae":0.4548755787037037,"pixels":921600,"any":304405,"threshold12":8999,"centerMAE":0.5651046865190611,"centerPixels":345651,"centerThreshold12":4265}}
+{"scenario":"dense","moment":"after","diff":{"mae":0.3842661313657407,"pixels":921600,"any":28683,"threshold12":9506,"centerMAE":0.40154182494288554,"centerPixels":345651,"centerThreshold12":3740}}

@@ -1,8 +1,9 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { type Material, MeshStandardMaterial } from 'three';
 import type { GameAssetName } from '../data/models';
 import type { GLTFResult } from '../models/GameAssets';
 import { StaticRenderPacketBatchProvider } from '../scene/compiler/StaticRenderPacketBatch';
+import { isSmallTerrainEdit } from '../scene/compiler/smallTerrainEdit';
 import { GardenInitialAssetBoundary } from '../scene/GardenInitialAssetBoundary';
 import { updateGameProfileMetadata } from '../scene/gameProfileMetadata';
 import {
@@ -319,6 +320,26 @@ export function EntityInstances({
     weatherDisabled?: boolean;
 }) {
     const entityBlockInstanceIndex = useEntityBlockInstanceIndex(stacks);
+    const previousTerrain = useRef<{ gardenId: number; stacks: Stack[] }>(
+        undefined,
+    );
+    const terrainEdit = useMemo(() => {
+        const previous = previousTerrain.current;
+        return stacks &&
+            previous?.gardenId === gardenId &&
+            isSmallTerrainEdit(previous?.stacks, stacks)
+            ? stacks
+            : undefined;
+    }, [gardenId, stacks]);
+    useLayoutEffect(() => {
+        const previous = previousTerrain.current;
+        previousTerrain.current =
+            gardenId != null &&
+            stacks &&
+            (previous?.gardenId === gardenId || previous?.stacks !== stacks)
+                ? { gardenId, stacks }
+                : undefined;
+    }, [gardenId, stacks]);
     const qualityProfile = quality ?? resolveGameQualityProfile();
     const snowCoverage = useGameState((state) => state.snowCoverage);
     const weatherSnowOverlaysVisible =
@@ -392,7 +413,7 @@ export function EntityInstances({
                 snowOverlayMinCoverage={qualityProfile.snowOverlayMinCoverage}
                 stacks={stacks}
             />
-            <StaticRenderPacketBatchProvider>
+            <StaticRenderPacketBatchProvider terrainEdit={terrainEdit}>
                 <TerrainRimInstances stacks={stacks} {...commonSnowProps} />
                 <GardenInitialAssetBoundary>
                     <TerrainVergeInstances

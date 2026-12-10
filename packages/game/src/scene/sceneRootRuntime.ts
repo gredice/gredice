@@ -21,6 +21,7 @@ function readFenceContext(gl: RootState['gl']): GpuFrameFenceContext | null {
 export class SceneRootRuntime {
     readonly geometryUpdates = new SceneGeometryUpdates();
     readonly frameEpoch = createRendererFrameEpoch();
+    hasRevealedGarden = false;
     private visible = false;
     private connected = false;
     private rendering = false;

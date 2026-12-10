@@ -25,6 +25,7 @@ const startupWindowMs = 1_200;
 const compileTimeoutMs = 300;
 const variantsPerBatch = 4;
 const initialProgramLimit = 16;
+const confirmationProgramLimit = 8;
 const baseTerrainMaterial = /^Material\.(?:Dirt|Grass|Sand|Snow)(?:\.|$)/;
 
 function getShaderCandidate(
@@ -84,13 +85,13 @@ function createCompileView() {
  * materials only for Three's synchronous compile traversal. */
 export function createGardenStartupShaderPrewarm({
     compile,
-    linkInitialPrograms,
+    linkPrograms,
     requestRender,
     scene,
     shadowMap,
 }: {
     compile: (batch: Group, camera: Camera, scene: Scene) => Promise<unknown>;
-    linkInitialPrograms: (batch: Group, camera: Camera, scene: Scene) => void;
+    linkPrograms: (batch: Group, camera: Camera, scene: Scene) => void;
     requestRender: () => void;
     scene: Scene;
     shadowMap: Pick<
@@ -101,16 +102,23 @@ export function createGardenStartupShaderPrewarm({
     let firstFrameAt: number | undefined;
     let active = true;
     let batchTimeout: ReturnType<typeof setTimeout> | undefined;
+    let compilingMaterials: ReadonlySet<number> | undefined;
+    let linkedConfirmationPrograms = false;
     const ready = new Set<string>();
 
     function stop() {
         active = false;
         clearTimeout(batchTimeout);
         batchTimeout = undefined;
+        compilingMaterials = undefined;
         ready.clear();
     }
 
-    function prepareFrame(camera: Camera, now: number) {
+    function prepareFrame(
+        camera: Camera,
+        now: number,
+        confirmationAssetsReady = false,
+    ) {
         if (!active) return null;
         if (
             firstFrameAt !== undefined &&
@@ -155,7 +163,7 @@ export function createGardenStartupShaderPrewarm({
             // program. Render the first frame in full without a readiness gate.
             if (batch.children.length) {
                 try {
-                    linkInitialPrograms(batch, camera, scene);
+                    linkPrograms(batch, camera, scene);
                 } catch {
                     // Three changes the live material's side during compile.
                     // Restore both passes if a link callback threw.
@@ -172,6 +180,34 @@ export function createGardenStartupShaderPrewarm({
             return null;
         }
         if (!pending.length) return null;
+
+        if (confirmationAssetsReady && !linkedConfirmationPrograms) {
+            const batch = createCompileView();
+            const selected = new Set<string>();
+            for (const { key, materialId, mesh } of pending) {
+                // compileAsync is still polling the other batch's current
+                // material programs. Leave those material slots alone.
+                if (selected.has(key) || compilingMaterials?.has(materialId))
+                    continue;
+                selected.add(key);
+                batch.children.push(mesh);
+                if (selected.size === confirmationProgramLimit) break;
+            }
+            if (selected.size) {
+                linkedConfirmationPrograms = true;
+                try {
+                    // Give late variants the existing covered frame and the
+                    // following shadow pass to link before their first use.
+                    // Confirmation still draws the whole scene on schedule.
+                    linkPrograms(batch, camera, scene);
+                } catch {
+                    stop();
+                    return null;
+                } finally {
+                    batch.children.length = 0;
+                }
+            }
+        }
 
         if (batchTimeout === undefined) {
             const batch = createCompileView();
@@ -193,6 +229,7 @@ export function createGardenStartupShaderPrewarm({
 
             // A hung compiler must release the visibility gate even in an
             // otherwise idle garden with no queued frame.
+            compilingMaterials = materialIds;
             batchTimeout = setTimeout(() => {
                 stop();
                 requestRender();
@@ -203,6 +240,7 @@ export function createGardenStartupShaderPrewarm({
                         if (!active) return;
                         clearTimeout(batchTimeout);
                         batchTimeout = undefined;
+                        compilingMaterials = undefined;
                         for (const key of keys) ready.add(key);
                         requestRender();
                     },

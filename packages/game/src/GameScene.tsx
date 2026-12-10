@@ -501,7 +501,7 @@ export function GameScene({
         isError: gardenError,
     } = useCurrentGarden();
     const { displayedGarden: transitionedGardenData, sceneVisible } =
-        useGardenSceneTransition(gardenData);
+        useGardenSceneTransition(gardenData, coordinateInitialReveal);
     const { isPending: isBlockVariantPending, mutate: updateBlockVariant } =
         useBlockVariant();
     const garden = useSceneCurrentGarden(transitionedGardenData);
@@ -791,6 +791,7 @@ export function GameScene({
                                 (!initialWeather.isPending ||
                                     initialWeather.fetchStatus !== 'fetching')
                             }
+                            profile={Boolean(enableGameProfileController)}
                             reveal={initialReveal}
                             sceneVisible={sceneVisible}
                         />
@@ -816,6 +817,7 @@ export function GameScene({
                             ) : null}
                             {!hideHud ? <BlockOptionsScene /> : null}
                             <Environment
+                                displayedBlocks={retainedScene.blocks}
                                 displayedStacks={retainedScene.stacks}
                                 noBackground={noBackground}
                                 noWeather={weatherDisabled}
