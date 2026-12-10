@@ -7,27 +7,15 @@ import { getLocalSandboxBlockData } from '../../../packages/game/src/localSandbo
 import { GardenPreviewCaptureStory } from './GardenPreviewCaptureStory';
 import { expect, test } from './webglComponentTest';
 
-const capturePlantSorts = [
-    {
-        id: 337,
-        information: {
-            name: 'Rajčica saint pierre',
-            plant: {
-                id: 38,
-                attributes: {
-                    germinationWindowMax: 14,
-                    growthWindowMax: 70,
-                    harvestWindowMax: 45,
-                    seedingDistance: 40,
-                },
-                information: {
-                    latinName: 'Solanum lycopersicum',
-                    name: 'Rajčica',
-                },
-            },
-        },
-    },
-];
+const capturePlantVisual = {
+    id: 337,
+    name: 'Rajčica saint pierre',
+    plantName: 'Rajčica',
+    latinName: 'Solanum lycopersicum',
+    germinationWindowMax: 14,
+    growthWindowMax: 70,
+    seedingDistance: 40,
+};
 
 const captureOperations = [
     {
@@ -57,6 +45,7 @@ test('captures the real offscreen 3D garden as one nonblank 2400x1260 WebP', asy
     const authenticatedViewerRequests: string[] = [];
     const browserErrors: string[] = [];
     const apiRequests: string[] = [];
+    const plantVisualRequests: (string | null)[] = [];
     const apiResponses: string[] = [];
 
     page.on('console', (message) => {
@@ -113,11 +102,9 @@ test('captures the real offscreen 3D garden as one nonblank 2400x1260 WebP', asy
             const pathname = new URL(route.request().url()).pathname;
             const response = pathname.endsWith('/block')
                 ? blockData
-                : pathname.endsWith('/plantSort')
-                  ? capturePlantSorts
-                  : pathname.endsWith('/operation')
-                    ? captureOperations
-                    : null;
+                : pathname.endsWith('/operation')
+                  ? captureOperations
+                  : null;
 
             if (!response) {
                 await route.abort('failed');
@@ -127,6 +114,15 @@ test('captures the real offscreen 3D garden as one nonblank 2400x1260 WebP', asy
             await route.fulfill({
                 json: { items: response, nextCursor: null },
             });
+        },
+    );
+    await page.route(
+        '**/api/gredice/api/data/plant-sort-visuals?**',
+        (route) => {
+            plantVisualRequests.push(
+                new URL(route.request().url()).searchParams.get('ids'),
+            );
+            return route.fulfill({ json: [capturePlantVisual] });
         },
     );
     await page.route('**/api/gredice/api/data/weather/now**', (route) =>
@@ -252,6 +248,10 @@ test('captures the real offscreen 3D garden as one nonblank 2400x1260 WebP', asy
 
     await page.waitForTimeout(1_000);
     expect(authenticatedViewerRequests).toEqual([]);
+    expect(plantVisualRequests).toEqual([String(capturePlantVisual.id)]);
+    expect(apiRequests).not.toContain(
+        '/api/gredice/api/directories/entities/plantSort',
+    );
     // The neighbouring spring root keeps its own cadence after capture; poll
     // so software-rendered CI runners have time to submit its next frames.
     await expect

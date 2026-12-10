@@ -37,7 +37,7 @@ import {
     useIsSandboxGarden,
 } from '../../hooks/useCurrentGarden';
 import { useOperations } from '../../hooks/useOperations';
-import { useAllSorts } from '../../hooks/usePlantSorts';
+import { useRaisedBedPlantSortVisuals } from '../../hooks/usePlantSortVisuals';
 import { useShoppingCartQueries } from '../../hooks/useShoppingCart';
 import { useSnapshotTime } from '../../hooks/useSnapshotTime';
 import { buildAdvancedSowingGardenPlantingVisuals } from '../../hud/raisedBed/advancedSowingGardenVisuals';
@@ -79,7 +79,6 @@ import {
     isGeneratedPlantRaisedBedGroupVisible,
     resolveGeneratedPlantFieldLod,
 } from './generatedPlantFieldLod';
-import { needsRaisedBedPlantSorts } from './needsRaisedBedPlantSorts';
 import {
     RaisedBedGeneratedPlantBatch,
     type RaisedBedGeneratedPlantBatchInstance,
@@ -696,11 +695,10 @@ export function RaisedBedGeneratedPlantFieldBatches({
                 Boolean(bed.appliedOperations?.length),
             ),
     );
-    const sortQuery = useAllSorts(
-        !isMock &&
-            renderDetails &&
-            blocks.length > 0 &&
-            needsRaisedBedPlantSorts(currentGarden, cart),
+    const sortQuery = useRaisedBedPlantSortVisuals(
+        currentGarden,
+        cart,
+        !isMock && renderDetails && blocks.length > 0,
     );
     useGardenInitialQuery(sortQuery);
     const { data: sortData } = sortQuery;
@@ -813,9 +811,9 @@ export function RaisedBedGeneratedPlantFieldBatches({
                           ]
                         : undefined;
                 const resolvedPlantPreset = resolveInGamePlantPreset([
-                    sort?.information.name,
-                    sort?.information.plant.information?.name,
-                    sort?.information.plant.information?.latinName,
+                    sort?.name,
+                    sort?.plantName,
+                    sort?.latinName,
                     isMock || isSandbox
                         ? mockPlantPresetLabelsBySortId[plantSortId ?? 0]
                         : undefined,
@@ -831,8 +829,9 @@ export function RaisedBedGeneratedPlantFieldBatches({
 
                 const { plantsPerRow, totalPlants } = calculatePlantsPerField(
                     highTargetAttributes?.seedingDistance ??
-                        sort?.information.plant.attributes?.seedingDistance,
-                    sort?.information.name ??
+                        sort?.seedingDistance ??
+                        undefined,
+                    sort?.name ??
                         mockPlantPresetLabelsBySortId[plantSortId] ??
                         `Plant sort #${plantSortId.toString()}`,
                 );
@@ -848,11 +847,12 @@ export function RaisedBedGeneratedPlantFieldBatches({
                     lifecycleWindowDays: getPlantMaturityWindowDays({
                         germinationWindowMax:
                             highTargetAttributes?.germinationWindowMax ??
-                            sort?.information.plant.attributes
-                                ?.germinationWindowMax,
+                            sort?.germinationWindowMax ??
+                            undefined,
                         growthWindowMax:
                             highTargetAttributes?.growthWindowMax ??
-                            sort?.information.plant.attributes?.growthWindowMax,
+                            sort?.growthWindowMax ??
+                            undefined,
                     }),
                     growthMultiplier: resolvedPlantPreset.growthMultiplier,
                     plantStatus: field.plantStatus,
@@ -987,9 +987,9 @@ export function RaisedBedGeneratedPlantFieldBatches({
                 // Density, count, footprint, and growth all come from the
                 // persisted planting snapshot and lifecycle projection above.
                 const resolvedPlantPreset = resolveInGamePlantPreset([
-                    sort?.information.name,
-                    sort?.information.plant.information?.name,
-                    sort?.information.plant.information?.latinName,
+                    sort?.name,
+                    sort?.plantName,
+                    sort?.latinName,
                     isMock || isSandbox
                         ? mockPlantPresetLabelsBySortId[planting.plantSortId]
                         : undefined,

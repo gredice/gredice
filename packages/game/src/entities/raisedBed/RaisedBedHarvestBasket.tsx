@@ -4,7 +4,7 @@ import { useCurrentGarden } from '../../hooks/useCurrentGarden';
 import { useDeliveryRequests } from '../../hooks/useDeliveryRequests';
 import { useGardenOperations } from '../../hooks/useGardenOperations';
 import { useOperations } from '../../hooks/useOperations';
-import { useAllSorts } from '../../hooks/usePlantSorts';
+import { usePlantSortVisuals } from '../../hooks/usePlantSortVisuals';
 import { resolveOperationVisualRewards } from '../../operationVisualRewards';
 import { GardenInitialAssetBoundary } from '../../scene/GardenInitialAssetBoundary';
 import { useGardenInitialQuery } from '../../scene/useGardenInitialQuery';
@@ -390,11 +390,11 @@ export function RaisedBedHarvestBaskets() {
                 : new Map(),
         [blockData, garden, harvestBaskets],
     );
-    const sortQuery = useAllSorts(
-        harvestBaskets.some(
-            (basket) =>
-                basket.state.producePlantSortIds.length > 0 &&
-                harvestBasketPlacements.has(basket.raisedBed.id),
+    const sortQuery = usePlantSortVisuals(
+        harvestBaskets.flatMap((basket) =>
+            harvestBasketPlacements.has(basket.raisedBed.id)
+                ? basket.state.producePlantSortIds
+                : [],
         ),
     );
     useGardenInitialQuery(sortQuery);
@@ -448,9 +448,9 @@ export function RaisedBedHarvestBaskets() {
                         const sort = sortDataById.get(plantSortId);
 
                         return resolveHarvestProduceKind([
-                            sort?.information.name,
-                            sort?.information.plant.information?.name,
-                            sort?.information.plant.information?.latinName,
+                            sort?.name,
+                            sort?.plantName,
+                            sort?.latinName,
                         ]);
                     },
                 );
