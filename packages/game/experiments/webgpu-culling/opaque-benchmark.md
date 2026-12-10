@@ -73,3 +73,28 @@ the restored pixels. Each detail panel shows WebGL 2, WebGPU and the two masks
 of affected pixels. Yellow marks overlap, red marks WebGL-only pixels and green
 marks WebGPU-only pixels. Signed contribution error compares the RGB change
 from adding back that family on each backend.
+
+### Dense activity measurements, December 10, 2026
+
+Local production build `ac304cd87` ran on Apple M4 Pro, Chromium 151.0.7922.34.
+The values are medians across the paired runs described above.
+
+| Metric | WebGL 2 | Native WebGPU |
+|---|---:|---:|
+| Main-thread CPU per submitted frame | 3.16 ms | 3.44 ms |
+| p95 frame submission interval | 31.90 ms | 31.00 ms |
+| GPU p50, steady light | 5.57 ms | 4.86 ms |
+| GPU p95, steady light | 14.05 ms | 11.20 ms |
+| GPU p50, moving light | 5.98 ms | 5.21 ms |
+| GPU p95, moving light | 14.02 ms | 11.63 ms |
+
+Every scored native interval recorded zero source WebGL renders. Birds and
+butterflies had approximately 98% pixel-mask overlap at the settled pose. The
+contact shadows overlapped by 99.7%, and leaf and water particles by 92–93%.
+The moved-light view retained visible differences in fine terrain shading.
+The measured wildlife covers birds and butterflies. The other four particle
+pools support the same projection but were outside this visual comparison.
+A separate frozen-pose depth check kept each subject's own depth state and
+removed the opaque scenery's depth writes. Both renderers fully hid a bird
+behind the tree and partially hid both particle bursts. Restoring scene depth
+reproduced the original masks pixel-for-pixel.

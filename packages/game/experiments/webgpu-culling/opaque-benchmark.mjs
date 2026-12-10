@@ -758,6 +758,7 @@ async function compareImages(view) {
     const heatmap = await sharp(diff, { raw: { width, height, channels: 3 } })
         .png()
         .toBuffer();
+    await writeFile(join(output, `difference-${view}.png`), heatmap);
     await sharp({
         create: { width: width * 3, height, channels: 3, background: '#000' },
     })

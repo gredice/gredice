@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
     BoxGeometry,
+    Color,
     DirectionalLight,
+    Fog,
+    FogExp2,
     Group,
     InstancedMesh,
     Matrix4,
@@ -82,4 +85,42 @@ void test('opaque controls borrow the same indexed geometry and copy instance tr
     webgpu.dispose();
     webgl.dispose();
     assert.deepEqual(disposed, []);
+});
+
+void test('inline display output follows WebGL clear and fog colours without mutating the source scene', () => {
+    const source = new Scene();
+    const sky = new Color('#4895af');
+    source.background = sky;
+    const fog = new Fog('#95ba5b', 4, 20);
+    source.fog = fog;
+    const native = createOpaquePreviewScene(source, 'webgpu', true);
+    native.update();
+    assert.deepEqual(
+        native.scene.background,
+        new Color().copyLinearToSRGB(sky),
+    );
+    assert.notEqual(native.scene.background, sky);
+    assert.ok(native.scene.fog instanceof Fog);
+    assert.notEqual(native.scene.fog, fog);
+    assert.deepEqual(
+        native.scene.fog.color,
+        new Color().copyLinearToSRGB(fog.color),
+    );
+    fog.near = 7;
+    fog.far = 40;
+    native.update();
+    assert.equal(native.scene.fog.near, 7);
+    assert.equal(native.scene.fog.far, 40);
+    source.fog = new FogExp2('#123456', 0.1);
+    native.update();
+    const readFog = (scene: Scene) => scene.fog;
+    const exponential = readFog(native.scene);
+    assert.ok(exponential instanceof FogExp2);
+    assert.equal(exponential.density, 0.1);
+    source.fog = null;
+    source.background = null;
+    native.update();
+    assert.equal(native.scene.fog, null);
+    assert.equal(native.scene.background, null);
+    native.dispose();
 });
