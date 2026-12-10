@@ -23,6 +23,7 @@ import {
     publicReadCached,
     publicWriteFence,
 } from '../src/cache/publicReadCache';
+import { publicGardenTables } from '../src/cache/publicReadTables';
 import { publicMutationTables } from '../src/cache/publicWriteFence';
 import { createTestGarden, ensureFarmId } from './helpers/testHelpers';
 import { createTestDb } from './testDb';
@@ -154,6 +155,20 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
         return {
             url: `http://127.0.0.1:${address.port}`,
             state,
+            cacheCommandCount() {
+                // Count cache commands including EVAL's subcommands, excluding
+                // redis-cli connection setup and the INFO measurement itself.
+                const stats = execFileSync(
+                    'redis-cli',
+                    ['--raw', '-s', socket, 'INFO', 'commandstats'],
+                    { encoding: 'utf8' },
+                );
+                return [
+                    ...stats.matchAll(
+                        /^cmdstat_(eval|hget|hmget|hsetnx|hexists|hset|expire):calls=(\d+)/gm,
+                    ),
+                ].reduce((sum, match) => sum + Number(match[2]), 0);
+            },
             replayEnable() {
                 assert.ok(lastEnable);
                 return command(lastEnable);
@@ -207,6 +222,32 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
     const enabled = await managePublicReadCache('enable');
     assert.ok(enabled.enabled);
     assert.ok(enabled.writerProtection);
+    const stores = [main, witness];
+    const commandCounts = () =>
+        stores.map((store) => store.cacheCommandCount());
+    const beforeCold = commandCounts();
+    let originReads = 0;
+    const wideProjection = () =>
+        publicReadCached(
+            'garden-command-count',
+            async () => ++originReads,
+            publicGardenTables,
+        );
+    assert.equal(await wideProjection(), 1);
+    const afterCold = commandCounts();
+    assert.equal(await wideProjection(), 1);
+    const afterWarm = commandCounts();
+    const cold = afterCold.map((calls, i) => calls - beforeCold[i]);
+    const warm = afterWarm.map((calls, i) => calls - afterCold[i]);
+    assert.deepEqual(cold, [8, 3]);
+    assert.deepEqual(warm, [4, 3]);
+    t.diagnostic(
+        JSON.stringify({
+            dependencies: publicGardenTables.length,
+            coldCommands: cold,
+            warmCommands: warm,
+        }),
+    );
     let count = 0;
     const read = () =>
         publicReadCached('garden-1-test', async () => ++count, ['gardens']);

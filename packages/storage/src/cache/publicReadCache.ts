@@ -44,12 +44,17 @@ function controlKey() {
 
 const version = `
 local function version()
-    local epoch = redis.call('HGET', KEYS[1], 'epoch')
-    if not epoch then return false end
-    local revisions = {epoch}
+    local fields = {'epoch'}
     for _, t in ipairs(cjson.decode(ARGV[1])) do
-        if redis.call('HEXISTS', KEYS[1], 'pending:' .. t) == 1 then return false end
-        table.insert(revisions, redis.call('HGET', KEYS[1], 'rev:' .. t) or '-')
+        table.insert(fields, 'pending:' .. t)
+        table.insert(fields, 'rev:' .. t)
+    end
+    local values = redis.call('HMGET', KEYS[1], unpack(fields))
+    if not values[1] then return nil end
+    local revisions = {values[1]}
+    for i = 2, #fields, 2 do
+        if values[i] then return false end
+        table.insert(revisions, values[i + 1] or '-')
     end
     return table.concat(revisions, '/')
 end
@@ -61,11 +66,12 @@ const probe =
 -- EVAL with a write, never EVAL_RO/replica GET. A read-only replica must
 -- redirect to the primary or reject the probe, which falls back to Postgres.
 redis.call('HSETNX', KEYS[1], 'format', '1')
-if not redis.call('HGET', KEYS[1], 'epoch') then return {'paused'} end
 local v = version()
+if v == nil then return {'paused'} end
 if not v then return {} end
-if KEYS[2] and redis.call('HGET', KEYS[2], 'version') == v then
-    return {v, redis.call('HGET', KEYS[2], 'witness'), redis.call('HGET', KEYS[2], 'data')}
+if KEYS[2] then
+    local payload = redis.call('HMGET', KEYS[2], 'version', 'witness', 'data')
+    if payload[1] == v then return {v, payload[2], payload[3]} end
 end
 return {v}
 `;
