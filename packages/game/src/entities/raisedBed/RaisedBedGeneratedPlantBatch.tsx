@@ -59,6 +59,8 @@ import {
 } from '../../scene/generatedPlantProfileMetrics';
 import { registerGeneratedPlantRenderBatch } from '../../scene/generatedPlantRenderRegistry';
 import { useSceneDeadline } from '../../scene/SceneTime';
+import { useGardenInitialDetail } from '../../scene/useGardenInitialDetail';
+import { getGeneratedPlantBatchReadiness } from './generatedPlantBatchReadiness';
 import { RaisedBedPlantShadowProxy } from './RaisedBedPlantShadowProxy';
 
 export interface RaisedBedGeneratedPlantBatchInstance {
@@ -645,6 +647,15 @@ export function RaisedBedGeneratedPlantBatch({
         }
         return globalThis.performance.now() + 1_000;
     }, [failedTaskSignature, taskPriority]);
+    const readiness = getGeneratedPlantBatchReadiness({
+        chunkCount: renderChunks.length,
+        resolvedChunks: batchBuild.resolvedChunks.length,
+        failedChunks: failedTaskKeys.length,
+        retryScheduled: autoRetryDeadlineMs !== null,
+        merged: batchedData !== null,
+        shaderReady: canRenderDetailedGeometry,
+    });
+    useGardenInitialDetail(readiness.pending, readiness.failed);
     useSceneDeadline({
         callback: () => {
             if (failedTaskSignature === null) {

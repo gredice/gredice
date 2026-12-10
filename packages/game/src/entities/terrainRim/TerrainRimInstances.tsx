@@ -13,6 +13,7 @@ import { useBlockData } from '../../hooks/useBlockData';
 import { GardenInitialAssetBoundary } from '../../scene/GardenInitialAssetBoundary';
 import { useSceneBlockData } from '../../scene/SceneBlockDataContext';
 import { seasonalRoles } from '../../scene/seasonalRoles';
+import { useGardenInitialDetail } from '../../scene/useGardenInitialDetail';
 import {
     type SnowMaterialOptions,
     useSnowOverlayVisible,
@@ -84,12 +85,11 @@ function createSoilMaterial(texture: Texture | null) {
  */
 function createTerrainRimSoil(url: string) {
     const flat = createSoilMaterial(null);
-    let textured: MeshStandardMaterial | null = null;
-    let texture: Texture | null = null;
+    let snapshot = { material: flat, pending: true, failed: false };
     let state: 'idle' | 'loading' | 'disposed' = 'idle';
     const listeners = new Set<() => void>();
     return {
-        material: (): MeshStandardMaterial => textured ?? flat,
+        getSnapshot: () => snapshot,
         subscribe: (listener: () => void) => {
             listeners.add(listener);
             return () => {
@@ -110,12 +110,18 @@ function createTerrainRimSoil(url: string) {
                     value.wrapS = RepeatWrapping;
                     value.wrapT = RepeatWrapping;
                     value.anisotropy = 4;
-                    texture = value;
-                    textured = createSoilMaterial(value);
+                    snapshot = {
+                        material: createSoilMaterial(value),
+                        pending: false,
+                        failed: false,
+                    };
                     for (const listener of listeners) listener();
                 })
                 .catch(() => {
+                    if (state === 'disposed') return;
                     // The flat soil colour stays; the texture is decoration.
+                    snapshot = { material: flat, pending: false, failed: true };
+                    for (const listener of listeners) listener();
                     console.warn(`Terrain soil texture failed to load: ${url}`);
                 });
         },
@@ -123,8 +129,10 @@ function createTerrainRimSoil(url: string) {
             state = 'disposed';
             listeners.clear();
             flat.dispose();
-            textured?.dispose();
-            texture?.dispose();
+            if (snapshot.material !== flat) {
+                snapshot.material.map?.dispose();
+                snapshot.material.dispose();
+            }
         },
     };
 }
@@ -147,7 +155,13 @@ function useTerrainRimSoilMaterial() {
         create: () => createTerrainRimSoil(url),
     });
     useEffect(() => soil.load(), [soil]);
-    return useSyncExternalStore(soil.subscribe, soil.material, soil.material);
+    const snapshot = useSyncExternalStore(
+        soil.subscribe,
+        soil.getSnapshot,
+        soil.getSnapshot,
+    );
+    useGardenInitialDetail(snapshot.pending, snapshot.failed);
+    return snapshot.material;
 }
 
 /** A rim piece; a piece of a lifted block also carries its drag offset. */

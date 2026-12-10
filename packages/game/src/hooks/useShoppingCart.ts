@@ -8,6 +8,10 @@ import { useCurrentUser } from './useCurrentUser';
 export const useShoppingCartQueryKey = ['shopping-cart'];
 
 export function useShoppingCart(enabled = true) {
+    return useShoppingCartQueries(enabled).cart;
+}
+
+export function useShoppingCartQueries(enabled = true) {
     const isLocalHudPreview = useIsLocalHudPreview();
     const isMock = useOptionalGameState((state) => state.isMock, false);
     const mockGardenProfile = useOptionalGameState(
@@ -16,15 +20,13 @@ export function useShoppingCart(enabled = true) {
     );
     const isDeterministicEmptyMock =
         isMock && isDeterministicEmptyMockGardenProfile(mockGardenProfile);
-    const { data: currentUser } = useCurrentUser(
-        enabled && !isDeterministicEmptyMock,
-    );
+    const user = useCurrentUser(enabled && !isDeterministicEmptyMock);
     const cartQueryScope = isLocalHudPreview
         ? 'local-hud-preview'
         : isDeterministicEmptyMock
           ? mockGardenProfile
           : undefined;
-    return useQuery({
+    const cart = useQuery({
         queryKey: cartQueryScope
             ? [...useShoppingCartQueryKey, cartQueryScope]
             : useShoppingCartQueryKey,
@@ -50,8 +52,9 @@ export function useShoppingCart(enabled = true) {
         enabled:
             enabled &&
             !isLocalHudPreview &&
-            (isDeterministicEmptyMock || !!currentUser),
+            (isDeterministicEmptyMock || !!user.data),
     });
+    return { cart, user };
 }
 
 export type ShoppingCartData = NonNullable<

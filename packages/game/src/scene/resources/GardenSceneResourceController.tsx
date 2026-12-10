@@ -123,10 +123,9 @@ export function GardenSceneResourceController({
                 // Completions arrive asynchronously; React bails out when
                 // readiness did not change.
                 lifecycle.setCurrentReady(snapshot.currentReady);
-                const { resident, total } = snapshot.currentModels;
-                plannedRevealRef.current?.setRequiredAssetsReady(
-                    snapshot.currentReady,
-                    total ? resident / total : 1,
+                plannedRevealRef.current?.setRequiredModels(
+                    snapshot.currentModels,
+                    snapshot.failedRequests.current,
                 );
                 setCurrentReady(snapshot.currentReady);
             },

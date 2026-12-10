@@ -47,6 +47,7 @@ import {
     getCloudShadowAttenuationMaterialUniforms,
     isCloudShadowLayerActive,
 } from './cloudShadowAttenuation';
+import { GardenInitialRevealContext } from './GardenInitialRevealContext';
 import {
     GardenStartupShaderLiveRenderer,
     GardenStartupShaderPrewarmContext,
@@ -1242,6 +1243,7 @@ function StaticOpaqueSceneCacheRenderer({
     const scene = useThree((state) => state.scene);
     const prepareStartupShaders =
         useGardenStartupShaderPrewarm(startupShaderPrewarm);
+    const initialReveal = useContext(GardenInitialRevealContext);
     const drawingBufferSize = useMemo(() => new Vector2(), []);
     const cacheSampleCount = useMemo(() => {
         const context = gl.getContext();
@@ -1797,10 +1799,12 @@ function StaticOpaqueSceneCacheRenderer({
     useFrame(() => {
         const now = performance.now();
         const stageStartupMeshes = prepareStartupShaders(now);
+        const startupLiveDraw =
+            stageStartupMeshes || initialReveal?.needsFullFrame;
         renderStaticOpaqueSceneCacheFrame({
             enabled,
             canRenderCache: (nowMs) =>
-                !stageStartupMeshes &&
+                !startupLiveDraw &&
                 isStaticOpaqueSceneCacheBenefitAllowed(
                     benefitRef.current,
                     nowMs,
@@ -1814,7 +1818,7 @@ function StaticOpaqueSceneCacheRenderer({
                 // registry, lighting, geometry or material traversal.
                 releaseStaticOpaqueSceneCacheTargets(cacheTargets);
                 if (
-                    (!enabled || stageStartupMeshes) &&
+                    (!enabled || startupLiveDraw) &&
                     cacheWasEnabledRef.current
                 ) {
                     runtimeRef.current = createStaticOpaqueSceneCacheRuntime();

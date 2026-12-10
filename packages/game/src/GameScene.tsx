@@ -795,6 +795,7 @@ export function GameScene({
                     ) : null}
                     {initialReveal && !initialSceneReady && (
                         <GardenInitialRevealFrame
+                            hasPlacedBlocks={retainedScene.blocks.size > 0}
                             onReveal={setRevealedGarden}
                             prerequisitesReady={
                                 avatarProfileSettled &&
@@ -874,7 +875,9 @@ export function GameScene({
                                         </EntityBlockPresenceGate>
                                     )}
                                     <EntityInstances
-                                        deferGroundDecorations
+                                        deferGroundDecorations={
+                                            !coordinateInitialReveal
+                                        }
                                         farmId={garden?.farmId}
                                         gardenId={garden?.id}
                                         quality={qualityProfile}

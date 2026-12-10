@@ -38,7 +38,7 @@ import {
 } from '../../hooks/useCurrentGarden';
 import { useOperations } from '../../hooks/useOperations';
 import { useAllSorts } from '../../hooks/usePlantSorts';
-import { useShoppingCart } from '../../hooks/useShoppingCart';
+import { useShoppingCartQueries } from '../../hooks/useShoppingCart';
 import { useSnapshotTime } from '../../hooks/useSnapshotTime';
 import { buildAdvancedSowingGardenPlantingVisuals } from '../../hud/raisedBed/advancedSowingGardenVisuals';
 import { resolveOperationVisualRewards } from '../../operationVisualRewards';
@@ -49,6 +49,7 @@ import {
     recordGeneratedPlantProfileFields,
     recordGeneratedPlantProfileLodEvaluation,
 } from '../../scene/generatedPlantProfileMetrics';
+import { useGardenInitialQuery } from '../../scene/useGardenInitialQuery';
 import type { CameraFrame } from '../../spatial/cameraFrame';
 import { useCameraFrame } from '../../spatial/useCameraFrame';
 import { useGameState } from '../../useGameState';
@@ -654,7 +655,8 @@ export function RaisedBedGeneratedPlantFieldBatches({
 }) {
     const { includePendingCartPlants, renderDetails } = useGameSceneDetails();
     const { data: currentGarden } = useCurrentGarden();
-    const { data: operations } = useOperations();
+    const operationsQuery = useOperations();
+    const { data: operations } = operationsQuery;
     const isMock = useGameState((state) => state.isMock);
     const mockGardenProfile = useGameState((state) => state.mockGardenProfile);
     const isSandbox = useIsSandboxGarden();
@@ -670,15 +672,38 @@ export function RaisedBedGeneratedPlantFieldBatches({
         (state) => state.hoveredBlock?.id ?? null,
     );
     const currentTime = useSnapshotTime();
-    const { data: cart } = useShoppingCart(
-        includePendingCartPlants && renderDetails && !isLocalSandbox && !isMock,
+    const hasPlacedBeds =
+        blocks.length > 0 && Boolean(currentGarden?.raisedBeds.length);
+    const includeCart =
+        includePendingCartPlants && renderDetails && !isLocalSandbox && !isMock;
+    const { cart: cartQuery, user: cartUser } = useShoppingCartQueries(
+        includeCart && hasPlacedBeds,
     );
-    const { data: sortData } = useAllSorts(
+    const { data: cart } = cartQuery;
+    // The cart observer is disabled until the account resolves. Follow that
+    // same request so the reveal cannot slip between the two data commits.
+    useGardenInitialQuery(
+        cartUser,
+        includeCart && hasPlacedBeds && cart === undefined,
+    );
+    useGardenInitialQuery(cartQuery, includeCart && hasPlacedBeds);
+    useGardenInitialQuery(
+        operationsQuery,
+        operations === undefined &&
+            renderDetails &&
+            hasPlacedBeds &&
+            currentGarden?.raisedBeds.some((bed) =>
+                Boolean(bed.appliedOperations?.length),
+            ),
+    );
+    const sortQuery = useAllSorts(
         !isMock &&
             renderDetails &&
             blocks.length > 0 &&
             needsRaisedBedPlantSorts(currentGarden, cart),
     );
+    useGardenInitialQuery(sortQuery);
+    const { data: sortData } = sortQuery;
     const generatedFields = useMemo(() => {
         const fields: GeneratedPlantField[] = [];
 

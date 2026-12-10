@@ -29,6 +29,7 @@ import {
     useSceneTimeInvalidation,
     useSceneTimeUniform,
 } from '../../scene/SceneTime';
+import { useGardenInitialDetail } from '../../scene/useGardenInitialDetail';
 import { useWeatherReducedMotion } from '../../scene/weather/useWeatherReducedMotion';
 import {
     getPlantWind,
@@ -403,22 +404,24 @@ export function GroundDecorationInstances({
         assetPaths.manifestUrl,
     );
 
-    const instanceGroups = useMemo(() => {
+    const { instanceGroups, missingArtwork } = useMemo(() => {
         const groups = new Map<
             string,
             {
                 instances: GroundDecorationInstance[];
-                pageIndex: number;
+                page: SpriteAtlasPage;
                 tint?: string;
             }
         >();
+        let missingArtwork = false;
         if (!manifest) {
-            return groups;
+            return { instanceGroups: groups, missingArtwork };
         }
 
         for (const instance of instances) {
             const sprite = manifest.sprites[instance.spriteName];
             if (!sprite) {
+                missingArtwork = true;
                 continue;
             }
             const pageIndex = sprite.page ?? 0;
@@ -428,39 +431,41 @@ export function GroundDecorationInstances({
                 group.instances.push(instance);
                 continue;
             }
-            groups.set(groupKey, {
-                instances: [instance],
-                pageIndex,
-                tint: instance.tint,
-            });
-        }
-
-        return groups;
-    }, [instances, manifest]);
-    const groundDecorationAtlasEstimatedGpuBytes = useMemo(() => {
-        if (!manifest) {
-            return 0;
-        }
-
-        let bytes = 0;
-        const pageIndexes = new Set(
-            [...instanceGroups.values()].map((group) => group.pageIndex),
-        );
-        for (const pageIndex of pageIndexes) {
             const page = resolveAtlasPage(
                 manifest.pages,
                 pageIndex,
                 manifest.atlas,
             );
-            if (page) {
-                bytes += estimateRgba8MipmappedTextureBytes(
-                    page.atlas.width,
-                    page.atlas.height,
-                );
+            if (!page) {
+                missingArtwork = true;
+                continue;
             }
+            groups.set(groupKey, {
+                instances: [instance],
+                page,
+                tint: instance.tint,
+            });
+        }
+
+        return { instanceGroups: groups, missingArtwork };
+    }, [instances, manifest]);
+    useGardenInitialDetail(
+        instances.length > 0 && !manifest && !manifestError,
+        instances.length > 0 && (Boolean(manifestError) || missingArtwork),
+    );
+    const groundDecorationAtlasEstimatedGpuBytes = useMemo(() => {
+        let bytes = 0;
+        const pageIndexes = new Set<number>();
+        for (const { page } of instanceGroups.values()) {
+            if (pageIndexes.has(page.index)) continue;
+            pageIndexes.add(page.index);
+            bytes += estimateRgba8MipmappedTextureBytes(
+                page.atlas.width,
+                page.atlas.height,
+            );
         }
         return bytes;
-    }, [instanceGroups, manifest]);
+    }, [instanceGroups]);
 
     useLayoutEffect(() => {
         updateGameProfileMetadata({
@@ -495,30 +500,18 @@ export function GroundDecorationInstances({
     return (
         <>
             {[...instanceGroups.entries()].map(
-                ([groupKey, { instances: pageInstances, pageIndex, tint }]) => {
-                    const page = resolveAtlasPage(
-                        manifest.pages,
-                        pageIndex,
-                        manifest.atlas,
-                    );
-
-                    if (!page) {
-                        return null;
-                    }
-
-                    return (
-                        <GroundDecorationPageInstances
-                            key={groupKey}
-                            atlasPage={page}
-                            farmId={farmId}
-                            instances={pageInstances}
-                            manifestSprites={manifest.sprites}
-                            recordProfileBatch={recordProfileBatch}
-                            tint={tint}
-                            weather={weather}
-                        />
-                    );
-                },
+                ([groupKey, { instances: pageInstances, page, tint }]) => (
+                    <GroundDecorationPageInstances
+                        key={groupKey}
+                        atlasPage={page}
+                        farmId={farmId}
+                        instances={pageInstances}
+                        manifestSprites={manifest.sprites}
+                        recordProfileBatch={recordProfileBatch}
+                        tint={tint}
+                        weather={weather}
+                    />
+                ),
             )}
         </>
     );
@@ -553,6 +546,7 @@ function GroundDecorationPageInstances({
     );
     const { error: textureError, texture } =
         useSpriteAtlasTexture(pageAssetPaths);
+    useGardenInitialDetail(!texture && !textureError, Boolean(textureError));
     const batch = useMemo<GroundDecorationBatch>(() => {
         const batchInstances: GroundDecorationBatchInstance[] = [];
 

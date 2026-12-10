@@ -37,8 +37,8 @@ Profiling comparison contract refreshed: 2026-09-02
 
 The Garden scene hints the versioned grass, soil, and sand models present in
 the selected garden's manifest before mounting their canvas consumers. The
-ground-cover atlas and its instance batches wait for the interactive scene
-frame. The HUD loads its chat, charts and settings when opened, and audio
+signed-in Garden loads visible ground-cover sprites under the loading screen.
+The HUD loads its chat, charts and settings when opened, and audio
 activation skips Web Audio setup for disabled or muted playback.
 
 On renderers with parallel shader compilation, Garden stages new opaque
@@ -48,13 +48,13 @@ in frame-budgeted groups. The block picker uses the logical terrain data
 throughout both stages.
 
 The signed-in Garden keeps its loading indicator over the canvas while the
-displayed garden's required models decode and its initial blocks and fauna
-mount. Once the scene can accept input, the renderer submits a full live
-frame with shader staging disabled for that draw. The loader and input lock
-then clear together. Each displayed garden gets its own reveal on the same
-renderer. Asset failures can reveal a partial scene after a 2.5-second
-deadline and a frame receipt. Optional ground-cover details and authored
-animal and weather motion continue through their existing lifecycles.
+displayed garden's required models decode and its visible details settle.
+These include terrain geometry and edge textures, ground cover, raised-bed
+overlays, the crop detail selected for the opening view, and animals visible
+at startup. The renderer submits a full live frame with current shadows
+before the loader and input lock clear together. Each displayed garden has
+its own reveal on the same renderer. Slow assets keep the cover up. A
+terminal asset error allows a degraded frame once the remaining work settles.
 
 The indicator estimates progress across runtime startup, the garden data
 query, model decoding and scene preparation. Decoded models advance the
