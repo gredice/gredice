@@ -1,6 +1,5 @@
 import Image from 'next/image';
-
-const outletBrandMarkSrc = '/assets/outlet/seedling-price-tag.webp';
+import outletBrandMarkSrc from '../../public/assets/outlet/seedling-price-tag.webp';
 
 export function OutletBrandMark({ className }: { className?: string }) {
     return (

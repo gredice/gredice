@@ -1,0 +1,23 @@
+{
+    "mode": "Built-in image_gen",
+    "input": {
+        "path": "apps/garden/public/assets/textures/recycle.png",
+        "revision": "fe0ef9561"
+    },
+    "styleReferences": [
+        "apps/garden/public/assets/hud/block-recycle.webp",
+        "packages/ui/src/GameIcons/assets/seedling.webp"
+    ],
+    "prompt": "Style transfer for the Gredice garden game's isolated recycling badge, used at 16–32 px in a history list and as a camera-facing sprite over a garden block. Image one is the existing exact design to migrate: the conventional triangular recycling loop with precisely three green chasing arrows, open center, same handedness and recognizable triangular silhouette. Keep it straight-on and upright in the same framing, with identical relative shape and positions of the three arrows. Image two is the approved Gredice compost-crate icon: borrow only the rounded green arrow material and gentle bevels, not its box or its one long circular arrow. Image three guides the warm upper-left lighting and soft cool green shading only. Render the original three-arrow sign as three thick, matte painted, soft-edged toy pieces, each arrow still independent and recognizable, with clear transparent gaps and a large empty transparent center. Preserve the broad triangular heads and green family, with warm lime highlights, restrained moss-green side shadows, and strong separation at tiny icon size. Keep most of each arrow face simple with minimal texture. No outlines, background, badge disk, plants, leaves, letters, labels, frame, extraneous parts, text or cast shadows outside. Genuine transparency outside and in the gaps. Balanced, tightly readable standalone icon with all edges visible and clear padding.",
+    "processing": "Trim the transparent source margins, resize to the prior symbol footprint, and center on a 512 × 512 transparent canvas. Encode the shared WebP losslessly and keep the PNG at the earlier public texture URL.",
+    "files": [
+        {
+            "path": "packages/ui/src/GameIcons/assets/recycle.webp",
+            "sha256": "c74edf9740f12dce5a25e8cb0c6a3fac2e07ec46e1ea92fb3bd2977c6738c380"
+        },
+        {
+            "path": "apps/garden/public/assets/textures/recycle.png",
+            "sha256": "627625d9ff1c910ad1ee90fb74278a6cd148224243019a09f2c45c20cf297a0a"
+        }
+    ]
+}

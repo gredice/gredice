@@ -1,0 +1,17 @@
+{
+    "mode": "Built-in image_gen",
+    "useCase": "stylized-concept",
+    "file": "autumn-activity-leaf.webp",
+    "prompt": "Use case: stylized-concept. Asset type: one decorative uncollected leaf icon in the Gredice autumn album. Image 1 provides the actual game's autumn amber, soft burnt-orange and honey palette. Image 2 gives the existing approved rounded leaf silhouette and matte style. Draw exactly one full compact autumn leaf, curved like a gently tapered elliptical pointed beech leaf, positioned on a diagonal with tip up-right and noticeably visible tiny stem at lower left. Keep stout smooth yellow-orange stem, one broad amber-orange leaf body with burnt orange edging, one simple rounded golden midrib with just two stubby side veins, large flat softly rounded readable masses. Preserve the existing autumn motif's simple pointed single-leaf identity; no maple outline, no foliage pile, no green plant, no pot and no double leaf. Approved Gredice game look: softly rounded smooth 3D toy form, broad matte shaded surfaces with restrained upper-left light and cool soft violet shade, no bevel facets, harsh lines, tiny markings or gloss flashes. A single centered isolated piece with a crisp contour at 24px, generously clear margin, true transparent alpha outside and inside genuine openings. No floor, border, medallion, extra props, backdrop, shadow outside the object, letters, numerals or checkerboard.",
+    "inputs": [
+        {
+            "role": "In-game autumn leaf color reference",
+            "file": "apps/www/public/assets/blocks/AutumnLeafPileMound.webp"
+        },
+        {
+            "role": "Approved display and shaping reference",
+            "file": "packages/ui/src/GameIcons/assets/leaf.webp"
+        }
+    ],
+    "processing": "Clear alpha values below 4 of 255, trim empty margins, fit the visible artwork inside 320px, center on a 336 × 336 transparent canvas with an 8px minimum margin, and encode as WebP at quality 90 preserving alpha."
+}

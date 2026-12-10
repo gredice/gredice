@@ -1,0 +1,60 @@
+{
+    "generatedWith": "built-in image_gen",
+    "inputRevision": "6150ecf98",
+    "export": {
+        "width": 768,
+        "height": 768,
+        "format": "webp",
+        "quality": 92,
+        "alphaQuality": 100,
+        "processing": "Trim transparent margins around the rendered art and scale it proportionally inside the previous artwork’s visible bounds on a 768 × 768 transparent canvas."
+    },
+    "assets": [
+        {
+            "file": "mascot-3d.webp",
+            "references": [
+                "packages/ui/src/SunflowerVisuals/assets/mascot-3d.webp",
+                "packages/ui/src/GameIcons/assets/leaf.webp",
+                "packages/ui/src/GameIcons/assets/trophy.webp"
+            ],
+            "prompt": "Use case: style-transfer. Carefully refresh the exact Gredice sunflower mascot in Image 1. Image 1 is the approved character, not general inspiration. Reproduce its front-facing camera, outline, petal count and circle arrangement, big circular toasted brown face, two black bead eyes with their two existing tiny white highlights, tiny curved smiling mouth, exact placement, direction and size of all features, pose, two green leaves and short stem. Keep its known proportions: face relative to petals, head relative to leaves, and identical width and height in the frame. The only change is the style of the sculpted materials. Remove pronounced angular polygon facets on the sunflower-yellow petals and visible green leaves and stem, round the broad edges like a matte painted wooden toy, and give the face discreet smooth matte shading while preserving its original dark toasted brown edge and familiar expression. Images 2 and 3 supply rounded matte foliage and warm yellow modeled material treatment, with soft warm upper-left light and restrained cool shadows. Preserve strong small-avatar readability including the smile, no eyelashes, blush, second leaf pair, outline, lettering, badges or extra decoration. The large face stays exactly the same identity, age and welcoming expression. Keep a single cutout on true alpha, generous transparent margin around the whole art, no floor, exterior shadow, scenery, background, checkerboard or text.",
+            "generatedPng": "exec-9e039d5c-6dd5-430a-86c1-a3b5bad9c1c9.png",
+            "generatedSha256": "6d05638a1d0c6bd40ddc8cf2a5e73a11cd0204cb0384c5beed44c2259c992caf",
+            "webpSha256": "affa5973ee51d7becc2b2690d540912a4d88d482e20b8d494118b0b535aa18b3"
+        },
+        {
+            "file": "mascot-sad-3d.webp",
+            "references": [
+                "packages/ui/src/SunflowerVisuals/assets/mascot-sad-3d.webp",
+                "packages/ui/src/SunflowerVisuals/assets/mascot-3d.webp"
+            ],
+            "prompt": "Re-render the supplied first transparent Suncokret sticker (Gredice's original sunflower character) as its updated game-style sad sibling. Image one is authoritative for exact identity, silhouette, expression, accessories, front-facing camera, layout, and relative size of features. Image two is the same character's approved happy material and anatomy guide. Copy its rounded softly molded toy surfaces, tight bevel on the amber-brown disc, bright warm gold petals, dark baked contact shading in overlaps, live green leaves, white catchlights, and soft warm upper-left studio lighting. Rebuild rounded surfaces as a clean 3D render in this look. The mascot is visibly sad. Carry across exactly the small centered upside-down black smile and the raised inward, rounded dark eyebrows above the two shiny black bead eyes. Preserve the two broad green leaves curving outward and slightly down, the short green stem, and the original compact arrangement and two layers of the gold-yellow petal halo. Keep the original framing and space around the art on all sides. Isolated complete asset, transparent background and no cast shadow outside the object, no writing or outlines. Square front-view game illustration. This is the existing mascot with a polished finish, not a new character.",
+            "generatedPng": "exec-301e45a0-a3ba-4eab-97e1-6ba98680a3bc.png",
+            "generatedSha256": "7542ddce8d503c88943be3eba290b0bba15b416afba17330a1272b1a30746381",
+            "webpSha256": "f64eaae33c6b6b40dd6396cdc2abcf5f952145c11ca0d6d8d734a6d72bdfdbfd"
+        },
+        {
+            "file": "mascot-gift-3d.webp",
+            "references": [
+                "packages/ui/src/SunflowerVisuals/assets/mascot-gift-3d.webp",
+                "packages/ui/src/SunflowerVisuals/assets/mascot-3d.webp"
+            ],
+            "prompt": "Re-render the supplied first transparent Suncokret sticker (Gredice's original sunflower character) as its updated game-style gift sibling. Image one is authoritative for exact identity, silhouette, expression, accessories, front-facing camera, layout, and relative size of features. Image two is the same character's approved happy material and anatomy guide. Copy its rounded softly molded toy surfaces, tight bevel on the amber-brown disc, bright warm gold petals, dark baked contact shading in overlaps, live green leaves, white catchlights, and soft warm upper-left studio lighting. Rebuild rounded surfaces as a clean 3D render in this look. Preserve exactly the scene and frontal composition of the first image, especially the single bouquet of many small solid orange and red rose flowers, green stems, and the separate leaf that cradles it from below. Keep the bouquet located in front of the bottom viewer-right half of the same smiling sunflower mascot, the brown face fully visible, one leaf to viewer-left, the gold petal halo and the straight green stem. The mascot has the same two shiny black round bead eyes and tiny U-shaped black smile as the second reference. Keep all bouquet and leaf bits, and no display stand. Keep the original framing and space around the art on all sides. Isolated complete asset, transparent background and no cast shadow outside the object, no writing or outlines. Square front-view game illustration. This is the existing mascot with a polished finish, not a new character.",
+            "generatedPng": "exec-5b7c6282-cb07-4a83-b3c4-a954a2dafba4.png",
+            "generatedSha256": "0926f3299046b90a7a0fc33bfdf1b4d33a3b1e06194e7fca2217305c6f6fda16",
+            "webpSha256": "808a584078817c7046d086b08a979952daad2cd9e8c8b1a6edd0ddbb1f2ffbda"
+        },
+        {
+            "file": "mascot-santa-3d.webp",
+            "references": [
+                "packages/ui/src/SunflowerVisuals/assets/mascot-santa-3d.webp",
+                "packages/ui/src/SunflowerVisuals/assets/mascot-3d.webp",
+                "packages/ui/src/GameIcons/assets/santa-hat.webp"
+            ],
+            "prompt": "Re-render the supplied first transparent Suncokret sticker (Gredice's original sunflower character) as its updated game-style santa sibling. Image one is authoritative for exact identity, silhouette, expression, accessories, front-facing camera, layout, and relative size of features. Image two is the same character's approved happy material and anatomy guide. Copy its rounded softly molded toy surfaces, tight bevel on the amber-brown disc, bright warm gold petals, dark baked contact shading in overlaps, live green leaves, white catchlights, and soft warm upper-left studio lighting. Rebuild rounded surfaces as a clean 3D render in this look. Keep the Christmas pose from image one. Restyle the red Santa hat with its white rolled brim and attached white pom-pom; preserve the tip falling toward viewer-right and the same hat height and position, without covering the eyes or the lower gold petals. The face is still the brown sunflower face with two shiny black bead eyes and tiny centered U-shaped black smile. Keep the petal halo, its rear gold petals, green stem and two leaves, including their spacing relative to the hat and face. Keep the original framing and space around the art on all sides. Isolated complete asset, transparent background and no cast shadow outside the object, no writing or outlines. Square front-view game illustration. This is the existing mascot with a polished finish, not a new character.",
+            "generatedPng": "exec-f3d9295d-c691-43bb-85e7-2f877496caaa.png",
+            "generatedSha256": "1ad8942fa124ace86a4e85591648a383324fb20c7a5d5c72594d65c028677c47",
+            "webpSha256": "b9b74a0e91c6389c78a67f209978e446a53190453ec9bfc1a76929f58a2267a8"
+        }
+    ]
+}

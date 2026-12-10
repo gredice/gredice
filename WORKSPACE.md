@@ -479,6 +479,16 @@ pnpm --filter www exec tsx generate/package-operation-cover-illustration.ts <ope
 pnpm --filter www operation-covers:verify
 ```
 
+Existing URLs in `/assets/operation-icons/` use byte-for-byte copies of the
+same-name approved illustrations. The liquid preparation bottle covers use the
+canonical snapshots in `apps/www/public/assets/blocks`, repackaged as 640px
+transparent WebPs with a 461px artwork edge. Refresh these compatibility assets
+after updating their sources, then run `operation-covers:verify` to check them.
+
+```bash
+pnpm --filter www exec tsx generate/refresh-legacy-operation-cover-assets.ts
+```
+
 Deploy the new artwork before running `pnpm --filter www operation-covers:sync-urls --operation NAME`
 to preview a batch of catalogue assignments. Repeat `--operation NAME` for each
 entry and add `--apply` to save the verified assignments. Use

@@ -186,6 +186,7 @@ export function HarvestCratesFixture({
                             />
                             <Suspense fallback={null}>
                                 <EntityInstances
+                                    renderStaticProps={false}
                                     stacks={stacks}
                                     quality={quality}
                                     weather={weather}

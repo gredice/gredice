@@ -3,7 +3,7 @@ import { useLayoutEffect } from 'react';
 import {
     Box3,
     Color,
-    InstancedMesh,
+    InstancedBufferGeometry,
     Mesh,
     MeshStandardMaterial,
     ShaderMaterial,
@@ -128,10 +128,11 @@ export function SeasonalMapleProbe({
                     let count = 0;
                     scene.traverse((node) => {
                         if (
-                            node instanceof InstancedMesh &&
-                            node.name.includes('Weather:AutumnLeaves')
+                            node instanceof Mesh &&
+                            node.geometry instanceof InstancedBufferGeometry &&
+                            node.name === 'Weather:AutumnLeaves'
                         )
-                            count += node.count;
+                            count += node.geometry.instanceCount;
                     });
                     return count;
                 })(),

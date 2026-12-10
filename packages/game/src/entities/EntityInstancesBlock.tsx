@@ -476,7 +476,7 @@ export function EntityInstancesBlock(
         localPosition,
         localRotation,
         yOffset,
-        snowLift = 0,
+        snowLift = 0.003,
         snowOverlayMinCoverage,
         scale,
         geometry,
@@ -607,7 +607,7 @@ function IntegratedWeatherEntityInstancesGeometry({
         renderRainWetOverlay = false,
         renderSnow = true,
         snow,
-        snowLift = 0,
+        snowLift = 0.003,
         snowOverlayMinCoverage,
     } = props;
     const wetnessUniform = useRainSurfaceWetnessUniform({
@@ -703,7 +703,7 @@ function IntegratedWeatherEntityInstancesGeometry({
                     : noWeatherSnowAmountUniform,
                 color: snow?.color ?? snowCoverColor,
                 enabled: integratesSnow,
-                lift: snowLift || 0.003,
+                lift: snowLift,
                 localCover: {
                     multiplier: snow?.coverageMultiplier ?? 1,
                     uniforms: localSnowCoverUniforms,
@@ -798,7 +798,7 @@ function EntityInstancesGeometryRenderer(
         scale,
         geometry,
         snow,
-        snowLift = 0,
+        snowLift = 0.003,
         snowOverlayMinCoverage,
         renderRainWetOverlay = false,
         renderStableChunksAsMergedGeometry = false,
@@ -1368,7 +1368,7 @@ function EntityInstancesGeometryRenderer(
                           ]}
                           position={[
                               data.position[0],
-                              data.position[1] + (snowLift || 0.003),
+                              data.position[1] + snowLift,
                               data.position[2],
                           ]}
                       >
@@ -1896,7 +1896,7 @@ function InstancedSnowOverlays({
             ...localTransform,
             position: [
                 localTransform.position[0],
-                localTransform.position[1] + (snowLift || 0.003),
+                localTransform.position[1] + snowLift,
                 localTransform.position[2],
             ] as [number, number, number],
         }),

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 
-export function getBlockImageAssetVersion(directories: URL[]) {
+export function getImageAssetVersion(directories: URL[]) {
 	const hash = createHash("sha256");
 
 	for (const directory of directories) {
@@ -19,3 +19,5 @@ export function getBlockImageAssetVersion(directories: URL[]) {
 
 	return hash.digest("hex").slice(0, 16);
 }
+
+export const getBlockImageAssetVersion = getImageAssetVersion;

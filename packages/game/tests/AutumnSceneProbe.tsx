@@ -2,6 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useLayoutEffect, useRef } from 'react';
 import {
     Color,
+    InstancedBufferGeometry,
     InstancedMesh,
     Matrix4,
     Mesh,
@@ -9,9 +10,13 @@ import {
     Vector3,
 } from 'three';
 import { autumnPartLeafSurfaces } from '../src/entities/helpers/autumnLeafSurfaces';
+import { sampleAutumnLeaf } from '../src/scene/autumnLeafMotion';
 import { bushTextureColor } from '../src/scene/bushFoliage';
 import { readGameProfileMetadata } from '../src/scene/gameProfileMetadata';
-import { useSceneTimeInvalidation } from '../src/scene/SceneTime';
+import {
+    useSceneTimeInvalidation,
+    useSceneTimeUniform,
+} from '../src/scene/SceneTime';
 
 function foliageColors(mesh: Mesh, material: MeshStandardMaterial) {
     const colors = mesh.geometry.getAttribute('color');
@@ -71,6 +76,7 @@ export function AutumnSceneProbe({
 }) {
     const camera = useThree((state) => state.camera);
     const scene = useThree((state) => state.scene);
+    const time = useSceneTimeUniform();
     const frames = useRef(0);
     const mismatchFrames = useRef(0);
     const motionSamples = useRef(0);
@@ -87,13 +93,33 @@ export function AutumnSceneProbe({
     useFrame(() => {
         if (++frames.current < 5) return;
         const leaves = scene.getObjectByName('Weather:AutumnLeaves');
-        if (leaves instanceof InstancedMesh) {
-            onLeafCount?.(leaves.count);
-            const matrix = new Matrix4();
+        if (
+            leaves instanceof Mesh &&
+            leaves.geometry instanceof InstancedBufferGeometry
+        ) {
+            const { geometry } = leaves;
+            onLeafCount?.(geometry.instanceCount);
+            const spawn = geometry.getAttribute('leafSpawn');
+            const motion = geometry.getAttribute('leafMotion');
+            const phase = geometry.getAttribute('leafPhase');
             const heights = [];
-            for (let index = 0; index < leaves.count; index++) {
-                leaves.getMatrixAt(index, matrix);
-                heights.push(new Vector3().setFromMatrixPosition(matrix).y);
+            for (let index = 0; index < geometry.instanceCount; index++) {
+                const height = spawn.getW(index);
+                if (height === 0) continue;
+                const sample = sampleAutumnLeaf(
+                    {
+                        x: motion.getX(index),
+                        z: motion.getY(index),
+                        rotation: motion.getZ(index),
+                        duration: motion.getW(index),
+                        phase: phase.getX(index),
+                    },
+                    time.value,
+                    0,
+                    0,
+                    height,
+                );
+                heights.push(spawn.getY(index) + sample.y);
             }
             onLeafHeights?.(heights.join(','));
         }

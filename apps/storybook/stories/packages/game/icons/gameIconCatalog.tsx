@@ -7,6 +7,7 @@ import {
     GamePlantStatusIcon,
     GameRefundIcon,
     GameRaisedBedIcon as RaisedBedIcon,
+    recycleArtwork,
     santaHatArtwork,
 } from '@gredice/ui/GameIcons';
 import { PlantGridIcon } from '@gredice/ui/GridIcons';
@@ -18,6 +19,9 @@ import {
     sunflowerSantaMascotArtwork,
 } from '@gredice/ui/SunflowerVisuals';
 import { MoveIndicator } from '@packages/game/controls/components/MoveIndicator';
+import autumnAcornSrc from '@packages/game/hud/assets/autumn-activity-acorn.webp?url';
+import autumnLeafSrc from '@packages/game/hud/assets/autumn-activity-leaf.webp?url';
+import rotateArrowSrc from '@packages/game/hud/assets/rotate-arrow.webp?url';
 import { RainIcon } from '@packages/game/hud/components/weather/icons/RainIcon';
 import { weatherDefinitions } from '@packages/game/hud/components/weather/icons/weatherDefinitions';
 import { weatherIcons } from '@packages/game/hud/components/weather/WeatherIcons';
@@ -38,7 +42,6 @@ import backpackSrc from '../../../../../garden/public/assets/hud/inventory-backp
 import outletSrc from '../../../../../garden/public/assets/hud/outlet-seedling-price-tag.webp?url';
 import basketSrc from '../../../../../garden/public/assets/hud/shopping-basket.webp?url';
 import checklistSrc from '../../../../../garden/public/assets/hud/tutorial-task-list.png?url';
-import recycleSrc from '../../../../../garden/public/assets/textures/recycle.png?url';
 import { publicVisualIcons } from '../../../apps/www/publicVisualIcons';
 import { gameIconComparisons } from '../../ui/gameIconComparisons';
 import { plantStatusIconExamples } from '../../ui/plantStatusIconExamples';
@@ -74,6 +77,28 @@ const customGlyphs = [
 }));
 
 const artwork = [
+    {
+        name: 'Autumn album leaf',
+        src: autumnLeafSrc,
+        source: 'packages/game/src/hud/assets/autumn-activity-leaf.webp',
+        usage: 'packages/game/src/hud/AutumnActivityMotifIcon.tsx',
+        description: 'Uncollected leaf motif in the autumn album.',
+    },
+    {
+        name: 'Autumn album acorn',
+        src: autumnAcornSrc,
+        source: 'packages/game/src/hud/assets/autumn-activity-acorn.webp',
+        usage: 'packages/game/src/hud/AutumnActivityMotifIcon.tsx',
+        description: 'Uncollected acorn motif in the autumn album.',
+    },
+    {
+        name: 'Rotate arrow',
+        src: rotateArrowSrc,
+        source: 'packages/game/src/hud/assets/rotate-arrow.webp',
+        usage: 'packages/game/src/hud/components/RotateArrowIcon.tsx',
+        description:
+            'Right turn for the camera and block placement. The left turn mirrors the artwork.',
+    },
     {
         name: 'Shopping basket',
         src: basketSrc,
@@ -140,8 +165,8 @@ const artwork = [
     },
     {
         name: 'Recycle',
-        src: recycleSrc,
-        source: 'apps/garden/public/assets/textures/recycle.png',
+        src: recycleArtwork,
+        source: 'packages/ui/src/GameIcons/assets/recycle.webp',
         usage: 'packages/game/src/controls/PickableGroup.tsx',
         description: 'Pickable waste and sunflower reward history.',
     },
