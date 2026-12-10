@@ -12,7 +12,11 @@ import {
     PlaneGeometry,
     Scene,
 } from 'three';
-import { createGardenStartupShaderPrewarm } from './gardenStartupShaderPrewarm';
+import {
+    createGardenStartupShaderPrewarm,
+    queueGardenTerrainShader,
+    registerGardenTerrainShaderLinks,
+} from './gardenStartupShaderPrewarm';
 
 test('links a bounded set of first-frame programs without reparenting or masking', () => {
     const camera = new OrthographicCamera();
@@ -309,4 +313,89 @@ test('starts bounded late links on an existing covered frame without replacing a
         for (const mesh of [existing, compiling, ...late])
             mesh.material.dispose();
     }
+});
+
+test('links the committed terrain mesh and material once before a full draw, including after the deadline', async () => {
+    const camera = new OrthographicCamera();
+    const scene = new Scene();
+    const preview = new Scene();
+    const geometry = new PlaneGeometry();
+    const meshes = Array.from({ length: 10 }, () => {
+        const material = new MeshStandardMaterial();
+        material.name = 'Material.Grass:TerrainEdge:IntegratedWeatherSurface';
+        return new Mesh(geometry, material);
+    });
+    const shadowMap = { autoUpdate: false, enabled: true, needsUpdate: true };
+    const linked: Mesh[][] = [];
+    const warmup = createGardenStartupShaderPrewarm({
+        compile: async () =>
+            assert.fail('mounted terrain never polls for its links'),
+        linkPrograms: (batch, batchCamera, target) => {
+            assert.equal(batchCamera, camera);
+            assert.equal(target, scene);
+            const exact: Mesh[] = [];
+            for (const mesh of batch.children) {
+                assert.ok(mesh instanceof Mesh && mesh.parent === scene);
+                assert.ok(mesh.layers.test(camera.layers));
+                exact.push(mesh);
+            }
+            linked.push(exact);
+        },
+        requestRender: () =>
+            assert.fail('the commit already requested a frame'),
+        terrainCamera: () => camera,
+        scene,
+        shadowMap,
+    });
+    const unregister = registerGardenTerrainShaderLinks(
+        scene,
+        warmup.queueTerrainMesh,
+    );
+    try {
+        assert.equal(warmup.prepareFrame(camera, 0), null);
+        assert.equal(warmup.prepareFrame(camera, 1_200), null);
+        scene.add(...meshes);
+        const removed = meshes[0];
+        queueGardenTerrainShader(scene, removed);
+        removed.removeFromParent();
+        for (const mesh of meshes.slice(1)) {
+            queueGardenTerrainShader(preview, mesh);
+            queueGardenTerrainShader(scene, mesh);
+            queueGardenTerrainShader(scene, mesh);
+        }
+        await Promise.resolve();
+        assert.deepEqual(linked, [meshes.slice(1, 9)]);
+        assert.equal(warmup.prepareFrame(camera, 2_500), null);
+        assert.equal(shadowMap.needsUpdate, true);
+        for (const mesh of meshes) queueGardenTerrainShader(scene, mesh);
+        await Promise.resolve();
+        assert.equal(linked.length, 1);
+    } finally {
+        unregister();
+        warmup.stop();
+        geometry.dispose();
+        for (const mesh of meshes) mesh.material.dispose();
+    }
+});
+
+test('cancels a terrain link queued just before renderer disposal', async () => {
+    const scene = new Scene();
+    const camera = new OrthographicCamera();
+    const mesh = new Mesh(new PlaneGeometry(), new MeshStandardMaterial());
+    mesh.material.name = 'Material.Dirt';
+    scene.add(mesh);
+    const warmup = createGardenStartupShaderPrewarm({
+        compile: async () => {},
+        linkPrograms: () => assert.fail('the renderer has been torn down'),
+        requestRender: () => {},
+        scene,
+        shadowMap: { enabled: false, autoUpdate: false, needsUpdate: false },
+        terrainCamera: () => camera,
+    });
+    warmup.finishStaging();
+    warmup.queueTerrainMesh(mesh);
+    warmup.stop();
+    await Promise.resolve();
+    mesh.material.dispose();
+    mesh.geometry.dispose();
 });

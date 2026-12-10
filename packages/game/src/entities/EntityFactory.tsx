@@ -1,13 +1,15 @@
 import { Edges } from '@react-three/drei';
 import { type ComponentType, memo, type PropsWithChildren } from 'react';
+import { useEntityInteractionActions } from '../controls/EntityInteractionActions';
 import { PickableGroup } from '../controls/PickableGroup';
 import { RotatableGroup } from '../controls/RotatableGroup';
 import { SelectableGroup } from '../controls/SelectableGroup';
-import { useBlockData } from '../hooks/useBlockData';
+import { SceneBlockDataBoundary } from '../scene/SceneBlockDataBoundary';
+import { useSceneBlockData } from '../scene/SceneBlockDataContext';
 import { LocalSnowCoverBoundary } from '../snow/useLocalSnowCover';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useGameState } from '../useGameState';
-import { useStackHeight } from '../utils/getStackHeight';
+import { getStackHeight } from '../utils/getStackHeight';
 import { areEntityFactoryPropsEqual } from './entityFactoryMemo';
 import { entityNameMap } from './entityNameMap';
 import { QueuedPlacementDropAnimation } from './helpers/PlacementDropAnimation';
@@ -34,13 +36,8 @@ function EntityRenderModeDebugOverlay({
     block,
     instanced,
 }: Pick<EntityInstanceProps, 'stack' | 'block'> & { instanced: boolean }) {
-    const { data: blockData } = useBlockData();
-    const currentStackHeight = useStackHeight(stack, block);
-    const visible = useGameState((state) => state.entityRenderModeDebugVisible);
-
-    if (!visible) {
-        return null;
-    }
+    const blockData = useSceneBlockData();
+    const currentStackHeight = getStackHeight(blockData, stack, block);
 
     const blockHeight =
         blockData?.find((entity) => entity.information.name === block.name)
@@ -80,7 +77,8 @@ function EntityPlacementDropAnimation({
     stack,
     block,
 }: PropsWithChildren<Pick<EntityInstanceProps, 'stack' | 'block'>>) {
-    const currentStackHeight = useStackHeight(stack, block);
+    const { blocksData } = useEntityInteractionActions();
+    const currentStackHeight = getStackHeight(blocksData, stack, block);
 
     return (
         <QueuedPlacementDropAnimation
@@ -105,6 +103,9 @@ function EntityFactoryComponent({
     ...rest
 }: EntityFactoryComponentProps) {
     const view = useGameState((state) => state.view);
+    const debugVisible = useGameState(
+        (state) => state.entityRenderModeDebugVisible,
+    );
 
     if (isEnvironmentAnimalEntityName(name)) {
         return null;
@@ -113,15 +114,16 @@ function EntityFactoryComponent({
     const EntityComponent = entityComponents[name];
     const isInstancedInView = noRenderInView?.includes(name) ?? false;
 
-    if (isInstancedInView) {
-        return (
+    const debugOverlay = debugVisible ? (
+        <SceneBlockDataBoundary>
             <EntityRenderModeDebugOverlay
                 stack={stack}
                 block={block}
-                instanced
+                instanced={isInstancedInView}
             />
-        );
-    }
+        </SceneBlockDataBoundary>
+    ) : null;
+    if (isInstancedInView) return debugOverlay;
 
     // Local snow cover (the magic snow block) lies on what stands in it:
     // the entity's snow reads from here whether it is reached.
@@ -142,11 +144,7 @@ function EntityFactoryComponent({
     if (noControl || view === 'closeup') {
         return (
             <>
-                <EntityRenderModeDebugOverlay
-                    stack={stack}
-                    block={block}
-                    instanced={false}
-                />
+                {debugOverlay}
                 {entity}
             </>
         );
@@ -155,11 +153,7 @@ function EntityFactoryComponent({
     const entityContent = (
         <EntityPlacementDropAnimation stack={stack} block={block}>
             <RotatableGroup block={block}>
-                <EntityRenderModeDebugOverlay
-                    stack={stack}
-                    block={block}
-                    instanced={false}
-                />
+                {debugOverlay}
                 {entity}
             </RotatableGroup>
         </EntityPlacementDropAnimation>

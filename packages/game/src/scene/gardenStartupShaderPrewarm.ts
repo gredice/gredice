@@ -8,6 +8,7 @@ import {
     Mesh,
     MeshLambertMaterial,
     MeshStandardMaterial,
+    type Object3D,
     type Scene,
     SkinnedMesh,
     type WebGLRenderer,
@@ -26,7 +27,22 @@ const compileTimeoutMs = 300;
 const variantsPerBatch = 4;
 const initialProgramLimit = 16;
 const confirmationProgramLimit = 8;
-const baseTerrainMaterial = /^Material\.(?:Dirt|Grass|Sand|Snow)(?:\.|$)/;
+const baseTerrainMaterial = /^Material\.(?:Dirt|Grass|Sand|Snow)(?:[.:]|$)/;
+const terrainLinks = new WeakMap<Scene, (mesh: Mesh) => void>();
+
+export function registerGardenTerrainShaderLinks(
+    scene: Scene,
+    queue: (mesh: Mesh) => void,
+) {
+    terrainLinks.set(scene, queue);
+    return () => {
+        if (terrainLinks.get(scene) === queue) terrainLinks.delete(scene);
+    };
+}
+
+export function queueGardenTerrainShader(scene: Scene, mesh: Mesh) {
+    terrainLinks.get(scene)?.(mesh);
+}
 
 function getShaderCandidate(
     mesh: Mesh,
@@ -89,11 +105,13 @@ export function createGardenStartupShaderPrewarm({
     requestRender,
     scene,
     shadowMap,
+    terrainCamera,
 }: {
     compile: (batch: Group, camera: Camera, scene: Scene) => Promise<unknown>;
     linkPrograms: (batch: Group, camera: Camera, scene: Scene) => void;
     requestRender: () => void;
     scene: Scene;
+    terrainCamera?: () => Camera | null;
     shadowMap: Pick<
         WebGLRenderer['shadowMap'],
         'autoUpdate' | 'enabled' | 'needsUpdate'
@@ -105,13 +123,73 @@ export function createGardenStartupShaderPrewarm({
     let compilingMaterials: ReadonlySet<number> | undefined;
     let linkedConfirmationPrograms = false;
     const ready = new Set<string>();
+    const terrainKeys = new Set<string>();
+    const terrainMeshes = new Set<Mesh>();
+    let terrainActive = true;
 
-    function stop() {
+    function finishStaging() {
         active = false;
         clearTimeout(batchTimeout);
         batchTimeout = undefined;
-        compilingMaterials = undefined;
+    }
+
+    function stop() {
+        finishStaging();
+        terrainActive = false;
+        terrainMeshes.clear();
+        terrainKeys.clear();
         ready.clear();
+    }
+
+    function linkMountedTerrain() {
+        const camera = terrainActive && terrainCamera?.();
+        if (!camera) {
+            terrainMeshes.clear();
+            return;
+        }
+        const batch = createCompileView();
+        for (const mesh of terrainMeshes) {
+            let ancestor: Object3D | null = mesh;
+            while (ancestor && ancestor !== scene && ancestor.visible)
+                ancestor = ancestor.parent;
+            if (ancestor !== scene || !mesh.layers.test(camera.layers))
+                continue;
+            const candidate = getShaderCandidate(mesh, false);
+            if (
+                !candidate?.terrain ||
+                ready.has(candidate.key) ||
+                terrainKeys.has(candidate.key) ||
+                compilingMaterials?.has(candidate.materialId)
+            )
+                continue;
+            terrainKeys.add(candidate.key);
+            batch.children.push(mesh);
+            if (terrainKeys.size === confirmationProgramLimit) {
+                terrainActive = false;
+                break;
+            }
+        }
+        terrainMeshes.clear();
+        if (!batch.children.length) return;
+        try {
+            linkPrograms(batch, camera, scene);
+        } catch {
+            stop();
+        } finally {
+            batch.children.length = 0;
+        }
+    }
+
+    function queueTerrainMesh(mesh: Mesh, now = performance.now()) {
+        // The ordinary prewarm path owns all draws inside its staging window.
+        if (
+            active &&
+            (firstFrameAt === undefined || now - firstFrameAt < startupWindowMs)
+        )
+            return;
+        if (!terrainActive || !terrainCamera?.()) return;
+        if (!terrainMeshes.size) queueMicrotask(linkMountedTerrain);
+        terrainMeshes.add(mesh);
     }
 
     function prepareFrame(
@@ -124,7 +202,7 @@ export function createGardenStartupShaderPrewarm({
             firstFrameAt !== undefined &&
             now - firstFrameAt >= startupWindowMs
         ) {
-            stop();
+            finishStaging();
             return null;
         }
 
@@ -231,20 +309,21 @@ export function createGardenStartupShaderPrewarm({
             // otherwise idle garden with no queued frame.
             compilingMaterials = materialIds;
             batchTimeout = setTimeout(() => {
-                stop();
+                finishStaging();
                 requestRender();
             }, compileTimeoutMs);
             try {
                 void compile(batch, camera, scene).then(
                     () => {
+                        compilingMaterials = undefined;
                         if (!active) return;
                         clearTimeout(batchTimeout);
                         batchTimeout = undefined;
-                        compilingMaterials = undefined;
                         for (const key of keys) ready.add(key);
                         requestRender();
                     },
                     () => {
+                        compilingMaterials = undefined;
                         if (!active) return;
                         stop();
                         requestRender();
@@ -283,5 +362,5 @@ export function createGardenStartupShaderPrewarm({
         };
     }
 
-    return { prepareFrame, stop };
+    return { prepareFrame, queueTerrainMesh, finishStaging, stop };
 }

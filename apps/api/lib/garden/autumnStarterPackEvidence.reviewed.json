@@ -650,7 +650,7 @@
             },
             {
                 "path": "packages/game/src/entities/EntityFactory.tsx",
-                "sha256": "f102d8e3859d5de936b457608f6cc5df43430a4c4405c919e788ae666b32980e"
+                "sha256": "7a465f0ef584a1b94381b3cf7c5b1567fd7039fe170b3830d2e04aa2f2cadb4c"
             },
             {
                 "path": "packages/game/src/entities/GardenScarecrow.tsx",
@@ -1598,7 +1598,7 @@
             },
             {
                 "path": "packages/game/src/entities/EntityFactory.tsx",
-                "sha256": "f102d8e3859d5de936b457608f6cc5df43430a4c4405c919e788ae666b32980e"
+                "sha256": "7a465f0ef584a1b94381b3cf7c5b1567fd7039fe170b3830d2e04aa2f2cadb4c"
             },
             {
                 "path": "packages/game/src/entities/FallenLog.tsx",
@@ -2551,7 +2551,7 @@
             },
             {
                 "path": "packages/game/src/entities/EntityFactory.tsx",
-                "sha256": "f102d8e3859d5de936b457608f6cc5df43430a4c4405c919e788ae666b32980e"
+                "sha256": "7a465f0ef584a1b94381b3cf7c5b1567fd7039fe170b3830d2e04aa2f2cadb4c"
             },
             {
                 "path": "packages/game/src/entities/GardenTeaTable.tsx",

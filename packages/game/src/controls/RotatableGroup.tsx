@@ -1,6 +1,5 @@
 import type { ThreeEvent } from '@react-three/fiber';
 import { type PropsWithChildren, useContext, useRef } from 'react';
-import { useBlockRotate } from '../hooks/useBlockRotate';
 import type { Block } from '../types/Block';
 import type { Stack } from '../types/Stack';
 import { GameStateContext, useGameState } from '../useGameState';
@@ -12,6 +11,7 @@ import {
     isRotationTapDrag,
     type RotationTapPointer,
 } from './blockRotation';
+import { useEntityInteractionActions } from './EntityInteractionActions';
 
 const DOUBLE_TAP_THRESHOLD_MS = 320;
 
@@ -27,7 +27,7 @@ export function RotatableGroup({
     interactionTargetKey?: string;
     stack?: Stack;
 }>) {
-    const blockRotate = useBlockRotate();
+    const { rotateBlock } = useEntityInteractionActions();
     const gameStateStore = useContext(GameStateContext);
     const effectsAudioMixer = useGameState((state) => state.audio.effects);
     const swipeSound = effectsAudioMixer.useSoundEffect(
@@ -55,7 +55,7 @@ export function RotatableGroup({
             return false;
         }
 
-        blockRotate.mutate({
+        rotateBlock({
             blockId: block.id,
             rotation: block.rotation + 1,
             blockIds: [block.id],

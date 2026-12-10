@@ -1,11 +1,13 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useGameAnalytics } from './analytics/GameAnalyticsContext';
 import { GardenSceneLoadTelemetry } from './analytics/gardenSceneLoadTelemetry';
 import { GameLoadingContext } from './GameLoadingContext';
 import type { GameSceneProps } from './GameScene';
+import { gardenAccountGroupsQueryOptions } from './hooks/useGardenAccountGroups';
 import { GardenLoadingIndicator } from './indicators/GardenLoadingIndicator';
 import type { GardenLoadingStage } from './indicators/gardenLoadingProgress';
 
@@ -21,6 +23,16 @@ const INDICATOR_DELAY_MS = 200;
 const SCENE_LOAD_TELEMETRY_TIMEOUT_MS = 30_000;
 
 export function GameSceneDynamic(props: GameSceneProps) {
+    const queryClient = useQueryClient();
+    const loadAccountGardens =
+        props.authenticatedGardenQueriesEnabled !== false &&
+        !props.mockGarden &&
+        props.localSandboxStorageKey == null;
+    useEffect(() => {
+        if (loadAccountGardens) {
+            void queryClient.prefetchQuery(gardenAccountGroupsQueryOptions());
+        }
+    }, [loadAccountGardens, queryClient]);
     const [isReady, setIsReady] = useState(false);
     const [showIndicator, setShowIndicator] = useState(false);
     const [loadingStage, setLoadingStage] =

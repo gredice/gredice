@@ -29,56 +29,102 @@ function doWaterRangesOverlap(
     );
 }
 
-function hasOverlappingWater(
-    stacks: Stack[] | undefined,
-    x: number,
-    z: number,
-    range: WaterBlockVerticalRange | null,
+export type WaterNeighborColumn = {
+    terrain: ReturnType<typeof resolveTerrainColumn>;
+    aboveRun: Block | null;
+    waterRanges: WaterBlockVerticalRange[];
+};
+
+export type WaterNeighborLookup = ReturnType<typeof createWaterNeighborLookup>;
+
+/** Shared by foam, rim and waterfall calculations for one garden snapshot. */
+export function createWaterNeighborLookup(
+    stacks: readonly Stack[],
     blockData: BlockData[] | null | undefined,
 ) {
-    return stacks?.some((candidate) => {
-        if (candidate.position.x !== x || candidate.position.z !== z) {
-            return false;
-        }
+    const stacksByPosition = new Map<string, Stack[]>();
+    for (const stack of stacks) {
+        const key = `${stack.position.x}|${stack.position.z}`;
+        const samePosition = stacksByPosition.get(key);
+        if (samePosition) samePosition.push(stack);
+        else stacksByPosition.set(key, [stack]);
+    }
 
-        return candidate.blocks.some(
-            (block) =>
-                isWaterBlockName(block.name) &&
-                doWaterRangesOverlap(
-                    getWaterBlockVerticalRange({
-                        block,
-                        blockData,
-                        stack: candidate,
-                    }),
-                    range,
-                ),
-        );
-    });
+    const columns = new Map<Stack, WaterNeighborColumn>();
+    function columnOf(stack: Stack) {
+        const cached = columns.get(stack);
+        if (cached) return cached;
+        const terrain = blockData ? resolveTerrainColumn(blockData, stack) : [];
+        const waterRanges: WaterBlockVerticalRange[] = [];
+        for (const block of stack.blocks) {
+            if (!isWaterBlockName(block.name)) continue;
+            const range = getWaterBlockVerticalRange({
+                block,
+                blockData,
+                stack,
+            });
+            if (range) waterRanges.push(range);
+        }
+        const column = {
+            terrain,
+            aboveRun: stack.blocks[terrain.length] ?? null,
+            waterRanges,
+        };
+        columns.set(stack, column);
+        return column;
+    }
+
+    function stacksAt(x: number, z: number) {
+        return stacksByPosition.get(`${x}|${z}`);
+    }
+
+    return {
+        columnOf,
+        stacksAt,
+        hasOverlappingWater(
+            x: number,
+            z: number,
+            range: WaterBlockVerticalRange | null,
+        ) {
+            return (
+                stacksAt(x, z)?.some((stack) =>
+                    columnOf(stack).waterRanges.some((candidate) =>
+                        doWaterRangesOverlap(candidate, range),
+                    ),
+                ) ?? false
+            );
+        },
+    };
 }
+
+type WaterBlockContext = {
+    block: Block;
+    blockData?: BlockData[] | null;
+    stack: Stack;
+    stacks?: Stack[];
+    neighbors?: WaterNeighborLookup;
+};
 
 export function resolveWaterFoamEdges({
     block,
     blockData,
     stack,
     stacks,
-}: {
-    block: Block;
-    blockData?: BlockData[] | null;
-    stack: Stack;
-    stacks: Stack[] | undefined;
-}) {
-    const allStacks = stacks ?? [stack];
+    neighbors,
+}: WaterBlockContext) {
     if (stack.blocks.indexOf(block) < 0) {
         return new Vector4(1, 1, 1, 1);
     }
 
+    const lookup =
+        neighbors ?? createWaterNeighborLookup(stacks ?? [stack], blockData);
     const { x, z } = stack.position;
     const range = getWaterBlockVerticalRange({ block, blockData, stack });
     return new Vector4(
-        hasOverlappingWater(allStacks, x - 1, z, range, blockData) ? 0 : 1,
-        hasOverlappingWater(allStacks, x + 1, z, range, blockData) ? 0 : 1,
-        hasOverlappingWater(allStacks, x, z - 1, range, blockData) ? 0 : 1,
-        hasOverlappingWater(allStacks, x, z + 1, range, blockData) ? 0 : 1,
+        lookup.hasOverlappingWater(x - 1, z, range) ? 0 : 1,
+        lookup.hasOverlappingWater(x + 1, z, range) ? 0 : 1,
+        lookup.hasOverlappingWater(x, z - 1, range) ? 0 : 1,
+        lookup.hasOverlappingWater(x, z + 1, range) ? 0 : 1,
     );
 }
 
@@ -87,65 +133,38 @@ export function resolveWaterFoamCorners({
     blockData,
     stack,
     stacks,
-}: {
-    block: Block;
-    blockData?: BlockData[] | null;
-    stack: Stack;
-    stacks: Stack[] | undefined;
-}) {
-    const allStacks = stacks ?? [stack];
+    neighbors,
+}: WaterBlockContext) {
     if (stack.blocks.indexOf(block) < 0) {
         return new Vector4(0, 0, 0, 0);
     }
 
+    const lookup =
+        neighbors ?? createWaterNeighborLookup(stacks ?? [stack], blockData);
     const { x, z } = stack.position;
     const range = getWaterBlockVerticalRange({ block, blockData, stack });
-    const hasNegXWater = hasOverlappingWater(
-        allStacks,
-        x - 1,
-        z,
-        range,
-        blockData,
-    );
-    const hasPosXWater = hasOverlappingWater(
-        allStacks,
-        x + 1,
-        z,
-        range,
-        blockData,
-    );
-    const hasNegZWater = hasOverlappingWater(
-        allStacks,
-        x,
-        z - 1,
-        range,
-        blockData,
-    );
-    const hasPosZWater = hasOverlappingWater(
-        allStacks,
-        x,
-        z + 1,
-        range,
-        blockData,
-    );
+    const hasNegXWater = lookup.hasOverlappingWater(x - 1, z, range);
+    const hasPosXWater = lookup.hasOverlappingWater(x + 1, z, range);
+    const hasNegZWater = lookup.hasOverlappingWater(x, z - 1, range);
+    const hasPosZWater = lookup.hasOverlappingWater(x, z + 1, range);
 
     return new Vector4(
-        !hasOverlappingWater(allStacks, x - 1, z - 1, range, blockData) &&
+        !lookup.hasOverlappingWater(x - 1, z - 1, range) &&
             hasNegXWater &&
             hasNegZWater
             ? 1
             : 0,
-        !hasOverlappingWater(allStacks, x + 1, z - 1, range, blockData) &&
+        !lookup.hasOverlappingWater(x + 1, z - 1, range) &&
             hasPosXWater &&
             hasNegZWater
             ? 1
             : 0,
-        !hasOverlappingWater(allStacks, x - 1, z + 1, range, blockData) &&
+        !lookup.hasOverlappingWater(x - 1, z + 1, range) &&
             hasNegXWater &&
             hasPosZWater
             ? 1
             : 0,
-        !hasOverlappingWater(allStacks, x + 1, z + 1, range, blockData) &&
+        !lookup.hasOverlappingWater(x + 1, z + 1, range) &&
             hasPosXWater &&
             hasPosZWater
             ? 1
@@ -167,18 +186,15 @@ const waterRimCoveredTolerance = 0.02;
  * (`terrainRim/terrainShapes.ts`). No stack is no ground.
  */
 function terrainReachAt(
-    stacks: Stack[],
+    lookup: WaterNeighborLookup,
     x: number,
     z: number,
     dx: number,
     dz: number,
-    blockData: BlockData[] | null | undefined,
 ) {
-    const stack = stacks.find(
-        (candidate) => candidate.position.x === x && candidate.position.z === z,
-    );
+    const stack = lookup.stacksAt(x, z)?.[0];
     if (!stack) return Number.NEGATIVE_INFINITY;
-    const column = resolveTerrainColumn(blockData, stack);
+    const { terrain: column } = lookup.columnOf(stack);
     if (dx !== 0 && dz !== 0) {
         return terrainColumnCornerHeight(column, cornerIndexTowards(-dx, -dz));
     }
@@ -203,12 +219,8 @@ export function resolveWaterRimExposure({
     blockData,
     stack,
     stacks,
-}: {
-    block: Block;
-    blockData?: BlockData[] | null;
-    stack: Stack;
-    stacks: Stack[] | undefined;
-}) {
+    neighbors,
+}: WaterBlockContext) {
     const none = {
         corners: new Vector4(0, 0, 0, 0),
         edges: new Vector4(0, 0, 0, 0),
@@ -217,17 +229,18 @@ export function resolveWaterRimExposure({
         return none;
     }
 
-    const allStacks = stacks ?? [stack];
     const range = getWaterBlockVerticalRange({ block, blockData, stack });
     if (!range) return none;
 
+    const lookup =
+        neighbors ?? createWaterNeighborLookup(stacks ?? [stack], blockData);
     const { x, z } = stack.position;
     const covered = (dx: number, dz: number) =>
-        hasOverlappingWater(allStacks, x + dx, z + dz, range, blockData) ||
-        terrainReachAt(allStacks, x + dx, z + dz, dx, dz, blockData) >=
+        lookup.hasOverlappingWater(x + dx, z + dz, range) ||
+        terrainReachAt(lookup, x + dx, z + dz, dx, dz) >=
             range.max - waterRimCoveredTolerance;
     const isWater = (dx: number, dz: number) =>
-        hasOverlappingWater(allStacks, x + dx, z + dz, range, blockData);
+        lookup.hasOverlappingWater(x + dx, z + dz, range);
     const openCorner = (dx: number, dz: number) =>
         isWater(dx, 0) && isWater(0, dz) && !covered(dx, dz);
 

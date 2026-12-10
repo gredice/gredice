@@ -18,6 +18,25 @@ function createLifecycle() {
 }
 
 describe('garden scene lifecycle', () => {
+    it('marks each real garden once, including when both milestones share a frame', () => {
+        const marks: string[] = [];
+        const lifecycle = new GardenSceneLifecycle(
+            () => 100,
+            (stage) => marks.push(stage),
+        );
+        for (const id of [null, 1, 1, 2]) {
+            lifecycle.setGarden(id);
+            lifecycle.setCurrentReady(true);
+            lifecycle.setInteractive(true);
+            lifecycle.frame();
+            lifecycle.contextLost();
+            lifecycle.contextRestored();
+            lifecycle.frame();
+        }
+        const stages = ['loading', 'first-nonblank-frame', 'interaction-ready'];
+        assert.deepEqual(marks, [...stages, ...stages]);
+    });
+
     it('reaches first nonblank frame only after current assets are resident', () => {
         const { lifecycle, advance } = createLifecycle();
         lifecycle.setGarden(1);

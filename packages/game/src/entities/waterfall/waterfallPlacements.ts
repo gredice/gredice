@@ -1,5 +1,4 @@
 import type { BlockData } from '@gredice/client';
-import type { Block } from '../../types/Block';
 import type { Stack } from '../../types/Stack';
 import {
     getStackHeight,
@@ -15,7 +14,12 @@ import {
     terrainSideGradient,
 } from '../terrainRim/terrainShapes';
 import { getWaterBlockColumnSurfaceY } from '../waterBlockDepth';
-import { resolveWaterRimExposure } from '../waterBlockFoam';
+import {
+    createWaterNeighborLookup,
+    resolveWaterRimExposure,
+    type WaterNeighborColumn,
+    type WaterNeighborLookup,
+} from '../waterBlockFoam';
 import { getWaterBlockVerticalRange } from '../waterBlockHeight';
 import { isWaterBlockName } from '../waterBlockNames';
 import { isWaterBlockTopSurfaceVisible } from '../waterBlockSurface';
@@ -189,41 +193,14 @@ function positionKey(x: number, z: number) {
     return `${x}|${z}`;
 }
 
-type NeighbourSurface = {
-    /** The bottom run of terrain, the column the rim checks. */
-    terrain: TerrainColumnBlock[];
-    /** The first block above that run. */
-    aboveRun: Block | null;
-    /** Tops of the water blocks in the column. */
-    waterTops: number[];
-};
-
-function describeColumn(
-    stack: Stack,
-    blockData: BlockData[] | null | undefined,
-): NeighbourSurface {
-    const terrain = resolveTerrainColumn(blockData, stack);
-    const waterTops: number[] = [];
-    for (const block of stack.blocks) {
-        if (!isWaterBlockName(block.name)) continue;
-        const range = getWaterBlockVerticalRange({ block, blockData, stack });
-        if (range) waterTops.push(range.max);
-    }
-    return {
-        aboveRun: stack.blocks[terrain.length] ?? null,
-        terrain,
-        waterTops,
-    };
-}
-
 function sameHeight(left: number, right: number) {
     return Math.abs(left - right) <= heightEpsilon;
 }
 
 /** The highest water top of a column at or below `surfaceY`. */
-function waterTopAtOrBelow(neighbour: NeighbourSurface, surfaceY: number) {
+function waterTopAtOrBelow(neighbour: WaterNeighborColumn, surfaceY: number) {
     let waterTop = Number.NEGATIVE_INFINITY;
-    for (const top of neighbour.waterTops) {
+    for (const { max: top } of neighbour.waterRanges) {
         if (top <= surfaceY + heightEpsilon) waterTop = Math.max(waterTop, top);
     }
     return waterTop;
@@ -393,9 +370,11 @@ function columnLips(
 export function resolveWaterfallColumns({
     blockData,
     stacks,
+    neighbors,
 }: {
     blockData: BlockData[] | null | undefined;
     stacks: Stack[] | undefined;
+    neighbors?: WaterNeighborLookup;
 }): WaterfallColumn[] {
     if (!blockData || !stacks?.length) return [];
     // Most gardens have no water; skip the neighbour index for them.
@@ -403,23 +382,10 @@ export function resolveWaterfallColumns({
         stack.blocks.some((block) => isWaterBlockName(block.name)),
     );
     if (!hasWater) return [];
-    const stackByPosition = new Map<string, Stack>();
-    for (const stack of stacks) {
-        stackByPosition.set(
-            positionKey(stack.position.x, stack.position.z),
-            stack,
-        );
-    }
-    const surfaces = new Map<Stack, NeighbourSurface>();
+    const lookup = neighbors ?? createWaterNeighborLookup(stacks, blockData);
     const surfaceAt = (x: number, z: number) => {
-        const stack = stackByPosition.get(positionKey(x, z));
-        if (!stack || stack.blocks.length === 0) return null;
-        let surface = surfaces.get(stack);
-        if (!surface) {
-            surface = describeColumn(stack, blockData);
-            surfaces.set(stack, surface);
-        }
-        return surface;
+        const stack = lookup.stacksAt(x, z)?.at(-1);
+        return stack?.blocks.length ? lookup.columnOf(stack) : null;
     };
 
     const drafts: ColumnDraft[] = [];
@@ -450,7 +416,7 @@ export function resolveWaterfallColumns({
                 block,
                 blockData,
                 stack,
-                stacks,
+                neighbors: lookup,
             });
             const exposed = [
                 rim.edges.x,
@@ -520,7 +486,7 @@ function resolveLanding({
     exposed: boolean;
     /** The lip the side's fall pours over (`WaterfallColumn.lips`). */
     lip: WaterfallFloorProfile | null;
-    neighbour: NeighbourSurface | null;
+    neighbour: WaterNeighborColumn | null;
     side: number;
     surfaceY: number;
 }): ResolvedLanding {
@@ -609,7 +575,7 @@ function finishColumn(
         side: number,
         skirt: ResolvedLanding,
     ) => boolean,
-    surfaceAt: (x: number, z: number) => NeighbourSurface | null,
+    surfaceAt: (x: number, z: number) => WaterNeighborColumn | null,
 ): WaterfallColumn {
     const { x, z, surfaceY } = draft;
     const sideAt = (side: number) =>

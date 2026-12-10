@@ -78,7 +78,11 @@ export function GardenSceneResourceController({
     appBaseUrlRef.current = appBaseUrl;
     const [currentReady, setCurrentReady] = useState(false);
     const [lifecycle] = useState(
-        () => new GardenSceneLifecycle(() => performance.now()),
+        () =>
+            new GardenSceneLifecycle(
+                () => performance.now(),
+                (stage) => performance.mark(`garden:${stage}`),
+            ),
     );
     const publishLifecycle = () => {
         const snapshot = lifecycle.getSnapshot();

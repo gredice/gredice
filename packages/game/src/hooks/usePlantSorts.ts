@@ -11,7 +11,7 @@ async function getPlantSorts() {
 }
 
 export function usePlantSorts(plantId: number | null | undefined) {
-    const { data: sorts } = useAllSorts();
+    const { data: sorts } = useAllSorts(Boolean(plantId));
     return useQuery({
         queryKey: ['plants', plantId, 'sorts'],
         queryFn: async () => {
@@ -27,7 +27,7 @@ export function usePlantSorts(plantId: number | null | undefined) {
 }
 
 export function usePlantSort(sortId: number | null | undefined) {
-    const { data: sorts } = useAllSorts();
+    const { data: sorts } = useAllSorts(Boolean(sortId));
     return useQuery({
         queryKey: ['plants', 'sorts', sortId],
         queryFn: async () => {
@@ -64,7 +64,7 @@ export function useAllSorts(enabled = true) {
 }
 
 export function useSorts(sortIds: number[] | null | undefined) {
-    const { data: sorts } = useAllSorts();
+    const { data: sorts } = useAllSorts(Boolean(sortIds?.length));
     return useQuery({
         queryKey: ['sorts', sortIds],
         queryFn: async () => {

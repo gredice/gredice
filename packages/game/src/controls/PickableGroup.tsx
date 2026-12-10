@@ -25,15 +25,7 @@ import {
 } from '../dragPreviewIdentity';
 import { blockPickupOutlineStyle } from '../entities/helpers/blockPickupOutlineStyle';
 import { HoverOutline } from '../entities/helpers/HoverOutline';
-import { useBlockData } from '../hooks/useBlockData';
-import { useBlockDelete } from '../hooks/useBlockDelete';
-import { useBlockMove } from '../hooks/useBlockMove';
-import { useBlockRecycle } from '../hooks/useBlockRecycle';
-import {
-    type CurrentGarden,
-    useCurrentGardenCache,
-} from '../hooks/useCurrentGarden';
-import { useGardenBoxStoreBlock } from '../hooks/useGardenBoxStoreBlock';
+import type { CurrentGarden } from '../hooks/useCurrentGarden';
 import { isPointOverItemsHudDropTarget } from '../itemsHudDropTarget';
 import { useIsLocalHudPreview } from '../localPreview';
 import {
@@ -47,7 +39,7 @@ import {
     GameStateContext,
     useGameState,
 } from '../useGameState';
-import { getBlockDataByName, useStackHeight } from '../utils/getStackHeight';
+import { getBlockDataByName, getStackHeight } from '../utils/getStackHeight';
 import {
     triggerPickHaptic,
     triggerPlaceHaptic,
@@ -71,6 +63,11 @@ import {
     resolveCarryPointerRoot,
 } from './blockMoveCarry';
 import { isDragEdgeAutopanArmed } from './dragEdgeAutopan';
+import {
+    EntityInteractionActionsContext,
+    EntityInteractionActionsProvider,
+    useEntityInteractionActions,
+} from './EntityInteractionActions';
 import {
     createPickupPlacementPreviewResolver,
     type MovingSegment,
@@ -247,7 +244,19 @@ function resolvedPlacementPreviewsEqual(
     );
 }
 
-export function PickableGroup({
+export function PickableGroup(props: PickableGroupProps) {
+    const actions = useContext(EntityInteractionActionsContext);
+    const group = <PickableGroupContent {...props} />;
+    return actions ? (
+        group
+    ) : (
+        <EntityInteractionActionsProvider>
+            {group}
+        </EntityInteractionActionsProvider>
+    );
+}
+
+function PickableGroupContent({
     blockProxy = false,
     children,
     interactionTargetKey,
@@ -265,8 +274,14 @@ export function PickableGroup({
         },
     }));
     const { spawn } = useParticles();
-    const getCurrentGarden = useCurrentGardenCache();
-    const { data: blocksData } = useBlockData();
+    const {
+        blocksData,
+        deleteBlocks,
+        getCurrentGarden,
+        moveBlock,
+        recycleBlock,
+        storeBlockInGardenBox,
+    } = useEntityInteractionActions();
     const gameStateStore = useContext(GameStateContext);
     const camera = useThree((state) => state.camera);
     const gl = useThree((state) => state.gl);
@@ -280,7 +295,7 @@ export function PickableGroup({
     });
     const raycaster = useRef(new Raycaster());
     const pointerVector = useRef(new Vector2());
-    const currentStackHeight = useStackHeight(stack, block);
+    const currentStackHeight = getStackHeight(blocksData, stack, block);
 
     const effectsAudioMixer = useGameState((state) => state.audio.effects);
     const gameCamera = useGameState((state) => state.gameCamera);
@@ -325,10 +340,6 @@ export function PickableGroup({
     const [isBlocked, setIsBlocked] = useState(false);
     const [isOverRecycler, setIsOverRecycler] = useState(false);
     const [pickupOutlineVisible, setPickupOutlineVisible] = useState(false);
-    const deleteBlocks = useBlockDelete();
-    const moveBlock = useBlockMove();
-    const recycleBlock = useBlockRecycle();
-    const storeBlockInGardenBox = useGardenBoxStoreBlock();
 
     const blockIndex = stack.blocks.indexOf(block);
     const activePreviewTarget = useMemo(
@@ -1003,7 +1014,7 @@ export function PickableGroup({
             dropSound.play();
             triggerPlaceHaptic(isLocalHudPreview);
             try {
-                await deleteBlocks.mutateAsync({
+                await deleteBlocks({
                     blockIds: blockIdsToDelete,
                 });
             } finally {
@@ -1025,15 +1036,13 @@ export function PickableGroup({
                 scale: 0.1,
             });
             triggerPlaceHaptic(isLocalHudPreview);
-            await recycleBlock
-                .mutateAsync({
-                    position: stack.position,
-                    blockId: block.id,
-                    blockIndex,
-                    raisedBedId: raisedBed?.id,
-                    onOptimisticUpdate: activePreviewReset.queue,
-                })
-                .finally(activePreviewReset.resetIfUnqueued);
+            await recycleBlock({
+                position: stack.position,
+                blockId: block.id,
+                blockIndex,
+                raisedBedId: raisedBed?.id,
+                onOptimisticUpdate: activePreviewReset.queue,
+            }).finally(activePreviewReset.resetIfUnqueued);
             return;
         }
 
@@ -1087,22 +1096,20 @@ export function PickableGroup({
                 block.name,
             );
 
-            await storeBlockInGardenBox
-                .mutateAsync({
-                    sourcePosition: {
-                        x: stack.position.x,
-                        z: stack.position.z,
-                    },
-                    blockIndex,
-                    sourceBlockId: block.id,
-                    blockName: block.name,
-                    blockEntityId: blockDataForInventory?.id.toString(),
-                    blockLabel:
-                        blockDataForInventory?.information?.label ?? block.name,
-                    gardenBoxBlockId: preview.hoveredGardenBoxBlockId,
-                    onOptimisticUpdate: activePreviewReset.queue,
-                })
-                .finally(activePreviewReset.resetIfUnqueued);
+            await storeBlockInGardenBox({
+                sourcePosition: {
+                    x: stack.position.x,
+                    z: stack.position.z,
+                },
+                blockIndex,
+                sourceBlockId: block.id,
+                blockName: block.name,
+                blockEntityId: blockDataForInventory?.id.toString(),
+                blockLabel:
+                    blockDataForInventory?.information?.label ?? block.name,
+                gardenBoxBlockId: preview.hoveredGardenBoxBlockId,
+                onOptimisticUpdate: activePreviewReset.queue,
+            }).finally(activePreviewReset.resetIfUnqueued);
             return;
         }
 
@@ -1114,15 +1121,13 @@ export function PickableGroup({
                 scale: 0.1,
             });
             triggerPlaceHaptic(isLocalHudPreview);
-            await recycleBlock
-                .mutateAsync({
-                    position: stack.position,
-                    blockId: block.id,
-                    blockIndex,
-                    raisedBedId: raisedBed?.id,
-                    onOptimisticUpdate: activePreviewReset.queue,
-                })
-                .finally(activePreviewReset.resetIfUnqueued);
+            await recycleBlock({
+                position: stack.position,
+                blockId: block.id,
+                blockIndex,
+                raisedBedId: raisedBed?.id,
+                onOptimisticUpdate: activePreviewReset.queue,
+            }).finally(activePreviewReset.resetIfUnqueued);
             return;
         }
 
@@ -1156,13 +1161,11 @@ export function PickableGroup({
             }
         }
 
-        await moveBlock
-            .mutateAsync({
-                ...primaryMoveRequest,
-                additionalBlocks: additionalBlockMoves,
-                onOptimisticUpdate: activePreviewReset.queue,
-            })
-            .finally(activePreviewReset.resetIfUnqueued);
+        await moveBlock({
+            ...primaryMoveRequest,
+            additionalBlocks: additionalBlockMoves,
+            onOptimisticUpdate: activePreviewReset.queue,
+        }).finally(activePreviewReset.resetIfUnqueued);
     }
 
     function handleWindowPointerMove(event: PointerEvent) {

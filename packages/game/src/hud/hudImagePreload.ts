@@ -8,7 +8,7 @@ export type HudImagePreload = {
 
 const completedPreloads = new Set<string>();
 const inFlightPreloads = new Map<string, HTMLImageElement>();
-const idlePreloadTimeoutMs = 1500;
+const maxImagesPerIdleCallback = 4;
 const fallbackPreloadDelayMs = 400;
 
 function getPreloadKey(image: HudImagePreload) {
@@ -59,17 +59,30 @@ export function scheduleHudImagePreload(images: HudImagePreload[]) {
         return;
     }
 
+    let index = 0;
     if (typeof window.requestIdleCallback === 'function') {
-        const idleCallbackId = window.requestIdleCallback(
-            () => preloadHudImages(images),
-            { timeout: idlePreloadTimeoutMs },
-        );
-        return () => window.cancelIdleCallback(idleCallbackId);
+        let handle = window.requestIdleCallback(runBatch);
+        function runBatch(deadline: IdleDeadline) {
+            const end = Math.min(
+                images.length,
+                index + maxImagesPerIdleCallback,
+            );
+            while (index < end && deadline.timeRemaining() > 1) {
+                preloadHudImages([images[index++]]);
+            }
+            if (index < images.length)
+                handle = window.requestIdleCallback(runBatch);
+        }
+        return () => window.cancelIdleCallback(handle);
     }
 
-    const timeoutId = window.setTimeout(
-        () => preloadHudImages(images),
-        fallbackPreloadDelayMs,
-    );
-    return () => window.clearTimeout(timeoutId);
+    let handle = window.setTimeout(runBatch, fallbackPreloadDelayMs);
+    function runBatch() {
+        const batch = images.slice(index, index + maxImagesPerIdleCallback);
+        preloadHudImages(batch);
+        index += batch.length;
+        if (index < images.length)
+            handle = window.setTimeout(runBatch, fallbackPreloadDelayMs);
+    }
+    return () => window.clearTimeout(handle);
 }

@@ -369,6 +369,65 @@ export function hiddenBlockFaces(
     return hidden;
 }
 
+/** Reuse the worker's visibility and only revisit triangles whose opposing
+ * plane and spatial bin were added or removed from the neighborhood. */
+export function trackHiddenBlockFaces(
+    plan: BlockGeometryPlan,
+    baseline?: {
+        neighbors: readonly BlockFaceCoverage[];
+        hidden: ReadonlySet<number>;
+    },
+) {
+    let previous = baseline?.neighbors;
+    let hidden = baseline?.hidden;
+    let offsetsByBin: Map<string, number[]> | undefined;
+    return (neighbors: readonly BlockFaceCoverage[]) => {
+        if (!previous || !hidden) {
+            previous = neighbors;
+            hidden = hiddenBlockFaces(plan, neighbors);
+            return hidden;
+        }
+        const oldNeighbors = previous;
+        if (oldNeighbors === neighbors) return hidden;
+        const changed = [
+            ...oldNeighbors.filter((coverage) => !neighbors.includes(coverage)),
+            ...neighbors.filter((coverage) => !oldNeighbors.includes(coverage)),
+        ];
+        previous = neighbors;
+        if (!changed.length) return hidden;
+        if (!offsetsByBin) {
+            offsetsByBin = new Map();
+            for (const [offset, face] of plan.boundaries) {
+                for (const bin of face.bins) {
+                    const key = `${face.plane}/${!face.positive}/${bin}`;
+                    const offsets = offsetsByBin.get(key);
+                    if (offsets) offsets.push(offset);
+                    else offsetsByBin.set(key, [offset]);
+                }
+            }
+        }
+        const affected = new Set<number>();
+        for (const coverage of changed) {
+            for (const key of coverage.keys()) {
+                const offsets = offsetsByBin.get(key);
+                if (offsets) for (const offset of offsets) affected.add(offset);
+            }
+        }
+        let next: Set<number> | undefined;
+        for (const offset of affected) {
+            const face = plan.boundaries.get(offset);
+            if (!face) continue;
+            const blocked = isBlockFaceHidden(face, neighbors);
+            if (blocked === hidden.has(offset)) continue;
+            next ??= new Set(hidden);
+            if (blocked) next.add(offset);
+            else next.delete(offset);
+        }
+        if (next) hidden = next;
+        return hidden;
+    };
+}
+
 // Edges are tile edges in metres; this only absorbs float32 transform roundoff.
 const stripEdgeTolerance = 1e-4;
 
