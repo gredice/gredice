@@ -1,0 +1,2683 @@
+[
+  {
+    "filename": "diagnostic.json",
+    "label": "diagnostic-baseline-dense-1-cold",
+    "firstReceiptMs": 1566.3,
+    "firstReceiptWithRequiredModelsMs": 1723.5,
+    "observedReadyMs": 2048.9,
+    "programs": [
+      {
+        "program": 1,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          23876,
+          106111
+        ],
+        "shaderIds": [
+          1,
+          2
+        ],
+        "createdAt": 1510.8,
+        "linkedAt": 1513.1,
+        "firstLogAt": 1546.4,
+        "firstLogElapsed": 0.3,
+        "firstUseAt": 1547,
+        "linkToFirstLogMs": 33.3,
+        "linkToFirstUseMs": 33.9,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 2,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          23857,
+          106092
+        ],
+        "shaderIds": [
+          3,
+          4
+        ],
+        "createdAt": 1513.2,
+        "linkedAt": 1514,
+        "firstLogAt": 1547.1,
+        "firstLogElapsed": 0.2,
+        "firstUseAt": 1547.7,
+        "linkToFirstLogMs": 33.1,
+        "linkToFirstUseMs": 33.7,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 3,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          23799,
+          106034
+        ],
+        "shaderIds": [
+          5,
+          6
+        ],
+        "createdAt": 1514.1,
+        "linkedAt": 1514.9,
+        "firstLogAt": 1545,
+        "firstLogElapsed": 0.3,
+        "firstUseAt": 1545.7,
+        "linkToFirstLogMs": 30.1,
+        "linkToFirstUseMs": 30.8,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 4,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          23780,
+          106015
+        ],
+        "shaderIds": [
+          7,
+          8
+        ],
+        "createdAt": 1515,
+        "linkedAt": 1515.8,
+        "firstLogAt": 1545.7,
+        "firstLogElapsed": 0.3,
+        "firstUseAt": 1546.4,
+        "linkToFirstLogMs": 29.9,
+        "linkToFirstUseMs": 30.6,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 5,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20683,
+          91914
+        ],
+        "shaderIds": [
+          9,
+          10
+        ],
+        "createdAt": 1515.9,
+        "linkedAt": 1516.7,
+        "firstLogAt": 1542.5,
+        "firstLogElapsed": 0.3,
+        "firstUseAt": 1543.2,
+        "linkToFirstLogMs": 25.8,
+        "linkToFirstUseMs": 26.5,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 6,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20639,
+          91810
+        ],
+        "shaderIds": [
+          11,
+          12
+        ],
+        "createdAt": 1516.7,
+        "linkedAt": 1517.4,
+        "firstLogAt": 1543.7,
+        "firstLogElapsed": 0,
+        "firstUseAt": 1544,
+        "linkToFirstLogMs": 26.3,
+        "linkToFirstUseMs": 26.6,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 7,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20662,
+          91810
+        ],
+        "shaderIds": [
+          13,
+          14
+        ],
+        "createdAt": 1517.5,
+        "linkedAt": 1518.7,
+        "firstLogAt": 1544.2,
+        "firstLogElapsed": 0.3,
+        "firstUseAt": 1544.8,
+        "linkToFirstLogMs": 25.5,
+        "linkToFirstUseMs": 26.1,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 8,
+        "shaderType": [
+          "#define SHADER_TYPE MeshDepthMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshDepthMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP",
+          "#define DEPTH_PACKING 3200"
+        ],
+        "shaderSourceLengths": [
+          15104,
+          12658
+        ],
+        "shaderIds": [
+          15,
+          16
+        ],
+        "createdAt": 1523.5,
+        "linkedAt": 1523.6,
+        "firstLogAt": 1523.8,
+        "firstLogElapsed": 3.9,
+        "firstUseAt": 1536.3,
+        "linkToFirstLogMs": 0.2,
+        "linkToFirstUseMs": 12.7,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 9,
+        "shaderType": [
+          "#define SHADER_TYPE MeshDepthMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_INSTANCING",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshDepthMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP",
+          "#define DEPTH_PACKING 3200"
+        ],
+        "shaderSourceLengths": [
+          15127,
+          12658
+        ],
+        "shaderIds": [
+          17,
+          18
+        ],
+        "createdAt": 1536.9,
+        "linkedAt": 1537.1,
+        "firstLogAt": 1537.1,
+        "firstLogElapsed": 1.8,
+        "firstUseAt": 1539.2,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 2.1,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 10,
+        "shaderType": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          1818,
+          8052
+        ],
+        "shaderIds": [
+          19,
+          20
+        ],
+        "createdAt": 1540.1,
+        "linkedAt": 1540.2,
+        "firstLogAt": 1540.2,
+        "firstLogElapsed": 1.8,
+        "firstUseAt": 1542.4,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 2.2,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 11,
+        "shaderType": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME StaticContactShadowMaterial",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME StaticContactShadowMaterial",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          4956,
+          6619
+        ],
+        "shaderIds": [
+          21,
+          22
+        ],
+        "createdAt": 1547.9,
+        "linkedAt": 1548.1,
+        "firstLogAt": 1548.1,
+        "firstLogElapsed": 2.6,
+        "firstUseAt": 1551.4,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 3.3,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 12,
+        "shaderType": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME ActorGroundingShadowMaterial",
+          "#define USE_INSTANCING",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME ActorGroundingShadowMaterial",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          2370,
+          2781
+        ],
+        "shaderIds": [
+          23,
+          24
+        ],
+        "createdAt": 1551.5,
+        "linkedAt": 1551.6,
+        "firstLogAt": 1551.6,
+        "firstLogElapsed": 1.2,
+        "firstUseAt": 1553.1,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 1.5,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 13,
+        "shaderType": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          2281,
+          6951
+        ],
+        "shaderIds": [
+          25,
+          26
+        ],
+        "createdAt": 1553.6,
+        "linkedAt": 1553.6,
+        "firstLogAt": 1553.6,
+        "firstLogElapsed": 1.4,
+        "firstUseAt": 1555.4,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 1.8,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 14,
+        "shaderType": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          3409,
+          6362
+        ],
+        "shaderIds": [
+          27,
+          28
+        ],
+        "createdAt": 1555.5,
+        "linkedAt": 1555.5,
+        "firstLogAt": 1555.5,
+        "firstLogElapsed": 1.8,
+        "firstUseAt": 1557.5,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 2,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 15,
+        "shaderType": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          6245,
+          6864
+        ],
+        "shaderIds": [
+          29,
+          30
+        ],
+        "createdAt": 1557.6,
+        "linkedAt": 1557.7,
+        "firstLogAt": 1557.7,
+        "firstLogElapsed": 2.1,
+        "firstUseAt": 1560.1,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 2.4,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 16,
+        "shaderType": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME CloudBand",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME CloudBand",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          1856,
+          16025
+        ],
+        "shaderIds": [
+          31,
+          32
+        ],
+        "createdAt": 1560.2,
+        "linkedAt": 1560.3,
+        "firstLogAt": 1560.3,
+        "firstLogElapsed": 4.6,
+        "firstUseAt": 1565.6,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 5.3,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 17,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20033,
+          89583
+        ],
+        "shaderIds": [
+          33,
+          34
+        ],
+        "createdAt": 1599.4,
+        "linkedAt": 1600.1,
+        "nextReceiptFrame": 3,
+        "previousReceiptFrame": 2,
+        "previousReceiptModelsReady": false,
+        "nextReceiptModelsReady": false
+      },
+      {
+        "program": 18,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Grass:TerrainEdge:IntegratedWeatherSurface:StaticPacketFallback",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Grass:TerrainEdge:IntegratedWeatherSurface:StaticPacketFallback",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          27655,
+          97421
+        ],
+        "shaderIds": [
+          35,
+          36
+        ],
+        "createdAt": 1689.9,
+        "linkedAt": 1690.6,
+        "firstLogAt": 1718.4,
+        "firstLogElapsed": 0.5,
+        "firstUseAt": 1719.2,
+        "linkToFirstLogMs": 27.8,
+        "linkToFirstUseMs": 28.6,
+        "nextReceiptFrame": 4,
+        "previousReceiptFrame": 3,
+        "previousReceiptModelsReady": false,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 19,
+        "shaderType": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          3346,
+          7313
+        ],
+        "shaderIds": [
+          37,
+          38
+        ],
+        "createdAt": 1720.2,
+        "linkedAt": 1720.3,
+        "firstLogAt": 1720.3,
+        "firstLogElapsed": 2.2,
+        "firstUseAt": 1722.8,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 2.5,
+        "nextReceiptFrame": 5,
+        "previousReceiptFrame": 4,
+        "previousReceiptModelsReady": false,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 20,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Grass:IntegratedWeatherSurface",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Grass:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20932,
+          103867
+        ],
+        "shaderIds": [
+          39,
+          40
+        ],
+        "createdAt": 1775.2,
+        "linkedAt": 1775.9,
+        "firstLogAt": 1827.2,
+        "firstLogElapsed": 0.3,
+        "firstUseAt": 1827.7,
+        "linkToFirstLogMs": 51.3,
+        "linkToFirstUseMs": 51.8,
+        "nextReceiptFrame": 9,
+        "previousReceiptFrame": 8,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 21,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Sand:TerrainEdge:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Sand:TerrainEdge:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          27610,
+          97399
+        ],
+        "shaderIds": [
+          41,
+          42
+        ],
+        "createdAt": 1776,
+        "linkedAt": 1776.7,
+        "firstLogAt": 1825.1,
+        "firstLogElapsed": 0.9,
+        "firstUseAt": 1826.3,
+        "linkToFirstLogMs": 48.4,
+        "linkToFirstUseMs": 49.6,
+        "nextReceiptFrame": 9,
+        "previousReceiptFrame": 8,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 22,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Dirt:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Dirt:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20908,
+          103866
+        ],
+        "shaderIds": [
+          43,
+          44
+        ],
+        "createdAt": 1776.7,
+        "linkedAt": 1777.4,
+        "firstLogAt": 1827.8,
+        "firstLogElapsed": 0.3,
+        "firstUseAt": 1828.2,
+        "linkToFirstLogMs": 50.4,
+        "linkToFirstUseMs": 50.8,
+        "nextReceiptFrame": 9,
+        "previousReceiptFrame": 8,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 23,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Grass:TerrainEdge:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Grass:TerrainEdge:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          27611,
+          97400
+        ],
+        "shaderIds": [
+          45,
+          46
+        ],
+        "createdAt": 1777.4,
+        "linkedAt": 1778,
+        "firstLogAt": 1826.4,
+        "firstLogElapsed": 0.5,
+        "firstUseAt": 1827.1,
+        "linkToFirstLogMs": 48.4,
+        "linkToFirstUseMs": 49.1,
+        "nextReceiptFrame": 9,
+        "previousReceiptFrame": 8,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 24,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Sand:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Sand:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20908,
+          103866
+        ],
+        "shaderIds": [
+          47,
+          48
+        ],
+        "createdAt": 1822.4,
+        "linkedAt": 1823.2,
+        "firstLogAt": 1873.4,
+        "firstLogElapsed": 0.3,
+        "firstUseAt": 1874.1,
+        "linkToFirstLogMs": 50.2,
+        "linkToFirstUseMs": 50.9,
+        "nextReceiptFrame": 12,
+        "previousReceiptFrame": 11,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 25,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Grass:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Grass:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20909,
+          103867
+        ],
+        "shaderIds": [
+          49,
+          50
+        ],
+        "createdAt": 1823.2,
+        "linkedAt": 1823.8,
+        "firstLogAt": 1872.6,
+        "firstLogElapsed": 0.5,
+        "firstUseAt": 1873.3,
+        "linkToFirstLogMs": 48.8,
+        "linkToFirstUseMs": 49.5,
+        "nextReceiptFrame": 12,
+        "previousReceiptFrame": 11,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 26,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Dirt:TerrainEdge:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Dirt:TerrainEdge:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          27610,
+          97399
+        ],
+        "shaderIds": [
+          51,
+          52
+        ],
+        "createdAt": 1823.9,
+        "linkedAt": 1824.5,
+        "firstLogAt": 1871.6,
+        "firstLogElapsed": 0.6,
+        "firstUseAt": 1872.5,
+        "linkToFirstLogMs": 47.1,
+        "linkToFirstUseMs": 48,
+        "nextReceiptFrame": 12,
+        "previousReceiptFrame": 11,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 27,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Dirt:IntegratedWeatherSurface",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Dirt:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20931,
+          103866
+        ],
+        "shaderIds": [
+          53,
+          54
+        ],
+        "createdAt": 1867.1,
+        "linkedAt": 1867.9,
+        "firstLogAt": 1897.6,
+        "firstLogElapsed": 0.5,
+        "firstUseAt": 1898.3,
+        "linkToFirstLogMs": 29.7,
+        "linkToFirstUseMs": 30.4,
+        "nextReceiptFrame": 14,
+        "previousReceiptFrame": 13,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 28,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Sand:TerrainEdge:IntegratedWeatherSurface",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Sand:TerrainEdge:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          27633,
+          97399
+        ],
+        "shaderIds": [
+          55,
+          56
+        ],
+        "createdAt": 1868,
+        "linkedAt": 1868.7,
+        "firstLogAt": 1926.6,
+        "firstLogElapsed": 5.2,
+        "firstUseAt": 1932.3,
+        "linkToFirstLogMs": 57.9,
+        "linkToFirstUseMs": 63.6,
+        "nextReceiptFrame": 14,
+        "previousReceiptFrame": 13,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 29,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Sand:IntegratedWeatherSurface",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Sand:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20931,
+          103866
+        ],
+        "shaderIds": [
+          57,
+          58
+        ],
+        "createdAt": 1868.8,
+        "linkedAt": 1871.1,
+        "firstLogAt": 1896.8,
+        "firstLogElapsed": 0.4,
+        "firstUseAt": 1897.5,
+        "linkToFirstLogMs": 25.7,
+        "linkToFirstUseMs": 26.4,
+        "nextReceiptFrame": 14,
+        "previousReceiptFrame": 13,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 30,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Dirt:TerrainEdge:IntegratedWeatherSurface",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Dirt:TerrainEdge:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          27633,
+          97399
+        ],
+        "shaderIds": [
+          59,
+          60
+        ],
+        "createdAt": 1894.6,
+        "linkedAt": 1895.3,
+        "firstLogAt": 1932.5,
+        "firstLogElapsed": 0.4,
+        "firstUseAt": 1933.2,
+        "linkToFirstLogMs": 37.2,
+        "linkToFirstUseMs": 37.9,
+        "nextReceiptFrame": 16,
+        "previousReceiptFrame": 15,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 31,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20673,
+          91826
+        ],
+        "shaderIds": [
+          61,
+          62
+        ],
+        "createdAt": 1895.5,
+        "linkedAt": 1896.2,
+        "firstLogAt": 1924.4,
+        "firstLogElapsed": 0.3,
+        "firstUseAt": 1925.1,
+        "linkToFirstLogMs": 28.2,
+        "linkToFirstUseMs": 28.9,
+        "nextReceiptFrame": 16,
+        "previousReceiptFrame": 15,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 32,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Planks:GardenStock",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Planks:GardenStock",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20710,
+          91858
+        ],
+        "shaderIds": [
+          63,
+          64
+        ],
+        "createdAt": 1923,
+        "linkedAt": 1923.7,
+        "firstLogAt": 1950.8,
+        "firstLogElapsed": 2.5,
+        "firstUseAt": 1953.9,
+        "linkToFirstLogMs": 27.1,
+        "linkToFirstUseMs": 30.2,
+        "nextReceiptFrame": 17,
+        "previousReceiptFrame": 16,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 33,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.BirdSmall.Body",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.BirdSmall.Body",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20683,
+          91854
+        ],
+        "shaderIds": [
+          65,
+          66
+        ],
+        "createdAt": 1971.1,
+        "linkedAt": 1971.8,
+        "firstLogAt": 1998.6,
+        "firstLogElapsed": 0.1,
+        "firstUseAt": 1999.1,
+        "linkToFirstLogMs": 26.8,
+        "linkToFirstUseMs": 27.3,
+        "nextReceiptFrame": 19,
+        "previousReceiptFrame": 18,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 34,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Leaves",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_COLOR",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Leaves",
+          "#define USE_FOG",
+          "#define USE_COLOR",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          22035,
+          91864
+        ],
+        "shaderIds": [
+          67,
+          68
+        ],
+        "createdAt": 1995.9,
+        "linkedAt": 1997.7,
+        "firstLogAt": 2021.1,
+        "firstLogElapsed": 0.2,
+        "firstUseAt": 2021.7,
+        "linkToFirstLogMs": 23.4,
+        "linkToFirstUseMs": 24,
+        "nextReceiptFrame": 20,
+        "previousReceiptFrame": 19,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 35,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.BirdSmall.Beak",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.BirdSmall.Beak",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20683,
+          92241
+        ],
+        "shaderIds": [
+          69,
+          70
+        ],
+        "createdAt": 2011,
+        "linkedAt": 2011.8,
+        "firstLogAt": 2011.8,
+        "firstLogElapsed": 7.9,
+        "firstUseAt": 2020.2,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 8.4,
+        "nextReceiptFrame": 21,
+        "previousReceiptFrame": 20,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 36,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.ColorPaletteMain",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_COLOR",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.ColorPaletteMain",
+          "#define USE_FOG",
+          "#define USE_COLOR",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          22079,
+          91890
+        ],
+        "shaderIds": [
+          71,
+          72
+        ],
+        "createdAt": 2021.9,
+        "linkedAt": 2022.6,
+        "firstLogAt": 2022.6,
+        "firstLogElapsed": 8.3,
+        "firstUseAt": 2031.3,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 8.7,
+        "nextReceiptFrame": 21,
+        "previousReceiptFrame": 20,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 37,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Planks:GardenStock",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Planks:GardenStock",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20744,
+          91874
+        ],
+        "shaderIds": [
+          73,
+          74
+        ],
+        "createdAt": 2031.9,
+        "linkedAt": 2032.6,
+        "firstLogAt": 2032.6,
+        "firstLogElapsed": 7.6,
+        "firstUseAt": 2041,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 8.4,
+        "nextReceiptFrame": 21,
+        "previousReceiptFrame": 20,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      }
+    ]
+  },
+  {
+    "filename": "diagnostic.json",
+    "label": "diagnostic-candidate-dense-1-cold",
+    "firstReceiptMs": 1559.4,
+    "firstReceiptWithRequiredModelsMs": 1680.2,
+    "firstConfirmationMs": 1952.8,
+    "exactReadyFrameMs": 2019.9,
+    "exactReadyFrame": 20,
+    "observedReadyMs": 2028.9,
+    "programs": [
+      {
+        "program": 1,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          23876,
+          106111
+        ],
+        "shaderIds": [
+          1,
+          2
+        ],
+        "createdAt": 1504.5,
+        "linkedAt": 1507,
+        "firstLogAt": 1539.4,
+        "firstLogElapsed": 0.3,
+        "firstUseAt": 1540,
+        "linkToFirstLogMs": 32.4,
+        "linkToFirstUseMs": 33,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 2,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          23857,
+          106092
+        ],
+        "shaderIds": [
+          3,
+          4
+        ],
+        "createdAt": 1507.2,
+        "linkedAt": 1508.2,
+        "firstLogAt": 1540,
+        "firstLogElapsed": 0.3,
+        "firstUseAt": 1540.6,
+        "linkToFirstLogMs": 31.8,
+        "linkToFirstUseMs": 32.4,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 3,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          23799,
+          106034
+        ],
+        "shaderIds": [
+          5,
+          6
+        ],
+        "createdAt": 1508.3,
+        "linkedAt": 1509,
+        "firstLogAt": 1537.9,
+        "firstLogElapsed": 0.4,
+        "firstUseAt": 1538.7,
+        "linkToFirstLogMs": 28.9,
+        "linkToFirstUseMs": 29.7,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 4,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          23780,
+          106015
+        ],
+        "shaderIds": [
+          7,
+          8
+        ],
+        "createdAt": 1509.1,
+        "linkedAt": 1509.9,
+        "firstLogAt": 1538.7,
+        "firstLogElapsed": 0.3,
+        "firstUseAt": 1539.3,
+        "linkToFirstLogMs": 28.8,
+        "linkToFirstUseMs": 29.4,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 5,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20683,
+          91914
+        ],
+        "shaderIds": [
+          9,
+          10
+        ],
+        "createdAt": 1510,
+        "linkedAt": 1510.8,
+        "firstLogAt": 1535.5,
+        "firstLogElapsed": 0.3,
+        "firstUseAt": 1536.2,
+        "linkToFirstLogMs": 24.7,
+        "linkToFirstUseMs": 25.4,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 6,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20639,
+          91810
+        ],
+        "shaderIds": [
+          11,
+          12
+        ],
+        "createdAt": 1510.8,
+        "linkedAt": 1511.6,
+        "firstLogAt": 1536.6,
+        "firstLogElapsed": 0.1,
+        "firstUseAt": 1537,
+        "linkToFirstLogMs": 25,
+        "linkToFirstUseMs": 25.4,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 7,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20662,
+          91810
+        ],
+        "shaderIds": [
+          13,
+          14
+        ],
+        "createdAt": 1511.6,
+        "linkedAt": 1512.9,
+        "firstLogAt": 1537.1,
+        "firstLogElapsed": 0.3,
+        "firstUseAt": 1537.7,
+        "linkToFirstLogMs": 24.2,
+        "linkToFirstUseMs": 24.8,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 8,
+        "shaderType": [
+          "#define SHADER_TYPE MeshDepthMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshDepthMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP",
+          "#define DEPTH_PACKING 3200"
+        ],
+        "shaderSourceLengths": [
+          15104,
+          12658
+        ],
+        "shaderIds": [
+          15,
+          16
+        ],
+        "createdAt": 1518,
+        "linkedAt": 1518.1,
+        "firstLogAt": 1518.2,
+        "firstLogElapsed": 3.1,
+        "firstUseAt": 1524.9,
+        "linkToFirstLogMs": 0.1,
+        "linkToFirstUseMs": 6.8,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 9,
+        "shaderType": [
+          "#define SHADER_TYPE MeshDepthMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_INSTANCING",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshDepthMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP",
+          "#define DEPTH_PACKING 3200"
+        ],
+        "shaderSourceLengths": [
+          15127,
+          12658
+        ],
+        "shaderIds": [
+          17,
+          18
+        ],
+        "createdAt": 1525.6,
+        "linkedAt": 1525.7,
+        "firstLogAt": 1525.7,
+        "firstLogElapsed": 5.6,
+        "firstUseAt": 1531.9,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 6.2,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 10,
+        "shaderType": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          1818,
+          8052
+        ],
+        "shaderIds": [
+          19,
+          20
+        ],
+        "createdAt": 1533.1,
+        "linkedAt": 1533.1,
+        "firstLogAt": 1533.1,
+        "firstLogElapsed": 1.9,
+        "firstUseAt": 1535.3,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 2.2,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 11,
+        "shaderType": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME StaticContactShadowMaterial",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME StaticContactShadowMaterial",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          4956,
+          6619
+        ],
+        "shaderIds": [
+          21,
+          22
+        ],
+        "createdAt": 1541,
+        "linkedAt": 1541.1,
+        "firstLogAt": 1541.1,
+        "firstLogElapsed": 2.8,
+        "firstUseAt": 1544.5,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 3.4,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 12,
+        "shaderType": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME ActorGroundingShadowMaterial",
+          "#define USE_INSTANCING",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME ActorGroundingShadowMaterial",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          2370,
+          2781
+        ],
+        "shaderIds": [
+          23,
+          24
+        ],
+        "createdAt": 1544.7,
+        "linkedAt": 1544.8,
+        "firstLogAt": 1544.8,
+        "firstLogElapsed": 1.3,
+        "firstUseAt": 1546.3,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 1.5,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 13,
+        "shaderType": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          2281,
+          6951
+        ],
+        "shaderIds": [
+          25,
+          26
+        ],
+        "createdAt": 1546.8,
+        "linkedAt": 1546.9,
+        "firstLogAt": 1546.9,
+        "firstLogElapsed": 1.2,
+        "firstUseAt": 1548.3,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 1.4,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 14,
+        "shaderType": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          3409,
+          6362
+        ],
+        "shaderIds": [
+          27,
+          28
+        ],
+        "createdAt": 1548.4,
+        "linkedAt": 1548.5,
+        "firstLogAt": 1548.5,
+        "firstLogElapsed": 1.5,
+        "firstUseAt": 1550.4,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 1.9,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 15,
+        "shaderType": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          6245,
+          6864
+        ],
+        "shaderIds": [
+          29,
+          30
+        ],
+        "createdAt": 1550.5,
+        "linkedAt": 1550.5,
+        "firstLogAt": 1550.5,
+        "firstLogElapsed": 2.3,
+        "firstUseAt": 1553.1,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 2.6,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 16,
+        "shaderType": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME CloudBand",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME CloudBand",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          1856,
+          16025
+        ],
+        "shaderIds": [
+          31,
+          32
+        ],
+        "createdAt": 1553.2,
+        "linkedAt": 1553.3,
+        "firstLogAt": 1553.3,
+        "firstLogElapsed": 4.8,
+        "firstUseAt": 1558.7,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 5.4,
+        "nextReceiptFrame": 1,
+        "nextReceiptModelsReady": false,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 17,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20033,
+          89583
+        ],
+        "shaderIds": [
+          33,
+          34
+        ],
+        "createdAt": 1577.2,
+        "linkedAt": 1578.5,
+        "nextReceiptFrame": 2,
+        "previousReceiptFrame": 1,
+        "previousReceiptModelsReady": false,
+        "nextReceiptModelsReady": false
+      },
+      {
+        "program": 18,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Grass:TerrainEdge:IntegratedWeatherSurface:GardenStock",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Grass:TerrainEdge:IntegratedWeatherSurface:GardenStock",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          27646,
+          97412
+        ],
+        "shaderIds": [
+          35,
+          36
+        ],
+        "createdAt": 1678,
+        "linkedAt": 1678.7,
+        "firstLogAt": 1699.9,
+        "firstLogElapsed": 0.2,
+        "firstUseAt": 1700.5,
+        "linkToFirstLogMs": 21.2,
+        "linkToFirstUseMs": 21.8,
+        "nextReceiptFrame": 4,
+        "previousReceiptFrame": 3,
+        "previousReceiptModelsReady": false,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 19,
+        "shaderType": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE ShaderMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          3346,
+          7313
+        ],
+        "shaderIds": [
+          37,
+          38
+        ],
+        "createdAt": 1701.2,
+        "linkedAt": 1701.3,
+        "firstLogAt": 1701.3,
+        "firstLogElapsed": 1.9,
+        "firstUseAt": 1703.4,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 2.1,
+        "nextReceiptFrame": 5,
+        "previousReceiptFrame": 4,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 20,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Grass:IntegratedWeatherSurface",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Grass:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20932,
+          103867
+        ],
+        "shaderIds": [
+          39,
+          40
+        ],
+        "createdAt": 1746.5,
+        "linkedAt": 1747.3,
+        "firstLogAt": 1783.5,
+        "firstLogElapsed": 0.4,
+        "firstUseAt": 1784.1,
+        "linkToFirstLogMs": 36.2,
+        "linkToFirstUseMs": 36.8,
+        "nextReceiptFrame": 9,
+        "previousReceiptFrame": 8,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 21,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Dirt:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Dirt:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20908,
+          103866
+        ],
+        "shaderIds": [
+          41,
+          42
+        ],
+        "createdAt": 1747.3,
+        "linkedAt": 1748,
+        "firstLogAt": 1784.2,
+        "firstLogElapsed": 0.5,
+        "firstUseAt": 1785,
+        "linkToFirstLogMs": 36.2,
+        "linkToFirstUseMs": 37,
+        "nextReceiptFrame": 9,
+        "previousReceiptFrame": 8,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 22,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Sand:TerrainEdge:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Sand:TerrainEdge:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          27610,
+          97399
+        ],
+        "shaderIds": [
+          43,
+          44
+        ],
+        "createdAt": 1748,
+        "linkedAt": 1748.8,
+        "firstLogAt": 1781.2,
+        "firstLogElapsed": 1,
+        "firstUseAt": 1782.5,
+        "linkToFirstLogMs": 32.4,
+        "linkToFirstUseMs": 33.7,
+        "nextReceiptFrame": 9,
+        "previousReceiptFrame": 8,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 23,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Grass:TerrainEdge:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Grass:TerrainEdge:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          27611,
+          97400
+        ],
+        "shaderIds": [
+          45,
+          46
+        ],
+        "createdAt": 1748.8,
+        "linkedAt": 1749.4,
+        "firstLogAt": 1782.6,
+        "firstLogElapsed": 0.5,
+        "firstUseAt": 1783.4,
+        "linkToFirstLogMs": 33.2,
+        "linkToFirstUseMs": 34,
+        "nextReceiptFrame": 9,
+        "previousReceiptFrame": 8,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 24,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Sand:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Sand:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20908,
+          103866
+        ],
+        "shaderIds": [
+          47,
+          48
+        ],
+        "createdAt": 1777.1,
+        "linkedAt": 1777.8,
+        "firstLogAt": 1808.5,
+        "firstLogElapsed": 0.7,
+        "firstUseAt": 1809.5,
+        "linkToFirstLogMs": 30.7,
+        "linkToFirstUseMs": 31.7,
+        "nextReceiptFrame": 10,
+        "previousReceiptFrame": 9,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 25,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Grass:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Grass:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20909,
+          103867
+        ],
+        "shaderIds": [
+          49,
+          50
+        ],
+        "createdAt": 1777.9,
+        "linkedAt": 1778.7,
+        "firstLogAt": 1806.9,
+        "firstLogElapsed": 1,
+        "firstUseAt": 1808.4,
+        "linkToFirstLogMs": 28.2,
+        "linkToFirstUseMs": 29.7,
+        "nextReceiptFrame": 10,
+        "previousReceiptFrame": 9,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 26,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Dirt:IntegratedWeatherSurface",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Dirt:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20931,
+          103866
+        ],
+        "shaderIds": [
+          51,
+          52
+        ],
+        "createdAt": 1778.8,
+        "linkedAt": 1780.6,
+        "firstLogAt": 1809.5,
+        "firstLogElapsed": 0.4,
+        "firstUseAt": 1810.3,
+        "linkToFirstLogMs": 28.9,
+        "linkToFirstUseMs": 29.7,
+        "nextReceiptFrame": 10,
+        "previousReceiptFrame": 9,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 27,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Sand:TerrainEdge:IntegratedWeatherSurface",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Sand:TerrainEdge:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          27633,
+          97399
+        ],
+        "shaderIds": [
+          53,
+          54
+        ],
+        "createdAt": 1804.1,
+        "linkedAt": 1804.9,
+        "firstLogAt": 1832.7,
+        "firstLogElapsed": 0.6,
+        "firstUseAt": 1833.7,
+        "linkToFirstLogMs": 27.8,
+        "linkToFirstUseMs": 28.8,
+        "nextReceiptFrame": 12,
+        "previousReceiptFrame": 11,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 28,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Dirt:TerrainEdge:IntegratedWeatherSurface",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Dirt:TerrainEdge:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          27633,
+          97399
+        ],
+        "shaderIds": [
+          55,
+          56
+        ],
+        "createdAt": 1804.9,
+        "linkedAt": 1805.6,
+        "firstLogAt": 1833.8,
+        "firstLogElapsed": 0.7,
+        "firstUseAt": 1834.7,
+        "linkToFirstLogMs": 28.2,
+        "linkToFirstUseMs": 29.1,
+        "nextReceiptFrame": 12,
+        "previousReceiptFrame": 11,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 29,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Sand:IntegratedWeatherSurface",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Sand:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20931,
+          103866
+        ],
+        "shaderIds": [
+          57,
+          58
+        ],
+        "createdAt": 1805.7,
+        "linkedAt": 1806.3,
+        "firstLogAt": 1834.9,
+        "firstLogElapsed": 0.4,
+        "firstUseAt": 1835.5,
+        "linkToFirstLogMs": 28.6,
+        "linkToFirstUseMs": 29.2,
+        "nextReceiptFrame": 12,
+        "previousReceiptFrame": 11,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 30,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20673,
+          91826
+        ],
+        "shaderIds": [
+          59,
+          60
+        ],
+        "createdAt": 1830.8,
+        "linkedAt": 1831.5,
+        "firstLogAt": 1863.7,
+        "firstLogElapsed": 0.2,
+        "firstUseAt": 1864.3,
+        "linkToFirstLogMs": 32.2,
+        "linkToFirstUseMs": 32.8,
+        "nextReceiptFrame": 14,
+        "previousReceiptFrame": 13,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 31,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Planks:GardenStock",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Planks:GardenStock",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20710,
+          91858
+        ],
+        "shaderIds": [
+          61,
+          62
+        ],
+        "createdAt": 1831.6,
+        "linkedAt": 1832.3,
+        "firstLogAt": 1898,
+        "firstLogElapsed": 0.8,
+        "firstUseAt": 1899.2,
+        "linkToFirstLogMs": 65.7,
+        "linkToFirstUseMs": 66.9,
+        "nextReceiptFrame": 14,
+        "previousReceiptFrame": 13,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 32,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Dirt:TerrainEdge:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Dirt:TerrainEdge:IntegratedWeatherSurface",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          27610,
+          97399
+        ],
+        "shaderIds": [
+          63,
+          64
+        ],
+        "createdAt": 1893.6,
+        "linkedAt": 1895.7,
+        "firstLogAt": 2054.3,
+        "firstLogElapsed": 0.3,
+        "firstUseAt": 2055,
+        "linkToFirstLogMs": 158.6,
+        "linkToFirstUseMs": 159.3,
+        "nextReceiptFrame": 17,
+        "previousReceiptFrame": 16,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": false
+      },
+      {
+        "program": 33,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Leaves",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_COLOR",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Leaves",
+          "#define USE_FOG",
+          "#define USE_COLOR",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          22035,
+          91864
+        ],
+        "shaderIds": [
+          65,
+          66
+        ],
+        "createdAt": 1949.1,
+        "linkedAt": 1949.8,
+        "firstLogAt": 2004.9,
+        "firstLogElapsed": 0.1,
+        "firstUseAt": 2005.4,
+        "linkToFirstLogMs": 55.1,
+        "linkToFirstUseMs": 55.6,
+        "nextReceiptFrame": 19,
+        "previousReceiptFrame": 18,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 34,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.ColorPaletteMain",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_COLOR",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.ColorPaletteMain",
+          "#define USE_FOG",
+          "#define USE_COLOR",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          22079,
+          91890
+        ],
+        "shaderIds": [
+          67,
+          68
+        ],
+        "createdAt": 1950,
+        "linkedAt": 1950.5,
+        "firstLogAt": 2005.4,
+        "firstLogElapsed": 0.4,
+        "firstUseAt": 2006.2,
+        "linkToFirstLogMs": 54.9,
+        "linkToFirstUseMs": 55.7,
+        "nextReceiptFrame": 19,
+        "previousReceiptFrame": 18,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 35,
+        "shaderType": [
+          "#define SHADER_TYPE MeshDepthMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshDepthMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP",
+          "#define DEPTH_PACKING 3200"
+        ],
+        "shaderSourceLengths": [
+          15106,
+          12660
+        ],
+        "shaderIds": [
+          69,
+          70
+        ],
+        "createdAt": 1961.8,
+        "linkedAt": 1962,
+        "firstLogAt": 1962.1,
+        "firstLogElapsed": 1.5,
+        "firstUseAt": 1964.9,
+        "linkToFirstLogMs": 0.1,
+        "linkToFirstUseMs": 2.9,
+        "nextReceiptFrame": 20,
+        "previousReceiptFrame": 19,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 36,
+        "shaderType": [
+          "#define SHADER_TYPE MeshDepthMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_INSTANCING",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshDepthMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP",
+          "#define DEPTH_PACKING 3200"
+        ],
+        "shaderSourceLengths": [
+          15129,
+          12660
+        ],
+        "shaderIds": [
+          71,
+          72
+        ],
+        "createdAt": 1965,
+        "linkedAt": 1965.2,
+        "firstLogAt": 1965.2,
+        "firstLogElapsed": 2.3,
+        "firstUseAt": 1968.3,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 3.1,
+        "nextReceiptFrame": 20,
+        "previousReceiptFrame": 19,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 37,
+        "shaderType": [
+          "#define SHADER_TYPE MeshDepthMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshDepthMaterial",
+          "#define SHADER_NAME ",
+          "#define USE_SHADOWMAP",
+          "#define DEPTH_PACKING 3200"
+        ],
+        "shaderSourceLengths": [
+          15138,
+          12674
+        ],
+        "shaderIds": [
+          73,
+          74
+        ],
+        "createdAt": 1968.9,
+        "linkedAt": 1969.1,
+        "firstLogAt": 1969.1,
+        "firstLogElapsed": 2.3,
+        "firstUseAt": 1971.6,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 2.5,
+        "nextReceiptFrame": 20,
+        "previousReceiptFrame": 19,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 38,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.BirdSmall.Body",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.BirdSmall.Body",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20683,
+          91854
+        ],
+        "shaderIds": [
+          75,
+          76
+        ],
+        "createdAt": 1972.4,
+        "linkedAt": 1973.2,
+        "firstLogAt": 1973.2,
+        "firstLogElapsed": 8.2,
+        "firstUseAt": 1981.9,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 8.7,
+        "nextReceiptFrame": 20,
+        "previousReceiptFrame": 19,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 39,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.BirdSmall.Beak",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.BirdSmall.Beak",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20020,
+          89611
+        ],
+        "shaderIds": [
+          77,
+          78
+        ],
+        "createdAt": 1982.6,
+        "linkedAt": 1983.2,
+        "firstLogAt": 1983.2,
+        "firstLogElapsed": 7.8,
+        "firstUseAt": 1991.6,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 8.4,
+        "nextReceiptFrame": 20,
+        "previousReceiptFrame": 19,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 40,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.BirdSmall.Eye",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.BirdSmall.Eye",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20682,
+          92240
+        ],
+        "shaderIds": [
+          79,
+          80
+        ],
+        "createdAt": 1992.4,
+        "linkedAt": 1993.3,
+        "firstLogAt": 1993.3,
+        "firstLogElapsed": 10,
+        "firstUseAt": 2004.1,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 10.8,
+        "nextReceiptFrame": 20,
+        "previousReceiptFrame": 19,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      },
+      {
+        "program": 41,
+        "shaderType": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Planks:GardenStock",
+          "#define USE_INSTANCING",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderFragment": [
+          "#define SHADER_TYPE MeshStandardMaterial",
+          "#define SHADER_NAME Material.Planks:GardenStock",
+          "#define USE_FOG",
+          "#define USE_SHADOWMAP"
+        ],
+        "shaderSourceLengths": [
+          20744,
+          91874
+        ],
+        "shaderIds": [
+          81,
+          82
+        ],
+        "createdAt": 2006.5,
+        "linkedAt": 2009.6,
+        "firstLogAt": 2009.6,
+        "firstLogElapsed": 8.7,
+        "firstUseAt": 2019,
+        "linkToFirstLogMs": 0,
+        "linkToFirstUseMs": 9.4,
+        "nextReceiptFrame": 20,
+        "previousReceiptFrame": 19,
+        "previousReceiptModelsReady": true,
+        "nextReceiptModelsReady": true,
+        "firstUseBeforeReady": true
+      }
+    ]
+  }
+]
