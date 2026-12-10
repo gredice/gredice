@@ -43,6 +43,7 @@ import {
     useGardenPacketSource,
 } from '../scene/gardenPacketMaterials';
 import { useIdleBreathingBlockMaterial } from '../scene/IdleBreathingMotion';
+import { createWeatherSurfaceMaterialWithInactiveShader } from '../scene/inactiveMaterialShader';
 import type { ModelLodDebugMaterials } from '../scene/modelLod/modelLodDebug';
 import { createModelLodFadeMaterial } from '../scene/modelLod/modelLodFade';
 import {
@@ -68,7 +69,6 @@ import {
     getWeatherSurfaceGeometryMetadata,
 } from '../scene/weatherSurfaceGeometry';
 import {
-    createIntegratedWeatherSurfaceMaterial,
     getWeatherSurfacePluginVariantKey,
     resolveWeatherSurfacePluginMode,
     supportsIntegratedWeatherSurfaceMaterial,
@@ -598,7 +598,7 @@ function IntegratedWeatherEntityInstancesGeometry({
     ...props
 }: {
     sourceMaterial: Parameters<
-        typeof createIntegratedWeatherSurfaceMaterial
+        typeof createWeatherSurfaceMaterialWithInactiveShader
     >[0];
     weatherSurfaceMode: WeatherSurfaceMode;
 } & EntityInstancesGeometryProps) {
@@ -682,7 +682,7 @@ function IntegratedWeatherEntityInstancesGeometry({
         if (!hasIntegratedWeather) {
             return undefined;
         }
-        return createIntegratedWeatherSurfaceMaterial(sourceMaterial, {
+        return createWeatherSurfaceMaterialWithInactiveShader(sourceMaterial, {
             frost: frostUniforms,
             rain: {
                 bounds: rainBounds,

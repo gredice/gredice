@@ -201,6 +201,7 @@ export type GameSceneProps = HTMLAttributes<HTMLDivElement> & {
     gpuFramePacing?: boolean;
     enableGameProfileController?: boolean;
     profileWebGpuStaticPackets?: boolean;
+    profileOpaqueRenderer?: 'webgl' | 'webgpu';
     enableStaticOpaqueSceneCacheOcclusionFixture?: boolean;
     flags?: GameFeatureFlags;
     staticOpaqueSceneCache?: boolean;
@@ -368,6 +369,7 @@ export function GameScene({
     gpuFramePacing,
     staticOpaqueSceneCache = true,
     profileWebGpuStaticPackets,
+    profileOpaqueRenderer,
     ...rest
 }: GameSceneInnerProps) {
     useFocusPlacedBlock();
@@ -476,13 +478,23 @@ export function GameScene({
             (quality === 'high' ||
                 (quality === undefined && gameQualitySetting === 'high')),
     );
-    const staticPacketPreview = useMemo(
-        () =>
-            profileWebGpuStaticPackets
-                ? createStaticPacketPreviewConfig(qualityProfile.shadowMapSize)
-                : null,
-        [profileWebGpuStaticPackets, qualityProfile.shadowMapSize],
-    );
+    const staticPacketPreview = useMemo(() => {
+        if (profileOpaqueRenderer) {
+            return createStaticPacketPreviewConfig(
+                qualityProfile.shadowMapSize,
+                profileOpaqueRenderer === 'webgpu'
+                    ? 'webgpu-opaque'
+                    : 'webgl-opaque',
+            );
+        }
+        return profileWebGpuStaticPackets
+            ? createStaticPacketPreviewConfig(qualityProfile.shadowMapSize)
+            : null;
+    }, [
+        profileOpaqueRenderer,
+        profileWebGpuStaticPackets,
+        qualityProfile.shadowMapSize,
+    ]);
     const staticOpaqueCacheEnabled = Boolean(
         staticOpaqueSceneCache && !gardenAvatarActive,
     );

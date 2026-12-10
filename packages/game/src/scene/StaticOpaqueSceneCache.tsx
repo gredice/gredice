@@ -1916,6 +1916,9 @@ function capturedStateReason(
 const WebGpuStaticPacketPreview = lazy(
     () => import('./webgpu/WebGpuStaticPacketPreview'),
 );
+const WebGpuOpaqueGardenPreview = lazy(
+    () => import('./webgpu/WebGpuOpaqueGardenPreview'),
+);
 
 export function StaticOpaqueSceneCacheProvider({
     children,
@@ -1956,7 +1959,15 @@ export function StaticOpaqueSceneCacheProvider({
             {children}
             {staticPacketPreview ? (
                 <Suspense fallback={null}>
-                    <WebGpuStaticPacketPreview config={staticPacketPreview} />
+                    {staticPacketPreview.mode === 'webgpu' ? (
+                        <WebGpuStaticPacketPreview
+                            config={staticPacketPreview}
+                        />
+                    ) : (
+                        <WebGpuOpaqueGardenPreview
+                            config={staticPacketPreview}
+                        />
+                    )}
                 </Suspense>
             ) : enabled || profileObserved ? (
                 <StaticOpaqueSceneCacheRenderer

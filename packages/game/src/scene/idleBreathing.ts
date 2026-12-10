@@ -9,6 +9,7 @@ import {
     Vector3,
 } from 'three';
 import { getMaterialShaderHooksWithoutCloudShadowAttenuation } from './cloudShadowAttenuation';
+import { registerInactiveMaterialShader } from './inactiveMaterialShader';
 import { getModelLodMaterialSource } from './modelLod/modelLodMaterialOwnership';
 
 /**
@@ -344,6 +345,14 @@ export function bindIdleBreathingMaterial(
     material.onBeforeCompile = onBeforeCompile;
     material.customProgramCacheKey = customProgramCacheKey;
     material.needsUpdate = true;
+    registerInactiveMaterialShader(
+        material,
+        {
+            onBeforeCompile: previousCompile,
+            customProgramCacheKey: previousKey,
+        },
+        () => uniforms.grediceIdleBreathAmplitude.value === 0,
+    );
     instanceBreathingMaterials.add(material);
     return () => {
         if (material.onBeforeCompile === onBeforeCompile)
