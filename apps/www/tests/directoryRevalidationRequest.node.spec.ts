@@ -2,76 +2,49 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NextRequest } from 'next/server';
 
-test('a same-database preview edit refreshes production HTML and an isolated branch leaves it cached', async (t) => {
+test('only an authenticated edit to the WWW database invalidates its directory HTML', async (t) => {
     const paths: string[] = [];
-    let identity = 'preview';
     t.mock.module('next/cache', {
-        namedExports: {
-            revalidatePath: (path: string) => paths.push(path),
-        },
+        namedExports: { revalidatePath: (path: string) => paths.push(path) },
     });
     t.mock.module('@gredice/storage', {
-        namedExports: {
-            publicPriceEntityTypes: [],
-            publicReadDatabaseIdentity: () => identity,
-            publishPublicPriceList: () =>
-                assert.fail('Unexpected price-list publish'),
-        },
+        namedExports: { publicReadDatabaseIdentity: () => 'production' },
     });
-    const orig = { ...process.env };
+    const original = process.env.GREDICE_WWW_REVALIDATE_SECRET;
     t.after(() => {
-        process.env = orig;
+        if (original === undefined)
+            delete process.env.GREDICE_WWW_REVALIDATE_SECRET;
+        else process.env.GREDICE_WWW_REVALIDATE_SECRET = original;
     });
-    process.env.VERCEL_ENV = 'preview';
-    delete process.env.GREDICE_WWW_REVALIDATE_URL;
     process.env.GREDICE_WWW_REVALIDATE_SECRET = 'fixture';
     const { POST } = await import(
         '../app/api/revalidate/directories/for-database/route'
     );
-    const { revalidatePublicDirectoryPagesForEntityType } = await import(
-        '../../app/lib/revalidation/publicDirectoryPages'
-    );
-    let writerDatabase = 'isolated';
-    const requests: string[] = [];
-    t.mock.method(
-        globalThis,
-        'fetch',
-        async (url: string, init: RequestInit) => {
-            requests.push(String(url));
-            identity = 'production';
-            try {
-                return await POST(new NextRequest(new Request(url, init)));
-            } finally {
-                identity = writerDatabase;
-            }
-        },
-    );
-    const refresh = async (database: string) => {
-        identity = writerDatabase = database;
-        await revalidatePublicDirectoryPagesForEntityType(
-            'custom-reference',
-            'fixture edit',
-        );
-    };
-    await refresh('isolated');
-    assert.deepEqual(paths, []);
-    process.env.GREDICE_WWW_REVALIDATE_URL = 'https://www.gredice.com';
-    await refresh('isolated');
-    assert.deepEqual(paths, []);
-    await refresh('production');
-    assert.deepEqual(paths, ['/']);
-    assert.deepEqual(
-        requests,
-        Array(3).fill(
+    const request = (database: string, secret: string) =>
+        new NextRequest(
             'https://www.gredice.com/api/revalidate/directories/for-database',
-        ),
+            {
+                method: 'POST',
+                headers: {
+                    'content-type': 'application/json',
+                    'x-gredice-database': database,
+                    'x-revalidate-secret': secret,
+                },
+                body: JSON.stringify({ entityTypes: ['catalog'] }),
+            },
+        );
+
+    assert.equal(
+        (await POST(request('production', 'unauthorized'))).status,
+        401,
     );
-    const unauthorized = await POST(
-        new NextRequest(requests[0], {
-            method: 'POST',
-            headers: { 'x-gredice-database': 'production' },
-        }),
-    );
-    assert.equal(unauthorized.status, 401);
+    const isolated = await POST(request('isolated', 'fixture'));
+    assert.equal(isolated.status, 200);
+    assert.deepEqual(await isolated.json(), { revalidated: false });
+    assert.deepEqual(paths, []);
+
+    const sameDatabase = await POST(request('production', 'fixture'));
+    assert.equal(sameDatabase.status, 200);
+    assert.equal((await sameDatabase.json()).revalidated, true);
     assert.deepEqual(paths, ['/']);
 });

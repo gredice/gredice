@@ -1006,7 +1006,16 @@ export async function getEntitiesFormatted<T>(entityTypeName: string) {
 }
 
 /** Read the effective CMS fields used to render plants, without expanding unrelated references. */
-export async function getPublishedPlantSortVisuals(ids: number[]) {
+export function getPublishedPlantSortVisuals(ids: number[]) {
+    const orderedIds = [...new Set(ids)].sort((a, b) => a - b);
+    return publicReadCached(
+        JSON.stringify(['published-plant-sort-visuals', orderedIds]),
+        () => readPublishedPlantSortVisuals(orderedIds),
+        publicCatalogTables,
+    );
+}
+
+async function readPublishedPlantSortVisuals(ids: number[]) {
     const sorts = await getEntitiesRaw('plantSort', 'published', storage(), {
         ids,
     });
