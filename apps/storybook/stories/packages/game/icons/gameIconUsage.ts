@@ -13,7 +13,6 @@ import {
     Bookmark,
     Calendar,
     Check,
-    ChevronsDown,
     Close,
     Cloud,
     Comment,
@@ -36,7 +35,6 @@ import {
     Eye,
     Fence,
     FileText,
-    Footprints,
     FullWidth,
     GamepadDirectional,
     Ghost,
@@ -93,8 +91,6 @@ import {
     Wallet,
     Warning,
     Wind,
-    ZoomIn,
-    ZoomOut,
 } from '@gredice/ui/icons';
 import type { ComponentType } from 'react';
 
@@ -194,7 +190,6 @@ export const gameIconUsage = [
         Icon: ArrowUp,
         lucideName: 'ArrowUp',
         sources: [
-            'packages/game/src/hud/GardenAvatarHud.tsx',
             'packages/game/src/hud/components/weather/WeatherForecastDetails.tsx',
             'packages/game/src/hud/components/weather/WeatherNowDetails.tsx',
         ],
@@ -270,12 +265,6 @@ export const gameIconUsage = [
             'packages/game/src/shared-ui/sunflowers/SunflowerPackagesPanel.tsx',
             'packages/game/src/viewers/OutletGardenCommerce.tsx',
         ],
-    },
-    {
-        name: 'ChevronsDown',
-        Icon: ChevronsDown,
-        lucideName: 'ChevronsDown',
-        sources: ['packages/game/src/hud/GardenAvatarHud.tsx'],
     },
     {
         name: 'Close',
@@ -477,12 +466,6 @@ export const gameIconUsage = [
         Icon: FileText,
         lucideName: 'FileText',
         sources: ['apps/garden/app/racun/naplata/BillingPageClient.tsx'],
-    },
-    {
-        name: 'Footprints',
-        Icon: Footprints,
-        lucideName: 'Footprints',
-        sources: ['packages/game/src/hud/GardenAvatarHud.tsx'],
     },
     {
         name: 'FullWidth',
@@ -931,7 +914,6 @@ export const gameIconUsage = [
             'packages/game/src/shared-ui/delivery/DeliveryCancelRequestModal.tsx',
             'packages/game/src/shared-ui/delivery/DeliveryRequestGroupCard.tsx',
             'packages/game/src/shared-ui/delivery/DeliveryRequestRow.tsx',
-            'packages/game/src/shared-ui/delivery/DeliveryRequestsSection.tsx',
             'packages/game/src/shared-ui/delivery/DeliverySlotPicker.tsx',
         ],
     },
@@ -1007,18 +989,6 @@ export const gameIconUsage = [
             'packages/game/src/hud/components/weather/WeatherForecastDetails.tsx',
             'packages/game/src/hud/components/weather/WeatherNowDetails.tsx',
         ],
-    },
-    {
-        name: 'ZoomIn',
-        Icon: ZoomIn,
-        lucideName: 'ZoomIn',
-        sources: ['packages/game/src/hud/GardenAvatarHud.tsx'],
-    },
-    {
-        name: 'ZoomOut',
-        Icon: ZoomOut,
-        lucideName: 'ZoomOut',
-        sources: ['packages/game/src/hud/GardenAvatarHud.tsx'],
     },
 ] satisfies {
     name: string;

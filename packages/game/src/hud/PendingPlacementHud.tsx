@@ -2,7 +2,7 @@
 
 import { createEntityAppearanceVariantForPlacement } from '@gredice/js/entityAppearanceVariants';
 import { BlockImage } from '@gredice/ui/BlockImage';
-import { Info } from '@gredice/ui/icons';
+import { GameInformationIcon } from '@gredice/ui/GameIcons';
 import { Link } from '@gredice/ui/Link';
 import { SunflowerText } from '@gredice/ui/SunflowerVisuals';
 import { cx } from '@gredice/ui/utils';
@@ -401,7 +401,10 @@ export function PendingPlacementHud() {
                                 href={KnownPages.GrediceBlock(label)}
                                 target="_blank"
                             >
-                                <Info aria-hidden="true" className="size-4" />
+                                <GameInformationIcon
+                                    aria-hidden
+                                    className="size-5 shrink-0"
+                                />
                                 {pendingHudPlacementCopy.moreInformation}
                             </Link>
                         </div>
@@ -445,7 +448,7 @@ export function PendingPlacementHud() {
                         aria-expanded={detailsOpen}
                         className="-m-1 p-1"
                         data-pending-placement-action="details"
-                        icon={<Info aria-hidden="true" className="size-5" />}
+                        icon={<GameInformationIcon aria-hidden />}
                         label={pendingHudPlacementCopy.details}
                         onClick={() =>
                             setDetailsPlacementId(

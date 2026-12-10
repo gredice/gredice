@@ -1,0 +1,10 @@
+{
+    "mode": "Built-in image_gen",
+    "styleReferences": [
+        "packages/ui/src/GameIcons/assets/magnifier.webp",
+        "packages/game/src/hud/assets/rotate-arrow.webp"
+    ],
+    "prompt": "Generate a single new transparent raster icon for a touch button in the Gredice garden game. Use the supplied icons strictly as style references. Match chunky rounded toy proportions, painted matte materials, defined beveled edges, rich garden colors, and warm top-left lighting. Tight centered composition with a little breathing room on all sides. A very legible silhouette at 40 pixels. Isolated cutout on genuine transparency. No background, panel, coin, badge, ground, drop shadow, word, or watermark. Depict the reference magnifying glass in the same orientation, a warm sunflower-yellow circular frame and dark forest-green handle angled to bottom right. Matte pale sky-blue lens. On the very center of the lens place a single thick, bold deep navy PLUS symbol with large clearly visible arms (one horizontal and one vertical). The plus dominates the lens and is instantly readable.",
+    "processing": "Clear background alpha values below 8 of 255, trim transparent margins, resize to a 320 px maximum content edge, and center on a 336 × 336 transparent canvas. Encode as WebP with lossless alpha.",
+    "sha256": "121003ce9b85e7d4e55d14ddb496d6a46708fa60774a2f07418e65239eedc163"
+}

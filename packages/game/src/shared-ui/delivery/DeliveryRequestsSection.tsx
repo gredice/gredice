@@ -1,6 +1,7 @@
 import { Button } from '@gredice/ui/Button';
 import { Card, CardContent } from '@gredice/ui/Card';
-import { Navigate, Truck } from '@gredice/ui/icons';
+import { GameDeliveryIcon } from '@gredice/ui/GameIcons';
+import { Navigate } from '@gredice/ui/icons';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
@@ -127,7 +128,7 @@ export function DeliveryRequestsSection() {
                 <Card>
                     <CardContent>
                         <Stack spacing={4} alignItems="center" className="py-8">
-                            <Truck className="size-12 text-muted-foreground" />
+                            <GameDeliveryIcon aria-hidden className="size-12" />
                             <Typography level="h6">Nema dostava</Typography>
                             <Typography level="body3" secondary>
                                 Trenutno nema zakazanih dostava

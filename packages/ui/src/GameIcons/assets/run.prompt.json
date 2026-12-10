@@ -1,0 +1,10 @@
+{
+    "mode": "Built-in image_gen",
+    "styleReferences": [
+        "packages/ui/src/GameIcons/assets/profile.webp",
+        "packages/game/src/hud/assets/rotate-arrow.webp"
+    ],
+    "prompt": "Generate a single new transparent raster icon for a touch button in the Gredice garden game. Use the supplied icons strictly as style references. Match chunky rounded toy proportions, painted matte materials, defined beveled edges, rich garden colors, and warm top-left lighting. Tight centered composition with a little breathing room on all sides. A very legible silhouette at 40 pixels. Isolated cutout on genuine transparency. No background, panel, coin, badge, ground, drop shadow, word, or watermark. Use the reference profile gardener as the character: large straw hat, cream shirt, forest-green overalls, brown boots. Full body in a fast running pose in profile facing right, head and torso leaning forward, a very wide left-to-right stride with both legs visibly separated, both elbows bent and pumping, one near boot forward and the other back. Compact sprightly action silhouette. Show only the character.",
+    "processing": "Clear background alpha values below 8 of 255, trim transparent margins, resize to a 320 px maximum content edge, and center on a 336 × 336 transparent canvas. Encode as WebP with lossless alpha.",
+    "sha256": "59ae054998647987e46b072bedd25a373f850b17ff1e271154cbbe607cd510d1"
+}

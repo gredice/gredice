@@ -123,7 +123,9 @@ test.describe('phone tap-then-confirm placement', () => {
         );
 
         const hint = page.locator('[data-pending-placement-hint]');
-        await expect(hint).toHaveText('Povuci Kamen ili dodirni mjesto');
+        await expect(hint.locator('[aria-live="polite"]')).toHaveText(
+            'Povuci Kamen ili dodirni mjesto',
+        );
         await expect(hint).toHaveAttribute(
             'data-pending-placement-hint',
             'ready',
@@ -517,9 +519,9 @@ test.describe('phone tap-then-confirm placement', () => {
         ).toHaveAttribute('href', 'https://www.gredice.com/blokovi/kamen');
         // The item keeps waiting, and the hint keeps its text.
         await expect(state).toHaveText('Block_Stone@12,-8:r0');
-        await expect(page.locator('[data-pending-placement-hint]')).toHaveText(
-            'Povuci Kamen ili dodirni mjesto',
-        );
+        await expect(
+            page.locator('[data-pending-placement-hint] [aria-live="polite"]'),
+        ).toHaveText('Povuci Kamen ili dodirni mjesto');
 
         await info.tap();
         await expect(details).toHaveCount(0);
@@ -564,7 +566,7 @@ test.describe('phone tap-then-confirm placement', () => {
             'data-pending-placement-hint',
             'blocked',
         );
-        await expect(hint).toHaveText(
+        await expect(hint.locator('[aria-live="polite"]')).toHaveText(
             'Ovdje se ne može postaviti. Dodirni drugo mjesto.',
         );
         await expect(confirmButton(page)).toBeDisabled();
