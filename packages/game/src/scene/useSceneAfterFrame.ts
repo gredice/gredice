@@ -8,8 +8,8 @@ export function useSceneAfterFrame(callback: () => void, enabled = true) {
     const pending = useRef<number | null>(null);
     // A positive-priority renderer may intentionally skip drawing. Running
     // useFrame alone is not proof that this root submitted a scene pass.
-    useFrame(({ gl }) => {
-        pending.current = enabled ? gl.info.render.frame : null;
+    useFrame(() => {
+        pending.current = enabled ? runtime.readFrameSubmissionVersion() : null;
     }, Number.NEGATIVE_INFINITY);
     useEffect(() => {
         if (!enabled) return;
@@ -18,7 +18,7 @@ export function useSceneAfterFrame(callback: () => void, enabled = true) {
             pending.current = null;
             if (
                 beforeFrame === null ||
-                store.getState().gl.info.render.frame <= beforeFrame
+                runtime.readFrameSubmissionVersion() <= beforeFrame
             )
                 return;
             callback();
@@ -32,5 +32,5 @@ export function useSceneAfterFrame(callback: () => void, enabled = true) {
             unsubscribe();
             removeGlobalEffect();
         };
-    }, [callback, enabled, runtime, store]);
+    }, [callback, enabled, runtime]);
 }

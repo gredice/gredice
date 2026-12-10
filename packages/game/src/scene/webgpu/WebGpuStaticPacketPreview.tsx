@@ -207,10 +207,12 @@ export default function WebGpuStaticPacketPreview({
                                     : undefined;
                         }
                         active.light?.target.updateWorldMatrix(true, false);
-                        active.snapshot.draw(camera, active.light);
-                        if (active.canvas.style.display === 'none')
-                            active.showWebGpu();
-                        return;
+                        if (active.snapshot.draw(camera, active.light)) {
+                            runtime.recordWebGpuFrameSubmission();
+                            if (active.canvas.style.display === 'none')
+                                active.showWebGpu();
+                            return;
+                        }
                     }
                 }
             } catch {

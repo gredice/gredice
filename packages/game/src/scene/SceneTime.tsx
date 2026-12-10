@@ -351,7 +351,7 @@ export function SceneTimeProvider({
     }, [gl, scheduler, suspendWhenOffscreen]);
 
     useFrame(({ clock: sceneClock }) => {
-        frameStartRef.current = gl.info.render.frame;
+        frameStartRef.current = rootRuntime.readFrameSubmissionVersion();
         timeUniform.value = fixedTime ?? sceneClock.elapsedTime;
         postRenderDispatcher.markRenderedFrame();
     }, sceneTimeFramePriority);
@@ -367,7 +367,8 @@ export function SceneTimeProvider({
             flushScenePostRender: (timestampMs) => {
                 if (
                     frameStartRef.current === null ||
-                    gl.info.render.frame <= frameStartRef.current ||
+                    rootRuntime.readFrameSubmissionVersion() <=
+                        frameStartRef.current ||
                     !postRenderDispatcher.hasRenderedFramePending()
                 ) {
                     return false;
@@ -402,7 +403,6 @@ export function SceneTimeProvider({
         [
             continuousRenderLeasesEnabled,
             fixedTime,
-            gl,
             postRenderDispatcher,
             rootRuntime,
             scheduler,

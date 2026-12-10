@@ -10,6 +10,9 @@ struct View {
 @group(0) @binding(1) var shadowMap: texture_depth_2d;
 @group(0) @binding(2) var shadowSampler: sampler_comparison;
 
+// About 0.1 world units across Garden's 2000-unit orthographic depth range.
+const shadowDepthBias: f32 = 0.00005;
+
 fn webGpuClip(clip: vec4f) -> vec4f {
     return vec4f(clip.xy, (clip.z + clip.w) * 0.5, clip.w);
 }
@@ -40,7 +43,7 @@ fn cameraFragment(input: Varyings, @builtin(front_facing) front: bool) -> @locat
         let ndc = clip.xyz / clip.w;
         let uv = ndc.xy * vec2f(0.5, -0.5) + vec2f(0.5);
         if (all(uv >= vec2f(0)) && all(uv <= vec2f(1)) && ndc.z >= 0.0 && ndc.z <= 1.0) {
-            visibility = textureSampleCompareLevel(shadowMap, shadowSampler, uv, ndc.z - 0.0015);
+            visibility = textureSampleCompareLevel(shadowMap, shadowSampler, uv, ndc.z - shadowDepthBias);
         }
     }
     let shaded = clamp(input.color.rgb * (0.50 + sunlight * visibility * 0.50), vec3f(0), vec3f(1));

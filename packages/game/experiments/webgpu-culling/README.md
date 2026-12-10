@@ -13,7 +13,8 @@ The opt-in is scoped to the profile route. The Garden scene supplies live
 compiled opaque static packets, the game camera, the directional light, and CPU
 picking. The preview uploads a snapshot when packet geometry or membership
 changes, keeps indirect commands on the GPU, and reuses the shadow pass while
-the light and packet set are unchanged. Garden's scheduler drives both paths.
+the light and packet set are unchanged. Both paths acknowledge submitted
+frames through Garden's scheduler.
 A status badge identifies the active preview or a WebGL 2 fallback.
 
 The preview uses diagnostic colors and lighting for the compiled packets.
@@ -30,7 +31,8 @@ node packages/game/experiments/webgpu-culling/preview-smoke.mjs http://127.0.0.1
 ```
 
 The smoke checks the default backend, indirect color and shadow passes, camera
-movement, shadow refresh after moving the light, matching CPU picks on the
+movement, shadow refresh after moving the light, scheduler receipts on active WebGPU
+frames, matching CPU picks on the
 dense fixture, replacement of the garden packet set, and fallback after device
 loss or with WebGPU disabled. It saves screenshots and JSON in the requested
 directory.
