@@ -13,6 +13,9 @@ specific materials and meanings, such as a wooden basket or a trophy.
   The shared backpack and basket match their public HUD copies byte-for-byte.
   The public shopping basket also uses those same basket bytes.
   The backpack uses lossless WebP encoding for browser compatibility.
+  The three-arrow recycling artwork is shared by the drag target and sunflower
+  history. Its [prompt](assets/recycle.prompt.json) records the source and the
+  matching PNG at the original Garden texture URL.
 - Exports retain `SVGProps<SVGSVGElement>`. An SVG frame embeds the bitmap, so
   existing sizing, titles, accessibility attributes and event handlers still work.
 - Static imports let Next.js and Storybook bundle and cache the assets. There
