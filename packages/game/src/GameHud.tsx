@@ -10,6 +10,7 @@ import type { GardenViewMode } from './gardenViewMode';
 import { useCurrentGarden } from './hooks/useCurrentGarden';
 import { useCurrentUser } from './hooks/useCurrentUser';
 import { useGardenPackUnitPlace } from './hooks/useGardenPackUnitPlace';
+import { useHasOpened } from './hooks/useHasOpened';
 import { useMarkTutorialChecklistTaskReady } from './hooks/useTutorialChecklist';
 import { AccountHud } from './hud/AccountHud';
 import { useAdventDateSimulation } from './hud/AdventDateSimulationProvider';
@@ -48,7 +49,6 @@ import { TutorialChecklistHud } from './hud/TutorialChecklistHud';
 import { WeatherHud } from './hud/WeatherHud';
 import { WhatsNewWidget } from './hud/WhatsNewWidget';
 import { useIsLocalHudPreview } from './localPreview';
-import { AdventModal } from './modals/advent/AdventModal';
 import { GiftBoxModal } from './modals/GiftBoxModal';
 import { WoodenSignModal } from './modals/WoodenSignModal';
 import { useGameState } from './useGameState';
@@ -104,10 +104,7 @@ export function GameHud({
 }) {
     const [whatsNewOpenRequestId, setWhatsNewOpenRequestId] = useState(0);
     const overviewRequested = Boolean(useSearchParams().get('pregled'));
-    const [hasOpenedOverview, setHasOpenedOverview] = useState(false);
-    if (overviewRequested && !hasOpenedOverview) {
-        setHasOpenedOverview(true);
-    }
+    const hasOpenedOverview = useHasOpened(overviewRequested);
     const [
         raisedBedOnboardingConfirmation,
         setRaisedBedOnboardingConfirmation,
@@ -262,9 +259,13 @@ export function GameHud({
                         enabled={showLoadedAccountEconomy || isLocalHudPreview}
                     />
                 )}
-                {(showLoadedAccountEconomy || showAdventSimulation) && (
+                {(!isLocalSandbox || showAdventSimulation) && (
                     <div className={closeupHiddenHudClassName}>
-                        <AdventHud />
+                        <AdventHud
+                            showTrigger={
+                                showLoadedAccountEconomy || showAdventSimulation
+                            }
+                        />
                     </div>
                 )}
                 {showGameHud && (
@@ -423,10 +424,9 @@ export function GameHud({
                     show2DPlaceholder={viewMode === '2d'}
                 />
             )}
-            {showGameHud && (overviewRequested || hasOpenedOverview) && (
+            {showGameHud && hasOpenedOverview && (
                 <OverviewModal readOnly={isLocalHudPreview} />
             )}
-            {(!isLocalSandbox || showAdventSimulation) && <AdventModal />}
             {!isLocalSandbox && <GiftBoxModal />}
             <WoodenSignModal />
             {!isLocalSandbox && !suppressOpeningHud && (

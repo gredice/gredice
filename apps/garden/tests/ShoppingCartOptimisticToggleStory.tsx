@@ -10,10 +10,8 @@ import {
 } from '../../../packages/game/src/hooks/useShoppingCart';
 import { ShoppingCartItem } from '../../../packages/game/src/hud/components/shopping-cart/ShoppingCartItem';
 import { PaymentSuccessfulMessage } from '../../../packages/game/src/hud/PaymentSuccessfulMessage';
-import {
-    ShoppingCart,
-    ShoppingCartHud,
-} from '../../../packages/game/src/hud/ShoppingCartHud';
+import { ShoppingCart } from '../../../packages/game/src/hud/ShoppingCart';
+import { ShoppingCartHud } from '../../../packages/game/src/hud/ShoppingCartHud';
 import {
     createGameState,
     GameStateContext,

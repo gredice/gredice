@@ -12,7 +12,6 @@ import { GameFlagsContext } from '../../../packages/game/src/GameFlagsContext';
 import { AdventDateSimulationProvider } from '../../../packages/game/src/hud/AdventDateSimulationProvider';
 import { AdventHud } from '../../../packages/game/src/hud/AdventHud';
 import { AdventDateControl } from '../../../packages/game/src/hud/components/AdventDateControl';
-import { AdventModal } from '../../../packages/game/src/modals/advent/AdventModal';
 import {
     createGameState,
     GameStateContext,
@@ -95,7 +94,6 @@ export function AdventDateSimulationFixture({
                             >
                                 <AdventDateSimulationProvider>
                                     <AdventHud />
-                                    <AdventModal />
                                     {showControls && (
                                         <>
                                             <AdventDateControl />
