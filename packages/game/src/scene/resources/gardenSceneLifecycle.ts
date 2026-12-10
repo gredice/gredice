@@ -77,7 +77,10 @@ export class GardenSceneLifecycle {
     private interactive = false;
     private contextAvailable = true;
 
-    constructor(private readonly now: () => number) {
+    constructor(
+        private readonly now: () => number,
+        private readonly mark?: (stage: GardenSceneLifecycleState) => void,
+    ) {
         this.startedAtMs = now();
     }
 
@@ -91,6 +94,7 @@ export class GardenSceneLifecycle {
         this.firstNonblankFrameMs = null;
         this.interactionReadyMs = null;
         this.currentReady = false;
+        if (gardenId !== null) this.mark?.('loading');
         return true;
     }
 
@@ -111,7 +115,10 @@ export class GardenSceneLifecycle {
             this.contextAvailable
         ) {
             this.state = 'first-nonblank-frame';
-            this.firstNonblankFrameMs ??= this.now() - this.startedAtMs;
+            if (this.firstNonblankFrameMs === null) {
+                this.firstNonblankFrameMs = this.now() - this.startedAtMs;
+                if (this.gardenId != null) this.mark?.(this.state);
+            }
         }
         this.promote();
     }
@@ -151,7 +158,10 @@ export class GardenSceneLifecycle {
             this.contextAvailable
         ) {
             this.state = 'interaction-ready';
-            this.interactionReadyMs ??= this.now() - this.startedAtMs;
+            if (this.interactionReadyMs === null) {
+                this.interactionReadyMs = this.now() - this.startedAtMs;
+                if (this.gardenId != null) this.mark?.(this.state);
+            }
         }
     }
 }

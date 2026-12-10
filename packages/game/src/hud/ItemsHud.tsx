@@ -2309,7 +2309,11 @@ function PickerItem({
     );
 }
 
-export function ItemsHud() {
+export function ItemsHud({
+    preloadOnIdle = true,
+}: {
+    preloadOnIdle?: boolean;
+} = {}) {
     const { data: blockData } = useBlockData();
     const isSandbox = useIsSandboxGarden();
     const layout = useItemsHudLayout();
@@ -2340,8 +2344,11 @@ export function ItemsHud() {
     const dropTargetTone = getBlockOptionsArtTone(dropTargetArt);
 
     useEffect(
-        () => scheduleHudImagePreload(initialImagePreloads),
-        [initialImagePreloads],
+        () =>
+            preloadOnIdle
+                ? scheduleHudImagePreload(initialImagePreloads)
+                : undefined,
+        [initialImagePreloads, preloadOnIdle],
     );
 
     return (

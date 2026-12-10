@@ -1,12 +1,12 @@
 import { clientAuthenticated } from '@gredice/client';
 import { collectCursorPages } from '@gredice/js/paginationClient';
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { useGardensKeys } from './useGardens';
 
 export const gardenAccountGroupsKeys = [...useGardensKeys, 'accountGroups'];
 
-export function useGardenAccountGroups(disabled?: boolean) {
-    return useQuery({
+export function gardenAccountGroupsQueryOptions() {
+    return queryOptions({
         queryKey: gardenAccountGroupsKeys,
         queryFn: async () => {
             const endpoint = clientAuthenticated().api.accounts.gardens;
@@ -24,8 +24,14 @@ export function useGardenAccountGroups(disabled?: boolean) {
             });
         },
         retry: false,
-        enabled: !disabled,
         staleTime: 1000 * 60 * 5,
+    });
+}
+
+export function useGardenAccountGroups(disabled?: boolean) {
+    return useQuery({
+        ...gardenAccountGroupsQueryOptions(),
+        enabled: !disabled,
     });
 }
 

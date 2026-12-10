@@ -235,7 +235,6 @@ function RaisedBedHarvestBasketVisual({
 
 export function RaisedBedHarvestBaskets() {
     const { data: blockData } = useBlockData();
-    const { data: sortData } = useAllSorts();
     const { data: garden } = useCurrentGarden();
     const { data: operations } = useOperations();
     const {
@@ -369,6 +368,11 @@ export function RaisedBedHarvestBaskets() {
                   })
                 : new Map(),
         [blockData, garden, harvestBaskets],
+    );
+    const { data: sortData } = useAllSorts(
+        harvestBaskets.some(
+            (basket) => basket.state.producePlantSortIds.length > 0,
+        ),
     );
     const sortDataById = useMemo(
         () => new Map((sortData ?? []).map((sort) => [sort.id, sort])),

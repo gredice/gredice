@@ -78,6 +78,7 @@ import {
     isGeneratedPlantRaisedBedGroupVisible,
     resolveGeneratedPlantFieldLod,
 } from './generatedPlantFieldLod';
+import { needsRaisedBedPlantSorts } from './needsRaisedBedPlantSorts';
 import {
     RaisedBedGeneratedPlantBatch,
     type RaisedBedGeneratedPlantBatchInstance,
@@ -656,7 +657,6 @@ export function RaisedBedGeneratedPlantFieldBatches({
     const { data: operations } = useOperations();
     const isMock = useGameState((state) => state.isMock);
     const mockGardenProfile = useGameState((state) => state.mockGardenProfile);
-    const { data: sortData } = useAllSorts(!isMock);
     const isSandbox = useIsSandboxGarden();
     const isLocalSandbox = useGameState(
         (state) => state.localSandboxStorageKey !== null,
@@ -672,6 +672,12 @@ export function RaisedBedGeneratedPlantFieldBatches({
     const currentTime = useSnapshotTime();
     const { data: cart } = useShoppingCart(
         includePendingCartPlants && renderDetails && !isLocalSandbox && !isMock,
+    );
+    const { data: sortData } = useAllSorts(
+        !isMock &&
+            renderDetails &&
+            blocks.length > 0 &&
+            needsRaisedBedPlantSorts(currentGarden, cart),
     );
     const generatedFields = useMemo(() => {
         const fields: GeneratedPlantField[] = [];

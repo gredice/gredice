@@ -5,6 +5,7 @@ import { getLocalSandboxBlockData } from '../localSandboxBlockData';
 import type { Block } from '../types/Block';
 import type { Stack } from '../types/Stack';
 import {
+    createWaterNeighborLookup,
     resolveWaterFoamCorners,
     resolveWaterFoamEdges,
     resolveWaterRimExposure,
@@ -36,6 +37,40 @@ function stack(x: number, z: number, blocks: Block[]): Stack {
         blocks,
     };
 }
+
+describe('water neighbor lookup', () => {
+    it('checks water in every stack at a position and uses the first stack for terrain', () => {
+        const blockData = getLocalSandboxBlockData();
+        const block = waterBlock('center');
+        const center = stack(-2, -1, [block]);
+        const stacks = [
+            center,
+            stack(-3, -1, []),
+            stack(-3, -1, [grassBlock('bank')]),
+            stack(-1, -1, []),
+            stack(-1, -1, [swampWaterBlock('pool')]),
+        ];
+        const neighbors = createWaterNeighborLookup(stacks, blockData);
+        const context = { block, stack: center, blockData, neighbors };
+        assert.deepEqual(
+            resolveWaterFoamEdges(context).toArray(),
+            [1, 0, 1, 1],
+        );
+        assert.deepEqual(
+            resolveWaterRimExposure(context).edges.toArray(),
+            [1, 0, 1, 1],
+        );
+
+        const edited = createWaterNeighborLookup(
+            stacks.slice(0, -1),
+            blockData,
+        );
+        assert.deepEqual(
+            resolveWaterFoamEdges({ ...context, neighbors: edited }).toArray(),
+            [1, 1, 1, 1],
+        );
+    });
+});
 
 describe('resolveWaterFoamEdges', () => {
     it('removes foam from shared water tile edges', () => {

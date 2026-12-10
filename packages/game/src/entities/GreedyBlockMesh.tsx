@@ -1,3 +1,4 @@
+import { useStore } from '@react-three/fiber';
 import {
     createContext,
     type ReactNode,
@@ -13,9 +14,11 @@ import {
 import {
     type BufferGeometry,
     type Material,
+    type Mesh,
     MeshStandardMaterial,
 } from 'three';
 import { chunkCompilerProfileObserver } from '../scene/compiler/chunkCompilerProfile';
+import { queueGardenTerrainShader } from '../scene/gardenStartupShaderPrewarm';
 import { useSceneRenderRequest } from '../scene/SceneTime';
 import { useStaticOpaqueSceneCacheContent } from '../scene/StaticOpaqueSceneCache';
 import { liftsSnowSurface } from '../scene/weatherSurfaceMaterial';
@@ -24,9 +27,9 @@ import { type BlockFaceCoverage, indexBlockFaces } from './blockFaceCoverage';
 import { BlockFaceNeighbors } from './blockFaceNeighbors';
 import {
     blockMaterialUvMode,
-    hiddenBlockFaces,
     meshBlockSurfaces,
     prepareBlockGeometry,
+    trackHiddenBlockFaces,
 } from './greedyBlockGeometry';
 
 const Context = createContext<{
@@ -100,6 +103,19 @@ function useMeshedBlockGeometry(
         [chunkKey, own, store],
     );
     const neighbors = useBlockFaceNeighbors(chunkKey);
+    const resolveHidden = useMemo(
+        () =>
+            trackHiddenBlockFaces(
+                plan,
+                prepared && {
+                    neighbors: own?.size
+                        ? [...prepared.neighbors, own]
+                        : prepared.neighbors,
+                    hidden: prepared.hidden,
+                },
+            ),
+        [plan, own, prepared],
+    );
     const hidden = useMemo(() => {
         if (prepared) {
             const peers = neighbors.filter((faces) => faces !== own);
@@ -113,8 +129,7 @@ function useMeshedBlockGeometry(
         }
         const observer = prepared ? chunkCompilerProfileObserver() : undefined;
         const startedAt = observer ? performance.now() : 0;
-        const offsets = hiddenBlockFaces(
-            plan,
+        const offsets = resolveHidden(
             own?.size && !neighbors.includes(own)
                 ? [...neighbors, own]
                 : neighbors,
@@ -124,26 +139,22 @@ function useMeshedBlockGeometry(
             durationMs: performance.now() - startedAt,
         });
         return offsets;
-    }, [plan, neighbors, own, prepared]);
-    // Coverage may change without changing visibility in this draw.
-    const previous = useRef(hidden);
-    if (!sameOffsets(previous.current, hidden)) previous.current = hidden;
-    const stableHidden = previous.current;
+    }, [resolveHidden, neighbors, own, prepared]);
     const result = useMemo(() => {
-        if (!prepared) return meshBlockSurfaces(plan, stableHidden);
+        if (!prepared) return meshBlockSurfaces(plan, hidden);
         const observer = chunkCompilerProfileObserver();
-        if (sameOffsets(stableHidden, prepared.hidden)) {
+        if (sameOffsets(hidden, prepared.hidden)) {
             observer?.({ stage: 'terrain-worker-draw', durationMs: 0 });
             return prepared.geometry;
         }
         const startedAt = observer ? performance.now() : 0;
-        const corrected = meshBlockSurfaces(plan, stableHidden);
+        const corrected = meshBlockSurfaces(plan, hidden);
         observer?.({
             stage: 'terrain-sync-remesh',
             durationMs: performance.now() - startedAt,
         });
         return corrected;
-    }, [plan, prepared, stableHidden]);
+    }, [plan, prepared, hidden]);
     useEffect(
         () => () => {
             if (result !== plan.source && result !== prepared?.geometry)
@@ -207,12 +218,27 @@ export function GreedyBlockMesh({
         [geometry, prepared, strips, uv],
     );
     const result = useMeshedBlockGeometry(chunkKey, plan, solid, prepared);
+    const store = useStore();
+    const meshRef = useRef<Mesh>(null);
+    const hasGeometry = result.getAttribute('position').count > 0;
+    // biome-ignore lint/correctness/useExhaustiveDependencies: a newly mounted mesh or a new live material can introduce a shader variant.
+    useLayoutEffect(() => {
+        if (hasGeometry && meshRef.current)
+            queueGardenTerrainShader(store.getState().scene, meshRef.current);
+    }, [hasGeometry, material, store]);
     const requestRender = useSceneRenderRequest();
     useStaticOpaqueSceneCacheContent(result, true);
     // biome-ignore lint/correctness/useExhaustiveDependencies: a changed neighbor can replace just the optimized geometry.
     useLayoutEffect(() => {
         requestRender('block-surface-geometry', 1);
     }, [result, requestRender]);
-    if (!result.getAttribute('position').count) return null;
-    return <mesh {...meshProps} geometry={result} material={material} />;
+    if (!hasGeometry) return null;
+    return (
+        <mesh
+            ref={meshRef}
+            {...meshProps}
+            geometry={result}
+            material={material}
+        />
+    );
 }

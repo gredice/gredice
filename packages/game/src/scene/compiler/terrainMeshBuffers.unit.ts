@@ -16,6 +16,7 @@ import {
     hiddenBlockFaces,
     meshBlockSurfaces,
     prepareBlockGeometry,
+    trackHiddenBlockFaces,
 } from '../../entities/greedyBlockGeometry';
 import { createWeatherSurfaceGeometry } from '../weatherSurfaceGeometry';
 import {
@@ -183,9 +184,11 @@ test('one fused transfer matches baseline multi-source snow and neighbor meshing
         transferred.plan,
         unpackMeshGeometry(transferred.raw),
     );
-    const hiddenWithoutBank = hiddenBlockFaces(reconstructed, [
-        transferredCoverage,
-    ]);
+    const resolveVisibility = trackHiddenBlockFaces(reconstructed, {
+        neighbors: [bankCoverage, transferredCoverage],
+        hidden: new Set(transferred.hidden),
+    });
+    const hiddenWithoutBank = resolveVisibility([transferredCoverage]);
     assert.ok(hiddenWithoutBank.size < hidden.size);
     const restored = meshBlockSurfaces(reconstructed, hiddenWithoutBank);
     const expectedRestored = meshBlockSurfaces(
