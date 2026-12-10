@@ -340,6 +340,7 @@ export default async function GameProfilePage({
     searchParams: GameProfileSearchParams;
 }) {
     const params = await searchParams;
+    const profileWebGpuStaticPackets = firstValue(params.renderer) === 'webgpu';
     const mode = resolveMode(firstValue(params.mode));
     const autumnLaunchSize = resolveAutumnLaunchSize(
         firstValue(params.autumnLaunch),
@@ -349,7 +350,9 @@ export default async function GameProfilePage({
         : null;
     const renderDetails = firstValue(params.details) !== '0';
     const deferDetails =
-        renderDetails && firstValue(params.deferDetails) === '1';
+        !profileWebGpuStaticPackets &&
+        renderDetails &&
+        firstValue(params.deferDetails) === '1';
     const showLegend = firstValue(params.legend) !== '0';
     const soundEnabled = firstValue(params.sound) === '1';
     const leafWind = resolveGameProfileLeafWind(firstValue(params.leafWind));
@@ -385,9 +388,11 @@ export default async function GameProfilePage({
         firstValue(params.avatar),
         mockGardenProfile !== 'fauna-heavy',
     );
-    const staticSceneCacheMode = resolveGameProfileStaticSceneCache(
-        firstValue(params.staticSceneCache),
-    );
+    const staticSceneCacheMode = profileWebGpuStaticPackets
+        ? 'legacy'
+        : resolveGameProfileStaticSceneCache(
+              firstValue(params.staticSceneCache),
+          );
     const staticSceneCacheOcclusionFixture =
         staticSceneCacheMode === 'cache' &&
         resolveGameProfileStaticSceneCacheOcclusionFixture(
@@ -553,6 +558,7 @@ export default async function GameProfilePage({
                 noSound={!soundEnabled}
                 coordinateInitialReveal={deferDetails}
                 renderDetails={deferDetails ? undefined : renderDetails}
+                profileWebGpuStaticPackets={profileWebGpuStaticPackets}
                 staticOpaqueSceneCache={staticSceneCacheMode === 'cache'}
                 weather={
                     leafWind === undefined

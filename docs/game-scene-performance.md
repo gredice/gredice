@@ -10,7 +10,18 @@ production profiling and physical-device acceptance.
 
 The [WebGPU static-packet culling replay](../packages/game/experiments/webgpu-culling/README.md)
 uses Garden's retained dense scene to compare CPU culling with GPU-selected
-indirect draws and verify shadow depth and CPU picking parity.
+indirect draws and verify shadow depth and CPU picking parity. The same kernel
+also drives the opt-in static-packet preview on the Garden profile route.
+
+Before changing the default renderer, port the Garden GLSL material hooks and
+effects to WebGPU-compatible materials, then verify terrain, transparent
+layers, weather, fauna, outlines, and capture paths on the full scene. The
+WebGL render cache, GPU pacing, shader warmup, timers, and context recovery each
+need a WebGPU implementation or a measured reason to retire that path. Keep CPU
+picking and game state independent of GPU visibility. Validate visual shadow
+and picking parity, live garden edits and switches, and device-loss fallback.
+Use paired full-scene CPU profiles and peak memory measurements on supported
+physical desktop and mobile devices before promoting the renderer.
 
 Date: 2026-04-29
 

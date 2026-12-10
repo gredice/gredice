@@ -3,8 +3,10 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import {
     createContext,
+    lazy,
     type PropsWithChildren,
     type ReactNode,
+    Suspense,
     useCallback,
     useContext,
     useEffect,
@@ -269,6 +271,8 @@ export class StaticOpaqueSceneCacheRegistry {
         if (requestRender) this.onInvalidate();
     }
 }
+
+import { StaticPacketPreviewContext } from './webgpu/staticPacketPreviewContext';
 
 const StaticOpaqueSceneCacheContext =
     createContext<StaticOpaqueSceneCacheRegistry | null>(null);
@@ -1909,6 +1913,10 @@ function capturedStateReason(
     return framebufferSupported ? reason : 'unsupported';
 }
 
+const WebGpuStaticPacketPreview = lazy(
+    () => import('./webgpu/WebGpuStaticPacketPreview'),
+);
+
 export function StaticOpaqueSceneCacheProvider({
     children,
     enabled,
@@ -1922,6 +1930,7 @@ export function StaticOpaqueSceneCacheProvider({
     wireframe: boolean;
 }>) {
     const requestRender = useSceneRenderRequest();
+    const staticPacketPreview = useContext(StaticPacketPreviewContext);
     const startupShaderPrewarm = useContext(GardenStartupShaderPrewarmContext);
     const registry = useMemo(
         () =>
@@ -1945,7 +1954,11 @@ export function StaticOpaqueSceneCacheProvider({
     return (
         <StaticOpaqueSceneCacheContext.Provider value={registry}>
             {children}
-            {enabled || profileObserved ? (
+            {staticPacketPreview ? (
+                <Suspense fallback={null}>
+                    <WebGpuStaticPacketPreview config={staticPacketPreview} />
+                </Suspense>
+            ) : enabled || profileObserved ? (
                 <StaticOpaqueSceneCacheRenderer
                     enabled={enabled}
                     interactionActive={interactionActive}

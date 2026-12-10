@@ -7,6 +7,15 @@
  * retained non-indexed triangle stream. Each packet owns one full-draw slot
  * followed by one slot per source range. A camera-only dispatch keeps the
  * previous shadow commands available for reuse.
+ *
+ * @param {{
+ *     device: GPUDevice,
+ *     code: string,
+ *     packets: Uint32Array<ArrayBuffer>,
+ *     spheres: Float32Array<ArrayBuffer>,
+ *     ranges: Uint32Array<ArrayBuffer>,
+ *     slots: number,
+ * }} snapshot
  */
 export async function createStaticPacketCuller({
     device,
@@ -116,6 +125,7 @@ export async function createStaticPacketCuller({
             commands,
             commandBytes,
             destroy,
+            /** @param {GPUCommandEncoder} encoder @param {Float32Array<ArrayBuffer>} planes */
             encode(encoder, planes, viewCount = 2) {
                 if (
                     (viewCount !== 1 && viewCount !== 2) ||

@@ -420,7 +420,7 @@ class PacketVisibility {
 
     constructor(
         readonly groups: readonly Sphere[],
-        private readonly ranges: readonly PacketRange[],
+        readonly ranges: readonly PacketRange[],
     ) {}
 
     drawCount(index: number, camera: Camera, matrix: Matrix4) {
@@ -545,8 +545,8 @@ export class StaticRenderPacketVisibilityMesh extends Mesh<
         geometry: BufferGeometry,
         material: StaticRenderPacket['material'],
         readonly range: DrawRange,
-        private readonly group: number | undefined,
-        private readonly visibility: PacketVisibility,
+        readonly group: number | undefined,
+        readonly visibility: PacketVisibility,
         private readonly ranges: StaticRenderPacketDrawRanges,
         private readonly rangeIndex?: number,
     ) {
@@ -642,8 +642,8 @@ export class StaticRenderPacketVisibilityInstancedMesh extends InstancedMesh<
         geometry: BufferGeometry,
         material: StaticRenderPacket['material'],
         readonly range: DrawRange,
-        private readonly group: number | undefined,
-        private readonly visibility: PacketVisibility,
+        readonly group: number | undefined,
+        readonly visibility: PacketVisibility,
         private readonly ranges: StaticRenderPacketDrawRanges,
         private readonly rangeIndex?: number,
     ) {
@@ -847,8 +847,8 @@ class NativeStaticRenderPacketMesh extends InstancedMesh<
         geometry: BufferGeometry,
         material: Material,
         private readonly authoredCount: number,
-        private readonly group: number | undefined,
-        private readonly visibility: PacketVisibility,
+        readonly group: number | undefined,
+        readonly visibility: PacketVisibility,
         private readonly ranges: StaticRenderPacketDrawRanges,
     ) {
         super(geometry, material, authoredCount);
@@ -908,6 +908,22 @@ class NativeStaticRenderPacketMesh extends InstancedMesh<
     }
     override onAfterShadow() {
         this.ranges.leaveInstances(this);
+    }
+}
+
+/** Read the aggregate once. The source meshes retain their CPU picking ranges. */
+export function readStaticRenderPacketCullingSource(object: Object3D) {
+    if (
+        object instanceof NativeStaticRenderPacketMesh ||
+        object instanceof StaticRenderPacketVisibilityMesh ||
+        object instanceof StaticRenderPacketVisibilityInstancedMesh
+    ) {
+        return {
+            aggregate: object.group === undefined,
+            groups: object.visibility.groups,
+            ranges: object.visibility.ranges,
+            native: object instanceof NativeStaticRenderPacketMesh,
+        };
     }
 }
 
