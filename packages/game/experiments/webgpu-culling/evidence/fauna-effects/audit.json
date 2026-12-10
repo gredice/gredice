@@ -1,0 +1,464 @@
+{
+  "metrics": {
+    "pace mainThreadTaskCpuMsPerFrame": {
+      "webgl": 3.1597361111111106,
+      "webgpu": 3.439894444444444,
+      "delta": 0.2801583333333335,
+      "percent": 8.866510476877032,
+      "pairedMedian": 0.2801583333333335,
+      "range": [
+        -0.21094999999999997,
+        0.42246645121575854
+      ],
+      "lower": 1,
+      "samples": {
+        "webgpu": [
+          3.4140027777777777,
+          3.4514361111111107,
+          3.6363888888888884,
+          3.439894444444444,
+          3.244324099722992
+        ],
+        "webgl": [
+          3.6249527777777777,
+          3.126008333333333,
+          3.21392243767313,
+          3.1597361111111106,
+          3.148366666666666
+        ]
+      }
+    },
+    "pace submissionIntervalMs.p95": {
+      "webgl": 31.90000009536743,
+      "webgpu": 31,
+      "delta": -0.9000000953674316,
+      "percent": -2.8213169049429943,
+      "pairedMedian": -1.2000000476837158,
+      "range": [
+        -2.9999998807907104,
+        2.700000047683716
+      ],
+      "lower": 3,
+      "samples": {
+        "webgpu": [
+          31.100000023841858,
+          31,
+          33.299999952316284,
+          30.800000071525574,
+          27.800000071525574
+        ],
+        "webgl": [
+          28.399999976158142,
+          32.200000047683716,
+          31.90000009536743,
+          33.799999952316284,
+          29.200000047683716
+        ]
+      }
+    },
+    "pace submittedFps": {
+      "webgl": 59.98300481530232,
+      "webgpu": 59.92309869001448,
+      "delta": -0.05990612528784567,
+      "percent": -0.0998718311500224,
+      "pairedMedian": 0.056800090220676225,
+      "range": [
+        -0.19227237882997628,
+        0.2772750930578809
+      ],
+      "lower": 2,
+      "samples": {
+        "webgpu": [
+          59.95303678784951,
+          59.92309869001448,
+          59.87426404550444,
+          59.79073243647235,
+          60.14761992035857
+        ],
+        "webgl": [
+          59.67576169479163,
+          59.8662985997938,
+          59.98471303712073,
+          59.98300481530232,
+          60.00300015000751
+        ]
+      }
+    },
+    "gpu gpu.p50": {
+      "webgl": 5.567791,
+      "webgpu": 4.85505,
+      "delta": -0.7127409999999994,
+      "percent": -12.80114501424352,
+      "pairedMedian": -0.7127409999999994,
+      "range": [
+        -0.7783220000000002,
+        -0.4049909999999999
+      ],
+      "lower": 3,
+      "samples": {
+        "webgpu": [
+          4.85505,
+          4.820802,
+          4.903258
+        ],
+        "webgl": [
+          5.567791,
+          5.599124,
+          5.308249
+        ]
+      }
+    },
+    "gpu gpu.p95": {
+      "webgl": 14.051041,
+      "webgpu": 11.204329,
+      "delta": -2.846712,
+      "percent": -20.259794274317468,
+      "pairedMedian": -2.421968999999999,
+      "range": [
+        -2.932545000000001,
+        -2.1939610000000016
+      ],
+      "lower": 3,
+      "samples": {
+        "webgpu": [
+          11.629072,
+          11.15158,
+          11.204329
+        ],
+        "webgl": [
+          14.051041,
+          13.345541,
+          14.136874
+        ]
+      }
+    },
+    "shadow-gpu gpu.p50": {
+      "webgl": 5.981958,
+      "webgpu": 5.207712,
+      "delta": -0.7742459999999998,
+      "percent": -12.943019660117972,
+      "pairedMedian": -0.5313680000000005,
+      "range": [
+        -1.126163,
+        0.398987
+      ],
+      "lower": 2,
+      "samples": {
+        "webgpu": [
+          6.380945,
+          5.057631,
+          5.207712
+        ],
+        "webgl": [
+          5.981958,
+          5.588999,
+          6.333875
+        ]
+      }
+    },
+    "shadow-gpu gpu.p95": {
+      "webgl": 14.024249,
+      "webgpu": 11.634823,
+      "delta": -2.3894259999999985,
+      "percent": -17.03781785391858,
+      "pairedMedian": -2.1139209999999995,
+      "range": [
+        -2.3894259999999985,
+        -1.4549489999999992
+      ],
+      "lower": 3,
+      "samples": {
+        "webgpu": [
+          13.101634,
+          11.634823,
+          11.167412
+        ],
+        "webgl": [
+          14.556583,
+          14.024249,
+          13.281333
+        ]
+      }
+    }
+  },
+  "byMode": {
+    "pace": {
+      "webgl": {
+        "submits": 1801,
+        "glCalls": 1801,
+        "sourceRenders": 0,
+        "timerCount": 0,
+        "missedReceipts": 0,
+        "shadowPasses": 0
+      },
+      "webgpu": {
+        "submits": 1801,
+        "glCalls": 0,
+        "sourceRenders": 0,
+        "timerCount": 0,
+        "missedReceipts": 0,
+        "shadowPasses": 0
+      }
+    },
+    "gpu": {
+      "webgl": {
+        "submits": 542,
+        "glCalls": 542,
+        "sourceRenders": 0,
+        "timerCount": 542,
+        "missedReceipts": 0,
+        "shadowPasses": 0
+      },
+      "webgpu": {
+        "submits": 542,
+        "glCalls": 0,
+        "sourceRenders": 0,
+        "timerCount": 542,
+        "missedReceipts": 0,
+        "shadowPasses": 0
+      }
+    },
+    "shadow-gpu": {
+      "webgl": {
+        "submits": 542,
+        "glCalls": 542,
+        "sourceRenders": 0,
+        "timerCount": 542,
+        "missedReceipts": 0,
+        "shadowPasses": 0
+      },
+      "webgpu": {
+        "submits": 540,
+        "glCalls": 0,
+        "sourceRenders": 0,
+        "timerCount": 540,
+        "missedReceipts": 0,
+        "shadowPasses": 36
+      }
+    }
+  },
+  "draws": {
+    "grounding": {
+      "min": 2,
+      "max": 3,
+      "frames": 5768
+    },
+    "Butterfly/dense-profile-flowers:1": {
+      "min": 30,
+      "max": 30,
+      "frames": 5768
+    },
+    "Particles:water": {
+      "min": 12,
+      "max": 24,
+      "frames": 5768
+    },
+    "Bird/home-profile-detail:BirdHouse:-5:4": {
+      "min": 15,
+      "max": 15,
+      "frames": 5768
+    },
+    "Bird/home-profile-detail:BirdHouse:-6:-8": {
+      "min": 15,
+      "max": 15,
+      "frames": 5768
+    },
+    "Particles:leaf": {
+      "min": 48,
+      "max": 48,
+      "frames": 5768
+    }
+  },
+  "renderers": {
+    "webgl": {
+      "adapter": null,
+      "glRenderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+      "census": {
+        "texturedMeshes": 38,
+        "terrainMeshes": 109,
+        "instanceCount": 204,
+        "triangleCount": 90692,
+        "excludedMaterials": []
+      },
+      "staticMeshes": 202,
+      "packets": 342,
+      "shadow": [
+        2048,
+        2048
+      ],
+      "lights": 3,
+      "shadowLights": 1,
+      "garden": [
+        625,
+        661
+      ]
+    },
+    "webgpu": {
+      "adapter": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "description": "",
+        "isFallbackAdapter": false
+      },
+      "glRenderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+      "census": {
+        "texturedMeshes": 38,
+        "terrainMeshes": 109,
+        "instanceCount": 204,
+        "triangleCount": 90692,
+        "excludedMaterials": []
+      },
+      "staticMeshes": 202,
+      "packets": 342,
+      "shadow": [
+        2048,
+        2048
+      ],
+      "lights": 3,
+      "shadowLights": 1,
+      "garden": [
+        625,
+        661
+      ]
+    }
+  },
+  "warnings": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+  ],
+  "visualErrors": [],
+  "imageErrors": {
+    "settled": {
+      "pixels": 921600,
+      "rgbMeanAbsoluteError": 0.9029213686342593,
+      "pixelsAbove16": 8234,
+      "pixelsAbove32": 2426
+    },
+    "moved": {
+      "pixels": 921600,
+      "rgbMeanAbsoluteError": 0.9017552806712963,
+      "pixelsAbove16": 8216,
+      "pixelsAbove32": 2407
+    },
+    "refreshed": {
+      "pixels": 921600,
+      "rgbMeanAbsoluteError": 2.274968171296296,
+      "pixelsAbove16": 7575,
+      "pixelsAbove32": 1916
+    }
+  },
+  "activityPixels": {
+    "Bird": {
+      "webglPixels": 643,
+      "webgpuPixels": 642,
+      "channelThreshold": 2,
+      "union": 649,
+      "intersection": 636,
+      "overlap": 0.9799691833590138,
+      "rgbMeanAbsoluteError": 4.903954802259887,
+      "signedDeltaMeanAbsoluteError": 5.46276322547509,
+      "region": {
+        "left": 408,
+        "top": 340,
+        "width": 391,
+        "height": 75
+      }
+    },
+    "Bird-1": {
+      "webglPixels": 323,
+      "webgpuPixels": 325,
+      "channelThreshold": 2,
+      "union": 327,
+      "intersection": 321,
+      "overlap": 0.981651376146789,
+      "rgbMeanAbsoluteError": 4.318042813455658,
+      "signedDeltaMeanAbsoluteError": 4.833843017329256,
+      "region": {
+        "left": 408,
+        "top": 340,
+        "width": 37,
+        "height": 34
+      }
+    },
+    "Bird-2": {
+      "webglPixels": 320,
+      "webgpuPixels": 317,
+      "channelThreshold": 2,
+      "union": 322,
+      "intersection": 315,
+      "overlap": 0.9782608695652174,
+      "rgbMeanAbsoluteError": 5.49896480331263,
+      "signedDeltaMeanAbsoluteError": 6.101449275362318,
+      "region": {
+        "left": 762,
+        "top": 381,
+        "width": 37,
+        "height": 34
+      }
+    },
+    "Butterfly": {
+      "webglPixels": 172,
+      "webgpuPixels": 171,
+      "channelThreshold": 2,
+      "union": 173,
+      "intersection": 170,
+      "overlap": 0.9826589595375722,
+      "rgbMeanAbsoluteError": 6.1117533718689785,
+      "signedDeltaMeanAbsoluteError": 6.682080924855492,
+      "region": {
+        "left": 713,
+        "top": 257,
+        "width": 34,
+        "height": 23
+      }
+    },
+    "grounding": {
+      "webglPixels": 634,
+      "webgpuPixels": 634,
+      "channelThreshold": 2,
+      "union": 635,
+      "intersection": 633,
+      "overlap": 0.9968503937007874,
+      "rgbMeanAbsoluteError": 1.4125984251968504,
+      "signedDeltaMeanAbsoluteError": 0.27664041994750654,
+      "region": {
+        "left": 407,
+        "top": 353,
+        "width": 395,
+        "height": 70
+      }
+    },
+    "leaf": {
+      "webglPixels": 380,
+      "webgpuPixels": 387,
+      "channelThreshold": 2,
+      "union": 398,
+      "intersection": 369,
+      "overlap": 0.9271356783919598,
+      "rgbMeanAbsoluteError": 2.6658291457286434,
+      "signedDeltaMeanAbsoluteError": 2.803182579564489,
+      "region": {
+        "left": 551,
+        "top": 312,
+        "width": 148,
+        "height": 117
+      }
+    },
+    "water": {
+      "webglPixels": 281,
+      "webgpuPixels": 283,
+      "channelThreshold": 2,
+      "union": 293,
+      "intersection": 271,
+      "overlap": 0.9249146757679181,
+      "rgbMeanAbsoluteError": 4.44254835039818,
+      "signedDeltaMeanAbsoluteError": 4.789533560864619,
+      "region": {
+        "left": 431,
+        "top": 270,
+        "width": 125,
+        "height": 74
+      }
+    }
+  }
+}

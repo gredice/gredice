@@ -98,3 +98,16 @@ A separate frozen-pose depth check kept each subject's own depth state and
 removed the opaque scenery's depth writes. Both renderers fully hid a bird
 behind the tree and partially hid both particle bursts. Restoring scene depth
 reproduced the original masks pixel-for-pixel.
+
+The full-resolution panels show WebGL 2, native WebGPU and the amplified RGB
+pixel difference from left to right. The depth panels show WebGL 2 above WebGPU.
+
+[Settled camera](evidence/fauna-effects/comparison-settled.webp) · [Moved camera](evidence/fauna-effects/comparison-moved.webp) · [Moved light](evidence/fauna-effects/comparison-refreshed.webp) · [Per-run results and pixel measurements](evidence/fauna-effects/audit.json)
+
+| Subject | Isolated contribution | Depth cutaway |
+|---|---|---|
+| Birds | [First bird](evidence/fauna-effects/detail-Bird-1.png) · [Second bird](evidence/fauna-effects/detail-Bird-2.png) | [Tree canopy](evidence/fauna-effects/depth-bird.png) |
+| Butterfly | [Wings and body](evidence/fauna-effects/detail-Butterfly.png) | |
+| Grounding shadows | [Contact with ground](evidence/fauna-effects/detail-grounding.png) | |
+| Leaves | [Leaf burst](evidence/fauna-effects/detail-leaf.png) | [Leaf occlusion](evidence/fauna-effects/depth-leaf.png) |
+| Water | [Droplets](evidence/fauna-effects/detail-water.png) | [Water occlusion](evidence/fauna-effects/depth-water.png) |
