@@ -632,21 +632,40 @@ test('remembered returning user sees login even when the expired account cookie 
     await expect(page.getByTitle(/zvuk/u)).toBeVisible({ timeout: 15_000 });
 });
 
-test('loads signed-in landing page HUD without immediate runtime failures', async ({
+test('loads the signed-in garden by fetching blocks during account bootstrap', async ({
     page,
 }) => {
+    test.setTimeout(20_000);
     const failures = collectRuntimeFailures(page);
-    await mockGardenApi(page, true);
+    await mockGardenApi(page, true, { withBlockData: true, withGarden: true });
+    const catalogRoute = '**/api/gredice/api/directories/entities/block?**';
+    let catalogRequests = 0;
+    await page.route(catalogRoute, (route) => {
+        catalogRequests++;
+        return route.fallback();
+    });
+    const catalogDuringBootstrap = page.waitForRequest(catalogRoute);
+    await page.route(
+        '**/api/gredice/api/accounts/gardens?**',
+        async (route) => {
+            await catalogDuringBootstrap;
+            await route.fallback();
+        },
+    );
 
     const response = await page.goto('/');
 
     expect(response?.ok()).toBe(true);
     await expect(page).toHaveTitle(/Gredice/);
+    await expect(
+        page.locator('canvas[data-garden-initial-reveal="ready"]'),
+    ).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTitle(/zvuk/u)).toBeVisible({ timeout: 15_000 });
     await expect(
         page.getByRole('button', { name: 'Prijava', exact: true }),
     ).toHaveCount(0);
     await expectNoImmediateRuntimeFailures(page, failures);
+    expect(catalogRequests).toBe(1);
 });
 
 test('hides Advent even on a direct link when discovery has no campaign', async ({

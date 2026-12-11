@@ -25,6 +25,19 @@ function stack(blocks: Block[]): Stack {
 describe('getStackHeight', () => {
     const localBlockHeight = 0.4;
 
+    it('does not report missing terrain while the catalogue is unavailable', (t) => {
+        const log = t.mock.method(console, 'error', () => undefined);
+        const terrain = block('grass', 'Block_Grass');
+        const currentStack = stack([terrain]);
+
+        assert.equal(getStackBlockHeight(undefined, currentStack, terrain), 0);
+        assert.equal(getStackBlockHeight(null, currentStack, terrain), 0);
+        assert.equal(log.mock.callCount(), 0);
+
+        assert.equal(getStackBlockHeight([], currentStack, terrain), 0);
+        assert.equal(log.mock.callCount(), 1);
+    });
+
     it('collapses water directly above shaped terrain into the support height', () => {
         const sandEdge = block('sand-edge', 'Block_Sand_Angle');
         const bottomWater = block('water-bottom', 'Block_Water');

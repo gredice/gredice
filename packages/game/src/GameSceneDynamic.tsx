@@ -8,6 +8,7 @@ import { useGameAnalytics } from './analytics/GameAnalyticsContext';
 import { GardenSceneLoadTelemetry } from './analytics/gardenSceneLoadTelemetry';
 import { GameLoadingContext } from './GameLoadingContext';
 import type { GameSceneProps } from './GameScene';
+import { blockCatalogQueryOptions } from './hooks/blockCatalogQuery';
 import { gardenAccountGroupsQueryOptions } from './hooks/useGardenAccountGroups';
 import { GardenLoadingIndicator } from './indicators/GardenLoadingIndicator';
 import type { GardenLoadingStage } from './indicators/gardenLoadingProgress';
@@ -32,6 +33,7 @@ export function GameSceneDynamic(props: GameSceneProps) {
     const winterMode = props.winterMode ?? 'summer';
     useEffect(() => {
         if (loadAccountGardens) {
+            void queryClient.prefetchQuery(blockCatalogQueryOptions);
             const gardenParam = new URLSearchParams(window.location.search).get(
                 'vrt',
             );
