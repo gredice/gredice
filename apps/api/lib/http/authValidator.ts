@@ -85,7 +85,9 @@ async function getAuthContextFromAccessToken(
         }
 
         if (dbUser.isTemporary) {
-            await touchTemporaryUserActivityBestEffort(dbUser.id);
+            await touchTemporaryUserActivityBestEffort(dbUser.id, {
+                lastActiveAt: dbUser.lastActiveAt,
+            });
         }
 
         return {
@@ -149,7 +151,9 @@ export function authValidator(
         }
 
         if (dbUser.isTemporary) {
-            await touchTemporaryUserActivityBestEffort(dbUser.id);
+            await touchTemporaryUserActivityBestEffort(dbUser.id, {
+                lastActiveAt: dbUser.lastActiveAt,
+            });
         }
 
         const newAccessToken = await createJwt(

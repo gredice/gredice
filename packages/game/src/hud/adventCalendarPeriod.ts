@@ -1,6 +1,3 @@
-const discoveryInterval = 5 * 60_000;
-const activeInterval = 60_000;
-
 type AdventPeriod = {
     status: 'upcoming' | 'active' | 'closed';
     serverTime: string;
@@ -9,24 +6,30 @@ type AdventPeriod = {
     nextOpensAt: string | null;
 };
 
-export function getAdventRefreshInterval(
+export function getAdventRefreshAt(
     campaign: AdventPeriod | null | undefined,
     receivedAt: number,
-    now = Date.now(),
+    days: readonly { closesAt: string }[] = [],
 ) {
-    if (!campaign || campaign.status === 'closed') return discoveryInterval;
+    if (!campaign || campaign.status === 'closed') return null;
 
-    const active = campaign.status === 'active';
-    const boundary = active
-        ? (campaign.nextOpensAt ?? campaign.endsAt)
-        : campaign.startsAt;
-    const remaining =
-        Date.parse(boundary) -
-        Date.parse(campaign.serverTime) -
-        Math.max(0, now - receivedAt);
-    const interval = active ? activeInterval : discoveryInterval;
-    if (!Number.isFinite(remaining)) return interval;
+    const serverTime = Date.parse(campaign.serverTime);
+    let boundary = Date.parse(
+        campaign.status === 'upcoming'
+            ? campaign.startsAt
+            : (campaign.nextOpensAt ?? campaign.endsAt),
+    );
+    // Doors can expire during the final grace period even if none will open.
+    for (const { closesAt } of days) {
+        const closingTime = Date.parse(closesAt);
+        if (closingTime > serverTime && closingTime < boundary) {
+            boundary = closingTime;
+        }
+    }
 
-    // At a boundary, fetch fresh state instead of deriving the next day locally.
-    return Math.max(1_000, Math.min(interval, remaining));
+    const remaining = boundary - serverTime;
+    // Use the server clock offset so a skewed device still refreshes at the door boundary.
+    return Number.isFinite(remaining) && remaining > 0
+        ? receivedAt + remaining
+        : null;
 }

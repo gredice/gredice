@@ -88,6 +88,7 @@ import {
     getUnreadRaisedBedImageNotificationIdsForGarden,
     getUnreadRaisedBedNotificationsForGarden,
     getUserLikedGardenIdsPage,
+    isGardenOwnedByAccount,
     isPlantStatusEffectiveDateAllowed,
     knownEvents,
     knownEventTypes,
@@ -1340,8 +1341,7 @@ const app = {
             }
 
             const { accountId, userId } = context.get('authContext');
-            const garden = await getGarden(gardenIdNumber);
-            if (!garden || garden.accountId !== accountId) {
+            if (!(await isGardenOwnedByAccount(gardenIdNumber, accountId))) {
                 return context.json({ error: 'Garden not found' }, 404);
             }
 
@@ -1387,8 +1387,7 @@ const app = {
             }
 
             const { accountId, userId } = context.get('authContext');
-            const garden = await getGarden(gardenIdNumber);
-            if (!garden || garden.accountId !== accountId) {
+            if (!(await isGardenOwnedByAccount(gardenIdNumber, accountId))) {
                 return context.json({ error: 'Garden not found' }, 404);
             }
 

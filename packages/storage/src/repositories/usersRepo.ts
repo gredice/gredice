@@ -38,7 +38,7 @@ type DatabaseClient = StorageClient | TransactionClient;
 
 const temporaryAccountInactivityDays = 30;
 const temporaryUserNameMaxAttempts = 12;
-const temporaryActivityTouchIntervalMs = 60 * 60 * 1000;
+export const temporaryActivityTouchIntervalMs = 60 * 60 * 1000;
 
 export interface OAuthUserData {
     email: string;
@@ -398,7 +398,7 @@ export async function touchTemporaryUserActivity(
         now.getTime() - temporaryActivityTouchIntervalMs,
     );
 
-    await storage()
+    const [updated] = await storage()
         .update(users)
         .set({ lastActiveAt: now })
         .where(
@@ -408,7 +408,9 @@ export async function touchTemporaryUserActivity(
                 ne(users.lastActiveAt, new Date(0)),
                 options?.force ? sql`true` : lt(users.lastActiveAt, threshold),
             ),
-        );
+        )
+        .returning({ id: users.id });
+    return Boolean(updated);
 }
 
 export async function retireTemporaryUserForCleanup(userId: string) {

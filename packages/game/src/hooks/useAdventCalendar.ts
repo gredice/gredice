@@ -1,6 +1,7 @@
 import { clientAuthenticated, clientPublic } from '@gredice/client';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { getAdventRefreshInterval } from '../hud/adventCalendarPeriod';
+import { focusManager, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { getAdventRefreshAt } from '../hud/adventCalendarPeriod';
 import { useGameState } from '../useGameState';
 import {
     AdventRequestError,
@@ -11,7 +12,6 @@ import { currentAccountKeys, useCurrentAccount } from './useCurrentAccount';
 import { useCurrentUser } from './useCurrentUser';
 
 export const adventDiscoveryKey = ['occasions', 'advent', 'active'];
-const failedRefreshInterval = 60_000;
 
 export function useAdventCalendar(live = true) {
     const enabled = useGameState(
@@ -44,22 +44,13 @@ export function useAdventCalendar(live = true) {
         staleTime: 30_000,
         refetchOnWindowFocus: 'always',
         refetchOnReconnect: 'always',
-        refetchInterval: ({ state }) =>
-            state.status === 'error'
-                ? failedRefreshInterval
-                : getAdventRefreshInterval(
-                      state.data?.campaign,
-                      state.dataUpdatedAt,
-                  ),
     });
     const campaign = discovery.isSuccess ? discovery.data.campaign : null;
+    const campaignId = campaign?.id;
+    const accountId = account.isSuccess ? account.data?.id : undefined;
     const scope =
-        userId && account.isSuccess && account.data?.id && campaign
-            ? {
-                  campaignId: campaign.id,
-                  accountId: account.data.id,
-                  userId,
-              }
+        campaignId && accountId && userId
+            ? { campaignId, accountId, userId }
             : null;
     const request = adventCalendarQuery(scope);
     const calendarQuery = useQuery({
@@ -87,16 +78,44 @@ export function useAdventCalendar(live = true) {
         refetchOnReconnect: 'always',
         refetchOnWindowFocus: 'always',
         retry: false,
-        refetchInterval: ({ state }) =>
-            state.status === 'error'
-                ? failedRefreshInterval
-                : state.data?.campaign.status === 'closed'
-                  ? false
-                  : getAdventRefreshInterval(
-                        state.data?.campaign,
-                        state.dataUpdatedAt,
-                    ),
     });
+
+    // The calendar can change without a player action at its next time boundary.
+    const refreshAt = getAdventRefreshAt(
+        campaign,
+        discovery.dataUpdatedAt,
+        calendarQuery.data?.days,
+    );
+    useEffect(() => {
+        if (!userId || refreshAt === null) return;
+
+        const delay = Math.max(0, refreshAt - Date.now());
+        if (delay > 2_147_483_647) return;
+
+        const timeout = setTimeout(() => {
+            if (!focusManager.isFocused()) return;
+            const options = { cancelRefetch: false };
+            void queryClient.invalidateQueries(
+                { queryKey: adventDiscoveryKey, exact: true },
+                options,
+            );
+            if (campaignId && accountId) {
+                void queryClient.invalidateQueries(
+                    {
+                        queryKey: adventCalendarQuery({
+                            campaignId,
+                            accountId,
+                            userId,
+                        }).queryKey,
+                        exact: true,
+                    },
+                    options,
+                );
+            }
+        }, delay);
+        return () => clearTimeout(timeout);
+    }, [accountId, campaignId, queryClient, refreshAt, userId]);
+
     const visible = Boolean(
         scope && !isAdventAuthorityError(calendarQuery.error),
     );
