@@ -13,6 +13,8 @@ import { RaisedBedHero } from './RaisedBedHero';
 import { RaisedBedHowItWorks } from './RaisedBedHowItWorks';
 import { RaisedBedLocation } from './RaisedBedLocation';
 
+export const revalidate = 86400;
+
 export const metadata = createPublicMetadata({
     title: 'Podignuta gredica',
     description:

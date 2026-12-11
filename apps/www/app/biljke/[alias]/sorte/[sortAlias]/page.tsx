@@ -16,7 +16,7 @@ import { getPlantsData } from '../../../../../lib/plants/getPlantsData';
 import { createPublicMetadata } from '../../../../../lib/seo/publicMetadata';
 import { KnownPages } from '../../../../../src/KnownPages';
 import { merchantReturnPolicy } from '../../../../../src/merchantReturnPolicy';
-import { matchesPageAlias, toPageAlias } from '../../../../../src/pageAliases';
+import { matchesPageAlias } from '../../../../../src/pageAliases';
 import { GrowthAttributeCards } from '../../GrowthAttributeCards';
 import { getPlantInforationSections } from '../../getPlantInforationSections';
 import { HarvestAttributeCards } from '../../HarvestAttributeCards';
@@ -35,7 +35,8 @@ import { getPlantSowingOffer } from '../../plantSowingOfferData';
 import { SowingAttributeCards } from '../../SowingAttributeCards';
 import { WateringAttributeCards } from '../../WateringAttributeCards';
 
-export const revalidate = 43200; // 12 hours
+// Contributor names and avatars can change outside the directory editor.
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(
     props: PageProps<'/biljke/[alias]/sorte/[sortAlias]'>,
@@ -75,44 +76,6 @@ export async function generateMetadata(
         imageUrl: sort.image?.cover?.url,
         imageAlt: `Fotografija sorte ${sort.information.name}`,
     });
-}
-
-export async function generateStaticParams() {
-    const [plants, sorts] = await Promise.all([
-        getPlantsData(),
-        getPlantSortsData(),
-    ]);
-    const plantsById = new Map(plants?.map((plant) => [plant.id, plant]));
-    return (
-        sorts?.flatMap((entity, index) => {
-            const sortName = entity?.information?.name;
-            const plantId = entity?.information?.plant?.id;
-            const plant = plantId ? plantsById.get(plantId) : null;
-            const plantName = plant?.information.name;
-
-            if (!sortName || !plantId || !plantName) {
-                console.error(
-                    'Invalid plant sort while generating static params for plant sort page',
-                    {
-                        index,
-                        sortId: entity?.id ?? null,
-                        sortName: sortName ?? null,
-                        plantId: entity?.information?.plant?.id ?? null,
-                        plantName: plantName ?? null,
-                    },
-                );
-
-                return [];
-            }
-
-            return [
-                {
-                    alias: plant.slug || toPageAlias(String(plantName)),
-                    sortAlias: entity.slug || toPageAlias(String(sortName)),
-                },
-            ];
-        }) ?? []
-    );
 }
 
 export default async function PlantSortPage(

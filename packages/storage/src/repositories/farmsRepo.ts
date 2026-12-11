@@ -1,10 +1,11 @@
+import { publicReadCached } from '../cache/publicReadCache';
 import {
     userAchievementCount,
     userAchievementExtras,
 } from './userAchievementProgress';
 import 'server-only';
 
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import {
     farms,
     farmUsers,
@@ -41,19 +42,29 @@ export async function getFarms(db: DatabaseClient = storage()) {
 }
 
 export async function getWeatherForecastFarm(farmId: string | undefined) {
-    const [farm] = await storage()
-        .select({
-            latitude: farms.latitude,
-            longitude: farms.longitude,
-            snowAccumulation: farms.snowAccumulation,
-        })
-        .from(farms)
-        .orderBy(
-            ...(farmId ? [desc(sql`${farms.id}::text = ${farmId}`)] : []),
-            desc(farms.createdAt),
-        )
-        .limit(1);
-    return farm;
+    // Keep a single small projection even when clients request unknown farm IDs.
+    const projections = await publicReadCached(
+        'weather:farms:v1',
+        () =>
+            storage()
+                .select({
+                    id: farms.id,
+                    latitude: farms.latitude,
+                    longitude: farms.longitude,
+                    snowAccumulation: farms.snowAccumulation,
+                })
+                .from(farms)
+                .orderBy(desc(farms.createdAt), desc(farms.id)),
+        ['farms'],
+    );
+    const farm =
+        projections.find((row) => String(row.id) === farmId) ?? projections[0];
+    if (!farm) return undefined;
+    return {
+        latitude: farm.latitude,
+        longitude: farm.longitude,
+        snowAccumulation: farm.snowAccumulation,
+    };
 }
 
 export async function getFarmsForUser(userId: string) {

@@ -13,6 +13,8 @@ import { getOccasionsData } from '../../../lib/occasions/getOccasionsData';
 import { createPublicMetadata } from '../../../lib/seo/publicMetadata';
 import { KnownPages } from '../../../src/KnownPages';
 
+export const dynamic = 'force-dynamic';
+
 export const metadata = createPublicMetadata({
     title: 'Natječaji',
     description: 'Pregled svih natječaja i nagradnih igara.',

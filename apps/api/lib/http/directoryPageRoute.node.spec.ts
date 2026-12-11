@@ -8,7 +8,12 @@ test('directory page lookup distinguishes a missing page from a storage timeout'
     t.mock.module('@gredice/storage', {
         exports: {
             ...storage,
-            getCmsPageBySlug: async (slug: string) => {
+            getCmsPageBySlug: async () => {
+                throw new Error(
+                    'Public requests must use the published-page reader',
+                );
+            },
+            getPublishedCmsPageBySlug: async (slug: string) => {
                 assert.equal(slug, 'admin');
                 if (readFailure) throw readFailure;
                 return undefined;

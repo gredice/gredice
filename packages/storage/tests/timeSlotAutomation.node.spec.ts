@@ -138,6 +138,25 @@ test('getTimeSlots can include scheduled and closed slots without archived slots
         after: { id: firstSlot.id, startAt: firstSlot.cursorStartAt },
     });
     assert.equal(secondSlot?.id, slotIds[1]);
+    // The rolling bounds share one date envelope, but membership is exact on every read.
+    const from = startsAt[0];
+    const to = startsAt[1];
+    const atStart = await listTimeSlotsPage(
+        { ...filter, fromDate: from, toDate: to },
+        { limit: 5 },
+    );
+    assert.deepEqual(
+        atStart.map((slot) => slot.id),
+        slotIds.slice(0, 2),
+    );
+    const afterStart = await listTimeSlotsPage(
+        { ...filter, fromDate: new Date(from.getTime() + 1), toDate: to },
+        { limit: 5 },
+    );
+    assert.deepEqual(
+        afterStart.map((slot) => slot.id),
+        [slotIds[1]],
+    );
     const [firstLocation] = await listPickupLocationsPage({ limit: 1 });
     assert.ok(firstLocation);
     assert.equal(firstLocation.id, locationId);

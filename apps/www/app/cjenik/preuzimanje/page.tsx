@@ -1,4 +1,4 @@
-import { getPublishedPriceLists } from '@gredice/storage';
+import { getPublishedPriceListArchive } from '@gredice/storage';
 import { Container } from '@gredice/ui/Container';
 import { PageHeader } from '@gredice/ui/PageHeader';
 import { createPublicMetadata } from '../../../lib/seo/publicMetadata';
@@ -18,7 +18,7 @@ export const metadata = createPublicMetadata({
 });
 
 export default async function PriceListDownloadsPage() {
-    const snapshots = await getPublishedPriceLists();
+    const snapshots = await getPublishedPriceListArchive();
     return (
         <Container maxWidth="md" padded={false} className="pb-12">
             <PageHeader

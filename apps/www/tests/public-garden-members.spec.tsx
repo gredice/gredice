@@ -25,7 +25,7 @@ test.beforeEach(async ({ page }) => {
     await page.route('**/api/public-environment/debug', (route) =>
         route.fulfill({ json: { enabled: false } }),
     );
-    await page.route('**/api/data/weather/now', (route) =>
+    await page.route('**/api/data/weather/sky', (route) =>
         route.fulfill({
             json: { cloudy: 0, foggy: 0, rainy: 0, snowy: 0, thundery: 0 },
         }),

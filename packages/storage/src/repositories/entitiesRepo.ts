@@ -25,6 +25,8 @@ import {
     directoriesCached,
 } from '../cache/directoriesCached';
 import { bustEntityReadModelsForMutatedTypes } from '../cache/entityReadModelInvalidation';
+import { publicReadCached } from '../cache/publicReadCache';
+import { publicCatalogTables } from '../cache/publicReadTables';
 import { getEntityCompleteness } from '../helpers/entityCompleteness';
 import {
     attributeDefinitionPath,
@@ -956,47 +958,64 @@ async function assertPlantHealthIssueReferencesCanPublish(entity: {
 }
 
 export async function getEntitiesFormatted<T>(entityTypeName: string) {
-    return directoriesCached(
-        cacheKeys.entityTypeName(entityTypeName),
-        async () => {
-            const cache: EntityTypeCache = new Map();
-            const entities = (await getEntitiesRaw(
-                entityTypeName,
-                'published',
-            )) as EntityWithAttributesAndType[];
-            const formattedEntities = (await Promise.all(
-                entities.map((e) => expandEntity(e, cache)),
-            )) as T[];
-            if (entityTypeName === 'plant') {
-                const withRelationships = applyPlantRelationshipReadModel(
-                    formattedEntities,
-                    entities,
-                );
-                const plantHealthReadModel =
-                    await buildPlantHealthReadModelForPublishedPlants(entities);
-                return applyPlantHealthReadModel(
-                    withRelationships,
-                    entities,
-                    plantHealthReadModel,
-                );
-            }
-            if (entityTypeName === 'plantSort') {
-                return await applyEntityRelationshipReadModels(
-                    entityTypeName,
-                    formattedEntities,
-                    entities,
-                );
-            }
-            return formattedEntities.map((entity) =>
-                applyPlantHealthIssueFormatting(entityTypeName, entity),
+    const read = async () => {
+        const cache: EntityTypeCache = new Map();
+        const entities = (await getEntitiesRaw(
+            entityTypeName,
+            'published',
+        )) as EntityWithAttributesAndType[];
+        const formattedEntities = (await Promise.all(
+            entities.map((e) => expandEntity(e, cache)),
+        )) as T[];
+        if (entityTypeName === 'plant') {
+            const withRelationships = applyPlantRelationshipReadModel(
+                formattedEntities,
+                entities,
             );
-        },
-        entityCacheTtl,
+            const plantHealthReadModel =
+                await buildPlantHealthReadModelForPublishedPlants(entities);
+            return applyPlantHealthReadModel(
+                withRelationships,
+                entities,
+                plantHealthReadModel,
+            );
+        }
+        if (entityTypeName === 'plantSort') {
+            return await applyEntityRelationshipReadModels(
+                entityTypeName,
+                formattedEntities,
+                entities,
+            );
+        }
+        return formattedEntities.map((entity) =>
+            applyPlantHealthIssueFormatting(entityTypeName, entity),
+        );
+    };
+    return publicReadCached(
+        cacheKeys.entityTypeName(entityTypeName),
+        read,
+        publicCatalogTables,
+        86_400,
+        () =>
+            directoriesCached(
+                cacheKeys.entityTypeName(entityTypeName),
+                read,
+                entityCacheTtl,
+            ),
     );
 }
 
 /** Read the effective CMS fields used to render plants, without expanding unrelated references. */
-export async function getPublishedPlantSortVisuals(ids: number[]) {
+export function getPublishedPlantSortVisuals(ids: number[]) {
+    const orderedIds = [...new Set(ids)].sort((a, b) => a - b);
+    return publicReadCached(
+        JSON.stringify(['published-plant-sort-visuals', orderedIds]),
+        () => readPublishedPlantSortVisuals(orderedIds),
+        publicCatalogTables,
+    );
+}
+
+async function readPublishedPlantSortVisuals(ids: number[]) {
     const sorts = await getEntitiesRaw('plantSort', 'published', storage(), {
         ids,
     });
@@ -1058,6 +1077,22 @@ export async function getPublishedEntitiesFormattedPage(
     entityTypeName: string,
     page: { afterId?: number; limit: number },
 ) {
+    return publicReadCached(
+        JSON.stringify([
+            'directory-page',
+            entityTypeName,
+            page.afterId,
+            page.limit,
+        ]),
+        () => readPublishedEntitiesFormattedPage(entityTypeName, page),
+        publicCatalogTables,
+    );
+}
+
+async function readPublishedEntitiesFormattedPage(
+    entityTypeName: string,
+    page: { afterId?: number; limit: number },
+) {
     const entities = await getEntitiesRaw(
         entityTypeName,
         'published',
@@ -1094,52 +1129,63 @@ export async function getPublishedEntitiesFormattedPage(
     );
 }
 
-export async function getEntityFormatted<T>(id: number) {
+export function getEntityFormatted<T>(id: number) {
     return directoriesCached(
         cacheKeys.entity(id),
-        async () => {
-            const cache: EntityTypeCache = new Map();
-            const entity = (await getEntityRaw(id)) as
-                | EntityWithAttributesAndType
-                | undefined;
-            const formattedEntity = (await expandEntity(entity, cache)) as T;
-            if (entity?.entityTypeName !== 'plant') {
-                if (entity?.entityTypeName === 'plantSort') {
-                    const plantEntities = (await getEntitiesRaw(
-                        'plant',
-                        'published',
-                    )) as EntityWithAttributesAndType[];
-                    return applyPlantRelationshipReadModel(
-                        [formattedEntity],
-                        [entity, ...plantEntities],
-                    )[0];
-                }
-                return applyPlantHealthIssueFormatting(
-                    entity?.entityTypeName ?? '',
-                    formattedEntity,
-                );
-            }
+        async () => formatSingleEntity<T>(await getEntityRaw(id)),
+        entityCacheTtl,
+    );
+}
 
+export function getPublishedEntityFormatted<T>(id: number) {
+    return publicReadCached(
+        `directory-entity:${id}`,
+        async () => {
+            const entity = await getEntityRaw(id);
+            if (entity?.state !== 'published') return null;
+            return formatSingleEntity<T>(entity);
+        },
+        publicCatalogTables,
+    );
+}
+
+async function formatSingleEntity<T>(
+    entity: Awaited<ReturnType<typeof getEntityRaw>>,
+) {
+    const cache: EntityTypeCache = new Map();
+    const formattedEntity = (await expandEntity(entity, cache)) as T;
+    if (entity?.entityTypeName !== 'plant') {
+        if (entity?.entityTypeName === 'plantSort') {
             const plantEntities = (await getEntitiesRaw(
                 'plant',
                 'published',
             )) as EntityWithAttributesAndType[];
-            const withRelationships = applyPlantRelationshipReadModel(
+            return applyPlantRelationshipReadModel(
                 [formattedEntity],
-                plantEntities,
-            );
-            const plantHealthReadModel =
-                await buildPlantHealthReadModelForPublishedPlants(
-                    plantEntities,
-                );
-            return applyPlantHealthReadModel(
-                withRelationships,
-                plantEntities,
-                plantHealthReadModel,
+                [entity, ...plantEntities],
             )[0];
-        },
-        entityCacheTtl,
+        }
+        return applyPlantHealthIssueFormatting(
+            entity?.entityTypeName ?? '',
+            formattedEntity,
+        );
+    }
+
+    const plantEntities = (await getEntitiesRaw(
+        'plant',
+        'published',
+    )) as EntityWithAttributesAndType[];
+    const withRelationships = applyPlantRelationshipReadModel(
+        [formattedEntity],
+        plantEntities,
     );
+    const plantHealthReadModel =
+        await buildPlantHealthReadModelForPublishedPlants(plantEntities);
+    return applyPlantHealthReadModel(
+        withRelationships,
+        plantEntities,
+        plantHealthReadModel,
+    )[0];
 }
 
 export async function getEntityRaw(id: number, db: DatabaseClient = storage()) {

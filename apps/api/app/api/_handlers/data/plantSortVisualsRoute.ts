@@ -43,7 +43,7 @@ export const getPlantSortVisuals = defineApiRoute()(
     async (context) => {
         const { ids } = context.req.valid('query');
         const visuals = await getPublishedPlantSortVisuals(ids);
-        setCacheControl(context, cacheControlPresets.directories);
+        setCacheControl(context, cacheControlPresets.publicRead);
         return context.json(visuals);
     },
 );

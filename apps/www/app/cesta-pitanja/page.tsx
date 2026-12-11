@@ -15,7 +15,7 @@ import { getFaqData } from '../../lib/plants/getFaqData';
 import { createPublicMetadata } from '../../lib/seo/publicMetadata';
 import { KnownPages } from '../../src/KnownPages';
 
-export const revalidate = 3600; // 1 hour
+export const revalidate = 86400;
 /** Category sections that can render in the first viewport load their artwork eagerly. */
 const eagerFaqSectionCount = 2;
 const pageEyebrow = 'Pomoć i podrška';

@@ -1,3 +1,8 @@
+export {
+    type CurrentUser,
+    publicCurrentUserQueryKey,
+    useCurrentUser,
+} from './currentUser';
 export * from './DirectorySearchResultVisual';
 export * from './Logotype';
 export * from './links';

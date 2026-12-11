@@ -18,6 +18,11 @@ import type { PgliteDatabase } from 'drizzle-orm/pglite';
 // @ts-expect-error Type definitions for 'pg' ESM entry may not be resolved under NodeNext; runtime is fine for tests
 import { Pool as PgPool } from 'pg';
 import WebSocket from 'ws';
+import { publicWriteFence } from './cache/publicReadCache';
+import {
+    fencedPublicMutation,
+    publicMutationTables,
+} from './cache/publicWriteFence';
 import { withDueWorkCommitSignals } from './dueWork';
 import { neonPoolErrorDetails } from './neonPoolError';
 import * as schema from './schema';
@@ -213,20 +218,79 @@ export function storage(): StorageDatabase {
     return client;
 }
 
-function installDueWorkTransactionSignals(client: StorageDatabase) {
-    if (!dueWorkTransactionClients.has(client)) {
-        const transaction = client.transaction.bind(client);
-        client.transaction = (callback, config) =>
-            withDueWorkCommitSignals(() =>
-                transaction((tx) => {
-                    installDueWorkTransactionSignals(tx);
-                    return callback(tx);
-                }, config),
+function installDueWorkTransactionSignals(
+    client: StorageDatabase,
+    parentFence?: ReturnType<typeof publicWriteFence>,
+) {
+    if (dueWorkTransactionClients.has(client)) return;
+    dueWorkTransactionClients.add(client);
+    const session = client._.session;
+    if (
+        (!isTest || process.env.GREDICE_TEST_PUBLIC_CACHE === '1') &&
+        !publicMutationSessions.has(session)
+    ) {
+        const prepare = session.prepareQuery.bind(session);
+        session.prepareQuery = (...args) => {
+            const prepared = prepare(...args);
+            const tables = publicMutationTables(
+                args[0].sql,
+                args[5],
+                args[0].params,
             );
-        dueWorkTransactionClients.add(client);
+            if (tables.length) {
+                const execute = prepared.execute.bind(prepared);
+                prepared.execute = (...params) => {
+                    if (parentFence) {
+                        return fencedPublicMutation(
+                            client,
+                            tables,
+                            () => execute(...params),
+                            parentFence,
+                        );
+                    }
+                    // Use the ordinary transaction wrapper so its Redis fence is
+                    // released only after PostgreSQL acknowledges the commit.
+                    return client.transaction((tx) =>
+                        tx._.session.prepareQuery(...args).execute(...params),
+                    );
+                };
+            }
+            return prepared;
+        };
+        publicMutationSessions.add(session);
     }
+
+    const transaction = client.transaction.bind(client);
+    client.transaction = (callback, config) =>
+        withDueWorkCommitSignals(async () => {
+            const fence = parentFence ?? publicWriteFence();
+            let callbackFailed = false;
+            let rollbackCause: unknown;
+            try {
+                const value = await transaction(async (tx) => {
+                    installDueWorkTransactionSignals(tx, fence);
+                    try {
+                        return await callback(tx);
+                    } catch (error) {
+                        callbackFailed = true;
+                        rollbackCause = error;
+                        throw error;
+                    }
+                }, config);
+                // Nested savepoints are not commits.
+                if (!parentFence) await fence.finish();
+                return value;
+            } catch (error) {
+                // Drizzle rethrows the callback error only after the rollback
+                // succeeds. Commit or transport errors leave readers fenced.
+                if (!parentFence && callbackFailed && error === rollbackCause)
+                    await fence.finish();
+                throw error;
+            }
+        });
 }
 
+const publicMutationSessions = new WeakSet<StorageDatabase['_']['session']>();
 const dueWorkTransactionClients = new WeakSet<StorageDatabase>();
 
 function storageClient(): StorageDatabase {

@@ -1,3 +1,4 @@
+import { publicReadCached } from '../cache/publicReadCache';
 import 'server-only';
 import { cursorCodec, cursorPage } from '@gredice/js/pagination';
 import { slugify } from '@gredice/js/slug';
@@ -459,46 +460,62 @@ export async function getCmsPages(options: GetCmsPagesOptions = {}) {
     }
 
     const stateKey = options.state ?? 'all';
-    return directoriesCached(cacheKeys.cmsPagesList(stateKey), query, 300);
+    const readDirectoryCache = () =>
+        directoriesCached(cacheKeys.cmsPagesList(stateKey), query, 300);
+    if (stateKey === 'published') {
+        return publicReadCached(
+            cacheKeys.cmsPagesList(stateKey),
+            query,
+            ['cms_pages'],
+            86_400,
+            readDirectoryCache,
+        );
+    }
+    return readDirectoryCache();
 }
 
 export function listPublishedCmsPages(page: {
     beforeId?: number;
     limit: number;
 }) {
-    return storage()
-        .select({
-            id: cmsPages.id,
-            slug: cmsPages.slug,
-            title: cmsPages.title,
-            contentKind: cmsPages.contentKind,
-            category: cmsPages.category,
-            tags: cmsPages.tags,
-            state: cmsPages.state,
-            publishedAt: cmsPages.publishedAt,
-            metaTitle: cmsPages.metaTitle,
-            metaDescription: cmsPages.metaDescription,
-            metaImageUrl: cmsPages.metaImageUrl,
-            metaImagePoiX: cmsPages.metaImagePoiX,
-            metaImagePoiY: cmsPages.metaImagePoiY,
-            seoImageUrl: cmsPages.seoImageUrl,
-            canonicalPath: cmsPages.canonicalPath,
-            noIndex: cmsPages.noIndex,
-            updatedAt: cmsPages.updatedAt,
-        })
-        .from(cmsPages)
-        .where(
-            and(
-                sql`${cmsPages.isDeleted} = false`,
-                sql`${cmsPages.state} = 'published'`,
-                isNotNull(cmsPages.publishedAt),
-                page.beforeId === undefined
-                    ? undefined
-                    : lt(cmsPages.id, page.beforeId),
-            ),
-        )
-        .orderBy(desc(cmsPages.id))
-        .limit(page.limit);
+    return publicReadCached(
+        JSON.stringify(['cms-published-page', page.beforeId, page.limit]),
+        async () =>
+            storage()
+                .select({
+                    id: cmsPages.id,
+                    slug: cmsPages.slug,
+                    title: cmsPages.title,
+                    contentKind: cmsPages.contentKind,
+                    category: cmsPages.category,
+                    tags: cmsPages.tags,
+                    state: cmsPages.state,
+                    publishedAt: cmsPages.publishedAt,
+                    metaTitle: cmsPages.metaTitle,
+                    metaDescription: cmsPages.metaDescription,
+                    metaImageUrl: cmsPages.metaImageUrl,
+                    metaImagePoiX: cmsPages.metaImagePoiX,
+                    metaImagePoiY: cmsPages.metaImagePoiY,
+                    seoImageUrl: cmsPages.seoImageUrl,
+                    canonicalPath: cmsPages.canonicalPath,
+                    noIndex: cmsPages.noIndex,
+                    updatedAt: cmsPages.updatedAt,
+                })
+                .from(cmsPages)
+                .where(
+                    and(
+                        sql`${cmsPages.isDeleted} = false`,
+                        sql`${cmsPages.state} = 'published'`,
+                        isNotNull(cmsPages.publishedAt),
+                        page.beforeId === undefined
+                            ? undefined
+                            : lt(cmsPages.id, page.beforeId),
+                    ),
+                )
+                .orderBy(desc(cmsPages.id))
+                .limit(page.limit),
+        ['cms_pages'],
+    );
 }
 
 export async function getCmsPagesReadyForReviewCount() {
@@ -580,23 +597,36 @@ export async function getPublishedCmsNewsPageOfResults(
     );
     const boundary =
         options.cursor === undefined ? undefined : codec.decode(options.cursor);
-    const rows = await storage()
-        .select({
-            ...getTableColumns(cmsPages),
-            cursorTimestamp: sql<string>`to_char(${cmsPages.publishedAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
-        })
-        .from(cmsPages)
-        .where(
-            and(
-                newsPagePublicWhere(options),
-                isNotNull(cmsPages.publishedAt),
-                boundary
-                    ? sql`(${cmsPages.publishedAt}, ${cmsPages.id}) < (${boundary.publishedAt}::timestamp, ${boundary.id})`
-                    : undefined,
-            ),
-        )
-        .orderBy(desc(cmsPages.publishedAt), desc(cmsPages.id))
-        .limit(options.limit + 1);
+    const rows = await publicReadCached(
+        JSON.stringify([
+            'cms-news-page',
+            options.contentKind,
+            lowerTaxonomyValue(options.category),
+            lowerTaxonomyValue(options.tag),
+            options.publishedAfter?.toISOString(),
+            boundary,
+            options.limit,
+        ]),
+        async () =>
+            storage()
+                .select({
+                    ...getTableColumns(cmsPages),
+                    cursorTimestamp: sql<string>`to_char(${cmsPages.publishedAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+                })
+                .from(cmsPages)
+                .where(
+                    and(
+                        newsPagePublicWhere(options),
+                        isNotNull(cmsPages.publishedAt),
+                        boundary
+                            ? sql`(${cmsPages.publishedAt}, ${cmsPages.id}) < (${boundary.publishedAt}::timestamp, ${boundary.id})`
+                            : undefined,
+                    ),
+                )
+                .orderBy(desc(cmsPages.publishedAt), desc(cmsPages.id))
+                .limit(options.limit + 1),
+        ['cms_pages'],
+    );
     const page = cursorPage(rows, options.limit, (row) =>
         codec.encode({ publishedAt: row.cursorTimestamp, id: row.id }),
     );
@@ -643,6 +673,23 @@ export function getCmsPageBySlug(slug: string) {
                 ),
             }),
         300,
+    );
+}
+
+export function getPublishedCmsPageBySlug(slug: string) {
+    const normalizedSlug = normalizeCmsPageSlug(slug);
+    return publicReadCached(
+        `cms:published:${normalizedSlug}`,
+        async () =>
+            (await storage().query.cmsPages.findFirst({
+                where: and(
+                    eq(cmsPages.slug, normalizedSlug),
+                    eq(cmsPages.state, 'published'),
+                    eq(cmsPages.isDeleted, false),
+                    isNotNull(cmsPages.publishedAt),
+                ),
+            })) ?? null,
+        ['cms_pages'],
     );
 }
 

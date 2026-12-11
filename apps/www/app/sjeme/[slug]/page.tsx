@@ -25,7 +25,7 @@ import {
 } from '../seedPresentation';
 import { SeedAttributeCards } from './SeedAttributeCards';
 
-export const revalidate = 3600;
+export const revalidate = 86400;
 
 async function getSeed(slug: string) {
     const seeds = await getSeedsData();

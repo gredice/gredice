@@ -16,7 +16,7 @@ const pageDescription =
     'Pregledaj sva evidentirana pakiranja sjemena i pretraži ih prema nazivu, biljci, sorti, brendu, podrijetlu ili barkodu.';
 const pageCategory = 'Katalog sjemena';
 
-export const revalidate = 3600;
+export const revalidate = 86400;
 
 export const metadata: Metadata = createPublicMetadata({
     title: pageTitle,

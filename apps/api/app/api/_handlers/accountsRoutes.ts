@@ -32,8 +32,6 @@ import {
     getTutorialChecklistState,
     getUser,
     getUserDefaultGarden,
-    grediceCached,
-    grediceCacheKeys,
     knownEventTypes,
     markTutorialChecklistTaskReady,
     REFERRAL_REWARD_AMOUNT,
@@ -95,7 +93,7 @@ import {
     sunflowerPackageCatalogQuery,
     sunflowerPackageCatalogResponses,
 } from '../../../lib/sunflowers/packageCatalog';
-import { getBjelovarForecast } from '../../../lib/weather/forecast';
+import { getCachedBjelovarForecast } from '../../../lib/weather/cachedForecast';
 import { populateWeatherFromSymbol } from '../../../lib/weather/populateWeatherFromSymbol';
 import { findClosestForecastEntry } from '../../../lib/weather/weatherNowContract';
 
@@ -255,16 +253,12 @@ async function hasActiveRaisedBed(accountId: string) {
 }
 
 async function getSunflowerDropWeather(now: Date) {
-    const forecast = await grediceCached(
-        grediceCacheKeys.forecastBjelovar,
-        getBjelovarForecast,
-        60 * 60,
-    ).catch((error) => {
+    const snapshot = await getCachedBjelovarForecast().catch((error) => {
         console.warn('Sunflower drop weather unavailable', { error });
         return null;
     });
-    const closestEntry = forecast
-        ? findClosestForecastEntry(forecast, now.getTime())
+    const closestEntry = snapshot
+        ? findClosestForecastEntry(snapshot.forecast, now.getTime())
         : null;
     if (!closestEntry) {
         return {

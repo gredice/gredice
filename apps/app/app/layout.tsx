@@ -69,6 +69,7 @@ export default function RootLayout({
                             apiKey={postHogApiKey}
                             clientOptions={{
                                 api_host: postHogApiHost,
+                                autocapture: false,
                                 capture_exceptions: true,
                                 debug: process.env.NODE_ENV === 'development',
                                 defaults: '2026-01-30',

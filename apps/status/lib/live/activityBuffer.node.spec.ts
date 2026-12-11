@@ -124,12 +124,11 @@ test('REST transport requires durable admission and rejects provider errors', as
     );
 });
 
-function memoryBuffer(delivery?: ActivityDelivery): ActivityBuffer {
+function memoryBuffer(
+    delivery?: ActivityDelivery,
+): Pick<ActivityBuffer, 'read' | 'release' | 'acknowledge'> {
     let pending = delivery ? [delivery] : [];
     return {
-        async enqueue() {
-            return 'buffered';
-        },
         async read() {
             return {
                 status: pending.length ? 'ready' : 'empty',
@@ -230,10 +229,7 @@ function backlogBuffer(count: number, receivedAt: Date) {
         activityDelivery('vercel', `burst-${index}`, [event], receivedAt),
     );
     let releases = 0;
-    const buffer: ActivityBuffer = {
-        async enqueue() {
-            return 'buffered';
-        },
+    const buffer: Pick<ActivityBuffer, 'read' | 'release' | 'acknowledge'> = {
         async read() {
             return {
                 status: pending.length ? 'ready' : 'empty',

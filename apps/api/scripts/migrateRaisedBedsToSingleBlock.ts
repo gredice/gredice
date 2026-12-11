@@ -1,4 +1,4 @@
-import { mergeRaisedBeds } from '@gredice/storage';
+import { lockPausedPublicReadCache, mergeRaisedBeds } from '@gredice/storage';
 import { Client } from 'pg';
 import {
     planRaisedBedSingleBlockMigration,
@@ -225,6 +225,7 @@ async function applyPlan(plan: RaisedBedSingleBlockMigrationPlan) {
 
     await client.query('begin');
     try {
+        await lockPausedPublicReadCache(client);
         const raisedBed = await client.query<{
             block_id: string;
             garden_id: number;
@@ -436,7 +437,17 @@ async function applyPlan(plan: RaisedBedSingleBlockMigrationPlan) {
     }
 }
 
+// The migration commits each plan separately and merges through the storage
+// pool. Keep one transaction open across plans so activation cannot split the run.
+const maintenance = execute
+    ? new Client({ connectionString: process.env.POSTGRES_URL })
+    : null;
 try {
+    if (maintenance) {
+        await maintenance.connect();
+        await maintenance.query('begin');
+        await lockPausedPublicReadCache(maintenance);
+    }
     const input = await readMigrationInput();
     const plan = planRaisedBedSingleBlockMigration({
         ...input,
@@ -492,5 +503,5 @@ try {
         process.exitCode = 1;
     }
 } finally {
-    await client.end();
+    await Promise.all([client.end(), maintenance?.end()]);
 }

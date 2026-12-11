@@ -15,7 +15,7 @@ import { getPlantsData } from '../../../lib/plants/getPlantsData';
 import { createPublicMetadata } from '../../../lib/seo/publicMetadata';
 import { KnownPages } from '../../../src/KnownPages';
 import { merchantReturnPolicy } from '../../../src/merchantReturnPolicy';
-import { matchesPageAlias, toPageAlias } from '../../../src/pageAliases';
+import { matchesPageAlias } from '../../../src/pageAliases';
 import { GrowthAttributeCards } from './GrowthAttributeCards';
 import { getPlantInforationSections } from './getPlantInforationSections';
 import { HarvestAttributeCards } from './HarvestAttributeCards';
@@ -31,7 +31,8 @@ import { getPlantSowingOffer } from './plantSowingOfferData';
 import { SowingAttributeCards } from './SowingAttributeCards';
 import { WateringAttributeCards } from './WateringAttributeCards';
 
-export const revalidate = 43200; // 12 hours
+// Contributor names and avatars can change outside the directory editor.
+export const dynamic = 'force-dynamic';
 export async function generateMetadata(
     props: PageProps<'/biljke/[alias]'>,
 ): Promise<Metadata> {
@@ -51,15 +52,6 @@ export async function generateMetadata(
         imageUrl: plant.image?.cover?.url,
         imageAlt: `Fotografija biljke ${plant.information.name}`,
     });
-}
-
-export async function generateStaticParams() {
-    const plants = await getPlantsData();
-    return (
-        plants?.map((entity) => ({
-            alias: entity.slug || toPageAlias(String(entity.information.name)),
-        })) ?? []
-    );
 }
 
 export default async function PlantPage(props: PageProps<'/biljke/[alias]'>) {

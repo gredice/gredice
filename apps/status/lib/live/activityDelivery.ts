@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import type { SystemActivityInput } from './ingestParsers';
 import { privateDeliveryId } from './ingestParsers';
 
+import { systemActivityId } from './recentSystemActivity';
+
 export const MAX_DELIVERY_BYTES = 16 * 1024;
 export const MAX_DELIVERY_EVENTS = 128;
 export const MAX_PENDING_DELIVERIES = 2048;
@@ -56,9 +58,7 @@ export function activityDelivery(
                 Math.floor(event.occurredAt.getTime() / 60_000) * 60_000,
             ).toISOString();
             return {
-                id: createHash('sha256')
-                    .update(`${event.source}:${event.type}:${occurredAt}`)
-                    .digest('base64url'),
+                id: systemActivityId(event.source, event.type, occurredAt),
                 source: event.source,
                 type: event.type,
                 occurredAt,

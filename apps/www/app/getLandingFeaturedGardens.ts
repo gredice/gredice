@@ -1,7 +1,7 @@
 import { clientPublic } from '@gredice/client';
 import type { getFeaturedPublicGardenSummaries } from '@gredice/storage';
 import 'server-only';
-import { cacheLandingData } from './cacheLandingData';
+import { cache } from 'react';
 import {
     type LandingFeaturedGarden,
     landingFeaturedGardenLimit,
@@ -196,14 +196,11 @@ async function loadLandingFeaturedGardens(): Promise<
     }
 }
 
-const readLandingGardenIds = cacheLandingData(
-    'featured-garden-ids',
-    async () => {
-        const gardens = await loadLandingFeaturedGardens();
-        if (!gardens) throw new Error('Featured garden refresh failed');
-        return gardens.map(({ garden }) => garden.id);
-    },
-);
+const readLandingGardenIds = cache(async () => {
+    const gardens = await loadLandingFeaturedGardens();
+    if (!gardens) throw new Error('Featured garden refresh failed');
+    return gardens.map(({ garden }) => garden.id);
+});
 
 export async function getLandingFeaturedGardens() {
     return (await loadLandingFeaturedGardens()) ?? [];

@@ -45,13 +45,13 @@ async function currentUserFactory() {
 
     if (!response.ok) {
         console.warn('Failed to fetch current user claims:', response.status);
-        return null;
+        return undefined;
     }
 
     const user: unknown = await response.json().catch(() => null);
     if (!isUser(user)) {
         console.warn('Received invalid current user claims');
-        return null;
+        return undefined;
     }
     if (!user.isTemporary) {
         markReturningUser();

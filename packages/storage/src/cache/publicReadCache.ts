@@ -1,0 +1,550 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { eq, sql } from 'drizzle-orm';
+import { SettingsKeys, settings } from '../schema/settingsSchema';
+import type { storage } from '../storage';
+import { installPublicLegacyWriterGuard } from './publicLegacyWriterGuard';
+import { publicReadCacheActivationLock } from './publicReadMaintenance';
+import { trackedPublicTables } from './publicReadTables';
+import { redisFailFastClient } from './redisCache';
+import {
+    decodeRedisCacheValue,
+    encodeRedisCacheValue,
+} from './redisCacheCodec';
+
+const daySeconds = 86_400;
+const stores = ['gredice', 'plants'] as const;
+function client(name: (typeof stores)[number]) {
+    if (
+        process.env.TEST_ENV === '1' &&
+        process.env.GREDICE_TEST_PUBLIC_CACHE !== '1'
+    )
+        return null;
+    return redisFailFastClient(name, { timeoutMs: 2000 });
+}
+
+/** Shared by deployments that read and write the same physical database. */
+export function publicReadDatabaseIdentity() {
+    const connection = process.env.POSTGRES_URL;
+    if (!connection) return null;
+    const url = new URL(connection);
+    const database =
+        url.hostname.replace(/-pooler\./, '.') +
+        ':' +
+        (url.port || '5432') +
+        url.pathname;
+    return createHash('sha256').update(database).digest('hex');
+}
+
+// Loss of either control hash disables all versioned reads, even if a cached
+// payload has survived eviction. Redis Cluster routes both keys to one slot.
+function controlKey() {
+    const database = publicReadDatabaseIdentity();
+    return database ? `public-read:v2:{${database}}` : null;
+}
+
+const version = `
+local function version()
+    local fields = {'epoch'}
+    for _, t in ipairs(cjson.decode(ARGV[1])) do
+        table.insert(fields, 'pending:' .. t)
+        table.insert(fields, 'rev:' .. t)
+    end
+    local values = redis.call('HMGET', KEYS[1], unpack(fields))
+    if not values[1] then return nil end
+    local revisions = {values[1]}
+    for i = 2, #fields, 2 do
+        if values[i] then return false end
+        table.insert(revisions, values[i + 1] or '-')
+    end
+    return table.concat(revisions, '/')
+end
+`;
+
+const probe =
+    version +
+    `
+-- EVAL with a write, never EVAL_RO/replica GET. A read-only replica must
+-- redirect to the primary or reject the probe, which falls back to Postgres.
+redis.call('HSETNX', KEYS[1], 'format', '1')
+local v = version()
+if v == nil then return {'paused'} end
+if not v then return {} end
+if KEYS[2] then
+    local payload = redis.call('HMGET', KEYS[2], 'version', 'witness', 'data')
+    if payload[1] == v then return {v, payload[2], payload[3]} end
+end
+return {v}
+`;
+const fill =
+    version +
+    `
+if version() ~= ARGV[2] then return 0 end
+redis.call('HSET', KEYS[2], 'version', ARGV[2], 'witness', ARGV[3], 'data', ARGV[4])
+return redis.call('EXPIRE', KEYS[2], ARGV[5])
+`;
+
+export async function publicReadCached<T>(
+    key: string,
+    read: () => Promise<T>,
+    tables: readonly string[],
+    ttlSeconds = daySeconds,
+    whilePaused = read,
+): Promise<T> {
+    const redis = client('gredice');
+    const witness = client('plants');
+    const control = controlKey();
+    if (!control || (!redis && !witness)) return whilePaused();
+    if (!redis || !witness) return read();
+    if (
+        !tables.length ||
+        !Number.isFinite(ttlSeconds) ||
+        ttlSeconds < 1 ||
+        tables.some((table) => !trackedPublicTables.has(table))
+    )
+        return read();
+    const deps = JSON.stringify([...new Set(tables)].sort());
+    // Even if Preview points at production data it never supplies a production
+    // payload. The shared write fence still follows the physical database.
+    const build =
+        process.env.VERCEL_GIT_COMMIT_SHA ||
+        process.env.VERCEL_DEPLOYMENT_ID ||
+        'local';
+    const payload =
+        control +
+        ':' +
+        createHash('sha256')
+            .update(
+                JSON.stringify([
+                    process.env.VERCEL_ENV || 'local',
+                    build,
+                    key,
+                    deps,
+                ]),
+            )
+            .digest('hex');
+    let revision: string | undefined;
+    let witnessRevision: string | undefined;
+    try {
+        const [result, secondary] = await Promise.all([
+            redis.eval<string[], unknown[]>(probe, [control, payload], [deps]),
+            witness.eval<string[], unknown[]>(probe, [control], [deps]),
+        ]);
+        if (result[0] === 'paused' && secondary[0] === 'paused')
+            return whilePaused();
+        if (
+            typeof result[0] === 'string' &&
+            typeof secondary[0] === 'string' &&
+            result[0].includes('/') &&
+            result[0].split('/')[0] === secondary[0].split('/')[0]
+        ) {
+            revision = result[0];
+            witnessRevision = secondary[0];
+            if (result.length === 3 && result[1] === witnessRevision) {
+                const decoded = decodeRedisCacheValue(
+                    typeof result[2] === 'string'
+                        ? JSON.parse(result[2])
+                        : result[2],
+                );
+                if (decoded.hit) return decoded.value as T;
+            }
+        }
+    } catch {
+        /* Missing either witness makes the live read authoritative. */
+    }
+    const value = await read();
+    if (revision && witnessRevision && value !== undefined && value !== null) {
+        try {
+            const data = encodeRedisCacheValue(value, {
+                maxStoredBytes: 512 * 1024,
+            }).cacheValue;
+            if (data)
+                await redis.eval(
+                    fill,
+                    [control, payload],
+                    [
+                        deps,
+                        revision,
+                        witnessRevision,
+                        JSON.stringify(data),
+                        Math.min(daySeconds, Math.floor(ttlSeconds)),
+                    ],
+                );
+        } catch {
+            /* The successful live result is still usable. */
+        }
+    }
+    return value;
+}
+
+const begin = `
+local epochs = {}
+for _, field in ipairs({'epoch','staged','previous'}) do
+    local epoch = redis.call('HGET',KEYS[1],field)
+    if epoch and epoch ~= '' then table.insert(epochs,epoch) end
+end
+if #epochs == 0 then return epochs end
+for _, t in ipairs(cjson.decode(ARGV[1])) do
+    if redis.call('HSETNX', KEYS[1], 'writer:' .. t .. ':' .. ARGV[2], 1) == 1 then
+        redis.call('HINCRBY', KEYS[1], 'pending:' .. t, 1)
+        redis.call('HSET', KEYS[1], 'rev:' .. t, ARGV[2])
+    end
+end
+return epochs
+`;
+const finish = `
+for _, t in ipairs(cjson.decode(ARGV[1])) do
+    if redis.call('HDEL', KEYS[1], 'writer:' .. t .. ':' .. ARGV[2]) == 1 then
+        if redis.call('HINCRBY', KEYS[1], 'pending:' .. t, -1) == 0 then
+            redis.call('HDEL', KEYS[1], 'pending:' .. t)
+        end
+    end
+end
+return 1
+`;
+
+export function publicWriteFence() {
+    const id = randomUUID();
+    const fenced = new Set<string>();
+    const pending = new Map<string, Promise<string[]>>();
+    async function epochs(tables: string[]) {
+        const acquired = await Promise.all(
+            tables.map((table) => pending.get(table)),
+        );
+        return (acquired[0] ?? []).filter((epoch) =>
+            acquired.every((values) => values?.includes(epoch)),
+        );
+    }
+    return {
+        epochs,
+        async before(tables: string[]) {
+            const control = controlKey();
+            if (!control) return false;
+            const missing = tables.filter((t) => !pending.has(t));
+            if (missing.length) {
+                const marks = stores.map(async (store) => {
+                    const redis = client(store);
+                    if (!redis) return [];
+                    try {
+                        const epochs = await redis.eval<string[], string[]>(
+                            begin,
+                            [control],
+                            [JSON.stringify(missing), id],
+                        );
+                        return epochs;
+                    } catch {
+                        return [];
+                    }
+                });
+                // Reads require both revisions. A single witnessed pre-write
+                // invalidation is enough, even when parallel writers use different stores.
+                const marked = Promise.all(marks).then((results) => [
+                    ...new Set(results.flat()),
+                ]);
+                for (const t of missing) {
+                    pending.set(t, marked);
+                    fenced.add(t);
+                }
+            }
+            return (await epochs(tables)).length > 0;
+        },
+        async finish() {
+            if (!fenced.size) return;
+            const control = controlKey();
+            if (!control) return;
+            await Promise.all(
+                stores.map(async (store) => {
+                    const redis = client(store);
+                    if (!redis) return;
+                    try {
+                        await redis.eval(
+                            finish,
+                            [control],
+                            [JSON.stringify([...fenced]), id],
+                        );
+                    } catch {
+                        // Unknown completion of this command cannot make a partial
+                        // fill current. Its bounded set of tables keeps reading live.
+                        console.warn(
+                            'Public cache writer fence cleanup unavailable',
+                            { store },
+                        );
+                    }
+                }),
+            );
+        },
+    };
+}
+
+const activationSetting = SettingsKeys.PublicReadCache;
+type Database = ReturnType<typeof storage>;
+
+/** The caller holds the shared activation lock in the mutating transaction. */
+export async function allowUnfencedPublicWrite(tx: Database) {
+    const [active] = await tx
+        .select({ key: settings.key })
+        .from(settings)
+        .where(eq(settings.key, activationSetting));
+    if (active)
+        throw new Error(
+            'Public write cannot proceed without its active cache fence.',
+        );
+}
+
+// Reserve an administration revision in each store while holding the database
+// lock. A timed-out REST request can arrive after a later pause/enable, or
+// after control-hash eviction. Only the current revision and incarnation can
+// change activation. PostgreSQL restore and transaction ID wrap do not matter.
+const reserveControl = `
+redis.call('HSETNX', KEYS[1], 'incarnation',ARGV[1])
+local revision = redis.call('HINCRBY',KEYS[1],'admin',1)
+return {redis.call('HGET',KEYS[1],'incarnation'), tostring(revision)}
+`;
+const changeControl = `
+if redis.call('HGET', KEYS[1], 'incarnation') ~= ARGV[1] or
+    redis.call('HGET', KEYS[1], 'admin') ~= ARGV[2] then return 0 end
+if ARGV[3] == 'recover' and redis.call('HEXISTS',KEYS[1],'epoch') == 1 then
+    return redis.error_reply('Pause before recovery')
+end
+if ARGV[3] == 'recover' then redis.call('DEL',KEYS[1]) end
+redis.call('HSET', KEYS[1], 'incarnation',ARGV[1], 'admin',ARGV[2])
+if ARGV[3] == 'stage' then
+    redis.call('HSET',KEYS[1],'staged',ARGV[4],'previous',ARGV[5])
+elseif ARGV[3] == 'enable' then
+    redis.call('HSET',KEYS[1],'epoch',ARGV[4])
+    redis.call('HDEL',KEYS[1],'staged','previous')
+else redis.call('HDEL',KEYS[1],'epoch','staged','previous') end
+return 1
+`;
+
+async function changeWitness(
+    redis: ReturnType<typeof client>,
+    control: string,
+    action: 'stage' | 'enable' | 'pause' | 'recover',
+    epoch = '',
+    previous = '',
+) {
+    if (!redis) throw new Error('Redis witness unavailable.');
+    const [incarnation, revision] = await redis.eval<
+        string[],
+        [string, string]
+    >(reserveControl, [control], [randomUUID()]);
+    if (
+        (await redis.eval(
+            changeControl,
+            [control],
+            [incarnation, revision, action, epoch, previous],
+        )) !== 1
+    )
+        throw new Error('Public cache control changed during administration.');
+}
+
+export async function managePublicReadCache(
+    action: 'status' | 'enable' | 'pause' | 'recover',
+) {
+    const control = controlKey();
+    if (!control)
+        throw new Error(
+            'Public cache management requires database configuration.',
+        );
+    const witnesses = stores.map((name) => ({ name, redis: client(name) }));
+    if (action !== 'status' && witnesses.some(({ redis }) => !redis))
+        throw new Error(
+            'Configure both Gredice and Plants Redis witnesses before cache management.',
+        );
+    if (
+        action === 'enable' &&
+        process.env.GREDICE_SILO_KV_REST_API_URL?.replace(/\/+$/, '') ===
+            process.env.PLANTS_SILO_KV_REST_API_URL?.replace(/\/+$/, '')
+    )
+        throw new Error(
+            'Public cache witnesses must use two independent stores.',
+        );
+    const { storage } = await import('../storage');
+    const lock = async (tx: Database) => {
+        const [result] = await tx
+            .select({
+                locked: sql<boolean>`pg_try_advisory_xact_lock(${publicReadCacheActivationLock}::bigint)`,
+            })
+            .from(sql`(values (1)) as singleton(n)`);
+        if (!result?.locked)
+            throw new Error(
+                'Public cache maintenance is busy. Retry when the active writer has finished.',
+            );
+    };
+    if (action === 'enable') {
+        const primary = client('gredice');
+        const secondary = client('plants');
+        if (!primary || !secondary)
+            throw new Error('Both cache witnesses are required.');
+        // Verify distinct backing stores even when two REST endpoint URLs alias
+        // the same database. This short-lived random probe has no user data.
+        const identityProbe = `${control}:identity:${randomUUID()}`;
+        await primary.set(identityProbe, '1', { ex: 60 });
+        try {
+            const duplicate = await secondary.eval(
+                "redis.call('HSETNX',KEYS[1],'format','1') return redis.call('EXISTS',KEYS[2])",
+                [control, identityProbe],
+                [],
+            );
+            if (duplicate === 1)
+                throw new Error(
+                    'Public cache witnesses point to the same Redis database.',
+                );
+        } finally {
+            await primary.del(identityProbe);
+        }
+        const epoch = randomUUID();
+        // Commit fail-closed writer protection before any readers can see the
+        // epoch. Concurrent management operations use the same advisory lock.
+        await storage().transaction(async (tx) => {
+            await lock(tx);
+            const [existing] = await tx
+                .select({ value: settings.value })
+                .from(settings)
+                .where(eq(settings.key, activationSetting));
+            const previous =
+                existing && 'publicReadCacheEpoch' in existing.value
+                    ? existing.value.publicReadCacheEpoch
+                    : '';
+            // Prepare writes in both stores first. If activation stops after
+            // the SQL commit, either witness can still authorize business writes.
+            // Keep the previous DB epoch usable if this transaction rolls back.
+            const staged = await Promise.allSettled(
+                witnesses.map(({ redis }) =>
+                    changeWitness(redis, control, 'stage', epoch, previous),
+                ),
+            );
+            if (staged.some((r) => r.status === 'rejected'))
+                throw new Error(
+                    'Public cache needs two reachable witnesses before activating writer protection.',
+                );
+            await installPublicLegacyWriterGuard(tx, epoch);
+            await tx
+                .insert(settings)
+                .values({
+                    key: activationSetting,
+                    value: { publicReadCacheEpoch: epoch },
+                })
+                .onConflictDoUpdate({
+                    target: settings.key,
+                    set: { value: { publicReadCacheEpoch: epoch } },
+                });
+        });
+        await storage().transaction(async (tx) => {
+            await lock(tx);
+            const [state] = await tx
+                .select({ value: settings.value })
+                .from(settings)
+                .where(eq(settings.key, activationSetting));
+            if (
+                !state ||
+                !('publicReadCacheEpoch' in state.value) ||
+                state.value.publicReadCacheEpoch !== epoch
+            )
+                throw new Error('Public cache activation was superseded.');
+            const results = await Promise.allSettled(
+                witnesses.map(({ redis }) =>
+                    changeWitness(redis, control, action, epoch),
+                ),
+            );
+            if (results.some((r) => r.status === 'rejected'))
+                throw new Error(
+                    'Public cache activation requires both witnesses. Writer protection remains active.',
+                );
+        });
+    } else if (action === 'pause' || action === 'recover') {
+        await storage().transaction(async (tx) => {
+            await lock(tx);
+            if (action === 'recover') {
+                const [active] = await tx
+                    .select({ key: settings.key })
+                    .from(settings)
+                    .where(eq(settings.key, activationSetting));
+                if (active)
+                    throw new Error(
+                        'Pause writer protection before recovering public cache fences.',
+                    );
+            }
+            const results = await Promise.allSettled(
+                witnesses.map(({ redis }) =>
+                    changeWitness(redis, control, action),
+                ),
+            );
+            // One paused witness stops every cache hit. Clearing orphan fences
+            // is exceptional and must finish in both stores.
+            if (
+                results.every((r) => r.status === 'rejected') ||
+                (action === 'recover' &&
+                    results.some((r) => r.status === 'rejected'))
+            )
+                throw new Error(
+                    'Public cache management could not reach the required witnesses.',
+                );
+            await installPublicLegacyWriterGuard(tx, null);
+            await tx
+                .delete(settings)
+                .where(eq(settings.key, activationSetting));
+        });
+    }
+    const [dbState] = await storage()
+        .select({ value: settings.value })
+        .from(settings)
+        .where(eq(settings.key, activationSetting));
+    const epoch =
+        dbState && 'publicReadCacheEpoch' in dbState.value
+            ? dbState.value.publicReadCacheEpoch
+            : undefined;
+    const state = await Promise.all(
+        witnesses.map(async ({ name, redis }) => {
+            if (redis) {
+                try {
+                    const values = await redis.eval<[], (string | number)[]>(
+                        `
+                    redis.call('HSETNX', KEYS[1], 'format', '1')
+                    local result = {redis.call('HGET',KEYS[1],'epoch') or '-', redis.call('HGET',KEYS[1],'staged') or '-', redis.call('HGET',KEYS[1],'previous') or '-'}
+                    for _, field in ipairs(redis.call('HKEYS',KEYS[1])) do
+                        if string.sub(field,1,8) == 'pending:' then
+                            table.insert(result,string.sub(field,9))
+                            table.insert(result,tonumber(redis.call('HGET',KEYS[1],field)))
+                        end
+                    end
+                    return result`,
+                        [control],
+                        [],
+                    );
+                    const pendingWriters = Object.fromEntries(
+                        Array.from(
+                            { length: (values.length - 3) / 2 },
+                            (_, i) => [values[i * 2 + 3], values[i * 2 + 4]],
+                        ),
+                    );
+                    return {
+                        name,
+                        reachable: true,
+                        hasEpoch: values[0] !== '-',
+                        canFenceCurrent:
+                            epoch !== undefined &&
+                            values.slice(0, 3).includes(epoch),
+                        current: epoch !== undefined && values[0] === epoch,
+                        pendingWriters,
+                    };
+                } catch {
+                    /* Include partial availability in the operational readback. */
+                }
+            }
+            return {
+                name,
+                reachable: false,
+                hasEpoch: null,
+                canFenceCurrent: false,
+                current: false,
+                pendingWriters: null,
+            };
+        }),
+    );
+    return {
+        enabled: state.every((s) => s.current),
+        writerProtection: Boolean(dbState),
+        witnesses: state,
+    };
+}

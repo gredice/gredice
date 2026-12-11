@@ -19,26 +19,27 @@ import {
     DropdownMenuTrigger,
 } from '../Menu';
 
-export type AuthCurrentUserBase = {
-    id: string;
-};
+import {
+    type AuthCurrentUser,
+    type AuthCurrentUserBase,
+    authCurrentUserQueryKeys,
+} from './currentUser';
 
-export type AuthCurrentUser = {
-    isLogginedIn: boolean;
-    userId?: string;
-    user?: AuthCurrentUserBase;
-};
+export {
+    type AuthCurrentUser,
+    type AuthCurrentUserBase,
+    authCurrentUserQueryKeys,
+} from './currentUser';
 
 export type AuthContextValue = {
-    currentUserFactory: () => Promise<AuthCurrentUserBase | null>;
+    // null is a confirmed signed-out session. undefined means claims could not be resolved.
+    currentUserFactory: () => Promise<AuthCurrentUserBase | null | undefined>;
     urls?: {
         signIn?: string;
         signOut?: string;
         signUp?: string;
     };
 };
-
-export const authCurrentUserQueryKeys = ['users', 'current'];
 
 export const AuthContext = createContext<AuthContextValue>({
     currentUserFactory: async () => null,
@@ -53,6 +54,9 @@ export function useCurrentUser(): UseQueryResult<AuthCurrentUser, Error> {
 
             return {
                 isLogginedIn: Boolean(currentUser),
+                ...(currentUser === undefined
+                    ? { claimsUnavailable: true }
+                    : {}),
                 user: currentUser ?? undefined,
                 userId: currentUser?.id,
             };

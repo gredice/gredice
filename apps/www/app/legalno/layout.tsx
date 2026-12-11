@@ -6,7 +6,7 @@ import { getOccasionsData } from '../../lib/occasions/getOccasionsData';
 import { LegalFilesMenu } from './LegalFilesMenu';
 import { OccasionsFilesMenu } from './OccasionsFilesMenu';
 
-export const revalidate = 3600;
+export const revalidate = 86400;
 
 export default async function LegalLayout({
     children,

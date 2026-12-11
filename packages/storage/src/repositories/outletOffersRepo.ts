@@ -1,6 +1,7 @@
-import { and, asc, eq, gt, inArray, lte, ne, or } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, lte, ne, or } from 'drizzle-orm';
 import { advent2026OutletCouponDiscountPercent } from '../adventCampaignContract';
 import { bustPublicOutletOffersCache } from '../cache/grediceCached';
+import { publicReadCached } from '../cache/publicReadCache';
 import {
     type InsertOutletOffer,
     type OutletOfferReservationStatus,
@@ -157,7 +158,7 @@ async function getReservationsForOfferIds(
 
 async function getActiveAttemptProtectedReservationIds(
     reservations: readonly AvailabilityReservation[],
-    now: Date,
+    now: Date | undefined,
     db: DatabaseClient,
 ) {
     const expiredHeldReservationsByCartId = new Map<
@@ -167,7 +168,8 @@ async function getActiveAttemptProtectedReservationIds(
     for (const reservation of reservations) {
         if (
             reservation.status !== 'held' ||
-            reservation.holdExpiresAt.getTime() > now.getTime()
+            (now !== undefined &&
+                reservation.holdExpiresAt.getTime() > now.getTime())
         ) {
             continue;
         }
@@ -398,6 +400,84 @@ export async function getOutletOffers({
     return includeUnavailable || includeSoldOut || statuses?.length
         ? offersWithAvailability
         : offersWithAvailability.filter((offer) => offer.remainingQuantity > 0);
+}
+
+// Keep only public offer fields and anonymous quantity/deadline pairs in Redis.
+// Stripe protects a held reservation until an explicit checkout event releases it.
+async function readPublicOutletInventory() {
+    const db = storage();
+    const offers = await db.query.outletOffers.findMany({
+        columns: { adminNotes: false },
+        where: and(
+            eq(outletOffers.isDeleted, false),
+            eq(outletOffers.status, 'published'),
+            gt(outletOffers.endAt, new Date()),
+        ),
+        orderBy: [asc(outletOffers.endAt), desc(outletOffers.createdAt)],
+    });
+    const reservations = await getReservationsForOfferIds(
+        offers.map((offer) => offer.id),
+        db,
+    );
+    const protectedIds = await getActiveAttemptProtectedReservationIds(
+        reservations,
+        undefined,
+        db,
+    );
+    const inventory = offers.map((offer) => ({
+        offer,
+        soldQuantity: 0,
+        holds: [] as { quantity: number; expiresAt: Date | null }[],
+    }));
+    const byId = new Map(inventory.map((item) => [item.offer.id, item]));
+    for (const reservation of reservations) {
+        const item = byId.get(reservation.outletOfferId);
+        if (!item) continue;
+        if (reservation.status === 'converted')
+            item.soldQuantity += reservation.quantity;
+        if (reservation.status === 'held')
+            item.holds.push({
+                quantity: reservation.quantity,
+                expiresAt: protectedIds.has(reservation.id)
+                    ? null
+                    : reservation.holdExpiresAt,
+            });
+    }
+    return inventory;
+}
+
+export function publicOutletOffersAt(
+    inventory: Awaited<ReturnType<typeof readPublicOutletInventory>>,
+    now: Date,
+    includeSoldOut: boolean,
+) {
+    return inventory.flatMap(({ offer, soldQuantity, holds }) => {
+        if (offer.startAt > now || offer.endAt <= now) return [];
+        const reservedQuantity = holds.reduce(
+            (sum, hold) =>
+                sum +
+                (hold.expiresAt === null || hold.expiresAt > now
+                    ? hold.quantity
+                    : 0),
+            0,
+        );
+        const remainingQuantity = Math.max(
+            0,
+            offer.quantity - reservedQuantity - soldQuantity,
+        );
+        return remainingQuantity || includeSoldOut
+            ? [{ ...offer, reservedQuantity, soldQuantity, remainingQuantity }]
+            : [];
+    });
+}
+
+export async function getPublicOutletOffers({ includeSoldOut = false } = {}) {
+    const inventory = await publicReadCached(
+        'outlet-public-inventory',
+        readPublicOutletInventory,
+        ['outlet_offers', 'outlet_offer_reservations', 'events:outlet'],
+    );
+    return publicOutletOffersAt(inventory, new Date(), includeSoldOut);
 }
 
 async function lockOutletOffers(

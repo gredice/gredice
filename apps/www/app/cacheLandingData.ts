@@ -1,9 +1,15 @@
 import 'server-only';
-import { unstable_cache } from 'next/cache';
 
-export function cacheLandingData<Args extends unknown[], Result>(
+import { publicCatalogTables, publicReadCached } from '@gredice/storage';
+
+export function cacheLandingDirectoryData<Args extends unknown[], Result>(
     key: string,
     load: (...args: Args) => Promise<Result>,
 ) {
-    return unstable_cache(load, ['landing', key], { revalidate: 86_400 });
+    return (...args: Args) =>
+        publicReadCached(
+            JSON.stringify(['landing-directory', key, args]),
+            () => load(...args),
+            publicCatalogTables,
+        );
 }

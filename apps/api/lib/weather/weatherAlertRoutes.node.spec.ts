@@ -16,31 +16,40 @@ const warningXml = `<alert>
 </alert>`;
 
 test('weather routes serve no-store during an alert outage and revalidate before a recovered warning expires', async (t) => {
+    let farmReads = 0;
     t.mock.module('@gredice/storage', {
         exports: {
             ...storage,
-            getWeatherForecastFarm: async () => ({
-                latitude: 45.9,
-                longitude: 16.84,
-                snowAccumulation: 0,
-            }),
+            getWeatherForecastFarm: async () => {
+                farmReads++;
+                return {
+                    latitude: 45.9,
+                    longitude: 16.84,
+                    snowAccumulation: 0,
+                };
+            },
             grediceCached: async (key: string, load: () => Promise<unknown>) =>
-                key === storage.grediceCacheKeys.forecastBjelovar
-                    ? [
-                          {
-                              date: '2026-12-01',
-                              entries: [
-                                  {
-                                      time: 11,
-                                      temperature: -2,
-                                      symbol: 1,
-                                      windDirection: null,
-                                      windStrength: 0,
-                                      rain: 0,
-                                  },
-                              ],
-                          },
-                      ]
+                key.startsWith(
+                    `${storage.grediceCacheKeys.forecastBjelovar}:snapshot:`,
+                )
+                    ? {
+                          validUntilMs: Date.parse('2026-12-01T10:20:00Z'),
+                          forecast: [
+                              {
+                                  date: '2026-12-01',
+                                  entries: [
+                                      {
+                                          time: 11,
+                                          temperature: -2,
+                                          symbol: 1,
+                                          windDirection: null,
+                                          windStrength: 0,
+                                          rain: 0,
+                                      },
+                                  ],
+                              },
+                          ],
+                      }
                     : load(),
         },
     });
@@ -72,6 +81,21 @@ test('weather routes serve no-store during an alert outage and revalidate before
         assert.deepEqual((await response.json())[field], []);
     }
 
+    const provider = await weatherRoutes.request('/');
+    assert.equal(
+        provider.headers.get('Cache-Control'),
+        'public, max-age=1200, s-maxage=1200, must-revalidate',
+    );
+    const previousFarmReads = farmReads;
+    t.mock.timers.setTime(Date.parse('2026-12-01T10:00:01Z'));
+    const sky = await weatherRoutes.request('/sky');
+    assert.equal(sky.status, 200);
+    assert.equal((await sky.json()).validUntil, '2026-12-01T10:20:00.000Z');
+    assert.equal(
+        sky.headers.get('Cache-Control'),
+        'public, max-age=1199, s-maxage=1199, must-revalidate',
+    );
+    assert.equal(farmReads, previousFarmReads);
     outage = false;
     for (const [path, field] of [
         ['/alerts', 'items'],
@@ -81,7 +105,7 @@ test('weather routes serve no-store during an alert outage and revalidate before
         assert.equal((await recovered.json())[field].length, 1);
         assert.equal(
             recovered.headers.get('Cache-Control'),
-            'public, max-age=60, s-maxage=60, must-revalidate',
+            'public, max-age=0, s-maxage=0, must-revalidate',
         );
     }
 

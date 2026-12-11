@@ -1,4 +1,5 @@
 import { Client } from 'pg';
+import { lockPausedPublicReadCache } from '../src/cache/publicReadMaintenance';
 
 const RAISED_BED_FIELDS_PER_BLOCK = 9;
 const MERGE_WINDOW_MS = 1500;
@@ -702,6 +703,10 @@ const client = new Client({ connectionString: process.env.POSTGRES_URL });
 await client.connect();
 
 try {
+    if (execute) {
+        await client.query('begin');
+        await lockPausedPublicReadCache(client);
+    }
     const mergedTargets = await getMergedTargets(client, targetBedIds);
     const plans: BedPlan[] = [];
     for (const mergedTarget of mergedTargets) {
@@ -719,7 +724,6 @@ try {
     }
 
     if (execute) {
-        await client.query('begin');
         let repairedOperationCount = 0;
         let clearedOperationCount = 0;
         for (const plan of plans) {

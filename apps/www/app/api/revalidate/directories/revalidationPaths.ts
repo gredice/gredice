@@ -1,4 +1,5 @@
 export type PublicDirectoryEntityType =
+    | 'catalog'
     | 'faq'
     | 'faq-category'
     | 'block'
@@ -22,6 +23,8 @@ const revalidationPathsByEntityType: Record<
     PublicDirectoryEntityType,
     RevalidationPath[]
 > = {
+    // Custom directory types can be referenced by any formatted entity.
+    catalog: [{ path: '/', type: 'layout' }],
     faq: [{ path: '/', type: 'layout' }],
     'faq-category': [{ path: '/', type: 'layout' }],
     block: [
@@ -29,8 +32,12 @@ const revalidationPathsByEntityType: Record<
         { path: '/blokovi/ljubimci' },
         { path: '/blokovi/[alias]', type: 'page' },
     ],
-    hqLocations: [{ path: '/dostava' }, { path: '/cjenik' }],
-    occasions: [{ path: '/legalno', type: 'layout' }, { path: '/sitemap.xml' }],
+    hqLocations: [{ path: '/' }, { path: '/dostava' }, { path: '/cjenik' }],
+    occasions: [
+        { path: '/legalno', type: 'layout' },
+        { path: '/privacy', type: 'layout' },
+        { path: '/sitemap.xml' },
+    ],
     brand: [
         { path: '/sjeme' },
         { path: '/sjeme/[slug]', type: 'page' },
@@ -38,6 +45,9 @@ const revalidationPathsByEntityType: Record<
         { path: '/sjeme/brend/[slug]', type: 'page' },
     ],
     plant: [
+        { path: '/bolesti' },
+        { path: '/stetnici' },
+        { path: '/sjeme/brendovi' },
         { path: '/kalendar-sjetve' },
         { path: '/' },
         { path: '/biljke' },
@@ -65,6 +75,8 @@ const revalidationPathsByEntityType: Record<
         { path: '/biljke/[alias]/sorte/[sortAlias]', type: 'page' },
     ],
     plantSort: [
+        { path: '/biljke' },
+        { path: '/sjeme/brendovi' },
         { path: '/kalendar-sjetve' },
         { path: '/cjenik' },
         { path: '/' },
@@ -76,6 +88,7 @@ const revalidationPathsByEntityType: Record<
         { path: '/sjeme/brend/[slug]', type: 'page' },
     ],
     operation: [
+        { path: '/biljke/[alias]/sorte/[sortAlias]', type: 'page' },
         { path: '/radnje' },
         { path: '/radnje/[alias]', type: 'page' },
         { path: '/biljke/[alias]', type: 'page' },

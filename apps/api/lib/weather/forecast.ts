@@ -171,6 +171,10 @@ function validateForecastFreshness(
     ) {
         throw new Error('DHMZ forecast feed does not contain current data');
     }
+    return Math.min(
+        issuedAt ? issuedAt.getTime() + MAX_SOURCE_AGE_MS : Infinity,
+        latestEntryTime + EXPIRED_FORECAST_GRACE_MS,
+    );
 }
 
 function projectBjelovarForecast(
@@ -227,9 +231,9 @@ function projectBjelovarForecast(
     }
 
     const issuedAt = parseIssuedAt(issue);
-    validateForecastFreshness(forecast, issuedAt, now);
+    const validUntilMs = validateForecastFreshness(forecast, issuedAt, now);
 
-    return { forecast, issuedAtMs: issuedAt?.getTime() ?? null };
+    return { forecast, issuedAtMs: issuedAt?.getTime() ?? null, validUntilMs };
 }
 
 export async function parseBjelovarForecastXml(
@@ -298,8 +302,4 @@ export async function fetchBjelovarForecastSnapshot(now = new Date()) {
     } finally {
         source.releaseLock();
     }
-}
-
-export async function getBjelovarForecast(): Promise<DayForecast[]> {
-    return (await fetchBjelovarForecastSnapshot()).forecast;
 }

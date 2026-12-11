@@ -9,9 +9,8 @@ remaining idle minute/five-minute PostgreSQL polling from these workers.
 
 ## Vercel Schedules
 
-API (19 jobs), Status (2 jobs), and News (1 job) use static `schedules` in their
-respective `vercel.json` files. Each entry has a stable name, its original path
-and cron expression, `requestMethod: "GET"`, and `jitter: 1`. The default timezone
+API, Status, and News declare their production jobs in static `schedules` in their
+respective `vercel.json` files. Each entry has a stable name, a path and cron expression, `requestMethod: "GET"`, and `jitter: 1`. The default timezone
 remains UTC. GET is explicit because path schedules otherwise default to POST;
 existing handlers and their `CRON_SECRET` checks continue to apply. No SDK or
 queue migration is needed. See [Vercel's migration guide](https://vercel.com/docs/schedules/migrate-from-cron-jobs).
@@ -21,6 +20,10 @@ and five-minute payment recovery. Runs can overlap or be delivered more than
 once, so existing durable claims, idempotency, provider-submission fences, batch
 limits and recovery scans remain required. The minute dispatcher can take up to
 two minutes to discover newly eligible work, before worker processing time.
+
+Status checkpoints its activity buffer and runs retention at minute zero. Between
+checkpoints, its five-minute pressure check reads Redis and drains the buffer
+early only when needed. See [Status buffering](../apps/status/README.md#buffered-ingestion-and-rollout).
 
 New production schedules start active; new Preview schedules start inactive.
 Keep previews inactive unless explicitly testing their isolated environment.
@@ -38,8 +41,8 @@ pnpm dlx vercel@65.16.0 schedules inspect work-dispatch --cwd apps/api --scope g
 pnpm dlx vercel@65.16.0 schedules executions list work-dispatch --cwd apps/api --scope gredice
 ```
 
-After release, verify all 22 production schedules, unchanged paths/expressions,
-GET delivery, one-minute jitter, active state, execution receipts, and the removal
+After release, match each production schedule to its configured path and expression.
+Verify GET delivery, one-minute jitter, active state, execution receipts, and the removal
 of legacy Cron Job definitions in each project. Verify preview schedules remain
 inactive. Invoke a schedule manually only when its business side effects are
 appropriate; a deployment's READY state alone does not prove worker success.

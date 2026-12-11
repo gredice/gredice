@@ -2,6 +2,7 @@ import 'server-only';
 import { and, desc, eq, gte, lte, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { storage } from '..';
+import { publicReadCached } from '../cache/publicReadCache';
 import { signalAutomationEventWrite } from '../dueWork';
 import { priceListCsv } from '../helpers/priceListCsv';
 import { events } from '../schema';
@@ -97,18 +98,46 @@ export async function getPublishedPriceLists(now = new Date()) {
     return rows.map(toPriceList);
 }
 
+export async function getPublishedPriceListArchive(now = new Date()) {
+    const since = new Date(now.getTime() - 30 * 86_400_000);
+    const start = new Date(since);
+    start.setUTCHours(0, 0, 0, 0);
+    const end = new Date(now);
+    end.setUTCHours(24, 0, 0, 0);
+    const prices =
+        await publicReadCached(`published-price-list-archive:${start.toISOString()}`, async () => {
+            return storage()
+                .select({ id: events.id, createdAt: events.createdAt })
+                .from(events)
+                .where(
+                    and(
+                        eq(events.type, type),
+                        eq(events.aggregateId, aggregateId),
+                        gte(events.createdAt, start),
+                        lte(events.createdAt, end),
+                    ),
+                )
+                .orderBy(desc(events.id));
+        }, ['events:price-list']);
+    return prices.filter(
+        (price) => price.createdAt >= since && price.createdAt <= now,
+    );
+}
+
 export async function getPublishedPriceList(id?: number) {
-    const [row] = await storage()
-        .select()
-        .from(events)
-        .where(
-            and(
-                eq(events.type, type),
-                eq(events.aggregateId, aggregateId),
-                id === undefined ? undefined : eq(events.id, id),
-            ),
-        )
-        .orderBy(desc(events.id))
-        .limit(1);
-    return row ? toPriceList(row) : null;
+    return publicReadCached(`published-price-list:${id ?? 'latest'}`, async () => {
+        const [row] = await storage()
+            .select()
+            .from(events)
+            .where(
+                and(
+                    eq(events.type, type),
+                    eq(events.aggregateId, aggregateId),
+                    id === undefined ? undefined : eq(events.id, id),
+                ),
+            )
+            .orderBy(desc(events.id))
+            .limit(1);
+        return row ? toPriceList(row) : null;
+    }, ['events:price-list']);
 }

@@ -30,7 +30,10 @@ import {
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { auth } from '../../lib/auth/auth';
-import { revalidatePublicDirectoryPagesForEntityType } from '../../lib/revalidation/publicDirectoryPages';
+import {
+    revalidatePublicDirectoryPagesForEntityType,
+    revalidatePublicDirectoryPagesForEntityTypes,
+} from '../../lib/revalidation/publicDirectoryPages';
 import {
     normalizeSunflowerPackageAttributeValue,
     sunflowerPackageActivePricingError,
@@ -112,6 +115,10 @@ export async function createEntityType(
         inventorySourceAttributeDefinitionId:
             inventorySourceAttributeDefinitionId ?? null,
     });
+    await revalidatePublicDirectoryPagesForEntityType(
+        entityTypeName,
+        'entity-type.create',
+    );
     revalidatePath(KnownPages.Directories);
     redirect(
         KnownPages.DirectoryEntityTypeAttributeDefinitions(entityTypeName),
@@ -126,6 +133,7 @@ export async function updateEntityType(
     isRoot = true,
     icon?: string,
     inventorySourceAttributeDefinitionId?: number | null,
+    previousName = entityTypeName,
 ) {
     await auth(['admin']);
 
@@ -141,6 +149,10 @@ export async function updateEntityType(
     });
     revalidatePath(KnownPages.Directories);
     revalidatePath(KnownPages.DirectoryEntityType(entityTypeName));
+    await revalidatePublicDirectoryPagesForEntityTypes(
+        ['catalog', previousName, entityTypeName],
+        'entity-type.update',
+    );
 }
 
 async function assertInventorySourceAttributeDefinition(
@@ -170,6 +182,10 @@ export async function deleteEntityType(id: number) {
         '@gredice/storage'
     );
     await storageDeleteEntityType(id);
+    await revalidatePublicDirectoryPagesForEntityType(
+        'catalog',
+        'entity-type.delete',
+    );
     revalidatePath(KnownPages.Directories);
     redirect(KnownPages.Directories);
 }
@@ -215,6 +231,7 @@ export async function updateEntityTypeFromEditPage(formData: FormData) {
         isRoot,
         resolvedIcon,
         inventorySourceAttributeDefinitionId,
+        originalName,
     );
 
     revalidatePath(KnownPages.Directories);

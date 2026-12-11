@@ -32,6 +32,8 @@ import {
 import { sunflowerRateLabel } from '../../lib/sunflowerRate';
 import { KnownPages } from '../../src/KnownPages';
 
+export const revalidate = 86400;
+
 export const metadata = createPublicMetadata({
     title: 'Suncokreti i Gredice saldo',
     description:

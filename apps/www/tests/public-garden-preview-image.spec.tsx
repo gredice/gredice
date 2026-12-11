@@ -14,7 +14,7 @@ async function mockPublicEnvironmentRequests(page: Page, debug = false) {
     await page.route('**/api/public-environment/debug', async (route) => {
         await route.fulfill({ status: 200, json: { enabled: debug } });
     });
-    await page.route('**/api/data/weather/now', async (route) => {
+    await page.route('**/api/data/weather/sky', async (route) => {
         await route.fulfill({
             status: 200,
             json: {

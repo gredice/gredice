@@ -11,7 +11,7 @@ import { BlockPlantGalleries } from './BlockPlantGalleries';
 
 const pageCategory = '3D vrt';
 
-export const revalidate = 43200; // 12 hours
+export const revalidate = 86400;
 export const metadata: Metadata = createPublicMetadata({
     title: 'Blokovi',
     description: 'Pregledaj sve blokove koje možeš koristiti u svom vrtu.',

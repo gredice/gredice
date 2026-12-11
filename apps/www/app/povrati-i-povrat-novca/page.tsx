@@ -6,6 +6,8 @@ import { RelatedFaq } from '../../components/faq/RelatedFaq';
 import { createPublicMetadata } from '../../lib/seo/publicMetadata';
 import { KnownPages } from '../../src/KnownPages';
 
+export const revalidate = 86400;
+
 export const metadata = createPublicMetadata({
     title: 'Povrat novca',
     description:

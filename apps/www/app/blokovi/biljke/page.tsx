@@ -10,7 +10,7 @@ import { PlantBlockGallery } from '../PlantBlockGallery';
 
 const pageCategory = '3D prikaz biljaka';
 
-export const revalidate = 43200; // 12 hours
+export const revalidate = 86400;
 
 export const metadata: Metadata = createPublicMetadata({
     title: 'Biljke - 3D prikaz',

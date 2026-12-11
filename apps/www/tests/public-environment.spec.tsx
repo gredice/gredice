@@ -31,7 +31,7 @@ async function mockPublicEnvironmentRequests(page: Page, debug = true) {
     await page.route('**/api/public-environment/debug', async (route) => {
         await route.fulfill({ status: 200, json: { enabled: debug } });
     });
-    await page.route('**/api/data/weather/now', async (route) => {
+    await page.route('**/api/data/weather/sky', async (route) => {
         await route.fulfill({
             status: 200,
             json: {
@@ -227,7 +227,7 @@ test('does not refresh the stored sky when weather fails', async ({
     page,
 }) => {
     await mockPublicEnvironmentRequests(page, false);
-    await page.route('**/api/data/weather/now', async (route) => {
+    await page.route('**/api/data/weather/sky', async (route) => {
         await route.fulfill({ status: 503, json: { error: 'Unavailable' } });
     });
     const storedPaint = JSON.stringify({
@@ -241,7 +241,7 @@ test('does not refresh the stored sky when weather fails', async ({
         localStorage.setItem('gredice-public-environment-paint', paint);
     }, storedPaint);
 
-    const weatherResponse = page.waitForResponse('**/api/data/weather/now');
+    const weatherResponse = page.waitForResponse('**/api/data/weather/sky');
     await mount(<PublicEnvironmentHarness />);
     await weatherResponse;
     // Let React commit the settled weather query before reading storage.
@@ -264,7 +264,7 @@ test('keeps the stored weather until live weather loads', async ({
     page,
 }) => {
     await mockPublicEnvironmentRequests(page, false);
-    await page.route('**/api/data/weather/now', async (route) => {
+    await page.route('**/api/data/weather/sky', async (route) => {
         // Hold live weather back while the restored sky is checked.
         await new Promise((resolve) => setTimeout(resolve, 3000));
         await route.fulfill({

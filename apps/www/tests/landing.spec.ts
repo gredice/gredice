@@ -236,6 +236,12 @@ test('navbar floats on scroll and landing game frame is rounded', async ({
             gardens.getByRole('link', { name: 'Pogledaj' }),
         ).toHaveAttribute('href', '/vrtovi/99999');
     } else {
+        if (hasFeaturedGardenCarousel) {
+            await expect(page.locator('canvas')).toHaveCount(0);
+            await featuredGardenCarousel
+                .getByRole('button', { name: 'Prikaži 3D vrt' })
+                .click();
+        }
         await expect(page.locator('canvas')).toBeVisible({ timeout: 35_000 });
     }
 

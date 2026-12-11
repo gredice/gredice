@@ -5,6 +5,9 @@ import {
     publicSearchPath,
 } from '../../lib/public-api/publicApi.ts';
 
+// This representation changes only when WWW is deployed.
+export const dynamic = 'force-static';
+
 export function GET() {
     return Response.json(
         {
@@ -14,7 +17,13 @@ export function GET() {
             openApiUrl: openApiPath,
             searchUrl: publicSearchPath,
         },
-        { headers: { Link: openApiLink } },
+        {
+            headers: {
+                Link: openApiLink,
+                'Cache-Control':
+                    'public, max-age=0, s-maxage=86400, must-revalidate',
+            },
+        },
     );
 }
 

@@ -91,6 +91,43 @@ test('durable buffer scripts preserve concurrent replay, capacity, age, and work
     assert.equal(redis(['HLEN', 'test:pending']), 0);
     assert.equal(redis(['ZCARD', 'test:order']), 0);
 
+    const received = Date.parse(first.receivedAt);
+    assert.deepEqual(await buffer.pressure(received), {
+        pending: 0,
+        oldestAgeMs: 0,
+    });
+    const [persistedPulse] = await buffer.recent(received);
+    assert.equal(persistedPulse?.id, first.events[0]?.id);
+    assert.equal(persistedPulse?.eventCount, 1);
+    // A replay after SQL commit and Redis ACK can be queued again. GitHub
+    // redeliveries even receive a new occurrence minute on intake.
+    const later = new Date(received + 3_600_000);
+    const replay = activityDelivery(
+        'vercel',
+        'delivery',
+        [{ ...event, occurredAt: later }],
+        later,
+    );
+    assert.equal(await buffer.enqueue(replay), 'buffered');
+    assert.deepEqual(await buffer.recent(later.getTime()), [persistedPulse]);
+    await buffer.read('worker-2');
+    await buffer.acknowledge('worker-2', [first.id]);
+    await buffer.release('worker-2');
+    const distinct = activityDelivery('vercel', 'separate-delivery', [event]);
+    await buffer.enqueue(distinct);
+    assert.equal((await buffer.recent(received))[0]?.eventCount, 2);
+    assert.deepEqual(
+        await buffer.recent(received + 3 * 3_600_000 + 60_000),
+        [],
+    );
+    const pressure = await buffer.pressure(
+        Date.parse(distinct.receivedAt) + 60_000,
+    );
+    assert.deepEqual(pressure, { pending: 1, oldestAgeMs: 60_000 });
+    await buffer.read('worker-3');
+    await buffer.acknowledge('worker-3', [distinct.id]);
+    await buffer.release('worker-3');
+
     const enqueueWithLimits = (
         id: string,
         receivedAt: number,

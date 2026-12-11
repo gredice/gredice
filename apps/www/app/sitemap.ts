@@ -3,9 +3,9 @@ import { PUBLIC_SITE_ORIGIN } from '../lib/seo/publicMetadata';
 import { getSitemapEntries } from '../lib/sitemap/getSitemapSourcePaths';
 import { toSitemapUrl } from '../lib/sitemap/sitemapPolicy';
 
-// Prerendered with the catalogue pages and refreshed on the same 12-hour
-// interval, so published content reaches the sitemap without a deployment.
-export const revalidate = 43200;
+// Published garden and CMS links can be revoked between requests. The source
+// data is cached by revision, so do not freeze the assembled URL list in ISR.
+export const dynamic = 'force-dynamic';
 
 /**
  * The public sitemap.

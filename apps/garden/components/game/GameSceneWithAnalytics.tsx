@@ -6,6 +6,8 @@ import {
     type GameSceneProps,
 } from '@gredice/game';
 import { usePostHog } from '@posthog/next';
+import { useQueryClient } from '@tanstack/react-query';
+import { gardenAccountState } from '../../lib/analytics/gardenAccountState';
 
 const scenePerformanceEvents = new Set([
     'game_scene_load_started',
@@ -18,6 +20,7 @@ export function GameSceneWithAnalytics({
     ...props
 }: GameSceneProps & { performanceRelease?: string }) {
     const posthog = usePostHog();
+    const queryClient = useQueryClient();
 
     return (
         <GameAnalyticsProvider
@@ -32,6 +35,7 @@ export function GameSceneWithAnalytics({
                     {
                         surface: 'garden_game',
                         ...properties,
+                        account_state: gardenAccountState(queryClient),
                         ...(pageUrl
                             ? {
                                   $current_url: pageUrl,

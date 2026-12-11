@@ -54,6 +54,9 @@ import {
     buildPlantPricingRows,
 } from './pricingRows';
 
+// The rolling price-history window changes between directory edits.
+export const dynamic = 'force-dynamic';
+
 export const metadata = createPublicMetadata({
     title: 'Cjenik',
     description:

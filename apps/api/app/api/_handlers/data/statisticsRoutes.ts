@@ -1,7 +1,6 @@
 import {
     getPublicPlantStatisticsCounts,
-    grediceCached,
-    grediceCacheKeys,
+    publicReadCached,
 } from '@gredice/storage';
 import { publicSecurity } from '../../../../lib/docs/security';
 import { describeRoute } from '../../../../lib/http/apiOpenApi';
@@ -25,14 +24,10 @@ const app = {
             try {
                 let hit = true;
                 const [plantsCount, plantSortsCount, plantPlaceCount] =
-                    await grediceCached(
-                        grediceCacheKeys.publicPlantStatistics,
-                        () => {
-                            hit = false;
-                            return getPublicPlantStatisticsCounts();
-                        },
-                        45 * 60,
-                    );
+                    await publicReadCached('statistics:plants:v1', () => {
+                        hit = false;
+                        return getPublicPlantStatisticsCounts();
+                    }, ['entities', 'entity_types', 'events:plant-placements']);
 
                 context.header(
                     'Cache-Control',

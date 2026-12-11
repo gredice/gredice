@@ -87,6 +87,22 @@ test('getEntityPriceHistory derives the 30-day minimum and latest adjustment fro
         lowestPrice: 12.5,
         lastChangedAt: new Date('2026-07-05T10:00:00.000Z'),
     });
+    const request = {
+        key: 'test-price',
+        entityId: entity.id,
+        entityTypeName: entityType.name,
+        attributeCategory: 'prices',
+        attributeName: 'amount',
+        currentPrice: 15,
+    };
+    const before = await getEntityPriceHistory([request], {
+        now: new Date('2026-08-04T10:00:00.000Z'),
+    });
+    const after = await getEntityPriceHistory([request], {
+        now: new Date('2026-08-04T10:00:00.001Z'),
+    });
+    assert.equal(before['test-price'].lowestPrice, 12.5);
+    assert.equal(after['test-price'].lowestPrice, 15);
 });
 
 test('anchor lookup reads published prices before the reference day and excludes later changes from the 30-day minimum', async () => {

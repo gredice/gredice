@@ -28,14 +28,15 @@ import { getOperationsData } from '../../../lib/plants/getOperationsData';
 import { createPublicMetadata } from '../../../lib/seo/publicMetadata';
 import { KnownPages } from '../../../src/KnownPages';
 import { merchantReturnPolicy } from '../../../src/merchantReturnPolicy';
-import { matchesPageAlias, toPageAlias } from '../../../src/pageAliases';
+import { matchesPageAlias } from '../../../src/pageAliases';
 import { getOperationImageViewTransitionName } from '../operationViewTransition';
 import { OperationApplicationsList } from './OperationApplicationsList';
 import { OperationAttributesCards } from './OperationAttributesCards';
 
 const pageCategory = 'Vrtlarska radnja';
 
-export const revalidate = 43200; // 12 hours
+// Contributor names and avatars can change outside the directory editor.
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(
     props: PageProps<'/radnje/[alias]'>,
@@ -59,15 +60,6 @@ export async function generateMetadata(
         imageUrl: operation.image?.cover?.url,
         imageAlt: `Prikaz radnje ${operation.information.label}`,
     });
-}
-
-export async function generateStaticParams() {
-    const entities = await getOperationsData();
-    return (
-        entities?.map((entity) => ({
-            alias: entity.slug || toPageAlias(String(entity.information.label)),
-        })) ?? []
-    );
 }
 
 export default async function OperationPage(

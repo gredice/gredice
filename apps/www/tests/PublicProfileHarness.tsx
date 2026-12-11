@@ -1,3 +1,4 @@
+import { PublicEnvironmentProvider } from '@gredice/ui/PublicChrome';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 import { PublicProfileView } from '../app/korisnici/[publicId]/PublicProfileView';
@@ -19,9 +20,14 @@ export function PublicProfileHarness({
     );
     return (
         <QueryClientProvider client={queryClient}>
-            <main className="mx-auto max-w-5xl p-6">
-                <PublicProfileView profile={profile} />
-            </main>
+            <PublicEnvironmentProvider
+                apiBasePath="/api/gredice"
+                debugApiPath="/api/public-environment/debug"
+            >
+                <main className="mx-auto max-w-5xl p-6">
+                    <PublicProfileView profile={profile} />
+                </main>
+            </PublicEnvironmentProvider>
         </QueryClientProvider>
     );
 }

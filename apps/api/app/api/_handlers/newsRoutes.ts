@@ -1,8 +1,8 @@
 import {
     type CmsNewsContentKind,
     cmsPagePublicPath,
-    getCmsPageBySlug,
     getPublishedCmsNewsPageOfResults,
+    getPublishedCmsPageBySlug,
     parseCmsPageContent,
     type SelectCmsPage,
 } from '@gredice/storage';
@@ -174,7 +174,7 @@ async function getPublishedNewsPageBySlug(
         contentKind === 'changelog'
             ? `${changelogSlugPrefix}${slug}`
             : `${blogSlugPrefix}${slug}`;
-    const page = await getCmsPageBySlug(cmsSlug);
+    const page = await getPublishedCmsPageBySlug(cmsSlug);
     if (
         page?.state !== 'published' ||
         !page.publishedAt ||
@@ -207,7 +207,7 @@ const app = {
                 limit: query.limit,
                 cursor: query.cursor,
             });
-            setCacheControl(context, cacheControlPresets.directories);
+            setCacheControl(context, cacheControlPresets.publicRead);
             return context.json({
                 items: page.items.map(newsPageSummary),
                 nextCursor: page.nextCursor,
@@ -233,7 +233,7 @@ const app = {
                 );
             }
 
-            setCacheControl(context, cacheControlPresets.directories);
+            setCacheControl(context, cacheControlPresets.publicRead);
             return context.json(newsPageDetail(page));
         },
     ),
@@ -256,7 +256,7 @@ const app = {
                 limit: query.limit,
                 cursor: query.cursor,
             });
-            setCacheControl(context, cacheControlPresets.directories);
+            setCacheControl(context, cacheControlPresets.publicRead);
             return context.json({
                 items: page.items.map(newsPageSummary),
                 nextCursor: page.nextCursor,
@@ -282,7 +282,7 @@ const app = {
                 );
             }
 
-            setCacheControl(context, cacheControlPresets.directories);
+            setCacheControl(context, cacheControlPresets.publicRead);
             return context.json(newsPageDetail(page));
         },
     ),

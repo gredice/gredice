@@ -8,6 +8,7 @@ const localCmsPagePreviewSecret = 'local-preview-secret';
 export type CmsRoutePage = {
     slug: string;
     title: string;
+    updatedAt?: string | null;
     content: unknown;
     contentKind?: string | null;
     category?: string | null;

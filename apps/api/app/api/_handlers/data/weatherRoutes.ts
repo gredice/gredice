@@ -2,8 +2,6 @@ import {
     getWeatherForecastFarm,
     getWeatherHistoryBounds,
     getWeatherHistoryPage,
-    grediceCached,
-    grediceCacheKeys,
 } from '@gredice/storage';
 import { z } from 'zod';
 import { publicSecurity } from '../../../../lib/docs/security';
@@ -24,12 +22,11 @@ import {
 } from '../../../../lib/http/pagination';
 import {
     alertSortKey,
-    type DhmzWeatherAlert,
     filterWeatherAlertsForFarm,
     getDhmzWeatherAlerts,
     resolveWeatherAlertRegionCode,
 } from '../../../../lib/weather/alerts';
-import { getBjelovarForecast } from '../../../../lib/weather/forecast';
+import { getCachedBjelovarForecast } from '../../../../lib/weather/cachedForecast';
 import { populateWeatherFromSymbol } from '../../../../lib/weather/populateWeatherFromSymbol';
 import {
     fallbackWeatherNow,
@@ -38,46 +35,27 @@ import {
 
 const route = defineApiRoute();
 
-async function getCachedBjelovarForecast() {
-    return grediceCached(
-        grediceCacheKeys.forecastBjelovar,
-        getBjelovarForecast,
-        60 * 60,
-    ).catch((error) => {
-        console.warn('Weather forecast unavailable', { error });
-        return [];
+function cacheProviderResponse(context: Context, expiresAt: number) {
+    const remaining = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
+    setCacheControl(context, {
+        maxAgeSeconds: remaining,
+        sharedMaxAgeSeconds: remaining,
+        mustRevalidate: true,
     });
 }
 
-function setWeatherAlertCacheControl(
-    context: Context,
-    alerts: DhmzWeatherAlert[],
-    complete: boolean,
-) {
-    if (!complete) {
-        context.header('Cache-Control', 'no-store');
-        return;
-    }
-    if (alerts.length === 0) {
-        setCacheControl(context, cacheControlPresets.weatherShortTerm);
-        return;
-    }
+function setFarmWeatherCacheControl(context: Context, complete: boolean) {
+    if (complete) setCacheControl(context, cacheControlPresets.publicRead);
+    else context.header('Cache-Control', 'no-store');
+}
 
-    const expiresAt = Math.min(
-        ...alerts.map((alert) => Date.parse(alert.expires)),
-    );
-    const maxAgeSeconds = Math.max(
-        0,
-        Math.min(
-            cacheControlPresets.weatherShortTerm.maxAgeSeconds,
-            Math.floor((expiresAt - Date.now()) / 1000),
-        ),
-    );
-    setCacheControl(context, {
-        maxAgeSeconds,
-        sharedMaxAgeSeconds: maxAgeSeconds,
-        mustRevalidate: true,
-    });
+async function readPublicForecast() {
+    try {
+        return await getCachedBjelovarForecast();
+    } catch (error) {
+        console.warn('Weather forecast unavailable', { error });
+        return null;
+    }
 }
 
 const app = {
@@ -104,13 +82,70 @@ const app = {
             const codec = cursorCodec('weather-forecast', z.iso.date());
             const afterDate =
                 cursor === undefined ? undefined : codec.decode(cursor);
-            const forecast = ((await getCachedBjelovarForecast()) ?? []).filter(
+            const snapshot = await readPublicForecast();
+            const forecast = (snapshot?.forecast ?? []).filter(
                 (day) => !afterDate || day.date > afterDate,
             );
-            setCacheControl(context, cacheControlPresets.weatherShortTerm);
+            if (snapshot) {
+                cacheProviderResponse(context, snapshot.expiresAt);
+            } else context.header('Cache-Control', 'no-store');
             return context.json(
                 cursorPage(forecast, limit, (day) => codec.encode(day.date)),
             );
+        },
+    ),
+    getSky: route(
+        '/sky',
+        describeRoute({
+            description:
+                'Return forecast sky intensities for the public site and the time when they need refreshing.',
+            security: publicSecurity,
+            responses: {
+                200: {
+                    description: 'Public sky conditions',
+                    content: {
+                        'application/json': {
+                            schema: {
+                                type: 'object',
+                                properties: {
+                                    cloudy: { type: 'number' },
+                                    foggy: { type: 'number' },
+                                    rainy: { type: 'number' },
+                                    snowy: { type: 'number' },
+                                    thundery: { type: 'number' },
+                                    validUntil: {
+                                        type: 'string',
+                                        format: 'date-time',
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+                503: { description: 'The forecast provider is unavailable.' },
+            },
+        }),
+        async (context) => {
+            const snapshot = await readPublicForecast();
+            const now = Date.now();
+            const entry =
+                snapshot && findClosestForecastEntry(snapshot.forecast, now);
+            if (!snapshot || !entry) {
+                context.header('Cache-Control', 'no-store');
+                return context.json({ error: 'Weather unavailable' }, 503);
+            }
+            // Forecast entries use whole hours. Nearest-entry selection can
+            // change on any full or half hour, including through Zagreb DST.
+            const halfHourMs = 30 * 60_000;
+            const expiresAt = Math.min(
+                snapshot.expiresAt,
+                Math.ceil(now / halfHourMs) * halfHourMs,
+            );
+            cacheProviderResponse(context, expiresAt);
+            return context.json({
+                ...populateWeatherFromSymbol(entry.symbol),
+                validUntil: new Date(expiresAt).toISOString(),
+            });
         },
     ),
     getNow: route(
@@ -121,16 +156,18 @@ const app = {
         async (context) => {
             const farmId = context.req.query('farmId');
             const [forecast, source, farm] = await Promise.all([
-                getCachedBjelovarForecast(),
+                readPublicForecast(),
                 getDhmzWeatherAlerts(),
                 getWeatherForecastFarm(farmId),
             ]);
             const snowAccumulation = farm?.snowAccumulation ?? 0;
             const alerts = filterWeatherAlertsForFarm(source.alerts, farm);
-            const closestEntry = findClosestForecastEntry(forecast, Date.now());
-            setWeatherAlertCacheControl(
+            const closestEntry = findClosestForecastEntry(
+                forecast?.forecast ?? [],
+                Date.now(),
+            );
+            setFarmWeatherCacheControl(
                 context,
-                alerts,
                 source.complete && !!closestEntry,
             );
             if (!closestEntry) {
@@ -186,7 +223,7 @@ const app = {
                 getDhmzWeatherAlerts(),
             ]);
             const alerts = filterWeatherAlertsForFarm(source.alerts, farm);
-            setWeatherAlertCacheControl(context, alerts, source.complete);
+            setFarmWeatherCacheControl(context, source.complete);
             const regionCode = resolveWeatherAlertRegionCode(farm);
             const codec = cursorCodec(
                 JSON.stringify(['weather-alerts', farmId ?? null, regionCode]),
@@ -252,7 +289,7 @@ const app = {
                 limit,
                 cursor,
             });
-            setCacheControl(context, cacheControlPresets.weatherShortTerm);
+            setCacheControl(context, cacheControlPresets.publicRead);
             return context.json(page);
         },
     ),
@@ -263,7 +300,7 @@ const app = {
         }),
         async (context) => {
             const bounds = await getWeatherHistoryBounds();
-            setCacheControl(context, cacheControlPresets.weatherShortTerm);
+            setCacheControl(context, cacheControlPresets.publicRead);
             return context.json({
                 from: bounds.from ? bounds.from.toISOString() : null,
                 to: bounds.to ? bounds.to.toISOString() : null,

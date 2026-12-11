@@ -94,6 +94,7 @@ import {
     maxNotificationReadBatchSize,
     PublicGardenLikeTargetNotFoundError,
     type PublicGardenRaisedBed,
+    publicGardenTables,
     queueGardenPreviewBlobDeletion,
     recordGardenPreviewBlobDeletionFailures,
     releaseGardenPreviewCaptureLease,
@@ -190,6 +191,7 @@ import {
     paginationQuery,
     paginationResponse,
 } from '../../../lib/http/pagination';
+import { readCachedPublicResponse } from '../../../lib/http/publicResponseCache';
 import { queryBooleanSchema } from '../../../lib/http/queryBoolean';
 import {
     getAdventGiftBoxStatus,
@@ -2151,52 +2153,69 @@ const app = {
                 return context.json({ error: 'Invalid garden ID' }, 400);
             }
 
-            const [garden, blocks] = await Promise.all([
-                getPublicGardenWithRaisedBeds(
-                    gardenIdNumber,
-                    getPublicGardenRaisedBeds,
-                ),
-                getGardenBlocks(gardenIdNumber),
-            ]);
-            if (!garden) {
-                return context.json({ error: 'Garden not found' }, 404);
-            }
-
-            const [operations, queuedTasks, likeCounts] = await Promise.all([
-                readPublicGardenOperationSummaries(
-                    garden.accountId,
-                    gardenIdNumber,
-                ),
-                getGardenQueuedTasks(garden),
-                getGardenLikeCounts([garden.id]),
-            ]);
-            const gardenDetails = await serializeGardenDetails(
-                garden,
-                blocks,
-                operations.items,
-                (raisedBed) => ({
-                    fields: raisedBed.fields.map(serializePublicRaisedBedField),
-                }),
-            );
-            const {
-                previewImage: ownerPreviewImage,
-                previewImages: ownerPreviewImages,
-                ...publicGardenDetails
-            } = gardenDetails;
-            context.header('Server-Timing', operations.serverTiming, {
-                append: true,
-            });
             context.header('Cache-Control', 'no-store');
-            return context.json({
-                ...publicGardenDetails,
-                members: garden.members,
-                previewImage:
-                    serializePublicGardenPreviewImage(ownerPreviewImage),
-                previewImages:
-                    serializePublicGardenPreviewImages(ownerPreviewImages),
-                likeCount: likeCounts.get(garden.id) ?? 0,
-                queuedTasks,
-            });
+            const scene = await readCachedPublicResponse(
+                context,
+                `garden:public-scene:v1:${gardenIdNumber}`,
+                async () => {
+                    const [garden, blocks] = await Promise.all([
+                        getPublicGardenWithRaisedBeds(
+                            gardenIdNumber,
+                            getPublicGardenRaisedBeds,
+                        ),
+                        getGardenBlocks(gardenIdNumber),
+                    ]);
+                    if (!garden) {
+                        return null;
+                    }
+
+                    const [operations, queuedTasks, likeCounts] =
+                        await Promise.all([
+                            readPublicGardenOperationSummaries(
+                                garden.accountId,
+                                gardenIdNumber,
+                            ),
+                            getGardenQueuedTasks(garden),
+                            getGardenLikeCounts([garden.id]),
+                        ]);
+                    const gardenDetails = await serializeGardenDetails(
+                        garden,
+                        blocks,
+                        operations.items,
+                        (raisedBed) => ({
+                            fields: raisedBed.fields.map(
+                                serializePublicRaisedBedField,
+                            ),
+                        }),
+                    );
+                    const {
+                        previewImage: ownerPreviewImage,
+                        previewImages: ownerPreviewImages,
+                        ...publicGardenDetails
+                    } = gardenDetails;
+                    context.header('Server-Timing', operations.serverTiming, {
+                        append: true,
+                    });
+                    return {
+                        ...publicGardenDetails,
+                        members: garden.members,
+                        previewImage:
+                            serializePublicGardenPreviewImage(
+                                ownerPreviewImage,
+                            ),
+                        previewImages:
+                            serializePublicGardenPreviewImages(
+                                ownerPreviewImages,
+                            ),
+                        likeCount: likeCounts.get(garden.id) ?? 0,
+                        queuedTasks,
+                    };
+                },
+                publicGardenTables,
+            );
+            return scene
+                ? context.json(scene)
+                : context.json({ error: 'Garden not found' }, 404);
         },
     ),
     postByGardenIdPublicVisitors: route(

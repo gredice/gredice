@@ -26,8 +26,17 @@ async function fetchPublicProfile(publicId: string) {
 
 export type PublicProfileData = Omit<
     Awaited<ReturnType<typeof fetchPublicProfile>>,
-    'contributions'
+    'contributions' | 'gardens'
 > & {
+    gardens: Array<
+        Pick<
+            Awaited<ReturnType<typeof fetchPublicProfile>>['gardens'][number],
+            'id' | 'name' | 'createdAt'
+        > & {
+            dayPreviewImageUrl?: string | null;
+            nightPreviewImageUrl?: string | null;
+        }
+    >;
     /**
      * Accepted content suggestions. Missing or `null` when the API did not
      * report them, for example while WWW is ahead of an API deployment.
@@ -37,8 +46,8 @@ export type PublicProfileData = Omit<
 
 /**
  * Loads a public profile for the page and its metadata with one API request.
- * Profiles are never cached: a renamed gardener or a garden that is no longer
- * public must disappear with the next visit.
+ * The public API owns the 24-hour invalidated cache. A separate WWW cache
+ * would continue serving an old name or an unpublished garden.
  */
 export const getPublicProfileForWww = cache(
     async (publicId: string): Promise<PublicProfileData> => {

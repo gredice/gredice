@@ -5,7 +5,7 @@ import { MAX_FLUSH_BATCHES } from './activityDelivery';
 import { storeActivityBatch } from './storeSystemActivity';
 
 export async function flushSystemActivity(
-    buffer: ActivityBuffer,
+    buffer: Pick<ActivityBuffer, 'read' | 'acknowledge' | 'release'>,
     persist = storeActivityBatch,
     now = Date.now,
 ) {

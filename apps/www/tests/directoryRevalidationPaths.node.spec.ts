@@ -33,7 +33,26 @@ test('sunflower package changes revalidate package offer pages', () => {
 test('occasion changes revalidate the legal layout and sitemap', () => {
     assert.deepEqual(collectRevalidationPaths(['occasions']), [
         { path: '/legalno', type: 'layout' },
+        { path: '/privacy', type: 'layout' },
         { path: '/sitemap.xml' },
+    ]);
+});
+
+test('referenced models invalidate each directory that renders them', () => {
+    for (const [model, paths] of [
+        ['plant', ['/bolesti', '/stetnici', '/sjeme/brendovi']],
+        ['plantSort', ['/biljke', '/sjeme/brendovi']],
+        ['operation', ['/biljke/[alias]/sorte/[sortAlias]']],
+        ['hqLocations', ['/']],
+    ] as const) {
+        const invalidated = new Set(
+            collectRevalidationPaths([model]).map(({ path }) => path),
+        );
+        for (const path of paths)
+            assert.ok(invalidated.has(path), `${model} → ${path}`);
+    }
+    assert.deepEqual(collectRevalidationPaths(['catalog']), [
+        { path: '/', type: 'layout' },
     ]);
 });
 

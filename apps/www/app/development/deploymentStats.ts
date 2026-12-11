@@ -1,4 +1,5 @@
 import 'server-only';
+import { unstable_cache } from 'next/cache';
 
 import {
     DEFAULT_DEPLOYMENT_STATS_PERIOD,
@@ -13,7 +14,7 @@ const VERCEL_API_BASE_URL = 'https://api.vercel.com/v7/deployments';
 const VERCEL_PAGE_LIMIT = 100;
 const LIVE_WINDOW_DAYS = 30;
 const MAX_PAGES_PER_PROJECT = 25;
-export const DEPLOYMENT_STATS_CACHE_SECONDS = 12 * 60 * 60;
+const DEPLOYMENT_STATS_CACHE_SECONDS = 12 * 60 * 60;
 
 type VercelProject = {
     name: string;
@@ -80,6 +81,49 @@ export function getDeploymentStatsPeriodFromSearchParams(
     return DEFAULT_DEPLOYMENT_STATS_PERIOD;
 }
 
+// UTC offsets change across Zagreb DST transitions. Anchor current statistics
+// to the actual local day, and never cache a relative selection past rollover.
+export function deploymentStatsCacheWindow(
+    period: DeploymentStatsPeriodSelection,
+    nowMs: number,
+) {
+    const today = dateKeyZagreb(nowMs);
+    const currentMonth = today.slice(0, 7);
+    if (
+        period.mode === 'last-month' ||
+        (period.mode === 'month' && period.month < currentMonth)
+    ) {
+        const month =
+            period.mode === 'month'
+                ? period.month
+                : previousMonthValue(new Date(nowMs));
+        const dayMs = 86_400_000;
+        const nextDay = (Math.floor(nowMs / dayMs) + 1) * dayMs;
+        return {
+            key: `closed:${month}:${Math.floor(nowMs / dayMs)}`,
+            expiresAt:
+                period.mode === 'last-month'
+                    ? Math.min(
+                          nextDay,
+                          startOfZagrebDayMs(
+                              `${nextMonthValue(currentMonth)}-01`,
+                          ),
+                      )
+                    : nextDay,
+        };
+    }
+    const start = startOfZagrebDayMs(today);
+    const interval = DEPLOYMENT_STATS_CACHE_SECONDS * 1000;
+    const slot = Math.floor((nowMs - start) / interval);
+    return {
+        key: `live:${today}:${slot}`,
+        expiresAt: Math.min(
+            start + (slot + 1) * interval,
+            startOfZagrebDayMs(shiftDateKey(today, 1)),
+        ),
+    };
+}
+
 export async function getDeploymentStats(
     period: DeploymentStatsPeriodSelection = DEFAULT_DEPLOYMENT_STATS_PERIOD,
 ): Promise<DeploymentStatsSnapshot> {
@@ -102,27 +146,42 @@ export async function getDeploymentStats(
     }
 
     try {
-        const deployments = await fetchAllProjectDeployments({
-            token,
-            since: range.since,
-            until: range.until,
-        });
-        const stats = summarizeDeployments({
-            deployments,
-            dayRows: range.dayRows,
-            days: range.days,
-            since: range.since,
-            until: range.until,
-        });
-
+        const window = deploymentStatsCacheWindow(range.period, now.getTime());
+        // Cache the small public aggregate. The provider pages contain private
+        // deployment metadata and rolling request timestamps prevent URL reuse.
+        const summary = await unstable_cache(
+            async () => {
+                const deployments = await fetchAllProjectDeployments({
+                    token,
+                    since: range.since,
+                    until: range.until,
+                });
+                return {
+                    updatedAt: now.toISOString(),
+                    ...summarizeDeployments({
+                        deployments,
+                        dayRows: range.dayRows,
+                        days: range.days,
+                        since: range.since,
+                        until: range.until,
+                    }),
+                };
+            },
+            [
+                'public-deployment-summary:v1',
+                window.key,
+                String(range.since),
+                ...GREDICE_VERCEL_PROJECTS.map((project) => project.id),
+            ],
+            { revalidate: 86_400 },
+        )();
         return {
             status: 'ready',
             period: range.period,
             title: range.title,
             description: range.description,
             days: range.days,
-            updatedAt: now.toISOString(),
-            ...stats,
+            ...summary,
         };
     } catch (error) {
         console.error('Failed to fetch Vercel deployment stats', error);
@@ -190,9 +249,7 @@ async function fetchProjectDeployments({
             headers: {
                 Authorization: `Bearer ${token}`,
             },
-            next: {
-                revalidate: DEPLOYMENT_STATS_CACHE_SECONDS,
-            },
+            cache: 'no-store',
         });
 
         if (!response.ok) {

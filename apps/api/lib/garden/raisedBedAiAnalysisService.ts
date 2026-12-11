@@ -4,8 +4,6 @@ import {
     getEntitiesFormatted,
     getOperations,
     getWeatherHistory,
-    grediceCached,
-    grediceCacheKeys,
     type SelectWeatherHistory,
 } from '@gredice/storage';
 import { streamText } from 'ai';
@@ -16,10 +14,9 @@ import {
 import { normalizeOperationNote } from '../ai/operationNotes';
 import { buildRaisedBedPhotographyScheduleContext } from '../ai/raisedBedPhotographySchedule';
 import { validateHostedImageUrl } from '../http/safeUrls';
-import { getBjelovarForecast } from '../weather/forecast';
+import { getCachedBjelovarForecast } from '../weather/cachedForecast';
 import { findClosestForecastEntry } from '../weather/weatherNowContract';
 
-const FORECAST_CACHE_TTL_SECONDS = 60 * 60;
 const RAISED_BED_FIELDS_PER_BLOCK = 9;
 const RAISED_BED_COLUMNS = 3;
 const WEATHER_CONTEXT_TIME_ZONE = 'Europe/Zagreb';
@@ -401,11 +398,7 @@ async function buildHistoricalWeatherContext(
 }
 
 async function buildForecastContext() {
-    const forecast = await grediceCached(
-        grediceCacheKeys.forecastBjelovar,
-        getBjelovarForecast,
-        FORECAST_CACHE_TTL_SECONDS,
-    );
+    const { forecast } = await getCachedBjelovarForecast();
     const closestEntry = forecast
         ? findClosestForecastEntry(forecast, Date.now())
         : null;

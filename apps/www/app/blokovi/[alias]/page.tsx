@@ -31,7 +31,8 @@ import { BlocksList } from './BlocksList';
 
 const pageCategory = 'Vrtni blok';
 
-export const revalidate = 43200; // 12 hours
+// Contributor names and avatars can change outside the directory editor.
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(
     props: PageProps<'/blokovi/[alias]'>,
@@ -51,11 +52,6 @@ export async function generateMetadata(
         imageUrl: block.image?.cover?.url,
         imageAlt: `Prikaz bloka ${block.information.label}`,
     });
-}
-
-export async function generateStaticParams() {
-    const entities = await getBlocksData();
-    return getBlockStaticParams(entities);
 }
 
 export default async function BlockPage(props: PageProps<'/blokovi/[alias]'>) {

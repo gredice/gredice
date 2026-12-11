@@ -17,16 +17,18 @@ const staticDataLoaders = [
     '../lib/sunflowerPackages.ts',
 ] as const;
 
-const twelveHourCatalogueRevalidationPages = [
-    '../app/biljke/[alias]/page.tsx',
-    '../app/biljke/[alias]/sorte/[sortAlias]/page.tsx',
+const dailyCatalogueRevalidationPages = [
     '../app/radnje/page.tsx',
-    '../app/radnje/[alias]/page.tsx',
     '../app/blokovi/page.tsx',
-    '../app/blokovi/[alias]/page.tsx',
     '../app/blokovi/biljke/page.tsx',
     '../app/blokovi/biljke/[alias]/page.tsx',
     '../app/blokovi/ljubimci/page.tsx',
+    '../app/dostava/page.tsx',
+    '../app/sjetva/page.tsx',
+    '../app/suncokreti/page.tsx',
+    '../app/podignuta-gredica/page.tsx',
+    '../app/povrati-i-povrat-novca/page.tsx',
+    '../app/vodic-za-prvu-gredicu/page.tsx',
 ] as const;
 
 const httpDataSourcePattern =
@@ -42,34 +44,49 @@ test('static page data loaders do not call the public API', () => {
     }
 });
 
-test('catalogue pages declare a twelve-hour revalidation interval', () => {
-    for (const relativePath of twelveHourCatalogueRevalidationPages) {
+test('catalogue pages declare a daily revalidation interval', () => {
+    for (const relativePath of dailyCatalogueRevalidationPages) {
         const source = readFileSync(
             new URL(relativePath, import.meta.url),
             'utf8',
         );
-        assert.match(source, /export const revalidate = 43200;/u, relativePath);
+        assert.match(source, /export const revalidate = 86400;/u, relativePath);
     }
 
     const nextConfig = readFileSync(
         new URL('../next.config.ts', import.meta.url),
         'utf8',
     );
-    assert.match(nextConfig, /expireTime: 54000,/u);
+    assert.match(nextConfig, /expireTime: 97200,/u);
 });
 
-test('plant detail pages remain compatible with static generation', () => {
-    const source = readFileSync(
-        new URL('../app/biljke/[alias]/page.tsx', import.meta.url),
-        'utf8',
-    );
+test('HTML with contributor names and avatars observes profile edits on the next visit', () => {
+    for (const route of [
+        'biljke/[alias]',
+        'biljke/[alias]/sorte/[sortAlias]',
+        'blokovi/[alias]',
+        'radnje/[alias]',
+        'bolesti/[alias]',
+        'stetnici/[alias]',
+    ]) {
+        const source = readFileSync(
+            new URL(`../app/${route}/page.tsx`, import.meta.url),
+            'utf8',
+        );
+        assert.match(source, /getEntityContributors\(/u, route);
+        assert.match(source, /export const dynamic = 'force-dynamic';/u, route);
+        assert.doesNotMatch(source, /generateStaticParams/u, route);
+    }
+});
 
-    assert.match(source, /export async function generateStaticParams\(\)/u);
-    assert.match(source, /export const revalidate = 43200;/u);
-    assert.doesNotMatch(
-        source,
-        /flags\/next|recipesFlag|\bheaders\(|\bcookies\(|force-dynamic/u,
-    );
+test('public CMS drafts, rolling prices and contest dates render at request time', () => {
+    for (const route of ['[...slug]', 'cjenik', 'legalno/natjecaji']) {
+        const source = readFileSync(
+            new URL(`../app/${route}/page.tsx`, import.meta.url),
+            'utf8',
+        );
+        assert.match(source, /export const dynamic = 'force-dynamic';/u, route);
+    }
 });
 
 test('sitemap generation reads source data without HTTP fallbacks', () => {

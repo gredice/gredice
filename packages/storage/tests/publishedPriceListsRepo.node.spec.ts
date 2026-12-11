@@ -9,6 +9,7 @@ import {
     getAttributeDefinitions,
     getPublicPriceCatalog,
     getPublishedPriceList,
+    getPublishedPriceListArchive,
     getPublishedPriceLists,
     publishPublicPriceList,
     storage,
@@ -147,6 +148,11 @@ test('archive lists 30 days and downloads can only read price-list events', asyn
         ])
         .returning();
     const archive = await getPublishedPriceLists(new Date('2026-02-01'));
+    const index = await getPublishedPriceListArchive(new Date('2026-02-01'));
+    assert.deepEqual(
+        index,
+        archive.map(({ id, createdAt }) => ({ id, createdAt })),
+    );
     assert.ok(!archive.some((entry) => entry.id === old.id));
     assert.ok(archive.some((entry) => entry.id === current.id));
     assert.equal((await getPublishedPriceList(old.id))?.csv, 'old');

@@ -1,4 +1,5 @@
 import { Client } from 'pg';
+import { lockPausedPublicReadCache } from '../src/cache/publicReadMaintenance';
 
 const RAISED_BED_FIELDS_PER_BLOCK = 9;
 const MERGE_WINDOW_MS = 1500;
@@ -429,6 +430,7 @@ await client.connect();
 try {
     if (execute) {
         await client.query('begin');
+        await lockPausedPublicReadCache(client);
     }
 
     const mergeSources = await getMergeSources(client, sourceBedIds);
