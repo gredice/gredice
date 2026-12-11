@@ -13,7 +13,9 @@ export function getBlockDataByName(
     blockData: BlockData[] | null | undefined,
     name: string,
 ) {
-    const exactBlock = blockData?.find(
+    if (!blockData) return undefined;
+
+    const exactBlock = blockData.find(
         (entity) => entity.information.name === name,
     );
     const compatibilityName =
@@ -25,7 +27,7 @@ export function getBlockDataByName(
     const block =
         exactBlock ??
         (compatibilityName
-            ? blockData?.find(
+            ? blockData.find(
                   (entity) => entity.information.name === compatibilityName,
               )
             : undefined);
