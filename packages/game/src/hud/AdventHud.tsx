@@ -81,6 +81,13 @@ export function AdventHud({ showTrigger = true }: { showTrigger?: boolean }) {
                 (calendar.campaign.status !== 'closed' ||
                     calendar.openedCount > 0)));
 
+    const openCalendar = () => {
+        if (!simulation.active && calendarQuery.isStale) {
+            void calendarQuery.refetch({ cancelRefetch: false });
+        }
+        setAdventParam('open');
+    };
+
     const handleMessageClick = () => {
         if (simulation.active) {
             if (dayToOpen !== undefined)
@@ -88,7 +95,7 @@ export function AdventHud({ showTrigger = true }: { showTrigger?: boolean }) {
         } else {
             liveMessage.dismiss();
         }
-        setAdventParam('open');
+        openCalendar();
     };
 
     return (
@@ -117,7 +124,7 @@ export function AdventHud({ showTrigger = true }: { showTrigger?: boolean }) {
                             icon={<GameSantaHatIcon />}
                             label={label}
                             medallionClassName="md:size-14"
-                            onClick={() => setAdventParam('open')}
+                            onClick={openCalendar}
                             size="md"
                             tone="sunflower"
                         />

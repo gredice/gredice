@@ -292,6 +292,35 @@ test.describe('returning growers', () => {
         });
     }
 
+    test('reads raised-bed notifications after dismissal without idle polling', async ({
+        mount,
+        page,
+    }) => {
+        await page.clock.install();
+        await mockSuncokretRoutes(page);
+        let reads = 0;
+        await page.route('**/raised-bed-notifications', (route) => {
+            reads++;
+            return route.fulfill({ json: { notifications: [] } });
+        });
+        await page.route(
+            '**/raised-bed-notifications/operation-done/dismiss',
+            (route) =>
+                route.fulfill({
+                    json: { dismissedNotificationIds: ['operation-done'] },
+                }),
+        );
+        await mount(<SuncokretChatHudStory returnVisit="completed" />);
+        const greeting = page.getByRole('button', {
+            name: /Zalijevanje je završeno.*Pogledaj gredicu/u,
+        });
+        await expect(greeting).toBeVisible();
+        await page.clock.fastForward(2 * 60_000);
+        expect(reads).toBe(0);
+        await greeting.click();
+        await expect.poll(() => reads).toBe(1);
+    });
+
     test('a quiet return keeps the garden open for play', async ({
         mount,
         page,

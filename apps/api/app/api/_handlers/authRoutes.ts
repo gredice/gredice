@@ -217,7 +217,9 @@ async function currentClaimsFromRefreshToken(context: Context) {
     ]);
 
     if (user.isTemporary) {
-        await touchTemporaryUserActivityBestEffort(user.id);
+        await touchTemporaryUserActivityBestEffort(user.id, {
+            lastActiveAt: user.lastActiveAt,
+        });
     }
 
     return currentClaimsFromUser(user);
@@ -231,7 +233,9 @@ async function getCurrentClaims(context: Context) {
             return null;
         }
         if (user.isTemporary) {
-            await touchTemporaryUserActivityBestEffort(user.id);
+            await touchTemporaryUserActivityBestEffort(user.id, {
+                lastActiveAt: user.lastActiveAt,
+            });
         }
         return currentClaimsFromUser(user);
     }

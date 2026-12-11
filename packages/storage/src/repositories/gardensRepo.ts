@@ -869,6 +869,21 @@ export async function getGarden(gardenId: number) {
     };
 }
 
+export async function isGardenOwnedByAccount(
+    gardenId: number,
+    accountId: string,
+) {
+    const garden = await storage().query.gardens.findFirst({
+        columns: { id: true },
+        where: and(
+            eq(gardens.id, gardenId),
+            eq(gardens.accountId, accountId),
+            eq(gardens.isDeleted, false),
+        ),
+    });
+    return Boolean(garden);
+}
+
 export function getAccountGardenRaisedBedPlacement(
     accountId: string,
     gardenId: number,

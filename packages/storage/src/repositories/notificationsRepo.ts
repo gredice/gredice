@@ -4757,12 +4757,9 @@ export async function notificationsDigest({
      */
     targetHour?: number;
 } = {}) {
-    // 1. Get all users who want daily digests
-    const digestUsers = await storage()
-        .select({
-            id: users.id,
-            email: users.userName,
-        })
+    const db = storage();
+    const digestUsers = await db
+        .select({ id: users.id, email: users.userName })
         .from(users)
         .leftJoin(
             userNotificationSettings,
@@ -4777,119 +4774,122 @@ export async function notificationsDigest({
                 isNull(userNotificationSettings.userId),
             ),
         );
+    if (digestUsers.length === 0) return [];
 
-    // Get user accounts with timezone
-    const usersAccounts = await storage()
-        .select({
-            accountId: accountUsers.accountId,
-            userId: accountUsers.userId,
-            timeZone: accounts.timeZone,
-        })
+    let recipients = digestUsers;
+    if (targetHour !== undefined) {
+        const now = new Date();
+        const memberships = await db
+            .selectDistinct({
+                userId: accountUsers.userId,
+                timeZone: accounts.timeZone,
+            })
+            .from(accountUsers)
+            .innerJoin(accounts, eq(accountUsers.accountId, accounts.id))
+            .where(
+                inArray(
+                    accountUsers.userId,
+                    digestUsers.map(({ id }) => id),
+                ),
+            );
+        const dueUserIds = new Set(
+            memberships
+                .filter(({ timeZone }) =>
+                    isTargetHourInTimeZone(timeZone, targetHour, now),
+                )
+                .map(({ userId }) => userId),
+        );
+        recipients = digestUsers.filter(({ id }) => dueUserIds.has(id));
+    }
+    if (recipients.length === 0) return [];
+
+    const recipientIds = recipients.map(({ id }) => id);
+    const fields = {
+        notificationId: notifications.id,
+        imageUrl: notifications.imageUrl,
+        createdAt: notifications.createdAt,
+    };
+    const eligible = and(
+        isNull(notifications.readAt),
+        ne(notifications.type, 'advent_reminder'),
+    );
+    const direct = db
+        .select({ ...fields, userId: notifications.userId })
+        .from(notifications)
+        .where(and(eligible, inArray(notifications.userId, recipientIds)));
+    // Legacy duplicate memberships must not duplicate an account notification.
+    const shared = db
+        .selectDistinct({ ...fields, userId: accountUsers.userId })
         .from(accountUsers)
-        .innerJoin(accounts, eq(accountUsers.accountId, accounts.id))
+        .innerJoin(
+            notifications,
+            eq(notifications.accountId, accountUsers.accountId),
+        )
         .where(
-            inArray(
-                accountUsers.userId,
-                digestUsers.map((u) => u.id),
+            and(
+                eligible,
+                isNull(notifications.userId),
+                inArray(accountUsers.userId, recipientIds),
             ),
         );
-
-    // If targetHour is specified, filter users based on their account timezone
-    const now = new Date();
-    const filteredUsers =
-        targetHour !== undefined
-            ? digestUsers.filter((user) => {
-                  const userAccountData = usersAccounts.filter(
-                      (ua) => ua.userId === user.id,
-                  );
-                  // User qualifies if any of their accounts is in the target hour
-                  return userAccountData.some((ua) =>
-                      isTargetHourInTimeZone(ua.timeZone, targetHour, now),
-                  );
-              })
-            : digestUsers;
-
-    const bulkEmailData: {
-        userId: string;
-        email: string;
-        newNotificationsCount: number;
-        notificationImageUrls: string[];
-    }[] = [];
-    const emailLogEntries: { userId: string; notificationId: string }[] = [];
-
-    for (const user of filteredUsers) {
-        const accountIds = usersAccounts
-            .filter((ua) => ua.userId === user.id)
-            .map((ua) => ua.accountId);
-
-        // 2. Get unread + unemailed notifications targeted to this user or their account
-        const notificationsToEmail = await storage()
-            .select({
-                id: notifications.id,
-                imageUrl: notifications.imageUrl,
-            })
-            .from(notifications)
-            .where(
-                and(
-                    isNull(notifications.readAt), // only unread notifications
-                    ne(notifications.type, 'advent_reminder'),
-                    or(
-                        eq(notifications.userId, user.id), // directly to user
+    const candidates = direct.unionAll(shared).as('digest_candidates');
+    const pending = await db
+        .select({
+            userId: candidates.userId,
+            notificationId: candidates.notificationId,
+            imageUrl: candidates.imageUrl,
+        })
+        .from(candidates)
+        .where(
+            notExists(
+                db
+                    .select({ id: notificationEmailLog.id })
+                    .from(notificationEmailLog)
+                    .where(
                         and(
-                            isNull(notifications.userId), // account-wide
-                            inArray(notifications.accountId, accountIds), // for user's accounts
-                        ),
-                    ),
-                    notExists(
-                        storage()
-                            .select()
-                            .from(notificationEmailLog)
-                            .where(
-                                and(
-                                    eq(
-                                        notificationEmailLog.notificationId,
-                                        notifications.id,
-                                    ),
-                                    eq(notificationEmailLog.userId, user.id),
-                                ),
+                            eq(notificationEmailLog.userId, candidates.userId),
+                            eq(
+                                notificationEmailLog.notificationId,
+                                candidates.notificationId,
                             ),
-                    ),
-                ),
-            )
-            .orderBy(desc(notifications.createdAt));
-
-        if (notificationsToEmail.length > 0) {
-            // Add to bulk email send
-            const notificationImageUrls = Array.from(
-                new Set(
-                    notificationsToEmail
-                        .map((notification) => notification.imageUrl)
-                        .filter((imageUrl): imageUrl is string =>
-                            Boolean(imageUrl),
                         ),
-                ),
-            );
+                    ),
+            ),
+        )
+        .orderBy(desc(candidates.createdAt));
 
-            bulkEmailData.push({
-                userId: user.id,
-                email: user.email,
-                newNotificationsCount: notificationsToEmail.length,
-                notificationImageUrls,
-            });
-
-            // Track these for logging
-            emailLogEntries.push(
-                ...notificationsToEmail.map((n) => ({
-                    userId: user.id,
-                    notificationId: n.id,
-                })),
-            );
+    const byRecipient = new Map<
+        string,
+        { count: number; imageUrls: Set<string> }
+    >();
+    const emailLogEntries: { userId: string; notificationId: string }[] = [];
+    for (const { userId, notificationId, imageUrl } of pending) {
+        if (userId === null) continue;
+        let digest = byRecipient.get(userId);
+        if (!digest) {
+            digest = { count: 0, imageUrls: new Set<string>() };
+            byRecipient.set(userId, digest);
         }
+        digest.count += 1;
+        if (imageUrl) digest.imageUrls.add(imageUrl);
+        if (markSent) emailLogEntries.push({ userId, notificationId });
     }
 
-    if (markSent && bulkEmailData.length > 0) {
-        await storage().insert(notificationEmailLog).values(emailLogEntries);
+    if (emailLogEntries.length > 0) {
+        await db.insert(notificationEmailLog).values(emailLogEntries);
     }
 
-    return bulkEmailData;
+    return recipients.flatMap(({ id, email }) => {
+        const digest = byRecipient.get(id);
+        return digest
+            ? [
+                  {
+                      userId: id,
+                      email,
+                      newNotificationsCount: digest.count,
+                      notificationImageUrls: [...digest.imageUrls],
+                  },
+              ]
+            : [];
+    });
 }

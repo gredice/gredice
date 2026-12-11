@@ -51,7 +51,11 @@ const earlierReceipt: AdventReceipt = {
     rewards: [{ kind: 'sunflowers', amount: 40 }],
 };
 
-async function mockLiveAdvent(page: Page, withGarden: boolean) {
+async function mockLiveAdvent(
+    page: Page,
+    withGarden: boolean,
+    getCampaign = () => campaign,
+) {
     const garden = {
         id: 1,
         name: 'Testni vrt',
@@ -64,6 +68,7 @@ async function mockLiveAdvent(page: Page, withGarden: boolean) {
     const gardenList = withGarden ? [{ id: 1, name: garden.name }] : [];
     const receipts = new Map<number, AdventReceipt>([[1, earlierReceipt]]);
     let openings = 0;
+    let calendarReads = 0;
     const unexpected: string[] = [];
     await page.route('**/api/**', async (route) => {
         const request = route.request();
@@ -71,14 +76,16 @@ async function mockLiveAdvent(page: Page, withGarden: boolean) {
         const path = url.pathname.replace(/^\/api\/gredice(?=\/api\/)/u, '');
         switch (path) {
             case '/api/occasions/advent/active':
-                return route.fulfill({ json: { campaign } });
+                return route.fulfill({ json: { campaign: getCampaign() } });
             case '/api/occasions/advent/campaigns/calendar-2026': {
+                calendarReads++;
+                const liveCampaign = getCampaign();
                 expect(url.searchParams.get('expectedAccountId')).toBe(
                     rewardDestinationAccountId,
                 );
                 const calendar: AdventCalendar = {
                     accountId: rewardDestinationAccountId,
-                    campaign,
+                    campaign: liveCampaign,
                     openedCount: receipts.size,
                     finalReward: { status: 'eligible' },
                     days: Array.from({ length: 24 }, (_, index) => {
@@ -88,7 +95,7 @@ async function mockLiveAdvent(page: Page, withGarden: boolean) {
                             day,
                             status: saved
                                 ? 'opened'
-                                : day === 2
+                                : day === liveCampaign.today
                                   ? 'available'
                                   : 'future',
                             receipt: saved ?? null,
@@ -153,10 +160,53 @@ async function mockLiveAdvent(page: Page, withGarden: boolean) {
                 return route.abort();
         }
     });
-    return { openings: () => openings, unexpected };
+    return {
+        openings: () => openings,
+        calendarReads: () => calendarReads,
+        unexpected,
+    };
 }
 
 const modalName = 'Adventski kalendar';
+
+test('refreshes Advent at the next door boundary without minute polling', async ({
+    mount,
+    page,
+}) => {
+    const before = '2026-12-02T22:55:00.000Z';
+    const boundary = '2026-12-02T23:00:00.000Z';
+    await page.clock.install({ time: new Date(before) });
+    let liveCampaign = { ...campaign, serverTime: before };
+    const requests = await mockLiveAdvent(page, true, () => liveCampaign);
+    await mount(
+        <AdventRewardDestinationsFixture
+            accountId={rewardDestinationAccountId}
+            withGarden
+        />,
+    );
+    const dialog = page.getByRole('dialog', { name: modalName });
+    await expect(
+        dialog.getByRole('button', {
+            name: 'Dan 2 – danas, dostupno za otvaranje',
+        }),
+    ).toBeVisible();
+    await page.clock.fastForward(2 * 60_000);
+    expect(requests.calendarReads()).toBe(1);
+
+    liveCampaign = {
+        ...liveCampaign,
+        today: 3,
+        serverTime: boundary,
+        nextOpensAt: '2026-12-03T23:00:00.000Z',
+    };
+    await page.clock.fastForward(3 * 60_000 + 1_000);
+    await expect(
+        dialog.getByRole('button', {
+            name: 'Dan 3 – danas, dostupno za otvaranje',
+        }),
+    ).toBeVisible();
+    expect(requests.calendarReads()).toBe(2);
+});
 
 test('reveals both live rewards and links the saved inventory after reopening the calendar', async ({
     mount,

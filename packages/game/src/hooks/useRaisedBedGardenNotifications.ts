@@ -72,7 +72,6 @@ export function useRaisedBedGardenNotifications(
             return getRaisedBedGardenNotifications(gardenId, signal);
         },
         enabled,
-        refetchInterval: enabled ? 60_000 : false,
         staleTime: 30_000,
     });
 }
