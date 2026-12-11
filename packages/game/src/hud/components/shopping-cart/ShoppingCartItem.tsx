@@ -22,7 +22,7 @@ import { useCurrentAccount } from '../../../hooks/useCurrentAccount';
 import { useCurrentGarden } from '../../../hooks/useCurrentGarden';
 import { useInventory } from '../../../hooks/useInventory';
 import { usePlantSort } from '../../../hooks/usePlantSorts';
-import { useSetShoppingCartItem } from '../../../hooks/useSetShoppingCartItem';
+import { useSetShoppingCartItemMutation } from '../../../hooks/useSetShoppingCartItem';
 import {
     type ShoppingCartItemData,
     useShoppingCartQueryKey,
@@ -234,10 +234,15 @@ export function ShoppingCartItem({ item }: { item: ShoppingCartItemData }) {
             urgentOutletReservationThresholdMs
           ? 'warning'
           : 'neutral';
-    const changeCurrencyShoppingCartItem = useSetShoppingCartItem();
-    const removeShoppingCartItem = useSetShoppingCartItem();
-    const changeScheduledDateShoppingCartItem = useSetShoppingCartItem();
-    const changeGreenhouseSowingShoppingCartItem = useSetShoppingCartItem();
+    const changeCurrencyShoppingCartItem = useSetShoppingCartItemMutation(
+        item.cartId,
+    );
+    const removeShoppingCartItem = useSetShoppingCartItemMutation(item.cartId);
+    const changeScheduledDateShoppingCartItem = useSetShoppingCartItemMutation(
+        item.cartId,
+    );
+    const changeGreenhouseSowingShoppingCartItem =
+        useSetShoppingCartItemMutation(item.cartId);
     const canChangeScheduledDate = !isProcessed && !hasOutletReservation;
     const canChangeGreenhouseSowing =
         item.entityTypeName === 'plantSort' &&

@@ -149,13 +149,19 @@ function applyOptimisticShoppingCartItem(
 }
 
 export function useSetShoppingCartItem(enabled = true) {
+    const { data: cart } = useShoppingCart(enabled);
+    return useSetShoppingCartItemMutation(cart?.id);
+}
+
+export function useSetShoppingCartItemMutation(
+    cartId: ShoppingCartData['id'] | undefined,
+) {
     const queryClient = useQueryClient();
     const isLocalHudPreview = useIsLocalHudPreview();
-    const { data: cart } = useShoppingCart(enabled);
     return useMutation({
         mutationFn: async (item: SetShoppingCartItemInput) => {
             if (isLocalHudPreview) throw new Error(previewWriteNotice);
-            if (!cart) {
+            if (cartId === undefined) {
                 throw new Error('Shopping cart is not available');
             }
 
@@ -177,7 +183,7 @@ export function useSetShoppingCartItem(enabled = true) {
                     ...(advancedSowingSelection
                         ? { advancedSowingSelection }
                         : {}),
-                    cartId: cart.id,
+                    cartId,
                 },
             });
             if (!response.ok) {

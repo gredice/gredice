@@ -20,7 +20,7 @@ import { useCurrentAccount } from '../hooks/useCurrentAccount';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useHarvestSchedule } from '../hooks/useHarvestSchedule';
 import { usePreviewWriteNotice } from '../hooks/usePreviewWriteNotice';
-import { useShoppingCart } from '../hooks/useShoppingCart';
+import type { useShoppingCart } from '../hooks/useShoppingCart';
 import { useShoppingCartDelete } from '../hooks/useShoppingCartDelete';
 import {
     type DeliverySelectionData,
@@ -75,6 +75,10 @@ function useSunflowerSuggestionLayout(showSuggestion: boolean) {
 export type ShoppingCartCheckoutStep = 'cart' | 'delivery' | 'harvest';
 
 interface ShoppingCartProps {
+    cartQuery: Pick<
+        ReturnType<typeof useShoppingCart>,
+        'data' | 'isLoading' | 'isError'
+    >;
     checkoutStep: ShoppingCartCheckoutStep;
     deliverySummary: DeliveryStepSummary | null;
     onCheckoutStepChange: (step: ShoppingCartCheckoutStep) => void;
@@ -82,6 +86,7 @@ interface ShoppingCartProps {
 }
 
 export function ShoppingCart({
+    cartQuery,
     checkoutStep,
     deliverySummary,
     onCheckoutStepChange,
@@ -91,7 +96,7 @@ export function ShoppingCart({
         usePreviewWriteNotice();
     const { data: account } = useCurrentAccount();
     const { data: currentUser } = useCurrentUser();
-    const { data: cart, isLoading, isError } = useShoppingCart();
+    const { data: cart, isLoading, isError } = cartQuery;
     const { track } = useGameAnalytics();
     const deleteCart = useShoppingCartDelete();
     const checkout = useCheckout();
