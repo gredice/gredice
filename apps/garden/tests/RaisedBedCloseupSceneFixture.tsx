@@ -12,7 +12,10 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { GameHud } from '../../../packages/game/src/GameHud';
 import { GameScene } from '../../../packages/game/src/GameScene';
 import { currentAccountKeys } from '../../../packages/game/src/hooks/useCurrentAccount';
-import { currentGardenKeys } from '../../../packages/game/src/hooks/useCurrentGarden';
+import {
+    currentGardenKeys,
+    useCurrentGarden,
+} from '../../../packages/game/src/hooks/useCurrentGarden';
 import { queryKey as currentUserQueryKeys } from '../../../packages/game/src/hooks/useCurrentUser';
 import { dailyRewardKeys } from '../../../packages/game/src/hooks/useDailyReward';
 import { detailedRaisedBedInspectionReportsQueryKey } from '../../../packages/game/src/hooks/useDetailedRaisedBedInspectionReports';
@@ -137,7 +140,8 @@ function CloseupFrameProbe() {
 
 /** Opens the bed's close-up, as the scene does for a link to the bed. */
 function ConnectCloseup() {
-    useRaisedBedCloseup();
+    const { data: garden } = useCurrentGarden();
+    useRaisedBedCloseup(garden);
     return null;
 }
 

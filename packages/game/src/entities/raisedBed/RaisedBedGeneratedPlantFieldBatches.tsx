@@ -32,10 +32,7 @@ import {
     highTargetMockPlantRenderAttributesBySortId,
     resolveHighTargetOperationVisualsEnabled,
 } from '../../hooks/mockGardenProfileFixtures';
-import {
-    useCurrentGarden,
-    useIsSandboxGarden,
-} from '../../hooks/useCurrentGarden';
+import { useCurrentGarden } from '../../hooks/useCurrentGarden';
 import { useOperations } from '../../hooks/useOperations';
 import { useRaisedBedPlantSortVisuals } from '../../hooks/usePlantSortVisuals';
 import { useShoppingCartQueries } from '../../hooks/useShoppingCart';
@@ -658,7 +655,7 @@ export function RaisedBedGeneratedPlantFieldBatches({
     const { data: operations } = operationsQuery;
     const isMock = useGameState((state) => state.isMock);
     const mockGardenProfile = useGameState((state) => state.mockGardenProfile);
-    const isSandbox = useIsSandboxGarden();
+    const isSandbox = Boolean(currentGarden?.isSandbox);
     const isLocalSandbox = useGameState(
         (state) => state.localSandboxStorageKey !== null,
     );

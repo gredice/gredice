@@ -31,7 +31,6 @@ export function GardenOverview2DContent({
     noWeather?: boolean;
     suppressOpeningHud?: boolean;
 }) {
-    useRaisedBedCloseup();
     const flags = useGameFlags();
     const isLocalSandbox = useGameState(
         (state) => state.localSandboxStorageKey !== null,
@@ -46,6 +45,7 @@ export function GardenOverview2DContent({
         isError: gardenError,
         isLoading: gardenLoading,
     } = useCurrentGarden();
+    useRaisedBedCloseup(garden);
     const gardenLatitude = garden?.location.lat;
     const gardenLongitude = garden?.location.lon;
     const location = useMemo(

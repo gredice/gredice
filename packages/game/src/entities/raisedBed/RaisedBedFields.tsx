@@ -1,17 +1,14 @@
 import { useGameSceneDetails } from '../../GameSceneDetailContext';
-import { useCurrentGarden } from '../../hooks/useCurrentGarden';
-import { useRaisedBedOperationVisualRewards } from '../../hooks/useRaisedBedOperationVisualRewards';
+import type { CurrentGarden } from '../../hooks/useCurrentGarden';
+import type { useRaisedBedOperationVisualRewards } from '../../hooks/useRaisedBedOperationVisualRewards';
 import { useShoppingCart } from '../../hooks/useShoppingCart';
-import { animated, useSpring } from '../../scene/sceneSpring';
 import { useGameState } from '../../useGameState';
-import {
-    findRaisedBedByBlockId,
-    getRaisedBedBlockIds,
-} from '../../utils/raisedBedBlocks';
+import { getRaisedBedBlockIds } from '../../utils/raisedBedBlocks';
 import { isRaisedBedFieldOccupied } from '../../utils/raisedBedFields';
 import type { RaisedBedOrientation } from '../../utils/raisedBedOrientation';
 import { resolveEntityNeighbors } from '../helpers/useEntityNeighbors';
 import { RaisedBedPlantField } from './RaisedBedPlantField';
+import { RaisedBedSegmentHighlight } from './RaisedBedSegmentHighlight';
 import { raisedBedAccessoryPalette } from './raisedBedAccessoryPalette';
 import {
     hasActiveRaisedBedProtectiveCover,
@@ -44,10 +41,6 @@ const weedBladeIds = [
     'sprout-j',
 ] as const;
 
-type CurrentGardenData = NonNullable<
-    NonNullable<ReturnType<typeof useCurrentGarden>['data']>
->;
-
 type RaisedBedBlockSurfaceOrigin = {
     x: number;
     z: number;
@@ -59,10 +52,7 @@ type RaisedBedWholeAgrotextileCoverLayout = {
     width: number;
 };
 
-function findRaisedBedBlockPlacement(
-    garden: CurrentGardenData,
-    blockId: string,
-) {
+function findRaisedBedBlockPlacement(garden: CurrentGarden, blockId: string) {
     for (const stack of garden.stacks) {
         const block = stack.blocks.find(
             (candidate) => candidate.id === blockId,
@@ -76,7 +66,7 @@ function findRaisedBedBlockPlacement(
 }
 
 function getRaisedBedBlockSurfaceOrigin(
-    garden: CurrentGardenData,
+    garden: CurrentGarden,
     blockId: string,
 ): RaisedBedBlockSurfaceOrigin | null {
     const placement = findRaisedBedBlockPlacement(garden, blockId);
@@ -115,7 +105,7 @@ function getRaisedBedWholeAgrotextileCoverLayout({
 }: {
     blockId: string;
     blockIds: string[];
-    garden: CurrentGardenData;
+    garden: CurrentGarden;
     orientation: RaisedBedOrientation;
 }): RaisedBedWholeAgrotextileCoverLayout | null {
     const ownerOrigin = getRaisedBedBlockSurfaceOrigin(garden, blockId);
@@ -171,63 +161,6 @@ function getRaisedBedWholeAgrotextileCoverLayout({
         position: [(minX + maxX) / 2, -0.704, (minZ + maxZ) / 2],
         width: maxX - minX,
     };
-}
-
-function RaisedBedFieldTargetHighlight({
-    blockIndex,
-    orientation,
-    positionIndex,
-}: {
-    blockIndex: number;
-    orientation: RaisedBedOrientation;
-    positionIndex: number;
-}) {
-    const pulse = useSpring({
-        from: { opacity: 0.85, scale: 0.82 },
-        to: [
-            { opacity: 0.3, scale: 1.18 },
-            { opacity: 0.85, scale: 0.82 },
-        ],
-        loop: true,
-        duration: 1200,
-    });
-    const position = getRaisedBedFieldSurfacePosition({
-        blockIndex,
-        orientation,
-        positionIndex,
-        y: -0.682,
-    });
-
-    return (
-        <animated.group position={position} scale={pulse.scale}>
-            <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={24}>
-                <ringGeometry args={[0.155, 0.205, 48]} />
-                <animated.meshBasicMaterial
-                    color="#f6c445"
-                    depthWrite={false}
-                    opacity={pulse.opacity}
-                    polygonOffset
-                    polygonOffsetFactor={-8}
-                    transparent
-                />
-            </mesh>
-            <mesh
-                position={[0, 0.006, 0]}
-                rotation={[-Math.PI / 2, 0, 0]}
-                renderOrder={23}
-            >
-                <circleGeometry args={[0.18, 48]} />
-                <meshBasicMaterial
-                    color="#f6c445"
-                    depthWrite={false}
-                    opacity={0.12}
-                    polygonOffset
-                    polygonOffsetFactor={-7}
-                    transparent
-                />
-            </mesh>
-        </animated.group>
-    );
 }
 
 function seededWeedRandom(
@@ -505,30 +438,23 @@ export function RaisedBedFields({
     blockId,
     blockIndex: requestedBlockIndex,
     blockOffset: requestedBlockOffset,
-    generatedPlantsHandledExternally = false,
+    currentGarden,
+    raisedBed,
+    visualRewards,
 }: {
     blockId: string;
     blockIndex?: number;
     blockOffset?: number;
-    generatedPlantsHandledExternally?: boolean;
+    currentGarden: CurrentGarden | null | undefined;
+    raisedBed: CurrentGarden['raisedBeds'][number] | null;
+    visualRewards: ReturnType<typeof useRaisedBedOperationVisualRewards>;
 }) {
     const { renderDetails } = useGameSceneDetails();
-    const { data: currentGarden } = useCurrentGarden();
     const isLocalSandbox = useGameState(
         (state) => state.localSandboxStorageKey !== null,
     );
-    const { data: cart } = useShoppingCart(
-        renderDetails && !isLocalSandbox && !generatedPlantsHandledExternally,
-    );
-    const raisedBed = findRaisedBedByBlockId(currentGarden, blockId);
-    const visualRewards = useRaisedBedOperationVisualRewards(
-        generatedPlantsHandledExternally ? undefined : raisedBed,
-    );
+    const { data: cart } = useShoppingCart(renderDetails && !isLocalSandbox);
     const orientation = raisedBed?.orientation ?? 'vertical';
-    const targetHighlight = useGameState(
-        (state) => state.gardenTargetHighlight,
-    );
-
     const blockIds =
         raisedBed && currentGarden
             ? getRaisedBedBlockIds(currentGarden, raisedBed.id)
@@ -551,80 +477,75 @@ export function RaisedBedFields({
             item.positionIndex < blockOffset + 9,
     );
 
-    const displayedFields = generatedPlantsHandledExternally
-        ? []
-        : [
-              ...(raisedBed?.fields?.filter(
-                  (field) =>
-                      isRaisedBedFieldOccupied(field) &&
-                      field.positionIndex >= blockOffset &&
-                      field.positionIndex < blockOffset + 9,
-              ) || []),
-              ...(cartItems?.map((item) => {
-                  if (item.positionIndex === null) return null;
-                  const field = {
-                      id: `cart-item-${item.id}`,
-                      positionIndex: item.positionIndex,
-                      plantSortId: Number(item.entityId),
-                  };
-                  return field;
-              }) || []),
-          ];
+    const displayedFields = [
+        ...(raisedBed?.fields?.filter(
+            (field) =>
+                isRaisedBedFieldOccupied(field) &&
+                field.positionIndex >= blockOffset &&
+                field.positionIndex < blockOffset + 9,
+        ) || []),
+        ...(cartItems?.map((item) => {
+            if (item.positionIndex === null) return null;
+            const field = {
+                id: `cart-item-${item.id}`,
+                positionIndex: item.positionIndex,
+                plantSortId: Number(item.entityId),
+            };
+            return field;
+        }) || []),
+    ];
 
     if (!renderDetails) {
         return null;
     }
 
-    const weedFieldVisuals =
-        !generatedPlantsHandledExternally && raisedBed
-            ? Array.from({ length: 9 }, (_, localPositionIndex) => {
-                  const positionIndex = blockOffset + localPositionIndex;
-                  const field = raisedBed.fields.find(
-                      (candidate) =>
-                          candidate.active &&
-                          candidate.positionIndex === positionIndex,
-                  );
-                  const weedLevel = resolveRaisedBedFieldWeedLevel({
-                      fieldWeedState: field?.weedState,
-                      raisedBedFieldId:
-                          typeof field?.id === 'number' ? field.id : null,
-                      raisedBedId: raisedBed.id,
-                      raisedBedWeedState: raisedBed.weedState,
-                      visualRewards,
-                  });
+    const weedFieldVisuals = raisedBed
+        ? Array.from({ length: 9 }, (_, localPositionIndex) => {
+              const positionIndex = blockOffset + localPositionIndex;
+              const field = raisedBed.fields.find(
+                  (candidate) =>
+                      candidate.active &&
+                      candidate.positionIndex === positionIndex,
+              );
+              const weedLevel = resolveRaisedBedFieldWeedLevel({
+                  fieldWeedState: field?.weedState,
+                  raisedBedFieldId:
+                      typeof field?.id === 'number' ? field.id : null,
+                  raisedBedId: raisedBed.id,
+                  raisedBedWeedState: raisedBed.weedState,
+                  visualRewards,
+              });
 
-                  return weedLevel
-                      ? {
-                            level: weedLevel,
-                            positionIndex: localPositionIndex,
-                        }
-                      : null;
-              }).filter(
-                  (
-                      visual,
-                  ): visual is {
-                      level: VisibleRaisedBedWeedLevel;
-                      positionIndex: number;
-                  } => Boolean(visual),
-              )
-            : [];
-    const protectiveCoverPositions =
-        !generatedPlantsHandledExternally && raisedBed
-            ? resolveRaisedBedProtectiveCoverPositions({
-                  blockOffset,
-                  fields: raisedBed.fields,
-                  raisedBedId: raisedBed.id,
-                  visualRewards,
-              })
-            : [];
+              return weedLevel
+                  ? {
+                        level: weedLevel,
+                        positionIndex: localPositionIndex,
+                    }
+                  : null;
+          }).filter(
+              (
+                  visual,
+              ): visual is {
+                  level: VisibleRaisedBedWeedLevel;
+                  positionIndex: number;
+              } => Boolean(visual),
+          )
+        : [];
+    const protectiveCoverPositions = raisedBed
+        ? resolveRaisedBedProtectiveCoverPositions({
+              blockOffset,
+              fields: raisedBed.fields,
+              raisedBedId: raisedBed.id,
+              visualRewards,
+          })
+        : [];
     const protectiveCoverPositionSet = new Set(protectiveCoverPositions);
-    const hasRaisedBedProtectiveCover =
-        !generatedPlantsHandledExternally && raisedBed
-            ? hasActiveRaisedBedProtectiveCover({
-                  raisedBedId: raisedBed.id,
-                  visualRewards,
-              })
-            : false;
+    const hasRaisedBedProtectiveCover = raisedBed
+        ? hasActiveRaisedBedProtectiveCover({
+              raisedBedId: raisedBed.id,
+              visualRewards,
+          })
+        : false;
     const wholeBedProtectiveCoverLayout =
         hasRaisedBedProtectiveCover &&
         currentGarden &&
@@ -640,57 +561,36 @@ export function RaisedBedFields({
     const fieldProtectiveCoverPositions = hasRaisedBedProtectiveCover
         ? []
         : protectiveCoverPositions;
-    const supportPositions =
-        !generatedPlantsHandledExternally && raisedBed
-            ? resolveRaisedBedSupportPositions({
-                  blockOffset,
-                  fields: raisedBed.fields,
-                  raisedBedId: raisedBed.id,
-                  visualRewards,
-              })
-            : [];
+    const supportPositions = raisedBed
+        ? resolveRaisedBedSupportPositions({
+              blockOffset,
+              fields: raisedBed.fields,
+              raisedBedId: raisedBed.id,
+              visualRewards,
+          })
+        : [];
     const visibleSupportPositions = supportPositions.filter(
         (positionIndex) => !protectiveCoverPositionSet.has(positionIndex),
     );
-    const harvestPositions =
-        !generatedPlantsHandledExternally && raisedBed
-            ? resolveRaisedBedHarvestPositions({
-                  blockOffset,
-                  fields: raisedBed.fields,
-                  raisedBedId: raisedBed.id,
-                  visualRewards,
-              })
-            : [];
+    const harvestPositions = raisedBed
+        ? resolveRaisedBedHarvestPositions({
+              blockOffset,
+              fields: raisedBed.fields,
+              raisedBedId: raisedBed.id,
+              visualRewards,
+          })
+        : [];
     const visibleHarvestPositions = harvestPositions.filter(
         (positionIndex) => !protectiveCoverPositionSet.has(positionIndex),
     );
     const harvestPositionSet = new Set(visibleHarvestPositions);
-    const highlightedPositionIndex =
-        raisedBed && targetHighlight?.raisedBedId === raisedBed.id
-            ? (raisedBed.fields.find(
-                  (field) =>
-                      typeof field.id === 'number' &&
-                      field.id === targetHighlight.fieldId,
-              )?.positionIndex ??
-              targetHighlight.positionIndex ??
-              null)
-            : null;
-    const highlightedLocalPositionIndex =
-        highlightedPositionIndex != null &&
-        highlightedPositionIndex >= blockOffset &&
-        highlightedPositionIndex < blockOffset + 9
-            ? highlightedPositionIndex - blockOffset
-            : null;
-
     return (
         <>
-            {highlightedLocalPositionIndex != null ? (
-                <RaisedBedFieldTargetHighlight
-                    blockIndex={blockIndex}
-                    orientation={orientation}
-                    positionIndex={highlightedLocalPositionIndex}
-                />
-            ) : null}
+            <RaisedBedSegmentHighlight
+                blockIndex={blockIndex}
+                blockOffset={blockOffset}
+                raisedBed={raisedBed}
+            />
             {weedFieldVisuals.map((visual) =>
                 protectiveCoverPositionSet.has(visual.positionIndex) ? null : (
                     <RaisedBedFieldWeeds

@@ -60,7 +60,7 @@ import { isUserPlaceableEntityName } from '../entities/ladybugs/environmentAnima
 import { arrowSignNames } from '../entities/signageConfig';
 import { useBlockData } from '../hooks/useBlockData';
 import { useBlockPlace } from '../hooks/useBlockPlace';
-import { useIsSandboxGarden } from '../hooks/useCurrentGarden';
+import { useCurrentGardenQuery } from '../hooks/useCurrentGarden';
 import { isInternalSceneBlockData } from '../internalSceneBlockData';
 import {
     itemsHudDropTargetActiveAttribute,
@@ -81,6 +81,7 @@ import { getAutumnItemCollections } from './autumnItemCollections';
 import { createHudDragSession } from './hudDragSession';
 import {
     getHudEntityPriceText,
+    type HudEntityPlacementState,
     useHudEntityPlacementState,
 } from './hudEntityPlacementState';
 import {
@@ -1181,6 +1182,7 @@ function getHudItems({
 }
 
 type HudEntityPlacementActionOptions = {
+    entityPlacement: HudEntityPlacementState;
     name: string;
     onPlaced?: () => void;
     /** Called as soon as the purchase is sent, before the server answers. */
@@ -1194,6 +1196,7 @@ type HudEntityPlacementActionOptions = {
  * of the tray, shared by the price chip and the details card.
  */
 function useHudEntityPlacementAction({
+    entityPlacement,
     name,
     onPlaced,
     onPlacementRequested,
@@ -1201,12 +1204,11 @@ function useHudEntityPlacementAction({
     variant,
 }: HudEntityPlacementActionOptions) {
     const placeBlock = useBlockPlace();
-    const entityPlacement = useHudEntityPlacementState(name);
     const requiresVariantSelection =
         name === horseAppearanceVariants.entityName;
 
     function placeEntity() {
-        if (!entityPlacement?.availability.canPlace) {
+        if (!entityPlacement.availability.canPlace) {
             return;
         }
 
@@ -1225,27 +1227,26 @@ function useHudEntityPlacementAction({
         onPlacementRequested?.();
     }
 
-    return { entityPlacement, placeEntity, requiresVariantSelection };
+    return { placeEntity, requiresVariantSelection };
 }
 
 function PlaceEntityButton({
+    entityPlacement,
     name,
     onPlaced,
     onPlacementRequested,
     variant,
 }: Omit<HudEntityPlacementActionOptions, 'onSelectionRequired'>) {
-    const isSandbox = useIsSandboxGarden();
-    const { entityPlacement, placeEntity, requiresVariantSelection } =
+    const { availability, isSandbox } = entityPlacement;
+    const { placeEntity, requiresVariantSelection } =
         useHudEntityPlacementAction({
+            entityPlacement,
             name,
             onPlaced,
             onPlacementRequested,
             variant,
         });
 
-    if (!entityPlacement) return null;
-
-    const { availability } = entityPlacement;
     const {
         availabilityMessage,
         hasEnoughSunflowers,
@@ -1307,15 +1308,17 @@ function PlaceEntityButton({
  * item straight away, like "Postavi" in the details card.
  */
 function PlaceEntityPriceChip({
+    entityPlacement,
     name,
     onPlaced,
     onPlacementRequested,
     onSelectionRequired,
     variant,
 }: HudEntityPlacementActionOptions) {
-    const isSandbox = useIsSandboxGarden();
-    const { entityPlacement, placeEntity, requiresVariantSelection } =
+    const { availability, isSandbox } = entityPlacement;
+    const { placeEntity, requiresVariantSelection } =
         useHudEntityPlacementAction({
+            entityPlacement,
             name,
             onPlaced,
             onPlacementRequested,
@@ -1323,9 +1326,7 @@ function PlaceEntityPriceChip({
             variant,
         });
 
-    if (!entityPlacement?.availability.isPlaceable) return null;
-
-    const { availability } = entityPlacement;
+    if (!availability.isPlaceable) return null;
 
     return (
         <button
@@ -1556,6 +1557,7 @@ export function EntityItem({
                                     />
                                 ) : null}
                                 <PlaceEntityButton
+                                    entityPlacement={entityPlacement}
                                     name={name}
                                     variant={horseVariant ?? undefined}
                                     onPlaced={handlePlaced}
@@ -1583,6 +1585,7 @@ export function EntityItem({
                     </Stack>
                 </Popper>
                 <PlaceEntityPriceChip
+                    entityPlacement={entityPlacement}
                     name={name}
                     variant={horseVariant ?? undefined}
                     onPlaced={handlePlaced}
@@ -1866,6 +1869,8 @@ type ItemsHudAnchor = {
 };
 
 type PickerItemProps = HudItemPicker & {
+    beginPendingPlacement: ReturnType<typeof useBeginPendingHudPlacement>;
+    tapPlacementSupported: boolean;
     layout: ItemsHudLayout;
     /** The dock, which the bottom sheet sits on. */
     sheetAnchorRef: RefObject<ItemsHudAnchor>;
@@ -1876,6 +1881,8 @@ const flyoutMaxColumns = 6;
 const medallionIconStyle = { width: '55%', height: '55%' };
 
 function PickerItem({
+    beginPendingPlacement,
+    tapPlacementSupported,
     label,
     shortLabel,
     items,
@@ -2034,9 +2041,6 @@ function PickerItem({
         () => handleOpenChange(false),
         [handleOpenChange],
     );
-
-    const beginPendingPlacement = useBeginPendingHudPlacement();
-    const tapPlacementSupported = usePendingHudPlacementSupported();
 
     // On a phone a tapped item waits in the garden for "Postavi": the sheet
     // closes but keeps its group, and Odustani brings it back as it was.
@@ -2315,7 +2319,17 @@ export function ItemsHud({
     preloadOnIdle?: boolean;
 } = {}) {
     const { data: blockData } = useBlockData();
-    const isSandbox = useIsSandboxGarden();
+    const {
+        query: { data: garden },
+        localSandboxStorageKey,
+    } = useCurrentGardenQuery();
+    const beginPendingPlacement = useBeginPendingHudPlacement({
+        blockData,
+        garden,
+        localSandboxStorageKey,
+    });
+    const tapPlacementSupported = usePendingHudPlacementSupported();
+    const isSandbox = Boolean(garden?.isSandbox);
     const layout = useItemsHudLayout();
     const trayRef = useRef<HTMLDivElement>(null);
     const sheetAnchorRef = useRef<ItemsHudAnchor>({
@@ -2427,6 +2441,12 @@ export function ItemsHud({
                         if (item.type === 'picker') {
                             return (
                                 <PickerItem
+                                    beginPendingPlacement={
+                                        beginPendingPlacement
+                                    }
+                                    tapPlacementSupported={
+                                        tapPlacementSupported
+                                    }
                                     key={item.label}
                                     {...item}
                                     layout={layout}

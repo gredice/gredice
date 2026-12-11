@@ -962,6 +962,53 @@ test('outlet sowing converts an existing inventory row to euros', async ({
     expect(post.additionalData).toBe(JSON.stringify({ outletOfferId: 302 }));
 });
 
+test('a closed picker releases its observers and restores the trigger after opening a cold outlet link', async ({
+    mount,
+    page,
+}) => {
+    let finishRequest = () => {};
+    const responseReady = new Promise<void>((resolve) => {
+        finishRequest = resolve;
+    });
+    await mount(<PlantPickerTestStory searchParams="outlet-ponuda=302" />);
+    const observers = () =>
+        page.evaluate(() => window.__gredicePickerQueries?.observers());
+    const closedCounts = [0, 0, 0, 0];
+    await expect.poll(observers).toEqual(closedCounts);
+    const offers = await page.evaluate(() =>
+        window.__gredicePickerQueries?.evictOffers(),
+    );
+
+    let requests = 0;
+    await page.route('**/outlet/offers**', async (route) => {
+        requests++;
+        await responseReady;
+        await route.fulfill({ json: { items: offers, nextCursor: null } });
+    });
+    const trigger = page.getByRole('button', { name: 'Sijanje', exact: true });
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => requests).toBe(1);
+    await expect
+        .poll(async () => (await observers())?.every((count) => count > 0))
+        .toBe(true);
+    finishRequest();
+    await expect(
+        page.getByRole('radio', { name: /Preostalo 3/ }),
+    ).toBeChecked();
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+    await expect.poll(observers).toEqual(closedCounts);
+
+    await page.keyboard.press('Enter');
+    await expect(page.getByPlaceholder('Pretraži...')).toBeVisible();
+    await page.getByPlaceholder('Pretraži...').fill('rajčica');
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByPlaceholder('Pretraži...')).toHaveValue('');
+});
+
 test('outlet selection param opens the selected outlet offer', async ({
     mount,
     page,

@@ -4,13 +4,12 @@ import { handleOptimisticUpdate } from '../helpers/queryHelpers';
 import { persistLocalSandboxGarden } from '../localSandboxGarden';
 import { useGameState } from '../useGameState';
 import { updateBlockVariantInStacks } from './optimisticStackUpdates';
-import { currentGardenKeys, useCurrentGarden } from './useCurrentGarden';
+import { type CurrentGarden, currentGardenKeys } from './useCurrentGarden';
 
 const mutationKey = ['gardens', 'current', 'blockVariant'];
 
-export function useBlockVariant() {
+export function useBlockVariant(garden: CurrentGarden | null | undefined) {
     const queryClient = useQueryClient();
-    const { data: garden } = useCurrentGarden();
     const localSandboxStorageKey = useGameState(
         (state) => state.localSandboxStorageKey,
     );

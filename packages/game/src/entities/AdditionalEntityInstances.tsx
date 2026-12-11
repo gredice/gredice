@@ -78,11 +78,11 @@ import {
     potSoilColor,
     potSoilRoughness,
 } from './potPalette';
-import { RaisedBedFields } from './raisedBed/RaisedBedFields';
 import { RaisedBedFieldVisualBatches } from './raisedBed/RaisedBedFieldVisualBatches';
 import { RaisedBedHarvestBaskets } from './raisedBed/RaisedBedHarvestBasket';
 import { RaisedBedInsectProtectionMeshes } from './raisedBed/RaisedBedInsectProtectionMeshes';
 import { RaisedBedSegmentNumberPlate } from './raisedBed/RaisedBedNumberPlate';
+import { RaisedBedSegmentHighlight } from './raisedBed/RaisedBedSegmentHighlight';
 import {
     getRaisedBedSoilWetPatches,
     resolveRaisedBedWateringVisualRewards,
@@ -1340,16 +1340,22 @@ function RaisedBedInstances({
                     key={`Raised_Bed-fields-${instance.id}`}
                     position={instance.position}
                 >
-                    <RaisedBedFields
-                        blockId={instance.block.id}
+                    <RaisedBedSegmentHighlight
+                        raisedBed={
+                            raisedBedContextByBlockId.get(instance.block.id)
+                                ?.raisedBed
+                        }
                         blockIndex={instance.blockIndex}
                         blockOffset={instance.blockOffset}
-                        generatedPlantsHandledExternally
                     />
                 </group>
             ))}
-            <RaisedBedFieldVisualBatches blocks={raisedBedFieldVisualBlocks} />
+            <RaisedBedFieldVisualBatches
+                currentGarden={currentGarden}
+                blocks={raisedBedFieldVisualBlocks}
+            />
             <RaisedBedInsectProtectionMeshes
+                currentGarden={currentGarden}
                 blocks={raisedBedInsectProtectionMeshBlocks}
             />
             <RaisedBedHarvestBaskets />

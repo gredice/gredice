@@ -2,8 +2,6 @@
 
 import { useThree } from '@react-three/fiber';
 import { useEffect } from 'react';
-import { useCurrentGarden } from '../../../hooks/useCurrentGarden';
-import { useSceneCurrentGarden } from '../../../hooks/useSceneCurrentGarden';
 import { RainPuddles } from '../../../rain/RainPuddles';
 import { RainRipples } from '../../../rain/RainRipples';
 import { RainSplashes } from '../../../rain/RainSplashes';
@@ -11,6 +9,7 @@ import {
     resolveRainWetSheenColor,
     setRainWetSheenColor,
 } from '../../../rain/rainWetSheen';
+import type { Stack } from '../../../types/Stack';
 import { updateGameProfileMetadata } from '../../gameProfileMetadata';
 import { RainDropField } from '../../Rain/Drops';
 import {
@@ -44,13 +43,16 @@ const rainSplashCapacity = 29;
  * from the roles and reduced motion. `hideWeather=rain` hides the drops and
  * splash rings; puddles and the wet look stay, as ground effects.
  */
-export function RainLayer() {
+export function RainLayer({
+    gardenId,
+    stacks,
+}: {
+    gardenId: number | undefined;
+    stacks: Stack[] | undefined;
+}) {
     const frame = useWeatherFrame();
     const viewHeightPx = useThree((state) => state.size.height);
     const requestRender = useSceneRenderRequest();
-    const { data: garden } = useCurrentGarden();
-    const sceneGarden = useSceneCurrentGarden(garden);
-    const stacks = sceneGarden?.stacks;
     const hidden = isWeatherLayerHidden(frame, 'rain');
     const { amounts, caps, reducedMotion, roles, view, viewAreaScale } = frame;
     const rainy = amounts.rainy;
@@ -142,7 +144,7 @@ export function RainLayer() {
             <RainPuddles
                 cap={caps.puddles}
                 deep={roles.puddleDeep}
-                gardenId={garden?.id}
+                gardenId={gardenId}
                 light={roles.puddleLight}
                 rainy={rainy}
                 reducedMotion={reducedMotion}
@@ -152,7 +154,7 @@ export function RainLayer() {
             />
             <RainRipples
                 enabled={!hidden}
-                gardenId={garden?.id}
+                gardenId={gardenId}
                 groundRings={false}
                 reducedMotion={reducedMotion}
                 snow={amounts.snowy}

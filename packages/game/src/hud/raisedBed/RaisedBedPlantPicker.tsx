@@ -32,7 +32,7 @@ import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import {
     type ChangeEvent,
-    type ReactElement,
+    useEffectEvent,
     useId,
     useLayoutEffect,
     useMemo,
@@ -42,7 +42,6 @@ import {
 import { useGameAnalytics } from '../../analytics/GameAnalyticsContext';
 import { SegmentedProgress } from '../../controls/components/SegmentedProgress';
 import { buildOutletCartItemPayload } from '../../hooks/shoppingCartItemMutation';
-import { useCurrentGarden } from '../../hooks/useCurrentGarden';
 import { useGardens } from '../../hooks/useGardens';
 import { useInventory } from '../../hooks/useInventory';
 import {
@@ -62,7 +61,6 @@ import {
     showShoppingCartTransientHub,
 } from '../../hooks/useShoppingCartTransientHub';
 import { KnownPages } from '../../knownPages';
-import { GameModal } from '../../shared-ui/game-modal';
 import { useOutletOfferSelectionParam } from '../../useUrlState';
 import { AdvancedSowingPickerPreview } from './AdvancedSowingPickerPreview';
 import {
@@ -78,6 +76,7 @@ import {
     readAdvancedSowingCartItemSelectionSummary,
 } from './advancedSowingSubmission';
 import { isGreenhouseSowingRecommended } from './greenhouseSowingRecommendation';
+import type { PlantPickerProps } from './PlantPicker';
 import { PlantsList } from './PlantsList';
 import { PlantsSortList } from './PlantsSortList';
 import {
@@ -93,6 +92,8 @@ const SANDBOX_AGE_PRESETS = [
     { label: 'Srednja', ageDays: 40, status: 'sprouted' },
     { label: 'Zrela', ageDays: 80, status: 'ready' },
 ] as const;
+
+export const defaultSandboxAgeIndex = SANDBOX_AGE_PRESETS.length - 1;
 
 // Helper to format date as YYYY-MM-DD in local time
 // TODO: Move to shared utilities
@@ -213,44 +214,38 @@ function outletOfferPlantId(
     );
 }
 
-type PlantPickerOptions = {
+export type PlantPickerOptions = {
     scheduledDate: Date | null | undefined;
 };
 
-type PlantPickerProps = {
-    defaultOpen?: boolean;
-    onClose?: () => void;
-    positionIndex: number;
-    gardenId: number;
-    raisedBedId: number;
-    trigger?: ReactElement;
-    inShoppingCart?: boolean;
-    selectedPlantId?: number | null;
-    selectedSortId?: number | null;
-    selectedPlantOptions?: PlantPickerOptions | null;
-    selectedCartItemId?: number;
-};
-
-export function PlantPicker({
+export function RaisedBedPlantPickerForm({
+    raisedBed,
     defaultOpen = false,
     onClose,
     gardenId,
     raisedBedId,
     positionIndex,
-    trigger,
+    openedByTrigger,
+    dismiss,
+    sandboxAgeIndex,
+    setSandboxAgeIndex,
+    pendingWrite,
+    runWrite,
     inShoppingCart,
     selectedPlantId: preselectedPlantId,
     selectedSortId: preselectedSortId,
     selectedPlantOptions: preselectedPlantOptions,
     selectedCartItemId,
-}: PlantPickerProps) {
-    const [open, setOpen] = useState(defaultOpen);
-    const {
-        blockPreviewWrite,
-        clearPreviewWriteNotice,
-        isLocalHudPreview,
-        notice,
-    } = usePreviewWriteNotice();
+}: Omit<PlantPickerProps, 'trigger'> & {
+    openedByTrigger: boolean;
+    dismiss: () => void;
+    sandboxAgeIndex: number;
+    setSandboxAgeIndex: (index: number) => void;
+    pendingWrite: boolean;
+    runWrite: (action: () => Promise<void>) => Promise<void>;
+}) {
+    const { blockPreviewWrite, isLocalHudPreview, notice } =
+        usePreviewWriteNotice();
     const { track } = useGameAnalytics();
     const steps = [
         {
@@ -262,15 +257,12 @@ export function PlantPicker({
             subHeader: 'Odaberi sortu biljke koju želiš posaditi',
         },
     ];
-    const { data: cart } = useShoppingCart();
-    const { data: currentGarden } = useCurrentGarden();
-    const raisedBed = currentGarden?.raisedBeds.find(
-        (bed) => bed.id === raisedBedId,
-    );
+    const { data: cart, isLoading: cartLoading } = useShoppingCart();
     const [outletOfferSelectionParam, setOutletOfferSelectionParam] =
         useOutletOfferSelectionParam();
-    const { data: allSorts } = useAllSorts();
-    const { data: outletOffers } = useOutletOffers();
+    const { data: allSorts, isLoading: sortsLoading } = useAllSorts();
+    const { data: outletOffers, isFetching: offersFetching } =
+        useOutletOffers();
     const setCartItem = useSetShoppingCartItem();
     const { data: inventory } = useInventory();
     // Derive sandbox from the gardens list by id (the picker already receives
@@ -280,9 +272,6 @@ export function PlantPicker({
         gardens?.find((garden) => garden.id === gardenId)?.isSandbox,
     );
     const sandboxPlant = useSandboxPlant();
-    const [sandboxAgeIndex, setSandboxAgeIndex] = useState(
-        SANDBOX_AGE_PRESETS.length - 1,
-    );
     const [selectedPlantId, setSelectedPlantId] = useState<number | null>(
         preselectedPlantId ?? null,
     );
@@ -446,7 +435,7 @@ export function PlantPicker({
             raised_bed_id: raisedBedId,
             sort_id: selectedSortId,
         });
-        setOpen(false);
+        dismiss();
         setSelectedPlantId(null);
         setSelectedSortId(null);
         setPlantOptions(null);
@@ -488,7 +477,7 @@ export function PlantPicker({
                     status: preset.status,
                 });
             } finally {
-                setOpen(false);
+                dismiss();
                 setSelectedPlantId(null);
                 setSelectedSortId(null);
                 setUseOutletOffer(false);
@@ -604,45 +593,32 @@ export function PlantPicker({
             await new Promise((resolve) => setTimeout(resolve, 800)); // Wait for animation to finish
         } finally {
             scheduleHideShoppingCartTransientHub();
-            setOpen(false);
+            dismiss();
             setFlyToShoppingCart(false);
             onClose?.();
         }
     }
 
-    function handleOpenChange(open: boolean) {
-        clearPreviewWriteNotice();
-        if (open) {
-            track('game_plant_picker_opened', {
-                garden_id: gardenId,
-                in_shopping_cart: inShoppingCart,
-                position_index: positionIndex,
-                raised_bed_id: raisedBedId,
-            });
-        }
-        setOpen(open);
-        if (!open) onClose?.();
-        if (open) {
-            const selectedAdvancedSowingItem =
-                typeof preselectedSortId === 'number'
-                    ? findAdvancedSowingCartItem({
-                          cartItems: cart?.items ?? [],
-                          gardenId,
-                          plantSortId: preselectedSortId,
-                          positionIndex,
-                          raisedBedId,
-                          selectedCartItemId,
-                      })
-                    : null;
-            setSelectedAdvancedSowingLayoutKey(
-                readAdvancedSowingCartItemSelectionSummary(
-                    selectedAdvancedSowingItem,
-                )?.layoutKey ?? null,
-            );
-        }
+    const initializeSelection = useEffectEvent(() => {
+        const selectedAdvancedSowingItem =
+            typeof preselectedSortId === 'number'
+                ? findAdvancedSowingCartItem({
+                      cartItems: cart?.items ?? [],
+                      gardenId,
+                      plantSortId: preselectedSortId,
+                      positionIndex,
+                      raisedBedId,
+                      selectedCartItemId,
+                  })
+                : null;
+        setSelectedAdvancedSowingLayoutKey(
+            readAdvancedSowingCartItemSelectionSummary(
+                selectedAdvancedSowingItem,
+            )?.layoutKey ?? null,
+        );
 
         const selectedOutletOfferFromParam =
-            open && typeof outletOfferSelectionParam === 'number'
+            typeof outletOfferSelectionParam === 'number'
                 ? outletOffers?.find(
                       (offer) => offer.id === outletOfferSelectionParam,
                   )
@@ -699,7 +675,28 @@ export function PlantPicker({
                   ),
         );
         setSelectedOutletOfferId(existingItem?.outlet?.offerId ?? null);
-    }
+    });
+
+    const selectionInitialized = useRef(false);
+    const waitingForSelection =
+        (typeof outletOfferSelectionParam === 'number' &&
+            (sortsLoading ||
+                (offersFetching &&
+                    !outletOffers?.some(
+                        (offer) => offer.id === outletOfferSelectionParam,
+                    )))) ||
+        (Boolean(preselectedSortId || preselectedPlantId) && sortsLoading) ||
+        (Boolean(inShoppingCart || selectedCartItemId) && cartLoading);
+    useLayoutEffect(() => {
+        if (
+            openedByTrigger &&
+            !selectionInitialized.current &&
+            !waitingForSelection
+        ) {
+            selectionInitialized.current = true;
+            initializeSelection();
+        }
+    }, [openedByTrigger, waitingForSelection]);
 
     function handleGreenhouseSowingChange(checked: boolean) {
         track('game_greenhouse_sowing_toggled', {
@@ -958,548 +955,527 @@ export function PlantPicker({
         resetSearch();
     }
 
-    return (
-        <GameModal
-            trigger={trigger}
-            open={open}
-            onOpenChange={handleOpenChange}
-            title={'Sijanje biljke'}
-            headerDescription={
-                defaultOpen
-                    ? `${raisedBed?.name ?? 'Gredica'} · Polje ${positionIndex + 1}`
-                    : undefined
-            }
-            modal={false}
-            className="md:max-w-2xl"
-        >
-            <Stack spacing={4}>
-                {notice && (
-                    <Alert color="info" role="status">
-                        {notice}
-                    </Alert>
-                )}
-                <SegmentedProgress
-                    className="pb-4 pr-8 w-full md:w-80 self-center"
-                    segments={steps.map((step, stepIndex) => ({
-                        value:
-                            currentStep > stepIndex
-                                ? 100
-                                : currentStep < stepIndex
-                                  ? 0
-                                  : 99,
-                        highlighted: stepIndex === currentStep,
-                        label: step.label,
-                        onClick:
-                            selectedPlantId && stepIndex === 0
-                                ? () => {
-                                      setSelectedPlantId(null);
-                                      setSelectedSortId(null);
-                                      setUseOutletOffer(false);
-                                      setSelectedOutletOfferId(null);
-                                      resetSearch();
-                                  }
-                                : undefined,
-                    }))}
-                />
-                <Stack>
-                    <Typography level="h3" className="text-xl">
-                        {steps[currentStep].label}
-                    </Typography>
-                    <Typography level="body2">
-                        {steps[currentStep].subHeader}
-                    </Typography>
-                    {neighborPlants.length > 0 && (
-                        <Button
-                            className="self-start px-0"
-                            href={KnownPages.GrediceCompanionPlanting}
-                            size="sm"
-                            variant="link"
-                        >
-                            Kako čitati biljne susjede
-                        </Button>
-                    )}
-                </Stack>
-                {currentStep < 1 && (
-                    <Input
-                        id={searchInputId}
-                        name="plantSearch"
-                        value={search}
-                        onChange={handleSearchChange}
-                        placeholder="Pretraži..."
-                        startDecorator={
-                            <Search className="size-5 shrink-0 ml-3" />
-                        }
-                        endDecorator={
-                            <IconButton
-                                className={cx(
-                                    'hover:bg-neutral-300 mr-1 rounded-full aspect-square',
-                                    search ? 'visible' : 'invisible',
-                                )}
-                                title="Očisti pretragu"
-                                type="button"
-                                onMouseDown={(event) => event.preventDefault()}
-                                onClick={() => {
-                                    shouldRestoreSearchFocusRef.current = true;
-                                    setSearch('');
-                                }}
-                                size="sm"
-                                variant="plain"
-                            >
-                                <Close className="size-5" />
-                            </IconButton>
-                        }
-                        className="min-w-60"
-                        variant="soft"
-                    />
-                )}
-                {currentStep === 0 && (
-                    <PlantsList
-                        neighborPlants={neighborPlants}
-                        outletOffersByPlantId={outletOffersByPlantId}
-                        search={search}
-                        onChange={handlePlantSelect}
-                    />
-                )}
-                {currentStep === 1 && selectedPlantId && (
-                    <>
-                        <Stack spacing={4} className="pb-8 md:pb-0">
-                            <PlantsSortList
-                                plantId={selectedPlantId}
-                                selectedSortId={selectedSortId}
-                                onChange={handleSortSelect}
-                                search={search}
-                                neighborPlants={neighborPlants}
-                                flyToShoppingCart={flyToShoppingCart}
-                                outletOffersBySortId={outletOffersBySortId}
-                                inventoryAvailabilityBySortId={
-                                    inventoryAvailabilityBySortId
-                                }
-                                inventorySelectedSortId={
-                                    useInventoryItem ? selectedSortId : null
-                                }
-                                onInventoryToggle={handleSortInventoryToggle}
-                            />
-                            {!useOutletOffer &&
-                            advancedSowingPreview.status !== 'unsupported' ? (
-                                <AdvancedSowingPickerPreview
-                                    bedFieldCount={raisedBedFieldCount}
-                                    noticeId={advancedSowingNoticeId}
-                                    onLayoutChange={
-                                        setSelectedAdvancedSowingLayoutKey
-                                    }
-                                    preview={advancedSowingPreview}
-                                    selectedLayoutKey={
-                                        selectedAdvancedSowingLayoutKey
-                                    }
-                                    unavailableLayoutKeys={
-                                        advancedSowingUnavailableLayoutKeys
-                                    }
-                                />
-                            ) : null}
-                            {directSowingBlocksMutation && selectedSortId ? (
-                                <Typography
-                                    className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
-                                    id={legacySowingNoticeId}
-                                    level="body2"
-                                    role="alert"
-                                >
-                                    Ovo polje pripada postojećoj ili planiranoj
-                                    naprednoj sjetvi. Obična sjetva ovdje nije
-                                    dostupna; odaberi podržani drugačiji
-                                    raspored ili drugo polje.
-                                </Typography>
-                            ) : null}
-                            {isSandbox ? (
-                                <Stack spacing={1}>
-                                    <Typography level="body2" semiBold>
-                                        Starost biljke
-                                    </Typography>
-                                    <Row spacing={1} className="flex-wrap">
-                                        {SANDBOX_AGE_PRESETS.map(
-                                            (preset, presetIndex) => (
-                                                <Button
-                                                    key={preset.label}
-                                                    variant={
-                                                        presetIndex ===
-                                                        sandboxAgeIndex
-                                                            ? 'solid'
-                                                            : 'outlined'
-                                                    }
-                                                    size="sm"
-                                                    onClick={() =>
-                                                        setSandboxAgeIndex(
-                                                            presetIndex,
-                                                        )
-                                                    }
-                                                >
-                                                    {preset.label}
-                                                </Button>
-                                            ),
-                                        )}
-                                    </Row>
-                                </Stack>
-                            ) : (
-                                <>
-                                    {selectedOutletOffers.length > 0 ||
-                                    selectedOutletOfferUnavailable ? (
-                                        <Stack spacing={2}>
-                                            <Typography level="body2" semiBold>
-                                                Način sijanja
-                                            </Typography>
-                                            <div
-                                                role="radiogroup"
-                                                aria-label="Način sijanja"
-                                                className="grid gap-2 md:grid-cols-2"
-                                            >
-                                                <label
-                                                    className={cx(
-                                                        'block cursor-pointer rounded-lg border p-3 text-left transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
-                                                        !useOutletOffer
-                                                            ? 'border-green-500 bg-green-50 text-green-950 dark:border-green-700 dark:bg-green-950/40 dark:text-green-100'
-                                                            : 'border-input bg-card hover:bg-muted',
-                                                    )}
-                                                >
-                                                    <input
-                                                        type="radio"
-                                                        className="sr-only"
-                                                        name={sowingModeName}
-                                                        value="scheduled"
-                                                        checked={
-                                                            !useOutletOffer
-                                                        }
-                                                        onChange={() => {
-                                                            track(
-                                                                'game_outlet_offer_toggled',
-                                                                {
-                                                                    garden_id:
-                                                                        gardenId,
-                                                                    outlet_offer_id:
-                                                                        selectedOutletOfferId ??
-                                                                        selectedOutletOffer?.id,
-                                                                    position_index:
-                                                                        positionIndex,
-                                                                    raised_bed_id:
-                                                                        raisedBedId,
-                                                                    sort_id:
-                                                                        selectedSortId,
-                                                                    use_outlet_offer: false,
-                                                                },
-                                                            );
-                                                            setUseOutletOffer(
-                                                                false,
-                                                            );
-                                                            setSelectedOutletOfferId(
-                                                                null,
-                                                            );
-                                                        }}
-                                                    />
-                                                    <Row
-                                                        alignItems="start"
-                                                        justifyContent="space-between"
-                                                        spacing={2}
-                                                    >
-                                                        <Stack
-                                                            spacing={1}
-                                                            className="min-w-0"
-                                                        >
-                                                            <Typography
-                                                                level="body2"
-                                                                semiBold
-                                                            >
-                                                                Planirano
-                                                                sijanje
-                                                            </Typography>
-                                                            <Typography
-                                                                level="body3"
-                                                                secondary
-                                                            >
-                                                                Odaberi termin
-                                                                za novu biljku.
-                                                            </Typography>
-                                                        </Stack>
-                                                        {!useOutletOffer ? (
-                                                            <Check className="size-5 shrink-0" />
-                                                        ) : null}
-                                                    </Row>
-                                                </label>
-                                                {selectedOutletOffers.map(
-                                                    (offer) => {
-                                                        const selected =
-                                                            selectedOutletOffer?.id ===
-                                                            offer.id;
+    if (
+        openedByTrigger &&
+        !selectionInitialized.current &&
+        waitingForSelection
+    ) {
+        return <Typography role="status">Učitavanje…</Typography>;
+    }
 
-                                                        return (
-                                                            <label
-                                                                key={offer.id}
-                                                                className={cx(
-                                                                    'block cursor-pointer rounded-lg border p-3 text-left transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
-                                                                    selected
-                                                                        ? 'border-green-500 bg-green-50 text-green-950 dark:border-green-700 dark:bg-green-950/40 dark:text-green-100'
-                                                                        : 'border-input bg-card hover:bg-muted',
-                                                                )}
-                                                            >
-                                                                <input
-                                                                    type="radio"
-                                                                    className="sr-only"
-                                                                    name={
-                                                                        sowingModeName
-                                                                    }
-                                                                    value={`outlet-${offer.id}`}
-                                                                    checked={
-                                                                        selected
-                                                                    }
-                                                                    onChange={() => {
-                                                                        track(
-                                                                            'game_outlet_offer_toggled',
-                                                                            {
-                                                                                garden_id:
-                                                                                    gardenId,
-                                                                                outlet_offer_id:
-                                                                                    offer.id,
-                                                                                position_index:
-                                                                                    positionIndex,
-                                                                                raised_bed_id:
-                                                                                    raisedBedId,
-                                                                                sort_id:
-                                                                                    selectedSortId,
-                                                                                use_outlet_offer: true,
-                                                                            },
-                                                                        );
-                                                                        setUseOutletOffer(
-                                                                            true,
-                                                                        );
-                                                                        setSelectedOutletOfferId(
-                                                                            offer.id,
-                                                                        );
-                                                                        setUseInventoryItem(
-                                                                            false,
-                                                                        );
-                                                                    }}
-                                                                />
-                                                                <Row
-                                                                    alignItems="start"
-                                                                    justifyContent="space-between"
-                                                                    spacing={2}
-                                                                >
-                                                                    <Stack
-                                                                        spacing={
-                                                                            1
-                                                                        }
-                                                                        className="min-w-0"
-                                                                    >
-                                                                        <Typography
-                                                                            level="body2"
-                                                                            semiBold
-                                                                        >
-                                                                            <span className="inline-flex items-center gap-1.5">
-                                                                                <Discount
-                                                                                    aria-hidden
-                                                                                    className="size-4 shrink-0"
-                                                                                />
-                                                                                Outlet
-                                                                                sadnica
-                                                                            </span>
-                                                                        </Typography>
-                                                                        <Typography
-                                                                            level="body3"
-                                                                            secondary
-                                                                        >
-                                                                            Sjetva{' '}
-                                                                            {outletDateFormatter.format(
-                                                                                new Date(
-                                                                                    offer.sowingDate,
-                                                                                ),
-                                                                            )}{' '}
-                                                                            ·{' '}
-                                                                            {outletCurrencyFormatter.format(
-                                                                                offer.outletPrice,
-                                                                            )}
-                                                                        </Typography>
-                                                                        <Typography
-                                                                            level="body3"
-                                                                            secondary
-                                                                        >
-                                                                            Preostalo{' '}
-                                                                            {
-                                                                                offer.remainingQuantity
-                                                                            }{' '}
-                                                                            · do{' '}
-                                                                            {outletDateFormatter.format(
-                                                                                new Date(
-                                                                                    offer.endAt,
-                                                                                ),
-                                                                            )}
-                                                                        </Typography>
-                                                                    </Stack>
-                                                                    {selected ? (
-                                                                        <Check className="size-5 shrink-0" />
-                                                                    ) : null}
-                                                                </Row>
-                                                            </label>
-                                                        );
-                                                    },
-                                                )}
-                                            </div>
-                                            {selectedOutletOfferUnavailable ? (
-                                                <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
-                                                    Odabrana outlet sadnica više
-                                                    nije dostupna. Odaberi drugu
-                                                    outlet sadnicu ili planirano
-                                                    sijanje.
-                                                </div>
-                                            ) : null}
-                                        </Stack>
-                                    ) : null}
-                                    {selectedOutletOffer ? (
-                                        <div className="rounded-lg border border-green-300 bg-green-50 p-3 text-sm text-green-900 dark:border-green-900 dark:bg-green-950/40 dark:text-green-100">
-                                            Presadnica je posijana{' '}
-                                            {outletDateFormatter.format(
-                                                new Date(
-                                                    selectedOutletOffer.sowingDate,
-                                                ),
-                                            )}{' '}
-                                            u stakleniku. Rezervacija se čuva
-                                            kratko nakon dodavanja u košaru.
-                                        </div>
-                                    ) : selectedOutletOfferUnavailable ? null : (
-                                        <div className="grid grid-cols-[minmax(0,1fr)_minmax(6.75rem,auto)] items-end gap-2 rounded-lg border border-green-200 bg-green-50/70 p-3 dark:border-green-900 dark:bg-green-950/30">
-                                            <div className="min-w-0 space-y-1.5">
-                                                <CalendarDatePicker
-                                                    className="w-full border-green-200 bg-card dark:border-green-900"
-                                                    fullWidth
-                                                    id={plantDateInputId}
-                                                    label={
-                                                        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                                            <Calendar className="size-4 shrink-0 text-green-700 dark:text-green-300" />
-                                                            <span className="min-w-0">
-                                                                Datum sijanja
-                                                            </span>
-                                                        </span>
-                                                    }
-                                                    max={max}
-                                                    min={min}
-                                                    name="plantDate"
-                                                    onValueChange={(date) =>
-                                                        handlePlantDateChange(
-                                                            date,
-                                                        )
-                                                    }
-                                                    value={plantDate}
-                                                />
-                                            </div>
-                                            <div className="min-w-0 space-y-1.5">
-                                                <label
-                                                    className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
-                                                    htmlFor={
-                                                        greenhouseSowingSwitchId
-                                                    }
-                                                    id={greenhouseSowingLabelId}
-                                                >
-                                                    <Sprout className="size-4 shrink-0 text-green-700 dark:text-green-300" />
-                                                    <span className="min-w-0">
-                                                        Sijanje u stakleniku
-                                                    </span>
-                                                </label>
-                                                <div className="flex h-10 items-center justify-center rounded-md border border-green-200 bg-card px-3 dark:border-green-900">
-                                                    <Switch
-                                                        aria-labelledby={
-                                                            greenhouseSowingLabelId
-                                                        }
-                                                        checked={
-                                                            sowInGreenhouse
-                                                        }
-                                                        id={
-                                                            greenhouseSowingSwitchId
-                                                        }
-                                                        onCheckedChange={
-                                                            handleGreenhouseSowingChange
-                                                        }
-                                                        size="sm"
-                                                    />
-                                                </div>
-                                            </div>
-                                        </div>
-                                    )}
-                                </>
-                            )}
-                        </Stack>
-                        <Row
-                            data-plant-picker-actions
-                            className="-mx-4 -mb-4 sticky bottom-0 z-10 flex-wrap items-center justify-between gap-2 border-t bg-background/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-xs max-[340px]:flex-col max-[340px]:items-stretch max-[340px]:justify-start md:static md:mx-0 md:mb-0 md:flex-nowrap md:border-t-0 md:bg-transparent md:p-0 md:backdrop-blur-none"
-                        >
-                            <Button
-                                variant="plain"
-                                className="min-w-0 justify-start whitespace-nowrap px-2 max-[340px]:justify-center md:justify-start"
-                                onClick={() => {
-                                    setSelectedPlantId(null);
-                                    setSelectedSortId(null);
-                                    setUseOutletOffer(false);
-                                    setSelectedOutletOfferId(null);
-                                    resetSearch();
-                                }}
-                                startDecorator={<Left className="size-5" />}
-                            >
-                                Odabir biljke
-                            </Button>
-                            <Row
-                                spacing={2}
-                                className="min-w-0 flex-wrap justify-end max-[340px]:w-full max-[340px]:flex-col-reverse max-[340px]:items-stretch"
-                            >
-                                {inShoppingCart && (
-                                    <Button
-                                        variant="plain"
-                                        className="whitespace-nowrap"
-                                        loading={setCartItem.isPending}
-                                        onClick={handleRemove}
-                                    >
-                                        Ukloni
-                                    </Button>
-                                )}
-                                <Button
-                                    aria-describedby={sowingMutationNoticeId}
-                                    variant="solid"
-                                    className="whitespace-nowrap"
-                                    disabled={
-                                        !selectedSortId ||
-                                        selectedOutletOfferUnavailable ||
-                                        sowingBlocksMutation
-                                    }
-                                    title={
-                                        !selectedSortId
-                                            ? 'Odaberi sortu prije potvrde'
-                                            : selectedOutletOfferUnavailable
-                                              ? 'Odabrana outlet sadnica više nije dostupna'
-                                              : selectedSortUnavailableForSowing
-                                                ? 'Odabrana sorta trenutačno nije dostupna za sijanje'
-                                                : selectedInventoryUnavailableForSowing
-                                                  ? 'Odabrana sorta više nije dostupna u ruksaku'
-                                                  : directSowingBlocksMutation
-                                                    ? 'Obična sjetva nije dostupna na polju postojeće ili planirane napredne sjetve'
-                                                    : advancedSowingBlocksMutation
-                                                      ? 'Odabrani raspored nije dostupan na ovim poljima'
-                                                      : undefined
-                                    }
-                                    loading={
-                                        isSandbox
-                                            ? sandboxPlant.isPending
-                                            : setCartItem.isPending
-                                    }
-                                    onClick={handleConfirm}
-                                    startDecorator={
-                                        isSandbox ? (
-                                            <PlantingSeedIcon className="shrink-0 size-5" />
-                                        ) : (
-                                            <ShoppingCart className="shrink-0 size-5" />
-                                        )
-                                    }
-                                >
-                                    {isSandbox ? 'Posadi' : 'Dodaj u košaru'}
-                                </Button>
-                            </Row>
-                        </Row>
-                    </>
+    return (
+        <Stack spacing={4}>
+            {notice && (
+                <Alert color="info" role="status">
+                    {notice}
+                </Alert>
+            )}
+            <SegmentedProgress
+                className="pb-4 pr-8 w-full md:w-80 self-center"
+                segments={steps.map((step, stepIndex) => ({
+                    value:
+                        currentStep > stepIndex
+                            ? 100
+                            : currentStep < stepIndex
+                              ? 0
+                              : 99,
+                    highlighted: stepIndex === currentStep,
+                    label: step.label,
+                    onClick:
+                        selectedPlantId && stepIndex === 0
+                            ? () => {
+                                  setSelectedPlantId(null);
+                                  setSelectedSortId(null);
+                                  setUseOutletOffer(false);
+                                  setSelectedOutletOfferId(null);
+                                  resetSearch();
+                              }
+                            : undefined,
+                }))}
+            />
+            <Stack>
+                <Typography level="h3" className="text-xl">
+                    {steps[currentStep].label}
+                </Typography>
+                <Typography level="body2">
+                    {steps[currentStep].subHeader}
+                </Typography>
+                {neighborPlants.length > 0 && (
+                    <Button
+                        className="self-start px-0"
+                        href={KnownPages.GrediceCompanionPlanting}
+                        size="sm"
+                        variant="link"
+                    >
+                        Kako čitati biljne susjede
+                    </Button>
                 )}
             </Stack>
-        </GameModal>
+            {currentStep < 1 && (
+                <Input
+                    id={searchInputId}
+                    name="plantSearch"
+                    value={search}
+                    onChange={handleSearchChange}
+                    placeholder="Pretraži..."
+                    startDecorator={<Search className="size-5 shrink-0 ml-3" />}
+                    endDecorator={
+                        <IconButton
+                            className={cx(
+                                'hover:bg-neutral-300 mr-1 rounded-full aspect-square',
+                                search ? 'visible' : 'invisible',
+                            )}
+                            title="Očisti pretragu"
+                            type="button"
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => {
+                                shouldRestoreSearchFocusRef.current = true;
+                                setSearch('');
+                            }}
+                            size="sm"
+                            variant="plain"
+                        >
+                            <Close className="size-5" />
+                        </IconButton>
+                    }
+                    className="min-w-60"
+                    variant="soft"
+                />
+            )}
+            {currentStep === 0 && (
+                <PlantsList
+                    neighborPlants={neighborPlants}
+                    outletOffersByPlantId={outletOffersByPlantId}
+                    search={search}
+                    onChange={handlePlantSelect}
+                />
+            )}
+            {currentStep === 1 && selectedPlantId && (
+                <>
+                    <Stack spacing={4} className="pb-8 md:pb-0">
+                        <PlantsSortList
+                            plantId={selectedPlantId}
+                            selectedSortId={selectedSortId}
+                            onChange={handleSortSelect}
+                            search={search}
+                            neighborPlants={neighborPlants}
+                            flyToShoppingCart={flyToShoppingCart}
+                            outletOffersBySortId={outletOffersBySortId}
+                            inventoryAvailabilityBySortId={
+                                inventoryAvailabilityBySortId
+                            }
+                            inventorySelectedSortId={
+                                useInventoryItem ? selectedSortId : null
+                            }
+                            onInventoryToggle={handleSortInventoryToggle}
+                        />
+                        {!useOutletOffer &&
+                        advancedSowingPreview.status !== 'unsupported' ? (
+                            <AdvancedSowingPickerPreview
+                                bedFieldCount={raisedBedFieldCount}
+                                noticeId={advancedSowingNoticeId}
+                                onLayoutChange={
+                                    setSelectedAdvancedSowingLayoutKey
+                                }
+                                preview={advancedSowingPreview}
+                                selectedLayoutKey={
+                                    selectedAdvancedSowingLayoutKey
+                                }
+                                unavailableLayoutKeys={
+                                    advancedSowingUnavailableLayoutKeys
+                                }
+                            />
+                        ) : null}
+                        {directSowingBlocksMutation && selectedSortId ? (
+                            <Typography
+                                className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
+                                id={legacySowingNoticeId}
+                                level="body2"
+                                role="alert"
+                            >
+                                Ovo polje pripada postojećoj ili planiranoj
+                                naprednoj sjetvi. Obična sjetva ovdje nije
+                                dostupna; odaberi podržani drugačiji raspored
+                                ili drugo polje.
+                            </Typography>
+                        ) : null}
+                        {isSandbox ? (
+                            <Stack spacing={1}>
+                                <Typography level="body2" semiBold>
+                                    Starost biljke
+                                </Typography>
+                                <Row spacing={1} className="flex-wrap">
+                                    {SANDBOX_AGE_PRESETS.map(
+                                        (preset, presetIndex) => (
+                                            <Button
+                                                key={preset.label}
+                                                variant={
+                                                    presetIndex ===
+                                                    sandboxAgeIndex
+                                                        ? 'solid'
+                                                        : 'outlined'
+                                                }
+                                                size="sm"
+                                                onClick={() =>
+                                                    setSandboxAgeIndex(
+                                                        presetIndex,
+                                                    )
+                                                }
+                                            >
+                                                {preset.label}
+                                            </Button>
+                                        ),
+                                    )}
+                                </Row>
+                            </Stack>
+                        ) : (
+                            <>
+                                {selectedOutletOffers.length > 0 ||
+                                selectedOutletOfferUnavailable ? (
+                                    <Stack spacing={2}>
+                                        <Typography level="body2" semiBold>
+                                            Način sijanja
+                                        </Typography>
+                                        <div
+                                            role="radiogroup"
+                                            aria-label="Način sijanja"
+                                            className="grid gap-2 md:grid-cols-2"
+                                        >
+                                            <label
+                                                className={cx(
+                                                    'block cursor-pointer rounded-lg border p-3 text-left transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
+                                                    !useOutletOffer
+                                                        ? 'border-green-500 bg-green-50 text-green-950 dark:border-green-700 dark:bg-green-950/40 dark:text-green-100'
+                                                        : 'border-input bg-card hover:bg-muted',
+                                                )}
+                                            >
+                                                <input
+                                                    type="radio"
+                                                    className="sr-only"
+                                                    name={sowingModeName}
+                                                    value="scheduled"
+                                                    checked={!useOutletOffer}
+                                                    onChange={() => {
+                                                        track(
+                                                            'game_outlet_offer_toggled',
+                                                            {
+                                                                garden_id:
+                                                                    gardenId,
+                                                                outlet_offer_id:
+                                                                    selectedOutletOfferId ??
+                                                                    selectedOutletOffer?.id,
+                                                                position_index:
+                                                                    positionIndex,
+                                                                raised_bed_id:
+                                                                    raisedBedId,
+                                                                sort_id:
+                                                                    selectedSortId,
+                                                                use_outlet_offer: false,
+                                                            },
+                                                        );
+                                                        setUseOutletOffer(
+                                                            false,
+                                                        );
+                                                        setSelectedOutletOfferId(
+                                                            null,
+                                                        );
+                                                    }}
+                                                />
+                                                <Row
+                                                    alignItems="start"
+                                                    justifyContent="space-between"
+                                                    spacing={2}
+                                                >
+                                                    <Stack
+                                                        spacing={1}
+                                                        className="min-w-0"
+                                                    >
+                                                        <Typography
+                                                            level="body2"
+                                                            semiBold
+                                                        >
+                                                            Planirano sijanje
+                                                        </Typography>
+                                                        <Typography
+                                                            level="body3"
+                                                            secondary
+                                                        >
+                                                            Odaberi termin za
+                                                            novu biljku.
+                                                        </Typography>
+                                                    </Stack>
+                                                    {!useOutletOffer ? (
+                                                        <Check className="size-5 shrink-0" />
+                                                    ) : null}
+                                                </Row>
+                                            </label>
+                                            {selectedOutletOffers.map(
+                                                (offer) => {
+                                                    const selected =
+                                                        selectedOutletOffer?.id ===
+                                                        offer.id;
+
+                                                    return (
+                                                        <label
+                                                            key={offer.id}
+                                                            className={cx(
+                                                                'block cursor-pointer rounded-lg border p-3 text-left transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
+                                                                selected
+                                                                    ? 'border-green-500 bg-green-50 text-green-950 dark:border-green-700 dark:bg-green-950/40 dark:text-green-100'
+                                                                    : 'border-input bg-card hover:bg-muted',
+                                                            )}
+                                                        >
+                                                            <input
+                                                                type="radio"
+                                                                className="sr-only"
+                                                                name={
+                                                                    sowingModeName
+                                                                }
+                                                                value={`outlet-${offer.id}`}
+                                                                checked={
+                                                                    selected
+                                                                }
+                                                                onChange={() => {
+                                                                    track(
+                                                                        'game_outlet_offer_toggled',
+                                                                        {
+                                                                            garden_id:
+                                                                                gardenId,
+                                                                            outlet_offer_id:
+                                                                                offer.id,
+                                                                            position_index:
+                                                                                positionIndex,
+                                                                            raised_bed_id:
+                                                                                raisedBedId,
+                                                                            sort_id:
+                                                                                selectedSortId,
+                                                                            use_outlet_offer: true,
+                                                                        },
+                                                                    );
+                                                                    setUseOutletOffer(
+                                                                        true,
+                                                                    );
+                                                                    setSelectedOutletOfferId(
+                                                                        offer.id,
+                                                                    );
+                                                                    setUseInventoryItem(
+                                                                        false,
+                                                                    );
+                                                                }}
+                                                            />
+                                                            <Row
+                                                                alignItems="start"
+                                                                justifyContent="space-between"
+                                                                spacing={2}
+                                                            >
+                                                                <Stack
+                                                                    spacing={1}
+                                                                    className="min-w-0"
+                                                                >
+                                                                    <Typography
+                                                                        level="body2"
+                                                                        semiBold
+                                                                    >
+                                                                        <span className="inline-flex items-center gap-1.5">
+                                                                            <Discount
+                                                                                aria-hidden
+                                                                                className="size-4 shrink-0"
+                                                                            />
+                                                                            Outlet
+                                                                            sadnica
+                                                                        </span>
+                                                                    </Typography>
+                                                                    <Typography
+                                                                        level="body3"
+                                                                        secondary
+                                                                    >
+                                                                        Sjetva{' '}
+                                                                        {outletDateFormatter.format(
+                                                                            new Date(
+                                                                                offer.sowingDate,
+                                                                            ),
+                                                                        )}{' '}
+                                                                        ·{' '}
+                                                                        {outletCurrencyFormatter.format(
+                                                                            offer.outletPrice,
+                                                                        )}
+                                                                    </Typography>
+                                                                    <Typography
+                                                                        level="body3"
+                                                                        secondary
+                                                                    >
+                                                                        Preostalo{' '}
+                                                                        {
+                                                                            offer.remainingQuantity
+                                                                        }{' '}
+                                                                        · do{' '}
+                                                                        {outletDateFormatter.format(
+                                                                            new Date(
+                                                                                offer.endAt,
+                                                                            ),
+                                                                        )}
+                                                                    </Typography>
+                                                                </Stack>
+                                                                {selected ? (
+                                                                    <Check className="size-5 shrink-0" />
+                                                                ) : null}
+                                                            </Row>
+                                                        </label>
+                                                    );
+                                                },
+                                            )}
+                                        </div>
+                                        {selectedOutletOfferUnavailable ? (
+                                            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+                                                Odabrana outlet sadnica više
+                                                nije dostupna. Odaberi drugu
+                                                outlet sadnicu ili planirano
+                                                sijanje.
+                                            </div>
+                                        ) : null}
+                                    </Stack>
+                                ) : null}
+                                {selectedOutletOffer ? (
+                                    <div className="rounded-lg border border-green-300 bg-green-50 p-3 text-sm text-green-900 dark:border-green-900 dark:bg-green-950/40 dark:text-green-100">
+                                        Presadnica je posijana{' '}
+                                        {outletDateFormatter.format(
+                                            new Date(
+                                                selectedOutletOffer.sowingDate,
+                                            ),
+                                        )}{' '}
+                                        u stakleniku. Rezervacija se čuva kratko
+                                        nakon dodavanja u košaru.
+                                    </div>
+                                ) : selectedOutletOfferUnavailable ? null : (
+                                    <div className="grid grid-cols-[minmax(0,1fr)_minmax(6.75rem,auto)] items-end gap-2 rounded-lg border border-green-200 bg-green-50/70 p-3 dark:border-green-900 dark:bg-green-950/30">
+                                        <div className="min-w-0 space-y-1.5">
+                                            <CalendarDatePicker
+                                                className="w-full border-green-200 bg-card dark:border-green-900"
+                                                fullWidth
+                                                id={plantDateInputId}
+                                                label={
+                                                    <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                                        <Calendar className="size-4 shrink-0 text-green-700 dark:text-green-300" />
+                                                        <span className="min-w-0">
+                                                            Datum sijanja
+                                                        </span>
+                                                    </span>
+                                                }
+                                                max={max}
+                                                min={min}
+                                                name="plantDate"
+                                                onValueChange={(date) =>
+                                                    handlePlantDateChange(date)
+                                                }
+                                                value={plantDate}
+                                            />
+                                        </div>
+                                        <div className="min-w-0 space-y-1.5">
+                                            <label
+                                                className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+                                                htmlFor={
+                                                    greenhouseSowingSwitchId
+                                                }
+                                                id={greenhouseSowingLabelId}
+                                            >
+                                                <Sprout className="size-4 shrink-0 text-green-700 dark:text-green-300" />
+                                                <span className="min-w-0">
+                                                    Sijanje u stakleniku
+                                                </span>
+                                            </label>
+                                            <div className="flex h-10 items-center justify-center rounded-md border border-green-200 bg-card px-3 dark:border-green-900">
+                                                <Switch
+                                                    aria-labelledby={
+                                                        greenhouseSowingLabelId
+                                                    }
+                                                    checked={sowInGreenhouse}
+                                                    id={
+                                                        greenhouseSowingSwitchId
+                                                    }
+                                                    onCheckedChange={
+                                                        handleGreenhouseSowingChange
+                                                    }
+                                                    size="sm"
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </>
+                        )}
+                    </Stack>
+                    <Row
+                        data-plant-picker-actions
+                        className="-mx-4 -mb-4 sticky bottom-0 z-10 flex-wrap items-center justify-between gap-2 border-t bg-background/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-xs max-[340px]:flex-col max-[340px]:items-stretch max-[340px]:justify-start md:static md:mx-0 md:mb-0 md:flex-nowrap md:border-t-0 md:bg-transparent md:p-0 md:backdrop-blur-none"
+                    >
+                        <Button
+                            variant="plain"
+                            className="min-w-0 justify-start whitespace-nowrap px-2 max-[340px]:justify-center md:justify-start"
+                            onClick={() => {
+                                setSelectedPlantId(null);
+                                setSelectedSortId(null);
+                                setUseOutletOffer(false);
+                                setSelectedOutletOfferId(null);
+                                resetSearch();
+                            }}
+                            startDecorator={<Left className="size-5" />}
+                        >
+                            Odabir biljke
+                        </Button>
+                        <Row
+                            spacing={2}
+                            className="min-w-0 flex-wrap justify-end max-[340px]:w-full max-[340px]:flex-col-reverse max-[340px]:items-stretch"
+                        >
+                            {inShoppingCart && (
+                                <Button
+                                    variant="plain"
+                                    className="whitespace-nowrap"
+                                    loading={pendingWrite}
+                                    onClick={() => runWrite(handleRemove)}
+                                >
+                                    Ukloni
+                                </Button>
+                            )}
+                            <Button
+                                aria-describedby={sowingMutationNoticeId}
+                                variant="solid"
+                                className="whitespace-nowrap"
+                                disabled={
+                                    !selectedSortId ||
+                                    selectedOutletOfferUnavailable ||
+                                    sowingBlocksMutation
+                                }
+                                title={
+                                    !selectedSortId
+                                        ? 'Odaberi sortu prije potvrde'
+                                        : selectedOutletOfferUnavailable
+                                          ? 'Odabrana outlet sadnica više nije dostupna'
+                                          : selectedSortUnavailableForSowing
+                                            ? 'Odabrana sorta trenutačno nije dostupna za sijanje'
+                                            : selectedInventoryUnavailableForSowing
+                                              ? 'Odabrana sorta više nije dostupna u ruksaku'
+                                              : directSowingBlocksMutation
+                                                ? 'Obična sjetva nije dostupna na polju postojeće ili planirane napredne sjetve'
+                                                : advancedSowingBlocksMutation
+                                                  ? 'Odabrani raspored nije dostupan na ovim poljima'
+                                                  : undefined
+                                }
+                                loading={pendingWrite}
+                                onClick={() => runWrite(handleConfirm)}
+                                startDecorator={
+                                    isSandbox ? (
+                                        <PlantingSeedIcon className="shrink-0 size-5" />
+                                    ) : (
+                                        <ShoppingCart className="shrink-0 size-5" />
+                                    )
+                                }
+                            >
+                                {isSandbox ? 'Posadi' : 'Dodaj u košaru'}
+                            </Button>
+                        </Row>
+                    </Row>
+                </>
+            )}
+        </Stack>
     );
 }

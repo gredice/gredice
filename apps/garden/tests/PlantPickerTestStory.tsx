@@ -1,10 +1,16 @@
 import type { FavoriteItem, PlantData, PlantSortData } from '@gredice/client';
 import * as ReactQuery from '@tanstack/react-query';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
-import { type PropsWithChildren, useEffect, useMemo } from 'react';
+import {
+    type ComponentProps,
+    type PropsWithChildren,
+    useEffect,
+    useMemo,
+} from 'react';
+import { useCurrentGarden } from '../../../packages/game/src/hooks/useCurrentGarden';
 import { favoritesQueryKey } from '../../../packages/game/src/hooks/useFavorites';
 import type { OutletOfferData } from '../../../packages/game/src/hooks/useOutletOffers';
-import { PlantPicker } from '../../../packages/game/src/hud/raisedBed/RaisedBedPlantPicker';
+import { PlantPicker } from '../../../packages/game/src/hud/raisedBed/PlantPicker';
 import {
     createGameState,
     GameStateContext,
@@ -14,6 +20,10 @@ const now = '2026-05-13T00:00:00.000Z';
 
 declare global {
     interface Window {
+        __gredicePickerQueries?: {
+            observers: () => number[];
+            evictOffers: () => OutletOfferData[] | undefined;
+        };
         __grediceDepleteInventory?: () => void;
         __grediceRemoveOutlet302?: () => void;
     }
@@ -410,6 +420,28 @@ function PlantPickerTestProviders({
             unavailableSortIds,
         ],
     );
+    useEffect(() => {
+        const cache = queryClient.getQueryCache();
+        window.__gredicePickerQueries = {
+            observers: () =>
+                ['sorts', 'shopping-cart', 'inventory', 'outlet-offers'].map(
+                    (key) =>
+                        cache
+                            .find({ queryKey: [key], exact: true })
+                            ?.getObserversCount() ?? 0,
+                ),
+            evictOffers: () => {
+                const queryKey = ['outlet-offers'];
+                const offers =
+                    queryClient.getQueryData<OutletOfferData[]>(queryKey);
+                queryClient.removeQueries({ queryKey, exact: true });
+                return offers;
+            },
+        };
+        return () => {
+            delete window.__gredicePickerQueries;
+        };
+    }, [queryClient]);
     const gameStore = useMemo(
         () =>
             createGameState({
@@ -521,7 +553,7 @@ export function PlantPickerTestStory({
                 <InventoryDepletionTestHook />
             ) : null}
             {showOutletRefetchControl ? <OutletOfferRefetchTestHook /> : null}
-            <PlantPicker
+            <CurrentRaisedBedPlantPicker
                 gardenId={1}
                 inShoppingCart={inShoppingCart}
                 raisedBedId={1}
@@ -532,5 +564,19 @@ export function PlantPickerTestStory({
                 trigger={<button type="button">Sijanje</button>}
             />
         </PlantPickerTestProviders>
+    );
+}
+
+function CurrentRaisedBedPlantPicker(
+    props: Omit<ComponentProps<typeof PlantPicker>, 'raisedBed'>,
+) {
+    const { data: garden } = useCurrentGarden();
+    return (
+        <PlantPicker
+            {...props}
+            raisedBed={garden?.raisedBeds.find(
+                (bed) => bed.id === props.raisedBedId,
+            )}
+        />
     );
 }

@@ -11,6 +11,7 @@ import {
 } from './itemPlacementAvailability';
 
 export type HudEntityPlacementState = {
+    isSandbox: boolean;
     availability: HudEntityPlacementAvailability;
     block: BlockData;
 };
@@ -35,6 +36,7 @@ export function useHudEntityPlacementState(
     }
 
     return {
+        isSandbox,
         availability: getHudEntityPlacementAvailability({
             accountSunflowers: account?.sunflowers.amount,
             block,

@@ -202,9 +202,8 @@ export function RaisedBedField({
     gardenId: number;
     raisedBedId: number;
 }) {
-    const { data: garden } = useCurrentGarden();
+    const { data: garden, isLoading: isGardenLoading } = useCurrentGarden();
     const { data: cart, isLoading: isCartLoading } = useShoppingCart();
-    const { data: allSorts } = useAllSorts();
     const { track } = useGameAnalytics();
     const swapPositions = useSwapShoppingCartPositions();
     const [pendingMove, setPendingMove] = useState<PendingFieldMove | null>(
@@ -324,15 +323,32 @@ export function RaisedBedField({
         return itemsByPosition;
     }, [baseCartItemsByPosition, pendingMove]);
     const raisedBedSource: unknown = raisedBed;
+    const persistedPlantings = isRecord(raisedBedSource)
+        ? raisedBedSource.plantings
+        : null;
+    const relationshipPositions = new Set(
+        raisedBed?.fields
+            .filter((field) => field.active && field.plantSortId != null)
+            .map((field) => field.positionIndex),
+    );
+    for (const position of cartItemsByPosition.keys())
+        relationshipPositions.add(position);
+    const needsSorts = Boolean(
+        raisedBed?.isValid &&
+            !isRaisedBedAbandoned(raisedBed.status) &&
+            ((Array.isArray(persistedPlantings) &&
+                persistedPlantings.length > 0) ||
+                (layerPreferences.showRelationshipIndicators &&
+                    relationshipPositions.size >= 2)),
+    );
+    const { data: allSorts } = useAllSorts(needsSorts);
     const plantingCountsByPosition = useMemo(
         () =>
             getRaisedBedPlantingCountsByPosition({
                 cartItems: cart?.items ?? [],
                 fields: raisedBed?.fields,
                 gardenId,
-                plantings: isRecord(raisedBedSource)
-                    ? raisedBedSource.plantings
-                    : null,
+                plantings: persistedPlantings,
                 raisedBedId,
             }),
         [
@@ -340,7 +356,7 @@ export function RaisedBedField({
             gardenId,
             raisedBed?.fields,
             raisedBedId,
-            raisedBedSource,
+            persistedPlantings,
         ],
     );
 
@@ -376,7 +392,7 @@ export function RaisedBedField({
     const totalRows = blockCount * 3;
     const totalColumns = 3;
     const advancedSowingPlantings = buildAdvancedSowingGardenPlantingVisuals(
-        isRecord(raisedBedSource) ? raisedBedSource.plantings : null,
+        persistedPlantings,
         totalRows * totalColumns,
     );
     const advancedSowingPositionIndices = new Set(
@@ -656,6 +672,12 @@ export function RaisedBedField({
                                                         }
                                                     >
                                                         <RaisedBedFieldItem
+                                                            raisedBed={
+                                                                raisedBed
+                                                            }
+                                                            isGardenLoading={
+                                                                isGardenLoading
+                                                            }
                                                             cartPlantItem={
                                                                 cartItemsByPosition.get(
                                                                     positionIndex,

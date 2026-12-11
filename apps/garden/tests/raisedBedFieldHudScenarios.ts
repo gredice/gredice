@@ -194,7 +194,7 @@ export type RaisedBedScenario = {
     plantings?: unknown[];
     cartItems?: ShoppingCartItemData[];
     plants?: PlantData[];
-    sorts?: PlantSortData[];
+    sorts?: PlantSortData[] | null;
     operations?: OperationData[];
     operationHistoryItems?: GardenOperationItem[];
     operationHistoryNextCursor?: number | null;

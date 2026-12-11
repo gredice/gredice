@@ -3,8 +3,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { OrthographicCamera, SRGBColorSpace } from 'three';
-import { useCurrentGarden } from '../../../hooks/useCurrentGarden';
-import { useSceneCurrentGarden } from '../../../hooks/useSceneCurrentGarden';
+import type { Stack } from '../../../types/Stack';
 import { resolveIslandFoggy } from '../../atmosphereLighting';
 import { updateGameProfileMetadata } from '../../gameProfileMetadata';
 import { MorningMist } from '../../MorningMist';
@@ -73,12 +72,15 @@ function publishFogDebug(
  * frozen into the cache. This layer only writes the shared uniforms and
  * holds a render lease while the bands slide.
  */
-export function FogLayer() {
+export function FogLayer({
+    gardenId,
+    stacks,
+}: {
+    gardenId: number | undefined;
+    stacks: Stack[] | undefined;
+}) {
     const frame = useWeatherFrame();
     const blockData = useSceneBlockData();
-    const { data: garden } = useCurrentGarden();
-    const sceneGarden = useSceneCurrentGarden(garden);
-    const stacks = sceneGarden?.stacks;
     const camera = useThree((state) => state.camera);
     const time = useSceneTimeUniform();
     const fixedTime = useSceneFixedTimeSeconds();
@@ -246,7 +248,7 @@ export function FogLayer() {
             />
             <MorningMist
                 enabled
-                gardenId={garden?.id}
+                gardenId={gardenId}
                 mistColor={roles.mist}
                 reducedMotion={reducedMotion}
                 snowCover={amounts.snowCover}

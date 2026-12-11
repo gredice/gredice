@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useGameSceneRuntimeActive } from '../scene/sceneRuntimeActivity';
 import { useGameState } from '../useGameState';
-import { useCurrentGarden } from './useCurrentGarden';
 
 export function detailedRaisedBedInspectionReportsQueryKey(
     gardenId: number | null | undefined,
@@ -48,8 +47,10 @@ type DetailedRaisedBedInspectionReportsResponse = Awaited<
     ReturnType<typeof getDetailedRaisedBedInspectionReports>
 >;
 
-export function useDetailedRaisedBedInspectionReports() {
-    const { data: currentGarden } = useCurrentGarden();
+export function useDetailedRaisedBedInspectionReports(
+    gardenId: number | undefined,
+    isSandbox: boolean,
+) {
     const runtimeActive = useGameSceneRuntimeActive();
     const queryClient = useQueryClient();
     const isMock = useGameState((state) => state.isMock);
@@ -58,8 +59,8 @@ export function useDetailedRaisedBedInspectionReports() {
     );
     const enabled =
         runtimeActive &&
-        currentGarden?.id != null &&
-        !currentGarden.isSandbox &&
+        gardenId != null &&
+        !isSandbox &&
         !isMock &&
         localSandboxStorageKey === null;
 
@@ -69,24 +70,19 @@ export function useDetailedRaisedBedInspectionReports() {
         }
         void queryClient.cancelQueries({
             exact: true,
-            queryKey: detailedRaisedBedInspectionReportsQueryKey(
-                currentGarden?.id,
-            ),
+            queryKey: detailedRaisedBedInspectionReportsQueryKey(gardenId),
         });
-    }, [currentGarden?.id, queryClient, runtimeActive]);
+    }, [gardenId, queryClient, runtimeActive]);
 
     return useQuery({
-        queryKey: detailedRaisedBedInspectionReportsQueryKey(currentGarden?.id),
+        queryKey: detailedRaisedBedInspectionReportsQueryKey(gardenId),
         queryFn: async ({ signal }) => {
-            if (currentGarden?.id == null) {
+            if (gardenId == null) {
                 throw new Error(
                     'Garden ID is required to load detailed inspection reports',
                 );
             }
-            return getDetailedRaisedBedInspectionReports(
-                currentGarden.id,
-                signal,
-            );
+            return getDetailedRaisedBedInspectionReports(gardenId, signal);
         },
         enabled,
         refetchInterval: enabled ? 60_000 : false,

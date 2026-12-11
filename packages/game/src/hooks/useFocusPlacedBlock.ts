@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { Vector3 } from 'three';
 import { animateSunflowerHudToPoint } from '../indicators/SunflowerTransfer/useSunflowerTransferAnimation';
+import type { GardenStack } from '../types/Stack';
 import { useGameState } from '../useGameState';
-import { useCurrentGarden } from './useCurrentGarden';
 
 const sunflowerAnimationDelayMs = 420;
 const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
@@ -41,8 +41,7 @@ function getPlacedBlocksFocusPoint(
     return centroid.divideScalar(newPositions.length);
 }
 
-export function useFocusPlacedBlock() {
-    const { data: garden } = useCurrentGarden();
+export function useFocusPlacedBlock(stacks: GardenStack[] | undefined) {
     const gameCamera = useGameState((state) => state.gameCamera);
     const consumePlacedBlockEffect = useGameState(
         (state) => state.consumePlacedBlockEffect,
@@ -61,9 +60,9 @@ export function useFocusPlacedBlock() {
     }, []);
 
     useEffect(() => {
-        if (!garden) return;
+        if (!stacks) return;
 
-        const placementEntries = garden.stacks.flatMap((stack) =>
+        const placementEntries = stacks.flatMap((stack) =>
             stack.blocks.map((block) => ({
                 key: block.id,
                 block,
@@ -126,5 +125,5 @@ export function useFocusPlacedBlock() {
         }
 
         previousPlacements.current = currentPlacements;
-    }, [consumePlacedBlockEffect, gameCamera, garden]);
+    }, [consumePlacedBlockEffect, gameCamera, stacks]);
 }

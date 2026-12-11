@@ -128,6 +128,9 @@ export function RaisedBed({ stack, block }: EntityInstanceProps) {
             </HoverOutline>
             <group position={segment.position}>
                 <RaisedBedFields
+                    currentGarden={garden}
+                    raisedBed={raisedBed}
+                    visualRewards={visualRewards}
                     blockId={block.id}
                     blockIndex={segment.blockIndex}
                     blockOffset={segment.blockOffset}

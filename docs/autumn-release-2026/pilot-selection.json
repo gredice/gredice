@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "e83cd130bb873005e8203548987e3edb7a0fd010cccd7ed31db5618a8d4fdcb0"
+      "sha256": "2d4e9220afa7d449d1ceab2a0dff966af8a4f2f4578c8085632091298232b538"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -442,7 +442,7 @@
     },
     {
       "path": "packages/game/src/hud/ItemsHud.tsx",
-      "sha256": "57f04bd6ab9185bc0cad7d157810ee8b183cd8ed8bbea296a06aa685825bafff"
+      "sha256": "6e57922f8d162f125e6d713b85db262dd512b6adeb2e6164d4c50eee47d2e6cd"
     },
     {
       "path": "packages/game/src/internalSceneBlockData.ts",
@@ -466,7 +466,7 @@
     },
     {
       "path": "packages/game/src/scene/Environment.tsx",
-      "sha256": "08358d9623525960ca904bad442ce5109b66a3601f339c7762f3601599f15025"
+      "sha256": "c22dd8215cc2282b9c892875ffd10bf6855ec473816f9c1fc5ee060f71031ec9"
     },
     {
       "path": "packages/game/src/scene/gameQuality.ts",
@@ -634,7 +634,7 @@
     },
     {
       "path": "packages/game/src/scene/weather/WeatherLayers.tsx",
-      "sha256": "08d3b989ca3893df75910d676dcbc224d059c8225c0420d2e67a98bc2b315ae4"
+      "sha256": "f45e577edda88357340a5e9b2411e3ae696e38396a56105d8cab66513d5b65a6"
     },
     {
       "path": "packages/game/src/scene/weather/sky/cloudBand.ts",

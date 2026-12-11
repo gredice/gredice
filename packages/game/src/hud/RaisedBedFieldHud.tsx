@@ -5,10 +5,7 @@ import Image from 'next/image';
 import { type CSSProperties, useEffect, useState } from 'react';
 import { useGameAnalytics } from '../analytics/GameAnalyticsContext';
 import { blockOptionsArtSrc } from '../blockOptions/blockOptionsArtwork';
-import {
-    useCurrentGarden,
-    useIsSandboxGarden,
-} from '../hooks/useCurrentGarden';
+import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useIsLocalHudPreview } from '../localPreview';
 import { isRaisedBedAbandoned } from '../raisedBedConstants';
 import { GameModal } from '../shared-ui/game-modal';
@@ -72,7 +69,7 @@ export function RaisedBedFieldHud({
     show2DPlaceholder?: boolean;
 }) {
     const { data: currentGarden } = useCurrentGarden();
-    const isSandbox = useIsSandboxGarden();
+    const isSandbox = Boolean(currentGarden?.isSandbox);
     const isLocalHudPreview = useIsLocalHudPreview();
     const showGardenBedDetails = !isSandbox || isLocalHudPreview;
     const { track } = useGameAnalytics();

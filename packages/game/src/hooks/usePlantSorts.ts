@@ -1,5 +1,5 @@
 import { getDirectoryEntities } from '@gredice/client';
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { isDeterministicEmptyMockGardenProfile } from '../mockGardenProfilePolicy';
 import { useOptionalGameState } from '../useGameState';
 
@@ -38,7 +38,7 @@ export function usePlantSort(sortId: number | null | undefined) {
     });
 }
 
-export function useAllSorts(enabled = true) {
+export function useAllSortsQueryOptions() {
     const isMock = useOptionalGameState((state) => state.isMock, false);
     const mockGardenProfile = useOptionalGameState(
         (state) => state.mockGardenProfile,
@@ -47,7 +47,7 @@ export function useAllSorts(enabled = true) {
     const isDeterministicEmptyMock =
         isMock && isDeterministicEmptyMockGardenProfile(mockGardenProfile);
 
-    return useQuery({
+    return queryOptions({
         queryKey: isDeterministicEmptyMock
             ? ['sorts', mockGardenProfile]
             : ['sorts'],
@@ -58,9 +58,12 @@ export function useAllSorts(enabled = true) {
             const sorts = await getPlantSorts();
             return sorts ?? [];
         },
-        enabled,
         staleTime: 1000 * 60 * 60, // 1 hour
     });
+}
+
+export function useAllSorts(enabled = true) {
+    return useQuery({ ...useAllSortsQueryOptions(), enabled });
 }
 
 export function useSorts(sortIds: number[] | null | undefined) {

@@ -24,7 +24,7 @@ import {
     type ResolvedGardenAction,
     resolveGardenAction,
 } from './gardenActionTarget';
-import { PlantPicker } from './raisedBed/RaisedBedPlantPicker';
+import { PlantPicker } from './raisedBed/PlantPicker';
 import { OperationsListItem } from './raisedBed/shared/OperationsListItem';
 
 const actionParsers = {
@@ -249,6 +249,9 @@ export function GardenActionHud({ enabled = true }: { enabled?: boolean }) {
     if (openedAction.type === 'sow') {
         return (
             <PlantPicker
+                raisedBed={gardenQuery.data?.raisedBeds.find(
+                    (bed) => bed.id === openedAction.raisedBedId,
+                )}
                 key={opened.key}
                 defaultOpen
                 onClose={() => setOpened(null)}

@@ -3,7 +3,6 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import { Vector3 } from 'three';
-import { useCurrentGarden } from '../../../hooks/useCurrentGarden';
 import type { GardenStack } from '../../../types/Stack';
 import { CloudShadowAttenuation } from '../../CloudShadowAttenuationLayer';
 import {
@@ -96,13 +95,17 @@ export function resolveCloudShadowField(
     };
 }
 
-export function CloudShadowDriver() {
+export function CloudShadowDriver({
+    stacks,
+}: {
+    stacks: GardenStack[] | undefined;
+}) {
     const frame = useWeatherFrame();
     const cap = frame.caps.cloudShadows;
     if (isWeatherLayerHidden(frame, 'sky') || cap <= 0) {
         return <CloudShadowsOff />;
     }
-    return <CloudShadowEllipses cap={cap} frame={frame} />;
+    return <CloudShadowEllipses cap={cap} frame={frame} stacks={stacks} />;
 }
 
 function CloudShadowsOff() {
@@ -116,15 +119,15 @@ function CloudShadowsOff() {
 function CloudShadowEllipses({
     cap,
     frame,
+    stacks,
 }: {
+    stacks: GardenStack[] | undefined;
     cap: number;
     frame: WeatherFrame;
 }) {
     const scene = useThree((state) => state.scene);
     const timeUniform = useSceneTimeUniform();
     const fixedTimeSeconds = useSceneFixedTimeSeconds();
-    const { data: garden } = useCurrentGarden();
-    const stacks = garden?.stacks;
     const uniforms = getCloudShadowAttenuationMaterialUniforms();
     const keyLightCache = useMemo(createSceneKeyLightCache, []);
     const keyDirection = useMemo(() => new Vector3(0.4, 0.8, -0.45), []);

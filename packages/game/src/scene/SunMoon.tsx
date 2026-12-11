@@ -18,7 +18,6 @@ import {
     ShaderMaterial,
     Vector2,
 } from 'three';
-import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useSnapshotTime } from '../hooks/useSnapshotTime';
 import { useGameState } from '../useGameState';
 import { getMoonVisualPhase } from './moonPhase';
@@ -184,12 +183,14 @@ const solarEclipseFragment = /* glsl */ `
 `;
 
 type SunMoonProps = {
+    location: { lat: number; lon: number };
     screenOffsetMultiplier?: number;
     solarEclipse?: SolarEclipseState | null;
     visibility?: number;
 };
 
 export function SunMoon({
+    location,
     screenOffsetMultiplier = 1,
     solarEclipse,
     visibility = 1,
@@ -204,19 +205,11 @@ export function SunMoon({
     );
     const gameCamera = useGameState((state) => state.gameCamera);
     const gardenAvatarView = useGameState((state) => state.gardenAvatarView);
-    const { data: garden } = useCurrentGarden();
     const camera = useThree((state) => state.camera);
     const { width: viewportWidth, height: viewportHeight } = useThree(
         (state) => state.size,
     );
 
-    const location = useMemo(
-        () => ({
-            lat: garden?.location.lat ?? 45.739,
-            lon: garden?.location.lon ?? 16.572,
-        }),
-        [garden],
-    );
     const { lat, lon } = location;
 
     const sunMesh = useRef<Mesh>(null);

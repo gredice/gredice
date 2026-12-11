@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import { useGameSceneDetails } from '../../GameSceneDetailContext';
-import { useCurrentGarden } from '../../hooks/useCurrentGarden';
+import type { CurrentGarden } from '../../hooks/useCurrentGarden';
 import { useOperations } from '../../hooks/useOperations';
 import {
     type OperationVisualDefinitionInput,
@@ -20,10 +20,6 @@ import {
     resolveRaisedBedInsectMeshPositions,
 } from './raisedBedAgrotextileRewards';
 
-type CurrentGardenData = NonNullable<
-    NonNullable<ReturnType<typeof useCurrentGarden>['data']>
->;
-
 export type RaisedBedInsectProtectionMeshResolvedLayout = {
     key: string;
     layout: RaisedBedInsectProtectionMeshLayout;
@@ -35,7 +31,7 @@ export function resolveRaisedBedInsectProtectionMeshLayouts({
     operations,
 }: {
     blocks: readonly RaisedBedInsectProtectionMeshBlock[];
-    currentGarden: CurrentGardenData | null | undefined;
+    currentGarden: CurrentGarden | null | undefined;
     operations: OperationVisualDefinitionInput[] | undefined;
 }): RaisedBedInsectProtectionMeshResolvedLayout[] {
     if (!currentGarden || !operations) {
@@ -110,11 +106,12 @@ export function resolveRaisedBedInsectProtectionMeshLayouts({
 
 export function RaisedBedInsectProtectionMeshes({
     blocks,
+    currentGarden,
 }: {
+    currentGarden: CurrentGarden | null | undefined;
     blocks: RaisedBedInsectProtectionMeshBlock[];
 }) {
     const { renderDetails } = useGameSceneDetails();
-    const { data: currentGarden } = useCurrentGarden();
     const { data: operations } = useOperations();
     const layouts = useMemo(
         () =>

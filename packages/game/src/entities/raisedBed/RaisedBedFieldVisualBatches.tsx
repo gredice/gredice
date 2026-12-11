@@ -24,10 +24,7 @@ import {
 import { useGameSceneDetails } from '../../GameSceneDetailContext';
 import { resolveInGamePlantPreset } from '../../generators/plant/lib/inGamePlantPresets';
 import { highTargetMockPlantRenderAttributesBySortId } from '../../hooks/mockGardenProfileFixtures';
-import {
-    useCurrentGarden,
-    useIsSandboxGarden,
-} from '../../hooks/useCurrentGarden';
+import type { CurrentGarden } from '../../hooks/useCurrentGarden';
 import { useOperations } from '../../hooks/useOperations';
 import { useRaisedBedPlantSortVisuals } from '../../hooks/usePlantSortVisuals';
 import { useShoppingCart } from '../../hooks/useShoppingCart';
@@ -67,9 +64,6 @@ import { shouldRenderRaisedBedPlant } from './raisedBedPlantVisualStatus';
 import { resolveRaisedBedSupportPositions } from './raisedBedSupportRewards';
 import { resolveRaisedBedFieldWeedLevel } from './raisedBedWeedState';
 
-type CurrentGardenData = NonNullable<
-    NonNullable<ReturnType<typeof useCurrentGarden>['data']>
->;
 type PlantSortData = NonNullable<
     ReturnType<typeof useRaisedBedPlantSortVisuals>['data']
 >[number];
@@ -343,7 +337,7 @@ export function compileRaisedBedFieldVisualBatches({
 }: {
     blocks: readonly RaisedBedFieldVisualBatchBlock[];
     cart: ShoppingCartData | null | undefined;
-    currentGarden: CurrentGardenData | null | undefined;
+    currentGarden: CurrentGarden | null | undefined;
     highTargetProfile: boolean;
     isMock: boolean;
     isSandbox: boolean;
@@ -741,15 +735,16 @@ const SeedFieldVisualInstancedMesh = memo(
 
 export function RaisedBedFieldVisualBatches({
     blocks,
+    currentGarden,
 }: {
+    currentGarden: CurrentGarden | null | undefined;
     blocks: RaisedBedFieldVisualBatchBlock[];
 }) {
     const { includePendingCartPlants, renderDetails } = useGameSceneDetails();
-    const { data: currentGarden } = useCurrentGarden();
     const { data: operations } = useOperations();
     const isMock = useGameState((state) => state.isMock);
     const mockGardenProfile = useGameState((state) => state.mockGardenProfile);
-    const isSandbox = useIsSandboxGarden();
+    const isSandbox = Boolean(currentGarden?.isSandbox);
     const isLocalSandbox = useGameState(
         (state) => state.localSandboxStorageKey !== null,
     );
