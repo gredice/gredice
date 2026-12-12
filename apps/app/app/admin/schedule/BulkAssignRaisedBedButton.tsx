@@ -5,7 +5,7 @@ import type {
     OperationAssignedUser,
     RaisedBedFieldAssignableFarmUser,
 } from '@gredice/storage';
-import { IconButton } from '@gredice/ui/IconButton';
+import { Button } from '@gredice/ui/Button';
 import { User } from '@gredice/ui/icons';
 import { Modal } from '@gredice/ui/Modal';
 import { useMemo, useState } from 'react';
@@ -174,16 +174,20 @@ export function BulkAssignRaisedBedButton({
             open={open}
             onOpenChange={handleOpenChange}
             trigger={
-                <IconButton
+                <Button
                     variant="plain"
-                    size="xs"
+                    size="sm"
+                    className="min-h-10 justify-start gap-2"
                     title="Dodijeli korisnika svim zadacima"
+                    aria-label={`Dodijeli korisnika svim zadacima (${totalItems})`}
                     disabled={disabled}
                     aria-disabled={disabled}
                     loading={isSubmitting}
                 >
                     <User className="size-4 shrink-0" />
-                </IconButton>
+                    Dodijeli{' '}
+                    <span className="ml-auto tabular-nums">({totalItems})</span>
+                </Button>
             }
         >
             <AssignUsersPanel

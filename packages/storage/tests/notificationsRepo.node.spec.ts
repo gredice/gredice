@@ -153,6 +153,71 @@ test('createNotification and getNotificationsByAccount basic usage', async () =>
     assert.ok(notifications.some((n) => n.id === notificationId));
 });
 
+test('scopes account notification history to a single bed before pagination', async () => {
+    createTestDb();
+    const accountId = await createTestAccount();
+    const farmId = await ensureFarmId();
+    const gardenId = await createTestGarden({ accountId, farmId });
+    const raisedBedId = await createTestRaisedBed(
+        gardenId,
+        accountId,
+        await createTestBlock(gardenId, 'Raised_Bed'),
+    );
+    const otherBedId = await createTestRaisedBed(
+        gardenId,
+        accountId,
+        await createTestBlock(gardenId, 'Raised_Bed'),
+    );
+    const bed = { gardenId, raisedBedId };
+    const earlier = new Date('2026-09-10T10:00:00Z');
+    const later = new Date('2026-09-11T10:00:00Z');
+    const notification = {
+        accountId,
+        ...bed,
+        header: 'Fotografija',
+        content: 'Nova fotografija gredice.',
+        timestamp: later,
+    };
+    const first = randomUUID();
+    const second = randomUUID();
+    await storage()
+        .insert(notifications)
+        .values([
+            { ...notification, id: first, timestamp: earlier },
+            { ...notification, id: second, readAt: later },
+            { ...notification, id: randomUUID(), raisedBedId: otherBedId },
+        ]);
+
+    const latest = await getNotificationsByAccount(accountId, true, 0, 1, bed);
+    assert.deepEqual(
+        latest.map((item) => item.id),
+        [second],
+    );
+    const older = await getNotificationsByAccount(accountId, true, 1, 1, bed);
+    assert.deepEqual(
+        older.map((item) => item.id),
+        [first],
+    );
+    const unread = await getNotificationsByAccount(
+        accountId,
+        false,
+        0,
+        10,
+        bed,
+    );
+    assert.deepEqual(
+        unread.map((item) => item.id),
+        [first],
+    );
+    assert.deepEqual(
+        await getNotificationsByAccount(accountId, true, 0, 10, {
+            ...bed,
+            gardenId: gardenId + 1,
+        }),
+        [],
+    );
+});
+
 test('createNotificationWithOutcome distinguishes new rows from idempotent reuse while preserving createNotification', async () => {
     createTestDb();
     const accountId = await createTestAccount();
@@ -3207,6 +3272,22 @@ test('scheduled notification campaign can be cancelled before fan-out', async ()
     assert.equal(scheduled?.status, 'scheduled');
     assert.equal(scheduled?.targetCount, 1);
     assert.equal(scheduled?.queuedCount, 0);
+
+    // A second tab holding the reviewed draft cannot change a scheduled send.
+    const queuedAgain = await enqueueNotificationCampaign({
+        id: campaignId,
+        requestedByUserId: userId,
+        draftOnly: true,
+        scheduledAt: new Date(0),
+    });
+    assert.equal(queuedAgain?.status, 'scheduled');
+    assert.equal(queuedAgain?.scheduledAt?.getTime(), scheduledAt.getTime());
+    const edited = await cancelNotificationCampaign({
+        id: campaignId,
+        cancelledByUserId: userId,
+        draftOnly: true,
+    });
+    assert.equal(edited?.status, 'scheduled');
 
     const cancelled = await cancelNotificationCampaign({
         id: campaignId,

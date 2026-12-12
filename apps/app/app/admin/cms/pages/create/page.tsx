@@ -4,9 +4,15 @@ import type { SharedFaqEntry } from '@gredice/ui/cms';
 import { Stack } from '@gredice/ui/Stack';
 import { AdminBreadcrumbLevelSelector } from '../../../../../components/admin/navigation/AdminBreadcrumbLevelSelector';
 import { auth } from '../../../../../lib/auth/auth';
+import {
+    type ListSearchParams,
+    listHref,
+    listValue,
+} from '../../../../../lib/utils/listQuery';
 import { KnownPages } from '../../../../../src/KnownPages';
 import { createCmsPageAction } from '../actions';
 import { CmsPageForm, type CmsPageFormTemplate } from '../CmsPageForm';
+import { cmsListQuery } from '../cmsListQuery';
 
 export const dynamic = 'force-dynamic';
 
@@ -86,10 +92,12 @@ function pageHeading(template: CmsPageFormTemplate | undefined) {
 export default async function CreateCmsPagePage({
     searchParams,
 }: {
-    searchParams: Promise<{ template?: string }>;
+    searchParams: Promise<ListSearchParams>;
 }) {
     await auth(['admin']);
-    const { template: templateKey } = await searchParams;
+    const params = await searchParams;
+    const query = cmsListQuery(params);
+    const templateKey = listValue(params.template);
     const template = cmsPageTemplate(templateKey);
     const heading = pageHeading(template);
 
@@ -97,18 +105,21 @@ export default async function CreateCmsPagePage({
         <Stack spacing={8}>
             <CmsPageForm
                 faqEntries={await getEntitiesFormatted<SharedFaqEntry>('faq')}
-                action={createCmsPageAction}
+                action={createCmsPageAction.bind(null, query)}
                 formId="cms-page-create-form"
                 template={template}
                 breadcrumbs={
                     <Breadcrumbs
                         items={[
                             {
-                                label: <AdminBreadcrumbLevelSelector />,
-                            },
-                            {
-                                label: 'Stranice',
-                                href: KnownPages.CmsPages,
+                                label: (
+                                    <AdminBreadcrumbLevelSelector
+                                        currentHref={listHref(
+                                            KnownPages.CmsPages,
+                                            query,
+                                        )}
+                                    />
+                                ),
                             },
                             { label: heading },
                         ]}

@@ -1,15 +1,20 @@
-import { getAdminAccountList } from '@gredice/storage';
+import type { getAdminAccountList } from '@gredice/storage';
 import { LocalDateTime } from '@gredice/ui/LocalDateTime';
-import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
 import Link from 'next/link';
 import { NoDataPlaceholder } from '../../../components/shared/placeholders/NoDataPlaceholder';
+import { listHref } from '../../../lib/utils/listQuery';
+import type { memberQuery } from '../../../lib/utils/recordSearch';
 import { KnownPages } from '../../../src/KnownPages';
+import { getUserRoleMeta } from '../users/userRoles';
 
-export async function AccountsTable({ from }: { from?: Date | null }) {
-    const accounts = await getAdminAccountList(from);
-
-    if (accounts.length === 0) {
+export function AccountsTable({
+    accounts,
+    query,
+}: {
+    query: ReturnType<typeof memberQuery>;
+    accounts: Awaited<ReturnType<typeof getAdminAccountList>>;
+}) {
+    if (!accounts.length) {
         return (
             <div className="p-4">
                 <NoDataPlaceholder>Nema računa</NoDataPlaceholder>
@@ -19,70 +24,57 @@ export async function AccountsTable({ from }: { from?: Date | null }) {
 
     return (
         <ul className="min-w-0 divide-y">
-            {accounts.map((account) => {
-                const user = account.accountUsers.at(0)?.user;
-                const username = user?.displayName || user?.userName || 'N/A';
-
-                return (
-                    <li
-                        key={account.id}
-                        className="px-3 py-3 transition-colors hover:bg-muted/40 sm:px-4"
+            {accounts.map((account) => (
+                <li
+                    key={account.id}
+                    className="grid min-w-0 items-center gap-x-4 px-4 py-3 text-sm hover:bg-muted/40 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+                >
+                    <Link
+                        prefetch={false}
+                        href={listHref(KnownPages.Account(account.id), query)}
+                        className="flex min-h-11 min-w-0 flex-col justify-center text-primary underline-offset-4 hover:underline"
                     >
-                        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                            <Stack spacing={1} className="min-w-0">
-                                {user ? (
-                                    <Link
-                                        prefetch={false}
-                                        href={KnownPages.User(user.id)}
-                                        className="min-w-0 truncate text-sm font-medium text-primary underline-offset-4 hover:underline"
-                                    >
-                                        {username}
-                                    </Link>
-                                ) : (
-                                    <Typography
-                                        level="body2"
-                                        className="text-muted-foreground"
-                                    >
-                                        {username}
-                                    </Typography>
-                                )}
-                                <Typography
-                                    level="body3"
-                                    className="text-muted-foreground"
-                                >
-                                    Korisničko ime
-                                </Typography>
-                            </Stack>
-                            <div className="flex min-w-0 flex-col gap-1 text-left sm:items-end sm:text-right">
-                                <Typography
-                                    component="div"
-                                    level="body3"
-                                    className="flex min-w-0 max-w-full items-center gap-1 text-muted-foreground"
-                                >
-                                    <span className="shrink-0">ID</span>
-                                    <Link
-                                        prefetch={false}
-                                        href={KnownPages.Account(account.id)}
-                                        title={account.id}
-                                        className="min-w-0 truncate font-mono text-primary underline-offset-4 hover:underline"
-                                    >
-                                        {account.id}
-                                    </Link>
-                                </Typography>
-                                <Typography
-                                    component="div"
-                                    level="body3"
-                                    className="whitespace-nowrap text-muted-foreground"
-                                >
-                                    <LocalDateTime time={false}>
-                                        {account.createdAt}
-                                    </LocalDateTime>
-                                </Typography>
-                            </div>
-                        </div>
-                    </li>
-                );
-            })}
+                        <strong>Račun #{account.id.slice(0, 8)}</strong>
+                        <span className="break-all font-mono text-xs text-muted-foreground">
+                            {account.id}
+                        </span>
+                    </Link>
+                    <div className="min-w-0">
+                        {!account.accountUsers.length && (
+                            <span className="text-muted-foreground">
+                                Bez korisnika
+                            </span>
+                        )}
+                        {account.accountUsers.map(({ user }) => (
+                            <Link
+                                prefetch={false}
+                                key={user.id}
+                                href={listHref(KnownPages.User(user.id), {
+                                    ...query,
+                                    list: 'accounts',
+                                })}
+                                className="flex min-h-11 flex-col justify-center break-all text-primary underline-offset-4 hover:underline"
+                            >
+                                <span>
+                                    Korisnik ·{' '}
+                                    {user.displayName || user.userName}
+                                </span>
+                                <span className="text-xs text-muted-foreground">
+                                    {user.displayName &&
+                                        user.displayName !== user.userName &&
+                                        `${user.userName} · `}
+                                    {getUserRoleMeta(user.role).label}
+                                </span>
+                            </Link>
+                        ))}
+                    </div>
+                    <span className="text-xs text-muted-foreground">
+                        <LocalDateTime time={false}>
+                            {account.createdAt}
+                        </LocalDateTime>
+                    </span>
+                </li>
+            ))}
         </ul>
     );
 }

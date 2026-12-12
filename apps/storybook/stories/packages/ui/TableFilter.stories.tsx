@@ -36,6 +36,14 @@ function ControlledTableFilter({ filters }: { filters: FilterOption[] }) {
                 filters={filters}
                 currentFilters={currentFilters}
                 onFilterChange={onFilterChange}
+                onApply={(values) =>
+                    setCurrentFilters(
+                        Object.fromEntries(
+                            Object.entries(values).filter(([, value]) => value),
+                        ),
+                    )
+                }
+                onReset={() => setCurrentFilters({ from: 'last-30-days' })}
                 onClearAll={onClearAll}
             />
             <pre className="rounded-md border p-3 text-xs">
@@ -48,6 +56,15 @@ function ControlledTableFilter({ filters }: { filters: FilterOption[] }) {
 const meta = {
     title: 'packages/ui/TableFilter',
     component: ControlledTableFilter,
+    tags: ['autodocs'],
+    parameters: {
+        docs: {
+            description: {
+                component:
+                    'Filters show active values as removable chips. On phones the sheet applies all selections together.',
+            },
+        },
+    },
 } satisfies Meta<typeof ControlledTableFilter>;
 
 export default meta;

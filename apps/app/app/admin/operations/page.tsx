@@ -10,7 +10,7 @@ import { Stack } from '@gredice/ui/Stack';
 import { AdminPageHeader } from '../../../components/admin/navigation';
 import { OperationsList } from '../../../components/operations/OperationsList';
 import { auth } from '../../../lib/auth/auth';
-import { getDateFromTimeFilter } from '../../../lib/utils/timeFilters';
+import { getTimeFilterRange } from '../../../lib/utils/timeFilters';
 import { OperationCreateModal } from './OperationCreateModal';
 import { OperationsFilters } from './OperationsFilters';
 import { activeSelectedPlantingFieldIds } from './operationScope';
@@ -81,18 +81,20 @@ export default async function OperationsPage({
 
     const params = await searchParams;
     const fromFilter =
-        typeof params.from === 'string' ? params.from : 'last-14-days';
+        typeof params.from === 'string' && params.from
+            ? params.from
+            : 'last-14-days';
     const operationEntityIds = parseOperationsListOperationEntityIds(
         typeof params.operations === 'string' ? params.operations : undefined,
     );
     const recordType = normalizeOperationsListRecordType(
         typeof params.type === 'string' ? params.type : undefined,
     );
-    const fromDate = getDateFromTimeFilter(fromFilter);
+    const range = getTimeFilterRange(fromFilter);
     const operationsListContext = await getOperationsListContext();
     const initialOperationsPage = await listOperationsPageFromContext({
         context: operationsListContext,
-        fromDate,
+        ...range,
         operationEntityIds,
         recordType,
     });

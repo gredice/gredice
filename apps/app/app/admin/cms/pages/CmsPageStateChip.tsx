@@ -9,9 +9,9 @@ function stateMeta(state: SelectCmsPage['state']): {
         case 'published':
             return { color: 'primary', label: 'Objavljeno' };
         case 'in-review':
-            return { color: 'info', label: 'U pregledu' };
+            return { color: 'info', label: 'Za pregled' };
         default:
-            return { color: 'neutral', label: 'Draft' };
+            return { color: 'neutral', label: 'Skica' };
     }
 }
 

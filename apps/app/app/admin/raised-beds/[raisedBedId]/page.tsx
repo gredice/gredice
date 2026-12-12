@@ -29,55 +29,24 @@ import { AdminPageTitle } from '../../../../components/admin/navigation/AdminPag
 import { NotificationsTableCard } from '../../../../components/notifications/NotificationsTableCard';
 import { RaisedBedEventsTable } from '../../../../components/raised-beds/RaisedBedEventsTable';
 import { RaisedBedFieldsTable } from '../../../../components/raised-beds/RaisedBedFieldsTable';
+import {
+    bedListQuery,
+    raisedBedNavigation,
+} from '../../../../components/raised-beds/raisedBedNavigation';
+import { recentRaisedBedImages } from '../../../../components/raised-beds/recentRaisedBedImages';
 import { auth } from '../../../../lib/auth/auth';
+import { listHref } from '../../../../lib/utils/listQuery';
 import { KnownPages } from '../../../../src/KnownPages';
 import { parsePositiveIntegerRouteParam } from '../../../../src/routeParams';
 import { OperationsTableCard } from './OperationsTableCard';
 import { RaisedBedActionsMenu } from './RaisedBedActionsMenu';
 import { RaisedBedPhysicalIdInput } from './RaisedBedPhysicalIdInput';
+import { RaisedBedSections } from './RaisedBedSections';
+import { RaisedBedStatusDisplayItems } from './RaisedBedStatusItems';
 import { RaisedBedStatusSelect } from './RaisedBedStatusSelect';
 import { RaisedBedWeedStateSelect } from './RaisedBedWeedStateSelect';
 
 export const dynamic = 'force-dynamic';
-
-const RECENT_RAISED_BED_IMAGE_LIMIT = 12;
-const recentRaisedBedImageDateFormatter = new Intl.DateTimeFormat('hr-HR', {
-    dateStyle: 'short',
-});
-
-function recentRaisedBedImages(
-    entries: Awaited<ReturnType<typeof getRaisedBedDiaryEntries>>,
-    raisedBedId: number,
-) {
-    const seen = new Set<string>();
-
-    return entries
-        .flatMap((entry) =>
-            (entry.imageUrls ?? []).flatMap((url, index) => {
-                const trimmedUrl = url.trim();
-
-                if (!trimmedUrl || seen.has(trimmedUrl)) {
-                    return [];
-                }
-
-                seen.add(trimmedUrl);
-
-                return {
-                    src: trimmedUrl,
-                    alt: `${entry.name || 'Slika gredice'} ${raisedBedId}-${
-                        index + 1
-                    }`,
-                    dateLabel:
-                        entry.timestamp instanceof Date
-                            ? recentRaisedBedImageDateFormatter.format(
-                                  entry.timestamp,
-                              )
-                            : undefined,
-                };
-            }),
-        )
-        .slice(0, RECENT_RAISED_BED_IMAGE_LIMIT);
-}
 
 export default async function RaisedBedPage({
     params,
@@ -105,6 +74,15 @@ export default async function RaisedBedPage({
     const raisedBedTitle =
         raisedBed.name || `Gredica ${raisedBed.physicalId ?? raisedBed.id}`;
     const isAbandoned = isRaisedBedAbandoned(raisedBed.status);
+    const showAccountHistory = Boolean(
+        raisedBed.accountId && raisedBed.gardenId,
+    );
+    const list = bedListQuery(resolvedSearchParams);
+    const { section, history } = raisedBedNavigation(
+        raisedBed.id,
+        resolvedSearchParams,
+        showAccountHistory,
+    );
     const propertyItems: EntityDetailsPropertyListItem[] = [
         { id: 'id', label: 'ID', value: raisedBed.id, mono: true },
         { id: 'name', label: 'Naziv', value: raisedBed.name },
@@ -147,8 +125,14 @@ export default async function RaisedBedPage({
                         <Breadcrumbs
                             items={[
                                 {
-                                    label: <AdminBreadcrumbLevelSelector />,
-                                    href: KnownPages.RaisedBeds,
+                                    label: (
+                                        <AdminBreadcrumbLevelSelector
+                                            currentHref={listHref(
+                                                KnownPages.RaisedBeds,
+                                                list,
+                                            )}
+                                        />
+                                    ),
                                 },
                                 { label: 'Računi', href: KnownPages.Accounts },
                                 {
@@ -169,10 +153,6 @@ export default async function RaisedBedPage({
                                         ? KnownPages.Garden(raisedBed.gardenId)
                                         : undefined,
                                 },
-                                {
-                                    label: 'Gredice',
-                                    href: KnownPages.RaisedBeds,
-                                },
                                 { label: raisedBed?.id },
                             ]}
                         />
@@ -189,17 +169,36 @@ export default async function RaisedBedPage({
                             <EntityDetailsPropertiesToggle />
                         </Row>
                     }
-                    heading="Gredica"
+                    heading={`Gredica ${raisedBed.physicalId || `#${raisedBed.id}`}`}
                 />
                 <EntityDetailsPropertiesLayout properties={propertiesPanel}>
-                    {recentImages.length > 0 && (
-                        <ImageGallery
-                            images={recentImages}
-                            previewWidth={240}
-                            previewHeight={160}
-                            previewVariant="carousel"
-                        />
-                    )}
+                    <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                            <Typography
+                                level="body1"
+                                semiBold
+                                className="break-words"
+                            >
+                                {raisedBedTitle}
+                            </Typography>
+                            <Typography
+                                level="body2"
+                                className="text-muted-foreground"
+                            >
+                                {RaisedBedStatusDisplayItems.find(
+                                    ({ value }) => value === raisedBed.status,
+                                )?.label ?? raisedBed.status}
+                            </Typography>
+                        </div>
+                        {recentImages.length > 0 && (
+                            <ImageGallery
+                                images={recentImages}
+                                previewWidth={92}
+                                previewHeight={64}
+                                previewVariant="stacked"
+                            />
+                        )}
+                    </div>
                     {isAbandoned && (
                         <Alert
                             color="warning"
@@ -221,8 +220,17 @@ export default async function RaisedBedPage({
                             </Stack>
                         </Alert>
                     )}
-                    <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
-                        <Card className="min-w-0 overflow-hidden lg:col-span-2">
+                    <RaisedBedSections
+                        list={list}
+                        active={section}
+                        raisedBedId={raisedBed.id}
+                        showAccountHistory={showAccountHistory}
+                    />
+                    {section === 'fields' && (
+                        <Card
+                            id="raised-bed-fields"
+                            className="min-w-0 overflow-hidden"
+                        >
                             <CardHeader>
                                 <CardTitle>Polja</CardTitle>
                             </CardHeader>
@@ -234,22 +242,29 @@ export default async function RaisedBedPage({
                                 </Suspense>
                             </CardOverflow>
                         </Card>
-                        {raisedBed.accountId && raisedBed.gardenId && (
-                            <>
-                                <OperationsTableCard
-                                    accountId={raisedBed.accountId}
-                                    gardenId={raisedBed.gardenId}
-                                    isRaisedBedAbandoned={isAbandoned}
-                                    raisedBedId={raisedBed.id}
-                                />
-                                <NotificationsTableCard
-                                    accountId={raisedBed.accountId}
-                                    gardenId={raisedBed.gardenId}
-                                    raisedBedId={raisedBed.id}
-                                    scroll
-                                />
-                            </>
+                    )}
+                    {section === 'operations' &&
+                        raisedBed.accountId &&
+                        raisedBed.gardenId && (
+                            <OperationsTableCard
+                                history={history}
+                                accountId={raisedBed.accountId}
+                                gardenId={raisedBed.gardenId}
+                                isRaisedBedAbandoned={isAbandoned}
+                                raisedBedId={raisedBed.id}
+                            />
                         )}
+                    {section === 'notifications' &&
+                        raisedBed.accountId &&
+                        raisedBed.gardenId && (
+                            <NotificationsTableCard
+                                history={history}
+                                accountId={raisedBed.accountId}
+                                gardenId={raisedBed.gardenId}
+                                raisedBedId={raisedBed.id}
+                            />
+                        )}
+                    {section === 'events' && (
                         <Card>
                             <CardHeader>
                                 <CardTitle id="raised-bed-events">
@@ -258,12 +273,13 @@ export default async function RaisedBedPage({
                             </CardHeader>
                             <Suspense>
                                 <RaisedBedEventsTable
+                                    history={history}
                                     raisedBedId={raisedBed.id}
                                     searchParams={resolvedSearchParams}
                                 />
                             </Suspense>
                         </Card>
-                    </div>
+                    )}
                 </EntityDetailsPropertiesLayout>
             </Stack>
         </EntityDetailsPropertiesProvider>

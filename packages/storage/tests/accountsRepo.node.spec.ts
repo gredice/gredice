@@ -164,7 +164,7 @@ test('getAccounts returns all accounts', async () => {
     assert.ok(accounts.some((a) => a.id === accountId));
 });
 
-test('admin account list filters inclusively and returns only the first member and displayed columns', async () => {
+test('admin account list filters inclusively and returns only displayed fields for every member', async () => {
     createTestDb();
     const db = storage();
     const from = new Date('2026-03-01T00:00:00.000Z');
@@ -182,9 +182,14 @@ test('admin account list filters inclusively and returns only the first member a
         userName: `${randomUUID()}@example.com`,
     };
     const secondId = randomUUID();
+    const second = {
+        id: secondId,
+        displayName: 'Second',
+        userName: `${secondId}@example.com`,
+    };
     await db.insert(users).values([
         { ...first, role: 'user' },
-        { id: secondId, userName: `${secondId}@example.com`, role: 'user' },
+        { ...second, role: 'farmer' },
     ]);
     await db.insert(accountUsers).values([
         { accountId: boundaryId, userId: first.id, createdAt: from },
@@ -201,8 +206,20 @@ test('admin account list filters inclusively and returns only the first member a
             createdAt: new Date(from.getTime() + 1),
             accountUsers: [],
         },
-        { id: boundaryId, createdAt: from, accountUsers: [{ user: first }] },
+        {
+            id: boundaryId,
+            createdAt: from,
+            accountUsers: [
+                { user: { ...first, role: 'user' } },
+                { user: { ...second, role: 'farmer' } },
+            ],
+        },
     ]);
+    const exact = await getAdminAccountList(from, from);
+    assert.deepEqual(
+        exact.filter(({ id }) => ids.has(id)).map(({ id }) => id),
+        [boundaryId],
+    );
     assert.ok((await getAdminAccountList()).some(({ id }) => id === beforeId));
 });
 

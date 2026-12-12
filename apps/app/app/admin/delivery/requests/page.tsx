@@ -1,6 +1,7 @@
 import { Card, CardOverflow } from '@gredice/ui/Card';
 import { Stack } from '@gredice/ui/Stack';
 import { auth } from '../../../../lib/auth/auth';
+import { DeliveryGroupReviewProvider } from './DeliveryGroupReviewProvider';
 import { DeliveryRequestsFilters } from './DeliveryRequestsFilters';
 import { DeliveryRequestsList } from './DeliveryRequestsList';
 
@@ -18,11 +19,13 @@ export default async function AdminDeliveryRequestsPage({
     return (
         <Stack spacing={4}>
             <DeliveryRequestsFilters />
-            <Card>
-                <CardOverflow>
-                    <DeliveryRequestsList searchParams={params} />
-                </CardOverflow>
-            </Card>
+            <DeliveryGroupReviewProvider>
+                <Card>
+                    <CardOverflow>
+                        <DeliveryRequestsList searchParams={params} />
+                    </CardOverflow>
+                </Card>
+            </DeliveryGroupReviewProvider>
         </Stack>
     );
 }

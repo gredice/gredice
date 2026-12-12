@@ -256,7 +256,12 @@ export async function AccountEventsCard({
     return (
         <Card className={scrollableTableCardClassName}>
             <CardHeader>
-                <CardTitle id={ACCOUNT_EVENTS_SECTION_ID}>Događaji</CardTitle>
+                <CardTitle
+                    id={ACCOUNT_EVENTS_SECTION_ID}
+                    className="scroll-mt-24"
+                >
+                    Događaji
+                </CardTitle>
             </CardHeader>
             <CardOverflow
                 className={`${scrollableTableCardOverflowClassName} mb-0`}

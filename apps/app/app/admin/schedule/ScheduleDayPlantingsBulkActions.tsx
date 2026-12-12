@@ -21,6 +21,7 @@ type FieldAssignmentTarget = BulkFieldTarget & {
 };
 
 interface ScheduleDayPlantingsBulkActionsProps {
+    dateKey: string;
     fieldsToApprove: BulkFieldTarget[];
     fieldsToAssign: FieldAssignmentTarget[];
     fieldsToReschedule: BulkFieldTarget[];
@@ -28,6 +29,7 @@ interface ScheduleDayPlantingsBulkActionsProps {
 }
 
 export function ScheduleDayPlantingsBulkActions({
+    dateKey,
     fieldsToApprove,
     fieldsToAssign,
     fieldsToReschedule,
@@ -47,25 +49,30 @@ export function ScheduleDayPlantingsBulkActions({
         isDayBulkFieldCancelTargetVisible(getFieldPatch(field.id)),
     );
 
+    const targetLabel = `za cijeli dan · Sijanje (${dateKey})`;
     return (
         <>
             <BulkApproveRaisedBedButton
                 physicalId="dan"
+                targetLabel={targetLabel}
                 fields={visibleFieldsToApprove}
                 operations={[]}
             />
             <BulkAssignRaisedBedButton
                 physicalId="dan"
+                targetLabel={targetLabel}
                 fields={visibleFieldsToAssign}
                 operations={[]}
             />
             <BulkRescheduleRaisedBedButton
                 physicalId="dan"
+                targetLabel={targetLabel}
                 fields={visibleFieldsToReschedule}
                 operations={[]}
             />
             <BulkCancelRaisedBedButton
                 physicalId="dan"
+                targetLabel={targetLabel}
                 fields={visibleFieldsToCancel}
                 operations={[]}
             />

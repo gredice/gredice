@@ -25,7 +25,10 @@ import { Field } from '../../../../components/shared/fields/Field';
 import { FieldSet } from '../../../../components/shared/fields/FieldSet';
 import { ServerActionButton } from '../../../../components/shared/ServerActionButton';
 import { auth } from '../../../../lib/auth/auth';
+import { listHref } from '../../../../lib/utils/listQuery';
 import { KnownPages } from '../../../../src/KnownPages';
+import { FinanceRecordHeader } from '../../billing/FinanceRecordHeader';
+import { financeListContext } from '../../billing/financeQuery';
 import { fiscalizeReceiptAction } from './actions';
 import { ReceiptActions } from './ReceiptActions';
 
@@ -59,10 +62,10 @@ function getCisStatusLabel(cisStatus: string) {
 
 export default async function ReceiptPage({
     params,
-}: {
-    params: Promise<{ receiptId: string }>;
-}) {
+    searchParams,
+}: PageProps<'/admin/receipts/[receiptId]'>) {
     await auth(['admin']);
+    const detailParams = financeListContext(await searchParams);
     const { receiptId } = await params;
     const receiptIdNumber = parseInt(receiptId, 10);
     if (Number.isNaN(receiptIdNumber)) {
@@ -111,27 +114,23 @@ export default async function ReceiptPage({
                 <h1 className="sr-only">Fiskalni račun #{receipt.id}</h1>
                 <AdminPageHeader
                     breadcrumbs={
-                        <Row spacing={4} className="flex-wrap">
-                            <Breadcrumbs
-                                items={[
-                                    {
-                                        label: <AdminBreadcrumbLevelSelector />,
-                                        href: KnownPages.Receipts,
-                                    },
-                                    { label: `Fiskalni račun #${receipt.id}` },
-                                ]}
-                            />
-                            <Chip color={getCisStatusColor(receipt.cisStatus)}>
-                                {getCisStatusLabel(receipt.cisStatus)}
-                            </Chip>
-                        </Row>
+                        <Breadcrumbs
+                            items={[
+                                {
+                                    label: <AdminBreadcrumbLevelSelector />,
+                                },
+                                { label: `Fiskalni račun #${receipt.id}` },
+                            ]}
+                        />
                     }
                     actions={
                         <Row className="items-center" spacing={2}>
                             <Button
-                                href={KnownPages.BillingPreviewReceipt(
-                                    receipt.id,
-                                )}
+                                href={listHref(KnownPages.BillingPreviews, {
+                                    ...detailParams,
+                                    source: 'receipt',
+                                    receiptId: receipt.id,
+                                })}
                                 size="sm"
                                 variant="outlined"
                             >
@@ -144,6 +143,12 @@ export default async function ReceiptPage({
                     heading={`Fiskalni račun #${receipt.id}`}
                 />
 
+                <FinanceRecordHeader
+                    kind="receipts"
+                    reference={`Fiskalni račun ${receipt.yearReceiptNumber}`}
+                    status={receipt.cisStatus}
+                    params={await searchParams}
+                />
                 <EntityDetailsPropertiesLayout properties={propertiesPanel}>
                     <Row spacing={4} alignItems="stretch">
                         <Stack spacing={4} className="flex-1">
@@ -328,8 +333,11 @@ export default async function ReceiptPage({
                                             {typeof receipt.invoiceId ===
                                             'number' ? (
                                                 <Link
-                                                    href={KnownPages.Invoice(
-                                                        receipt.invoiceId,
+                                                    href={listHref(
+                                                        KnownPages.Invoice(
+                                                            receipt.invoiceId,
+                                                        ),
+                                                        detailParams ?? {},
                                                     )}
                                                 >
                                                     {receipt.invoice
@@ -351,9 +359,12 @@ export default async function ReceiptPage({
                                                     Transakcija:
                                                 </Typography>
                                                 <Link
-                                                    href={KnownPages.Transaction(
-                                                        receipt.invoice
-                                                            .transactionId,
+                                                    href={listHref(
+                                                        KnownPages.Transaction(
+                                                            receipt.invoice
+                                                                .transactionId,
+                                                        ),
+                                                        detailParams ?? {},
                                                     )}
                                                 >
                                                     #

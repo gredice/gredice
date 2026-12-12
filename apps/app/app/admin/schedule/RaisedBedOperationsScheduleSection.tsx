@@ -1,14 +1,13 @@
 'use client';
 
 import type { OperationAssignableFarmUser } from '@gredice/storage';
+import { Button } from '@gredice/ui/Button';
 import { Checkbox } from '@gredice/ui/Checkbox';
 import { Chip } from '@gredice/ui/Chip';
-import { IconButton } from '@gredice/ui/IconButton';
 import { Calendar, Close } from '@gredice/ui/icons';
 import { LocalDateTime } from '@gredice/ui/LocalDateTime';
 import { OperationRequestNote } from '@gredice/ui/OperationRequestNote';
 import { Row } from '@gredice/ui/Row';
-import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import Link from 'next/link';
 import type { EntityStandardized } from '../../../lib/@types/EntityStandardized';
@@ -34,6 +33,8 @@ import { OperationCompletionAttachments } from './OperationCompletionAttachments
 import { OperationRequirementIcons } from './OperationRequirementIcons';
 import { RaisedBedScheduleGroupTitle } from './RaisedBedScheduleGroupTitle';
 import { RescheduleOperationModal } from './RescheduleOperationModal';
+import { ScheduleActionsMenu } from './ScheduleActionsMenu';
+import { ScheduleTaskGroup } from './ScheduleTaskGroup';
 import { ScheduleOperationVisual } from './ScheduleTaskVisual';
 import { resolveScheduleFormVersion } from './scheduleActionQueue';
 import { getScheduleOperationHref } from './scheduleOperationLinks';
@@ -51,8 +52,6 @@ import {
     isOperationCompleted,
     isOperationPendingVerification,
     isSameScheduleDay,
-    scheduleGroupHeaderClassName,
-    scheduleGroupTasksClassName,
 } from './scheduleShared';
 import { useOptimisticScheduleActions } from './useOptimisticScheduleActions';
 import { VerifyOperationModal } from './VerifyOperationModal';
@@ -188,419 +187,422 @@ export function RaisedBedOperationsScheduleSection({
         { total: 0, approved: 0, completed: 0 },
     );
 
+    const targetLabel = `za gredicu ${physicalId} · Radnje (${dateKey})`;
+    const group = `bed-${firstBedId}`;
     return (
-        <Stack key={physicalId} spacing={1}>
-            <Row spacing={2} className={scheduleGroupHeaderClassName}>
+        <ScheduleTaskGroup
+            id={`${dateKey}-${group}`}
+            scope={`Gredica ${physicalId} · Radnje`}
+            title={
                 <RaisedBedScheduleGroupTitle
                     physicalId={physicalId}
                     detailsHref={raisedBedDetailsLink}
                     durations={durations}
                 />
-                <Row spacing={1} className="ml-auto shrink-0 items-center">
+            }
+            actions={
+                <>
                     <BulkApproveRaisedBedButton
                         physicalId={physicalId.toString()}
+                        targetLabel={targetLabel}
                         fields={[]}
                         operations={operationsToApprove}
                     />
                     <BulkAssignRaisedBedButton
                         physicalId={physicalId.toString()}
+                        targetLabel={targetLabel}
                         fields={[]}
                         operations={operationsToAssign}
                     />
                     <BulkRescheduleRaisedBedButton
                         physicalId={physicalId.toString()}
+                        targetLabel={targetLabel}
                         fields={[]}
                         operations={operationsToReschedule}
                     />
                     <BulkCancelRaisedBedButton
                         physicalId={physicalId.toString()}
+                        targetLabel={targetLabel}
                         fields={[]}
                         operations={operationsToCancel}
                     />
-                </Row>
-            </Row>
-            <Stack spacing={0} className={scheduleGroupTasksClassName}>
-                {!dayOperations.length && (
-                    <Typography level="body2">
-                        Trenutno nema radnji za ovu gredicu.
-                    </Typography>
-                )}
-                {dayOperations.map((operation) => {
-                    const operationData = operationDataById.get(
-                        operation.entityId,
-                    );
-                    const isFullRaisedBed =
-                        operationData?.attributes?.application ===
-                        'raisedBedFull';
-                    const operationLabel = `${isFullRaisedBed || !operation.physicalPositionIndex ? '' : `${operation.physicalPositionIndex} - `}${operationData?.information?.label ?? operation.entityId}${operation.plantName !== null ? `: ${operation.plantName}` : ''}`;
+                </>
+            }
+        >
+            {!dayOperations.length && (
+                <Typography level="body2">
+                    Trenutno nema radnji za ovu gredicu.
+                </Typography>
+            )}
+            {dayOperations.map((operation) => {
+                const operationData = operationDataById.get(operation.entityId);
+                const isFullRaisedBed =
+                    operationData?.attributes?.application === 'raisedBedFull';
+                const operationLabel = `${isFullRaisedBed || !operation.physicalPositionIndex ? '' : `${operation.physicalPositionIndex} - `}${operationData?.information?.label ?? operation.entityId}${operation.plantName !== null ? `: ${operation.plantName}` : ''}`;
 
-                    const operationPendingVerification =
-                        isOperationPendingVerification(operation.status);
-                    const operationBlocked = isOperationBlocked(
-                        operation.status,
-                    );
-                    const operationLocked =
-                        operationBlocked ||
-                        isOperationCancelled(operation.status) ||
-                        isOperationCompleted(operation.status) ||
-                        operationPendingVerification;
-                    const operationTextInactive =
-                        isOperationCancelled(operation.status) ||
-                        isOperationCompleted(operation.status);
-                    const operationApproved =
-                        operation.isAccepted &&
-                        !operationLocked &&
-                        !operationTextInactive;
-                    const operationPendingAcceptance =
-                        !operation.isAccepted && !operationLocked;
+                const operationPendingVerification =
+                    isOperationPendingVerification(operation.status);
+                const operationBlocked = isOperationBlocked(operation.status);
+                const operationLocked =
+                    operationBlocked ||
+                    isOperationCancelled(operation.status) ||
+                    isOperationCompleted(operation.status) ||
+                    operationPendingVerification;
+                const operationTextInactive =
+                    isOperationCancelled(operation.status) ||
+                    isOperationCompleted(operation.status);
+                const operationApproved =
+                    operation.isAccepted &&
+                    !operationLocked &&
+                    !operationTextInactive;
+                const operationPendingAcceptance =
+                    !operation.isAccepted && !operationLocked;
 
-                    const operationStatusText = isOperationCancelled(
-                        operation.status,
-                    )
-                        ? 'Otkazano'
-                        : operationBlocked
-                          ? 'Blokirano'
-                          : operationPendingVerification
-                            ? 'Čeka verifikaciju'
-                            : isOperationCompleted(operation.status)
-                              ? null
-                              : operation.isAccepted
-                                ? null
-                                : 'Nije potvrđeno';
-                    const operationStatusClassName = isOperationCancelled(
-                        operation.status,
-                    )
-                        ? 'text-muted-foreground'
-                        : operationBlocked
-                          ? 'text-red-700 dark:text-red-300'
-                          : operationPendingVerification
-                            ? 'text-amber-600'
-                            : isOperationCompleted(operation.status)
-                              ? 'text-green-600'
-                              : operation.isAccepted
-                                ? 'text-green-600'
-                                : 'text-muted-foreground';
-                    const attachImages = Boolean(
-                        operationData?.conditions?.completionAttachImages ||
-                            operationData?.conditions
-                                ?.completionAttachImagesRequired,
-                    );
-                    const attachRequired = Boolean(
+                const operationStatusText = isOperationCancelled(
+                    operation.status,
+                )
+                    ? 'Otkazano'
+                    : operationBlocked
+                      ? 'Blokirano'
+                      : operationPendingVerification
+                        ? 'Čeka verifikaciju'
+                        : isOperationCompleted(operation.status)
+                          ? null
+                          : operation.isAccepted
+                            ? null
+                            : 'Nije potvrđeno';
+                const operationStatusClassName = isOperationCancelled(
+                    operation.status,
+                )
+                    ? 'text-muted-foreground'
+                    : operationBlocked
+                      ? 'text-red-700 dark:text-red-300'
+                      : operationPendingVerification
+                        ? 'text-amber-600'
+                        : isOperationCompleted(operation.status)
+                          ? 'text-green-600'
+                          : operation.isAccepted
+                            ? 'text-green-600'
+                            : 'text-muted-foreground';
+                const attachImages = Boolean(
+                    operationData?.conditions?.completionAttachImages ||
                         operationData?.conditions
                             ?.completionAttachImagesRequired,
-                    );
-                    const attachNotes = Boolean(
-                        operationData?.conditions?.completionAttachNotes ||
-                            operationData?.conditions
-                                ?.completionAttachNotesRequired,
-                    );
-                    const attachNotesRequired = Boolean(
+                );
+                const attachRequired = Boolean(
+                    operationData?.conditions?.completionAttachImagesRequired,
+                );
+                const attachNotes = Boolean(
+                    operationData?.conditions?.completionAttachNotes ||
                         operationData?.conditions
                             ?.completionAttachNotesRequired,
+                );
+                const attachNotesRequired = Boolean(
+                    operationData?.conditions?.completionAttachNotesRequired,
+                );
+                const showScheduledDate =
+                    !!operation.scheduledDate &&
+                    !isSameScheduleDay(
+                        operation.scheduledDate,
+                        dateKey,
+                        timeZone,
                     );
-                    const showScheduledDate =
-                        !!operation.scheduledDate &&
-                        !isSameScheduleDay(
-                            operation.scheduledDate,
-                            dateKey,
-                            timeZone,
-                        );
 
-                    return (
-                        <div key={operation.id}>
+                return (
+                    <div key={operation.id}>
+                        <Row
+                            spacing={1}
+                            className={getScheduleTaskRowClassName({
+                                accepted: operationApproved,
+                                pendingAcceptance: operationPendingAcceptance,
+                            })}
+                        >
+                            <Row className="min-w-0 flex-auto basis-full flex-wrap gap-2 md:flex-1">
+                                <ScheduleOperationVisual
+                                    operation={operationData}
+                                    label={operationLabel}
+                                />
+                                <Link
+                                    className="min-w-0 flex-1 basis-36 wrap-anywhere"
+                                    prefetch={false}
+                                    href={getScheduleOperationHref(
+                                        operation.id,
+                                        { dateKey, group },
+                                    )}
+                                >
+                                    <Typography
+                                        level="body1"
+                                        className={
+                                            operationTextInactive
+                                                ? 'line-through text-muted-foreground'
+                                                : ''
+                                        }
+                                    >
+                                        {operationLabel}
+                                    </Typography>
+                                </Link>
+                                {operationStatusText && (
+                                    <Typography
+                                        level="body2"
+                                        className={`shrink-0 italic ${operationStatusClassName}`}
+                                        title={
+                                            operationBlocked
+                                                ? operation.blockReasonLabel
+                                                : undefined
+                                        }
+                                    >
+                                        {operationStatusText}
+                                    </Typography>
+                                )}
+                                {(showScheduledDate ||
+                                    !operation.scheduledDate) && (
+                                    <Typography
+                                        level="body2"
+                                        component="div"
+                                        className="shrink-0 select-none"
+                                    >
+                                        {showScheduledDate ? (
+                                            <LocalDateTime
+                                                time={false}
+                                                format={{
+                                                    year: 'numeric',
+                                                    month: 'numeric',
+                                                    day: 'numeric',
+                                                    timeZone,
+                                                }}
+                                            >
+                                                {operation.scheduledDate}
+                                            </LocalDateTime>
+                                        ) : (
+                                            <Chip
+                                                size="sm"
+                                                color="warning"
+                                                className="w-fit"
+                                            >
+                                                Nije planirano
+                                            </Chip>
+                                        )}
+                                    </Typography>
+                                )}
+                            </Row>
                             <Row
                                 spacing={1}
-                                className={getScheduleTaskRowClassName({
-                                    accepted: operationApproved,
-                                    pendingAcceptance:
-                                        operationPendingAcceptance,
-                                })}
+                                className="ml-auto max-w-full flex-wrap justify-end"
                             >
-                                <Row className="min-w-0 flex-1 flex-nowrap gap-1 md:gap-2">
-                                    {isOperationCompleted(operation.status) ? (
-                                        <Checkbox checked disabled />
-                                    ) : operationPendingVerification ? (
-                                        <VerifyOperationModal
-                                            operationId={operation.id}
-                                            expectedTaskVersionEventId={
-                                                operation.taskVersionEventId
+                                {!operationBlocked &&
+                                    !isOperationCompleted(operation.status) &&
+                                    !operationPendingVerification && (
+                                        <OperationRequirementIcons
+                                            attachImages={attachImages}
+                                            attachImagesRequired={
+                                                attachRequired
                                             }
-                                            label={operationLabel}
-                                            onConfirm={() =>
-                                                runOptimisticAction({
-                                                    operationPatches: [
-                                                        {
-                                                            id: operation.id,
-                                                            patch: {
-                                                                status: 'completed',
-                                                            },
-                                                        },
-                                                    ],
-                                                    action: (getVersion) =>
-                                                        verifyOperationAction(
-                                                            operation.id,
-                                                            getVersion(
-                                                                `operation:${operation.id}`,
-                                                                operation.taskVersionEventId,
-                                                            ),
-                                                        ),
-                                                    errorLogMessage:
-                                                        'Error verifying operation:',
-                                                    errorAlertMessage:
-                                                        'Verifikacija radnje nije uspjela. Promjena je vraćena.',
-                                                })
-                                            }
-                                        />
-                                    ) : operationLocked ? (
-                                        <Checkbox disabled />
-                                    ) : operation.isAccepted ? (
-                                        <CompleteOperationModal
-                                            operationId={operation.id}
-                                            expectedEntityId={
-                                                operation.entityId
-                                            }
-                                            expectedTaskVersionEventId={
-                                                operation.taskVersionEventId
-                                            }
-                                            label={operationLabel}
-                                            raisedBedPhysicalId={physicalId}
-                                            conditions={
-                                                operationData?.conditions
-                                            }
-                                            onConfirm={(imageUrls, notes) =>
-                                                runOptimisticAction({
-                                                    operationPatches: [
-                                                        {
-                                                            id: operation.id,
-                                                            patch: {
-                                                                completionNotes:
-                                                                    notes,
-                                                                imageUrls,
-                                                                status: 'completed',
-                                                            },
-                                                        },
-                                                    ],
-                                                    action: (getVersion) =>
-                                                        imageUrls
-                                                            ? completeOperationWithImageUrls(
-                                                                  operation.id,
-                                                                  operation.entityId,
-                                                                  getVersion(
-                                                                      `operation:${operation.id}`,
-                                                                      operation.taskVersionEventId,
-                                                                  ),
-                                                                  imageUrls,
-                                                                  notes,
-                                                              )
-                                                            : completeOperation(
-                                                                  operation.id,
-                                                                  operation.entityId,
-                                                                  getVersion(
-                                                                      `operation:${operation.id}`,
-                                                                      operation.taskVersionEventId,
-                                                                  ),
-                                                                  undefined,
-                                                                  notes,
-                                                              ),
-                                                    errorLogMessage:
-                                                        'Error completing operation:',
-                                                    errorAlertMessage:
-                                                        'Završetak radnje nije uspio. Promjena je vraćena.',
-                                                })
-                                            }
-                                        />
-                                    ) : (
-                                        <AcceptOperationModal
-                                            operationId={operation.id}
-                                            expectedEntityId={
-                                                operation.entityId
-                                            }
-                                            expectedTaskVersionEventId={
-                                                operation.taskVersionEventId
-                                            }
-                                            operationStatus={operation.status}
-                                            label={operationLabel}
-                                            raisedBedPhysicalId={physicalId}
-                                            disabled={!operation.assignedUserId}
-                                            onConfirm={() =>
-                                                runOptimisticAction({
-                                                    operationPatches: [
-                                                        {
-                                                            id: operation.id,
-                                                            patch: {
-                                                                isAccepted: true,
-                                                            },
-                                                        },
-                                                    ],
-                                                    action: (getVersion) =>
-                                                        acceptOperationAction(
-                                                            operation.id,
-                                                            operation.entityId,
-                                                            getVersion(
-                                                                `operation:${operation.id}`,
-                                                                operation.taskVersionEventId,
-                                                            ),
-                                                        ),
-                                                    errorLogMessage:
-                                                        'Error accepting operation:',
-                                                    errorAlertMessage:
-                                                        'Potvrda radnje nije uspjela. Promjena je vraćena.',
-                                                })
+                                            attachNotes={attachNotes}
+                                            attachNotesRequired={
+                                                attachNotesRequired
                                             }
                                         />
                                     )}
-                                    <ScheduleOperationVisual
-                                        operation={operationData}
+                                {(isOperationCompleted(operation.status) ||
+                                    operationPendingVerification) && (
+                                    <OperationCompletionAttachments
+                                        operation={operation}
                                         label={operationLabel}
                                     />
-                                    <Link
-                                        className="min-w-0 flex-1"
-                                        prefetch={false}
-                                        href={getScheduleOperationHref(
-                                            operation.id,
-                                        )}
-                                    >
-                                        <Typography
-                                            level="body1"
-                                            noWrap
-                                            className={
-                                                operationTextInactive
-                                                    ? 'line-through text-muted-foreground'
-                                                    : ''
-                                            }
-                                        >
-                                            {operationLabel}
-                                        </Typography>
-                                    </Link>
-                                    {operationStatusText && (
-                                        <Typography
-                                            level="body2"
-                                            className={`shrink-0 italic ${operationStatusClassName}`}
-                                            title={
-                                                operationBlocked
-                                                    ? operation.blockReasonLabel
-                                                    : undefined
-                                            }
-                                        >
-                                            {operationStatusText}
-                                        </Typography>
-                                    )}
-                                    {(showScheduledDate ||
-                                        !operation.scheduledDate) && (
-                                        <Typography
-                                            level="body2"
-                                            component="div"
-                                            className="shrink-0 select-none"
-                                        >
-                                            {showScheduledDate ? (
-                                                <LocalDateTime
-                                                    time={false}
-                                                    format={{
-                                                        year: 'numeric',
-                                                        month: 'numeric',
-                                                        day: 'numeric',
-                                                        timeZone,
-                                                    }}
-                                                >
-                                                    {operation.scheduledDate}
-                                                </LocalDateTime>
-                                            ) : (
-                                                <Chip
-                                                    size="sm"
-                                                    color="warning"
-                                                    className="w-fit"
-                                                >
-                                                    Nije planirano
-                                                </Chip>
-                                            )}
-                                        </Typography>
-                                    )}
-                                </Row>
-                                <Row spacing={0} className="ml-auto shrink-0">
-                                    {!operationBlocked &&
-                                        !isOperationCompleted(
-                                            operation.status,
-                                        ) &&
-                                        !operationPendingVerification && (
-                                            <OperationRequirementIcons
-                                                attachImages={attachImages}
-                                                attachImagesRequired={
-                                                    attachRequired
-                                                }
-                                                attachNotes={attachNotes}
-                                                attachNotesRequired={
-                                                    attachNotesRequired
-                                                }
-                                            />
-                                        )}
-                                    {(isOperationCompleted(operation.status) ||
-                                        operationPendingVerification) && (
-                                        <OperationCompletionAttachments
-                                            operation={operation}
-                                            label={operationLabel}
-                                        />
-                                    )}
-                                    <AssignOperationModal
+                                )}
+                                <AssignOperationModal
+                                    operationId={operation.id}
+                                    expectedEntityId={operation.entityId}
+                                    expectedTaskVersionEventId={
+                                        operation.taskVersionEventId
+                                    }
+                                    label={operationLabel}
+                                    farmUsers={
+                                        assignableFarmUsersByOperationId[
+                                            operation.id
+                                        ] ?? []
+                                    }
+                                    assignedUsers={operation.assignedUsers}
+                                    disabled={
+                                        operationLocked &&
+                                        !operationPendingVerification
+                                    }
+                                    onSubmit={(assignedUserIds) => {
+                                        const farmUsers =
+                                            assignableFarmUsersByOperationId[
+                                                operation.id
+                                            ] ?? [];
+                                        const assignedUsers =
+                                            createOperationAssignedUsers(
+                                                assignedUserIds,
+                                                farmUsers,
+                                                operation.assignedUsers,
+                                            );
+                                        runOptimisticAction({
+                                            operationPatches: [
+                                                {
+                                                    id: operation.id,
+                                                    patch: {
+                                                        assignedUser:
+                                                            assignedUsers[0] ??
+                                                            null,
+                                                        assignedUserId:
+                                                            assignedUserIds[0] ??
+                                                            null,
+                                                        assignedUserIds,
+                                                        assignedUsers,
+                                                    },
+                                                },
+                                            ],
+                                            action: (getVersion) =>
+                                                assignOperationUserAction(
+                                                    operation.id,
+                                                    operation.entityId,
+                                                    getVersion(
+                                                        `operation:${operation.id}`,
+                                                        operation.taskVersionEventId,
+                                                    ),
+                                                    assignedUserIds,
+                                                ),
+                                            errorLogMessage:
+                                                'Error assigning operation user:',
+                                            errorAlertMessage:
+                                                'Dodjela radnje nije uspjela. Promjena je vraćena.',
+                                        });
+                                    }}
+                                />
+
+                                {isOperationCompleted(operation.status) ? (
+                                    <Checkbox checked disabled />
+                                ) : operationPendingVerification ? (
+                                    <VerifyOperationModal
+                                        operationId={operation.id}
+                                        expectedTaskVersionEventId={
+                                            operation.taskVersionEventId
+                                        }
+                                        label={operationLabel}
+                                        onConfirm={() =>
+                                            runOptimisticAction({
+                                                operationPatches: [
+                                                    {
+                                                        id: operation.id,
+                                                        patch: {
+                                                            status: 'completed',
+                                                        },
+                                                    },
+                                                ],
+                                                action: (getVersion) =>
+                                                    verifyOperationAction(
+                                                        operation.id,
+                                                        getVersion(
+                                                            `operation:${operation.id}`,
+                                                            operation.taskVersionEventId,
+                                                        ),
+                                                    ),
+                                                errorLogMessage:
+                                                    'Error verifying operation:',
+                                                errorAlertMessage:
+                                                    'Verifikacija radnje nije uspjela. Promjena je vraćena.',
+                                            })
+                                        }
+                                    />
+                                ) : operationLocked ? (
+                                    <Checkbox disabled />
+                                ) : operation.isAccepted ? (
+                                    <CompleteOperationModal
                                         operationId={operation.id}
                                         expectedEntityId={operation.entityId}
                                         expectedTaskVersionEventId={
                                             operation.taskVersionEventId
                                         }
                                         label={operationLabel}
-                                        farmUsers={
-                                            assignableFarmUsersByOperationId[
-                                                operation.id
-                                            ] ?? []
-                                        }
-                                        assignedUsers={operation.assignedUsers}
-                                        disabled={
-                                            operationLocked &&
-                                            !operationPendingVerification
-                                        }
-                                        onSubmit={(assignedUserIds) => {
-                                            const farmUsers =
-                                                assignableFarmUsersByOperationId[
-                                                    operation.id
-                                                ] ?? [];
-                                            const assignedUsers =
-                                                createOperationAssignedUsers(
-                                                    assignedUserIds,
-                                                    farmUsers,
-                                                    operation.assignedUsers,
-                                                );
+                                        raisedBedPhysicalId={physicalId}
+                                        conditions={operationData?.conditions}
+                                        onConfirm={(imageUrls, notes) =>
                                             runOptimisticAction({
                                                 operationPatches: [
                                                     {
                                                         id: operation.id,
                                                         patch: {
-                                                            assignedUser:
-                                                                assignedUsers[0] ??
-                                                                null,
-                                                            assignedUserId:
-                                                                assignedUserIds[0] ??
-                                                                null,
-                                                            assignedUserIds,
-                                                            assignedUsers,
+                                                            completionNotes:
+                                                                notes,
+                                                            imageUrls,
+                                                            status: 'completed',
                                                         },
                                                     },
                                                 ],
                                                 action: (getVersion) =>
-                                                    assignOperationUserAction(
+                                                    imageUrls
+                                                        ? completeOperationWithImageUrls(
+                                                              operation.id,
+                                                              operation.entityId,
+                                                              getVersion(
+                                                                  `operation:${operation.id}`,
+                                                                  operation.taskVersionEventId,
+                                                              ),
+                                                              imageUrls,
+                                                              notes,
+                                                          )
+                                                        : completeOperation(
+                                                              operation.id,
+                                                              operation.entityId,
+                                                              getVersion(
+                                                                  `operation:${operation.id}`,
+                                                                  operation.taskVersionEventId,
+                                                              ),
+                                                              undefined,
+                                                              notes,
+                                                          ),
+                                                errorLogMessage:
+                                                    'Error completing operation:',
+                                                errorAlertMessage:
+                                                    'Završetak radnje nije uspio. Promjena je vraćena.',
+                                            })
+                                        }
+                                    />
+                                ) : (
+                                    <AcceptOperationModal
+                                        operationId={operation.id}
+                                        expectedEntityId={operation.entityId}
+                                        expectedTaskVersionEventId={
+                                            operation.taskVersionEventId
+                                        }
+                                        operationStatus={operation.status}
+                                        label={operationLabel}
+                                        raisedBedPhysicalId={physicalId}
+                                        disabled={!operation.assignedUserId}
+                                        onConfirm={() =>
+                                            runOptimisticAction({
+                                                operationPatches: [
+                                                    {
+                                                        id: operation.id,
+                                                        patch: {
+                                                            isAccepted: true,
+                                                        },
+                                                    },
+                                                ],
+                                                action: (getVersion) =>
+                                                    acceptOperationAction(
                                                         operation.id,
                                                         operation.entityId,
                                                         getVersion(
                                                             `operation:${operation.id}`,
                                                             operation.taskVersionEventId,
                                                         ),
-                                                        assignedUserIds,
                                                     ),
                                                 errorLogMessage:
-                                                    'Error assigning operation user:',
+                                                    'Error accepting operation:',
                                                 errorAlertMessage:
-                                                    'Dodjela radnje nije uspjela. Promjena je vraćena.',
-                                            });
-                                        }}
+                                                    'Potvrda radnje nije uspjela. Promjena je vraćena.',
+                                            })
+                                        }
                                     />
+                                )}
+
+                                <ScheduleActionsMenu
+                                    label="Više"
+                                    scope={operationLabel}
+                                >
                                     <RescheduleOperationModal
                                         operation={{
                                             id: operation.id,
@@ -648,9 +650,10 @@ export function RaisedBedOperationsScheduleSection({
                                             });
                                         }}
                                         trigger={
-                                            <IconButton
+                                            <Button
                                                 variant="plain"
-                                                size="xs"
+                                                size="sm"
+                                                className="min-h-10 justify-start gap-2"
                                                 title={
                                                     operation.scheduledDate
                                                         ? 'Prerasporedi radnju'
@@ -661,8 +664,9 @@ export function RaisedBedOperationsScheduleSection({
                                                     !operationBlocked
                                                 }
                                             >
-                                                <Calendar className="size-4 shrink-0" />
-                                            </IconButton>
+                                                <Calendar className="size-4 shrink-0" />{' '}
+                                                Promijeni termin
+                                            </Button>
                                         }
                                     />
                                     <CancelOperationModal
@@ -705,29 +709,31 @@ export function RaisedBedOperationsScheduleSection({
                                             })
                                         }
                                         trigger={
-                                            <IconButton
+                                            <Button
                                                 variant="plain"
-                                                size="xs"
+                                                size="sm"
+                                                className="min-h-10 justify-start gap-2"
                                                 title="Otkaži operaciju"
                                                 disabled={
                                                     operationLocked &&
                                                     !operationBlocked
                                                 }
                                             >
-                                                <Close className="size-4 shrink-0" />
-                                            </IconButton>
+                                                <Close className="size-4 shrink-0" />{' '}
+                                                Otkaži
+                                            </Button>
                                         }
                                     />
-                                </Row>
+                                </ScheduleActionsMenu>
                             </Row>
-                            <OperationRequestNote
-                                note={operation.requestNote}
-                                className="mx-2 mb-2"
-                            />
-                        </div>
-                    );
-                })}
-            </Stack>
-        </Stack>
+                        </Row>
+                        <OperationRequestNote
+                            note={operation.requestNote}
+                            className="mx-2 mb-2"
+                        />
+                    </div>
+                );
+            })}
+        </ScheduleTaskGroup>
     );
 }

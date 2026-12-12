@@ -1,12 +1,12 @@
 'use client';
 
 import type { getUsers } from '@gredice/storage';
-import { Fence, Security, Truck, User } from '@gredice/ui/icons';
 import { ModalConfirm } from '@gredice/ui/ModalConfirm';
 import { SelectItems } from '@gredice/ui/SelectItems';
 import { Typography } from '@gredice/ui/Typography';
 import { useState } from 'react';
 import { updateUserRole } from '../../(actions)/userActions';
+import { userRoles } from './userRoles';
 
 export function SelectUserRole({
     user,
@@ -14,34 +14,6 @@ export function SelectUserRole({
     user: Awaited<ReturnType<typeof getUsers>>[0];
 }) {
     const [confirmOpen, setConfirmOpen] = useState<string | null>(null);
-
-    const roleItems = [
-        {
-            value: 'admin',
-            label: 'Administrator',
-            icon: <Security className="size-5" />,
-        },
-        {
-            value: 'user',
-            label: 'Korisnik',
-            icon: <User className="size-5" />,
-        },
-        {
-            value: 'farmer',
-            label: 'Poljoprivrednik',
-            icon: <Fence className="size-5" />,
-        },
-        {
-            value: 'driver',
-            label: 'Vozač dostave',
-            icon: <Truck className="size-5" />,
-        },
-    ];
-
-    const roleLabels = roleItems.reduce<Record<string, string>>((acc, item) => {
-        acc[item.value] = item.label;
-        return acc;
-    }, {});
 
     const handleUserRoleChange = async (userId: string, newRole: string) => {
         await updateUserRole(userId, newRole);
@@ -61,7 +33,7 @@ export function SelectUserRole({
                 variant="plain"
                 value={user.role}
                 onValueChange={(newRole) => setConfirmOpen(newRole)}
-                items={roleItems}
+                items={userRoles}
             />
             <ModalConfirm
                 header="Promena uloge korisnika"
@@ -75,7 +47,9 @@ export function SelectUserRole({
                     <strong>{user.userName}</strong> u{' '}
                     <strong>
                         {confirmOpen
-                            ? (roleLabels[confirmOpen] ?? confirmOpen)
+                            ? (userRoles.find(
+                                  (item) => item.value === confirmOpen,
+                              )?.label ?? confirmOpen)
                             : ''}
                     </strong>
                     ?

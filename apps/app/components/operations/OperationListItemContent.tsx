@@ -18,6 +18,7 @@ import {
     operationsListDateFormat,
 } from '../../app/admin/operations/operationListLabels';
 import type { OperationsListOperation } from '../../app/admin/operations/operationsListTypes';
+import { listHref } from '../../lib/utils/listQuery';
 import { KnownPages } from '../../src/KnownPages';
 
 function statusDate(operation: OperationsListOperation) {
@@ -45,9 +46,11 @@ function sowingLocationLabel(operation: OperationsListOperation) {
 
 export function OperationListItemContent({
     actions,
+    list = {},
     operation,
 }: {
     actions?: ReactNode;
+    list?: Record<string, string>;
     operation: OperationsListOperation;
 }) {
     const currentStatusDate = statusDate(operation);
@@ -77,7 +80,7 @@ export function OperationListItemContent({
                     <Stack spacing={1} className="min-w-0 flex-1 pt-0.5">
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
                             <Link
-                                href={detailsHref}
+                                href={listHref(detailsHref, list)}
                                 className="min-w-0 truncate font-medium text-primary underline-offset-4 hover:underline"
                             >
                                 {operation.label}

@@ -9,7 +9,7 @@ import { Button } from '@gredice/ui/Button';
 import { ButtonGroup, buttonGroupItemClassName } from '@gredice/ui/ButtonGroup';
 import { CardContent, CardOverflow } from '@gredice/ui/Card';
 import { Chip } from '@gredice/ui/Chip';
-import { ArrowLeft, ArrowRight, Fence, Hash, Sprout } from '@gredice/ui/icons';
+import { ArrowLeft, Fence, Hash, Sprout } from '@gredice/ui/icons';
 import { LocalDateTime } from '@gredice/ui/LocalDateTime';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
@@ -26,7 +26,9 @@ import {
 import { EventDateEditButton } from '../shared/events/EventDateEditButton';
 import { EventsTable } from '../shared/events/EventsTable';
 import { NoDataPlaceholder } from '../shared/placeholders/NoDataPlaceholder';
+import { LoadOlderHistory, type RaisedBedHistory } from './LoadOlderHistory';
 import { RaisedBedEventDeleteButton } from './RaisedBedEventDeleteButton';
+import { historyPageSize } from './raisedBedNavigation';
 
 type RaisedBedEventsSearchParams = Record<
     string,
@@ -34,6 +36,7 @@ type RaisedBedEventsSearchParams = Record<
 >;
 
 interface RaisedBedEventsTableProps {
+    history: RaisedBedHistory;
     raisedBedId: number;
     searchParams?: RaisedBedEventsSearchParams | undefined;
 }
@@ -44,7 +47,6 @@ const RAISED_BED_EVENTS_SECTION_ID = 'raised-bed-events';
 const RAISED_BED_EVENTS_SCOPE_PARAM = 'eventsScope';
 const RAISED_BED_EVENTS_FIELD_PARAM = 'eventsField';
 const RAISED_BED_EVENTS_PAGE_PARAM = 'eventsPage';
-const RAISED_BED_EVENTS_PAGE_SIZE = 25;
 const DEFAULT_RAISED_BED_EVENTS_SCOPE: RaisedBedEventsScope = 'plants';
 
 const EVENT_TYPE_LABELS: Record<string, string> = {
@@ -125,6 +127,8 @@ function buildRaisedBedEventsHref({
     searchParams?: RaisedBedEventsSearchParams | undefined;
 }) {
     const params = copySearchParams(searchParams);
+    params.set('section', 'events');
+    params.delete('history');
 
     if (scope === DEFAULT_RAISED_BED_EVENTS_SCOPE) {
         params.delete(RAISED_BED_EVENTS_SCOPE_PARAM);
@@ -344,6 +348,7 @@ function fieldPositionOptions(
 }
 
 export async function RaisedBedEventsTable({
+    history,
     raisedBedId,
     searchParams,
 }: RaisedBedEventsTableProps) {
@@ -354,7 +359,8 @@ export async function RaisedBedEventsTable({
 
     const scope = raisedBedEventsScope(searchParams);
     const currentPage = raisedBedEventsPage(searchParams);
-    const offset = (currentPage - 1) * RAISED_BED_EVENTS_PAGE_SIZE;
+    // Older links identify a fixed page. Keep their starting offset while appending history.
+    const offset = (currentPage - 1) * historyPageSize;
     const fieldAggregatePrefix = `${raisedBedId.toString()}|`;
     const fieldEventAggregateIds =
         scope === 'plants'
@@ -379,25 +385,23 @@ export async function RaisedBedEventsTable({
                   raisedBedHistoryEventTypes,
                   [raisedBedId.toString()],
                   offset,
-                  RAISED_BED_EVENTS_PAGE_SIZE + 1,
+                  history.limit + 1,
               )
             : typeof selectedPositionIndex === 'number'
               ? await getLatestEvents(
                     raisedBedFieldHistoryEventTypes,
                     [fieldAggregateId(raisedBedId, selectedPositionIndex)],
                     offset,
-                    RAISED_BED_EVENTS_PAGE_SIZE + 1,
+                    history.limit + 1,
                 )
               : await getLatestEventsByAggregateIdPrefix(
                     raisedBedFieldHistoryEventTypes,
                     fieldAggregatePrefix,
                     offset,
-                    RAISED_BED_EVENTS_PAGE_SIZE + 1,
+                    history.limit + 1,
                 );
 
-    const hasNextPage = eventsPage.length > RAISED_BED_EVENTS_PAGE_SIZE;
-    const events = eventsPage.slice(0, RAISED_BED_EVENTS_PAGE_SIZE);
-    const hasPagination = currentPage > 1 || hasNextPage;
+    const events = eventsPage.slice(0, history.limit);
     const mutationContext = {
         activeSelectedPlantingPositionIndices:
             activeSelectedPlantingPositionIndices(raisedBed.plantings),
@@ -458,12 +462,22 @@ export async function RaisedBedEventsTable({
                                 Biljke
                             </Button>
                         </ButtonGroup>
-                        <Typography
-                            level="body2"
-                            className="text-muted-foreground"
-                        >
-                            Stranica {currentPage}
-                        </Typography>
+                        {currentPage > 1 && (
+                            <Chip
+                                href={buildRaisedBedEventsHref({
+                                    fieldPositionIndex: selectedPositionIndex,
+                                    page: 1,
+                                    raisedBedId,
+                                    scope,
+                                    searchParams,
+                                })}
+                                startDecorator={
+                                    <ArrowLeft className="size-4" />
+                                }
+                            >
+                                Najnoviji događaji
+                            </Chip>
+                        )}
                     </Row>
                     {scope === 'plants' && (
                         <Row
@@ -571,58 +585,18 @@ export async function RaisedBedEventsTable({
                             <LocalDateTime>{event.createdAt}</LocalDateTime>
                         )
                     }
-                    renderType={(event) =>
-                        EVENT_TYPE_LABELS[event.type] ?? event.type
-                    }
+                    renderType={(event) => (
+                        <a
+                            id={`event-${event.id}`}
+                            href={`#event-${event.id}`}
+                            className="scroll-mt-24 hover:underline target:underline"
+                        >
+                            {EVENT_TYPE_LABELS[event.type] ?? event.type}
+                        </a>
+                    )}
                 />
             </CardOverflow>
-            {hasPagination && (
-                <CardContent className="pt-2">
-                    <Row
-                        spacing={3}
-                        className="items-center justify-center flex-wrap"
-                    >
-                        {currentPage > 1 && (
-                            <Chip
-                                href={buildRaisedBedEventsHref({
-                                    fieldPositionIndex: selectedPositionIndex,
-                                    page: currentPage - 1,
-                                    raisedBedId,
-                                    scope,
-                                    searchParams,
-                                })}
-                                startDecorator={
-                                    <ArrowLeft className="size-4" />
-                                }
-                            >
-                                Prethodna
-                            </Chip>
-                        )}
-                        <Typography
-                            level="body2"
-                            className="text-muted-foreground"
-                        >
-                            Stranica {currentPage}
-                        </Typography>
-                        {hasNextPage && (
-                            <Chip
-                                href={buildRaisedBedEventsHref({
-                                    fieldPositionIndex: selectedPositionIndex,
-                                    page: currentPage + 1,
-                                    raisedBedId,
-                                    scope,
-                                    searchParams,
-                                })}
-                                startDecorator={
-                                    <ArrowRight className="size-4" />
-                                }
-                            >
-                                Sljedeća
-                            </Chip>
-                        )}
-                    </Row>
-                </CardContent>
-            )}
+            <LoadOlderHistory history={history} total={eventsPage.length} />
         </>
     );
 }

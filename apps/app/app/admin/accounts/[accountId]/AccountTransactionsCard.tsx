@@ -11,7 +11,10 @@ export async function AccountTransactionsCard({
     accountId: string;
 }) {
     return (
-        <Card className={scrollableTableCardClassName}>
+        <Card
+            id="account-transactions"
+            className={`${scrollableTableCardClassName} scroll-mt-24`}
+        >
             <CardHeader>
                 <CardTitle>Transakcije</CardTitle>
             </CardHeader>

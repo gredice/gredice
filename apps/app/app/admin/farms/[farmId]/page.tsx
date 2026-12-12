@@ -19,6 +19,11 @@ import { AdminPageHeader } from '../../../../components/admin/navigation';
 import { AdminBreadcrumbLevelSelector } from '../../../../components/admin/navigation/AdminBreadcrumbLevelSelector';
 import { AdminPageTitle } from '../../../../components/admin/navigation/AdminPageTitle';
 import { auth } from '../../../../lib/auth/auth';
+import {
+    type ListSearchParams,
+    listHref,
+    listValue,
+} from '../../../../lib/utils/listQuery';
 import { KnownPages } from '../../../../src/KnownPages';
 import { FarmSlackChannelForm } from './FarmSlackChannelForm';
 import { FarmSnowAccumulationForm } from './FarmSnowAccumulationForm';
@@ -28,11 +33,14 @@ export const dynamic = 'force-dynamic';
 
 export default async function FarmPage({
     params,
+    searchParams,
 }: {
+    searchParams: Promise<ListSearchParams>;
     params: Promise<{ farmId: number }>;
 }) {
     const { farmId } = await params;
     await auth(['admin']);
+    const from = listValue((await searchParams).from);
 
     const farm = await getFarm(farmId);
 
@@ -79,8 +87,14 @@ export default async function FarmPage({
                         <Breadcrumbs
                             items={[
                                 {
-                                    label: <AdminBreadcrumbLevelSelector />,
-                                    href: KnownPages.Farms,
+                                    label: (
+                                        <AdminBreadcrumbLevelSelector
+                                            currentHref={listHref(
+                                                KnownPages.Farms,
+                                                { from },
+                                            )}
+                                        />
+                                    ),
                                 },
                                 { label: farm.name },
                             ]}
@@ -103,7 +117,11 @@ export default async function FarmPage({
                     }
                     heading={farm.name}
                 />
-                <EntityDetailsPropertiesLayout properties={propertiesPanel}>
+                <EntityDetailsPropertiesLayout
+                    properties={propertiesPanel}
+                    recordTitle={farm.name}
+                    recordStatus={farm.isDeleted ? 'Obrisana' : 'Aktivna'}
+                >
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         <Card>
                             <CardHeader>

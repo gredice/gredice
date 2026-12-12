@@ -25,6 +25,11 @@ import { AdminBreadcrumbLevelSelector } from '../../../../components/admin/navig
 import { AdminPageTitle } from '../../../../components/admin/navigation/AdminPageTitle';
 import { NotificationsTableCard } from '../../../../components/notifications/NotificationsTableCard';
 import { auth } from '../../../../lib/auth/auth';
+import {
+    type ListSearchParams,
+    listHref,
+} from '../../../../lib/utils/listQuery';
+import { memberQuery } from '../../../../lib/utils/recordSearch';
 import { KnownPages } from '../../../../src/KnownPages';
 import { sendDeleteAccountEmail } from '../../../(actions)/accountsActions';
 import { getAccountTimeZone } from '../../../(actions)/accountTimeZoneActions';
@@ -42,14 +47,12 @@ import { RaisedBedsTableCard } from './RaisedBedsTableCard';
 
 export const dynamic = 'force-dynamic';
 
-type AccountPageSearchParams = Record<string, string | string[] | undefined>;
-
 export default async function AccountPage({
     params,
     searchParams,
 }: {
     params: Promise<{ accountId: string }>;
-    searchParams: Promise<AccountPageSearchParams>;
+    searchParams: Promise<ListSearchParams>;
 }) {
     const [{ accountId }, resolvedSearchParams] = await Promise.all([
         params,
@@ -119,15 +122,26 @@ export default async function AccountPage({
                         <Breadcrumbs
                             items={[
                                 {
-                                    label: <AdminBreadcrumbLevelSelector />,
-                                    href: KnownPages.Accounts,
+                                    label: (
+                                        <AdminBreadcrumbLevelSelector
+                                            currentHref={listHref(
+                                                KnownPages.Accounts,
+                                                memberQuery(
+                                                    resolvedSearchParams,
+                                                ),
+                                            )}
+                                        />
+                                    ),
                                 },
                                 { label: accountId },
                             ]}
                         />
                     }
                     actions={
-                        <Row className="items-center" spacing={2}>
+                        <Row
+                            className="flex-wrap items-center justify-end"
+                            spacing={2}
+                        >
                             <ModalConfirm
                                 title="Potvrda brisanja računa"
                                 header="Jeste li sigurni da želite izbrisati račun?"
@@ -135,6 +149,8 @@ export default async function AccountPage({
                                 onConfirm={actionBound}
                                 trigger={
                                     <Button
+                                        variant="outlined"
+                                        color="danger"
                                         startDecorator={
                                             <Delete className="size-5 shrink-0" />
                                         }
@@ -146,9 +162,30 @@ export default async function AccountPage({
                             <EntityDetailsPropertiesToggle />
                         </Row>
                     }
-                    heading="Račun"
+                    heading={`Račun #${accountId.slice(0, 8)}`}
                 />
-                <EntityDetailsPropertiesLayout properties={propertiesPanel}>
+                <EntityDetailsPropertiesLayout
+                    properties={propertiesPanel}
+                    recordTitle={`Račun #${accountId.slice(0, 8)}`}
+                >
+                    <nav
+                        aria-label="Odjeljci računa"
+                        className="mb-4 flex flex-wrap gap-2"
+                    >
+                        {[
+                            ['account-beds', 'Gredice'],
+                            ['account-transactions', 'Transakcije'],
+                            ['account-events', 'Događaji'],
+                        ].map(([id, label]) => (
+                            <a
+                                key={id}
+                                href={`#${id}`}
+                                className="inline-flex min-h-11 items-center rounded-full border px-3 text-sm hover:bg-muted"
+                            >
+                                {label}
+                            </a>
+                        ))}
+                    </nav>
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         <AccountUsersCard accountId={accountId} />
                         <Card className={scrollableTableCardClassName}>

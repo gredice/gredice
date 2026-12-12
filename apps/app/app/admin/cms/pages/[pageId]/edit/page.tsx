@@ -5,6 +5,10 @@ import { Stack } from '@gredice/ui/Stack';
 import { notFound } from 'next/navigation';
 import { AdminBreadcrumbLevelSelector } from '../../../../../../components/admin/navigation/AdminBreadcrumbLevelSelector';
 import { auth } from '../../../../../../lib/auth/auth';
+import {
+    type ListSearchParams,
+    listHref,
+} from '../../../../../../lib/utils/listQuery';
 import { KnownPages } from '../../../../../../src/KnownPages';
 import {
     autosaveCmsPageAction,
@@ -12,12 +16,15 @@ import {
     updateCmsPageAction,
 } from '../../actions';
 import { CmsPageForm } from '../../CmsPageForm';
+import { cmsListQuery } from '../../cmsListQuery';
 
 export const dynamic = 'force-dynamic';
 
 export default async function EditCmsPagePage({
     params,
+    searchParams,
 }: {
+    searchParams: Promise<ListSearchParams>;
     params: Promise<{ pageId: string }>;
 }) {
     await auth(['admin']);
@@ -33,9 +40,10 @@ export default async function EditCmsPagePage({
         notFound();
     }
 
-    const updateAction = updateCmsPageAction.bind(null, id);
+    const query = cmsListQuery(await searchParams);
+    const updateAction = updateCmsPageAction.bind(null, id, query);
     const autosaveAction = autosaveCmsPageAction.bind(null, id);
-    const deleteAction = deleteCmsPageAction.bind(null, id);
+    const deleteAction = deleteCmsPageAction.bind(null, id, query);
 
     return (
         <Stack spacing={8}>
@@ -50,11 +58,14 @@ export default async function EditCmsPagePage({
                     <Breadcrumbs
                         items={[
                             {
-                                label: <AdminBreadcrumbLevelSelector />,
-                            },
-                            {
-                                label: 'Stranice',
-                                href: KnownPages.CmsPages,
+                                label: (
+                                    <AdminBreadcrumbLevelSelector
+                                        currentHref={listHref(
+                                            KnownPages.CmsPages,
+                                            query,
+                                        )}
+                                    />
+                                ),
                             },
                             { label: page.title },
                         ]}

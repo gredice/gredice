@@ -44,7 +44,9 @@ import { AdminBreadcrumbLevelSelector } from '../../../../components/admin/navig
 import { AdminPageTitle } from '../../../../components/admin/navigation/AdminPageTitle';
 import type { EntityStandardized } from '../../../../lib/@types/EntityStandardized';
 import { auth } from '../../../../lib/auth/auth';
+import { listHref } from '../../../../lib/utils/listQuery';
 import { KnownPages } from '../../../../src/KnownPages';
+import { getScheduleReturnHref } from '../../schedule/scheduleOperationLinks';
 import { VerifyOperationModal } from '../../schedule/VerifyOperationModal';
 import { OperationDescriptionCard } from '../OperationDescriptionCard';
 import { OperationTaskAdminEditModal } from '../OperationTaskAdminEditModal';
@@ -53,6 +55,7 @@ import {
     operationMoneyDisplay,
 } from '../operationDefinitionPricing';
 import { operationDefinitionMatchesTargetScope } from '../operationScope';
+import { operationsListFilters } from '../operationsListQuery';
 
 export const dynamic = 'force-dynamic';
 
@@ -152,10 +155,14 @@ function completionRequirements(operationDetails?: EntityStandardized) {
 
 export default async function OperationDetailsPage({
     params,
+    searchParams,
 }: {
+    searchParams?: Promise<Record<string, string | string[] | undefined>>;
     params: Promise<{ operationId: string }>;
 }) {
     const { operationId } = await params;
+    const query = await searchParams;
+    const scheduleHref = getScheduleReturnHref(query);
     const operationIdNumber = parseInt(operationId, 10);
     if (Number.isNaN(operationIdNumber)) {
         return notFound();
@@ -708,9 +715,23 @@ export default async function OperationDetailsPage({
                         <Breadcrumbs
                             items={[
                                 {
-                                    label: <AdminBreadcrumbLevelSelector />,
-                                    href: KnownPages.Operations,
+                                    label: (
+                                        <AdminBreadcrumbLevelSelector
+                                            currentHref={listHref(
+                                                KnownPages.Operations,
+                                                operationsListFilters(query),
+                                            )}
+                                        />
+                                    ),
                                 },
+                                ...(scheduleHref
+                                    ? [
+                                          {
+                                              label: 'Raspored',
+                                              href: scheduleHref,
+                                          },
+                                      ]
+                                    : []),
                                 { label: operationId },
                             ]}
                         />
@@ -931,10 +952,12 @@ export default async function OperationDetailsPage({
                             )}
                         <Button
                             className="w-fit"
-                            href={KnownPages.Operations}
+                            href={scheduleHref ?? KnownPages.Operations}
                             variant="outlined"
                         >
-                            Natrag na radnje
+                            {scheduleHref
+                                ? 'Natrag na raspored'
+                                : 'Natrag na radnje'}
                         </Button>
                     </Stack>
                 </EntityDetailsPropertiesLayout>

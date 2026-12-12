@@ -29,6 +29,7 @@ import { AdminPageHeader } from '../../../../../../components/admin/navigation';
 import { AdminBreadcrumbLevelSelector } from '../../../../../../components/admin/navigation/AdminBreadcrumbLevelSelector';
 import { AdminPageTitle } from '../../../../../../components/admin/navigation/AdminPageTitle';
 import { auth } from '../../../../../../lib/auth/auth';
+import { listHref } from '../../../../../../lib/utils/listQuery';
 import { KnownPages } from '../../../../../../src/KnownPages';
 import {
     operationListStatusColor,
@@ -38,6 +39,7 @@ import {
     findSowingTaskDetails,
     getOperationsListContext,
 } from '../../../operationsListData';
+import { operationsListFilters } from '../../../operationsListQuery';
 
 export const dynamic = 'force-dynamic';
 
@@ -60,13 +62,15 @@ function sowingLocationLabel(location: 'direct' | 'greenhouse') {
 
 export default async function SowingTaskDetailsPage({
     params,
+    searchParams,
 }: {
+    searchParams: Promise<Record<string, string | string[] | undefined>>;
     params: Promise<{
         raisedBedFieldId: string;
         plantCycleEventId: string;
     }>;
 }) {
-    const resolvedParams = await params;
+    const [resolvedParams, query] = await Promise.all([params, searchParams]);
     const raisedBedFieldId = parsePositiveInteger(
         resolvedParams.raisedBedFieldId,
     );
@@ -403,8 +407,14 @@ export default async function SowingTaskDetailsPage({
                         <Breadcrumbs
                             items={[
                                 {
-                                    label: <AdminBreadcrumbLevelSelector />,
-                                    href: KnownPages.Operations,
+                                    label: (
+                                        <AdminBreadcrumbLevelSelector
+                                            currentHref={listHref(
+                                                KnownPages.Operations,
+                                                operationsListFilters(query),
+                                            )}
+                                        />
+                                    ),
                                 },
                                 {
                                     label: 'Sijanje',

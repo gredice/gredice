@@ -20,6 +20,11 @@ import { AdminPageHeader } from '../../../../components/admin/navigation';
 import { AdminBreadcrumbLevelSelector } from '../../../../components/admin/navigation/AdminBreadcrumbLevelSelector';
 import { AdminPageTitle } from '../../../../components/admin/navigation/AdminPageTitle';
 import { auth } from '../../../../lib/auth/auth';
+import {
+    type ListSearchParams,
+    listHref,
+    listValue,
+} from '../../../../lib/utils/listQuery';
 import { KnownPages } from '../../../../src/KnownPages';
 import { RaisedBedsTableCard } from '../../accounts/[accountId]/RaisedBedsTableCard';
 import { AdminGardenVisibilityToggle } from './AdminGardenVisibilityToggle';
@@ -56,11 +61,14 @@ function GardenPreviewCard({
 
 export default async function GardenPage({
     params,
+    searchParams,
 }: {
+    searchParams: Promise<ListSearchParams>;
     params: Promise<{ gardenId: number }>;
 }) {
     const { gardenId } = await params;
     await auth(['admin']);
+    const from = listValue((await searchParams).from);
     const garden = await getGarden(gardenId);
 
     if (!garden) {
@@ -109,11 +117,11 @@ export default async function GardenPage({
                 action={
                     garden.isPublic ? (
                         <Chip color="success" size="sm" variant="soft">
-                            Public
+                            Javni vrt
                         </Chip>
                     ) : (
                         <Chip color="neutral" size="sm" variant="soft">
-                            Private
+                            Privatni vrt
                         </Chip>
                     )
                 }
@@ -136,8 +144,14 @@ export default async function GardenPage({
                         <Breadcrumbs
                             items={[
                                 {
-                                    label: <AdminBreadcrumbLevelSelector />,
-                                    href: KnownPages.Gardens,
+                                    label: (
+                                        <AdminBreadcrumbLevelSelector
+                                            currentHref={listHref(
+                                                KnownPages.Gardens,
+                                                { from },
+                                            )}
+                                        />
+                                    ),
                                 },
                                 { label: garden?.name },
                             ]}
@@ -150,7 +164,17 @@ export default async function GardenPage({
                     }
                     heading={garden.name}
                 />
-                <EntityDetailsPropertiesLayout properties={propertiesPanel}>
+                <EntityDetailsPropertiesLayout
+                    properties={propertiesPanel}
+                    recordTitle={garden.name}
+                    recordStatus={
+                        garden.isDeleted
+                            ? 'Obrisan'
+                            : garden.isPublic
+                              ? 'Javni vrt'
+                              : 'Privatni vrt'
+                    }
+                >
                     <Stack spacing={8}>
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                             <GardenPreviewCard

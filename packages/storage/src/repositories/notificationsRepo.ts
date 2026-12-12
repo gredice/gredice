@@ -1356,14 +1356,19 @@ export async function enqueueNotificationCampaign({
     id,
     requestedByUserId,
     scheduledAt,
+    draftOnly = false,
 }: {
     id: string;
     requestedByUserId: string;
     scheduledAt?: Date | null;
+    draftOnly?: boolean;
 }): Promise<SelectNotificationCampaign | undefined> {
     const campaign = await getNotificationCampaign(id);
     if (!campaign) return undefined;
-    if (campaign.status !== 'draft' && campaign.status !== 'scheduled') {
+    if (
+        campaign.status !== 'draft' &&
+        (draftOnly || campaign.status !== 'scheduled')
+    ) {
         return campaign;
     }
 
@@ -1391,24 +1396,31 @@ export async function enqueueNotificationCampaign({
             }),
             updatedAt: now,
         })
-        .where(eq(notificationCampaigns.id, id))
+        .where(
+            and(
+                eq(notificationCampaigns.id, id),
+                eq(notificationCampaigns.status, campaign.status),
+            ),
+        )
         .returning();
-    return result[0];
+    return result[0] ?? getNotificationCampaign(id);
 }
 
 export async function cancelNotificationCampaign({
     id,
     cancelledByUserId,
+    draftOnly = false,
 }: {
     id: string;
     cancelledByUserId: string;
+    draftOnly?: boolean;
 }): Promise<SelectNotificationCampaign | undefined> {
     const campaign = await getNotificationCampaign(id);
     if (!campaign) return undefined;
     if (
         campaign.status !== 'draft' &&
-        campaign.status !== 'scheduled' &&
-        campaign.status !== 'queued'
+        (draftOnly ||
+            (campaign.status !== 'scheduled' && campaign.status !== 'queued'))
     ) {
         return campaign;
     }
@@ -1431,9 +1443,14 @@ export async function cancelNotificationCampaign({
             },
             updatedAt: now,
         })
-        .where(eq(notificationCampaigns.id, id))
+        .where(
+            and(
+                eq(notificationCampaigns.id, id),
+                eq(notificationCampaigns.status, campaign.status),
+            ),
+        )
         .returning();
-    return result[0];
+    return result[0] ?? getNotificationCampaign(id);
 }
 
 async function getNotificationWithDatabase(
@@ -4186,19 +4203,17 @@ export function getNotificationsByAccount(
     read: boolean,
     page: number,
     limit: number,
+    bed?: { gardenId: number; raisedBedId: number },
 ): Promise<SelectNotification[]> {
     return storage().query.notifications.findMany({
-        where: read
-            ? and(
-                  eq(notifications.accountId, accountId),
-                  isNull(notifications.userId),
-              )
-            : and(
-                  eq(notifications.accountId, accountId),
-                  isNull(notifications.userId),
-                  isNull(notifications.readAt),
-              ),
-        orderBy: desc(notifications.timestamp),
+        where: and(
+            eq(notifications.accountId, accountId),
+            isNull(notifications.userId),
+            read ? undefined : isNull(notifications.readAt),
+            bed ? eq(notifications.gardenId, bed.gardenId) : undefined,
+            bed ? eq(notifications.raisedBedId, bed.raisedBedId) : undefined,
+        ),
+        orderBy: [desc(notifications.timestamp), desc(notifications.id)],
         limit,
         offset: page * limit,
     });

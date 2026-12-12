@@ -307,7 +307,10 @@ export async function RaisedBedFieldsTable({
                             />
                         ) : undefined,
                         controls: (
-                            <>
+                            <div
+                                id={`field-${position}`}
+                                className="flex min-w-0 scroll-mt-24 flex-wrap items-center gap-1 target:ring-2"
+                            >
                                 <RaisedBedFieldWeedStateSelector
                                     raisedBedId={raisedBedId}
                                     positionIndex={position - 1}
@@ -321,7 +324,7 @@ export async function RaisedBedFieldsTable({
                                     className={raisedBedFieldCardChipClassName}
                                 />
                                 {positionContent.get(position - 1)?.history}
-                            </>
+                            </div>
                         ),
                     })),
                     children: (

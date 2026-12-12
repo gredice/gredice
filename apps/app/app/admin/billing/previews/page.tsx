@@ -10,6 +10,7 @@ import { AdminPageTitle } from '../../../../components/admin/navigation/AdminPag
 import { NoDataPlaceholder } from '../../../../components/shared/placeholders/NoDataPlaceholder';
 import { auth } from '../../../../lib/auth/auth';
 import { KnownPages } from '../../../../src/KnownPages';
+import { financeReturnLink } from '../financeQuery';
 import { BillingDocumentPreview } from './_components/BillingDocumentPreview';
 import { BillingPreviewControls } from './_components/BillingPreviewControls';
 import {
@@ -82,6 +83,7 @@ export default async function BillingDocumentPreviewsPage({
     await auth(['admin']);
 
     const resolvedSearchParams = await searchParams;
+    const origin = financeReturnLink(resolvedSearchParams);
     const state = parseBillingPreviewSearchParams(resolvedSearchParams);
     const preview = await loadPreviewModel(state);
 
@@ -111,6 +113,16 @@ export default async function BillingDocumentPreviewsPage({
                 heading="Pregledi obračunskih dokumenata"
             />
 
+            {origin && (
+                <Button
+                    className="w-fit"
+                    size="sm"
+                    variant="outlined"
+                    href={origin.href}
+                >
+                    ← {origin.label}
+                </Button>
+            )}
             <Card>
                 <CardHeader>
                     <CardTitle>Kontrole pregleda</CardTitle>

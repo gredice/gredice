@@ -1,7 +1,6 @@
 'use client';
 
 import { Button } from '@gredice/ui/Button';
-import { IconButton } from '@gredice/ui/IconButton';
 import { Input } from '@gredice/ui/Input';
 import { Calendar } from '@gredice/ui/icons';
 import { Modal } from '@gredice/ui/Modal';
@@ -103,16 +102,19 @@ export function BulkRescheduleRaisedBedButton({
             open={open}
             onOpenChange={handleOpenChange}
             trigger={
-                <IconButton
+                <Button
                     variant="plain"
-                    size="xs"
+                    size="sm"
+                    className="min-h-10 justify-start gap-2"
                     title="Zakaži sve nepotvrđene zadatke"
                     disabled={disabled}
                     aria-disabled={disabled}
                     loading={isSubmitting}
                 >
                     <Calendar className="size-4 shrink-0" />
-                </IconButton>
+                    Zakaži{' '}
+                    <span className="ml-auto tabular-nums">({totalItems})</span>
+                </Button>
             }
         >
             <form onSubmit={handleSubmit}>

@@ -11,6 +11,7 @@
         "./gardenPackContract": "./src/gardenPackContract.ts",
         "./cmsPageContent": "./src/cmsPageContent.ts",
         "./deliveryTrackingPolicy": "./src/deliveryTrackingPolicy.ts",
+        "./timezoneUtils": "./src/helpers/timezoneUtils.ts",
         "./entityCompleteness": "./src/helpers/entityCompleteness.ts",
         "./entityPageSections": "./src/helpers/entityPageSections.ts",
         "./cmsPageSections": "./src/cmsPageSections.ts",

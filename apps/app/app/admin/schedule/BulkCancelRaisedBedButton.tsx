@@ -1,7 +1,7 @@
 'use client';
 
+import { Button } from '@gredice/ui/Button';
 import { Checkbox } from '@gredice/ui/Checkbox';
-import { IconButton } from '@gredice/ui/IconButton';
 import { Close } from '@gredice/ui/icons';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
@@ -91,15 +91,18 @@ export function BulkCancelRaisedBedButton({
                 ) : null
             }
             trigger={
-                <IconButton
+                <Button
                     variant="plain"
-                    size="xs"
+                    size="sm"
+                    className="min-h-10 justify-start gap-2"
                     title="Otkaži sve zadatke"
                     disabled={disabled}
                     aria-disabled={disabled}
                 >
                     <Close className="size-4 shrink-0" />
-                </IconButton>
+                    Otkaži{' '}
+                    <span className="ml-auto tabular-nums">({totalItems})</span>
+                </Button>
             }
         />
     );

@@ -1,6 +1,6 @@
 'use client';
 
-import { IconButton } from '@gredice/ui/IconButton';
+import { Button } from '@gredice/ui/Button';
 import { Check } from '@gredice/ui/icons';
 import { acceptOperationAction } from '../../(actions)/operationActions';
 import { AcceptRequestModal } from './AcceptRequestModal';
@@ -48,14 +48,16 @@ export function AcceptOperationModal({
             label={label}
             onConfirm={handleConfirm}
             trigger={
-                <IconButton
-                    variant="plain"
-                    size="xs"
+                <Button
+                    variant="solid"
+                    size="sm"
+                    className="min-h-10"
                     title="Potvrdi operaciju"
                     disabled={disabled}
                 >
                     <Check className="size-4 shrink-0" />
-                </IconButton>
+                    Prihvati
+                </Button>
             }
             title="Potvrda radnje"
             header="Potvrda radnje"

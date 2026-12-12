@@ -2,7 +2,7 @@ import { userAchievementExtras } from './userAchievementProgress';
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { cursorCodec, cursorPage } from '@gredice/js/pagination';
-import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
     accounts,
@@ -234,23 +234,26 @@ function parseSunflowerEventAmount(value: unknown) {
     return { amount: 0, isValid: false };
 }
 
-/** The admin list only displays the first member, matching getAccountDisplayNames. */
-export function getAdminAccountList(from?: Date | null) {
+/** Only select fields shown or searched in the multi-member admin list. */
+export function getAdminAccountList(from?: Date | null, to?: Date | null) {
     return storage().query.accounts.findMany({
         columns: { id: true, createdAt: true },
-        where: from ? gte(accounts.createdAt, from) : undefined,
+        where: and(
+            from ? gte(accounts.createdAt, from) : undefined,
+            to ? lte(accounts.createdAt, to) : undefined,
+        ),
         orderBy: desc(accounts.createdAt),
         with: {
             accountUsers: {
                 columns: {},
                 orderBy: [asc(accountUsers.createdAt), asc(accountUsers.id)],
-                limit: 1,
                 with: {
                     user: {
                         columns: {
                             id: true,
                             displayName: true,
                             userName: true,
+                            role: true,
                         },
                     },
                 },
@@ -277,14 +280,15 @@ export function getAccounts() {
  * Memberships are ordered by creation time, then membership ID.
  * Accounts without users are left out of the map.
  */
-export async function getAccountDisplayNames(accountIds: string[]) {
-    const names = new Map<string, string>();
+export async function getAccountDisplayUsers(accountIds: string[]) {
+    const members = new Map<string, { id: string; name: string }>();
     const uniqueIds = [...new Set(accountIds)];
-    if (uniqueIds.length === 0) return names;
+    if (uniqueIds.length === 0) return members;
 
     const rows = await storage()
         .select({
             accountId: accountUsers.accountId,
+            userId: users.id,
             displayName: users.displayName,
             userName: users.userName,
         })
@@ -294,11 +298,18 @@ export async function getAccountDisplayNames(accountIds: string[]) {
         .orderBy(asc(accountUsers.createdAt), asc(accountUsers.id));
 
     for (const row of rows) {
-        if (names.has(row.accountId)) continue;
+        if (members.has(row.accountId)) continue;
         const name = row.displayName?.trim() || row.userName;
-        if (name) names.set(row.accountId, name);
+        if (name) members.set(row.accountId, { id: row.userId, name });
     }
-    return names;
+    return members;
+}
+
+export async function getAccountDisplayNames(accountIds: string[]) {
+    const users = await getAccountDisplayUsers(accountIds);
+    return new Map(
+        [...users].map(([accountId, user]) => [accountId, user.name]),
+    );
 }
 
 export function getAccount(accountId: string) {

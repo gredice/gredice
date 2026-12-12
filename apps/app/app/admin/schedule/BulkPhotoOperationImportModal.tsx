@@ -1,7 +1,6 @@
 'use client';
 
 import { Button } from '@gredice/ui/Button';
-import { IconButton } from '@gredice/ui/IconButton';
 import { Camera } from '@gredice/ui/icons';
 import { Modal } from '@gredice/ui/Modal';
 import { Row } from '@gredice/ui/Row';
@@ -24,6 +23,7 @@ import { useOptimisticScheduleActions } from './useOptimisticScheduleActions';
 
 type BulkPhotoOperationImportModalProps = {
     targets: BulkPhotoOperationTarget[];
+    dateKey: string;
 };
 
 function fileExtension(fileName: string) {
@@ -64,6 +64,7 @@ function selectedImagesLabel(count: number) {
 
 export function BulkPhotoOperationImportModal({
     targets,
+    dateKey,
 }: BulkPhotoOperationImportModalProps) {
     const { runScheduleAction } = useOptimisticScheduleActions();
     const [isOpen, setIsOpen] = useState(false);
@@ -262,21 +263,25 @@ export function BulkPhotoOperationImportModal({
     return (
         <Modal
             title="Skupni unos fotografija gredica"
-            description="Povežite odabrane fotografije sa zakazanim radnjama prema fizičkom ID-u gredice."
+            description={`Cijeli dan (${dateKey}) · Dostupne radnje (${sessionTargets.length}). Povežite odabrane fotografije sa zakazanim radnjama prema fizičkom ID-u gredice.`}
             open={isOpen}
             onOpenChange={handleOpenChange}
             dismissible={!isSubmitting}
             className="max-w-5xl"
             trigger={
-                <IconButton
+                <Button
                     variant="plain"
-                    size="xs"
+                    size="sm"
+                    className="min-h-10 justify-start gap-2"
                     title="Skupno učitaj fotografije gredica"
-                    aria-label="Skupno učitaj fotografije gredica"
                     disabled={targets.length === 0}
                 >
                     <Camera className="size-4 shrink-0" />
-                </IconButton>
+                    Učitaj fotografije{' '}
+                    <span className="ml-auto tabular-nums">
+                        ({targets.length})
+                    </span>
+                </Button>
             }
         >
             <Stack spacing={4}>

@@ -42,11 +42,7 @@ export async function TransactionsTable({ accountId }: { accountId?: string }) {
                         return (
                             <li
                                 key={transaction.id}
-                                className={
-                                    hasNoInvoices
-                                        ? 'bg-green-50 transition-colors hover:bg-muted/40 dark:bg-green-950'
-                                        : 'transition-colors hover:bg-muted/40'
-                                }
+                                className="transition-colors hover:bg-muted/40"
                             >
                                 <div className="flex min-w-0 flex-col gap-3 px-3 py-4 sm:px-4 lg:flex-row lg:items-start lg:justify-between">
                                     <div className="min-w-0">
@@ -87,7 +83,7 @@ export async function TransactionsTable({ accountId }: { accountId?: string }) {
                                             )}
 
                                             {transaction.stripePaymentId ? (
-                                                <Link
+                                                <a
                                                     href={KnownPages.StripePayment(
                                                         transaction.stripePaymentId,
                                                     )}
@@ -100,7 +96,7 @@ export async function TransactionsTable({ accountId }: { accountId?: string }) {
                                                             transaction.stripePaymentId
                                                         }
                                                     </span>
-                                                </Link>
+                                                </a>
                                             ) : (
                                                 <Typography
                                                     level="body3"
@@ -143,7 +139,7 @@ export async function TransactionsTable({ accountId }: { accountId?: string }) {
                                             </Chip>
                                             {hasNoInvoices ? (
                                                 <Chip
-                                                    color="error"
+                                                    color="neutral"
                                                     size="sm"
                                                     variant="soft"
                                                 >
@@ -151,7 +147,7 @@ export async function TransactionsTable({ accountId }: { accountId?: string }) {
                                                         component="span"
                                                         noWrap
                                                     >
-                                                        Bez ponuda
+                                                        Bez ponude
                                                     </Typography>
                                                 </Chip>
                                             ) : (
@@ -164,13 +160,13 @@ export async function TransactionsTable({ accountId }: { accountId?: string }) {
                                                         component="span"
                                                         noWrap
                                                     >
-                                                        📋 {invoiceCount} ponuda
+                                                        Ponuda: {invoiceCount}
                                                     </Typography>
                                                 </Chip>
                                             )}
 
                                             {transaction.stripePaymentId ? (
-                                                <Link
+                                                <a
                                                     href={KnownPages.StripePayment(
                                                         transaction.stripePaymentId,
                                                     )}
@@ -191,7 +187,7 @@ export async function TransactionsTable({ accountId }: { accountId?: string }) {
                                                         Stripe
                                                         {isTest && ' (test)'}
                                                     </Chip>
-                                                </Link>
+                                                </a>
                                             ) : null}
                                         </div>
 

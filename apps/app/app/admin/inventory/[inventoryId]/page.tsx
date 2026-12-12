@@ -179,7 +179,11 @@ export default async function InventoryConfigPage({
                     heading={config.label}
                 />
 
-                <EntityDetailsPropertiesLayout properties={propertiesPanel}>
+                <EntityDetailsPropertiesLayout
+                    properties={propertiesPanel}
+                    recordTitle={config.label}
+                    recordStatus={`Stavke: ${summary.totalItems}`}
+                >
                     <Stack spacing={3}>
                         <InventoryFilters />
                         <Card>

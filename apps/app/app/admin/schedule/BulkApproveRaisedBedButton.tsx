@@ -1,6 +1,6 @@
 'use client';
 
-import { IconButton } from '@gredice/ui/IconButton';
+import { Button } from '@gredice/ui/Button';
 import { Approved } from '@gredice/ui/icons';
 import { AcceptRequestModal } from './AcceptRequestModal';
 import type {
@@ -41,15 +41,18 @@ export function BulkApproveRaisedBedButton({
                 }
             }}
             trigger={
-                <IconButton
+                <Button
                     variant="plain"
-                    size="xs"
+                    size="sm"
+                    className="min-h-10 justify-start gap-2"
                     title="Potvrdi sve zadatke"
                     disabled={disabled}
                     aria-disabled={disabled}
                 >
                     <Approved className="size-4 shrink-0" />
-                </IconButton>
+                    Potvrdi{' '}
+                    <span className="ml-auto tabular-nums">({totalItems})</span>
+                </Button>
             }
         />
     );

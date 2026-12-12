@@ -1,12 +1,13 @@
 import { Stack } from '@gredice/ui/Stack';
 import { Suspense } from 'react';
+import { ScheduleActionsMenu } from './ScheduleActionsMenu';
 import { ScheduleDayDeliveriesSection } from './ScheduleDayDeliveriesSection';
 import { ScheduleDayDeliveriesSkeleton } from './ScheduleDayDeliveriesSkeleton';
 import { ScheduleDayEmptyState } from './ScheduleDayEmptyState';
 import { ScheduleDayMarker } from './ScheduleDayMarker';
-import { ScheduleDayOperationsSection } from './ScheduleDayOperationsSection';
+import { getScheduleDayOperationsSection } from './ScheduleDayOperationsSection';
 import { ScheduleDayOperationsSkeleton } from './ScheduleDayOperationsSkeleton';
-import { ScheduleDayPlantingsSection } from './ScheduleDayPlantingsSection';
+import { getScheduleDayPlantingsSection } from './ScheduleDayPlantingsSection';
 import { ScheduleDayPlantingsSkeleton } from './ScheduleDayPlantingsSkeleton';
 
 interface ScheduleDayProps {
@@ -15,17 +16,34 @@ interface ScheduleDayProps {
 }
 
 export function ScheduleDay({ isToday, date }: ScheduleDayProps) {
+    const operations = getScheduleDayOperationsSection({ date, isToday });
+    const plantings = getScheduleDayPlantingsSection({ date, isToday });
+    const actions = Promise.all([plantings, operations]).then(
+        ([sowing, tasks]) =>
+            !sowing && !tasks ? null : (
+                <ScheduleActionsMenu
+                    label="Cijeli dan"
+                    scope={date.toLocaleDateString('hr-HR')}
+                >
+                    {sowing?.actions}
+                    {tasks?.actions}
+                </ScheduleActionsMenu>
+            ),
+    );
     return (
         <Stack className="grow" spacing={4}>
-            <ScheduleDayMarker isToday={isToday} date={date} />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <ScheduleDayMarker isToday={isToday} date={date} />
+                <Suspense fallback={null}>{actions}</Suspense>
+            </div>
             <Suspense fallback={null}>
                 <ScheduleDayEmptyState isToday={isToday} date={date} />
             </Suspense>
             <Suspense fallback={<ScheduleDayPlantingsSkeleton />}>
-                <ScheduleDayPlantingsSection isToday={isToday} date={date} />
+                {plantings.then((section) => section?.content)}
             </Suspense>
             <Suspense fallback={<ScheduleDayOperationsSkeleton />}>
-                <ScheduleDayOperationsSection isToday={isToday} date={date} />
+                {operations.then((section) => section?.content)}
             </Suspense>
             <Suspense fallback={<ScheduleDayDeliveriesSkeleton />}>
                 <ScheduleDayDeliveriesSection isToday={isToday} date={date} />

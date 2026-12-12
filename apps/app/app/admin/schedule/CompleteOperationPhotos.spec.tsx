@@ -84,7 +84,7 @@ test('edits original photos locally and attaches the approved files on confirmat
             conditions={{ completionAttachImagesRequired: true }}
         />,
     );
-    await page.getByRole('checkbox').click();
+    await page.getByRole('button', { name: 'Završi' }).click();
     await page
         .locator('input[type=file]')
         .first()
@@ -182,7 +182,7 @@ test('a photo the editor cannot decode can still be kept or removed', async ({
             conditions={{ completionAttachImagesRequired: true }}
         />,
     );
-    await page.getByRole('checkbox').click();
+    await page.getByRole('button', { name: 'Završi' }).click();
     await page
         .locator('input[type=file]')
         .first()
@@ -229,7 +229,7 @@ test('rejects an oversized original before requesting an upload token', async ({
             conditions={{ completionAttachImagesRequired: true }}
         />,
     );
-    await page.getByRole('checkbox').click();
+    await page.getByRole('button', { name: 'Završi' }).click();
     await page
         .locator('input[type=file]')
         .first()
@@ -279,7 +279,7 @@ test.describe('phone camera', () => {
                 conditions={{ completionAttachImages: true }}
             />,
         );
-        await page.getByRole('checkbox').click();
+        await page.getByRole('button', { name: 'Završi' }).click();
         await page.locator('input[capture=environment]').setInputFiles({
             name: 'camera.jpg',
             mimeType: 'image/jpeg',

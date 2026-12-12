@@ -662,15 +662,15 @@ export function findSowingTaskDetails({
     return null;
 }
 
-function operationIsOnOrAfterFromDate(
+function operationInPeriod(
     operation: OperationsListOperation,
-    fromDate: Date | undefined,
+    fromDate?: Date,
+    toDate?: Date,
 ) {
-    if (!fromDate) {
-        return true;
-    }
-
-    return new Date(operation.timestamp) >= fromDate;
+    const timestamp = new Date(operation.timestamp);
+    return (
+        (!fromDate || timestamp >= fromDate) && (!toDate || timestamp <= toDate)
+    );
 }
 
 export async function getOperationsListContext(): Promise<OperationsListContext> {
@@ -709,6 +709,7 @@ export async function getOperationsListContext(): Promise<OperationsListContext>
 export function buildOperationsListPage({
     context,
     fromDate,
+    toDate,
     limit,
     cursor,
     operations,
@@ -718,6 +719,7 @@ export function buildOperationsListPage({
 }: {
     context: OperationsListContext;
     fromDate?: Date;
+    toDate?: Date;
     limit?: number;
     cursor?: string;
     operations: RawOperations;
@@ -736,6 +738,7 @@ export function buildOperationsListPage({
         JSON.stringify([
             'admin-operations',
             fromDate?.toISOString() ?? null,
+            toDate?.toISOString() ?? null,
             recordType,
             [...new Set(operationEntityIds)].toSorted(
                 (left, right) => left - right,
@@ -751,7 +754,7 @@ export function buildOperationsListPage({
             serializeOperation(operation, context),
         ),
         ...(includeSowingTasks ? serializeSowingTasks(context) : []),
-    ].filter((operation) => operationIsOnOrAfterFromDate(operation, fromDate));
+    ].filter((operation) => operationInPeriod(operation, fromDate, toDate));
     const rows = serializedOperations.map((operation) => ({
         operation,
         position: operationSortPosition(operation, sort),
@@ -778,6 +781,7 @@ export function buildOperationsListPage({
 export async function listOperationsPageFromContext({
     context,
     fromDate,
+    toDate,
     limit,
     cursor,
     operationEntityIds = [],
@@ -786,6 +790,7 @@ export async function listOperationsPageFromContext({
 }: {
     context: OperationsListContext;
     fromDate?: Date;
+    toDate?: Date;
     limit?: number;
     cursor?: string;
     operationEntityIds?: number[];
@@ -793,8 +798,12 @@ export async function listOperationsPageFromContext({
     sort?: OperationsListSort;
 }): Promise<OperationsListPage> {
     const [operationsInRange, blockedOperationsInRange] = await Promise.all([
-        getAllOperations(fromDate ? { from: fromDate } : undefined),
-        fromDate ? getBlockedOperations({ from: fromDate }) : [],
+        getAllOperations(
+            fromDate || toDate ? { from: fromDate, to: toDate } : undefined,
+        ),
+        fromDate || toDate
+            ? getBlockedOperations({ from: fromDate, to: toDate })
+            : [],
     ]);
     const operations = Array.from(
         new Map(
@@ -807,6 +816,7 @@ export async function listOperationsPageFromContext({
     return buildOperationsListPage({
         context,
         fromDate,
+        toDate,
         limit,
         cursor,
         operationEntityIds,
@@ -818,6 +828,7 @@ export async function listOperationsPageFromContext({
 
 export async function listOperationsPage({
     fromDate,
+    toDate,
     ...options
 }: Omit<Parameters<typeof listOperationsPageFromContext>[0], 'context'>) {
     const context = await getOperationsListContext();
@@ -825,5 +836,6 @@ export async function listOperationsPage({
         ...options,
         context,
         fromDate,
+        toDate,
     });
 }

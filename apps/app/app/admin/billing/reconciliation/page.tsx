@@ -11,7 +11,6 @@ import { LocalDateTime } from '@gredice/ui/LocalDateTime';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
-import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { AdminPageHeader } from '../../../../components/admin/navigation';
@@ -19,7 +18,9 @@ import { AdminBreadcrumbLevelSelector } from '../../../../components/admin/navig
 import { AdminPageTitle } from '../../../../components/admin/navigation/AdminPageTitle';
 import { NoDataPlaceholder } from '../../../../components/shared/placeholders/NoDataPlaceholder';
 import { auth } from '../../../../lib/auth/auth';
+import { listHref, listValue } from '../../../../lib/utils/listQuery';
 import { KnownPages } from '../../../../src/KnownPages';
+import { financeListContext, financeReturnLink } from '../financeQuery';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,23 +46,6 @@ function isIssueKind(value: string | undefined): value is IssueKind {
 
 function isSortOption(value: string | undefined): value is SortOption {
     return SORT_OPTIONS.some((option) => option.value === value);
-}
-
-function buildHref(kind: IssueKind, sort: SortOption): Route {
-    const params = new URLSearchParams();
-    if (kind !== 'all') {
-        params.set('kind', kind);
-    }
-    if (sort !== 'newest') {
-        params.set('sort', sort);
-    }
-
-    const search = params.toString();
-    return (
-        search
-            ? `${KnownPages.BillingReconciliation}?${search}`
-            : KnownPages.BillingReconciliation
-    ) as Route;
 }
 
 function sortCombinedByDate<T>(
@@ -188,7 +172,25 @@ export default async function BillingReconciliationPage({
     const sortParam = typeof params.sort === 'string' ? params.sort : undefined;
     const selectedKind = isIssueKind(kindParam) ? kindParam : 'all';
     const selectedSort = isSortOption(sortParam) ? sortParam : 'newest';
+    const detailParams = financeListContext(params) ?? {};
+    const origin = financeReturnLink(params);
+    const focusId = Number(listValue(params.focus));
+    function buildHref(kind: IssueKind, sort: SortOption) {
+        return listHref(KnownPages.BillingReconciliation, {
+            ...detailParams,
+            kind: kind === 'all' ? '' : kind,
+            sort: sort === 'newest' ? '' : sort,
+        });
+    }
     const issues = await getBillingReconciliationIssues({
+        focus:
+            selectedKind !== 'all' &&
+            selectedKind !== 'emails' &&
+            Number.isInteger(focusId) &&
+            focusId > 0 &&
+            focusId <= 2147483647
+                ? { kind: selectedKind, id: focusId }
+                : undefined,
         limit: 50,
         sort: selectedSort,
     });
@@ -227,6 +229,16 @@ export default async function BillingReconciliationPage({
                 heading="Usklađenje naplate"
             />
 
+            {origin && (
+                <Button
+                    className="w-fit"
+                    size="sm"
+                    variant="outlined"
+                    href={origin.href}
+                >
+                    ← {origin.label}
+                </Button>
+            )}
             <Row spacing={2} className="flex-wrap">
                 <Chip color={totalIssueCount > 0 ? 'warning' : 'success'}>
                     {totalIssueCount}
@@ -282,8 +294,9 @@ export default async function BillingReconciliationPage({
                             key={transaction.id}
                             title={
                                 <Link
-                                    href={KnownPages.Transaction(
-                                        transaction.id,
+                                    href={listHref(
+                                        KnownPages.Transaction(transaction.id),
+                                        detailParams,
                                     )}
                                     className="text-primary underline-offset-4 hover:underline"
                                 >
@@ -293,8 +306,11 @@ export default async function BillingReconciliationPage({
                             actions={
                                 <>
                                     <Button
-                                        href={KnownPages.Transaction(
-                                            transaction.id,
+                                        href={listHref(
+                                            KnownPages.Transaction(
+                                                transaction.id,
+                                            ),
+                                            detailParams,
                                         )}
                                         size="sm"
                                         variant="outlined"
@@ -358,7 +374,10 @@ export default async function BillingReconciliationPage({
                             key={invoice.id}
                             title={
                                 <Link
-                                    href={KnownPages.Invoice(invoice.id)}
+                                    href={listHref(
+                                        KnownPages.Invoice(invoice.id),
+                                        detailParams,
+                                    )}
                                     className="text-primary underline-offset-4 hover:underline"
                                 >
                                     {invoice.invoiceNumber}
@@ -367,15 +386,23 @@ export default async function BillingReconciliationPage({
                             actions={
                                 <>
                                     <Button
-                                        href={KnownPages.Invoice(invoice.id)}
+                                        href={listHref(
+                                            KnownPages.Invoice(invoice.id),
+                                            detailParams,
+                                        )}
                                         size="sm"
                                         variant="outlined"
                                     >
                                         Otvori
                                     </Button>
                                     <Button
-                                        href={KnownPages.BillingPreviewInvoice(
-                                            invoice.id,
+                                        href={listHref(
+                                            KnownPages.BillingPreviews,
+                                            {
+                                                ...detailParams,
+                                                source: 'invoice',
+                                                invoiceId: invoice.id,
+                                            },
                                         )}
                                         size="sm"
                                         variant="outlined"
@@ -426,7 +453,10 @@ export default async function BillingReconciliationPage({
                             key={receipt.id}
                             title={
                                 <Link
-                                    href={KnownPages.Receipt(receipt.id)}
+                                    href={listHref(
+                                        KnownPages.Receipt(receipt.id),
+                                        detailParams,
+                                    )}
                                     className="text-primary underline-offset-4 hover:underline"
                                 >
                                     {receipt.yearReceiptNumber}
@@ -435,15 +465,23 @@ export default async function BillingReconciliationPage({
                             actions={
                                 <>
                                     <Button
-                                        href={KnownPages.Receipt(receipt.id)}
+                                        href={listHref(
+                                            KnownPages.Receipt(receipt.id),
+                                            detailParams,
+                                        )}
                                         size="sm"
                                         variant="outlined"
                                     >
                                         Otvori
                                     </Button>
                                     <Button
-                                        href={KnownPages.BillingPreviewReceipt(
-                                            receipt.id,
+                                        href={listHref(
+                                            KnownPages.BillingPreviews,
+                                            {
+                                                ...detailParams,
+                                                source: 'receipt',
+                                                receiptId: receipt.id,
+                                            },
                                         )}
                                         size="sm"
                                         variant="outlined"
@@ -457,8 +495,11 @@ export default async function BillingReconciliationPage({
                                 Ponuda:{' '}
                                 {receipt.invoiceId ? (
                                     <Link
-                                        href={KnownPages.Invoice(
-                                            receipt.invoiceId,
+                                        href={listHref(
+                                            KnownPages.Invoice(
+                                                receipt.invoiceId,
+                                            ),
+                                            detailParams,
                                         )}
                                         className="underline-offset-4 hover:text-primary hover:underline"
                                     >
@@ -501,7 +542,10 @@ export default async function BillingReconciliationPage({
                             key={`${issue.status}-${issue.id ?? issue.invoiceId}`}
                             title={
                                 <Link
-                                    href={KnownPages.Invoice(issue.invoiceId)}
+                                    href={listHref(
+                                        KnownPages.Invoice(issue.invoiceId),
+                                        detailParams,
+                                    )}
                                     className="text-primary underline-offset-4 hover:underline"
                                 >
                                     {issue.invoiceNumber}
@@ -522,8 +566,9 @@ export default async function BillingReconciliationPage({
                                         </Button>
                                     )}
                                     <Button
-                                        href={KnownPages.Invoice(
-                                            issue.invoiceId,
+                                        href={listHref(
+                                            KnownPages.Invoice(issue.invoiceId),
+                                            detailParams,
                                         )}
                                         size="sm"
                                         variant="outlined"

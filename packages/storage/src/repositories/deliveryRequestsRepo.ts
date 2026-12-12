@@ -2097,51 +2097,88 @@ export async function uncancelDeliveryRequest(
     });
 }
 
-// Confirm a delivery request
-export async function confirmDeliveryRequest(requestId: string): Promise<void> {
+const progressEvents = {
+    confirmed: (id: string) =>
+        knownEvents.delivery.requestConfirmedV1(id, {
+            status: DeliveryRequestStates.CONFIRMED,
+        }),
+    preparing: (id: string) =>
+        knownEvents.delivery.requestPreparingV1(id, {
+            status: DeliveryRequestStates.PREPARING,
+        }),
+    ready: (id: string) =>
+        knownEvents.delivery.requestReadyV1(id, {
+            status: DeliveryRequestStates.READY,
+        }),
+};
+
+async function setDeliveryRequestProgress(
+    requestId: string,
+    status: keyof typeof progressEvents,
+) {
     await withDeliveryDispatchTransaction(async (tx) => {
         const request = await getDeliveryRequestCore(requestId, tx);
         if (!request) throw new Error('Delivery request not found');
-        if (request.state === DeliveryRequestStates.CONFIRMED) return;
-
-        await createEvent(
-            knownEvents.delivery.requestConfirmedV1(requestId, {
-                status: DeliveryRequestStates.CONFIRMED,
-            }),
-            tx,
-        );
+        if (request.state === status) return;
+        await createEvent(progressEvents[status](requestId), tx);
     });
 }
 
-// Prepare a delivery request
-export async function prepareDeliveryRequest(requestId: string): Promise<void> {
-    await withDeliveryDispatchTransaction(async (tx) => {
-        const request = await getDeliveryRequestCore(requestId, tx);
-        if (!request) throw new Error('Delivery request not found');
-        if (request.state === DeliveryRequestStates.PREPARING) return;
-
-        await createEvent(
-            knownEvents.delivery.requestPreparingV1(requestId, {
-                status: DeliveryRequestStates.PREPARING,
-            }),
-            tx,
-        );
-    });
+export async function confirmDeliveryRequest(requestId: string) {
+    await setDeliveryRequestProgress(
+        requestId,
+        DeliveryRequestStates.CONFIRMED,
+    );
 }
 
-// Ready a delivery request
-export async function readyDeliveryRequest(requestId: string): Promise<void> {
-    await withDeliveryDispatchTransaction(async (tx) => {
-        const request = await getDeliveryRequestCore(requestId, tx);
-        if (!request) throw new Error('Delivery request not found');
-        if (request.state === DeliveryRequestStates.READY) return;
+export async function prepareDeliveryRequest(requestId: string) {
+    await setDeliveryRequestProgress(
+        requestId,
+        DeliveryRequestStates.PREPARING,
+    );
+}
 
-        await createEvent(
-            knownEvents.delivery.requestReadyV1(requestId, {
-                status: DeliveryRequestStates.READY,
-            }),
-            tx,
-        );
+export async function readyDeliveryRequest(requestId: string) {
+    await setDeliveryRequestProgress(requestId, DeliveryRequestStates.READY);
+}
+
+// Compare the reviewed snapshot under the same lock as the write. A retry or a
+// second admin submitting an old preview cannot advance a request twice.
+export async function advanceDeliveryRequestFromState({
+    id,
+    state,
+    slotId,
+}: {
+    id: string;
+    state: string;
+    slotId: number | null;
+}) {
+    return withDeliveryDispatchTransaction(async (tx) => {
+        const request = await getDeliveryRequestCore(id, tx);
+        if (
+            !request ||
+            request.state !== state ||
+            (request.slot?.id ?? null) !== slotId
+        ) {
+            return false;
+        }
+        switch (state) {
+            case DeliveryRequestStates.PENDING:
+                await createEvent(progressEvents.confirmed(id), tx);
+                break;
+            case DeliveryRequestStates.CONFIRMED:
+                await createEvent(progressEvents.preparing(id), tx);
+                break;
+            case DeliveryRequestStates.PREPARING:
+                await createEvent(progressEvents.ready(id), tx);
+                break;
+            case DeliveryRequestStates.READY:
+                await fulfillDeliveryRequest(id, undefined, tx);
+                break;
+            default:
+                return false;
+        }
+        return true;
     });
 }
 

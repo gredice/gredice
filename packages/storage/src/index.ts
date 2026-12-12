@@ -47,6 +47,7 @@ export * from './repositories/accountDeletionRepo';
 export * from './repositories/accountInvitationsRepo';
 export * from './repositories/accountsRepo';
 export * from './repositories/achievementsRepo';
+export * from './repositories/adminFinanceRepo';
 export * from './repositories/adventCampaignsRepo';
 export * from './repositories/adventPhysicalGiftsRepo';
 export * from './repositories/adventRemindersRepo';

@@ -1,8 +1,4 @@
-import {
-    type EmailStatus,
-    emailStatusEnum,
-    getEmailMessages,
-} from '@gredice/storage';
+import { emailStatusEnum, getEmailMessages } from '@gredice/storage';
 import { Card, CardOverflow } from '@gredice/ui/Card';
 import { Chip } from '@gredice/ui/Chip';
 import { LocalDateTime } from '@gredice/ui/LocalDateTime';
@@ -12,41 +8,15 @@ import { Typography } from '@gredice/ui/Typography';
 import Link from 'next/link';
 import { NoDataPlaceholder } from '../../../../components/shared/placeholders/NoDataPlaceholder';
 import { auth } from '../../../../lib/auth/auth';
+import { listHref } from '../../../../lib/utils/listQuery';
 import { KnownPages } from '../../../../src/KnownPages';
+import { EmailNavigation } from '../EmailNavigation';
 import { EmailStatusBadge } from './EmailStatusBadge';
+import { emailListQuery } from './emailListQuery';
 
 export const dynamic = 'force-dynamic';
 
 const STATUS_OPTIONS = ['all', ...emailStatusEnum.enumValues] as const;
-
-type StatusOption = (typeof STATUS_OPTIONS)[number];
-
-function isEmailStatus(value: string): value is EmailStatus {
-    return emailStatusEnum.enumValues.includes(value as EmailStatus);
-}
-
-function buildStatusHref(status: StatusOption) {
-    if (status === 'all') {
-        return KnownPages.CommunicationEmails;
-    }
-
-    const search = new URLSearchParams({ status }).toString();
-    return `${KnownPages.CommunicationEmails}?${search}` as const;
-}
-
-function buildPageHref(page: number, status?: EmailStatus) {
-    const params = new URLSearchParams();
-    if (status) {
-        params.set('status', status);
-    }
-    if (page > 1) {
-        params.set('page', page.toString());
-    }
-    const search = params.toString();
-    return search
-        ? `${KnownPages.CommunicationEmails}?${search}`
-        : KnownPages.CommunicationEmails;
-}
 
 function formatRecipients(
     addresses: { address: string; displayName?: string | null }[],
@@ -92,16 +62,9 @@ export default async function EmailsPage({
 }) {
     await auth(['admin']);
 
-    const params = await searchParams;
-    const statusParam =
-        typeof params.status === 'string' ? params.status : undefined;
-    const selectedStatus =
-        statusParam && isEmailStatus(statusParam) ? statusParam : undefined;
-
-    const pageParam = typeof params.page === 'string' ? params.page : undefined;
-    const currentPage = pageParam
-        ? Math.max(1, Number.parseInt(pageParam, 10))
-        : 1;
+    const query = emailListQuery(await searchParams);
+    const currentPage = query.page;
+    const selectedStatus = query.status || undefined;
     const offset = (currentPage - 1) * ITEMS_PER_PAGE;
 
     // Fetch one extra item to check if there are more pages
@@ -116,6 +79,7 @@ export default async function EmailsPage({
 
     return (
         <Stack spacing={4}>
+            <EmailNavigation current="CommunicationEmails" query={query} />
             <Row spacing={2}>
                 <Chip color="primary">{emails.length}</Chip>
             </Row>
@@ -139,7 +103,9 @@ export default async function EmailsPage({
                     return (
                         <Link
                             key={option}
-                            href={buildStatusHref(option)}
+                            href={listHref(KnownPages.CommunicationEmails, {
+                                status: option === 'all' ? '' : option,
+                            })}
                             prefetch={false}
                         >
                             <Chip
@@ -156,10 +122,18 @@ export default async function EmailsPage({
             <Card>
                 <CardOverflow>
                     {emails.length === 0 ? (
-                        <div className="p-4">
+                        <div className="space-y-2 p-4 text-center">
                             <NoDataPlaceholder>
                                 Trenutno nema emailova za prikaz.
                             </NoDataPlaceholder>
+                            {(selectedStatus || currentPage > 1) && (
+                                <Link
+                                    className="text-sm underline"
+                                    href={KnownPages.CommunicationEmails}
+                                >
+                                    Prikaži sve emailove
+                                </Link>
+                            )}
                         </div>
                     ) : (
                         <ul className="divide-y">
@@ -195,8 +169,11 @@ export default async function EmailsPage({
                                                         className="min-w-0"
                                                     >
                                                         <Link
-                                                            href={KnownPages.CommunicationEmail(
-                                                                email.id,
+                                                            href={listHref(
+                                                                KnownPages.CommunicationEmail(
+                                                                    email.id,
+                                                                ),
+                                                                query,
                                                             )}
                                                             className="break-words text-primary underline-offset-2 hover:underline [overflow-wrap:anywhere]"
                                                         >
@@ -324,10 +301,10 @@ export default async function EmailsPage({
                 <Row spacing={4} className="justify-center items-center">
                     {currentPage > 1 && (
                         <Link
-                            href={buildPageHref(
-                                currentPage - 1,
-                                selectedStatus,
-                            )}
+                            href={listHref(KnownPages.CommunicationEmails, {
+                                ...query,
+                                page: currentPage - 1,
+                            })}
                         >
                             <Chip className="cursor-pointer">← Prethodna</Chip>
                         </Link>
@@ -337,10 +314,10 @@ export default async function EmailsPage({
                     </Typography>
                     {hasMorePages && (
                         <Link
-                            href={buildPageHref(
-                                currentPage + 1,
-                                selectedStatus,
-                            )}
+                            href={listHref(KnownPages.CommunicationEmails, {
+                                ...query,
+                                page: currentPage + 1,
+                            })}
                         >
                             <Chip className="cursor-pointer">Sljedeća →</Chip>
                         </Link>

@@ -1,23 +1,28 @@
 'use client';
 
 import {
-    type TableFilterProps as BaseTableFilterProps,
     type FilterOption,
-    TIME_FILTER_OPTIONS,
+    TIME_FILTER_OPTIONS as timeOptions,
     TableFilter as UiTableFilter,
 } from '@gredice/ui/TableFilter';
 import type { Route } from 'next';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useMemo } from 'react';
+import { filterQuery, readFilters } from './filterQuery';
 
 export type { FilterOption };
-export { TIME_FILTER_OPTIONS };
+export const TIME_FILTER_OPTIONS: FilterOption = {
+    ...timeOptions,
+    label: 'Razdoblje',
+    activeLabel: null,
+    options: timeOptions.options.map((option) => ({
+        ...option,
+        value: option.value || 'all',
+    })),
+};
 
-export interface TableFilterProps
-    extends Omit<
-        BaseTableFilterProps,
-        'currentFilters' | 'onFilterChange' | 'onClearAll'
-    > {
+export interface TableFilterProps {
+    filters: FilterOption[];
+    className?: string;
     defaultValues?: Record<string, string>;
     onFiltersChange?: (filters: Record<string, string>) => void;
 }
@@ -31,55 +36,45 @@ export function TableFilter({
     const router = useRouter();
     const searchParams = useSearchParams();
     const pathname = usePathname();
+    const currentFilters = readFilters(filters, defaultValues, searchParams);
 
-    const currentFilters = useMemo(() => {
-        const filtersObj: Record<string, string> = {};
-        filters.forEach((filter) => {
-            const urlValue = searchParams.get(filter.key);
-            const value = urlValue || defaultValues[filter.key] || '';
-            if (value) {
-                filtersObj[filter.key] = value;
-            }
+    function update(changes: Record<string, string> | 'reset') {
+        const params = filterQuery(searchParams.toString(), filters, changes);
+        router.push(`${pathname}${params.size ? `?${params}` : ''}` as Route, {
+            scroll: false,
         });
-        return filtersObj;
-    }, [searchParams, filters, defaultValues]);
+        onFiltersChange?.(readFilters(filters, defaultValues, params));
+    }
 
-    const updateFilters = useCallback(
-        (key: string, value: string) => {
-            const params = new URLSearchParams(searchParams.toString());
-            if (value) {
-                params.set(key, value);
-            } else {
-                params.delete(key);
-            }
-
-            const query = params.toString();
-            router.push(`${pathname}${query ? `?${query}` : ''}` as Route);
-
-            const newFilters: Record<string, string> = {};
-            filters.forEach((filter: FilterOption) => {
-                const filterValue =
-                    key === filter.key ? value : searchParams.get(filter.key);
-                if (filterValue) {
-                    newFilters[filter.key] = filterValue;
-                }
-            });
-            onFiltersChange?.(newFilters);
-        },
-        [searchParams, router, pathname, onFiltersChange, filters],
-    );
-
-    const clearAllFilters = useCallback(() => {
-        router.push(pathname as Route);
-        onFiltersChange?.({});
-    }, [router, onFiltersChange, pathname]);
+    const choices = filters.map((filter) => {
+        const value = currentFilters[filter.key];
+        if (
+            filter.key !== 'from' ||
+            !value ||
+            !/^\d{4}-\d{2}-\d{2}\.\.\d{4}-\d{2}-\d{2}$/.test(value)
+        )
+            return filter;
+        const label = value
+            .split('..')
+            .map((date) => `${date.split('-').reverse().join('.')}.`)
+            .join(' – ');
+        return { ...filter, options: [{ value, label }, ...filter.options] };
+    });
 
     return (
         <UiTableFilter
-            filters={filters}
+            filters={choices}
             currentFilters={currentFilters}
-            onFilterChange={updateFilters}
-            onClearAll={clearAllFilters}
+            onFilterChange={(key, value) => update({ [key]: value })}
+            onApply={update}
+            onClearAll={() =>
+                update(Object.fromEntries(filters.map(({ key }) => [key, ''])))
+            }
+            onReset={
+                Object.values(defaultValues).some(Boolean)
+                    ? () => update('reset')
+                    : undefined
+            }
             className={className}
         />
     );

@@ -50,7 +50,8 @@ export function VerifyOperationModal({
         <Button
             variant="solid"
             color="success"
-            size="xs"
+            size="sm"
+            className="min-h-10"
             title="Verificiraj radnju"
             loading={isSubmitting}
             onClick={onClick}

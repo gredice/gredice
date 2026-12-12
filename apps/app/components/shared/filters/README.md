@@ -1,14 +1,10 @@
 # TableFilter Component
 
-A reusable Notion-style filter component for tables that works with URL search parameters.
+Admin filters keep their current values in the URL. Desktop uses a dropdown. On phones, the sheet applies every selection in one navigation.
 
-## Features
+## URL behavior
 
-- 🎯 **Notion-style UI** - Clean dropdown interface with nested options
-- 🔄 **URL-based** - Filters persist in URL, allowing bookmarking and sharing
-- ⚡ **Extensible** - Easy to add new filter types
-- 🎨 **Active filter chips** - Visual indicators of applied filters
-- 🧹 **Clear all** - One-click filter reset
+A missing parameter inherits the corresponding value in `defaultValues`. A filter with a non-empty default needs an explicit `all` option. Removing a chip and choosing *Očisti filtre* both select that option. *Vrati zadano* removes the owned parameters. A change drops the cursor and page number and keeps other state, including list search and operation selection.
 
 ## Basic Usage
 
@@ -52,6 +48,7 @@ Available time options:
 - Today
 - Yesterday
 - Last 7 days
+- Last 14 days
 - Last 30 days
 - Last 90 days
 - This month
@@ -61,21 +58,13 @@ Available time options:
 
 ### Converting Time Filters
 
-Use `getDateFromTimeFilter()` to convert filter values to Date objects:
+Use `getTimeFilterRange` in the server component. Dates are inclusive Zagreb calendar days. For database queries apply both bounds. Dashboard links use `from=YYYY-MM-DD..YYYY-MM-DD` and totals use `from=all`.
 
 ```tsx
-import { getDateFromTimeFilter } from '../lib/utils/timeFilters';
-// or
-import { getDateFromTimeFilter } from '../shared/filters';
+import { getTimeFilterRange, inTimeFilterRange } from '../../../lib/utils/timeFilters';
 
-// In your server component
-export default async function MyPage({ searchParams }) {
-    const fromFilter = searchParams.from;
-    const fromDate = getDateFromTimeFilter(fromFilter);
-
-    // Pass to your data fetching function
-    const data = await getData({ from: fromDate });
-}
+const range = getTimeFilterRange(typeof params.from === 'string' ? params.from : 'last-30-days');
+const visible = records.filter(record => inTimeFilterRange(record.createdAt, range));
 ```
 
 ## Server Components with Search Params
@@ -149,28 +138,9 @@ The component uses Tailwind classes and can be customized:
 
 ## Examples
 
-### Operations Table (Current Implementation)
+### Operations
 
-```tsx
-// page.tsx
-export default async function OperationsPage({ searchParams }) {
-    const params = await searchParams;
-    const fromDate = getDateFromTimeFilter(params.from);
-
-    return (
-        <div>
-            <OperationsFilters />
-            <OperationsTable fromDate={fromDate} />
-        </div>
-    );
-}
-
-// OperationsFilters.tsx
-('use client');
-export function OperationsFilters() {
-    return <TableFilter filters={[TIME_FILTER_OPTIONS]} />;
-}
-```
+The [operations page](../../../app/admin/operations/page.tsx) and [cursor endpoint](../../../app/api/admin/operations/route.ts) share a 14-day default. [OperationsFilters](../../../app/admin/operations/OperationsFilters.tsx) keeps the operation selection alongside the time and record type filters.
 
 ### Users Table with Multiple Filters
 
@@ -209,6 +179,7 @@ export function UsersFilters() {
 | ------------------ | ------------------------------------------- | ------------------------------ |
 | `filters`          | `FilterOption[]`                            | Array of filter configurations |
 | `onFiltersChange?` | `(filters: Record<string, string>) => void` | Callback when filters change   |
+| `defaultValues?` | `Record<string, string>` | Values for missing parameters |
 | `className?`       | `string`                                    | Additional CSS classes         |
 
 ### FilterOption Interface
@@ -228,5 +199,5 @@ interface FilterOption {
 
 ### Helper Functions
 
-- `getDateFromTimeFilter(value: string): Date | undefined` - Convert time filter to Date
+- `getTimeFilterRange(value: string)` returns optional `fromDate` and `toDate` bounds.
 - `TIME_FILTER_OPTIONS: FilterOption` - Predefined time filter configuration

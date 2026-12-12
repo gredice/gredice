@@ -27,8 +27,10 @@ function operationActionPayload(operation: OperationsListOperationRow) {
 
 export function OperationListItem({
     operation,
+    list,
 }: {
     operation: OperationsListOperation;
+    list: Record<string, string>;
 }) {
     const actionPayload =
         operation.kind === 'operation'
@@ -37,6 +39,7 @@ export function OperationListItem({
 
     return (
         <OperationListItemContent
+            list={list}
             operation={operation}
             actions={
                 operation.kind === 'operation' && actionPayload ? (

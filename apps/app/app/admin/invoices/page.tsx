@@ -1,15 +1,19 @@
-import { Card, CardOverflow } from '@gredice/ui/Card';
 import { IconButton } from '@gredice/ui/IconButton';
 import { Add } from '@gredice/ui/icons';
 import { Stack } from '@gredice/ui/Stack';
 import { AdminPageHeader } from '../../../components/admin/navigation';
 import { auth } from '../../../lib/auth/auth';
+import type { ListSearchParams } from '../../../lib/utils/listQuery';
 import { KnownPages } from '../../../src/KnownPages';
-import { InvoicesTable } from './InvoicesTable';
+import { FinanceList } from '../billing/FinanceList';
 
 export const dynamic = 'force-dynamic';
 
-export default async function InvoicesPage() {
+export default async function InvoicesPage({
+    searchParams,
+}: {
+    searchParams: Promise<ListSearchParams>;
+}) {
     await auth(['admin']);
 
     return (
@@ -26,11 +30,7 @@ export default async function InvoicesPage() {
                     </IconButton>
                 }
             />
-            <Card>
-                <CardOverflow>
-                    <InvoicesTable />
-                </CardOverflow>
-            </Card>
+            <FinanceList kind="invoices" params={await searchParams} />
         </Stack>
     );
 }

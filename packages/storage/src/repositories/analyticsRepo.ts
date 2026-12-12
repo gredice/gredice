@@ -1,4 +1,5 @@
-import { and, count, eq, gte, lt, lte, sql } from 'drizzle-orm';
+import { and, count, eq, gte, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
     accounts,
     accountUsers,
@@ -59,79 +60,69 @@ function calculateActiveUsersMetrics(
     };
 }
 
-export async function getAnalyticsTotals(days: number = 7) {
+export async function getAnalyticsTotals(
+    period: number | { from: Date; to: Date } = 7,
+) {
     const now = new Date();
-    const beforeDate = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+    const { from, to } =
+        typeof period === 'number'
+            ? {
+                  from: new Date(now.getTime() - period * 24 * 60 * 60 * 1000),
+                  to: now,
+              }
+            : period;
+
+    function totals(createdAt: AnyPgColumn) {
+        return {
+            count: count(),
+            before: count(sql`case when ${lt(createdAt, from)} then 1 end`),
+            created: count(
+                sql`case when ${and(gte(createdAt, from), lte(createdAt, to))} then 1 end`,
+            ),
+        };
+    }
     const lastMonthThreshold = new Date(
         now.getTime() - 30 * 24 * 60 * 60 * 1000,
     );
 
     const [
         usersCount,
-        usersBeforeCount,
         accountsCount,
-        accountsBeforeCount,
         farmsCount,
-        farmsBeforeCount,
         gardensCount,
-        gardensBeforeCount,
         blocksCount,
-        blocksBeforeCount,
         eventsCount,
-        eventsBeforeCount,
         raisedBedsCount,
-        raisedBedsBeforeCount,
         transactionsCount,
-        transactionsBeforeCount,
         deliveryRequestsCount,
-        deliveryRequestsBeforeCount,
         activeUsersRows,
     ] = await Promise.all([
-        storage().select({ count: count() }).from(users),
+        storage().select(totals(users.createdAt)).from(users),
+        storage().select(totals(accounts.createdAt)).from(accounts),
+        storage().select(totals(farms.createdAt)).from(farms),
+        storage().select(totals(gardens.createdAt)).from(gardens),
+        storage().select(totals(gardenBlocks.createdAt)).from(gardenBlocks),
+        storage().select(totals(events.createdAt)).from(events),
         storage()
-            .select({ count: count() })
-            .from(users)
-            .where(lt(users.createdAt, beforeDate)),
-        storage().select({ count: count() }).from(accounts),
-        storage()
-            .select({ count: count() })
-            .from(accounts)
-            .where(lt(accounts.createdAt, beforeDate)),
-        storage().select({ count: count() }).from(farms),
-        storage()
-            .select({ count: count() })
-            .from(farms)
-            .where(lt(farms.createdAt, beforeDate)),
-        storage().select({ count: count() }).from(gardens),
-        storage()
-            .select({ count: count() })
-            .from(gardens)
-            .where(lt(gardens.createdAt, beforeDate)),
-        storage().select({ count: count() }).from(gardenBlocks),
-        storage()
-            .select({ count: count() })
-            .from(gardenBlocks)
-            .where(lt(gardenBlocks.createdAt, beforeDate)),
-        storage().select({ count: count() }).from(events),
-        storage()
-            .select({ count: count() })
-            .from(events)
-            .where(lt(events.createdAt, beforeDate)),
-        storage().select({ count: count() }).from(raisedBeds),
-        storage()
-            .select({ count: count() })
+            .select(totals(raisedBeds.createdAt))
             .from(raisedBeds)
-            .where(lt(raisedBeds.createdAt, beforeDate)),
-        storage().select({ count: count() }).from(transactions),
+            .leftJoin(gardens, eq(raisedBeds.gardenId, gardens.id))
+            .where(
+                and(
+                    eq(raisedBeds.isDeleted, false),
+                    or(
+                        isNull(raisedBeds.gardenId),
+                        eq(gardens.isSandbox, false),
+                    ),
+                ),
+            ),
         storage()
-            .select({ count: count() })
+            .select(totals(transactions.createdAt))
             .from(transactions)
-            .where(lt(transactions.createdAt, beforeDate)),
-        storage().select({ count: count() }).from(deliveryRequests),
+            .where(eq(transactions.isDeleted, false)),
         storage()
-            .select({ count: count() })
-            .from(deliveryRequests)
-            .where(lt(deliveryRequests.createdAt, beforeDate)),
+            .select(totals(deliveryRequests.createdAt))
+            .from(deliveryRequests),
         storage()
             .select({
                 userId: accountUsers.userId,
@@ -157,23 +148,34 @@ export async function getAnalyticsTotals(days: number = 7) {
 
     return {
         users: usersCount[0].count,
-        usersBefore: usersBeforeCount[0].count,
+        usersBefore: usersCount[0].before,
         accounts: accountsCount[0].count,
-        accountsBefore: accountsBeforeCount[0].count,
+        accountsBefore: accountsCount[0].before,
         farms: farmsCount[0].count,
-        farmsBefore: farmsBeforeCount[0].count,
+        farmsBefore: farmsCount[0].before,
         gardens: gardensCount[0].count,
-        gardensBefore: gardensBeforeCount[0].count,
+        gardensBefore: gardensCount[0].before,
         blocks: blocksCount[0].count,
-        blocksBefore: blocksBeforeCount[0].count,
+        blocksBefore: blocksCount[0].before,
         events: eventsCount[0].count,
-        eventsBefore: eventsBeforeCount[0].count,
+        eventsBefore: eventsCount[0].before,
         raisedBeds: raisedBedsCount[0].count,
-        raisedBedsBefore: raisedBedsBeforeCount[0].count,
+        raisedBedsBefore: raisedBedsCount[0].before,
         transactions: transactionsCount[0].count,
-        transactionsBefore: transactionsBeforeCount[0].count,
+        transactionsBefore: transactionsCount[0].before,
         deliveryRequests: deliveryRequestsCount[0].count,
-        deliveryRequestsBefore: deliveryRequestsBeforeCount[0].count,
+        deliveryRequestsBefore: deliveryRequestsCount[0].before,
+        created: {
+            users: usersCount[0].created,
+            accounts: accountsCount[0].created,
+            farms: farmsCount[0].created,
+            gardens: gardensCount[0].created,
+            blocks: blocksCount[0].created,
+            events: eventsCount[0].created,
+            raisedBeds: raisedBedsCount[0].created,
+            transactions: transactionsCount[0].created,
+            deliveryRequests: deliveryRequestsCount[0].created,
+        },
         activeUsers,
     };
 }

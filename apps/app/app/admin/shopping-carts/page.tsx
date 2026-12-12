@@ -1,20 +1,14 @@
-import { Card, CardOverflow } from '@gredice/ui/Card';
-import { Stack } from '@gredice/ui/Stack';
 import { auth } from '../../../lib/auth/auth';
-import { ShoppingCartsTable } from './ShoppingCartsTable';
+import type { ListSearchParams } from '../../../lib/utils/listQuery';
+import { FinanceList } from '../billing/FinanceList';
 
 export const dynamic = 'force-dynamic';
 
-export default async function ShoppingCartsPage() {
+export default async function ShoppingCartsPage({
+    searchParams,
+}: {
+    searchParams: Promise<ListSearchParams>;
+}) {
     await auth(['admin']);
-
-    return (
-        <Stack spacing={4}>
-            <Card>
-                <CardOverflow>
-                    <ShoppingCartsTable />
-                </CardOverflow>
-            </Card>
-        </Stack>
-    );
+    return <FinanceList kind="shopping-carts" params={await searchParams} />;
 }

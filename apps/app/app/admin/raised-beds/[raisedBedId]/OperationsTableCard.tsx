@@ -13,6 +13,7 @@ import {
     scrollableTableCardOverflowClassName,
 } from '../../../../components/admin/cards/tableCardLayout';
 import { OperationsTable } from '../../../../components/operations/OperationsTable';
+import type { RaisedBedHistory } from '../../../../components/raised-beds/LoadOlderHistory';
 import { OperationCreateModal } from './OperationCreateModal';
 
 export function OperationsTableCard({
@@ -21,15 +22,17 @@ export function OperationsTableCard({
     isRaisedBedAbandoned,
     raisedBedId,
     raisedBedFieldId,
+    history,
 }: {
     accountId: string;
     gardenId?: number;
     isRaisedBedAbandoned?: boolean;
     raisedBedId?: number;
     raisedBedFieldId?: number;
+    history?: RaisedBedHistory;
 }) {
     return (
-        <Card className={scrollableTableCardClassName}>
+        <Card className={history ? undefined : scrollableTableCardClassName}>
             <CardHeader>
                 <Row justifyContent="space-between">
                     <CardTitle>Radnje</CardTitle>
@@ -43,7 +46,7 @@ export function OperationsTableCard({
                     )}
                 </Row>
             </CardHeader>
-            {isRaisedBedAbandoned && (
+            {isRaisedBedAbandoned && !history && (
                 <div className="px-4 pb-4">
                     <Alert
                         color="warning"
@@ -60,8 +63,13 @@ export function OperationsTableCard({
                     </Alert>
                 </div>
             )}
-            <CardOverflow className={scrollableTableCardOverflowClassName}>
+            <CardOverflow
+                className={
+                    history ? undefined : scrollableTableCardOverflowClassName
+                }
+            >
                 <OperationsTable
+                    history={history}
                     accountId={accountId}
                     gardenId={gardenId}
                     raisedBedId={raisedBedId}

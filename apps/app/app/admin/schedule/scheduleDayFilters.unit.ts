@@ -8,7 +8,10 @@ import {
     getScheduledSelectedPlantingsForDay,
     type SelectedPlantingScheduleFilterSource,
 } from './scheduleDayFilters.ts';
-import { getScheduleOperationHref } from './scheduleOperationLinks.ts';
+import {
+    getScheduleOperationHref,
+    getScheduleReturnHref,
+} from './scheduleOperationLinks.ts';
 import {
     isDayBulkFieldApprovalTargetVisible,
     isDayBulkFieldAssignmentTargetVisible,
@@ -562,6 +565,34 @@ test('selected calendar day does not shift in a time zone west of UTC', () => {
 
 test('schedule operation links point to internal operation details', () => {
     assert.equal(getScheduleOperationHref(123), '/admin/operations/123');
+    assert.equal(
+        getScheduleOperationHref(123, {
+            dateKey: '2026-03-18',
+            group: 'bed-45',
+        }),
+        '/admin/operations/123?scheduleDate=2026-03-18&scheduleGroup=bed-45',
+    );
+    assert.equal(
+        getScheduleReturnHref({
+            scheduleDate: '2026-03-18',
+            scheduleGroup: 'bed-45',
+        }),
+        '/admin/schedule?date=2026-03-18#2026-03-18-bed-45',
+    );
+    assert.equal(
+        getScheduleReturnHref({
+            scheduleDate: '2026-02-31',
+            scheduleGroup: 'farm-1',
+        }),
+        null,
+    );
+    assert.equal(
+        getScheduleReturnHref({
+            scheduleDate: '2026-03-18',
+            scheduleGroup: 'https://example.test/',
+        }),
+        null,
+    );
 });
 
 test('day operation bulk actions honor optimistic terminal statuses', () => {

@@ -23,6 +23,7 @@ type OperationAssignmentTarget = BulkOperationTarget & {
 };
 
 interface ScheduleDayOperationsBulkActionsProps {
+    dateKey: string;
     photoOperationTargets: BulkPhotoOperationTarget[];
     operationsToApprove: BulkOperationTarget[];
     operationsToAssign: OperationAssignmentTarget[];
@@ -31,6 +32,7 @@ interface ScheduleDayOperationsBulkActionsProps {
 }
 
 export function ScheduleDayOperationsBulkActions({
+    dateKey,
     photoOperationTargets,
     operationsToApprove,
     operationsToAssign,
@@ -58,26 +60,34 @@ export function ScheduleDayOperationsBulkActions({
         isDayBulkOperationCancelTargetVisible(getOperationPatch(operation.id)),
     );
 
+    const targetLabel = `za cijeli dan · Radnje (${dateKey})`;
     return (
         <>
-            <BulkPhotoOperationImportModal targets={photoOperationTargets} />
+            <BulkPhotoOperationImportModal
+                targets={photoOperationTargets}
+                dateKey={dateKey}
+            />
             <BulkApproveRaisedBedButton
                 physicalId="dan"
+                targetLabel={targetLabel}
                 fields={[]}
                 operations={visibleOperationsToApprove}
             />
             <BulkAssignRaisedBedButton
                 physicalId="dan"
+                targetLabel={targetLabel}
                 fields={[]}
                 operations={visibleOperationsToAssign}
             />
             <BulkRescheduleRaisedBedButton
                 physicalId="dan"
+                targetLabel={targetLabel}
                 fields={[]}
                 operations={visibleOperationsToReschedule}
             />
             <BulkCancelRaisedBedButton
                 physicalId="dan"
+                targetLabel={targetLabel}
                 fields={[]}
                 operations={visibleOperationsToCancel}
             />

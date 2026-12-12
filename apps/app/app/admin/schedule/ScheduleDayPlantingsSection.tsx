@@ -1,5 +1,4 @@
 import { getAssignableFarmUsersByRaisedBedFieldIds } from '@gredice/storage';
-import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { RaisedBedPlantingScheduleSection } from './RaisedBedPlantingScheduleSection';
@@ -23,7 +22,7 @@ interface ScheduleDayPlantingsSectionProps {
     date: Date;
 }
 
-export async function ScheduleDayPlantingsSection({
+export async function getScheduleDayPlantingsSection({
     isToday,
     date,
 }: ScheduleDayPlantingsSectionProps) {
@@ -189,91 +188,104 @@ export async function ScheduleDayPlantingsSection({
                 : [];
         });
 
-    return (
-        <Stack spacing={4}>
-            <Row spacing={2} alignItems="center" className="w-full">
-                <Typography level="h6" className="grow">
+    return {
+        actions: (
+            <>
+                <div className="border-t px-3 pt-2 text-xs font-medium text-muted-foreground">
                     Sijanje
-                </Typography>
-                <Row spacing={1} className="ml-auto shrink-0">
-                    <ScheduleDayPlantingsBulkActions
-                        fieldsToApprove={dayFieldsToApprove}
-                        fieldsToAssign={dayFieldsToAssign}
-                        fieldsToReschedule={dayFieldsToReschedule}
-                        fieldsToCancel={dayFieldsToCancel}
-                    />
-                </Row>
-            </Row>
-            {raisedBedGroups.map(({ key, physicalId, raisedBeds: beds }) => {
-                const bedIds = new Set(beds.map((bed) => bed.id));
-                const firstBedId = beds[0].id;
-                const selectedPlantingItems =
-                    scheduledSelectedPlantings.flatMap(
-                        ({ planting, raisedBedId }) => {
-                            if (!bedIds.has(raisedBedId)) {
-                                return [];
-                            }
-                            const physicalPositionNumbers =
-                                planting.memberships.flatMap((membership) => {
-                                    if (
-                                        !bedIds.has(
-                                            membership.raisedBedField
-                                                .raisedBedId,
-                                        )
-                                    ) {
+                </div>
+                <ScheduleDayPlantingsBulkActions
+                    dateKey={dateKey}
+                    fieldsToApprove={dayFieldsToApprove}
+                    fieldsToAssign={dayFieldsToAssign}
+                    fieldsToReschedule={dayFieldsToReschedule}
+                    fieldsToCancel={dayFieldsToCancel}
+                />
+            </>
+        ),
+        content: (
+            <Stack spacing={4}>
+                <Typography level="h6">Sijanje</Typography>
+                {raisedBedGroups.map(
+                    ({ key, physicalId, raisedBeds: beds }) => {
+                        const bedIds = new Set(beds.map((bed) => bed.id));
+                        const firstBedId = beds[0].id;
+                        const selectedPlantingItems =
+                            scheduledSelectedPlantings.flatMap(
+                                ({ planting, raisedBedId }) => {
+                                    if (!bedIds.has(raisedBedId)) {
                                         return [];
                                     }
-                                    return [
-                                        membership.raisedBedField
-                                            .positionIndex +
-                                            (membership.raisedBedField
-                                                .raisedBedId === firstBedId
-                                                ? 1
-                                                : 10),
-                                    ];
-                                });
-                            const plantName = plantSorts.get(
-                                planting.plantSortId,
-                            )?.name;
-                            const item = buildAdminSelectedPlantingScheduleItem(
-                                {
-                                    physicalPositionNumbers,
-                                    planting,
-                                    plantName,
-                                    raisedBedId,
+                                    const physicalPositionNumbers =
+                                        planting.memberships.flatMap(
+                                            (membership) => {
+                                                if (
+                                                    !bedIds.has(
+                                                        membership
+                                                            .raisedBedField
+                                                            .raisedBedId,
+                                                    )
+                                                ) {
+                                                    return [];
+                                                }
+                                                return [
+                                                    membership.raisedBedField
+                                                        .positionIndex +
+                                                        (membership
+                                                            .raisedBedField
+                                                            .raisedBedId ===
+                                                        firstBedId
+                                                            ? 1
+                                                            : 10),
+                                                ];
+                                            },
+                                        );
+                                    const plantName = plantSorts.get(
+                                        planting.plantSortId,
+                                    )?.name;
+                                    const item =
+                                        buildAdminSelectedPlantingScheduleItem({
+                                            physicalPositionNumbers,
+                                            planting,
+                                            plantName,
+                                            raisedBedId,
+                                        });
+                                    return item
+                                        ? [
+                                              {
+                                                  ...item,
+                                                  coverUrl: plantSorts.get(
+                                                      item.identity
+                                                          .expectedPlantSortId,
+                                                  )?.coverUrl,
+                                              },
+                                          ]
+                                        : [];
                                 },
                             );
-                            return item
-                                ? [
-                                      {
-                                          ...item,
-                                          coverUrl: plantSorts.get(
-                                              item.identity.expectedPlantSortId,
-                                          )?.coverUrl,
-                                      },
-                                  ]
-                                : [];
-                        },
-                    );
-                return (
-                    <RaisedBedPlantingScheduleSection
-                        key={key}
-                        dateKey={dateKey}
-                        timeZone={timeZone}
-                        physicalId={physicalId}
-                        firstBedId={firstBedId}
-                        scheduledFields={scheduleBedFields(
-                            beds,
-                            scheduledFields,
-                            plantSorts,
-                        )}
-                        scheduledSelectedPlantings={selectedPlantingItems}
-                        assignableFarmUsersByRaisedBedFieldId={
-                            assignableFarmUsersByRaisedBedFieldId
-                        }
-                    />
-                );
-            })}
-        </Stack>
-    );
+                        return (
+                            <RaisedBedPlantingScheduleSection
+                                key={key}
+                                dateKey={dateKey}
+                                timeZone={timeZone}
+                                physicalId={physicalId}
+                                firstBedId={firstBedId}
+                                scheduledFields={scheduleBedFields(
+                                    beds,
+                                    scheduledFields,
+                                    plantSorts,
+                                )}
+                                scheduledSelectedPlantings={
+                                    selectedPlantingItems
+                                }
+                                assignableFarmUsersByRaisedBedFieldId={
+                                    assignableFarmUsersByRaisedBedFieldId
+                                }
+                            />
+                        );
+                    },
+                )}
+            </Stack>
+        ),
+    };
 }

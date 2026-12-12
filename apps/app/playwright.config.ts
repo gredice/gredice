@@ -62,6 +62,21 @@ export const config: PlaywrightTestConfig = {
                             );
                         }
                         if (
+                            source === './actions' &&
+                            [
+                                '/DeliveryGroupReviewModal.tsx',
+                                '/NotificationComposerClient.tsx',
+                                '/EmailSendForm.tsx',
+                            ].some((name) => importer?.endsWith(name))
+                        ) {
+                            return fileURLToPath(
+                                new URL(
+                                    './playwright/adminReviewActionsMock.ts',
+                                    import.meta.url,
+                                ),
+                            );
+                        }
+                        if (
                             source.endsWith('/entityActions') &&
                             importer?.endsWith(
                                 '/navigation/EntityTypeNavList.tsx',

@@ -4,7 +4,10 @@ import { SidePanelToggleButton } from '@gredice/ui/SidePanelLayout';
 import { useEntityDetailsProperties } from './EntityDetailsPropertiesContext';
 
 export function EntityDetailsPropertiesToggle() {
-    const { isOpen, toggle } = useEntityDetailsProperties();
+    const { isDesktop, isOpen, toggle, setTriggerSlot } =
+        useEntityDetailsProperties();
+
+    if (!isDesktop) return <span ref={setTriggerSlot} className="contents" />;
 
     return (
         <SidePanelToggleButton

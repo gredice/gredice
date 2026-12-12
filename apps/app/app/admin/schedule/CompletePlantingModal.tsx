@@ -1,7 +1,6 @@
 'use client';
 
 import { Button } from '@gredice/ui/Button';
-import { Checkbox } from '@gredice/ui/Checkbox';
 import { Modal } from '@gredice/ui/Modal';
 import { Row } from '@gredice/ui/Row';
 import { RaisedBedLabel } from '@gredice/ui/raisedBeds';
@@ -53,12 +52,9 @@ export function CompletePlantingModal({
             open={open}
             onOpenChange={handleOpenChange}
             trigger={
-                <Checkbox
-                    checked={open}
-                    onCheckedChange={(checked: boolean) =>
-                        handleOpenChange(checked)
-                    }
-                />
+                <Button size="sm" variant="solid" className="min-h-10">
+                    Završi
+                </Button>
             }
         >
             <Stack spacing={4}>

@@ -101,8 +101,12 @@ test('dashboard destinations are keyboard-accessible links', async ({
 }) => {
     const dashboard = await mount(<AdminDashboardHarness />);
     for (const [name, href] of [
-        [/^Računi /, '/admin/accounts'],
-        [/^Korisnici /, '/admin/users'],
+        [/^Računi · Ukupno/, '/admin/accounts?from=all'],
+        [/^Korisnici · Ukupno/, '/admin/users?from=all'],
+        [
+            /^Korisnici · Novi u razdoblju/,
+            '/admin/users?from=2026-10-01..2026-10-30',
+        ],
         [/^Raspored$/, '/admin/schedule'],
         [/^Registracije$/, '/admin/statistics/users'],
     ] as const) {
@@ -114,4 +118,33 @@ test('dashboard destinations are keyboard-accessible links', async ({
     await expect(
         dashboard.getByRole('link', { name: /^(Blokovi|Događaji)/ }),
     ).toHaveCount(0);
+});
+
+test('dashboard links carry the visible dates and bypass independent list defaults', async ({
+    mount,
+}) => {
+    const dashboard = await mount(<AdminDashboardHarness days={7} />);
+    for (const [label, path, extra] of [
+        ['Računi', 'accounts', ''],
+        ['Korisnici', 'users', ''],
+        ['Farme', 'farms', ''],
+        ['Vrtovi', 'gardens', ''],
+        ['Gredice', 'raised-beds', '&status=all'],
+        ['Transakcije', 'transactions', ''],
+        ['Zahtjevi za dostavu', 'delivery/requests', '&status=all'],
+    ]) {
+        await expect(
+            dashboard.getByRole('link', {
+                name: new RegExp(`^${label} · Ukupno`),
+            }),
+        ).toHaveAttribute('href', `/admin/${path}?from=all${extra}`);
+        await expect(
+            dashboard.getByRole('link', {
+                name: new RegExp(`^${label} · Novi u razdoblju`),
+            }),
+        ).toHaveAttribute(
+            'href',
+            `/admin/${path}?from=2026-10-01..2026-10-07${extra}`,
+        );
+    }
 });

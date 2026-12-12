@@ -419,6 +419,14 @@ function ControlledTableFilter() {
             filters={tableFilters}
             currentFilters={currentFilters}
             onClearAll={() => setCurrentFilters({})}
+            onApply={(values) =>
+                setCurrentFilters(
+                    Object.fromEntries(
+                        Object.entries(values).filter(([, value]) => value),
+                    ),
+                )
+            }
+            onReset={() => setCurrentFilters({ status: 'ready' })}
             onFilterChange={(key, value) =>
                 setCurrentFilters((current) => {
                     if (!value) {

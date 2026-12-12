@@ -1,42 +1,22 @@
 import { getUsers } from '@gredice/storage';
 import { Card, CardOverflow } from '@gredice/ui/Card';
-import { Fence, Security, User } from '@gredice/ui/icons';
 import { LocalDateTime } from '@gredice/ui/LocalDateTime';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import Link from 'next/link';
 import { NoDataPlaceholder } from '../../../components/shared/placeholders/NoDataPlaceholder';
 import { auth } from '../../../lib/auth/auth';
-import { getDateFromTimeFilter } from '../../../lib/utils/timeFilters';
+import { listHref } from '../../../lib/utils/listQuery';
+import { memberQuery, recordSearch } from '../../../lib/utils/recordSearch';
+import {
+    getTimeFilterRange,
+    inTimeFilterRange,
+} from '../../../lib/utils/timeFilters';
 import { KnownPages } from '../../../src/KnownPages';
-import { UsersFilters } from './UsersFilters';
+import { MemberListTools } from './MemberListTools';
+import { getUserRoleMeta } from './userRoles';
 
 export const dynamic = 'force-dynamic';
-
-function getUserRoleMeta(role: string) {
-    switch (role) {
-        case 'admin':
-            return {
-                label: 'Administrator',
-                icon: <Security className="size-5" aria-hidden />,
-            };
-        case 'farmer':
-            return {
-                label: 'Poljoprivrednik',
-                icon: <Fence className="size-5" aria-hidden />,
-            };
-        case 'user':
-            return {
-                label: 'Korisnik',
-                icon: <User className="size-5" aria-hidden />,
-            };
-        default:
-            return {
-                label: role,
-                icon: <User className="size-5" aria-hidden />,
-            };
-    }
-}
 
 export default async function UsersPage({
     searchParams,
@@ -44,38 +24,21 @@ export default async function UsersPage({
     searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
     await auth(['admin']);
-    const params = await searchParams;
-
-    // Get filter parameters
-    const roleFilter = typeof params.role === 'string' ? params.role : '';
-    const fromFilter =
-        typeof params.from === 'string' ? params.from : 'last-30-days';
-    const fromDate = getDateFromTimeFilter(fromFilter);
-
-    // Get all users
-    const allUsers = await getUsers();
-
-    // Apply filters
-    let filteredUsers = allUsers;
-
-    // Apply role filter
-    if (roleFilter) {
-        filteredUsers = filteredUsers.filter(
-            (user) => user.role === roleFilter,
-        );
-    }
-
-    // Apply date filter
-    if (fromDate) {
-        filteredUsers = filteredUsers.filter((user) => {
-            return user.createdAt && user.createdAt >= fromDate;
-        });
-    }
+    const query = memberQuery(await searchParams);
+    const range = getTimeFilterRange(query.from || 'last-30-days');
+    const search = recordSearch(query.q, query.role);
+    const matches = (await getUsers()).filter(search.matchesUser);
+    const filteredUsers = matches.filter((user) =>
+        inTimeFilterRange(user.createdAt, range),
+    );
 
     return (
         <Stack spacing={4}>
-            <UsersFilters />
-
+            <MemberListTools
+                query={query}
+                visible={filteredUsers.length}
+                matches={matches.length}
+            />
             <Card>
                 <CardOverflow>
                     <div className="min-w-0">
@@ -107,12 +70,27 @@ export default async function UsersPage({
                                                     </span>
                                                     <Link
                                                         prefetch={false}
-                                                        href={KnownPages.User(
-                                                            user.id,
+                                                        href={listHref(
+                                                            KnownPages.User(
+                                                                user.id,
+                                                            ),
+                                                            query,
                                                         )}
-                                                        className="min-w-0 truncate text-sm font-medium text-primary underline-offset-4 hover:underline"
+                                                        className="flex min-h-11 min-w-0 flex-col justify-center break-all text-sm font-medium text-primary underline-offset-4 hover:underline"
                                                     >
-                                                        {user.userName}
+                                                        <span>
+                                                            {user.displayName ||
+                                                                user.userName}
+                                                        </span>
+                                                        <span className="text-xs font-normal text-muted-foreground">
+                                                            {user.displayName &&
+                                                            user.displayName !==
+                                                                user.userName
+                                                                ? `${user.userName} · `
+                                                                : ''}
+                                                            {role.label} ·{' '}
+                                                            {user.id}
+                                                        </span>
                                                     </Link>
                                                 </div>
                                                 <Typography

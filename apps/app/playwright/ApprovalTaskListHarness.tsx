@@ -90,30 +90,41 @@ const harvestedSpinach: AdminApprovalTask = {
 export function ApprovalTaskListHarness({
     single = false,
     grouped = false,
+    longQueue = false,
 }: {
     single?: boolean;
     grouped?: boolean;
+    longQueue?: boolean;
 }) {
     const [version, setVersion] = useState(0);
     const [refreshCount, setRefreshCount] = useState(0);
-    const visibleTasks = single
-        ? [wateringTask]
-        : grouped
-          ? [
-                {
-                    ...harvestedSpinach,
-                    id: 'approval:lettuce',
-                    requestId: 'lettuce',
-                    description: 'Polje 1: Salata',
-                    raisedBedId: 400,
-                    raisedBedPhysicalId: '10',
-                    receivedAt: new Date('2026-09-12T19:00:00Z'),
-                },
-                ...tasks,
-                harvestedSpinach,
-                { ...wateringTask, id: 'operation:farm', operationId: 43 },
-            ]
-          : tasks;
+    const visibleTasks = longQueue
+        ? Array.from({ length: 25 }, (_, i) =>
+              tasks.map((task) => ({
+                  ...task,
+                  id: `${task.id}-${i}`,
+                  raisedBedId: 300 + i,
+                  raisedBedPhysicalId: String(i + 1),
+              })),
+          ).flat()
+        : single
+          ? [wateringTask]
+          : grouped
+            ? [
+                  {
+                      ...harvestedSpinach,
+                      id: 'approval:lettuce',
+                      requestId: 'lettuce',
+                      description: 'Polje 1: Salata',
+                      raisedBedId: 400,
+                      raisedBedPhysicalId: '10',
+                      receivedAt: new Date('2026-09-12T19:00:00Z'),
+                  },
+                  ...tasks,
+                  harvestedSpinach,
+                  { ...wateringTask, id: 'operation:farm', operationId: 43 },
+              ]
+            : tasks;
     return (
         <AppRouterContext.Provider
             value={{
@@ -133,6 +144,18 @@ export function ApprovalTaskListHarness({
                     {refreshCount}
                 </span>
                 <ApprovalTaskList
+                    loadBedDetails={async (id) => ({
+                        name: `Pokusna gredica #${id}`,
+                        status: 'Aktivna',
+                        weeds: 'Bez korova',
+                        images: [
+                            {
+                                src: 'https://images.example.test/bean.png',
+                                alt: 'Fotografija gredice',
+                                dateLabel: '1. 9. 2026.',
+                            },
+                        ],
+                    })}
                     items={visibleTasks.map((task) => {
                         const versionedTask =
                             task.kind === 'scheduleOperationVerification'

@@ -30,11 +30,14 @@ import { NoDataPlaceholder } from '../../../../components/shared/placeholders/No
 import type { EntityStandardized } from '../../../../lib/@types/EntityStandardized';
 import { auth } from '../../../../lib/auth/auth';
 import { KnownPages } from '../../../../src/KnownPages';
+import { FinanceRecordHeader } from '../../billing/FinanceRecordHeader';
+import { cartUnitPrice } from '../cartPrice';
 
 export const dynamic = 'force-dynamic';
 
 export default async function ShoppingCartDetailsPage({
     params,
+    searchParams,
 }: PageProps<'/admin/shopping-carts/[cartId]'>) {
     const { cartId } = await params;
     const cartIdNumber = Number(cartId);
@@ -108,23 +111,8 @@ export default async function ShoppingCartDetailsPage({
               0)
             : 0;
 
-        // Calculate price based on entity type and amount
-        let unitPrice =
-            entity?.prices?.perPlant ||
-            entity?.prices?.perOperation ||
-            entity?.information?.plant?.prices?.perPlant ||
-            0;
-        let totalPrice = unitPrice * item.amount;
-
-        if (item.currency === 'sunflower') {
-            unitPrice = unitPrice * 1000;
-            totalPrice = totalPrice * 1000;
-        }
-
-        if (usesInventory) {
-            unitPrice = 0;
-            totalPrice = 0;
-        }
+        const unitPrice = cartUnitPrice(entity, item.currency) ?? 0;
+        const totalPrice = unitPrice * item.amount;
 
         return {
             ...item,
@@ -252,7 +240,6 @@ export default async function ShoppingCartDetailsPage({
                             items={[
                                 {
                                     label: <AdminBreadcrumbLevelSelector />,
-                                    href: KnownPages.ShoppingCarts,
                                 },
                                 { label: `Košarica ${cartIdNumber}` },
                             ]}
@@ -267,6 +254,12 @@ export default async function ShoppingCartDetailsPage({
                 />
 
                 {/* Cart Items */}
+                <FinanceRecordHeader
+                    kind="shopping-carts"
+                    reference={`Košarica #${cart.id}`}
+                    status={cart.status}
+                    params={await searchParams}
+                />
                 <EntityDetailsPropertiesLayout properties={propertiesPanel}>
                     <Card>
                         <CardOverflow>

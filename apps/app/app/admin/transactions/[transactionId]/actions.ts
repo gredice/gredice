@@ -1,29 +1,34 @@
 'use server';
 
 import { ensureInvoiceForTransaction, getTransaction } from '@gredice/storage';
+import type { Route } from 'next';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { auth } from '../../../../lib/auth/auth';
+import { listHref } from '../../../../lib/utils/listQuery';
 import { KnownPages } from '../../../../src/KnownPages';
-
-function invoiceGenerationErrorUrl(transactionId: number, message: string) {
-    const searchParams = new URLSearchParams({
-        invoiceGenerationError: message,
-    });
-    return `${KnownPages.Transaction(transactionId)}?${searchParams.toString()}`;
-}
+import { financeListContext } from '../../billing/financeQuery';
 
 export async function generateInvoiceForTransactionAction(
     transactionId: number,
+    params: ReturnType<typeof financeListContext>,
 ) {
     await auth(['admin']);
+    const context = params
+        ? financeListContext({ ...params, page: String(params.page) })
+        : undefined;
+    function invoiceGenerationErrorUrl(message: string) {
+        return listHref(KnownPages.Transaction(transactionId), {
+            ...context,
+            invoiceGenerationError: message,
+        });
+    }
 
-    let redirectTarget: string;
+    let redirectTarget: Route;
     try {
         const transaction = await getTransaction(transactionId);
         if (!transaction) {
             redirectTarget = invoiceGenerationErrorUrl(
-                transactionId,
                 'Transakcija nije pronađena.',
             );
         } else {
@@ -47,15 +52,15 @@ export async function generateInvoiceForTransactionAction(
                     reason: result.reason,
                     transactionId,
                 });
-                redirectTarget = invoiceGenerationErrorUrl(
-                    transactionId,
-                    result.message,
-                );
+                redirectTarget = invoiceGenerationErrorUrl(result.message);
             } else {
                 revalidatePath(KnownPages.Transaction(transactionId));
                 revalidatePath(KnownPages.Invoices);
                 revalidatePath(KnownPages.Invoice(result.invoiceId));
-                redirectTarget = KnownPages.Invoice(result.invoiceId);
+                redirectTarget = listHref(
+                    KnownPages.Invoice(result.invoiceId),
+                    context ?? {},
+                );
             }
         }
     } catch (error) {
@@ -64,7 +69,6 @@ export async function generateInvoiceForTransactionAction(
             transactionId,
         });
         redirectTarget = invoiceGenerationErrorUrl(
-            transactionId,
             'Generiranje ponude nije uspjelo. Provjerite podatke transakcije i pokušajte ponovno.',
         );
     }

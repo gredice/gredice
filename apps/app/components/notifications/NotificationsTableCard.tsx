@@ -6,6 +6,10 @@ import {
     getNotificationsByAccount,
     getNotificationsByUser,
 } from '@gredice/storage';
+import {
+    LoadOlderHistory,
+    type RaisedBedHistory,
+} from '../raised-beds/LoadOlderHistory';
 import { deleteNotifications } from './(actions)/notificationActions';
 import type { NotificationTableRow } from './NotificationsTable';
 import { NotificationsTableCardClient } from './NotificationsTableCardClient';
@@ -21,6 +25,7 @@ type NotificationTableCardProps = {
     limit?: number;
     page?: number;
     scroll?: boolean;
+    history?: RaisedBedHistory;
 };
 
 export async function NotificationsTableCard({
@@ -34,6 +39,7 @@ export async function NotificationsTableCard({
     limit = 10000,
     page = 0,
     scroll = false,
+    history,
 }: NotificationTableCardProps) {
     // Determine what to fetch based on provided filters
     const fetchAll = !accountId && !userId;
@@ -47,7 +53,15 @@ export async function NotificationsTableCard({
         accounts,
     ] = await Promise.all([
         accountId
-            ? getNotificationsByAccount(accountId, true, page, limit)
+            ? getNotificationsByAccount(
+                  accountId,
+                  true,
+                  page,
+                  history ? history.limit + 1 : limit,
+                  history && gardenId && raisedBedId
+                      ? { gardenId, raisedBedId }
+                      : undefined,
+              )
             : Promise.resolve([]),
         userId
             ? getNotificationsByUser(userId, true, page, limit)
@@ -91,8 +105,9 @@ export async function NotificationsTableCard({
     const raisedBedPhysicalIds = new Map(
         raisedBeds.map((raisedBed) => [raisedBed.id, raisedBed.physicalId]),
     );
-    const tableRows: NotificationTableRow[] = filteredNotifications.map(
-        (notification) => ({
+    const tableRows: NotificationTableRow[] = filteredNotifications
+        .slice(0, history?.limit)
+        .map((notification) => ({
             id: notification.id,
             accountId: notification.accountId,
             accountLabel: notification.accountId
@@ -119,22 +134,27 @@ export async function NotificationsTableCard({
             type: notification.type,
             primaryChannel: notification.primaryChannel,
             userId: notification.userId,
-        }),
-    );
+        }));
 
     return (
-        <NotificationsTableCardClient
-            accountId={accountId}
-            accounts={accounts.map((account) => ({
-                id: account.id,
-                label: accountLabels[account.id] || account.id,
-            }))}
-            deleteContext={{ accountId, userId, gardenId, raisedBedId }}
-            deleteNotificationsAction={deleteNotifications}
-            notifications={tableRows}
-            scroll={scroll}
-            showAccountColumn={showAccountColumn}
-            showCard={showCard}
-        />
+        <>
+            <NotificationsTableCardClient
+                accountId={accountId}
+                accounts={accounts.map((account) => ({
+                    id: account.id,
+                    label: accountLabels[account.id] || account.id,
+                }))}
+                deleteContext={{ accountId, userId, gardenId, raisedBedId }}
+                deleteNotificationsAction={deleteNotifications}
+                notifications={tableRows}
+                scroll={scroll}
+                showAccountColumn={showAccountColumn}
+                showCard={showCard}
+            />
+            <LoadOlderHistory
+                history={history}
+                total={filteredNotifications.length}
+            />
+        </>
     );
 }

@@ -146,3 +146,32 @@ test('daily registrations preserve repeated weekdays and Zagreb midnight boundar
         [],
     );
 });
+
+test('dashboard counts creations only between the selected calendar boundaries', async () => {
+    createTestDb();
+    const from = new Date('2024-03-30T23:00:00Z');
+    const to = new Date('2024-03-31T21:59:59.999Z');
+    const baseline = await getAnalyticsTotals({ from, to });
+    for (const createdAt of [
+        new Date(from.getTime() - 1),
+        from,
+        to,
+        new Date(to.getTime() + 1),
+    ]) {
+        const id = randomUUID();
+        await storage()
+            .insert(users)
+            .values({
+                id,
+                userName: `dashboard-${id}@test.com`,
+                displayName: 'Dashboard test',
+                role: 'user',
+                createdAt,
+                updatedAt: createdAt,
+            });
+    }
+    const result = await getAnalyticsTotals({ from, to });
+    assert.equal(result.users, baseline.users + 4);
+    assert.equal(result.usersBefore, baseline.usersBefore + 1);
+    assert.equal(result.created.users, baseline.created.users + 2);
+});

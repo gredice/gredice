@@ -5,6 +5,7 @@ import { LocalDateTime } from '@gredice/ui/LocalDateTime';
 import { Typography } from '@gredice/ui/Typography';
 import Link from 'next/link';
 import { NoDataPlaceholder } from '../../../components/shared/placeholders/NoDataPlaceholder';
+import { listHref } from '../../../lib/utils/listQuery';
 import { KnownPages } from '../../../src/KnownPages';
 
 function getStatusColor(status: string) {
@@ -51,7 +52,9 @@ function formatInvoiceAmount(amount: string, currency: string) {
 
 export async function InvoicesTable({
     transactionId,
+    detailParams = {},
 }: {
+    detailParams?: Record<string, string | number>;
     transactionId?: number;
 }) {
     const invoices = await getAllInvoices({ transactionId });
@@ -81,7 +84,10 @@ export async function InvoicesTable({
                                     className="min-w-0"
                                 >
                                     <Link
-                                        href={KnownPages.Invoice(invoice.id)}
+                                        href={listHref(
+                                            KnownPages.Invoice(invoice.id),
+                                            detailParams,
+                                        )}
                                         className="min-w-0 break-words text-primary underline-offset-4 hover:underline"
                                     >
                                         {invoice.invoiceNumber}
@@ -147,8 +153,11 @@ export async function InvoicesTable({
                             <div className="flex min-w-0 justify-start lg:justify-end">
                                 {invoice.transactionId ? (
                                     <Chip
-                                        href={KnownPages.Transaction(
-                                            invoice.transactionId,
+                                        href={listHref(
+                                            KnownPages.Transaction(
+                                                invoice.transactionId,
+                                            ),
+                                            detailParams,
                                         )}
                                         startDecorator={
                                             <ExternalLink className="size-4 shrink-0" />

@@ -39,6 +39,14 @@ const MODE_FILTER_OPTIONS: FilterOption = {
 export function DeliveryRequestsFilters() {
     const filters = [
         TIME_FILTER_OPTIONS,
+        {
+            key: 'date',
+            label: 'Filtriraj prema',
+            options: [
+                { value: '', label: 'Datumu izrade' },
+                { value: 'slot', label: 'Terminu dostave' },
+            ],
+        },
         STATUS_FILTER_OPTIONS,
         MODE_FILTER_OPTIONS,
     ];

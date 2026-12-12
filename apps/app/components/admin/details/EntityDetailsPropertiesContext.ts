@@ -3,6 +3,9 @@
 import { createContext, useContext } from 'react';
 
 type EntityDetailsPropertiesContextValue = {
+    isDesktop: boolean;
+    triggerSlot: HTMLSpanElement | null;
+    setTriggerSlot: (slot: HTMLSpanElement | null) => void;
     isOpen: boolean;
     toggle: () => void;
 };

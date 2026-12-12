@@ -1,5 +1,6 @@
 'use client';
 
+import { getTimeZoneDateKey } from '@gredice/storage/timezoneUtils';
 import { Button } from '@gredice/ui/Button';
 import { Chip } from '@gredice/ui/Chip';
 import { Input } from '@gredice/ui/Input';
@@ -32,6 +33,7 @@ import { Row } from '@gredice/ui/Row';
 import { SelectItems } from '@gredice/ui/SelectItems';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
+import type { Route } from 'next';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState, useTransition } from 'react';
@@ -58,14 +60,6 @@ import type { SunflowersDailyData } from './SunflowersDailyCard';
 import { SunflowersWeekCard } from './SunflowersWeekCard';
 
 type AnalyticsData = Awaited<ReturnType<typeof getAnalyticsData>>;
-
-function getTodayDateValue() {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = `${now.getMonth() + 1}`.padStart(2, '0');
-    const day = `${now.getDate()}`.padStart(2, '0');
-    return `${year}-${month}-${day}`;
-}
 
 function quickActionIcon(quickAction: { href: string; icon?: string | null }) {
     if (quickAction.icon) {
@@ -178,17 +172,17 @@ export function AdminDashboardClient({
     }, [searchParams]);
 
     const periodOptions = [
-        { value: '1', label: '24h' },
+        { value: '1', label: 'Danas' },
         { value: '7', label: '7 dana' },
         { value: '30', label: '30 dana' },
-        { value: 'custom', label: 'Custom' },
+        { value: 'custom', label: 'Odabir datuma' },
     ];
 
     const handlePeriodChange = (value: string) => {
         setSelectedPeriod(value);
 
         if (value === 'custom') {
-            const today = getTodayDateValue();
+            const today = getTimeZoneDateKey(new Date(), 'Europe/Zagreb');
             const nextFrom = customFrom || today;
             const nextTo = customTo || today;
             setCustomFrom(nextFrom);
@@ -199,7 +193,7 @@ export function AdminDashboardClient({
                 params.set('from', nextFrom);
                 params.set('to', nextTo);
                 const nextUrl = `${pathname}?${params.toString()}`;
-                router.replace(nextUrl);
+                router.replace(nextUrl as Route);
             });
             return;
         }
@@ -208,7 +202,7 @@ export function AdminDashboardClient({
             const params = new URLSearchParams(baseSearchParams);
             params.set('period', value);
             const nextUrl = `${pathname}?${params.toString()}`;
-            router.replace(nextUrl);
+            router.replace(nextUrl as Route);
         });
     };
 
@@ -229,31 +223,27 @@ export function AdminDashboardClient({
             params.set('from', customFrom);
             params.set('to', customTo);
             const nextUrl = `${pathname}?${params.toString()}`;
-            router.replace(nextUrl);
+            router.replace(nextUrl as Route);
         });
     };
 
     const {
         users: usersCount,
-        usersBefore: usersBeforeCount,
         accounts: accountsCount,
-        accountsBefore: accountsBeforeCount,
         gardens: gardensCount,
-        gardensBefore: gardensBeforeCount,
         blocks: blocksCount,
-        blocksBefore: blocksBeforeCount,
         events: eventsCount,
-        eventsBefore: eventsBeforeCount,
         farms: farmsCount,
-        farmsBefore: farmsBeforeCount,
         raisedBeds: raisedBedsCount,
-        raisedBedsBefore: raisedBedsBeforeCount,
         transactions: transactionsCount,
-        transactionsBefore: transactionsBeforeCount,
         deliveryRequests: deliveryRequestsCount,
-        deliveryRequestsBefore: deliveryRequestsBeforeCount,
         activeUsers,
+        created,
     } = initialAnalyticsData;
+    // The series contains one bucket per calendar date, including zero days.
+    const start = initialRegistrations.at(0)?.date;
+    const end = initialRegistrations.at(-1)?.date;
+    const period = start && end ? `${start}..${end}` : undefined;
     const periodSelect = (
         <SelectItems
             value={selectedPeriod}
@@ -340,7 +330,12 @@ export function AdminDashboardClient({
                     return (
                         <Link
                             key={quickAction.id}
-                            href={quickAction.href}
+                            href={
+                                quickAction.href === KnownPages.CmsPages &&
+                                badge
+                                    ? `${KnownPages.CmsPages}?state=in-review`
+                                    : quickAction.href
+                            }
                             prefetch={false}
                             className="relative inline-flex rounded-full hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         >
@@ -363,13 +358,15 @@ export function AdminDashboardClient({
                         <DashboardStatTile
                             label="Računi"
                             value={accountsCount}
-                            previousValue={accountsBeforeCount}
+                            created={created.accounts}
+                            period={period}
                             href={KnownPages.Accounts}
                         />
                         <DashboardStatTile
                             label="Korisnici"
                             value={usersCount}
-                            previousValue={usersBeforeCount}
+                            created={created.users}
+                            period={period}
                             href={KnownPages.Users}
                         />
                         <div className="col-span-2">
@@ -388,19 +385,22 @@ export function AdminDashboardClient({
                     <DashboardStatTile
                         label="Farme"
                         value={farmsCount}
-                        previousValue={farmsBeforeCount}
+                        created={created.farms}
+                        period={period}
                         href={KnownPages.Farms}
                     />
                     <DashboardStatTile
                         label="Vrtovi"
                         value={gardensCount}
-                        previousValue={gardensBeforeCount}
+                        created={created.gardens}
+                        period={period}
                         href={KnownPages.Gardens}
                     />
                     <DashboardStatTile
                         label="Blokovi"
                         value={blocksCount}
-                        previousValue={blocksBeforeCount}
+                        created={created.blocks}
+                        period={period}
                         detail={
                             gardensCount > 0
                                 ? `Prosječno ${formatDashboardNumber(blocksCount / gardensCount)} po vrtu`
@@ -410,8 +410,10 @@ export function AdminDashboardClient({
                     <DashboardStatTile
                         label="Gredice"
                         value={raisedBedsCount}
-                        previousValue={raisedBedsBeforeCount}
+                        created={created.raisedBeds}
+                        period={period}
                         href={KnownPages.RaisedBeds}
+                        allStatuses
                     />
                 </div>
             </DashboardSection>
@@ -421,19 +423,23 @@ export function AdminDashboardClient({
                         <DashboardStatTile
                             label="Događaji"
                             value={eventsCount}
-                            previousValue={eventsBeforeCount}
+                            created={created.events}
+                            period={period}
                         />
                         <DashboardStatTile
                             label="Transakcije"
                             value={transactionsCount}
-                            previousValue={transactionsBeforeCount}
+                            created={created.transactions}
+                            period={period}
                             href={KnownPages.Transactions}
                         />
                         <DashboardStatTile
                             label="Zahtjevi za dostavu"
                             value={deliveryRequestsCount}
-                            previousValue={deliveryRequestsBeforeCount}
+                            created={created.deliveryRequests}
+                            period={period}
                             href={KnownPages.DeliveryRequests}
+                            allStatuses
                         />
                     </div>
                 </DashboardSection>
@@ -442,18 +448,15 @@ export function AdminDashboardClient({
                         <DashboardStatTile
                             label="AI analize"
                             value={initialAiData.count}
-                            href={KnownPages.AiAnalytics}
                         />
                         <DashboardStatTile
                             label="Ukupno tokena"
                             value={initialAiData.totalTokens}
-                            href={KnownPages.AiAnalytics}
                             detail={aiAverageTokensDetail}
                         />
                         <DashboardStatTile
                             label="Trošak"
                             value={formatAiCostEur(initialAiData.totalCostEur)}
-                            href={KnownPages.AiAnalytics}
                             detail={aiAverageCostDetail}
                         />
                     </div>

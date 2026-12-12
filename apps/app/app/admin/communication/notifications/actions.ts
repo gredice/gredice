@@ -9,106 +9,116 @@ import {
     previewNotificationCampaignAudience,
 } from '@gredice/storage';
 import { auth } from '../../../../lib/auth/auth';
+import {
+    type CampaignDraft,
+    parseCampaignDraft,
+    savedCampaignDraft,
+} from './campaignDraft';
 
-function textField(formData: FormData, key: string) {
-    const value = formData.get(key);
-    return typeof value === 'string' ? value.trim() : '';
-}
-
-export async function previewAudienceAction() {
-    await auth(['admin']);
-    const preview = await previewNotificationCampaignAudience({ type: 'all' });
-    return { success: true, preview };
-}
-
-export async function createCampaignAction(_prev: unknown, formData: FormData) {
+export async function reviewCampaignAction(
+    draft: CampaignDraft,
+    scheduledAt: Date | null,
+) {
     const { userId, accountId } = await auth(['admin']);
-    const name = textField(formData, 'name');
-    const header = textField(formData, 'header');
-    const content = textField(formData, 'content');
-    const category = textField(formData, 'category');
-    const eventType = textField(formData, 'eventType');
+    const parsed = parseCampaignDraft(draft, scheduledAt);
+    if (!parsed.message) return { error: parsed.error };
+    const { message, channelPolicy, name, eventType } = parsed;
 
-    if (!name || !header || !content || !category || !eventType) {
-        return { success: false, error: 'Required fields are missing' };
-    }
-
-    const campaignId = await createNotificationCampaign({
+    const id = await createNotificationCampaign({
+        ...message,
         name,
-        audience: { type: 'all' },
-        channelPolicy: {
-            inApp: formData.get('inApp') === 'on',
-            push: formData.get('push') === 'on',
-            email: formData.get('email') === 'on',
-            digest: formData.get('digest') === 'on',
-            required: false,
-            respectPreferences: true,
-        },
-        header,
-        content,
-        category,
         eventType,
-        primaryChannel: 'in_app',
+        channelPolicy,
+        scheduledAt,
+        audience: { type: 'all' },
+        primaryChannel: channelPolicy.inApp
+            ? 'in_app'
+            : channelPolicy.push
+              ? 'push'
+              : 'email',
         priority: 'normal',
-        iconUrl: textField(formData, 'iconUrl') || null,
-        imageUrl: textField(formData, 'imageUrl') || null,
-        linkUrl: textField(formData, 'linkUrl') || null,
-        actionUrl: textField(formData, 'actionUrl') || null,
-        actionLabel: textField(formData, 'actionLabel') || null,
-        safeImageUrl: textField(formData, 'imageUrl') || null,
-        safeLinkUrl: textField(formData, 'linkUrl') || null,
-        safeActionUrl: textField(formData, 'actionUrl') || null,
-        collapseKey: null,
-        threadKey: null,
-        ttlSeconds: null,
-        urgency: null,
-        scheduledAt: textField(formData, 'scheduledAt')
-            ? new Date(textField(formData, 'scheduledAt'))
-            : null,
-        metadata: {},
+        safeActionUrl: message.actionUrl,
         deliveryMetadata: { source: 'admin_composer' },
         createdByUserId: userId,
         createdFromAccountId: accountId,
     });
-
-    const campaign = await getNotificationCampaign(campaignId);
-    return { success: true, campaign };
+    const saved = await getNotificationCampaign(id);
+    if (!saved) return { error: 'Spremljena skica nije dostupna.' };
+    const { targetCount, userCount, accountCount } =
+        await previewNotificationCampaignAudience(saved.audience);
+    return {
+        campaign: {
+            id: saved.id,
+            status: saved.status,
+            savedAt: saved.createdAt,
+            scheduledAt: saved.scheduledAt,
+            draft: savedCampaignDraft(saved),
+            targetCount,
+            userCount,
+            accountCount,
+        },
+    };
 }
 
-export async function enqueueCampaignAction(campaignId: string) {
-    const { userId } = await auth(['admin']);
-    const campaign = await enqueueNotificationCampaign({
-        id: campaignId,
-        queuedByUserId: userId,
-    });
-    return { success: true, campaign };
-}
-
-export async function cancelCampaignAction(campaignId: string) {
-    const { userId } = await auth(['admin']);
-    const campaign = await cancelNotificationCampaign({
-        id: campaignId,
-        cancelledByUserId: userId,
-    });
-    return { success: true, campaign };
-}
-
-export async function sendTestNotificationAction(formData: FormData) {
+export async function campaignStatusAction(
+    id: string,
+    action: 'queue' | 'cancel' | 'check' | 'edit',
+) {
     const { userId, accountId } = await auth(['admin']);
-    await createNotification({
-        accountId,
-        userId,
-        header: textField(formData, 'header') || 'Test notification',
-        content: textField(formData, 'content') || 'Composer test send',
-        iconUrl: null,
-        imageUrl: null,
-        linkUrl: textField(formData, 'linkUrl') || null,
-        gardenId: undefined,
-        raisedBedId: undefined,
-        blockId: undefined,
-        timestamp: new Date(),
-        readAt: null,
-        readWhere: undefined,
-    });
+    const campaign = await getNotificationCampaign(id);
+    if (
+        !campaign ||
+        campaign.createdByUserId !== userId ||
+        campaign.createdFromAccountId !== accountId ||
+        campaign.deliveryMetadata.source !== 'admin_composer' ||
+        campaign.audience.type !== 'all'
+    ) {
+        return { error: 'Kampanja nije dostupna.' };
+    }
+
+    let result: typeof campaign | undefined;
+    if (action === 'queue' && campaign.status === 'draft') {
+        if (campaign.scheduledAt && campaign.scheduledAt <= new Date())
+            return {
+                error: 'Vrijeme slanja je prošlo. Uredite raspored i ponovno pregledajte skicu.',
+            };
+        result = await enqueueNotificationCampaign({
+            id,
+            requestedByUserId: userId,
+            draftOnly: true,
+        });
+    } else if (
+        action === 'cancel' ||
+        (action === 'edit' && campaign.status === 'draft')
+    ) {
+        // A saved review is immutable. Editing retires its id so a stale tab
+        // cannot enqueue it. A campaign already queued elsewhere stays intact.
+        result = await cancelNotificationCampaign({
+            id,
+            cancelledByUserId: userId,
+            draftOnly: action === 'edit',
+        });
+    } else {
+        result = campaign;
+    }
+    if (!result) return { error: 'Kampanja nije dostupna.' };
+    return { status: result.status };
+}
+
+export async function sendTestNotificationAction(draft: CampaignDraft) {
+    const { userId, accountId } = await auth(['admin']);
+    const parsed = parseCampaignDraft(draft, null);
+    if (!parsed.message) return { error: parsed.error };
+    await createNotification(
+        {
+            ...parsed.message,
+            type: parsed.eventType,
+            accountId,
+            userId,
+            primaryChannel: 'in_app',
+            timestamp: new Date(),
+        },
+        { routeDelivery: false },
+    );
     return { success: true };
 }

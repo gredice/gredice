@@ -5,6 +5,7 @@ import {
     createOperationsListSearchParams,
     filterOperationsByEntityIds,
     normalizeOperationsListRecordType,
+    operationsListFilters,
     parseOperationsListOperationEntityIds,
     serializeOperationsListOperationEntityIds,
 } from './operationsListQuery';
@@ -75,4 +76,22 @@ test('operations list search params and query key include record type and operat
         }),
         ['admin-operations', 'last-14-days', 'sowing', '42,7', 'date', 'desc'],
     );
+});
+
+test('operation and sowing links keep list filters separate from the schedule and cursor', () => {
+    assert.deepEqual(
+        operationsListFilters({
+            from: 'all',
+            type: 'sowing',
+            operations: '42,7,42,abc',
+            scheduleDate: '2026-01-01',
+            cursor: 'older',
+        }),
+        { from: 'all', type: 'sowing', operations: '42,7' },
+    );
+    assert.deepEqual(operationsListFilters({ type: 'unknown' }), {
+        from: '',
+        type: '',
+        operations: '',
+    });
 });
