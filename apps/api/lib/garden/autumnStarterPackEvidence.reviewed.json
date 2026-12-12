@@ -742,7 +742,7 @@
             },
             {
                 "path": "packages/game/src/scene/Scene.tsx",
-                "sha256": "c1d16e0e87b7ad4fbd8d27fa96e2344fb3726380e41794aae8d753aafae6ed16"
+                "sha256": "2f51fe8563bb9c2d677e20c1536c6f8f9bd73ad454d89fc822c4caf975802a91"
             },
             {
                 "path": "packages/game/src/scene/SteamEmitter.tsx",
@@ -758,7 +758,7 @@
             },
             {
                 "path": "packages/game/src/scene/gameQuality.ts",
-                "sha256": "3fd2eb0814ab43e881c04e3bc2a5d1130457dfc81f10c7e6a15ea03db8886210"
+                "sha256": "fe47bf4c8403e761ff2b52873491230a2b12debd4d4a98cab6149b1f3971b65b"
             },
             {
                 "path": "packages/game/src/scene/gardenLightBudget.ts",
@@ -1690,7 +1690,7 @@
             },
             {
                 "path": "packages/game/src/scene/Scene.tsx",
-                "sha256": "c1d16e0e87b7ad4fbd8d27fa96e2344fb3726380e41794aae8d753aafae6ed16"
+                "sha256": "2f51fe8563bb9c2d677e20c1536c6f8f9bd73ad454d89fc822c4caf975802a91"
             },
             {
                 "path": "packages/game/src/scene/SteamEmitter.tsx",
@@ -1706,7 +1706,7 @@
             },
             {
                 "path": "packages/game/src/scene/gameQuality.ts",
-                "sha256": "3fd2eb0814ab43e881c04e3bc2a5d1130457dfc81f10c7e6a15ea03db8886210"
+                "sha256": "fe47bf4c8403e761ff2b52873491230a2b12debd4d4a98cab6149b1f3971b65b"
             },
             {
                 "path": "packages/game/src/scene/gardenLightBudget.ts",
@@ -2635,7 +2635,7 @@
             },
             {
                 "path": "packages/game/src/scene/Scene.tsx",
-                "sha256": "c1d16e0e87b7ad4fbd8d27fa96e2344fb3726380e41794aae8d753aafae6ed16"
+                "sha256": "2f51fe8563bb9c2d677e20c1536c6f8f9bd73ad454d89fc822c4caf975802a91"
             },
             {
                 "path": "packages/game/src/scene/SteamEmitter.tsx",
@@ -2651,7 +2651,7 @@
             },
             {
                 "path": "packages/game/src/scene/gameQuality.ts",
-                "sha256": "3fd2eb0814ab43e881c04e3bc2a5d1130457dfc81f10c7e6a15ea03db8886210"
+                "sha256": "fe47bf4c8403e761ff2b52873491230a2b12debd4d4a98cab6149b1f3971b65b"
             },
             {
                 "path": "packages/game/src/scene/gardenLightBudget.ts",

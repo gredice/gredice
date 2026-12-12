@@ -320,6 +320,13 @@ The six capture records matched apart from source identity. The
 records the refreshed source hashes. The approved images are unchanged.
 This comparison covers WebGL 2 only.
 
+After the adaptive rendering changes, WebGL 2 captures from `dd83b214f`
+matched `4115a5b56` byte for byte across 72 arrangement images and three
+storefront previews. All six records matched apart from source identity.
+The [input check](autumn-starter-pack-review-2026/adaptive-rendering-input-check-2026-12-12.json)
+records the updated hashes for `Scene.tsx` and `gameQuality.ts`. The
+approved images and review decisions are unchanged.
+
 The read-only public export observed **2026-10-02T18:28:09Z**, SHA256 `8c4fff1ebe0a5ac9f90f9ba52436d263c70b16f9cb5a85f1cc018b4674c88cde`, contained 144 rows. It was a CDN-cached public response (`X-Vercel-Cache: HIT`, `Age: 108`, `Cache-Control: public, max-age=3600`), not a direct database audit. Among the twelve included models, only StoneMedium (140, 5 sunflowers) and EnamelGardenLamp (758, 80 sunflowers) were present. Preparation is blocked for all three products by the other ten missing models. These observations are dated evidence, not configured production prices or IDs.
 
 Tests use an explicitly synthetic directory and published fixture versions solely inside isolated PGlite service/repository tests and browser mocks. They cover all three derived products: four-unit grants, partial exact placement, readback, independent repeat purchases, placement after catalogue withdrawal without extra charge and original-value idempotent refund. Three actual storefront card reviews cover mobile/keyboard input, precise pieces, excluded scenery, individual prices without invented savings and no automatic purchase/placement.
