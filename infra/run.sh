@@ -44,7 +44,7 @@ plan() {
     tf plan -no-color -lock-timeout=2m -var-file="$work/inputs.tfvars.json" "$@" >"$work/log" 2>&1
 }
 plan -out="$work/review.tfplan" || diagnose plan
-tf show -json "$work/review.tfplan" >"$work/changes.json" 2>"$work/log" || diagnose show
+tf show -json "$work/review.tfplan" >"$work/changes.json" 2>>"$work/log" || diagnose show
 jq -r '
   [.resource_changes[] | select(.mode == "managed")] |
   group_by(.type)[] |

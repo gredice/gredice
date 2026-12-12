@@ -19,6 +19,26 @@ function allowed(operation, changes, extra = {}) {
 const adoption = { importing: { id: 'existing' }, actions: ['no-op'] };
 const tracked = { actions: ['no-op'] };
 
+test('operators see the detailed plan locally and CI only prints counts', () => {
+    const run = (ci) => execFileSync('bash', ['-c', `
+        az() { return 0; }
+        terraform() {
+            case "$2" in
+                init|validate) return 0 ;;
+                plan) echo "change retention from 30 to 60" ;;
+                show) echo '{"resource_changes":[{"mode":"managed","type":"example","change":{"actions":["update"],"after":{"value":"private-json"}}}]}' ;;
+                *) return 1 ;;
+            esac
+        }
+        source infra/run.sh azure plan
+    `], { encoding: 'utf8', env: { PATH: process.env.PATH, CI: ci } });
+    const local = run('');
+    const ci = run('true');
+    assert.match(local, /change retention from 30 to 60/);
+    assert.doesNotMatch(local, /private-json/);
+    assert.equal(ci.trim(), 'example  1 tracked, 0 imports, 1 changes');
+});
+
 test('only an import can adopt resources and existing state can coexist', () => {
     assert.ok(allowed('import', [adoption, tracked]));
     assert.ok(!allowed('import', [tracked]));
