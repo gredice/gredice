@@ -38,7 +38,10 @@ type CameraState =
 type CameraSession = {
     reader?: BrowserQRCodeReader;
     stream?: MediaStream;
+    stopMonitoring?: () => void;
 };
+
+const cameraPlaybackTimeoutMs = 10_000;
 
 function stopCameraTracks(stream: MediaStream) {
     for (const track of stream.getTracks()) {
@@ -382,6 +385,7 @@ export function HarvestTraceScanner({
         function releaseCamera() {
             const previous = camera;
             camera = null;
+            previous?.stopMonitoring?.();
             previous?.reader?.reset();
             if (previous?.stream) stopCameraTracks(previous.stream);
         }
@@ -442,9 +446,36 @@ export function HarvestTraceScanner({
                 attempt.stream = stream;
 
                 const video = videoRef.current;
-                if (!video?.isConnected) {
+                const [track] = stream.getVideoTracks();
+                if (
+                    !video?.isConnected ||
+                    !track ||
+                    track.readyState === 'ended'
+                ) {
                     throw new Error('Camera preview is not available.');
                 }
+
+                const interrupt = () => {
+                    if (!isCurrent()) return;
+                    stopScanner();
+                    setCameraState('error');
+                    setCameraError(
+                        'Prikaz kamere je prekinut. Ponovno otvori skener ili unesi kod ručno.',
+                    );
+                };
+                // ZXing waits for "playing" even when video.play() fails.
+                // Bound playback startup only after camera access is granted.
+                const deadline = window.setTimeout(
+                    interrupt,
+                    cameraPlaybackTimeoutMs,
+                );
+                track.addEventListener('ended', interrupt);
+                video.addEventListener('error', interrupt);
+                attempt.stopMonitoring = () => {
+                    window.clearTimeout(deadline);
+                    track.removeEventListener('ended', interrupt);
+                    video.removeEventListener('error', interrupt);
+                };
 
                 const reader = new BrowserQRCodeReader(250);
                 attempt.reader = reader;
@@ -472,6 +503,7 @@ export function HarvestTraceScanner({
                     },
                 );
 
+                window.clearTimeout(deadline);
                 if (isCurrent()) {
                     setCameraState('scanning');
                 } else {

@@ -413,14 +413,7 @@ export class DriverTrackingController {
     ): DriverTrackingAttemptResult {
         if (this.blockedReason !== null) return { kind: 'blocked' };
         if (this.inFlight || !this.pending) return { kind: 'none' };
-        if (
-            driverLocationSampleIsExpired(
-                this.pending,
-                nowMonotonicMs,
-                nowWallMs,
-            )
-        ) {
-            this.pending = null;
+        if (this.dropExpiredPending(nowMonotonicMs, nowWallMs)) {
             return { kind: 'expired' };
         }
         const eligibleAtMonotonicMs = this.nextAttemptAt(nowMonotonicMs);
@@ -559,18 +552,25 @@ export class DriverTrackingController {
     }
 
     dropExpiredPending(nowMonotonicMs: number, nowWallMs: number) {
+        if (!this.pending) return false;
         if (
-            !this.pending ||
-            !driverLocationSampleIsExpired(
+            driverLocationSampleIsExpired(
                 this.pending,
                 nowMonotonicMs,
                 nowWallMs,
             )
         ) {
-            return false;
+            this.pending = null;
+            return true;
         }
-        this.pending = null;
-        return true;
+        // Sleep can pause the monotonic timer. Preserve the time already
+        // spent asleep when rescheduling, even if the wall clock changes.
+        const deadline =
+            nowMonotonicMs + (this.pending.expiresAtWallMs - nowWallMs);
+        if (deadline < this.pending.expiresAtMonotonicMs) {
+            this.pending = { ...this.pending, expiresAtMonotonicMs: deadline };
+        }
+        return false;
     }
 
     acknowledgementAgeMs(nowMonotonicMs: number, nowWallMs: number) {

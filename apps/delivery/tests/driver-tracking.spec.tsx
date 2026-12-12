@@ -1064,6 +1064,34 @@ test('offline exact telemetry expires in memory before a later reconnect', async
     );
 });
 
+test('offline resume keeps only the unused lifetime of a queued GPS fix', async ({
+    mount,
+    page,
+}) => {
+    await page.clock.install({ time: clockStart });
+    await installTrackingBrowser(page, { online: false });
+    const component = await mount(<DriverTrackingStory />);
+    await emitPosition(page, 45.81, clockStart.getTime());
+    await expect(component).toHaveAttribute('data-sample-queued', 'true');
+    await page.clock.setSystemTime(new Date(clockStart.getTime() + 115_000));
+    await page.evaluate(() =>
+        window.dispatchEvent(new PageTransitionEvent('pageshow')),
+    );
+    await page.clock.setSystemTime(new Date(clockStart.getTime() + 10_000));
+    await page.clock.fastForward(5_001);
+    await expect(component).toHaveAttribute('data-sample-queued', 'false');
+    await page.evaluate(() => {
+        window.dispatchEvent(
+            new CustomEvent('tracking-test-network', { detail: 'online' }),
+        );
+    });
+    await page.clock.fastForward(100);
+    await expect(page.locator('html')).toHaveAttribute(
+        'data-tracking-request-count',
+        '0',
+    );
+});
+
 test('reconnecting without a queued sample replaces stale offline copy with a GPS timeout', async ({
     mount,
     page,

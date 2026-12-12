@@ -2,14 +2,19 @@ import type { Page } from '@playwright/test';
 
 export async function installCameraDouble(
     page: Page,
-    options: { errorName?: string; deferFirstRequest?: boolean } = {},
+    options: {
+        errorName?: string;
+        deferFirstRequest?: boolean;
+        stallPlayback?: boolean;
+    } = {},
 ) {
-    await page.evaluate(({ errorName, deferFirstRequest }) => {
+    await page.evaluate(({ errorName, deferFirstRequest, stallPlayback }) => {
         let requestCount = 0;
         let stopCount = 0;
         let vibrationCount = 0;
         const root = document.documentElement;
         root.dataset.cameraDecodeCount = '0';
+        root.dataset.cameraStallPlayback = String(Boolean(stallPlayback));
         const syncMetrics = () => {
             root.dataset.cameraRequestCount = String(requestCount);
             root.dataset.cameraTrackStopCount = String(stopCount);
@@ -44,15 +49,31 @@ export async function installCameraDouble(
                             errorName,
                         );
                     }
-                    const track = {
+                    const track = Object.assign(new EventTarget(), {
                         readyState: 'live',
                         stop() {
+                            if (track.readyState === 'ended') return;
                             track.readyState = 'ended';
+                            window.removeEventListener(
+                                'delivery-test-camera-ended',
+                                endTrack,
+                            );
                             stopCount += 1;
                             syncMetrics();
                         },
+                    });
+                    function endTrack() {
+                        track.stop();
+                        track.dispatchEvent(new Event('ended'));
+                    }
+                    window.addEventListener(
+                        'delivery-test-camera-ended',
+                        endTrack,
+                    );
+                    return {
+                        getTracks: () => [track],
+                        getVideoTracks: () => [track],
                     };
-                    return { getTracks: () => [track] };
                 },
             },
         });

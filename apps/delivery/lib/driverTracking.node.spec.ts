@@ -579,6 +579,18 @@ test('expired samples are discarded at the exact server TTL boundary', () => {
     );
 });
 
+test('a clock correction after sleep cannot extend a pending GPS fix', () => {
+    const controller = new DriverTrackingController();
+    controller.queueSample(sample(1_000));
+    // The device slept for 119 seconds while performance.now() was paused.
+    assert.equal(controller.dropExpiredPending(1_000, 120_000), false);
+    assert.equal(controller.pendingExpiresAtMonotonicMs, 2_000);
+    assert.equal(controller.dropExpiredPending(1_500, 10_000), false);
+    assert.equal(controller.pendingExpiresAtMonotonicMs, 2_000);
+    assert.equal(controller.beginAttempt(2_001, 10_501).kind, 'expired');
+    assert.equal(controller.hasPendingSample, false);
+});
+
 test('older dashboard polling cannot regress a newer local acknowledgement', () => {
     const older = parseDriverTrackingServerSeed({
         tracking: {

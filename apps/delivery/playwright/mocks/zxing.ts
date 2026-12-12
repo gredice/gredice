@@ -44,8 +44,10 @@ export class BrowserQRCodeReader {
         dataset.cameraDecodeCount = String(
             Number(dataset.cameraDecodeCount ?? 0) + 1,
         );
-        // A detached preview cannot produce the playing event ZXing waits for.
-        if (!video.isConnected) return new Promise<void>(() => {});
+        // ZXing waits indefinitely when the preview never fires "playing".
+        if (!video.isConnected || dataset.cameraStallPlayback === 'true') {
+            return new Promise<void>(() => {});
+        }
         window.addEventListener('delivery-test-qr-scan', this.handleScan);
         window.addEventListener('delivery-test-qr-error', this.handleError);
     }
