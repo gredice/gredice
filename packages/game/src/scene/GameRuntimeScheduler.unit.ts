@@ -354,6 +354,93 @@ function createDeterministicCallbackDelays(
 }
 
 describe('GameRuntimeScheduler idle and cadence', () => {
+    it('can raise active ambient leases without a heartbeat or a faster simulation', () => {
+        const { frameCallbackTimes, queue, scheduler } = createScheduler({
+            simulateFrameCallbacks: true,
+        });
+        scheduler.setAdaptiveAmbientEnabled(true);
+        assert.equal(queue.pendingTaskCount, 0);
+        const release = scheduler.acquireRenderLease('fauna:birds', 30);
+        let steps = 0;
+        const releaseStep = scheduler.acquireFixedStepLease('fauna', {
+            callback: () => {
+                steps += 1;
+            },
+            stepsPerSecond: 30,
+        });
+        queue.runUntil(900);
+        assert.equal(scheduler.getSnapshot().targetFramesPerSecond, 30);
+        queue.runUntil(1_500);
+        assert.equal(scheduler.getSnapshot().targetFramesPerSecond, 60);
+        const startSteps = steps;
+        const startFrames = frameCallbackTimes.length;
+        queue.runUntil(2_500);
+        assert.ok(Math.abs(frameCallbackTimes.length - startFrames - 60) <= 1);
+        assert.ok(Math.abs(steps - startSteps - 30) <= 1);
+        releaseStep();
+        release();
+        queue.runUntil(3_000);
+        assert.equal(scheduler.getSnapshot().targetFramesPerSecond, 0);
+        assert.equal(queue.pendingTaskCount, 0);
+
+        const releaseWeather = scheduler.acquireRenderLease('weather');
+        assert.equal(scheduler.getSnapshot().targetFramesPerSecond, 30);
+        queue.runUntil(5_000);
+        assert.equal(scheduler.getSnapshot().targetFramesPerSecond, 60);
+        scheduler.setAdaptiveAmbientEnabled(false);
+        assert.equal(scheduler.getSnapshot().targetFramesPerSecond, 30);
+        releaseWeather();
+    });
+
+    it('backs off after a slow trial while preserving camera requests and recovery', () => {
+        const queue = new FakeRuntimeQueue(30);
+        const { scheduler } = createScheduler({
+            queue,
+            simulateFrameCallbacks: true,
+        });
+        scheduler.setAdaptiveAmbientEnabled(true);
+        const release = scheduler.acquireRenderLease('ambient');
+        queue.runUntil(1_500);
+        assert.equal(scheduler.getSnapshot().targetFramesPerSecond, 60);
+        queue.runUntil(3_000);
+        assert.equal(scheduler.getSnapshot().targetFramesPerSecond, 30);
+        const releaseCamera = scheduler.acquireRenderLease('camera', 60);
+        assert.equal(scheduler.getSnapshot().targetFramesPerSecond, 60);
+        queue.runUntil(5_000);
+        releaseCamera();
+        queue.displayFramesPerSecond = 60;
+        queue.runUntil(31_000);
+        assert.equal(scheduler.getSnapshot().targetFramesPerSecond, 30);
+        queue.runUntil(36_000);
+        assert.equal(scheduler.getSnapshot().targetFramesPerSecond, 60);
+        release();
+    });
+
+    it('does not boost an overloaded scene, a low-rate lease or a resumed scene', () => {
+        const queue = new FakeRuntimeQueue(20);
+        const { scheduler } = createScheduler({
+            queue,
+            simulateFrameCallbacks: true,
+        });
+        scheduler.setAdaptiveAmbientEnabled(true);
+        const release = scheduler.acquireRenderLease('ambient');
+        queue.runUntil(1_500);
+        assert.equal(scheduler.getSnapshot().targetFramesPerSecond, 30);
+        queue.displayFramesPerSecond = 60;
+        queue.runUntil(5_000);
+        assert.equal(scheduler.getSnapshot().targetFramesPerSecond, 60);
+        scheduler.setDocumentVisible(false);
+        queue.runUntil(7_000);
+        assert.equal(queue.pendingTaskCount, 0);
+        scheduler.setDocumentVisible(true);
+        assert.equal(scheduler.getSnapshot().targetFramesPerSecond, 30);
+        const releaseSlow = scheduler.acquireRenderLease('slow', 20);
+        release();
+        queue.runUntil(10_000);
+        assert.equal(scheduler.getSnapshot().targetFramesPerSecond, 20);
+        releaseSlow();
+    });
+
     for (const framesPerSecond of [30, 60]) {
         it(`preserves owned camera cadence at ${framesPerSecond} Hz under identical late callbacks`, (context) => {
             const run = (redundantCameraDemand: boolean) => {

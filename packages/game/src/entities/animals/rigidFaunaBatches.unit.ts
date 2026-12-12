@@ -16,6 +16,12 @@ import {
     getModelLodRadius,
     registerModelLodSource,
 } from '../../scene/modelLod/modelLod';
+import { buildGameGLTFGraph } from '../../scene/resources/gameGLTFResources';
+import { butterflyWingVariants } from '../butterflies/butterflyBehavior';
+import {
+    butterflyRigidParents,
+    cloneButterflyModel,
+} from '../butterflies/butterflyModel';
 import { configureFaunaActorCulling } from './faunaActorCulling';
 import { acquireRigidFaunaBatches } from './rigidFaunaBatches';
 
@@ -240,8 +246,33 @@ test('different articulation parents never share a render batch', () => {
     lease.release();
 });
 
-for (const { asset, parents, savings } of [
+async function loadActor(asset: string) {
+    const bytes = await readFile(
+        path.resolve(
+            process.cwd(),
+            `../../apps/garden/public/assets/models/${asset}.glb`,
+        ),
+    );
+    const gltf = await new GLTFLoader().parseAsync(
+        bytes.buffer.slice(
+            bytes.byteOffset,
+            bytes.byteOffset + bytes.byteLength,
+        ),
+        '',
+    );
+    buildGameGLTFGraph(gltf.scene);
+    registerModelLodSource(gltf.scene);
+    return gltf.scene;
+}
+
+for (const { asset, parents, savings, smallPartsOnly } of [
     { asset: 'Bee', parents: ['Bee_HeadPivot', 'Bee_BodyPivot'], savings: 16 },
+    {
+        asset: 'BirdSmall',
+        parents: ['BirdSmall_HeadPivot'],
+        savings: 1,
+        smallPartsOnly: true,
+    },
     {
         asset: 'Ladybug',
         parents: [
@@ -254,20 +285,8 @@ for (const { asset, parents, savings } of [
     },
 ]) {
     test(`${asset} batches actual rigid GLTF primitives without removing pivots or borrowed resources`, async () => {
-        const bytes = await readFile(
-            path.resolve(
-                process.cwd(),
-                `../../apps/garden/public/assets/models/${asset}.glb`,
-            ),
-        );
-        const gltf = await new GLTFLoader().parseAsync(
-            bytes.buffer.slice(
-                bytes.byteOffset,
-                bytes.byteOffset + bytes.byteLength,
-            ),
-            '',
-        );
-        const model = gltf.scene.clone(true);
+        const source = await loadActor(asset);
+        const model = source.clone(true);
         const visibleMeshes = () => {
             let count = 0;
             model.traverse((object) => {
@@ -279,11 +298,30 @@ for (const { asset, parents, savings } of [
         const before = visibleMeshes();
         const lease = acquireRigidFaunaBatches(
             model,
-            gltf.scene,
+            source,
             parents,
             () => {},
+            smallPartsOnly,
         );
         assert.equal(before - visibleMeshes(), savings);
+        if (smallPartsOnly) {
+            assert.equal(
+                model.getObjectByName('BirdSmall_Eye_L')?.visible,
+                true,
+            );
+            assert.equal(
+                model.getObjectByName('BirdSmall_Foot_L')?.visible,
+                true,
+            );
+            assert.equal(
+                model.getObjectByName('BirdSmall_Pupil_L')?.visible,
+                false,
+            );
+            assert.equal(
+                getModelLodRadius(lease.batches[0].geometry),
+                undefined,
+            );
+        }
         parents.forEach((name, i) => {
             assert.equal(model.getObjectByName(name), pivots[i]);
         });
@@ -291,3 +329,74 @@ for (const { asset, parents, savings } of [
         assert.equal(visibleMeshes(), before);
     });
 }
+
+test('butterflies share finishes and batch only rigid details without simplifying them', async () => {
+    const source = await loadActor('Butterfly');
+    const borrowed = new Set<MeshStandardMaterial>();
+    source.traverse((object) => {
+        if (object instanceof Mesh) borrowed.add(object.material);
+    });
+    for (const variant of butterflyWingVariants) {
+        const { scene, dispose, primaryCasterCount } = cloneButterflyModel(
+            source,
+            variant,
+        );
+        assert.equal(primaryCasterCount, 0);
+        const materials = new Set<MeshStandardMaterial>();
+        const parts: Mesh[] = [];
+        scene.traverse((object) => {
+            if (object instanceof Mesh) {
+                parts.push(object);
+                materials.add(object.material);
+                assert.ok(!borrowed.has(object.material));
+            }
+        });
+        assert.equal(parts.length, 30);
+        assert.equal(materials.size, 10);
+        const part = (name: string) => {
+            const mesh = scene.getObjectByName(`Butterfly_${name}`);
+            assert.ok(mesh instanceof Mesh);
+            return mesh;
+        };
+        assert.equal(part('Antenna_L').material, part('Antenna_R').material);
+        assert.notEqual(part('Antenna_L').material, part('Eye_L').material);
+        assert.equal(
+            part('WingFore_L').material.color.getHexString(),
+            variant.primary.slice(1),
+        );
+        const culling = configureFaunaActorCulling(scene);
+        const lease = acquireRigidFaunaBatches(
+            scene,
+            source,
+            butterflyRigidParents,
+            culling.markRendered,
+            true,
+        );
+        assert.equal(
+            parts.filter((mesh) => !mesh.visible && !mesh.name.includes('Wing'))
+                .length - lease.batches.length,
+            9,
+        );
+        assert.ok(
+            lease.batches.every(
+                (mesh) => getModelLodRadius(mesh.geometry) === undefined,
+            ),
+        );
+        assert.ok(part('Abdomen').visible && part('Thorax').visible);
+        assert.equal(part('WingBand_L').visible, variant.bandVisible);
+        assert.equal(
+            part('WingSpotOuter_R').visible,
+            variant.outerSpotsVisible,
+        );
+        assert.equal(
+            part('WingSpotInner_R').visible,
+            variant.innerSpotsVisible,
+        );
+        lease.release();
+        let disposed = 0;
+        for (const material of materials)
+            material.addEventListener('dispose', () => disposed++);
+        dispose();
+        assert.equal(disposed, materials.size);
+    }
+});

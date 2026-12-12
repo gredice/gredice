@@ -5,6 +5,7 @@ import {
     gameQualityProfiles,
     isGameQualitySetting,
     readStoredGameQualityCustomProfile,
+    resolveAutoCanvasDprCap,
     resolveGameQualityProfile,
     toGameQualityCustomProfile,
 } from './gameQuality';
@@ -127,6 +128,16 @@ test('auto quality profile resolves medium for a standard device', () => {
         resolveGameQualityProfile('auto', undefined, standardDeviceMetrics),
         gameQualityProfiles.medium,
     );
+});
+
+test('Auto bounds high-density rendering by canvas area and preserves native CSS resolution', () => {
+    assert.equal(resolveAutoCanvasDprCap(1280, 720), 1.5);
+    assert.equal(resolveAutoCanvasDprCap(1920, 1080), 1);
+    assert.equal(resolveAutoCanvasDprCap(3840, 2160), 1);
+    assert.equal(resolveAutoCanvasDprCap(1600, 900), 1.2);
+    assert.equal(resolveAutoCanvasDprCap(900, 1600), 1.2);
+    assert.equal(resolveAutoCanvasDprCap(0, 720), 1.5);
+    assert.equal(resolveAutoCanvasDprCap(1280, Number.NaN), 1.5);
 });
 
 test('auto quality profile reduces expensive work on a constrained device', () => {

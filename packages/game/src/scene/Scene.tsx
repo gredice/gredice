@@ -80,6 +80,7 @@ installSkyRimShaderChunk();
 
 export type SceneProps = HTMLAttributes<HTMLDivElement> &
     PropsWithChildren<{
+        adaptiveAmbientEnabled?: boolean;
         adaptiveHighEnabled?: boolean;
         adaptiveHighInteractionActive?: boolean;
         adaptiveHighProfile?: AdaptiveHighQualityLevelProfile;
@@ -340,6 +341,7 @@ function SceneDebugName() {
 }
 
 export function Scene({
+    adaptiveAmbientEnabled,
     adaptiveHighEnabled = false,
     adaptiveHighInteractionActive = false,
     adaptiveHighProfile = adaptiveHighQualityLevels.L0,
@@ -479,6 +481,7 @@ export function Scene({
     };
     const content = (
         <SceneTimeProvider
+            adaptiveAmbientEnabled={adaptiveAmbientEnabled}
             animateSprings={animateSprings}
             ambientFramesPerSecond={ambientFramesPerSecond}
             // An explicit override retains the compatibility heartbeat for

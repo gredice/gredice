@@ -1525,6 +1525,9 @@ function getBirdShadowReceiverY(runtime: BirdRuntimeState) {
     return runtime.target.groundY;
 }
 
+// Feet move independently of their leg pivots during a step.
+const birdRigidParents = ['BirdSmall_HeadPivot'];
+
 export function Bird({ habitat }: { habitat: BirdHabitat }) {
     const gltf = useGameGLTF('BirdSmall');
     const readFrameElapsedSeconds = useSceneFrameElapsedTimeReader();
@@ -1577,6 +1580,9 @@ export function Bird({ habitat }: { habitat: BirdHabitat }) {
     }, [gltf.scene]);
     const shouldPoseBird = useFaunaActorCulling(birdModel.scene, {
         previewActor: `Bird/${habitat.id}`,
+        rigidParents: birdRigidParents,
+        rigidSource: gltf.scene,
+        smallPartsOnly: true,
     });
     const { actions } = useFaunaAnimations(gltf.animations, birdModel.scene);
     const updateGroundingShadow = useActorGroundingShadow({
