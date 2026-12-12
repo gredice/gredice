@@ -132,3 +132,38 @@ for settings, retention, verification and rollback.
 ## Weather migration
 
 [weather.tf](azure/weather.tf) keeps the proposed `WeatherHistory` table in a dedicated storage account with shared keys disabled. Before enabling it, confirm the region and account name, define application identity and table-scoped data access, and plan the data backfill and cutover independently. Terraform owns the account and table definition. Rows and the current PostgreSQL schema stay with the application.
+
+### Availability alerts
+
+The Azure inventory's `status_email` is the private operations destination.
+Register Microsoft.Logic and Microsoft.Insights in the subscription before
+planning. Create the action group with the storage, then enable the seven
+[module instances](azure/alerts.tf) after the first complete scheduled batch.
+
+Every three minutes each timer queries only its latest row using the independent
+observer identity. A failed service stays failed until a passing result appears.
+The heartbeat uses the scheduled time of the last complete interval and fails
+when empty or older than 45 minutes. A table or identity failure also fails the
+workflow. The runner does not send mail or clear alerts.
+
+Each failed run increments `RunsFailed`. A stateful Azure Monitor rule evaluates
+a five-minute window every minute and uses the existing operations destination
+for firing and resolution. A healthy run will not immediately clear a failure.
+Allow the last failure to leave the window and three healthy evaluations, plus
+metric and email delivery time. For a service alert check the workflow's last
+run. `ProbeFailed` indicates an observed outage, `ScheduleMissing` indicates
+missing monitoring, and a failed `Latest` action requires investigating the
+storage service or identity. Check timer run history if no evaluations appear.
+Review [stateful alert behavior](https://learn.microsoft.com/azure/azure-monitor/alerts/alerts-overview#stateful-alerts).
+
+For an authorized drill use a separate temporary Terraform root with the
+[same module](azure/status-alert/main.tf), observer and action group. Set
+unique `TEST-` partition names for one service and one heartbeat, with
+`heartbeat` false and true respectively. Write a down observation and a
+heartbeat over 45 minutes old only to these test partitions. Replay both
+inserts and confirm conflicts. Check the two failure codes and one fired
+email per rule. Insert a newer healthy observation and a current heartbeat,
+then confirm successful timer runs, rule resolution and both recovery emails.
+Remove only the drill resources, their rows and temporary table access.
+Never exercise the drill by taking a production endpoint down or modifying
+a real service partition.
