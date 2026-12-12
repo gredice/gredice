@@ -17,8 +17,12 @@ import {
     GameStateContext,
     useDisposeGameStateStore,
 } from '../src/useGameState';
-
+import { getRaisedBedFootprintSegments } from '../src/utils/raisedBedBlocks';
 import { AutumnPropWindProbe } from './AutumnPropWindProbe';
+
+const bedStackIndex = 10;
+const bedBlock = { name: 'Raised_Bed', id: 'bed', rotation: 0 };
+const [bedSegment] = getRaisedBedFootprintSegments(bedBlock.rotation);
 
 export function AutumnPropWindFixture({
     rotation = 0,
@@ -69,12 +73,14 @@ export function AutumnPropWindFixture({
                 ...(index < names.length
                     ? [{ name: names[index], id: `prop:${index}`, rotation }]
                     : []),
-                ...(index === 10
-                    ? [{ name: 'Raised_Bed', id: 'bed', rotation: 0 }]
-                    : []),
+                ...(index === bedStackIndex ? [bedBlock] : []),
             ],
         }));
     }, [rotation]);
+    // Keep the crops and their button on the bed, clear of the tree at (0, -1).
+    const bed = stacks[bedStackIndex].position;
+    const cropX = bed.x + bedSegment.offset.x;
+    const cropZ = bed.z + bedSegment.offset.z;
     const client = useMemo(() => {
         const queryClient = new QueryClient({
             defaultOptions: {
@@ -215,12 +221,12 @@ export function AutumnPropWindFixture({
                                     )}
                                 <group
                                     name="review-crops"
-                                    position={[0, 1.4, -0.95]}
+                                    position={[cropX, 1.4, cropZ]}
                                 >
                                     {[0, 4, 8].map((positionIndex) => (
                                         <RaisedBedPlantField
                                             key={positionIndex}
-                                            blockIndex={0}
+                                            blockIndex={bedSegment.blockIndex}
                                             orientation="vertical"
                                             field={{
                                                 positionIndex,
@@ -234,7 +240,10 @@ export function AutumnPropWindFixture({
                                 </group>
                                 {/* Use the production field-button component at a representative crop anchor.
                         The full close-up HUD is DOM above the scene and has separate app tests. */}
-                                <Html position={[0, 0.95, -1.2]} center>
+                                <Html
+                                    position={[cropX, 0.95, cropZ - 0.25]}
+                                    center
+                                >
                                     <div style={{ width: 58, height: 44 }}>
                                         <RaisedBedFieldItemButton
                                             aria-label="Pregledaj rajčicu"
