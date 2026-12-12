@@ -8,16 +8,15 @@ Terraform 1.17.3 manages production from independent roots. [Declarative imports
 | --- | --- | --- |
 | [access](access/) | Reviewed infrastructure environment, Azure identity, federation and grants, GitHub main ruleset, status webhook, Storybook and Google Play release environments, branch policies, deployment mode and Android certificate fingerprints | Operator only. Signing material, webhook secret, Play version counter and auto-created deployment environments stay with their owners. |
 | [backend](backend/) | Dedicated state resource group, storage account, Blob service, container and operator role | Operator only. Bootstrap and disaster recovery require independent Azure access. |
-| [azure](azure/) | Existing shared resource group, Communication Services, Email Communication Services, two domains and four senders, dedicated status Table Storage, identities and grants | Weather storage stays disabled. |
-| [vercel](vercel/) | Nine projects, ten custom domains, retention, analytics, delivery firewall, three Blob stores, six Blob links, two Edge Config stores, seven Garden flag definitions and their rollout configurations, Neon installation, 21 Marketplace links, Storybook OIDC and live log drain | Deployments, generated Hypertune content, app secrets, preview resources, cron schedules in app configuration and unrelated Arbi projects stay with their owners. |
-| [checkly](checkly/) | Six production API checks and the email alert channel | Private destination address lives in the inventory. |
+| [azure](azure/) | Existing shared resource group, Communication Services, Email Communication Services, two domains and four senders, dedicated status Table Storage, identities, grants, timers and alerts | Weather storage stays disabled. |
+| [vercel](vercel/) | Nine projects, ten custom domains, retention, analytics, delivery firewall, three Blob stores, six Blob links, two Edge Config stores, seven Garden flag definitions and their rollout configurations, Neon installation, 14 Marketplace links, Storybook OIDC and live log drain | Deployments, generated Hypertune content, app secrets, preview resources, cron schedules in app configuration and unrelated Arbi projects stay with their owners. |
 | [neon](neon/) | The storage project, root branch, compute settings, default database and role | Vercel owns preview branches. Database schema and migrations remain in packages/storage. |
 | [cloudflare](cloudflare/) | gredice.com, gredice.hr and gredice.link, 54 DNS records at adoption, both Croatian redirects in one ruleset, EU R2 bucket and CDN domain | R2 owns the CDN DNS record. Arbi, other provider-managed records and stored objects are excluded. |
 | [posthog](posthog/) | EU Production project, project settings, three dashboards, three layouts and 20 saved insights | Event retention, raw events, account membership and billing stay outside Terraform. |
 
-The Vercel Marketplace links cover Neon, both Upstash stores, Checkly and PostHog. The pinned provider supports the native Neon installation. Marketplace owns the underlying Redis databases and integration credentials. Keep Checkly active until [the status migration](https://github.com/gredice/gredice/issues/6158) is complete. The unlinked Vercel project and disconnected TUNE store are excluded. The provider rejects the existing uppercase TUNE name. Vercel manages the production ACS secret for the API and admin app.
+The Vercel Marketplace links cover Neon, both Upstash stores and PostHog. The pinned provider supports the native Neon installation. Marketplace owns the underlying Redis databases and integration credentials. The unlinked Vercel project and disconnected TUNE store are excluded. The provider rejects the existing uppercase TUNE name. Vercel manages the production ACS secret for the API and admin app.
 
-The eight roots have independent state files. Check each plan for current resource counts. The two Redis databases are monitored separately. A paused Garden flag can serve its On variant. Review the disabled variant per environment as well as the default before changing a rollout.
+The seven roots have independent state files. Check each plan for current resource counts. The two Redis databases are monitored separately. A paused Garden flag can serve its On variant. Review the disabled variant per environment as well as the default before changing a rollout.
 
 ## State and private inputs
 
@@ -47,7 +46,6 @@ Sign in with a principal that has container data access and the relevant provide
 | access | `GITHUB_TOKEN` with repository administration, hook, variable and environment read access for plans, for example from `gh auth token` |
 | vercel | `VERCEL_API_TOKEN` scoped to the Gredice team |
 | neon | `NEON_API_KEY` for the Gredice storage project |
-| checkly | `CHECKLY_ACCOUNT_ID`, `CHECKLY_API_KEY` |
 | cloudflare | `CLOUDFLARE_API_TOKEN` for the three Gredice domains and R2 |
 | posthog | `POSTHOG_API_KEY` scoped to the EU Gredice project with read access to project metadata, dashboards and insights |
 
@@ -137,8 +135,9 @@ for settings, retention, verification and rollback.
 
 The Azure inventory's `status_email` is the private operations destination.
 Register Microsoft.Logic and Microsoft.Insights in the subscription before
-planning. Create the action group with the storage, then enable the seven
-[module instances](azure/alerts.tf) after the first complete scheduled batch.
+planning. Confirm the receiver address using the Azure verification email. Check delivery
+with an isolated drill before retiring any existing alert path. The seven
+[module instances](azure/alerts.tf) read the table independently of Vercel.
 
 Every three minutes each timer queries only its latest row using the independent
 observer identity. A failed service stays failed until a passing result appears.

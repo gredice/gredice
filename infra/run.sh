@@ -4,7 +4,7 @@ set -euo pipefail
 umask 077
 stack=${1:-}
 operation=${2:-plan}
-case "$stack" in access|azure|backend|checkly|cloudflare|neon|posthog|vercel) ;; *) echo "Unknown infrastructure stack" >&2; exit 2 ;; esac
+case "$stack" in access|azure|backend|cloudflare|neon|posthog|vercel) ;; *) echo "Unknown infrastructure stack" >&2; exit 2 ;; esac
 case "$operation" in
     plan|import|apply) ;;
     drift) [[ "$stack" == vercel ]] || { echo "Redis drift requires vercel" >&2; exit 2; } ;;
@@ -21,7 +21,6 @@ if [[ -n ${GITHUB_ACTIONS:-} ]]; then
         exit 2
     fi
     case "$stack" in
-        checkly) : "${CHECKLY_API_KEY:?}" "${CHECKLY_ACCOUNT_ID:?}" ;;
         cloudflare) : "${CLOUDFLARE_API_TOKEN:?}" ;;
         neon) : "${NEON_API_KEY:?}" ;;
         posthog) : "${POSTHOG_API_KEY:?}" ;;

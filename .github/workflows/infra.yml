@@ -18,7 +18,7 @@ on:
         type: choice
         required: true
         description: Infrastructure stack
-        options: [azure, vercel, neon, checkly, cloudflare, posthog]
+        options: [azure, vercel, neon, cloudflare, posthog]
       operation:
         type: choice
         required: true
@@ -92,8 +92,6 @@ jobs:
           VERCEL_API_TOKEN: ${{ inputs.stack == 'vercel' && secrets.INFRA_VERCEL_API_TOKEN || '' }}
           POSTHOG_API_KEY: ${{ inputs.stack == 'posthog' && secrets.INFRA_POSTHOG_API_KEY || '' }}
           NEON_API_KEY: ${{ inputs.stack == 'neon' && secrets.INFRA_NEON_API_KEY || '' }}
-          CHECKLY_API_KEY: ${{ inputs.stack == 'checkly' && secrets.INFRA_CHECKLY_API_KEY || '' }}
-          CHECKLY_ACCOUNT_ID: ${{ inputs.stack == 'checkly' && secrets.INFRA_CHECKLY_ACCOUNT_ID || '' }}
           CLOUDFLARE_API_TOKEN: ${{ inputs.stack == 'cloudflare' && secrets.INFRA_CLOUDFLARE_API_TOKEN || '' }}
         run: bash infra/run.sh "$STACK" "$OPERATION"
 
