@@ -13,14 +13,40 @@ export function KnowledgeTree({
     selected?: string;
     base: '/admin/knowledge' | '/knowledge';
 }) {
-    const trail = new Set(ancestors(rows, selected).map((r) => r.id));
+    const path = ancestors(rows, selected);
+    const trail = new Set(path.map((r) => r.id));
     const [expanded, setExpanded] = useState<Record<string, boolean>>({});
     const [showAll, setShowAll] = useState(false);
     const tree = new Map<string | null, Summary[]>();
+    // Keep top-level plans and tasks out of the documentation outline. Their
+    // actual parent IDs still describe task nesting and attached notes.
     for (const row of rows) {
-        const list = tree.get(row.parentId) ?? [];
+        const group =
+            row.kind === 'project' || row.kind === 'social' ? row.kind : null;
+        const parent = row.parentId ?? group;
+        const list = tree.get(parent) ?? [];
         list.push(row);
-        tree.set(row.parentId, list);
+        tree.set(parent, list);
+    }
+    function collection(kind: 'project' | 'social', label: string) {
+        const count = tree.get(kind)?.length;
+        if (!count) return null;
+        const open = expanded[kind] ?? path[0]?.kind === kind;
+        return (
+            <div className="mt-1">
+                <button
+                    type="button"
+                    className="w-full rounded px-2 py-1 text-left text-sm font-medium hover:bg-muted"
+                    aria-expanded={open}
+                    onClick={() =>
+                        setExpanded((old) => ({ ...old, [kind]: !open }))
+                    }
+                >
+                    {open ? '−' : '+'} {label} · {count}
+                </button>
+                {open && branch(kind)}
+            </div>
+        );
     }
     function branch(parent: string | null): React.ReactNode {
         const children = tree.get(parent);
@@ -101,6 +127,8 @@ export function KnowledgeTree({
                 )}
             >
                 {branch(null)}
+                {collection('project', 'Glavni zadaci')}
+                {collection('social', 'Planovi objava')}
             </div>
         </nav>
     );

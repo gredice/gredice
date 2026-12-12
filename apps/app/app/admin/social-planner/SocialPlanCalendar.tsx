@@ -25,6 +25,31 @@ type CalendarProps = {
 };
 
 const week = ['Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub', 'Ned'];
+const monthLabel = new Intl.DateTimeFormat('hr-HR', {
+    month: 'long',
+    year: 'numeric',
+});
+
+function monthIndex(month: string) {
+    return Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7));
+}
+
+function closestMonth(items: KnowledgeItem[], month: string) {
+    const current = monthIndex(month);
+    let nearest = '';
+    let distance = Number.POSITIVE_INFINITY;
+    for (const item of items) {
+        const date = plannerDate(item.fields.plannedDate);
+        if (!date) continue;
+        const gap = Math.abs(monthIndex(date) - current);
+        if (gap < distance) {
+            distance = gap;
+            nearest = date.slice(0, 7);
+        }
+    }
+    return nearest;
+}
+
 const eventColor = {
     neutral: 'bg-muted text-foreground',
     info: 'bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-100',
@@ -47,6 +72,7 @@ export function SocialPlanCalendar({
     const plans = items.filter((item) =>
         plannerDate(item.fields.plannedDate).startsWith(month),
     );
+    const nearest = plans.length ? '' : closestMonth(items, month);
     const byId = new Map(plans.map((item) => [item.id, item]));
     // The shared grid builds local day keys. Parse without an offset so a
     // calendar-only editorial date never shifts when the browser is abroad.
@@ -97,13 +123,26 @@ export function SocialPlanCalendar({
                         <ArrowRight className="size-4" />
                     </IconButton>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     <span
                         className="text-xs text-muted-foreground"
                         aria-live="polite"
                     >
                         U mjesecu {plans.length}
                     </span>
+                    {nearest && (
+                        <Button
+                            variant="outlined"
+                            size="sm"
+                            onClick={() => {
+                                setActiveDay('');
+                                onMonth(nearest);
+                            }}
+                        >
+                            Prikaži planove za{' '}
+                            {monthLabel.format(new Date(`${nearest}-01T12:00`))}
+                        </Button>
+                    )}
                     <Button
                         variant="outlined"
                         size="sm"

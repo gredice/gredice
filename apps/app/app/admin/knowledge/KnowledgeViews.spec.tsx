@@ -2,6 +2,48 @@ import type { KnowledgeItem } from '@gredice/storage/knowledge';
 import { expect, test } from '@playwright/experimental-ct-react';
 import { KnowledgeProperties } from './KnowledgeProperties';
 import { KnowledgeSearch } from './KnowledgeSearch';
+import { KnowledgeTree } from './KnowledgeTree';
+
+test('planner records stay grouped and the selected subtask remains visible', async ({
+    mount,
+}) => {
+    const row = {
+        sectionId: 'demo',
+        parentId: null,
+        version: 1,
+        position: 0,
+        tags: [],
+        updatedAt: new Date(),
+        trashedAt: null,
+    };
+    const component = await mount(
+        <KnowledgeTree
+            base="/knowledge"
+            selected="child"
+            rows={[
+                { ...row, kind: 'social', id: 'post', title: 'Objava' },
+                { ...row, kind: 'project', id: 'parent', title: 'Projekt' },
+                {
+                    ...row,
+                    kind: 'project',
+                    id: 'child',
+                    parentId: 'parent',
+                    title: 'Zadatak',
+                },
+                { ...row, kind: 'page', id: 'guide', title: 'Upute' },
+            ]}
+        />,
+    );
+    await component.getByRole('button', { name: /Sadržaj/ }).click();
+    await expect(component.getByRole('link', { name: 'Upute' })).toBeVisible();
+    await expect(
+        component.getByRole('link', { name: 'Zadatak' }),
+    ).toHaveAttribute('aria-current', 'page');
+    const post = component.getByRole('link', { name: 'Objava' });
+    await expect(post).toHaveCount(0);
+    await component.getByRole('button', { name: /Planovi objava · 1/ }).click();
+    await expect(post).toHaveAttribute('href', '/knowledge/post');
+});
 
 test('private searches return scoped links and never add the query to the URL', async ({
     mount,

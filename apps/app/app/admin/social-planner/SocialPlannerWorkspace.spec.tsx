@@ -96,6 +96,41 @@ test('calendar, agenda, board and searchable list work on desktop and phone', as
     ).toBeLessThanOrEqual(360);
 });
 
+test('empty months offer the nearest dated plans matching the search', async ({
+    mount,
+    page,
+}) => {
+    await mount(
+        <SocialPlannerWorkspace
+            {...props}
+            today="2026-01-15"
+            items={[
+                ...props.items,
+                {
+                    ...sample,
+                    id: 'previous',
+                    title: 'Kupus',
+                    fields: { plannedDate: '2025-12-01' },
+                },
+            ]}
+        />,
+    );
+    const shortcut = page.getByRole('button', { name: /Prikaži planove za/ });
+    await expect(page.getByText('U mjesecu 0')).toBeVisible();
+    await expect(shortcut).toContainText('prosinac 2025');
+    await page.getByRole('searchbox').fill('bez datuma');
+    await expect(shortcut).toHaveCount(0);
+    await page.getByRole('searchbox').fill('cili');
+    await expect(shortcut).toContainText('ožujak 2026');
+    await expect(page.getByLabel('Mjesec', { exact: true })).toHaveValue(
+        '2026-01',
+    );
+    await shortcut.click();
+    await expect(page.getByText('U mjesecu 1')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Čili/ })).toBeVisible();
+    await expect(shortcut).toHaveCount(0);
+});
+
 test('editing channels and media changes the versioned plan without a handoff', async ({
     mount,
     page,
