@@ -1,0 +1,540 @@
+{
+  "schemaVersion": 1,
+  "scope": "autumn-ab-pilot",
+  "publicReadAt": "2026-12-12T17:07:01.190Z",
+  "sourceFingerprint": "a8c59c624b95cf5841f3a07930b31273d18c039c728dc401dc9daf1b7202da9b",
+  "planDigest": "fdf6edc97684505433d7aaf0ebf446fe138af8cc774a869aeaefa11fc8b453b0",
+  "verification": {
+    "commit": "44e93a373b4a57ce11b6cd3ae509a0add60579a1",
+    "fullWorkflow": "https://github.com/gredice/gredice/actions/runs/48993296450",
+    "conclusion": "success",
+    "passed": 50,
+    "skipped": [
+      "CI - API consumer types"
+    ],
+    "physicalDevice": "waived by release owner",
+    "realAccountDebits": 0,
+    "individualPurchaseAndRetry": "24 passed using public rows and disposable PGlite accounts",
+    "packLifecycle": "3 passed using disabled offers, isolated sale simulation and disposable PGlite accounts",
+    "garden": {
+      "checkedAt": "2026-12-12T17:12:53.098Z",
+      "scope": "Deployed Garden, real public directory, simulated account and weather, no purchase submitted",
+      "desktopPickerItems": 24,
+      "chromiumViewport": "390 x 844",
+      "placementPrices": 24,
+      "hiddenOptionalGroups": [
+        "chestnuts",
+        "pumpkin-night"
+      ]
+    },
+    "gallery": {
+      "checkedAt": "2026-12-12T17:08:55.277Z",
+      "matchedPriceLinks": 24,
+      "matchedDetailPages": 24,
+      "kestenijadaLinks": 4
+    }
+  },
+  "deployed": [
+    {
+      "name": "api",
+      "id": "dpl_5EZh4THZi6EZFanDhEP6ny23Mfcc",
+      "commit": "6d5863b8afa07f5701eae4e875905e356ecb2306"
+    },
+    {
+      "name": "garden",
+      "id": "dpl_H1StpLqSj6mqwjhKecVpUdtwF2Cx",
+      "commit": "d965dcbe4c6471e452baeca35747c5ce273a4e27"
+    },
+    {
+      "name": "www",
+      "id": "dpl_8o741i6DcvndZMNBascW5t3KeAPM",
+      "commit": "6d5863b8afa07f5701eae4e875905e356ecb2306"
+    }
+  ],
+  "publication": {
+    "database": "committed",
+    "refresh": "completed",
+    "assetsVerified": 283,
+    "publicRows": 168,
+    "pages": 4,
+    "listedAndPriced": 24,
+    "details": 24,
+    "cmsNoops": 24,
+    "bytesVerified": 3276900
+  },
+  "items": [
+    {
+      "id": 851,
+      "name": "HarvestPumpkinSquatOrange",
+      "label": "Ukrasna bundeva – narančasta",
+      "sunflowers": 30,
+      "asset": "HarvestPumpkinSquat",
+      "runtime": "HarvestPumpkin",
+      "collections": [
+        "harvest",
+        "pumpkin-night"
+      ],
+      "cover": "https://www.gredice.com/assets/blocks/HarvestPumpkinSquatOrange.webp",
+      "page": "https://www.gredice.com/blokovi/ukrasna-bundeva-narancasta"
+    },
+    {
+      "id": 852,
+      "name": "HarvestPumpkinSquatCream",
+      "label": "Ukrasna bundeva – krem",
+      "sunflowers": 30,
+      "asset": "HarvestPumpkinSquat",
+      "runtime": "HarvestPumpkin",
+      "collections": [
+        "harvest",
+        "pumpkin-night"
+      ],
+      "cover": "https://www.gredice.com/assets/blocks/HarvestPumpkinSquatCream.webp",
+      "page": "https://www.gredice.com/blokovi/ukrasna-bundeva-krem"
+    },
+    {
+      "id": 853,
+      "name": "HarvestPumpkinSquatGreen",
+      "label": "Ukrasna bundeva – zelena",
+      "sunflowers": 30,
+      "asset": "HarvestPumpkinSquat",
+      "runtime": "HarvestPumpkin",
+      "collections": [
+        "harvest",
+        "pumpkin-night"
+      ],
+      "cover": "https://www.gredice.com/assets/blocks/HarvestPumpkinSquatGreen.webp",
+      "page": "https://www.gredice.com/blokovi/ukrasna-bundeva-zelena"
+    },
+    {
+      "id": 854,
+      "name": "HarvestPumpkinGourdOrange",
+      "label": "Ukrasna tikvica – narančasta",
+      "sunflowers": 30,
+      "asset": "HarvestPumpkinGourd",
+      "runtime": "HarvestPumpkin",
+      "collections": [
+        "harvest",
+        "pumpkin-night"
+      ],
+      "cover": "https://www.gredice.com/assets/blocks/HarvestPumpkinGourdOrange.webp",
+      "page": "https://www.gredice.com/blokovi/ukrasna-tikvica-narancasta"
+    },
+    {
+      "id": 855,
+      "name": "HarvestPumpkinGourdCream",
+      "label": "Ukrasna tikvica – krem",
+      "sunflowers": 30,
+      "asset": "HarvestPumpkinGourd",
+      "runtime": "HarvestPumpkin",
+      "collections": [
+        "harvest",
+        "pumpkin-night"
+      ],
+      "cover": "https://www.gredice.com/assets/blocks/HarvestPumpkinGourdCream.webp",
+      "page": "https://www.gredice.com/blokovi/ukrasna-tikvica-krem"
+    },
+    {
+      "id": 856,
+      "name": "HarvestPumpkinGourdGreen",
+      "label": "Ukrasna tikvica – zelena",
+      "sunflowers": 30,
+      "asset": "HarvestPumpkinGourd",
+      "runtime": "HarvestPumpkin",
+      "collections": [
+        "harvest",
+        "pumpkin-night"
+      ],
+      "cover": "https://www.gredice.com/assets/blocks/HarvestPumpkinGourdGreen.webp",
+      "page": "https://www.gredice.com/blokovi/ukrasna-tikvica-zelena"
+    },
+    {
+      "id": 857,
+      "name": "HarvestPumpkinGroupOrange",
+      "label": "Skupina ukrasnih bundeva – narančasta",
+      "sunflowers": 60,
+      "asset": "HarvestPumpkinGroup",
+      "runtime": "HarvestPumpkin",
+      "collections": [
+        "harvest",
+        "pumpkin-night"
+      ],
+      "cover": "https://www.gredice.com/assets/blocks/HarvestPumpkinGroupOrange.webp",
+      "page": "https://www.gredice.com/blokovi/skupina-ukrasnih-bundeva-narancasta"
+    },
+    {
+      "id": 858,
+      "name": "HarvestPumpkinGroupCream",
+      "label": "Skupina ukrasnih bundeva – krem",
+      "sunflowers": 60,
+      "asset": "HarvestPumpkinGroup",
+      "runtime": "HarvestPumpkin",
+      "collections": [
+        "harvest",
+        "pumpkin-night"
+      ],
+      "cover": "https://www.gredice.com/assets/blocks/HarvestPumpkinGroupCream.webp",
+      "page": "https://www.gredice.com/blokovi/skupina-ukrasnih-bundeva-krem"
+    },
+    {
+      "id": 859,
+      "name": "HarvestPumpkinGroupGreen",
+      "label": "Skupina ukrasnih bundeva – zelena",
+      "sunflowers": 60,
+      "asset": "HarvestPumpkinGroup",
+      "runtime": "HarvestPumpkin",
+      "collections": [
+        "harvest",
+        "pumpkin-night"
+      ],
+      "cover": "https://www.gredice.com/assets/blocks/HarvestPumpkinGroupGreen.webp",
+      "page": "https://www.gredice.com/blokovi/skupina-ukrasnih-bundeva-zelena"
+    },
+    {
+      "id": 860,
+      "name": "GardenScarecrow",
+      "label": "Vrtno strašilo",
+      "sunflowers": 80,
+      "asset": "GardenScarecrow",
+      "runtime": "GardenScarecrow",
+      "collections": [
+        "harvest"
+      ],
+      "cover": "https://www.gredice.com/assets/blocks/GardenScarecrow.webp",
+      "page": "https://www.gredice.com/blokovi/vrtno-strasilo"
+    },
+    {
+      "id": 861,
+      "name": "HarvestCrate",
+      "label": "Ukrasni sanduk s bundevama",
+      "sunflowers": 60,
+      "asset": "HarvestCrate",
+      "runtime": "HarvestCrate",
+      "collections": [
+        "harvest",
+        "chestnuts"
+      ],
+      "cover": "https://www.gredice.com/assets/blocks/HarvestCrate.webp",
+      "page": "https://www.gredice.com/blokovi/ukrasni-sanduk-s-bundevama"
+    },
+    {
+      "id": 862,
+      "name": "HarvestCrateOrchard",
+      "label": "Ukrasni sanduk s jabukama i kruškama",
+      "sunflowers": 60,
+      "asset": "HarvestCrateOrchard",
+      "runtime": "HarvestCrate",
+      "collections": [
+        "harvest",
+        "chestnuts"
+      ],
+      "cover": "https://www.gredice.com/assets/blocks/HarvestCrateOrchard.webp",
+      "page": "https://www.gredice.com/blokovi/ukrasni-sanduk-s-jabukama-i-kruskama"
+    },
+    {
+      "id": 863,
+      "name": "HarvestWheelbarrow",
+      "label": "Ukrasna kolica s bundevama",
+      "sunflowers": 120,
+      "asset": "HarvestWheelbarrow",
+      "runtime": "HarvestWheelbarrow",
+      "collections": [
+        "harvest"
+      ],
+      "cover": "https://www.gredice.com/assets/blocks/HarvestWheelbarrow.webp",
+      "page": "https://www.gredice.com/blokovi/ukrasna-kolica-s-bundevama"
+    },
+    {
+      "id": 864,
+      "name": "AutumnAsterPotMauve",
+      "label": "Ukrasni jesenski asteri – ljubičasti",
+      "sunflowers": 45,
+      "asset": "AutumnAsterPot",
+      "runtime": "AutumnAsterPot",
+      "collections": [
+        "evening",
+        "garden"
+      ],
+      "cover": "https://www.gredice.com/assets/blocks/AutumnAsterPotMauve.webp",
+      "page": "https://www.gredice.com/blokovi/ukrasni-jesenski-asteri-ljubicasti"
+    },
+    {
+      "id": 865,
+      "name": "AutumnAsterPotCream",
+      "label": "Ukrasni jesenski asteri – krem",
+      "sunflowers": 45,
+      "asset": "AutumnAsterPot",
+      "runtime": "AutumnAsterPot",
+      "collections": [
+        "garden"
+      ],
+      "cover": "https://www.gredice.com/assets/blocks/AutumnAsterPotCream.webp",
+      "page": "https://www.gredice.com/blokovi/ukrasni-jesenski-asteri-krem"
+    },
+    {
+      "id": 866,
+      "name": "AutumnAsterPotGold",
+      "label": "Ukrasni jesenski asteri – zlatni",
+      "sunflowers": 45,
+      "asset": "AutumnAsterPot",
+      "runtime": "AutumnAsterPot",
+      "collections": [
+        "garden"
+      ],
+      "cover": "https://www.gredice.com/assets/blocks/AutumnAsterPotGold.webp",
+      "page": "https://www.gredice.com/blokovi/ukrasni-jesenski-asteri-zlatni"
+    },
+    {
+      "id": 867,
+      "name": "AutumnShrub",
+      "label": "Listopadni ukrasni grm",
+      "sunflowers": 55,
+      "asset": "AutumnShrub",
+      "runtime": "AutumnShrub",
+      "collections": [
+        "woodland",
+        "garden"
+      ],
+      "cover": "https://www.gredice.com/assets/blocks/AutumnShrub.webp",
+      "page": "https://www.gredice.com/blokovi/listopadni-ukrasni-grm"
+    },
+    {
+      "id": 868,
+      "name": "WoodlandMushrooms",
+      "label": "Ukrasne šumske gljive",
+      "sunflowers": 35,
+      "asset": "WoodlandMushrooms",
+      "runtime": "WoodlandMushrooms",
+      "collections": [
+        "woodland"
+      ],
+      "cover": "https://www.gredice.com/assets/blocks/WoodlandMushrooms.webp",
+      "page": "https://www.gredice.com/blokovi/ukrasne-sumske-gljive"
+    },
+    {
+      "id": 869,
+      "name": "FallenLog",
+      "label": "Palo deblo s mahovinom",
+      "sunflowers": 55,
+      "asset": "FallenLog",
+      "runtime": "FallenLog",
+      "collections": [
+        "woodland"
+      ],
+      "cover": "https://www.gredice.com/assets/blocks/FallenLog.webp",
+      "page": "https://www.gredice.com/blokovi/palo-deblo-s-mahovinom"
+    },
+    {
+      "id": 870,
+      "name": "AutumnLeafPileMound",
+      "label": "Ukrasno jesensko lišće – niska hrpa",
+      "sunflowers": 25,
+      "asset": "AutumnLeafPileMound",
+      "runtime": "AutumnLeafPile",
+      "collections": [
+        "woodland",
+        "garden"
+      ],
+      "cover": "https://www.gredice.com/assets/blocks/AutumnLeafPileMound.webp",
+      "page": "https://www.gredice.com/blokovi/ukrasno-jesensko-lisce-niska-hrpa"
+    },
+    {
+      "id": 871,
+      "name": "AutumnLeafPileCrescent",
+      "label": "Ukrasno jesensko lišće – pometeni polumjesec",
+      "sunflowers": 30,
+      "asset": "AutumnLeafPileCrescent",
+      "runtime": "AutumnLeafPile",
+      "collections": [
+        "woodland",
+        "garden"
+      ],
+      "cover": "https://www.gredice.com/assets/blocks/AutumnLeafPileCrescent.webp",
+      "page": "https://www.gredice.com/blokovi/ukrasno-jesensko-lisce-pometeni-polumjesec"
+    },
+    {
+      "id": 872,
+      "name": "LeafRake",
+      "label": "Grablje s hrpom lišća",
+      "sunflowers": 45,
+      "asset": "LeafRake",
+      "runtime": "LeafRake",
+      "collections": [
+        "garden"
+      ],
+      "cover": "https://www.gredice.com/assets/blocks/LeafRake.webp",
+      "page": "https://www.gredice.com/blokovi/grablje-s-hrpom-lisca"
+    },
+    {
+      "id": 873,
+      "name": "AutumnBlanketBench",
+      "label": "Drvena klupa s jesenskom dekom",
+      "sunflowers": 80,
+      "asset": "AutumnBlanketBench",
+      "runtime": "AutumnBlanketBench",
+      "collections": [
+        "evening",
+        "chestnuts"
+      ],
+      "cover": "https://www.gredice.com/assets/blocks/AutumnBlanketBench.webp",
+      "page": "https://www.gredice.com/blokovi/drvena-klupa-s-jesenskom-dekom"
+    },
+    {
+      "id": 874,
+      "name": "GardenTeaTable",
+      "label": "Vrtni stolić s čajem",
+      "sunflowers": 70,
+      "asset": "GardenTeaTable",
+      "runtime": "GardenTeaTable",
+      "collections": [
+        "evening",
+        "chestnuts"
+      ],
+      "cover": "https://www.gredice.com/assets/blocks/GardenTeaTable.webp",
+      "page": "https://www.gredice.com/blokovi/vrtni-stolic-s-cajem"
+    }
+  ],
+  "models": [
+    {
+      "name": "HarvestPumpkinSquat",
+      "url": "/assets/models/HarvestPumpkinSquat.glb?v=46ec1da35973",
+      "sha256": "46ec1da3597304ad7fc96b7cfc9181463f9acb962c2534ad1292a400ec70a181"
+    },
+    {
+      "name": "HarvestPumpkinGourd",
+      "url": "/assets/models/HarvestPumpkinGourd.glb?v=44158ee78493",
+      "sha256": "44158ee784936655b7855361226cab6e1157e0ae0d04d51e7647eb4a1508dc29"
+    },
+    {
+      "name": "HarvestPumpkinGroup",
+      "url": "/assets/models/HarvestPumpkinGroup.glb?v=4eaf64cec5d7",
+      "sha256": "4eaf64cec5d758fb288890977629677459b05fc08cee89a4314462a77eda57e0"
+    },
+    {
+      "name": "GardenScarecrow",
+      "url": "/assets/models/GardenScarecrow.glb?v=67d63104339a",
+      "sha256": "67d63104339a4ebac006f584005a90913863d878b5c6aa9192ab44931d795456"
+    },
+    {
+      "name": "HarvestCrate",
+      "url": "/assets/models/HarvestCrate.glb?v=3195ac77e52b",
+      "sha256": "3195ac77e52bdaa91c20d392c1269f6678ba652281efc86b1d6ba990f0d7cfcb"
+    },
+    {
+      "name": "HarvestCrateOrchard",
+      "url": "/assets/models/HarvestCrateOrchard.glb?v=ea8d6ff9b0b2",
+      "sha256": "ea8d6ff9b0b2af344d955aab73229f577755c10b405b8bf7ee5727f6a1ce9519"
+    },
+    {
+      "name": "HarvestWheelbarrow",
+      "url": "/assets/models/HarvestWheelbarrow.glb?v=7a83ade03246",
+      "sha256": "7a83ade0324696e72562bd745f6681709d4e0156c21b5aebe2993cf55027c3c8"
+    },
+    {
+      "name": "AutumnAsterPot",
+      "url": "/assets/models/AutumnAsterPot.glb?v=1d67a82c21a7",
+      "sha256": "1d67a82c21a77c3a0d7336808ecb89824f4499a7a2ef028274c202c6f2c75706"
+    },
+    {
+      "name": "AutumnShrub",
+      "url": "/assets/models/AutumnShrub.glb?v=d0b5776d2084",
+      "sha256": "d0b5776d208422ef0fe094574d3a77c9cfa2fc46cc8a55a332bc6998d661acfd"
+    },
+    {
+      "name": "WoodlandMushrooms",
+      "url": "/assets/models/WoodlandMushrooms.glb?v=ecd773283d46",
+      "sha256": "ecd773283d46224ff797762e285f5203e1b765172b3600156510db1d352d12b4"
+    },
+    {
+      "name": "FallenLog",
+      "url": "/assets/models/FallenLog.glb?v=19a362ca265a",
+      "sha256": "19a362ca265a064e81e85a8e2bf65eb44273e171abee704659ddd2f4272ca951"
+    },
+    {
+      "name": "AutumnLeafPileMound",
+      "url": "/assets/models/AutumnLeafPileMound.glb?v=02cd0fcbdd26",
+      "sha256": "02cd0fcbdd269d3572c665bfe1c2eee42f586a482a32b58c4229389275413bbb"
+    },
+    {
+      "name": "AutumnLeafPileCrescent",
+      "url": "/assets/models/AutumnLeafPileCrescent.glb?v=efbdb61d1cff",
+      "sha256": "efbdb61d1cfffd0f4918f2f26e73a1cc23bb03366b9eb5e7f7a1fe3cf6fcaa86"
+    },
+    {
+      "name": "LeafRake",
+      "url": "/assets/models/LeafRake.glb?v=e31c988238e0",
+      "sha256": "e31c988238e06f9060c3a510c779ef9a7e4242799800b7ffc3b189297404f6ba"
+    },
+    {
+      "name": "AutumnBlanketBench",
+      "url": "/assets/models/AutumnBlanketBench.glb?v=3dccc7577a52",
+      "sha256": "3dccc7577a526cd079db5f3093264eef29a43cfa6b07e149d8d6766515964d8f"
+    },
+    {
+      "name": "GardenTeaTable",
+      "url": "/assets/models/GardenTeaTable.glb?v=8a123dc11ca9",
+      "sha256": "8a123dc11ca9c9d38fa220175b54321f6f9226db28e49ee2465439f30d678ded"
+    }
+  ],
+  "packCandidates": {
+    "installed": false,
+    "sha256": "eed2d76142a6e1067c439cb5a5f88fc18159b6b514805b98401ae60204fa9542",
+    "products": [
+      {
+        "productId": "autumn-harvest",
+        "productVersionId": "autumn-harvest:52227235711d9b409ed6538e8289cd3430b934d6d25e74d675f3795edd42c956",
+        "totalSunflowers": 230,
+        "entityIds": [
+          857,
+          852,
+          862,
+          860
+        ],
+        "sale": {
+          "enabled": false,
+          "availableFrom": null,
+          "availableUntil": null
+        }
+      },
+      {
+        "productId": "autumn-woodland",
+        "productVersionId": "autumn-woodland:cdee6f86f5c29f3ae78b9616b79c8bb7c7854485087ec12550edb908d27c6b5b",
+        "totalSunflowers": 125,
+        "entityIds": [
+          868,
+          140,
+          871,
+          869
+        ],
+        "sale": {
+          "enabled": false,
+          "availableFrom": null,
+          "availableUntil": null
+        }
+      },
+      {
+        "productId": "autumn-evening",
+        "productVersionId": "autumn-evening:44722052ebdb519c96526568287ffd36db82b054812826d567c967176c3625b6",
+        "totalSunflowers": 275,
+        "entityIds": [
+          873,
+          874,
+          758,
+          864
+        ],
+        "sale": {
+          "enabled": false,
+          "availableFrom": null,
+          "availableUntil": null
+        }
+      }
+    ]
+  },
+  "rollout": {
+    "packAccess": false,
+    "packSales": false,
+    "configuredOffers": false,
+    "album": false,
+    "campaign": false
+  },
+  "excluded": "Optional items and event campaigns, pack sales and public announcement"
+}
