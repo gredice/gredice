@@ -28,6 +28,8 @@ The first bootstrap created the group, account, service settings, container and 
 
 From the repository root, use Terraform 1.17.3, Node 26, Bash, jq, ShellCheck and Azure CLI. Validation needs provider registry access and no production credentials.
 
+After changing a provider version, run `terraform -chdir=infra/<stack> providers lock -platform=linux_amd64 -platform=darwin_arm64` for each affected root. Commit the resulting lockfiles so CI and local runs can verify the installed packages in read-only mode.
+
 ```sh
 bash infra/validate.sh
 az login

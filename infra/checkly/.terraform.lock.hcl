@@ -6,6 +6,7 @@ provider "registry.terraform.io/checkly/checkly" {
   constraints = "2.1.0"
   hashes = [
     "h1:2ha1GS6JD1AnNWietbAtYj/VBb7LUFoyZ5Mt15mR1us=",
+    "h1:eR0Z8/X3zvTJYODhBtECkUeriG95oNZA+2vuBWXbhPE=",
     "zh:1e405e7e4451845830883d00de9d883fdbc534bd463e17f16220b339e16f80fb",
     "zh:28cf1d60ada01d9be684bd135d59ce94799bc2971706d5e1fe120783fd21f33c",
     "zh:46288181fc58a0eaf4895c0d3e915469f0a13cfa7e44d091f6fc4deaf6829d04",
