@@ -131,6 +131,7 @@ export function GardenPaletteCullingScene({
     );
     const light = useRef<DirectionalLight>(null);
     const frame = useRef({ key: '', count: 0, reported: false });
+    const awaitingRestore = useRef(false);
     const receipts = useRef<Receipt[]>([]);
     const disposals = useRef(0);
     const transitionFrames = useRef<TransitionFrame[]>([]);
@@ -182,9 +183,28 @@ export function GardenPaletteCullingScene({
     }, [scene, shaderRevision, transitionWitness]);
     useLayoutEffect(() => {
         if (!transitionWitness || !restoreContext) return;
+        // A draw can advance the old frame counter before the browser delivers
+        // context loss. Only the restored context can supply this transition.
+        const canvas = gl.domElement;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const lost = () => {
+            timer = setTimeout(() => gl.forceContextRestore(), 50);
+        };
+        const restored = () => {
+            awaitingRestore.current = false;
+        };
+        awaitingRestore.current = true;
+        canvas.addEventListener('webglcontextlost', lost, { once: true });
+        canvas.addEventListener('webglcontextrestored', restored, {
+            once: true,
+        });
         gl.forceContextLoss();
-        const timer = setTimeout(() => gl.forceContextRestore(), 50);
-        return () => clearTimeout(timer);
+        return () => {
+            clearTimeout(timer);
+            canvas.removeEventListener('webglcontextlost', lost);
+            canvas.removeEventListener('webglcontextrestored', restored);
+            awaitingRestore.current = false;
+        };
     }, [gl, restoreContext, transitionWitness]);
     useLayoutEffect(() => {
         const disposed = () => disposals.current++;
@@ -330,6 +350,7 @@ export function GardenPaletteCullingScene({
     }, [camera, gl, transitionWitness]);
     useFrame(
         () => {
+            if (awaitingRestore.current) return;
             if (frame.current.key !== key)
                 frame.current = { key, count: 0, reported: false };
             frame.current.count++;
@@ -341,6 +362,7 @@ export function GardenPaletteCullingScene({
     );
     useSceneAfterFrame(
         useCallback(() => {
+            if (awaitingRestore.current) return;
             if (transitionWitness && batch) {
                 const palette: Mesh[] = [],
                     fallback: Mesh[] = [];
