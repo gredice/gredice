@@ -1057,12 +1057,12 @@ Catalogue:
 
 Images and release records:
 
-- The release preview images in `docs/*-2026/` (day, night and small) and the
-  Playwright capture baselines (for example the autumn shrub, autumn aster pot
-  and harvest suites) still show the old art. The release manifests hash
-  those unchanged images, so they are consistent but out of date.
-- `apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json` has stale
-  sha256 pins and needs regenerating by its owner.
+- Some release previews in `docs/*-2026/`, including the autumn shrub and
+  aster pots, still show the old art. The timber follow-up (#5919) refreshed
+  the harvest, animal shelter, Halloween and entrance captures, along with
+  their release manifests and the affected WebGL baselines.
+- The [autumn starter pack record](autumn-starter-pack-preparation.md)
+  tracks the preview and source hashes for the archived arrangements.
 - The `--check` audits of the older generators fail on the restyled sources:
   the roughness assertion in `generate-autumn-aster-pot.py`,
   `audit-garden-light-blocks.py` and the `generate-autumn-*.py` checks. Their

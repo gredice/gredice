@@ -3,6 +3,10 @@ import { useLayoutEffect, useRef } from 'react';
 import { Box3, Mesh, Raycaster, ShaderMaterial, Vector3 } from 'three';
 import { useCurrentGarden } from '../src/hooks/useCurrentGarden';
 import { useSceneTimeInvalidation } from '../src/scene/SceneTime';
+import {
+    countAutumnRainDrops,
+    countDecorationOverlays,
+} from './autumnDecorationProbe';
 
 export function AutumnEntrancesProbe({
     onReady,
@@ -27,6 +31,8 @@ export function AutumnEntrancesProbe({
             if (node instanceof Mesh) cropMeshes++;
         });
         if (!cropMeshes) return;
+        const rainDrops = countAutumnRainDrops(scene);
+        if (weather === 'rain' && !rainDrops) return;
         scene.updateMatrixWorld(true);
         const clusters = ['wreath', 'garland', 'gate'].map((id) => {
             const root = scene.getObjectByName(
@@ -34,17 +40,11 @@ export function AutumnEntrancesProbe({
             );
             if (!root) throw new Error(`Missing ${id}`);
             const bounds = new Box3().setFromObject(root);
-            let triangles = 0,
-                snow = 0,
-                rain = 0;
+            let triangles = 0;
             const materialIds = new Set<string>();
             root.traverse((node) => {
-                if (node.name === 'SnowOverlay') snow++;
                 if (node instanceof Mesh) {
-                    if (node.material instanceof ShaderMaterial) {
-                        if ('uWetness' in node.material.uniforms) rain++;
-                        return;
-                    }
+                    if (node.material instanceof ShaderMaterial) return;
                     triangles +=
                         (node.geometry.index?.count ??
                             node.geometry.getAttribute('position').count) / 3;
@@ -90,14 +90,12 @@ export function AutumnEntrancesProbe({
                 depth: bounds.max.z - bounds.min.z,
                 triangles,
                 materials: materialIds.size,
-                snow,
-                rain,
+                ...countDecorationOverlays(root),
                 decorHits,
                 x: ((point.x + 1) * size.width) / 2,
                 y: ((1 - point.y) * size.height) / 2,
             };
         });
-        if (weather === 'rain' && clusters.some((c) => !c.rain)) return;
         if (weather === 'snow' && clusters.some((c) => !c.snow)) return;
         const leaf = scene.getObjectByName('FenceGate:leaf:gate');
         if (!leaf) return;
@@ -106,6 +104,7 @@ export function AutumnEntrancesProbe({
             .find((block) => block.id === 'gate');
         const value = JSON.stringify({
             cropMeshes,
+            rainDrops,
             clusters,
             gateAngle: leaf.rotation.y,
             gateVariant: gate?.variant,

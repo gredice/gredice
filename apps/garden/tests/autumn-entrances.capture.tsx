@@ -7,6 +7,7 @@ import { expect, test } from './webglSnapshotTest';
 
 type SceneData = {
     cropMeshes: number;
+    rainDrops: number;
     gateAngle: number;
     gateVariant: number;
     storageKey: string;
@@ -20,7 +21,7 @@ type SceneData = {
         triangles: number;
         materials: number;
         snow: number;
-        rain: number;
+        wetOverlays: number;
         decorHits: number;
         x: number;
         y: number;
@@ -43,6 +44,7 @@ async function checkScene(
         .toBeCloseTo(open ? -Math.PI / 2 : 0, 4);
     const data = await readScene(fixture);
     expect(data.cropMeshes).toBeGreaterThan(0);
+    if (weather === 'rain') expect(data.rainDrops).toBeGreaterThan(0);
     expect(data.clusters).toHaveLength(3);
     for (const item of data.clusters) {
         const modelName =
@@ -69,7 +71,7 @@ async function checkScene(
             item.id === 'gate' ? (open ? 1.3 : 1.05) : 0.9,
         );
         expect(item.decorHits).toBe(0);
-        if (weather === 'rain') expect(item.rain).toBeGreaterThan(0);
+        expect(item.wetOverlays).toBe(0);
         if (weather === 'snow') expect(item.snow).toBeGreaterThan(0);
         if (item.id !== 'gate') {
             await fixture
