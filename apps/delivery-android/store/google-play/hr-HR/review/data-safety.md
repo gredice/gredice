@@ -1,6 +1,6 @@
 # Data safety review for the paired companion
 
-Working assessment for the integrated release. Reconcile all active versions, the controlled phone experience, SDKs and service providers using [Play’s Data safety definitions](https://support.google.com/googleplay/android-developer/answer/10787469). Confirm the deployed privacy notice, retention, deletion process and applicable sharing exceptions before submitting. Do not submit a blanket “no data collected” answer.
+Working assessment for the integrated release. Assess all operational roles, including the driver dashboard and tracking absent from the read-only review account. Reconcile all active versions, the controlled phone experience, SDKs and service providers using [Play’s Data safety definitions](https://support.google.com/googleplay/android-developer/answer/10787469). Confirm the deployed privacy notice, retention, deletion process and applicable sharing exceptions before submitting. Do not submit a blanket “no data collected” answer.
 
 | Flow | Data and purpose | Review decision |
 | --- | --- | --- |

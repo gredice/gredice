@@ -23,8 +23,11 @@ pnpm --filter delivery test:unit
 pnpm --filter api exec node --experimental-test-module-mocks --import tsx --test --conditions=react-server \
   'lib/delivery/*[Mm]obile*.node.spec.ts' lib/delivery/deliveryAndroidAutoFlag.node.spec.ts \
   lib/http/deliveryMobileAuthValidator.node.spec.ts 'lib/auth/*.node.spec.ts'
+pnpm --filter delivery exec playwright install chromium --only-shell
+NEXT_TELEMETRY_DISABLED=1 CI=1 pnpm --filter delivery build
 pnpm --filter @gredice/storage test:node deliveryNativeAuthRepo.node.spec.ts \
   ../../scripts/delivery-android.integration.ts
+pnpm --filter @gredice/storage test:node ../../scripts/delivery-android-browser.integration.ts
 ```
 
 The [integration test](../scripts/delivery-android.integration.ts) requires
@@ -33,8 +36,8 @@ one account and two public-place stops, issues a grant directly, then exercises
 the mobile handlers. Check S256 exchange, single use, web audience rejection,
 two rows, ETag 304, rotation, simulated phone progress, a new current stop,
 disablement, revocation, rejection of the old refresh credential, re-pairing
-and the completed run. Browser consent, real rate limiting and App Links need
-separate testing. No reusable account survives the test.
+and the completed run. The separate browser drill below covers consent. Deployed rate limits
+and Android App Links still need verification. No reusable account survives the test.
 
 Boot a fresh API 28 Google APIs emulator and an API 36 AOSP ATD emulator in turn.
 Run the following on each with its own serial. The script installs both debug APKs,
@@ -54,32 +57,51 @@ host layout and actual navigation still need the checks below.
 
 ## Reviewer isolation
 
-**Block release to external reviewers with an ordinary production driver.**
-The [driver dashboard](../apps/delivery/lib/deliveryDashboard.ts) loads unassigned
-batches across accounts. This includes contact, address and notes even if the
-current driver has an active synthetic run. The native route has narrower scope.
-Do not issue reviewer credentials until server-side isolation covers the phone,
-other reachable endpoints, mutations, notifications and the native projection.
+A regular driver can see unassigned orders across accounts. Never issue an ordinary
+driver or administrator login for Play review, even when dispatch looks empty.
+Use the [dedicated read-only test identity](../apps/delivery-android/store/google-play/hr-HR/review/app-access.md)
+only after verifying the API and Delivery deployment together.
 
-The disposable drill checks the real dashboard and mobile projection against
-the [reviewer fixture](../apps/delivery-android/store/google-play/hr-HR/review/app-access.md).
-It requires `SNAPSHOT_MATCH` with the two intended stops and no dispatch batches.
-It then inserts an unrelated synthetic order on another account. The ordinary
-driver's phone result must trip the negative control (`DISPATCH_VISIBLE`).
-The native response should remain unchanged. A passing drill confirms detection
-of this risk. It cannot authorize reviewer access.
+The [storage guard](../packages/storage/src/repositories/deliveryTestDriverRepo.ts)
+reserves user IDs starting with `delivery-test-`. The prefix removes access
+to Delivery operations, including dashboard, map, tracking, pickup and handoff.
+It confers no permissions. The phone renders **Probna ruta** without starting the
+driver dashboard. The native client uses the usual login, PKCE grant, token
+rotation and active-route API. Both surfaces require an actual stored route.
 
-For a proposed isolated reviewer identity, repeat the unrelated-order test
-with synthetic data. Pipe an in-memory JSON object containing `dashboard`
-(the phone dashboard response) and `projection` (the native active-route
-response) to `node scripts/delivery-play-reviewer.mjs` on a trusted test machine.
-The tool accepts standard input and emits a fixed result code. Never save
-payloads, credentials or cookies as files or CI artifacts. Require the same
-two intended deliveries and no dispatch visibility even after the unrelated
-order appears. Check session expiry, re-pairing, completion and reset. Verify
-that the reviewer can neither read unrelated data nor affect real orders by
-any phone action. This snapshot check covers only selected fields. Review the
-remaining synthetic contents and authorization controls separately.
+- The subject must be `delivery-test-<lowercase UUID>` with role `driver`,
+  exactly one membership in `<subject>-account` and the assigned run
+  `<subject>-run`. A malformed reserved ID cannot fall back to regular dispatch.
+  Changing a display name or email cannot restrict a regular account.
+- The active run must contain exactly the two pending public destinations
+  in order, owned by that account, with positive estimates, no pending reroute
+  and two navigable execution steps. Changes to assignment, destination or
+  progress must clear the view. Invalid membership must also prevent new grants,
+  reads and refreshes. The client never substitutes fixture data.
+- Use an approved isolated provisioning process. The ordinary sign-up UI
+  creates a regular UUID. Do not repurpose that user, run a test seed against
+  a deployed database or start live fulfillment. Do not activate the account
+  until all reachable services, notifications and dispatch are isolated.
+  Disable the account and revoke native and web sessions before reverting
+  the guards or removing the assignment.
+
+The PostgreSQL drill inserts an unrelated order. An ordinary driver fails the
+check both before (`UNRESTRICTED_DRIVER`) and after (`DISPATCH_VISIBLE`) that
+insert. The restricted account must still see only its test run. The browser
+drill starts the built Delivery server on loopback, uses a disposable password
+with the real login handler and intercepts the HTTPS callback in Chromium.
+It checks consent, code exchange, both rendered stops, authenticated denial of
+operational requests with cookies and a bearer, then sign-out. It does not
+exercise Android link resolution or a deployed tenant.
+
+Repeat the unrelated-order drill in an isolated deployment. For an independent
+comparison, pipe an in-memory object containing `dashboardStatus` (the observed
+authenticated HTTP status), `phoneStops` (rendered sequence, address and minutes
+for each row) and `projection` (native active-route response) to
+`node scripts/delivery-play-reviewer.mjs`. Require `SNAPSHOT_MATCH`. Do not save
+payloads, credentials or cookies. A snapshot only covers one instant. Verify
+denial of all driver actions and repeat across expiry, logout, re-pairing,
+completion and reset before issuing private review credentials.
 
 ## Protected package and internal test
 

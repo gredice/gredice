@@ -1,6 +1,9 @@
 import 'server-only';
 
-import { getUser as storageGetUser } from '@gredice/storage';
+import {
+    isDeliveryTestDriver,
+    getUser as storageGetUser,
+} from '@gredice/storage';
 import { cookies } from 'next/headers';
 import {
     baseAuth,
@@ -52,19 +55,20 @@ async function authFromToken(token: string, roles: string[]) {
     }
 
     const claims = result?.payload.gredice;
-    const user = hasGrediceClaims(claims)
-        ? { id: userId, ...claims }
-        : await storageGetUser(userId).then((storedUser) => {
-              if (!storedUser) throw new Error('User not found');
-              return {
-                  id: storedUser.id,
-                  userName: storedUser.userName,
-                  accountIds: storedUser.accounts.map(
-                      (accountUser) => accountUser.accountId,
-                  ),
-                  role: storedUser.role,
-              };
-          });
+    const user =
+        !isDeliveryTestDriver(userId) && hasGrediceClaims(claims)
+            ? { id: userId, ...claims }
+            : await storageGetUser(userId).then((storedUser) => {
+                  if (!storedUser) throw new Error('User not found');
+                  return {
+                      id: storedUser.id,
+                      userName: storedUser.userName,
+                      accountIds: storedUser.accounts.map(
+                          (accountUser) => accountUser.accountId,
+                      ),
+                      role: storedUser.role,
+                  };
+              });
     if (!roles.includes(user.role)) throw new Error('Unauthorized');
 
     const accountId = resolveAccountId(
@@ -87,10 +91,25 @@ export async function auth(...args: Parameters<typeof baseAuth>) {
 
 export async function withAuth(...args: Parameters<typeof baseWithAuth>) {
     const [roles, handler] = args;
+    // Only the read-only server-rendered page and normal pairing flow use
+    // auth() directly. The operational API fails closed for test identities,
+    // including the bearer-token fallback and any future mutation handlers.
+    const authorize: typeof handler = async (context) => {
+        if (isDeliveryTestDriver(context.userId)) {
+            return Response.json(
+                { error: 'Forbidden' },
+                {
+                    status: 403,
+                    headers: { 'Cache-Control': 'private, no-store' },
+                },
+            );
+        }
+        return handler(context);
+    };
     const accessToken = await refreshSessionIfNeeded();
-    if (!accessToken) return baseWithAuth(...args);
+    if (!accessToken) return baseWithAuth(roles, authorize);
     try {
-        return await handler(await authFromToken(accessToken, roles));
+        return await authorize(await authFromToken(accessToken, roles));
     } catch {
         return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }

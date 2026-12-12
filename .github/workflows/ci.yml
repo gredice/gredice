@@ -175,7 +175,7 @@ jobs:
               - scripts/validate-android-store-listing.mjs
               - scripts/validate-delivery-car-contract.mjs
               - scripts/delivery-play-*.mjs
-              - scripts/delivery-android.integration.ts
+              - scripts/delivery-android*.ts
               - scripts/*delivery-android*.sh
             app_app:
               - scripts/block-image-version.ts
@@ -211,7 +211,7 @@ jobs:
               - apps/api/**
               - apps/delivery-android/app/src/androidTest/assets/reviewer-route.json
               - scripts/delivery-play-reviewer.mjs
-              - scripts/delivery-android.integration.ts
+              - scripts/delivery-android*.ts
               - packages/auth/**
               - packages/directory-types/**
               - packages/email/**

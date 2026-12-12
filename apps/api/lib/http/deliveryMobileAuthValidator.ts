@@ -1,4 +1,8 @@
-import { getUser } from '@gredice/storage';
+import {
+    deliveryTestDriverBinding,
+    getUser,
+    isDeliveryTestDriver,
+} from '@gredice/storage';
 import 'server-only';
 import { verifyAccessJwt } from '../auth/auth';
 import {
@@ -118,6 +122,10 @@ export async function authorizeDeliveryMobileBearer({
         (user.role !== 'driver' && user.role !== 'admin') ||
         typeof accountId !== 'string' ||
         !user.accountIds.includes(accountId) ||
+        (isDeliveryTestDriver(userId) &&
+            (user.role !== 'driver' ||
+                user.accountIds.length !== 1 ||
+                deliveryTestDriverBinding(userId)?.accountId !== accountId)) ||
         !hasRouteReadScope(payload.scope)
     ) {
         return {

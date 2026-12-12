@@ -5,7 +5,13 @@ import { LogOut } from '@gredice/ui/icons';
 import { useState } from 'react';
 import { performDeliveryLogout } from '../../lib/deliveryLogout';
 
-export function LogoutButton({ userId }: { userId: string }) {
+export function LogoutButton({
+    userId,
+    redirectOnLogout = false,
+}: {
+    userId: string;
+    redirectOnLogout?: boolean;
+}) {
     const [loading, setLoading] = useState(false);
     return (
         <IconButton
@@ -15,7 +21,9 @@ export function LogoutButton({ userId }: { userId: string }) {
             onClick={async () => {
                 setLoading(true);
                 try {
-                    await performDeliveryLogout(userId);
+                    const loggedOut = await performDeliveryLogout(userId);
+                    if (loggedOut && redirectOnLogout)
+                        window.location.replace('/');
                 } finally {
                     setLoading(false);
                 }

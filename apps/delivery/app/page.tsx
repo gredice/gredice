@@ -1,7 +1,12 @@
+import {
+    isDeliveryTestDriver,
+    readDeliveryTestPhoneStops,
+} from '@gredice/storage';
 import { AuthProtectedSection, SignedOut } from '@gredice/ui/auth/server';
 import { cache, Suspense } from 'react';
 import { LoginPanel } from '../components/auth/LoginPanel';
 import { DeliveryDashboard } from '../components/DeliveryDashboard';
+import { DeliveryTestRoute } from '../components/DeliveryTestRoute';
 import { auth } from '../lib/auth/auth';
 import {
     buildDeliveryReturnTarget,
@@ -23,6 +28,14 @@ async function AuthenticatedDeliveryDashboard({
     deliveryTarget: DeliveryDeepLinkTarget;
 }) {
     const session = await deliveryAuth();
+    if (isDeliveryTestDriver(session.userId)) {
+        return (
+            <DeliveryTestRoute
+                userId={session.userId}
+                stops={await readDeliveryTestPhoneStops(session.userId)}
+            />
+        );
+    }
     return (
         <DeliveryDashboard
             authenticatedUserId={session.userId}
