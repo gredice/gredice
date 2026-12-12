@@ -245,12 +245,12 @@ test.describe('phone gallery', () => {
     test.use({
         hasTouch: true,
         viewport: { width: 360, height: 640 },
-        reducedMotion: 'reduce',
     });
     test('swipes across a photo without opening it and accepts a tap at the edge of the close target', async ({
         mount,
         page,
     }) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
         const fixture = await mount(
             <RaisedBedNotificationBubbleFixture gallery />,
         );
