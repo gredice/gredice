@@ -30,7 +30,7 @@ const blockOptionsComponentTestPattern =
 const morningMistComponentTestPattern = /morning-mist\.spec\.tsx/;
 const leafStepsComponentTestPattern = /leaf-steps\.spec\.tsx/;
 const outletGardenRouteTestPattern = /outlet-garden-route\.spec\.ts/;
-// This route needs its own built server with explicit synthetic event config.
+// Public sample routes run against their own built servers.
 const kestenijadaRouteTestPattern = /kestenijada-route\.spec\.ts/;
 const pumpkinTrailRouteTestPattern = /pumpkin-trail-route\.spec\.ts/;
 

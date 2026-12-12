@@ -1,8 +1,5 @@
 import { KestenijadaViewer } from '@gredice/game/kestenijada';
-import {
-    kestenijadaCanonicalUrl,
-    parseKestenijadaEventConfig,
-} from '@gredice/js/kestenijada';
+import { kestenijadaCanonicalUrl } from '@gredice/js/kestenijada';
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { connection } from 'next/server';
@@ -40,15 +37,13 @@ export default function KestenijadaPage() {
     );
 }
 async function KestenijadaContent() {
+    // Night-only offers use the current time, independent of the preview lighting.
     await connection();
     return (
         <>
             <KestenijadaViewer
                 appBaseUrl=""
                 referenceInstant={new Date().toISOString()}
-                eventWindow={parseKestenijadaEventConfig(
-                    process.env.GREDICE_KESTENIJADA_EVENT_CONFIG,
-                )}
             />
             <nav className="mx-auto max-w-4xl px-4 pb-6">
                 <Link href="/" prefetch={false} className="underline">

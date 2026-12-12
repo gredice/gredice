@@ -48,7 +48,6 @@ const paths = [
     'packages/game/src/entities/helpers/PumpkinLightOverrideContext.ts',
     'packages/game/src/scene/GardenLightProvider.tsx',
     'apps/garden/app/kestenijada/page.tsx',
-    'apps/garden/app/kestenijada/KestenijadaDiscoveryEntry.tsx',
     'apps/garden/components/providers/ClientAppProvider.tsx',
     'apps/garden/app/layout.tsx',
 ];

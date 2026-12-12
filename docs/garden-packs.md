@@ -22,12 +22,7 @@ It can also be run independently with the securely supplied storage environment:
 pnpm --filter @gredice/storage garden-packs:migration-readback
 ```
 
-Migration readiness does not enable sales. Keep `GREDICE_GARDEN_PACK_SALES_ENABLED`
-off and offers unconfigured/disabled until full release CI, combined/manual and
-physical-device QA, and authorized live commerce acceptance pass. The storage
-rollout flag and immutable purchased ownership remain separate from sale availability.
-See the [dated preparation packet](autumn-release-2026/2026-11-10-preparation/README.md)
-for the unpublished 24-item catalogue plan and remaining acceptance.
+[Autumn retirement](autumn-release-verification-2026.md#retired-promotions) removed pack controls from the game. The three autumn products are excluded from the storefront and new purchases independently of migration readiness or sales settings. Keep sales off. Storage, receipt replay and existing ownership are separate from product availability.
 
 ## Summary and actors
 

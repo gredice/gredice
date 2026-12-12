@@ -1,12 +1,16 @@
 # Ponuda paketa za vrt
 
-`GardenPackStorefrontHud` is an authenticated, ordinary-garden entry next to the inventory. Croatian offer cards show exact snapshot quantities, fixed variants, server quote, optional current individual-price comparison, and a purchase review. Individual decorations remain available through the existing item controls. Purchase stores units; the storefront never automatically places or consumes them.
+[Autumn retirement](autumn-release-verification-2026.md#retired-promotions) removed the shop from the game. The API excludes the three retired products from discovery and new purchases even with older catalogue settings.
 
-## Deployment prerequisites
+## Isolated storefront fixture
+
+`GardenPackStorefrontHud` runs in browser tests. Croatian offer cards show exact snapshot quantities, fixed variants, server quote, optional current individual-price comparison, and a purchase review. Individual decorations remain available through the existing item controls. Purchase stores units; the storefront never automatically places or consumes them.
+
+## Server contract
 
 The default catalogue is empty. This change contains no production products, prices, seed, publication or live configuration changes. A reviewed server deployment may provide bounded `GREDICE_GARDEN_PACK_CATALOGUE_JSON` snapshots. The server independently requires both `GREDICE_GARDEN_PACKS_ENABLED=true` and `GREDICE_GARDEN_PACK_SALES_ENABLED=true`, the manual pack tables, and all nine enabled integrity triggers checked by storage readiness. Missing guards or either disabled gate returns an empty disabled catalogue before reading offers. See [purchase and storage prerequisites](garden-packs.md). Do not enable sales before the reviewed schema and integrity installation is complete.
 
-`NEXT_PUBLIC_GREDICE_GARDEN_PACKS_ENABLED=true` only shows UI; it grants no authority. Anonymous, sandbox, local and mock scenes do not query offers. GET `/api/accounts/current/garden-pack-catalogue` authenticates the current owner and uses `private, no-store`; queries are keyed by current user and account, and reject mismatched response ownership. Owned inventory is separate and survives promotion expiry or sales being switched off.
+The game no longer requests offers. GET `/api/accounts/current/garden-pack-catalogue` authenticates the current owner and uses `private, no-store`; queries are keyed by current user and account, and reject mismatched response ownership. Owned inventory is separate and survives promotion expiry or sales being switched off.
 
 ## Review and recovery
 

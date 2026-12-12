@@ -6,7 +6,6 @@ import { getHarvestCrate } from '../harvestCrates';
 import { slugify } from '../slug';
 
 export const kestenijadaCanonicalUrl = 'https://vrt.gredice.com/kestenijada';
-export const kestenijadaPhotoTitle = 'Trenutak uz kestene';
 export const kestenijadaItems = [
     {
         name: chestnutRoastingCart.name,
@@ -116,71 +115,6 @@ export function createKestenijadaStacks() {
             ],
         };
     });
-}
-
-export type KestenijadaEventWindow = { startsAt: string; endsAt: string };
-/** Server configuration only. Unset, invalid or unreviewed configurations fail closed. */
-export function parseKestenijadaEventConfig(
-    raw: string | undefined,
-): KestenijadaEventWindow | null {
-    if (!raw || raw.length > 1024) return null;
-    try {
-        const value: unknown = JSON.parse(raw);
-        if (typeof value !== 'object' || value === null || Array.isArray(value))
-            return null;
-        if (
-            !('enabled' in value) ||
-            value.enabled !== true ||
-            !('assetsVerified' in value) ||
-            value.assetsVerified !== true ||
-            !('startsAt' in value) ||
-            !('endsAt' in value)
-        )
-            return null;
-        if (
-            Object.keys(value).some(
-                (key) =>
-                    ![
-                        'enabled',
-                        'assetsVerified',
-                        'startsAt',
-                        'endsAt',
-                    ].includes(key),
-            )
-        )
-            return null;
-        const { startsAt, endsAt } = value;
-        const absoluteInstant =
-            /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/;
-        if (
-            typeof startsAt !== 'string' ||
-            typeof endsAt !== 'string' ||
-            !absoluteInstant.test(startsAt) ||
-            !absoluteInstant.test(endsAt) ||
-            new Date(startsAt.slice(0, 10)).toISOString().slice(0, 10) !==
-                startsAt.slice(0, 10) ||
-            new Date(endsAt.slice(0, 10)).toISOString().slice(0, 10) !==
-                endsAt.slice(0, 10) ||
-            !Number.isFinite(Date.parse(startsAt)) ||
-            !Number.isFinite(Date.parse(endsAt)) ||
-            Date.parse(startsAt) >= Date.parse(endsAt)
-        )
-            return null;
-        return { startsAt, endsAt };
-    } catch {
-        return null;
-    }
-}
-export function isKestenijadaEventActive(
-    window: KestenijadaEventWindow | null,
-    now: number,
-) {
-    return Boolean(
-        window &&
-            Number.isFinite(now) &&
-            Date.parse(window.startsAt) <= now &&
-            now < Date.parse(window.endsAt),
-    );
 }
 
 export type KestenijadaPublishedBlock = {

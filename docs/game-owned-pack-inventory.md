@@ -1,6 +1,10 @@
 # Owned garden-pack inventory
 
-Issue [#4987](https://github.com/gredice/gredice/issues/4987) adds **Paketi** beside
+[Autumn retirement](autumn-release-verification-2026.md#retired-promotions) removed the pack tab and placement controls from the game. Old pack URLs open Ruksak. The API retains ownership and receipt history.
+
+## Isolated inventory fixture
+
+`GardenPackInventoryFixture` adds **Paketi** beside
 Ruksak and Kutije in the existing inventory modal. Each purchase is separate,
 including repeat purchases of the same product. Its immutable snapshot supplies
 the product name, exact model/appearance identities, original quantities and
@@ -19,19 +23,13 @@ user and active account; it waits for matching account identity and verifies the
 response owner. Pagination preserves all purchases. Loading, empty, error/retry
 and refresh states use the same modal and keyboard-reachable controls.
 
-`GameScene` accepts `gardenPacksEnabled`, default false. Garden and WWW pass
-`NEXT_PUBLIC_GREDICE_GARDEN_PACKS_ENABLED === 'true'`. This public flag only exposes
-the UI; it provides no authority to purchase or place. The API's independent,
-default-off `GREDICE_GARDEN_PACKS_ENABLED` remains authoritative. Neither flag nor
-any live configuration is changed by this implementation.
-
-`InventoryHud.packPlacement` is the integration boundary for #4988. Its `place`
+The placement fixture uses the #4988 adapter. Its `place`
 callback receives purchase ID, line ID, available unit ordinal, exact entity ID,
 model name and the immutable variant snapshot. It must use the dedicated prepaid
 endpoint, never ordinary `useBlockPlace`. Without an adapter, placement is visibly
 disabled. The inventory does not decrement counts optimistically. It closes only
 after the adapter confirms success; errors retain the list and expose refresh/retry.
-The #4988 `useGardenPackUnitPlace` adapter is wired through GameHud and owns operation replay and invalidation of owned inventory and
+The #4988 `useGardenPackUnitPlace` adapter handles operation replay and invalidation of owned inventory and
 garden queries. Existing backpack and garden-box behavior remains independent.
 
 Local validation uses the pure projection/gating tests and a focused browser

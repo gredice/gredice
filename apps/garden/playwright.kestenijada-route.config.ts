@@ -21,7 +21,7 @@ export default defineConfig({
         },
     },
     webServer: {
-        command: 'node --import tsx tests/fixtures/kestenijada-server.mjs',
+        command: 'node tests/fixtures/kestenijada-server.mjs',
         url: `${baseURL}/kestenijada`,
         env: { GREDICE_KESTENIJADA_TEST_ORIGIN: baseURL },
         reuseExistingServer: false,

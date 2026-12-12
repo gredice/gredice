@@ -20,6 +20,9 @@ test.afterEach(async () => {
         'utf8',
     );
     expect(serverLog).not.toMatch(/Error: Route "\/"|while prerendering/);
+    expect(serverLog).not.toContain(
+        'Unexpected server-side block directory read',
+    );
 });
 
 for (const signedIn of [false, true]) {
@@ -29,15 +32,7 @@ for (const signedIn of [false, true]) {
         const pageErrors: string[] = [];
         const privateRequests: string[] = [];
         page.on('pageerror', (error) => pageErrors.push(error.message));
-        // The signed-out login dialog makes the background inert. This
-        // prerender check still verifies that the discovery link is painted,
-        // excluding hidden prerender copies retained during a reload.
-        const discoveryLink = page
-            .getByRole('link', {
-                name: 'Posjeti Kestenijadu',
-                includeHidden: !signedIn,
-            })
-            .filter({ visible: true });
+        const discoveryLink = page.locator('a[href="/kestenijada"]');
         const user = {
             id: 'prerender-test-user',
             userName: 'prerender-test-user',
@@ -106,7 +101,6 @@ for (const signedIn of [false, true]) {
 
         const response = await page.goto('/');
         expect(response?.status()).toBe(200);
-        await expect(discoveryLink).toBeVisible();
         await expect
             .poll(() =>
                 privateRequests.some((path) =>
@@ -145,8 +139,20 @@ for (const signedIn of [false, true]) {
         await expect(page.locator('canvas')).toBeVisible({
             timeout: canvasStartupTimeout,
         });
+        await expect(discoveryLink).toHaveCount(0);
+        await expect(
+            page.getByRole('button', {
+                name: /Paketi za vrt|Jesenski album/,
+                includeHidden: true,
+            }),
+        ).toHaveCount(0);
+        expect(
+            privateRequests.filter((path) =>
+                /\/(garden-pack|autumn-activity)/.test(path),
+            ),
+        ).toEqual([]);
         await page.reload();
-        await expect(discoveryLink).toBeVisible();
+        await expect(discoveryLink).toHaveCount(0);
         expect(pageErrors).toEqual([]);
     });
 }
@@ -281,12 +287,16 @@ test('direct public route and real Link transition fence private reads while pre
     expect(privateRequests).toEqual([]);
     await expect.poll(() => modelOrigins.length).toBeGreaterThan(0);
     expect([...new Set(modelOrigins)]).toEqual([new URL(page.url()).origin]);
-    await page.evaluate(() => {
-        window.sessionStorage.setItem(
-            'kestenijada-transition-proof',
-            'same-document',
-        );
-    });
+    await expect(
+        page.getByText('Primjer uređenja za inspiraciju.'),
+    ).toBeVisible();
+    await expect(
+        page.getByRole('button', { name: 'Podijeli primjer' }),
+    ).toBeVisible();
+    await expect(
+        page.getByRole('button', { name: 'Trenutak uz kestene' }),
+    ).toHaveCount(0);
+    const timeOrigin = await page.evaluate(() => performance.timeOrigin);
     const [signedOutClaims] = await Promise.all([
         page.waitForResponse('**/api/gredice/api/auth/current-claims'),
         page.getByRole('link', { name: 'Otvori vrt', exact: true }).click(),
@@ -344,10 +354,8 @@ test('direct public route and real Link transition fence private reads while pre
     await expect(
         page.getByText('Nismo uspjeli pripremiti privremeni vrt.'),
     ).toHaveCount(0);
-    await expect(
-        page.getByRole('link', { name: 'Posjeti Kestenijadu' }),
-    ).toBeVisible();
-    await page.getByRole('link', { name: 'Posjeti Kestenijadu' }).click();
+    await expect(page.locator('a[href="/kestenijada"]:visible')).toHaveCount(0);
+    await page.goBack();
     // The private home scene starts software WebGL as the guest settles, and
     // the transition commits only once that main-thread work yields.
     await expect(page).toHaveURL(/\/kestenijada$/, {
@@ -359,11 +367,7 @@ test('direct public route and real Link transition fence private reads while pre
     const publicMounted = privateRequests.length;
     await page.waitForTimeout(1500);
     expect(privateRequests.slice(publicMounted)).toEqual([]);
-    expect(
-        await page.evaluate(() =>
-            sessionStorage.getItem('kestenijada-transition-proof'),
-        ),
-    ).toBe('same-document');
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
     // One guest choice creates one temporary account.
     expect(temporaryAccountRequests).toEqual(['POST']);
 });

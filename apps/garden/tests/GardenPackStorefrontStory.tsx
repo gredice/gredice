@@ -7,7 +7,6 @@ import { currentGardenKeys } from '../../../packages/game/src/hooks/useCurrentGa
 import { gardenAccountGroupsKeys } from '../../../packages/game/src/hooks/useGardenAccountGroups';
 import { useGardensKeys } from '../../../packages/game/src/hooks/useGardens';
 import { GardenPackStorefrontHud } from '../../../packages/game/src/hud/GardenPackStorefrontHud';
-import { InventoryHud } from '../../../packages/game/src/hud/InventoryHud';
 import { getLocalSandboxBlockData } from '../../../packages/game/src/localSandboxBlockData';
 import {
     createGameState,
@@ -15,6 +14,7 @@ import {
     useDisposeGameStateStore,
 } from '../../../packages/game/src/useGameState';
 import { createGardenPackOfferFixture } from '../../../packages/game/tests/gardenPackStorefrontFixture';
+import { GardenPackInventoryFixture } from './GardenPackInventoryFixture';
 import { GardenPackPurchaseProbe } from './GardenPackPurchaseProbe';
 
 export function GardenPackStorefrontStory({
@@ -134,7 +134,7 @@ export function GardenPackStorefrontStory({
                         ) : (
                             <GardenPackStorefrontHud />
                         )}
-                        <InventoryHud />
+                        <GardenPackInventoryFixture />
                     </div>
                 </GameStateContext.Provider>
             </QueryClientProvider>

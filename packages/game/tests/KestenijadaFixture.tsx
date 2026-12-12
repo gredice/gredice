@@ -105,10 +105,8 @@ function KestenijadaProbe({ onReady }: { onReady: (value: string) => void }) {
     return null;
 }
 export function KestenijadaFixture({
-    active = false,
     referenceInstant = '2026-10-03T12:00:00Z',
 }: {
-    active?: boolean;
     referenceInstant?: string;
 }) {
     const [ready, setReady] = useState('');
@@ -117,14 +115,6 @@ export function KestenijadaFixture({
             <NuqsAdapter>
                 <KestenijadaViewer
                     referenceInstant={referenceInstant}
-                    eventWindow={
-                        active
-                            ? {
-                                  startsAt: '2026-10-03T11:00:00Z',
-                                  endsAt: '2026-10-03T13:00:00Z',
-                              }
-                            : null
-                    }
                     appBaseUrl={window.location.origin}
                     sceneChildren={<KestenijadaProbe onReady={setReady} />}
                 />

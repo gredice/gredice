@@ -1,16 +1,17 @@
-# Kestenijada sample and event window (#4997)
+# Kestenijada public garden example (#4997)
 
-On 12 December 2026, the [public example](https://vrt.gredice.com/kestenijada) showed five working links, including the chestnut cart. The [release check](autumn-release-2026/2026-12-12-qa/follow-up.md) covers the collection, public data and isolated photo tests. No promotion window was set.
+[Kestenijada](https://vrt.gredice.com/kestenijada) is an evergreen example
+linked from the [autumn announcement](https://www.gredice.com/novosti/sto-je-novo/2026-12-12-25-novih-ukrasa-za-jesenski-vrt)
+and the [pumpkin trail](https://vrt.gredice.com/staza-bundeva). It shows a
+chestnut cart and four other decorations. Visitors can change the lighting,
+follow individual catalogue links or share the public example. The Garden
+homepage has no promotion for this page. Event scheduling and photo capture
+have been retired.
 
-`/kestenijada` is an authored, public inspiration page. It is not a customer's
-public garden and never creates a garden, account, purchase or placement. Its
-canonical share URL is `https://vrt.gredice.com/kestenijada` and sharing requires
-an explicit click. There are no real-world event, food-stock or delivery claims.
+## Scene
 
-## Exact scene
-
-The pure source of truth is `@gredice/js/kestenijada`. A 4×4 grass surface has
-four StoneWalkway pieces in column x2 and five static decorations, one each:
+`@gredice/js/kestenijada` defines a 4×4 grass surface with four StoneWalkway
+pieces in column x2. The five individual decorations occupy seven cells.
 
 | Decoration | Origin x/z | Rotation | Occupied cells |
 | --- | --- | --- | --- |
@@ -20,108 +21,83 @@ four StoneWalkway pieces in column x2 and five static decorations, one each:
 | HarvestCrateOrchard | 3/3 | 0 | 3/3 |
 | WoodenHandLantern | 1/1 | 0 | 1/1 |
 
-Grass and path are scenery, not additional contents to buy as a bundle. The
-cart approach cells 0/2 and 1/2 remain empty. Translation is (-2,0,-2), with
-0.4 grass support. Existing entity components apply footprint offsets exactly
-once; the scene does not duplicate the cart's +0.5X or rotated bench's +0.5Z.
-Existing model metadata supplies cart/bench/tea spans. Static variant decoding
-fails closed if a future model requires a selected appearance.
+The grass and path are scenery. Cells 0/2 and 1/2 leave a clear approach to
+the cart. The scene uses translation (-2, 0, -2) and grass support height 0.4.
+Entity components apply each footprint offset once, including +0.5X for the
+cart and +0.5Z for the rotated bench. Model metadata supplies the spans. Static
+variant decoding rejects any model that requires an unspecified appearance.
 
-The default view is day. Optional Sumrak/Noć controls reuse the existing scene
-lighting; there are no event-specific lights or effects. Sound and weather are
-disabled. Mobile uses the existing low quality profile and camera zoom53;
-desktop uses zoom80 with a maximum780×600 viewport. Static furniture remains
-complete under low quality and reduced motion. The sample's exact render-only
-metadata has negative IDs/zero prices, lives in the viewer's isolated cache and
-never participates in catalogue eligibility, ownership or placement. It cannot
-refetch published rows after that display cache becomes stale.
+**Dan** is the default view. **Sumrak** and **Noć** change the lighting.
+Sound and weather stay off. Mobile uses low quality and zoom 53. Desktop
+uses zoom 80 with a maximum 780 × 600 viewport. The viewer keeps display
+metadata with negative IDs and zero prices in its own cache so the scene
+can render independently of catalogue availability.
 
-## Published offers and privacy
+## Individual offers
 
-The sample lists its actual five decorations separately from the existing
-`chestnuts` / Kestenijada shop collection. Both use only the raw published block
-directory response. The collection is hidden when its cart is not eligible.
-Links require positive safe IDs/prices, unique IDs/model names and unambiguous
-WWW route aliases; the sample also checks exact decoration spans and excludes
-functional/internal rows. Stored slugs are preferred; the existing WWW block
-route supports stored slugs and slugified labels. Current night-only availability
-uses real scene-location time, never the selected preview lighting. Missing
-items say “Trenutačno nije u ponudi”; directory failures keep an explicit retry
-and suppress offer links. No local draft prices or IDs become sale offers.
+The five scene items and the separate **Kolekcija Kestenijada** list use the
+published block directory. The collection appears only when the cart is
+eligible. Each link requires a unique positive ID, a unique model name, a
+positive price and an unambiguous WWW alias. The alias uses the stored slug
+or a slugified label. Eligibility also checks decoration type, functional
+flags and the displayed item's footprint.
 
-The Garden root provider selects only this exact pathname for the public
-branch. It preserves Nuqs/theme providers but omits AuthProvider, temporary
-login and private notifications. Other routes retain their existing providers.
-The pathname boundary has Suspense for Next's dynamic route prerendering.
-PublicGardenViewer receives only authored stacks, never a fabricated numeric
-garden ID, presence controller or private garden metadata. Assets on the actual
-route resolve relative to the current app origin, including preview deployments.
+Night-only availability follows the server time at the default garden
+location. The viewer checks it at minute boundaries independently of the
+selected lighting. Unavailable items say “Trenutačno nije u ponudi”. If the
+directory request fails, the page hides offer links and shows **Pokušaj ponovno**.
 
-## Default-off promotion
+## Sharing and privacy
 
-`GREDICE_KESTENIJADA_EVENT_CONFIG` is server-only, unset by default. It accepts
-bounded strict JSON with exactly `enabled`, `assetsVerified`, `startsAt` and
-`endsAt`. Both booleans must be true. Instants must be valid absolute ISO dates
-with an explicit UTC/offset and startsAt < endsAt. Discovery and the optional
-photo prompt require startsAt ≤ server-reference time < endsAt and all five
-currently eligible published decorations. The homepage checks the catalogue
-with a five-second timeout and checks the window again when the request
-completes. A failure hides the promotion. An expired window also clears
-any photo retry prompt. Set `assetsVerified` only after a deployed-asset review.
+**Podijeli primjer** opens native sharing or copies the canonical URL
+`https://vrt.gredice.com/kestenijada` to the clipboard. Sharing requires
+an explicit click and excludes query parameters, fragments and visitor data.
+Viewing the scene creates no garden, account, purchase or placement.
 
-After the window ends, the permalink remains neutral inspiration. Purchased
-pieces and independent shared steam/fire/lighting are unaffected by this window;
-this page neither grants nor consumes anything. The public sample does not
-advertise an active event when configuration or readiness is missing.
+The public provider branch preserves Nuqs and theme providers while omitting
+authentication, temporary login and private notifications. The pathname
+boundary uses Suspense for Next.js prerendering. `PublicGardenViewer`
+receives authored stacks without customer garden metadata or presence.
+Scene assets resolve relative to the app origin, including preview deployments.
+**Otvori vrt** opens the normal Garden sign-in or guest experience.
 
-## Optional local photo
+## Validation
 
-“Trenutak uz kestene” is available only during the ready event window. It uses
-the existing PublicGardenViewer capture/PNG encoder with static authored stacks,
-no private name, sign message, account IDs, visitors or weather data. The PNG
-stays local and can be downloaded explicitly. No upload or share of that image
-occurs. Cancellation, a lighting change, window closure and unmount invalidate
-pending work; obsolete callbacks cannot replace a fresh capture. Closing or
-unmounting revokes the Blob URL. Encoder failures remain visible with an explicit
-retry. Sharing the sample always shares only the static canonical URL.
-
-## Local evidence
-
-`docs/kestenijada-2026/` contains day/dusk/night/mobile-low captures and measured
-world/screen bounds for all five actual decoration geometry roots. Astra's visual
-review approved all four original views: readable identities, correct support,
-clear approach and uncropped geometry. Final file hashes and source/GLB bindings
-are recorded in `evidence.json`. No model, source asset or GLB was edited.
-The probe's renderer counters are incidental diagnostic samples (including
-cached/offscreen passes); they are **not** frame cost or performance acceptance.
-SwiftShader screenshots are visual/local evidence, not physical-device budgets.
-
-Validation commands (from repo root):
+Run the focused checks from the repository root.
 
 ```sh
 pnpm --filter @gredice/js exec tsx --test src/kestenijada/kestenijada.unit.ts
-pnpm --filter @gredice/game exec tsx --import ./scripts/register-test-assets.mjs --test src/kestenijada/kestenijadaScene.unit.ts src/gardenOverview2DBundleBoundary.unit.ts
+pnpm --filter @gredice/game unit src/kestenijada/kestenijadaScene.unit.ts src/hud/blockAvailability.unit.ts src/gardenOverview2DBundleBoundary.unit.ts
+pnpm --filter @gredice/game --filter garden --filter www typecheck
 pnpm --filter garden exec playwright test --config playwright.kestenijada.config.ts
-pnpm --filter garden exec playwright test --config playwright.kestenijada-capture-regression.config.ts
 pnpm --filter garden build
 pnpm --filter garden exec playwright test --config playwright.kestenijada-route.config.ts
-pnpm --filter @gredice/game typecheck
-pnpm --filter garden typecheck
-pnpm --filter www typecheck
 ```
 
-The actual-route test starts only a local fixture API and built app on port 5486
-by default (`GREDICE_KESTENIJADA_TEST_ORIGIN` can select another local HTTP
-origin). Its
-sales-like rows/one-hour window are synthetic test data. It verifies direct
-navigation has no private reads, model requests use the app origin, a real Link
-to the ordinary root preserves login/bootstrap behavior, and the discovery Link
-returns in the same document with no private calls after the public sample mounts.
-No fixture request reaches live auth/storage or modifies external data. Production
-publication, deployed catalogue readiness and physical-device acceptance remain
-separate release work.
+The WebGL tests check day, dusk, night, mobile rendering, missing items,
+directory retry, lighting-independent availability and public sharing. The
+four scene captures require a clean source checkout for their provenance.
 
-## Historical integration provenance
+The dedicated `kestenijada route` CI job starts the built app on loopback
+port 5486 by default. `GREDICE_KESTENIJADA_TEST_ORIGIN` can select another
+local HTTP origin. The browser supplies a synthetic catalogue and auth
+responses. Tests check direct public navigation, same-origin models, the
+absence of private reads and homepage promotion, guest sign-in and browser
+Back to the sample. Unexpected server-side block directory reads fail the test.
+
+## Historical evidence
+
+The [December release receipt](autumn-release-2026/2026-12-12-qa/follow-up.md)
+verified all five public links. Its isolated event and photo checks describe
+the implementation before retirement. No promotion window was set.
+
+The [archived captures and source hashes](kestenijada-2026/evidence.json)
+record the original day, dusk, night and mobile views. The measurements
+cover decoration geometry and screen bounds. Renderer counters from these
+captures do not measure physical device performance. The checkpoints below
+refer to the code, tests and fixture settings at their recorded revisions.
+
+### Integration provenance
 
 The original checkpoint `d0fee5e13a2230d160c723a4ea65e52d1c285d83` and its
 nine capture/evidence files are archived without changing bytes in
@@ -142,23 +118,14 @@ were relaxed. Final consumer typechecks and the selected-input readback verify
 the restacked event. The evidence JSON distinguishes capture commits, final
 integration parent and current byte bindings.
 
-## Actual-route CI registration
+### Original route CI registration
 
-The Garden CI matrix has a dedicated `kestenijada route` shard using
-`playwright.kestenijada-route.config.ts`. This config starts the built app with
-an explicit synthetic active event and an isolated local directory API. The
-ordinary Chromium project excludes this route test because its regular server
-has no event configuration. Component tests remain in the ordinary WebGL shard.
-The route test compares model origins with the actual page origin, rather than
-a developer machine's host and port. It retains direct navigation, same-document
-Link transitions, configured discovery and private-request fences.
+The original Garden CI job used a simulated event and local directory API
+to verify discovery, direct navigation, same-document transitions, model
+origins and privacy. The recorder pinned those fixture and registration
+changes separately and retained the original capture commits and geometry.
 
-This CI-only correction changes test/fixture/registration bytes; the recorder
-pins those inputs separately while preserving the original capture commits,
-archived evidence and byte-identical visual/geometry proof. It does not provide
-a new renderer capture or alter any model.
-
-## Activity and trail stack recapture (2026-10-03)
+### Activity and trail stack recapture (2026-10-03)
 
 Four fresh day/dusk/night/mobile-low captures were produced from clean
 `6f7d5700a5426282d78b417908da9ce2ce6b0e00` (tree
@@ -186,7 +153,7 @@ model/Blender/GLB sources or renderer behavior changed in this evidence work.
 Physical devices, deployed asset/catalogue verification and publication remain
 separate release gates.
 
-## Functional CI lifetime correction (2026-10-04)
+### Functional CI lifetime correction (2026-10-04)
 
 The ordinary WebGL project inherited a ten-second test lifetime, while the
 existing dedicated Kestenijada suite allowed 120 seconds. A local run on clean

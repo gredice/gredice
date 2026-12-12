@@ -9,6 +9,25 @@ import {
     InventoryHudTriggerlessStory,
 } from './InventoryHudStory';
 
+test('a retired pack link opens the backpack with only the ordinary tabs', async ({
+    mount,
+    page,
+}) => {
+    const requests: string[] = [];
+    page.on('request', (request) => {
+        if (request.url().includes('/garden-pack'))
+            requests.push(request.url());
+    });
+    await mount(<InventoryHudBackpackOpenStory tab="gardenPacks" />);
+    await expect(page.getByRole('tab', { name: /^Ruksak/ })).toHaveAttribute(
+        'aria-selected',
+        'true',
+    );
+    await expect(page.getByRole('tab', { name: /Kutije/ })).toBeVisible();
+    await expect(page.getByRole('tab')).toHaveCount(2);
+    expect(requests).toEqual([]);
+});
+
 test('only eligible Advent blocks can be placed from the backpack', async ({
     mount,
     page,

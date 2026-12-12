@@ -6,7 +6,7 @@ import { getLocalSandboxBlockData } from '../../../packages/game/src/localSandbo
 import { KestenijadaFixture } from '../../../packages/game/tests/KestenijadaFixture';
 import { expect as baseExpect, test } from './webglComponentTest';
 
-// Capture recovery exercises several warmup/encoding cycles in software WebGL.
+// Software WebGL can need extra time to load the scene and switch lighting.
 // Keep the ordinary project aligned with the dedicated functional suite.
 test.setTimeout(120000);
 const expect = baseExpect.configure({ timeout: 60000 });
@@ -151,7 +151,7 @@ test('mobile low/reduced-motion/weather-disabled view remains complete and direc
         contentType: 'image/png',
     });
 });
-test('a configured window without the cart keeps the four other offers and hides the collection and photo', async ({
+test('an unavailable cart leaves four individual offers and hides the collection', async ({
     mount,
     page,
 }) => {
@@ -161,7 +161,7 @@ test('a configured window without the cart keeps the four other offers and hides
     await page.route('**/api/directories/entities/block**', (route) =>
         route.fulfill({ json: { items, nextCursor: null } }),
     );
-    await mount(<KestenijadaFixture active />);
+    await mount(<KestenijadaFixture />);
     await expect(
         page.getByRole('link', { name: /Pogledaj ponudu:/ }),
     ).toHaveCount(4);
@@ -177,7 +177,7 @@ test('a configured window without the cart keeps the four other offers and hides
     ).toHaveCount(0);
 });
 
-test('the open sample enters and leaves the photo window while native sharing stays public', async ({
+test('the public sample shares only its canonical link and never starts a photo capture', async ({
     mount,
     page,
 }) => {
@@ -191,7 +191,6 @@ test('the open sample enters and leaves the photo window while native sharing st
         )
             unexpected.push(pathname);
     });
-    await page.clock.install();
     await page.evaluate(() => {
         history.replaceState(null, '', '?garden=private-test#visitor');
         Object.defineProperty(navigator, 'share', {
@@ -200,43 +199,18 @@ test('the open sample enters and leaves the photo window while native sharing st
             },
         });
     });
-    const fixture = await mount(
-        <KestenijadaFixture active referenceInstant="2026-10-03T10:00:00Z" />,
-    );
+    const fixture = await mount(<KestenijadaFixture />);
     await expect(fixture).toHaveAttribute('data-ready', /.+/);
-    const neutral = page.getByText('Primjer uređenja za inspiraciju.');
-    const photo = page.getByRole('button', { name: 'Trenutak uz kestene' });
-    const offerLinks = page.getByRole('link', { name: /Pogledaj ponudu:/ });
-    const cart = page
-        .getByRole('region', { name: 'Kolekcija Kestenijada' })
-        .getByRole('link', { name: 'Kolica s pečenim kestenima' });
-    const cartOffer = offers.find(
-        (row) => row.information.name === 'ChestnutRoastingCart',
-    );
-    const cartUrl = `https://www.gredice.com/blokovi/${cartOffer?.slug}`;
-    await expect(offerLinks).toHaveCount(5);
-    await expect(cart).toHaveAttribute('href', cartUrl);
     await expect(
-        page.getByRole('link', {
-            name: 'Pogledaj ponudu: Kolica s pečenim kestenima',
-        }),
-    ).toHaveAttribute('href', cartUrl);
-    await expect(neutral).toBeVisible();
-    await expect(photo).toHaveCount(0);
-
-    await page.clock.fastForward('01:00:00');
+        page.getByRole('link', { name: /Pogledaj ponudu:/ }),
+    ).toHaveCount(5);
     await expect(
-        page.getByText('Jesenski susret u virtualnom vrtu.'),
+        page.getByText('Primjer uređenja za inspiraciju.'),
     ).toBeVisible();
-    await photo.click();
-    const download = page.getByRole('link', { name: 'Preuzmi PNG' });
-    await expect(download).toHaveAttribute('href', /^blob:/);
-    const localUrl = await download.evaluate(
-        (link: HTMLAnchorElement) => link.href,
-    );
-    const file = page.waitForEvent('download');
-    await download.click();
-    expect((await file).suggestedFilename()).toBe('trenutak-uz-kestene.png');
+    await expect(
+        page.getByRole('button', { name: 'Trenutak uz kestene' }),
+    ).toHaveCount(0);
+    await expect(page.locator('a[download]')).toHaveCount(0);
     expect(
         await page.evaluate(() => document.documentElement.dataset.shared),
     ).toBeUndefined();
@@ -249,148 +223,59 @@ test('the open sample enters and leaves the photo window while native sharing st
         title: 'Kestenijada | Gredice',
         url: 'https://vrt.gredice.com/kestenijada',
     });
-
-    await page.clock.fastForward('02:00:00');
-    await expect(neutral).toBeVisible();
-    await expect(photo).toHaveCount(0);
-    await expect(download).toHaveCount(0);
-    expect(
-        await page.evaluate(
-            async (url) =>
-                fetch(url).then(
-                    () => true,
-                    () => false,
-                ),
-            localUrl,
-        ),
-    ).toBe(false);
-    await expect(offerLinks).toHaveCount(5);
-    await expect(cart).toBeVisible();
     expect(unexpected).toEqual([]);
 });
 
-test('photo failure stops suggesting a retry when the window closes', async ({
+test('clipboard fallback copies only the public link after an explicit click', async ({
+    mount,
+    page,
+}) => {
+    await page.evaluate(() => {
+        history.replaceState(null, '', '?account=private-test#visitor');
+        Object.defineProperty(navigator, 'share', { value: undefined });
+        Object.defineProperty(navigator, 'clipboard', {
+            value: {
+                writeText: async (url: string) => {
+                    document.documentElement.dataset.copied = url;
+                },
+            },
+        });
+    });
+    await mount(<KestenijadaFixture />);
+    const copied = () =>
+        page.evaluate(() => document.documentElement.dataset.copied);
+    expect(await copied()).toBeUndefined();
+    await page.getByRole('button', { name: 'Podijeli primjer' }).click();
+    await expect(page.getByText('Poveznica je kopirana.')).toBeVisible();
+    expect(await copied()).toBe('https://vrt.gredice.com/kestenijada');
+});
+
+test('night-only offers follow the shop clock independently of preview lighting', async ({
     mount,
     page,
 }) => {
     await page.clock.install();
-    const fixture = await mount(<KestenijadaFixture active />);
-    await expect(fixture).toHaveAttribute('data-ready', /.+/);
-    await page.evaluate(() => {
-        HTMLCanvasElement.prototype.toBlob = (callback) => callback(null);
-    });
-    await page.getByRole('button', { name: 'Trenutak uz kestene' }).click();
-    await expect(page.getByRole('alert')).toContainText(
-        'Fotografiju nije moguće',
+    const items = offers.map((row) =>
+        row.information.name === 'WoodenHandLantern'
+            ? {
+                  ...row,
+                  attributes: { ...row.attributes, nightOnlyPurchase: true },
+              }
+            : row,
     );
-    await page.clock.fastForward('01:00:00');
-    await expect(
-        page.getByText('Primjer uređenja za inspiraciju.'),
-    ).toBeVisible();
-    await expect(page.getByRole('alert')).toHaveCount(0);
-});
-
-test('active local PNG can cancel, retry, close and share only static canonical permalink', async ({
-    mount,
-    page,
-}) => {
-    const writes: string[] = [];
-    page.on('request', (r) => {
-        if (r.method() !== 'GET' && r.method() !== 'HEAD') writes.push(r.url());
-    });
-    await page
-        .context()
-        .grantPermissions(['clipboard-read', 'clipboard-write']);
-    const fixture = await mount(<KestenijadaFixture active />);
-    await expect(fixture).toHaveAttribute('data-ready', /.+/);
-    const photo = page.getByRole('button', {
-        name: 'Trenutak uz kestene',
-        exact: true,
-    });
-    await expect(photo).toBeVisible();
-    await photo.click();
-    await page.getByRole('button', { name: 'Odustani', exact: true }).click();
-    await expect(page.getByRole('link', { name: 'Preuzmi PNG' })).toHaveCount(
-        0,
+    await page.route('**/api/directories/entities/block**', (route) =>
+        route.fulfill({ json: { items, nextCursor: null } }),
     );
-    await photo.focus();
-    await page.keyboard.press('Enter');
-    await expect(
-        page.getByRole('link', { name: 'Preuzmi PNG' }),
-    ).toHaveAttribute('href', /^blob:/);
-    await expect(
-        page.getByRole('img', { name: 'Kestenijada, primjer uređenja' }),
-    ).toBeVisible();
-    await page.getByRole('button', { name: 'Zatvori fotografiju' }).click();
-    await expect(page.getByRole('link', { name: 'Preuzmi PNG' })).toHaveCount(
-        0,
-    );
-    await page.getByRole('button', { name: 'Podijeli primjer' }).click();
-    await expect(page.getByRole('status')).toContainText(
-        'Poveznica je kopirana',
-    );
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-        'https://vrt.gredice.com/kestenijada',
-    );
-    expect(writes).toEqual([]);
-});
-
-test('photo encoder error persists and delayed cancelled work cannot replace the fresh local preview', async ({
-    mount,
-    page,
-}) => {
-    const fixture = await mount(<KestenijadaFixture active />);
-    await expect(fixture).toHaveAttribute('data-ready', /.+/);
-    await page.evaluate(() => {
-        const original = HTMLCanvasElement.prototype.toBlob;
-        let attempt = 0;
-        HTMLCanvasElement.prototype.toBlob = function (callback, type) {
-            attempt++;
-            document.documentElement.dataset.kestenijadaEncodeAttempt =
-                String(attempt);
-            if (attempt === 1) callback(null);
-            else if (attempt === 2)
-                document.addEventListener(
-                    'release-cancelled-kestenijada',
-                    () => callback(null),
-                    { once: true },
-                );
-            else original.call(this, callback, type);
-        };
-    });
-    const photo = page.getByRole('button', {
-        name: 'Trenutak uz kestene',
-        exact: true,
-    });
-    await photo.click();
-    await expect(page.getByRole('alert')).toContainText(
-        'Fotografiju nije moguće',
-    );
-    await expect(page.getByRole('link', { name: 'Preuzmi PNG' })).toHaveCount(
-        0,
-    );
-    await photo.click();
-    await expect
-        .poll(() =>
-            page.evaluate(
-                () => document.documentElement.dataset.kestenijadaEncodeAttempt,
-            ),
-        )
-        .toBe('2');
-    await page.getByRole('button', { name: 'Odustani', exact: true }).click();
-    await photo.click();
-    await expect(
-        page.getByRole('link', { name: 'Preuzmi PNG' }),
-    ).toHaveAttribute('href', /^blob:/);
-    const fresh = await page
-        .getByRole('link', { name: 'Preuzmi PNG' })
-        .getAttribute('href');
-    await page.evaluate(() =>
-        document.dispatchEvent(new Event('release-cancelled-kestenijada')),
-    );
-    await page.waitForTimeout(300);
-    await expect(
-        page.getByRole('link', { name: 'Preuzmi PNG' }),
-    ).toHaveAttribute('href', fresh ?? '');
-    await expect(page.getByRole('alert')).toHaveCount(0);
+    await mount(<KestenijadaFixture />);
+    const links = page.getByRole('link', { name: /Pogledaj ponudu:/ });
+    await expect(links).toHaveCount(4);
+    const night = page.getByRole('button', { name: 'Noć', exact: true });
+    await night.click();
+    await expect(night).toHaveAttribute('aria-pressed', 'true');
+    await expect(links).toHaveCount(4);
+    await expect(page.getByText('Trenutačno nije u ponudi')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Dan', exact: true }).click();
+    await page.clock.fastForward('12:00:00');
+    await expect(links).toHaveCount(5);
+    await expect(page.getByText('Trenutačno nije u ponudi')).toHaveCount(0);
 });

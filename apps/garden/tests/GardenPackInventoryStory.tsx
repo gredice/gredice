@@ -6,7 +6,6 @@ import { currentAccountKeys } from '../../../packages/game/src/hooks/useCurrentA
 import { currentGardenKeys } from '../../../packages/game/src/hooks/useCurrentGarden';
 import { gardenAccountGroupsKeys } from '../../../packages/game/src/hooks/useGardenAccountGroups';
 import { useGardensKeys } from '../../../packages/game/src/hooks/useGardens';
-import { InventoryHud } from '../../../packages/game/src/hud/InventoryHud';
 import { getLocalSandboxBlockData } from '../../../packages/game/src/localSandboxBlockData';
 import {
     createGameState,
@@ -14,6 +13,7 @@ import {
     useDisposeGameStateStore,
 } from '../../../packages/game/src/useGameState';
 import { createOwnedGardenPackFixture } from '../../../packages/game/tests/ownedGardenPackFixture';
+import { GardenPackInventoryFixture } from './GardenPackInventoryFixture';
 import { GardenPackPlacementFixture } from './GardenPackPlacementFixture';
 
 export function GardenPackInventoryStory({
@@ -168,7 +168,7 @@ export function GardenPackInventoryStory({
                         {actualPlacement ? (
                             <GardenPackPlacementFixture />
                         ) : (
-                            <InventoryHud
+                            <GardenPackInventoryFixture
                                 packPlacement={
                                     placementFailure
                                         ? {

@@ -18,10 +18,8 @@ import {
 } from '@gredice/storage/gardenPackContract';
 import { getBlockData } from '../blocks/blockDataService';
 import { settleGardenEconomicMutationDependency } from './gardenEconomicMutationDependency';
-import {
-    type GardenPackOffer,
-    getGardenPackCatalogue,
-} from './gardenPackCatalogue';
+import type { GardenPackOffer } from './gardenPackCatalogue';
+import { getCurrentGardenPackCatalogue } from './gardenPackCatalogueRead';
 import { assertGardenPackPurchaseContents } from './gardenPackEligibility';
 import {
     type GardenPackPurchaseBody,
@@ -337,7 +335,7 @@ const defaultDependencies: GardenPackPurchaseDependencies<GardenPackTransaction>
         grant: recordPurchasedGardenPack,
         debit: (accountId, amount, reason, tx) =>
             spendSunflowersBatch(accountId, [{ amount, reason }], tx),
-        getCatalogue: getGardenPackCatalogue,
+        getCatalogue: getCurrentGardenPackCatalogue,
         getBlocks: getBlockData,
         now: () => new Date(),
     };

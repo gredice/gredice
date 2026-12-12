@@ -1,6 +1,10 @@
 # Jesenski album UI (#4996)
 
-The private Garden HUD activity is optional. Its six leaf/acorn motifs are album
+[Autumn retirement](autumn-release-verification-2026.md#retired-promotions) removed the album from the game. The following describes the isolated browser fixture.
+
+## Album fixture
+
+The fixture shows a private activity. Its six leaf/acorn motifs are album
 acknowledgements, not proof of harvesting, buying or finding an object in a real
 garden. Rules, collection dates and exact reward quantities appear before the
 first action. There are no streaks, purchases or additional currency.
@@ -18,23 +22,10 @@ The separate pumpkin trail has no reward or required connection to this album.
 
 ## Visibility and readiness
 
-Both `NEXT_PUBLIC_GREDICE_AUTUMN_ACTIVITY_ENABLED=true` and
-`NEXT_PUBLIC_GREDICE_GARDEN_PACKS_ENABLED=true` are prerequisites for this UI.
-They default off and only control client visibility. They never authorize a
-discovery or grant. The owned-pack UI prerequisite ensures acquired gifts can
-be inspected and placed through existing prepaid inventory, without paid
-`useBlockPlace` calls. Inventory copy uses “Moji paketi” and “Preuzeto” for
-both bought and gifted packs; exact unit provenance is unchanged.
-
-Server campaign configuration, authenticated ownership, the minimum 28-day
-window, exact reviewed published reward identities, storage rollout and
-integrity/lifecycle readiness remain authoritative. Paid pack sales are
-independent and need not be enabled for cosmetic gifts. This source supplies no
-real product IDs, campaign dates, publication, catalogue rows or configuration.
-The current missing reward catalogue rows still prevent a live campaign.
+The fixture supplies test campaign data, dates and account state. The live game does not mount the album.
 
 The activity query stays disabled for anonymous, mock, local sandbox and sandbox
-gardens, isolated public viewers, either public flag off, or an unresolved
+gardens, isolated public viewers, either fixture switch off, or an unresolved
 account/garden membership. The HUD reads private state only under the current
 authenticated user/account key. A response with another account ID is rejected;
 old cached progress is hidden and the account/group queries refresh. Previously
