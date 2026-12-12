@@ -168,6 +168,7 @@ export async function RaisedBedsTableCard({
                                             <div className="flex min-w-0 items-start gap-3">
                                                 {bed.latestPhotoOperation && (
                                                     <Link
+                                                        prefetch={false}
                                                         href={raisedBedHref}
                                                         className="shrink-0"
                                                     >
@@ -182,6 +183,7 @@ export async function RaisedBedsTableCard({
                                                     </Link>
                                                 )}
                                                 <Link
+                                                    prefetch={false}
                                                     href={raisedBedHref}
                                                     className="group flex min-w-0 flex-1 items-start gap-2 underline-offset-4"
                                                 >
@@ -218,6 +220,7 @@ export async function RaisedBedsTableCard({
                                                 <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pl-0 sm:pl-12">
                                                     {gardenLink ? (
                                                         <Link
+                                                            prefetch={false}
                                                             href={KnownPages.Garden(
                                                                 gardenLink.id,
                                                             )}
@@ -229,6 +232,7 @@ export async function RaisedBedsTableCard({
                                                     ) : null}
                                                     {accountLink ? (
                                                         <Link
+                                                            prefetch={false}
                                                             href={KnownPages.Account(
                                                                 accountLink.id,
                                                             )}

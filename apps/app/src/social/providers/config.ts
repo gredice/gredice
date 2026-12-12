@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { credentialOptions, socialProviderEnvVar } from './setupAccess';
 import type { SocialProviderName } from './types';
 
 export type SocialProviderRuntimeConfig = {
@@ -22,30 +23,7 @@ function parseCsvList(value: string): Set<string> {
     );
 }
 
-function providerEnvKey(provider: SocialProviderName) {
-    return provider.toUpperCase();
-}
-
-function accountEnvKey(providerAccountKey: string | undefined) {
-    if (!providerAccountKey) return '';
-    return providerAccountKey
-        .trim()
-        .toUpperCase()
-        .replace(/[^A-Z0-9]+/g, '_')
-        .replace(/^_+|_+$/g, '');
-}
-
-export function socialProviderEnvVar(
-    provider: SocialProviderName,
-    field: string,
-    providerAccountKey?: string,
-) {
-    const accountKey = accountEnvKey(providerAccountKey);
-    const providerKey = providerEnvKey(provider);
-    return accountKey
-        ? `SOCIAL_PROVIDER_${providerKey}_${accountKey}_${field}`
-        : `SOCIAL_PROVIDER_${providerKey}_${field}`;
-}
+export { socialProviderEnvVar };
 
 export function readSocialProviderEnv(
     provider: SocialProviderName,
@@ -116,4 +94,49 @@ export function resolveConfiguredDestination(
     }
 
     return { ok: true as const, destination: resolvedDestination };
+}
+
+/** Only return checks and fixed field names, never values or the server allowlist. */
+export function checkSocialSetup(
+    provider: SocialProviderName,
+    destinations: string[],
+    options: SocialProviderEnvOptions,
+) {
+    const runtime = readSocialProviderRuntimeConfig(provider, options);
+    const read = (field: string) =>
+        readSocialProviderEnv(provider, field, options);
+    const optionsByMethod = credentialOptions(provider);
+    const credentials = optionsByMethod.map((fields) =>
+        fields.filter((field) => !read(field)),
+    );
+    const used = credentials.findIndex((missing) => !missing.length);
+    const shared =
+        used >= 0 &&
+        optionsByMethod[used].some(
+            (field) =>
+                (options.env ?? process.env)[
+                    socialProviderEnvVar(
+                        provider,
+                        field,
+                        options.providerAccountKey,
+                    )
+                ] === undefined,
+        );
+    return {
+        enabled: runtime.enabled,
+        missing: used >= 0 ? [] : credentials,
+        shared,
+        destinations: runtime.allowedDestinations.size
+            ? destinations.every((item) =>
+                  runtime.allowedDestinations.has(item),
+              )
+                ? 'allowed'
+                : 'blocked'
+            : provider === 'reddit'
+              ? 'blocked'
+              : 'unrestricted',
+        privateTikTok:
+            provider === 'tiktok' &&
+            (read('PRIVACY_LEVEL') || 'SELF_ONLY') === 'SELF_ONLY',
+    } as const;
 }

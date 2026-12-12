@@ -23,6 +23,10 @@ import {
     getScheduledOperationsForDay,
     getScheduledSelectedPlantingsForDay,
 } from './scheduleDayFilters';
+import {
+    scheduleOperationDefinition,
+    schedulePlantSort,
+} from './schedulePresentation';
 import { getScheduleCalendarDateKey } from './scheduleTimeZone';
 
 const operationsBackDays = 90;
@@ -48,11 +52,16 @@ export const getScheduleRaisedBeds = cache(async () => {
 });
 
 export const getSchedulePlantSorts = cache(async () => {
-    return getEntitiesFormatted<EntityStandardized>('plantSort');
+    const sorts = await getEntitiesFormatted<EntityStandardized>('plantSort');
+    return new Map(
+        (sorts ?? []).map((sort) => [sort.id, schedulePlantSort(sort)]),
+    );
 });
 
 export const getScheduleOperationsData = cache(async () => {
-    return getEntitiesFormatted<EntityStandardized>('operation');
+    const definitions =
+        await getEntitiesFormatted<EntityStandardized>('operation');
+    return (definitions ?? []).map(scheduleOperationDefinition);
 });
 
 export const getScheduleTimeZone = cache(async () => {

@@ -4,7 +4,6 @@ import {
     getPlantLeafGeometry,
     getPlantLeafGeometryTriangleCount,
     type PlantLeafType,
-    resolvePlantLeafGeometryDetail,
 } from './plantLeafGeometry';
 
 const leafTypes: PlantLeafType[] = [
@@ -121,14 +120,6 @@ test('compact leaf silhouettes retain their footprint without adding triangles',
             `${leafType} compact height should retain its silhouette`,
         );
     }
-});
-
-test('only constrained quality tiers select compact leaf geometry', () => {
-    assert.equal(resolvePlantLeafGeometryDetail('low'), 'compact');
-    assert.equal(resolvePlantLeafGeometryDetail('auto-constrained'), 'compact');
-    assert.equal(resolvePlantLeafGeometryDetail('medium'), 'full');
-    assert.equal(resolvePlantLeafGeometryDetail('high'), 'full');
-    assert.equal(resolvePlantLeafGeometryDetail('custom'), 'full');
 });
 
 test('compound fronds read as tapering leaflets, not a thin saw', () => {

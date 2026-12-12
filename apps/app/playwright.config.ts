@@ -47,7 +47,11 @@ export const config: PlaywrightTestConfig = {
                     resolveId(source, importer) {
                         if (
                             importer?.includes('/app/admin/settings/') &&
-                            (source.endsWith('/dashboardSettingsActions') ||
+                            (source.endsWith(
+                                '/googleCalendarSettingsActions',
+                            ) ||
+                                source.endsWith('/socialAccountActions') ||
+                                source.endsWith('/dashboardSettingsActions') ||
                                 source.endsWith('/adminGeneralSettingsActions'))
                         ) {
                             return fileURLToPath(
@@ -90,7 +94,14 @@ export const config: PlaywrightTestConfig = {
                             ) ||
                                 importer?.endsWith(
                                     '/CompleteOperationModal.tsx',
-                                ))
+                                ) ||
+                                importer?.endsWith(
+                                    '/VerifyOperationModal.tsx',
+                                ) ||
+                                importer?.endsWith(
+                                    '/RescheduleOperationModal.tsx',
+                                ) ||
+                                importer?.endsWith('/CancelOperationModal.tsx'))
                         ) {
                             return fileURLToPath(
                                 new URL(

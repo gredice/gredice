@@ -2,14 +2,11 @@ import type { PlantSortData } from '@gredice/client';
 import { resolveRaisedBedAddons } from '@gredice/js/operations';
 import { getRaisedBedFieldGroups } from '@gredice/js/plants';
 import {
-    type EntityStandardized,
-    getAppliedRaisedBedOperations,
     getEntitiesFormatted,
-    getRaisedBed,
-    getRaisedBedFieldPlantCycles,
     getRaisedBedPlantOccupancy,
     isRaisedBedPlantInGreenhouse,
 } from '@gredice/storage';
+import type { PlantSortLike } from '@gredice/ui/plants';
 import { RaisedBedAddons, RaisedBedFieldsGrid } from '@gredice/ui/raisedBeds';
 import { Stack } from '@gredice/ui/Stack';
 import { RaisedBedFieldWeedStateSelector } from '../../app/admin/raised-beds/[raisedBedId]/RaisedBedFieldWeedStateSelector';
@@ -21,10 +18,14 @@ import {
     type RemovedFieldDetails,
 } from './RaisedBedRemovedFieldsModal';
 import { RaisedBedSelectedPlantItem } from './RaisedBedSelectedPlantItem';
+import {
+    getAccountBedOperations,
+    getBedOperationDefinitions,
+    type RaisedBedDetail,
+} from './raisedBedDetailData';
 
-type RaisedBedFieldPlantCycle = Awaited<
-    ReturnType<typeof getRaisedBedFieldPlantCycles>
->[number];
+type RaisedBedFieldPlantCycle =
+    RaisedBedDetail['fields'][number]['plantCycles'][number];
 
 const fieldStatusMetadata: Record<string, { label: string }> = {
     new: { label: 'Novo' },
@@ -47,6 +48,15 @@ function getStatusMeta(status?: string | null) {
     }
 
     return fieldStatusMetadata[status] ?? { label: status };
+}
+
+function plantCoverUrl(sort: PlantSortLike) {
+    return (
+        sort?.image?.cover?.url ??
+        sort?.images?.cover?.url ??
+        sort?.information?.plant?.image?.cover?.url ??
+        sort?.information?.plant?.images?.cover?.url
+    );
 }
 
 function getSortLabel(sort?: PlantSortData, plantSortId?: number | null) {
@@ -83,38 +93,32 @@ function getPlantStatusDate(
     return null;
 }
 
-interface RaisedBedFieldsTableProps {
-    raisedBedId: number;
-}
-
 export async function RaisedBedFieldsTable({
-    raisedBedId,
-}: RaisedBedFieldsTableProps) {
-    const [sortsData, raisedBed, plantCycles, operationDefinitions] =
-        await Promise.all([
-            getEntitiesFormatted<PlantSortData>('plantSort'),
-            getRaisedBed(raisedBedId),
-            getRaisedBedFieldPlantCycles(raisedBedId),
-            getEntitiesFormatted<EntityStandardized>('operation'),
-        ]);
-    const fields = raisedBed?.fields ?? [];
-
-    if (!raisedBed) {
-        return <NoDataPlaceholder />;
-    }
+    raisedBed,
+}: {
+    raisedBed: RaisedBedDetail;
+}) {
+    const { id: raisedBedId, fields } = raisedBed;
+    const [sortsData, operationDefinitions, bedOperations] = await Promise.all([
+        getEntitiesFormatted<PlantSortData>('plantSort'),
+        getBedOperationDefinitions(),
+        raisedBed.accountId
+            ? getAccountBedOperations(raisedBed.accountId, raisedBedId)
+            : [],
+    ]);
+    const sortOptions = sortsData
+        .map((sort) => ({
+            value: String(sort.id),
+            label: sort.information?.name ?? `Sorta #${sort.id}`,
+        }))
+        .sort((a, b) => a.label.localeCompare(b.label, 'hr'));
+    const sortById = new Map(sortsData.map((sort) => [sort.id, sort]));
 
     const occupants = getRaisedBedPlantOccupancy(raisedBed);
-    const plantCyclesByPosition = new Map<number, RaisedBedFieldPlantCycle[]>();
-    for (const plantCycle of plantCycles) {
-        const positionPlantCycles = plantCyclesByPosition.get(
-            plantCycle.positionIndex,
-        );
-        if (positionPlantCycles) {
-            positionPlantCycles.push(plantCycle);
-        } else {
-            plantCyclesByPosition.set(plantCycle.positionIndex, [plantCycle]);
-        }
-    }
+    // getRaisedBed already replays the complete cycle history per position.
+    const plantCyclesByPosition = new Map(
+        fields.map((field) => [field.positionIndex, field.plantCycles]),
+    );
 
     const highestPositionIndex = Math.max(
         8,
@@ -146,12 +150,11 @@ export async function RaisedBedFieldsTable({
         positionNumbers: orderedPositions.map((position) => position + 1),
         fields: raisedBed.fields,
         plantings: raisedBed.plantings,
-        operations: raisedBed.accountId
-            ? await getAppliedRaisedBedOperations(
-                  raisedBed.accountId,
-                  raisedBedId,
-              )
-            : [],
+        operations: bedOperations.filter(
+            (operation) =>
+                operation.status === 'completed' ||
+                operation.status === 'pendingVerification',
+        ),
         definitions: operationDefinitions ?? [],
     });
     const groups = getRaisedBedFieldGroups(orderedPositions, occupants);
@@ -194,9 +197,7 @@ export async function RaisedBedFieldsTable({
                             typeof item.plantSortId === 'number',
                     );
                     const targetSort = targetField?.plantSortId
-                        ? sortsData?.find(
-                              (item) => item.id === targetField.plantSortId,
-                          )
+                        ? sortById.get(targetField.plantSortId)
                         : undefined;
 
                     return {
@@ -214,9 +215,10 @@ export async function RaisedBedFieldsTable({
             const removedFieldsAtPosition = positionPlantCycles
                 .filter((plantCycle) => !plantCycle.active)
                 .map((plantCycle) => {
-                    const sort = sortsData?.find(
-                        (item) => item.id === plantCycle.plantSortId,
-                    );
+                    const sort =
+                        plantCycle.plantSortId === undefined
+                            ? undefined
+                            : sortById.get(plantCycle.plantSortId);
                     const statusMeta = getStatusMeta(plantCycle.plantStatus);
                     return {
                         id: plantCycle.plantPlaceEventId,
@@ -225,7 +227,9 @@ export async function RaisedBedFieldsTable({
                         plantLabel: getSortLabel(sort, plantCycle.plantSortId),
                         plantStatusLabel: statusMeta?.label ?? null,
                         plantStatus: plantCycle.plantStatus ?? null,
-                        sortData: sort,
+                        sortData: sort
+                            ? { image: { cover: { url: plantCoverUrl(sort) } } }
+                            : undefined,
                         createdAt: normalizeDate(plantCycle.startedAt),
                         plantScheduledDate: normalizeDate(
                             plantCycle.plantScheduledDate,
@@ -342,14 +346,12 @@ export async function RaisedBedFieldsTable({
                                             <RaisedBedSelectedPlantItem
                                                 key={plant.key}
                                                 planting={plant.planting}
-                                                plantSorts={sortsData}
+                                                sortOptions={sortOptions}
                                                 positionNumbers={
                                                     plant.positionNumbers
                                                 }
-                                                plantSort={sortsData.find(
-                                                    (sort) =>
-                                                        sort.id ===
-                                                        plant.plantSortId,
+                                                plantSort={sortById.get(
+                                                    plant.plantSortId,
                                                 )}
                                                 locationLabel={
                                                     isRaisedBedPlantInGreenhouse(
@@ -382,11 +384,18 @@ export async function RaisedBedFieldsTable({
                                     <RaisedBedLegacyPlantItem
                                         key={position}
                                         field={content.field}
+                                        plantSort={
+                                            content.field?.plantSortId
+                                                ? sortById.get(
+                                                      content.field.plantSortId,
+                                                  )
+                                                : undefined
+                                        }
                                         activePlantCycle={
                                             content.activePlantCycle
                                         }
                                         positionIndex={position - 1}
-                                        plantSorts={sortsData}
+                                        sortOptions={sortOptions}
                                         raisedBedId={raisedBedId}
                                         moveTargetOptions={
                                             content.moveTargetOptions
@@ -417,9 +426,7 @@ export async function RaisedBedFieldsTable({
                                             membership.raisedBedField
                                                 .positionIndex + 1,
                                     )}
-                                plantSort={sortsData.find(
-                                    (sort) => sort.id === planting.plantSortId,
-                                )}
+                                plantSort={sortById.get(planting.plantSortId)}
                             />
                         ))}
                     </div>

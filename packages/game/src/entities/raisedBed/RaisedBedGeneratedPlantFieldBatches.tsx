@@ -23,8 +23,8 @@ import {
     type ResolvedInGamePlantPreset,
     resolveInGamePlantPreset,
 } from '../../generators/plant/lib/inGamePlantPresets';
-import { resolvePlantLeafGeometryDetail } from '../../generators/plant/lib/plantLeafGeometry';
 import type { PlantLodLevel } from '../../generators/plant/lib/plantLod';
+import { resolvePlantGeometryDetail } from '../../generators/plant/lib/plantPartRendering';
 import { getApproximatePlantHeight } from '../../generators/plant/lib/plantRenderData';
 import {
     getHighTargetMockGardenPlantInstanceCount,
@@ -1078,7 +1078,7 @@ export function RaisedBedGeneratedPlantFieldBatches({
     const focusActive =
         selectedRaisedBedId !== null &&
         (view === 'closeup' || closeupCameraActive);
-    const leafGeometryDetail = resolvePlantLeafGeometryDetail(quality.tier);
+    const geometryDetail = resolvePlantGeometryDetail(quality.tier);
     const generatedPlantInstanceCount = useMemo(
         () =>
             generatedFields.reduce(
@@ -1400,7 +1400,7 @@ export function RaisedBedGeneratedPlantFieldBatches({
                     key={batch.batchKey}
                     definition={batch.definition}
                     instances={batch.instances}
-                    leafGeometryDetail={leafGeometryDetail}
+                    geometryDetail={geometryDetail}
                     lodLevel={batch.lodLevel}
                     flowerGrowth={batch.visualStage.flowerGrowth}
                     fruitGrowth={batch.visualStage.fruitGrowth}

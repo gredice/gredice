@@ -2,7 +2,7 @@ import { userAchievementExtras } from './userAchievementProgress';
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { cursorCodec, cursorPage } from '@gredice/js/pagination';
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
     accounts,
@@ -232,6 +232,38 @@ function parseSunflowerEventAmount(value: unknown) {
         }
     }
     return { amount: 0, isValid: false };
+}
+
+/** The admin list only displays the first member, matching getAccountDisplayNames. */
+export function getAdminAccountList(from?: Date | null) {
+    return storage().query.accounts.findMany({
+        columns: { id: true, createdAt: true },
+        where: from ? gte(accounts.createdAt, from) : undefined,
+        orderBy: desc(accounts.createdAt),
+        with: {
+            accountUsers: {
+                columns: {},
+                orderBy: [asc(accountUsers.createdAt), asc(accountUsers.id)],
+                limit: 1,
+                with: {
+                    user: {
+                        columns: {
+                            id: true,
+                            displayName: true,
+                            userName: true,
+                        },
+                    },
+                },
+            },
+        },
+    });
+}
+
+export function getAccountIds() {
+    return storage().query.accounts.findMany({
+        columns: { id: true },
+        orderBy: desc(accounts.createdAt),
+    });
 }
 
 export function getAccounts() {

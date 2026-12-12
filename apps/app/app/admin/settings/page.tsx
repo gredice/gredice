@@ -15,7 +15,6 @@ import {
 } from '@gredice/storage';
 import { Button } from '@gredice/ui/Button';
 import { Add } from '@gredice/ui/icons';
-import { UierReviewToggle } from '@gredice/ui/UierReview';
 import { AdminPageHeader } from '../../../components/admin/navigation';
 import { auth } from '../../../lib/auth/auth';
 import {
@@ -29,7 +28,6 @@ import { SettingsCard } from './_components/SettingsCard';
 import { SettingsCardBody } from './_components/SettingsCardBody';
 import { SettingsLayout } from './_components/SettingsLayout';
 import { SettingsSection } from './_components/SettingsSection';
-import { SettingsStatusChip } from './_components/SettingsStatusChip';
 import { UserNotificationSettings } from './_components/UserNotificationSettings';
 import { AdminGeneralSettingForm } from './AdminGeneralSettingForm';
 import { DashboardQuickActionsSettingForm } from './DashboardQuickActionsSettingForm';
@@ -96,9 +94,6 @@ export default async function SettingsPage() {
     )
         ? googleCalendarSetting.value
         : undefined;
-    const activeSocialAccounts = socialAccounts.filter(
-        (account) => account.status === 'active',
-    ).length;
     const adminGeneralConfig = isAdminGeneralSettingValue(
         adminGeneralSetting?.value,
     )
@@ -173,50 +168,14 @@ export default async function SettingsPage() {
                     section={settingsSections.integrations}
                     description="Poveži kalendar za dostave i račune za objave na društvenim mrežama."
                 >
-                    <SettingsCard
-                        title="Google kalendar"
-                        description="Zahtjevi za dostavu dodaju se u Google kalendar kada nastanu, a uklanjaju kada se otkažu."
-                        aside={
-                            <SettingsStatusChip
-                                connected={Boolean(googleCalendarConfig)}
-                                label={
-                                    googleCalendarConfig
-                                        ? 'Povezano'
-                                        : 'Nije povezano'
-                                }
-                            />
-                        }
-                    >
-                        <GoogleCalendarSettingForm
-                            initialClientEmail={
-                                googleCalendarConfig?.clientEmail
-                            }
-                            initialCalendarId={googleCalendarConfig?.calendarId}
-                            hasPrivateKey={Boolean(
-                                googleCalendarConfig?.privateKey,
-                            )}
-                        />
-                    </SettingsCard>
-                    <SettingsCard
-                        title="Društvene platforme"
-                        description="Za svaku platformu možeš povezati više računa."
-                        aside={
-                            <SettingsStatusChip
-                                connected={activeSocialAccounts > 0}
-                                label={
-                                    activeSocialAccounts
-                                        ? `${activeSocialAccounts} aktivno`
-                                        : 'Nije povezano'
-                                }
-                            />
-                        }
-                    >
-                        <SettingsCardBody>
-                            <SocialIntegrationsOverview
-                                accounts={socialAccounts}
-                            />
-                        </SettingsCardBody>
-                    </SettingsCard>
+                    <GoogleCalendarSettingForm
+                        initialClientEmail={googleCalendarConfig?.clientEmail}
+                        initialCalendarId={googleCalendarConfig?.calendarId}
+                        hasPrivateKey={Boolean(
+                            googleCalendarConfig?.privateKey,
+                        )}
+                    />
+                    <SocialIntegrationsOverview accounts={socialAccounts} />
                 </SettingsSection>
 
                 <SettingsSection
@@ -258,20 +217,6 @@ export default async function SettingsPage() {
                     description="Upravljaj obavijestima za svoj račun na ovom i drugim uređajima."
                 >
                     <UserNotificationSettings />
-                </SettingsSection>
-
-                <SettingsSection
-                    section={settingsSections.feedback}
-                    description="Ostavi komentare izravno na stranicama administracije."
-                >
-                    <SettingsCard
-                        title="Alatna traka za povratne informacije"
-                        description="Vrijedi za ovu karticu preglednika. Stranica se ponovno učitava kad uključiš ili isključiš alatnu traku."
-                    >
-                        <SettingsCardBody>
-                            <UierReviewToggle />
-                        </SettingsCardBody>
-                    </SettingsCard>
                 </SettingsSection>
             </SettingsLayout>
         </>

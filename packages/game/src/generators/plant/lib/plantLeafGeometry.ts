@@ -1,8 +1,7 @@
 import * as THREE from 'three';
-import type { GameQualityProfileTier } from '../../../scene/gameQuality';
 import type { PlantDefinition } from './plant-definitions';
+import type { PlantGeometryDetail } from './plantPartRendering';
 
-export type PlantLeafGeometryDetail = 'compact' | 'full';
 export type PlantLeafType = PlantDefinition['leaf']['type'];
 
 function createPolygonGeometry(points: readonly [number, number][]) {
@@ -546,17 +545,9 @@ const compactLeafGeometries: Record<PlantLeafType, THREE.BufferGeometry> =
         ]),
     });
 
-export function resolvePlantLeafGeometryDetail(
-    qualityTier: GameQualityProfileTier,
-): PlantLeafGeometryDetail {
-    return qualityTier === 'low' || qualityTier === 'auto-constrained'
-        ? 'compact'
-        : 'full';
-}
-
 export function getPlantLeafGeometry(
     type: PlantLeafType,
-    detail: PlantLeafGeometryDetail,
+    detail: PlantGeometryDetail,
 ) {
     return detail === 'compact'
         ? compactLeafGeometries[type]
@@ -565,7 +556,7 @@ export function getPlantLeafGeometry(
 
 export function getPlantLeafGeometryTriangleCount(
     type: PlantLeafType,
-    detail: PlantLeafGeometryDetail,
+    detail: PlantGeometryDetail,
 ) {
     const geometry = getPlantLeafGeometry(type, detail);
     return geometry.index

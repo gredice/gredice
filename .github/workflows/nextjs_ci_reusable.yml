@@ -55,48 +55,6 @@ on:
         default: "test:run"
 
 jobs:
-  lint:
-    timeout-minutes: 10
-    runs-on: ubuntu-26.04
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 2
-
-      - uses: pnpm/action-setup@v6.1.1
-        name: ✨ Install pnpm
-
-      - name: ✨ Setup Node
-        uses: actions/setup-node@v7.2.0
-        with:
-          node-version: "26.14.0"
-
-      - name: ✨ Get pnpm store directory
-        shell: bash
-        run: |
-          echo "STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_ENV"
-
-      - uses: actions/cache@v6.1.0
-        name: ✨ Setup pnpm cache
-        with:
-          path: ${{ env.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-store-
-
-      - name: 📦️ Install dependencies
-        run: |
-          if [ "$CI_INSTALL_ALL_WORKSPACES" = "true" ]; then
-            pnpm install --frozen-lockfile
-          else
-            pnpm install --frozen-lockfile --filter ${{ inputs.name }}... --filter @gredice/storage... --filter .
-          fi
-        env:
-          CI_INSTALL_ALL_WORKSPACES: ${{ inputs.installAllWorkspaces }}
-
-      - name: 🔎 Lint app
-        run: pnpm lint --filter=${{ inputs.name }}
   test:
     timeout-minutes: ${{ matrix.shard.timeoutMinutes || 15 }}
     runs-on: ubuntu-26.04

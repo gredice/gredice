@@ -86,6 +86,7 @@ export async function ShoppingCartsTable({
                                         <div className="flex min-w-0 flex-wrap items-center gap-2">
                                             {showIdColumn ? (
                                                 <Link
+                                                    prefetch={false}
                                                     href={cartHref}
                                                     className="min-w-0 truncate text-sm font-medium text-primary underline-offset-4 hover:underline"
                                                 >
@@ -93,6 +94,7 @@ export async function ShoppingCartsTable({
                                                 </Link>
                                             ) : user ? (
                                                 <Link
+                                                    prefetch={false}
                                                     href={KnownPages.User(
                                                         user.id,
                                                     )}
@@ -115,6 +117,7 @@ export async function ShoppingCartsTable({
                                             {showAccountColumn ? (
                                                 cart.accountId ? (
                                                     <Link
+                                                        prefetch={false}
                                                         href={KnownPages.Account(
                                                             cart.accountId,
                                                         )}
@@ -141,6 +144,7 @@ export async function ShoppingCartsTable({
                                             {showIdColumn ? (
                                                 user ? (
                                                     <Link
+                                                        prefetch={false}
                                                         href={KnownPages.User(
                                                             user.id,
                                                         )}
@@ -167,6 +171,7 @@ export async function ShoppingCartsTable({
                                                 itemCount
                                             ) : (
                                                 <Link
+                                                    prefetch={false}
                                                     href={cartHref}
                                                     className="inline-flex"
                                                 >

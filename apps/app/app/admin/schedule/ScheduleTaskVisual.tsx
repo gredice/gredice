@@ -10,29 +10,17 @@ function getCoverUrl(entity: EntityStandardized | null | undefined) {
     return entity?.image?.cover?.url ?? entity?.images?.cover?.url ?? null;
 }
 
-function getPlantSortCoverUrl(
-    plantSort: EntityStandardized | null | undefined,
-) {
-    return (
-        getCoverUrl(plantSort) ??
-        getCoverUrl(plantSort?.information?.plant) ??
-        null
-    );
-}
-
-function isHostedImageUrl(url: string | null | undefined) {
+function isHostedImageUrl(url: string | null | undefined): url is string {
     return !!url && /^https?:\/\//u.test(url);
 }
 
 export function SchedulePlantVisual({
-    plantSort,
+    coverUrl,
     label,
 }: {
-    plantSort: EntityStandardized | null | undefined;
+    coverUrl?: string;
     label: string;
 }) {
-    const coverUrl = getPlantSortCoverUrl(plantSort);
-
     return (
         <span className="flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-primary/10 text-primary">
             {isHostedImageUrl(coverUrl) ? (

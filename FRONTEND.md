@@ -101,8 +101,8 @@ compatibility, and dependency-audit decisions.
 - Dashboard bucket descriptions include years throughout ranges spanning New Year.
 - The exported dashboard analytics action requires admin access before cache lookup.
 - The admin nav profile shows the user's display name (falling back to the
-  user name) with a megaphone `UierReviewButton` beside it that toggles the
-  UIer review toolbar, like the settings `UierReviewToggle`.
+  user name). The megaphone `UierReviewButton` beside the module heading
+  toggles the UIer review toolbar.
 - The admin settings module uses the gear at the bottom of the rail. Its
   sidebar groups and the compact menu in the heading share the definitions
   in `settingsSections.ts`. Keep the section ids stable for links such as
@@ -111,7 +111,14 @@ compatibility, and dependency-audit decisions.
   switching. Phones and collapsed desktop panels use the heading menu.
   Use `@…/settings:` container variants inside cards so they respond to
   the width available beside the admin navigation.
-- Each admin setting is a `SettingsCard` (title, description, optional status
+- Integrations use a collapsible Google Calendar form and the same
+  `SocialIntegrationsOverview` as social publishing. Group existing accounts
+  by provider and show status per account. Keep provider setup help available
+  on both the add and edit pages. Use provider-specific destination fields
+  and share normalization and validation with the server actions. Setup
+  checks return only fixed field names and status flags. The saved calendar
+  key stays server-side.
+- Standard admin settings use a `SettingsCard` (title, description, optional status
   chip or actions) with a `SettingsCardBody`; forms end with a
   `SettingsCardFooter` holding `SettingsFormMessage` and the save button.
   "Backoffice" sections are shared by all admins; "Osobno" sections apply to

@@ -1785,13 +1785,26 @@ per-session field, scheduler, cache, worker, instance-buffer, shader, or
 render-build state. Shader prewarming starts immediately when close-up intent
 becomes active, during the camera transition. Focused near detail retains its
 billboard and raised-bed shadow proxy until the matching renderer/quality
-prewarm reaches a terminal state. The retained representative materials cover
-both initial and React-updated custom-material cache keys plus instanced and
-non-instanced mid billboards, so Three.js cannot release or lazily introduce
-their programs when detailed plants mount. Failure and timeout remain visible
-fallbacks: they allow detail to mount instead of pinning the bed to a billboard.
+prewarm reaches a terminal state. The retained materials cover initial and
+React-updated keys for the detailed parts. Plant cards use the same material
+factory at prewarm and at runtime. The prewarm keeps both passes for standalone
+cards and for instanced cards with and without the cloud-shadow patch. A
+failure or timeout still lets detail mount.
 Program diagnostics are profile-session-only and retain hashed cache keys,
 numeric program IDs, and material names rather than raw shader cache keys.
+
+Far and mid cards upload one interleaved buffer for tint, sway phase and
+produce dots alongside the instance matrices. Coverage alone sets the
+opacity of their soft edges. Each card uses 96 bytes across two uploads per
+batch, down from 100 bytes across five. Measure upload count, bytes and frame
+time separately.
+
+Near crops in raised beds use compact leaves and produce on `low` and
+`auto-constrained`. The renderer builds each produce mesh once on first use
+at that detail. Compact produce keeps the full vertical profiles, bends,
+rib counts and cluster layouts, with fewer subdivisions around each shape.
+The other tiers and standalone plant previews keep full geometry. Both
+detail levels consume the same worker data and use the same shadow proxy.
 
 Each close-up pass separates the selected field's near-LOD intent,
 pending-near billboard fallback, first exact chunk, first detailed field, fully

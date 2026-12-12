@@ -4,9 +4,22 @@
 external bridge URLs, webhook relay services, browser automation, or
 `NEXT_PUBLIC_*` secrets for publishing.
 
-The admin setup guide lives in `apps/app/app/admin/social-publishing` and renders
-provider-specific setup instructions from
-`apps/app/src/social/providers/setupGuide.ts`.
+Open **Postavke → Integracije** to add or edit an account. Each platform has
+its own destination fields, examples and provider links. Gredice suggests an
+account key from the display name. Match it to the server configuration before
+saving the account. The key is fixed after creation. The optional internal
+reference and external ID are record labels only.
+
+**Provjeri postavke poslužitelja** checks the current environment without saving
+the account, contacting the provider or publishing. It checks the enabled flag,
+credential presence and permitted destinations. It flags shared credentials
+and TikTok's self-only mode. A successful check cannot verify that a token
+is current, belongs to the intended account or has the required permissions.
+
+The forms live in `apps/app/app/admin/settings/integrations/social`. Maintain
+the Croatian guidance in `apps/app/src/social/providers/setupGuide.ts`, the
+credential alternatives in `setupAccess.ts` and the input formats in
+`setupDestinations.ts` alongside changes to publishing adapters.
 
 ## Env naming
 

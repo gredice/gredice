@@ -1,5 +1,4 @@
 import type { SocialProvider } from '@gredice/storage';
-import { getSocialProviderDefinition } from '../../../../../../src/social/providers/definitions';
 
 const socialProviderDomains: Record<SocialProvider, string> = {
     reddit: 'reddit.com',
@@ -26,12 +25,9 @@ export function SocialIntegrationIcon({
     provider: SocialProvider;
     className?: string;
 }) {
-    const label = getSocialProviderDefinition(provider)?.label ?? provider;
-
     return (
         <span
-            role="img"
-            aria-label={`${label} favicon`}
+            aria-hidden
             className={`inline-block rounded-md bg-contain bg-center bg-no-repeat ${className}`}
             style={{ backgroundImage: `url("${faviconUrl(provider)}")` }}
         />

@@ -18,6 +18,12 @@ import {
     isDayBulkOperationRescheduleTargetVisible,
 } from './scheduleOptimisticHelpers.ts';
 import {
+    scheduleBedFields,
+    scheduleBedOperations,
+    scheduleOperationDefinition,
+    schedulePlantSort,
+} from './schedulePresentation.ts';
+import {
     activePlantCycleEventId,
     activePlantCycleVersionEventId,
     canAcceptOperationTask,
@@ -141,6 +147,101 @@ function buildSelectedPlanting({
         },
     };
 }
+
+test('schedule rows keep display fields and task versions without catalogue records', () => {
+    const plant = {
+        id: 8,
+        information: { description: 'not-for-client'.repeat(1000) },
+        images: { cover: { url: 'https://example.com/plant' } },
+        attributes: { seedingDistance: 12 },
+    };
+    const sort = schedulePlantSort({
+        id: 100,
+        information: { name: 'Rajčica', plant },
+    });
+    assert.deepEqual(sort, {
+        name: 'Rajčica',
+        seedingDistance: 12,
+        coverUrl: 'https://example.com/plant',
+    });
+    assert.equal(
+        schedulePlantSort({
+            id: 100,
+            information: { plant },
+            image: { cover: { url: 'https://example.com/sort' } },
+        }).coverUrl,
+        'https://example.com/sort',
+    );
+
+    const sorts = new Map([
+        [100, sort],
+        [101, schedulePlantSort({ id: 101 })],
+    ]);
+    const left = buildField({ positionIndex: 1 });
+    const right = buildField({ id: 2, raisedBedId: 11, plantSortId: 101 });
+    const beds = [buildRaisedBed(left), { ...buildRaisedBed(right), id: 11 }];
+    const fields = scheduleBedFields(
+        beds,
+        [right, buildField({ raisedBedId: 12 }), left],
+        sorts,
+    );
+    assert.deepEqual(
+        fields.map((field) => field.physicalPositionIndex),
+        [2, 10],
+    );
+    assert.deepEqual(fields[0].plantSort, sort);
+    assert.equal(activePlantCycleVersionEventId(fields[0]), 701);
+
+    const operations = scheduleBedOperations(
+        beds,
+        [
+            buildOperation({ raisedBedId: 12 }),
+            buildOperation({ raisedBedFieldId: 1 }),
+            buildOperation({ id: 2, raisedBedId: 11, raisedBedFieldId: 2 }),
+            buildOperation({ id: 3, raisedBedFieldId: null }),
+        ],
+        sorts,
+    );
+    assert.deepEqual(
+        operations.map(({ physicalPositionIndex, plantName }) => [
+            physicalPositionIndex,
+            plantName,
+        ]),
+        [
+            ['', null],
+            ['1', 'Nepoznato'],
+            ['2', 'Rajčica'],
+        ],
+    );
+    assert.equal(operations[2].taskVersionEventId, 800);
+    assert.doesNotMatch(
+        JSON.stringify({ fields, operations }),
+        /not-for-client/,
+    );
+});
+
+test('schedule operation definitions preserve evidence rules and cover fallback', () => {
+    const conditions = {
+        completionAttachImages: true,
+        completionAttachImagesRequired: true,
+        completionAttachNotes: true,
+        completionAttachNotesRequired: false,
+    };
+    const images = { cover: { url: 'https://example.com/operation' } };
+    const attributes = { application: 'raisedBedFull', duration: 5 };
+    const information = { name: 'photo', label: 'Fotografiranje' };
+    assert.deepEqual(
+        scheduleOperationDefinition({
+            id: 5,
+            attributes,
+            information: { ...information, description: 'not-for-client' },
+            images,
+            conditions,
+            prices: { perOperation: 1 },
+        }),
+        { id: 5, information, attributes, image: images, conditions },
+    );
+});
 
 test('schedule task identities expose immutable attempt versions', () => {
     const field = buildField({});

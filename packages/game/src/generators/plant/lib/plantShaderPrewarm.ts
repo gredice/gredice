@@ -4,21 +4,24 @@ import {
     createRaisedBedPlantShadowProxyGeometry,
     createRaisedBedPlantShadowProxyMaterial,
 } from '../../../entities/raisedBed/plantShadowProxy';
+import {
+    getCloudShadowAttenuationMaterialUniforms,
+    retainCloudShadowAttenuationMaterial,
+} from '../../../scene/cloudShadowAttenuation';
 import { plantSwayVertexShader } from '../hooks/usePlantSway';
 import {
     instancedStemSurfaceVertexShader,
     stemSurfaceFragmentShader,
 } from './plant-stem-material';
+import { createPlantBillboardInstances } from './plantBillboardInstances';
 import {
     leafColorFragmentShader,
     leafColorVertexShader,
 } from './plantLeafMaterial';
 import {
     createPlantBillboardShapeUniforms,
-    midBillboardFragmentShader,
-    midBillboardVertexShader,
+    createWebGlPlantCardMaterials,
     PLANT_BILLBOARD_SHAPE,
-    type PlantBillboardShape,
 } from './plantMidBillboardMaterial';
 import {
     PLANT_LEAF_ROUGHNESS,
@@ -414,65 +417,35 @@ export function createGeneratedPlantShaderPrewarmResources(): GeneratedPlantShad
     );
     vegetable.name = 'GeneratedPlantShaderPrewarm:vegetable';
 
-    const midBillboardGeometry = new THREE.PlaneGeometry(2, 2);
-    midBillboardGeometry.setAttribute(
-        'instanceTint',
-        new THREE.InstancedBufferAttribute(
-            new Float32Array([0.3, 0.6, 0.2]),
-            3,
-        ),
-    );
-    midBillboardGeometry.setAttribute(
-        'instanceOpacity',
-        new THREE.InstancedBufferAttribute(new Float32Array([0.9]), 1),
-    );
-    midBillboardGeometry.setAttribute(
-        'instanceAccent',
-        new THREE.InstancedBufferAttribute(
-            new Float32Array([0.6, 0.15, 0.1, 3.5]),
-            4,
-        ),
-    );
-    // Every plant card (clump, accent dot and stem, far and mid) shares one
-    // shader in two passes, an opaque inside and a blended edge (see
-    // PlantBillboard.tsx); only uniforms differ. Both passes compile here.
-    const midBillboardIndexCount = midBillboardGeometry.index?.count ?? 6;
-    midBillboardGeometry.addGroup(0, midBillboardIndexCount, 0);
-    midBillboardGeometry.addGroup(0, midBillboardIndexCount, 1);
-    const createMidBillboardMaterials = (
-        shape: PlantBillboardShape = PLANT_BILLBOARD_SHAPE.clump,
-    ) => {
-        const uniforms = {
+    const {
+        geometry: midBillboardGeometry,
+        tint,
+        accent,
+    } = createPlantBillboardInstances(1);
+    tint.setXYZ(0, 0.3, 0.6, 0.2);
+    accent.setXYZW(0, 0.6, 0.15, 0.1, 3.5);
+    const createMidBillboardMaterials = () =>
+        createWebGlPlantCardMaterials({
             ...createSwayUniforms(),
-            ...createPlantBillboardShapeUniforms(shape),
-            uOpacity: { value: 1 },
+            ...createPlantBillboardShapeUniforms(PLANT_BILLBOARD_SHAPE.clump),
             uTint: { value: new THREE.Color('#ffffff') },
-        };
-        return [false, true].map(
-            (transparent) =>
-                new CustomShaderMaterial({
-                    baseMaterial: THREE.MeshLambertMaterial,
-                    depthWrite: !transparent,
-                    fragmentShader: midBillboardFragmentShader,
-                    side: THREE.FrontSide,
-                    transparent,
-                    uniforms,
-                    vertexShader: midBillboardVertexShader,
-                }),
-        );
-    };
-    const billboardMaterials = createMidBillboardMaterials(
-        PLANT_BILLBOARD_SHAPE.clump,
+        });
+    // The cloud layer can pick up a newly mounted batch between prewarm
+    // and the detail swap. Keep both versions of the instanced passes live.
+    const billboardMaterials = createMidBillboardMaterials();
+    const cloudLeases = billboardMaterials.map((material) =>
+        retainCloudShadowAttenuationMaterial(
+            material,
+            getCloudShadowAttenuationMaterialUniforms(),
+        ),
     );
     const billboard = initializeWarmupMesh(
         new THREE.InstancedMesh(midBillboardGeometry, billboardMaterials, 1),
-        { usesSway: true },
     );
     billboard.name = 'GeneratedPlantShaderPrewarm:billboard';
     const midBillboardMaterials = createMidBillboardMaterials();
     const midBillboard = initializeWarmupMesh(
         new THREE.InstancedMesh(midBillboardGeometry, midBillboardMaterials, 1),
-        { usesSway: true },
     );
     midBillboard.name = 'GeneratedPlantShaderPrewarm:mid-billboard';
     const midBillboardSingleMaterials = createMidBillboardMaterials();
@@ -512,15 +485,12 @@ export function createGeneratedPlantShaderPrewarmResources(): GeneratedPlantShad
 
     let disposed = false;
     let preparedReactUpdates = false;
-    const customShaderMaterials = [
+    const reactShaderMaterials = [
         stemMaterial,
         leafMaterial,
         flowerMaterial,
         standardSwayMaterial,
         vegetableMaterial,
-        ...billboardMaterials,
-        ...midBillboardMaterials,
-        ...midBillboardSingleMaterials,
     ];
     return {
         root,
@@ -529,7 +499,7 @@ export function createGeneratedPlantShaderPrewarmResources(): GeneratedPlantShad
                 return;
             }
             preparedReactUpdates = true;
-            for (const material of customShaderMaterials) {
+            for (const material of reactShaderMaterials) {
                 material.update({
                     fragmentShader: material.fragmentShader,
                     uniforms: material.uniforms,
@@ -556,6 +526,7 @@ export function createGeneratedPlantShaderPrewarmResources(): GeneratedPlantShad
             flowerMaterial.dispose();
             standardSwayMaterial.dispose();
             vegetableMaterial.dispose();
+            for (const lease of cloudLeases) lease.release();
             for (const material of [
                 ...billboardMaterials,
                 ...midBillboardMaterials,

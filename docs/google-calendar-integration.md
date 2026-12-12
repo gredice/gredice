@@ -10,7 +10,14 @@ currently wired from `apps/api/app/api/_handlers/deliveryRoutes.ts` through
 The preferred configuration path is the internal admin UI:
 
 - Page: `apps/app` admin settings, `Postavke` > `Integracije` >
-  `Google kalendar`
+  `Google kalendar`. Expand the row with `Poveži` or `Uredi`.
+- Enable the Calendar API in the service account's project. Import its JSON
+  key in the browser or enter the email and private key manually. The file
+  stays local. Only the email, key and calendar ID are submitted on save.
+  Leave the key blank when editing to keep the stored key for the same account.
+- Share the delivery calendar with that email and allow event changes. Copy
+  the calendar ID from its integration settings. Saving the configuration
+  does not test the service account's permissions.
 - Storage key: `settings.key = 'integrations.google_calendar'`
 - Stored value: service account email, private key, and calendar ID
 

@@ -131,11 +131,11 @@ export function GardenPaletteCullingScene({
     );
     const light = useRef<DirectionalLight>(null);
     const frame = useRef({ key: '', count: 0, reported: false });
-    const awaitingRestore = useRef(false);
     const receipts = useRef<Receipt[]>([]);
     const disposals = useRef(0);
     const transitionFrames = useRef<TransitionFrame[]>([]);
     const missingPresentationFrames = useRef(0);
+    const awaitingRestore = useRef(false);
     const resources = useMemo(() => {
         const geometry = new BoxGeometry(0.8, 0.8, 0.8);
         if (unsupportedRange) geometry.setDrawRange(0, 18);
@@ -183,25 +183,18 @@ export function GardenPaletteCullingScene({
     }, [scene, shaderRevision, transitionWitness]);
     useLayoutEffect(() => {
         if (!transitionWitness || !restoreContext) return;
-        // A draw can advance the old frame counter before the browser delivers
-        // context loss. Only the restored context can supply this transition.
+        // A queued render can finish after forceContextLoss() but before
+        // Three receives the loss event. Its empty canvas is not a restored frame.
         const canvas = gl.domElement;
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const lost = () => {
-            timer = setTimeout(() => gl.forceContextRestore(), 50);
-        };
         const restored = () => {
             awaitingRestore.current = false;
         };
         awaitingRestore.current = true;
-        canvas.addEventListener('webglcontextlost', lost, { once: true });
-        canvas.addEventListener('webglcontextrestored', restored, {
-            once: true,
-        });
+        canvas.addEventListener('webglcontextrestored', restored);
         gl.forceContextLoss();
+        const timer = setTimeout(() => gl.forceContextRestore(), 50);
         return () => {
             clearTimeout(timer);
-            canvas.removeEventListener('webglcontextlost', lost);
             canvas.removeEventListener('webglcontextrestored', restored);
             awaitingRestore.current = false;
         };
@@ -350,10 +343,9 @@ export function GardenPaletteCullingScene({
     }, [camera, gl, transitionWitness]);
     useFrame(
         () => {
-            if (awaitingRestore.current) return;
             if (frame.current.key !== key)
                 frame.current = { key, count: 0, reported: false };
-            frame.current.count++;
+            if (!awaitingRestore.current) frame.current.count++;
             receipts.current = [];
             gl.shadowMap.needsUpdate = true;
             if (light.current) light.current.shadow.needsUpdate = true;

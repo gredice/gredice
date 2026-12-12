@@ -2,7 +2,6 @@ import {
     getEventAggregateIdsByAggregateIdPrefix,
     getLatestEvents,
     getLatestEventsByAggregateIdPrefix,
-    getRaisedBed,
     knownEventTypes,
 } from '@gredice/storage';
 import { Button } from '@gredice/ui/Button';
@@ -25,8 +24,8 @@ import {
 } from '../../src/raisedBedEventMutationPolicy';
 import { EventDateEditButton } from '../shared/events/EventDateEditButton';
 import { EventsTable } from '../shared/events/EventsTable';
-import { NoDataPlaceholder } from '../shared/placeholders/NoDataPlaceholder';
 import { RaisedBedEventDeleteButton } from './RaisedBedEventDeleteButton';
+import type { RaisedBedDetail } from './raisedBedDetailData';
 
 type RaisedBedEventsSearchParams = Record<
     string,
@@ -34,7 +33,7 @@ type RaisedBedEventsSearchParams = Record<
 >;
 
 interface RaisedBedEventsTableProps {
-    raisedBedId: number;
+    raisedBed: RaisedBedDetail;
     searchParams?: RaisedBedEventsSearchParams | undefined;
 }
 
@@ -321,7 +320,7 @@ function getEventLocationLabel(aggregateId: string, raisedBedId: number) {
 }
 
 function fieldPositionOptions(
-    raisedBed: NonNullable<Awaited<ReturnType<typeof getRaisedBed>>>,
+    raisedBed: RaisedBedDetail,
     fieldEventAggregateIds: string[],
 ) {
     const positionIndices = new Set<number>();
@@ -344,13 +343,10 @@ function fieldPositionOptions(
 }
 
 export async function RaisedBedEventsTable({
-    raisedBedId,
+    raisedBed,
     searchParams,
 }: RaisedBedEventsTableProps) {
-    const raisedBed = await getRaisedBed(raisedBedId);
-    if (!raisedBed) {
-        return <NoDataPlaceholder />;
-    }
+    const raisedBedId = raisedBed.id;
 
     const scope = raisedBedEventsScope(searchParams);
     const currentPage = raisedBedEventsPage(searchParams);
