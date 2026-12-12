@@ -25,7 +25,13 @@ test('settings replaces the previous module, including on integration subpages',
     await expect(
         panel.getByRole('heading', { name: 'Postavke' }),
     ).toBeVisible();
-    await expect(panel.getByRole('link')).toHaveCount(7);
+    await expect(panel.getByRole('link')).toHaveCount(6);
+    await expect(
+        panel.getByRole('link', { name: 'Povratne informacije' }),
+    ).toHaveCount(0);
+    await expect(
+        panel.getByRole('button', { name: 'Povratne informacije' }),
+    ).toBeVisible();
     await expect(
         panel.getByRole('button', { name: 'Backoffice' }),
     ).toBeVisible();
@@ -84,7 +90,7 @@ test('follows deep links, search, history and unsaved edits', async ({
         panel.getByRole('link', { name: 'Obavijesti', exact: true }),
     ).toHaveAttribute('aria-current', 'location');
     await page.evaluate(() => {
-        window.location.hash = 'unknown';
+        window.location.hash = 'feedback-settings';
     });
     await expect(page.getByRole('region', { name: 'Općenito' })).toBeVisible();
 });
@@ -168,6 +174,9 @@ test('mobile menu and drawer share the category and stay within the viewport', a
     await mount(<SettingsLayoutStory />);
     const switcher = page.getByRole('button', { name: /promijeni odjeljak/ });
     await switcher.click();
+    await expect(
+        page.getByRole('menuitem', { name: 'Povratne informacije' }),
+    ).toHaveCount(0);
     await page.getByRole('menuitem', { name: 'Kontrolna ploča' }).click();
     await expect(
         page.getByRole('button', { name: 'Spremi brze poveznice' }),
@@ -180,11 +189,11 @@ test('mobile menu and drawer share the category and stay within the viewport', a
     await expect(
         drawer.getByRole('link', { name: 'Kontrolna ploča' }),
     ).toHaveAttribute('aria-current', 'location');
-    await drawer.getByRole('link', { name: 'Povratne informacije' }).click();
+    await drawer.getByRole('link', { name: 'Osobne obavijesti' }).click();
     await expect(drawer).toBeHidden();
-    await expect(switcher).toHaveText('Povratne informacije');
+    await expect(switcher).toHaveText('Osobne obavijesti');
     await expect(
-        page.getByRole('region', { name: 'Povratne informacije' }),
+        page.getByRole('region', { name: 'Osobne obavijesti' }),
     ).toBeVisible();
 });
 

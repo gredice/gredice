@@ -15,7 +15,6 @@ import {
 } from '@gredice/storage';
 import { Button } from '@gredice/ui/Button';
 import { Add } from '@gredice/ui/icons';
-import { UierReviewToggle } from '@gredice/ui/UierReview';
 import { AdminPageHeader } from '../../../components/admin/navigation';
 import { auth } from '../../../lib/auth/auth';
 import {
@@ -258,20 +257,6 @@ export default async function SettingsPage() {
                     description="Upravljaj obavijestima za svoj račun na ovom i drugim uređajima."
                 >
                     <UserNotificationSettings />
-                </SettingsSection>
-
-                <SettingsSection
-                    section={settingsSections.feedback}
-                    description="Ostavi komentare izravno na stranicama administracije."
-                >
-                    <SettingsCard
-                        title="Alatna traka za povratne informacije"
-                        description="Vrijedi za ovu karticu preglednika. Stranica se ponovno učitava kad uključiš ili isključiš alatnu traku."
-                    >
-                        <SettingsCardBody>
-                            <UierReviewToggle />
-                        </SettingsCardBody>
-                    </SettingsCard>
                 </SettingsSection>
             </SettingsLayout>
         </>

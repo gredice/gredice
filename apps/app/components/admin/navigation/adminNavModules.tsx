@@ -178,7 +178,6 @@ const settingsIcons = {
     'integration-settings': Link,
     'notification-settings': Megaphone,
     'personal-notification-settings': Device,
-    'feedback-settings': SmileHappy,
 } satisfies Record<SettingsSectionInfo['id'], unknown>;
 
 export function buildAdminNavModules(
