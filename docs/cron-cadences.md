@@ -141,22 +141,18 @@ Identical empty checkout reconciliation resets now append no event, including
 concurrent reset calls. Actual cursor advancement and nonempty-to-empty resets
 remain append-only under the shared transaction advisory lock.
 
-Checkly's existing 30-minute checks and real customer/admin traffic remain
-possible database wake sources. Preserve equivalent outage coverage when
-considering lightweight health endpoints. Status ingestion is addressed in #5084.
-
-A read-only Checkly configuration inspection on 2026-10-02 verified six active
-API checks in `eu-central-1`, each on a 30-minute cadence with a status-code-only
-assertion. WWW, Garden, Farm, Storybook and API root URLs expect 200; Admin checks
-`https://app.gredice.com/admin` and expects 401 without authentication. The API
-landing page has no storage reads, and the Admin check verifies its auth boundary.
-The checks remain unchanged: replacing page/auth probes with different endpoints
-would require evidence of equivalent outage coverage and measured database savings.
+Status runs `status-probes` every 30 minutes at :00 and :30 UTC, independently
+of page visits. It checks the public WWW, Garden, Farm, Storybook and API roots
+for 200 and `https://app.gredice.com/admin` for an unauthenticated 401.
+These requests and customer traffic can wake the database. Keep equivalent
+outage and authentication coverage when evaluating lighter endpoints.
+The [status runbook](../apps/status/README.md#availability-rollout) describes
+Azure history, the 45-minute freshness limit, independent alerts and rollback.
 
 After merge, verify the exact production deployment SHA and deployed schedule
 configuration and shared producer credentials without logging their values.
 Compare scheduled invocation counts, Redis-only skips, recovery scans, retry
-latency and Neon active CU-hours over a matching 72-hour window. Include Checkly,
+latency and Neon active CU-hours over a matching 72-hour window. Include availability probes,
 status ingestion, maintenance and real traffic in the remaining wake sources.
 That production measurement remains pending; local tests and empty backlog
 snapshots establish neither the monthly infrastructure budget nor database sleep.

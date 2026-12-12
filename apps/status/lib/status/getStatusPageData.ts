@@ -1,5 +1,4 @@
 import 'server-only';
-import { getChecklyData } from './checkly';
 import { defaultServices } from './defaultServices';
 import { connectTable, type Observation } from './observations';
 import { snapshot, unknownService } from './snapshot';
@@ -55,11 +54,7 @@ export async function readObservations(
 }
 
 export async function getStatusPageData() {
-    // Temporary switch for parallel verification. Never mask a failed Azure read.
-    if (!process.env.STATUS_SOURCE || process.env.STATUS_SOURCE === 'checkly')
-        return getChecklyData();
     if (
-        process.env.STATUS_SOURCE !== 'azure' ||
         !process.env.STATUS_AZURE_READER_ID ||
         !process.env.STATUS_AZURE_TENANT_ID
     )

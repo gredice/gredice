@@ -1,19 +1,15 @@
 # Gredice Status
 
-Public status page for Gredice services. The app reads current monitor state from the Checkly Public API on the server side so the Checkly API key is never sent to the browser.
+Public status page for Gredice services. The page and JSON feed share one server-side Azure Table Storage reader. The live feed is independent.
 
 The status page and `/api/status` require all six observations for an all-operational summary. Missing, invalid, future or older-than-45-minute observations are unknown. This allows 15 minutes of delay on a 30-minute schedule. The page timestamp is the newest actual observation, or an empty string in the feed if there is none.
 
 ## Runtime environment
 
 ```bash
-STATUS_SOURCE=checkly
 STATUS_AZURE_TENANT_ID=
 STATUS_AZURE_READER_ID=
 STATUS_AZURE_WRITER_ID=
-CHECKLY_API_KEY=
-CHECKLY_ACCOUNT_ID=
-CHECKLY_STATUS_TAG=gredice-status
 GREDICE_LIVE_DATABASE_URL=
 GREDICE_LIVE_INGEST_DATABASE_URL=
 GREDICE_LIVE_VERCEL_DRAIN_SECRET=
@@ -24,8 +20,6 @@ GREDICE_LIVE_BUFFER_REST_API_TOKEN=
 GREDICE_LIVE_BUFFER_PREFIX=status-live
 CRON_SECRET=
 ```
-
-`CHECKLY_ACCOUNT_ID` is optional when the API key only has one Checkly account. Set it explicitly if the key can access multiple accounts.
 
 `GREDICE_LIVE_DATABASE_URL` is a read-only PostgreSQL connection used by
 `/live` and `/api/live`. Its database role must only have column-level `SELECT`
@@ -82,17 +76,29 @@ the newest 24 checks in the last 30 days per service. Each run deletes up to
 three expired rows per partition, allowing bounded catch-up after an outage.
 The public feed never exposes credentials, error text or response bodies.
 
-Keep Checkly enabled during verification. With `STATUS_SOURCE` unset or
-`checkly`, only the guarded Checkly loader serves public reads. Confirm two
-consecutive scheduled intervals directly in the table, then set
-`STATUS_SOURCE=azure` and redeploy. Compare the page, JSON and database,
-including history. A storage outage must show unknown. Roll back by restoring
-`STATUS_SOURCE=checkly` and redeploying while both sources are available.
-Leave the independent live feed and its storage configuration unchanged.
+### Verification and rollback
 
-## Checkly checks
+Use the [schedule commands](../../docs/cron-cadences.md#vercel-schedules)
+for `status-probes`. Match execution receipts to the six partitions and
+`heartbeat` at two consecutive half hours without using the page to trigger
+work. Compare `/api/status` and the page to those rows. The last observation,
+status and recent history must match even if there is a failed check. Missing
+or stale checks stay unknown. The [independent Azure alerts](../../infra/README.md#availability-alerts)
+cover service failure, recovery and a stopped runner.
 
-The Checkly account has API checks tagged with `gredice-status` for:
+During migration, the deployment from #6195 with `STATUS_SOURCE=checkly`
+was the rollback path while both sources were active. After retirement, roll
+back to the last verified Azure deployment, including its identity settings
+and schedule. If necessary use the #6195 release with `STATUS_SOURCE=azure`
+and redeploy. Do not promote a build with obsolete provider settings. Leave
+the table, observer and alert rules intact, restore the production schedule
+and identity grants, then verify the next complete interval. During a storage
+outage the page should stay unknown. Never backfill missed checks as successes
+or roll back the live activity database.
+
+### Monitored responses
+
+The five roots must return 200. The Admin path must return 401 without authentication.
 
 - `https://www.gredice.com/`
 - `https://vrt.gredice.com/`
@@ -100,10 +106,6 @@ The Checkly account has API checks tagged with `gredice-status` for:
 - `https://app.gredice.com/admin` (401 without credentials)
 - `https://storybook.dev.gredice.com/`
 - `https://api.gredice.com/`
-
-Keep these as API checks on a 30-minute schedule. With 6 API checks this uses about 8,640 runs per 30-day month, which stays below the 10,000 included API checks. Browser checks are not used, so the status page uses 0 of the 1,000 included browser checks.
-
-The public JSON feed is available at `/api/status`.
 
 ## Live database disconnects
 
