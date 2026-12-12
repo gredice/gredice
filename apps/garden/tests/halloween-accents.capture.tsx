@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page } from '@playwright/test';
+import release from '../../../docs/halloween-accents-2026/release-manifest.json' with {
+    type: 'json',
+};
 import { HalloweenAccentsFixture } from '../../../packages/game/tests/HalloweenAccentsFixture';
+import { captureAnimatedDecoration } from './autumnDecorationCapture';
 
 async function checkAccents(
     fixture: Locator,
@@ -11,6 +15,7 @@ async function checkAccents(
 ) {
     await expect(fixture).toHaveAttribute('data-ready', /.+/);
     const data: {
+        rainDrops: number;
         cropMeshes: number;
         batMeshes: number;
         neighbors: { id: string; x: number; y: number }[];
@@ -30,17 +35,21 @@ async function checkAccents(
             colorCount: number;
             triangles: number;
             snow: number;
-            rain: number;
+            wetOverlays: number;
             x: number;
             y: number;
         }[];
     } = JSON.parse((await fixture.getAttribute('data-ready')) ?? '{}');
     expect(data.cropMeshes).toBeGreaterThan(0);
+    if (weather === 'rain') expect(data.rainDrops).toBeGreaterThan(0);
     if (weather === 'night') expect(data.batMeshes).toBeGreaterThan(0);
     expect(data.clusters).toHaveLength(2);
     expect(new Set(data.clusters.map((item) => item.materialId)).size).toBe(2);
     for (const item of data.clusters) {
-        expect(item.triangles).toBe(item.id === 'ghost' ? 468 : 596);
+        const model = item.id === 'ghost' ? 'FriendlyGhost' : 'SupportedCobweb';
+        expect(item.triangles).toBe(
+            release.models.find((entry) => entry.name === model)?.triangles,
+        );
         expect(item.rotation).toBeCloseTo((rotation * Math.PI) / 2, 5);
         expect(item.minY).toBeCloseTo(raised ? 1.07 : 0.4, 3);
         expect(item.height).toBeGreaterThan(0.95);
@@ -53,7 +62,7 @@ async function checkAccents(
         expect(item.maxZ).toBeLessThanOrEqual(
             item.id === 'ghost' ? -0.55 : 0.45,
         );
-        if (weather === 'rain') expect(item.rain).toBeGreaterThan(0);
+        expect(item.wetOverlays).toBe(0);
         if (weather === 'snow') expect(item.snow).toBeGreaterThan(0);
         await fixture
             .locator('canvas')
@@ -111,9 +120,10 @@ for (const light of ['day', 'night'] satisfies ('day' | 'night')[]) {
             );
             await checkAccents(fixture, page, rotation, light);
             if (light === 'night') {
-                await fixture.screenshot({
-                    path: `../../docs/halloween-accents-2026/${light}-${rotation}.png`,
-                });
+                await captureAnimatedDecoration(
+                    fixture,
+                    `${light}-${rotation}.png`,
+                );
             } else
                 await expect(fixture).toHaveScreenshot(
                     `${light}-${rotation}.png`,
@@ -134,9 +144,7 @@ for (const light of ['cloudy', 'dusk', 'rain', 'snow'] satisfies (
         );
         await checkAccents(fixture, page, 0, light);
         if (light === 'rain' || light === 'snow' || light === 'dusk') {
-            await fixture.screenshot({
-                path: `../../docs/halloween-accents-2026/${light}.png`,
-            });
+            await captureAnimatedDecoration(fixture, `${light}.png`);
         } else {
             await expect(fixture).toHaveScreenshot(`${light}.png`);
         }

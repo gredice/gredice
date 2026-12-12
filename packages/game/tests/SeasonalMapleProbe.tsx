@@ -1,18 +1,21 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import {
     Box3,
     Color,
     InstancedBufferGeometry,
     Mesh,
     MeshStandardMaterial,
-    ShaderMaterial,
     Vector3,
 } from 'three';
 import { useAutumnSources } from '../src/scene/AutumnSources';
 import { useSceneTimeInvalidation } from '../src/scene/SceneTime';
 import { useGameState } from '../src/useGameState';
 import { useGameGLTF } from '../src/utils/useGameGLTF';
+import {
+    countAutumnRainDrops,
+    countDecorationOverlays,
+} from './autumnDecorationProbe';
 import type { AutumnShrubReviewCase } from './autumnShrubReviewCases';
 
 export function SeasonalMapleProbe({
@@ -20,11 +23,13 @@ export function SeasonalMapleProbe({
     onReady,
     scenario,
     date,
+    dense,
 }: {
     ready: boolean;
     onReady: (data: string) => void;
     scenario: AutumnShrubReviewCase;
     date: Date;
+    dense: boolean;
 }) {
     const { scene, camera, size, gl } = useThree();
     const sources = useAutumnSources();
@@ -32,6 +37,7 @@ export function SeasonalMapleProbe({
     const bush = useGameGLTF('Bush');
     const clock = useGameState((state) => state.freezeTime);
     const snowCoverage = useGameState((state) => state.snowCoverage);
+    const frameCosts = useRef<{ draws: number; triangles: number }[]>([]);
     useSceneTimeInvalidation('test:shrub-ready', !ready);
     useLayoutEffect(() => {
         camera.lookAt(-0.4, 0.65, -0.4);
@@ -39,6 +45,17 @@ export function SeasonalMapleProbe({
     }, [camera]);
     useFrame(() => {
         if (ready || clock?.getTime() !== date.getTime()) return;
+        const rainDrops = countAutumnRainDrops(scene);
+        if (scenario === 'rain' && !rainDrops) return;
+        if (dense) {
+            // The first loaded frame includes shadow-map construction. Keep
+            // that peak as well as a sample after the scene has settled.
+            frameCosts.current.push({
+                draws: gl.info.render.calls,
+                triangles: gl.info.render.triangles,
+            });
+            if (frameCosts.current.length < 20) return;
+        }
         scene.updateMatrixWorld(true);
         const shrubs = ['shrub-ground', 'shrub-table', 'shrub-disabled'].map(
             (id) => {
@@ -56,16 +73,7 @@ export function SeasonalMapleProbe({
                     triangles: number;
                     materialId: string;
                 }[] = [];
-                let snow = 0;
-                let rain = 0;
                 root.traverse((node) => {
-                    if (node.name === 'SnowOverlay') snow++;
-                    if (
-                        node instanceof Mesh &&
-                        node.material instanceof ShaderMaterial &&
-                        'uWetness' in node.material.uniforms
-                    )
-                        rain++;
                     if (
                         node instanceof Mesh &&
                         node.material instanceof MeshStandardMaterial &&
@@ -95,8 +103,7 @@ export function SeasonalMapleProbe({
                     id,
                     stage: root.userData.canopyStage,
                     foliage,
-                    snow,
-                    rain,
+                    ...countDecorationOverlays(root),
                     rotation: root.rotation.y,
                     minY: bounds.min.y,
                     height: bounds.max.y - bounds.min.y,
@@ -108,7 +115,6 @@ export function SeasonalMapleProbe({
             },
         );
         if (scenario === 'snow' && shrubs[0].snow === 0) return;
-        if (scenario === 'rain' && shrubs[0].rain === 0) return;
         if (scenario === 'disabled' && snowCoverage !== 0) return;
         const legacyBushColors: string[] = [];
         scene.getObjectByName('review:legacy-bush')?.traverse((node) => {
@@ -121,9 +127,9 @@ export function SeasonalMapleProbe({
         onReady(
             JSON.stringify({
                 shrubs,
-                sources: sources.length,
-                draws: gl.info.render.calls,
-                triangles: gl.info.render.triangles,
+                rainDrops,
+                sourceIds: sources.map((source) => source.id),
+                frameCosts: frameCosts.current,
                 leaves: (() => {
                     let count = 0;
                     scene.traverse((node) => {
@@ -139,10 +145,11 @@ export function SeasonalMapleProbe({
                 date: clock.toISOString(),
                 legacyBushColors,
                 cached: {
-                    gold: materials[
-                        'Material.SeasonalMaple.Leaves'
-                    ].color.getHexString(),
-                    goldHasVertexColors: Boolean(
+                    leafColor:
+                        materials[
+                            'Material.SeasonalMaple.Leaves'
+                        ].color.getHexString(),
+                    hasVertexColors: Boolean(
                         nodes.SeasonalMaple_Full.geometry.getAttribute('color'),
                     ),
                     bush: bush.materials[

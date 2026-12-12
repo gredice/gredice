@@ -53,8 +53,7 @@ for (const night of [false, true]) {
             }
             await expect(fixture.locator('canvas')).toHaveScreenshot(
                 `${night ? 'night' : 'day'}-${rotation}.png`,
-                // The existing night sky randomly places a few one-pixel stars.
-                { animations: 'disabled', maxDiffPixels: night ? 20 : 0 },
+                { animations: 'disabled', maxDiffPixels: 0 },
             );
             expect(errors).toEqual([]);
         });

@@ -1,20 +1,23 @@
 import { Canvas } from '@react-three/fiber/legacy';
 import { useMemo } from 'react';
 import { SceneTimeProvider } from '../src/scene/SceneTime';
-import { Stars } from '../src/scene/Stars';
+import { StarFieldSeedContext, Stars } from '../src/scene/Stars';
 import {
     createGameState,
     GameStateContext,
     type GardenAvatarView,
+    useDisposeGameStateStore,
 } from '../src/useGameState';
 import { StarsDepthProbe } from './StarsDepthProbe';
 
 export function StarsDepthFixture({
     view,
     occluded = false,
+    seed,
 }: {
     view: GardenAvatarView;
     occluded?: boolean;
+    seed?: number;
 }) {
     const store = useMemo(() => {
         const state = createGameState({
@@ -25,6 +28,7 @@ export function StarsDepthFixture({
         state.setState({ gardenAvatarView: view });
         return state;
     }, [view]);
+    useDisposeGameStateStore(store);
     return (
         <GameStateContext.Provider value={store}>
             <div style={{ width: 400, height: 400 }}>
@@ -44,7 +48,9 @@ export function StarsDepthFixture({
                         fixedTimeSeconds={0}
                         baseFramesPerSecond={30}
                     >
-                        <Stars />
+                        <StarFieldSeedContext.Provider value={seed}>
+                            <Stars />
+                        </StarFieldSeedContext.Provider>
                         <StarsDepthProbe />
                     </SceneTimeProvider>
                     {/* Farther than the stars' physical positions: depth testing

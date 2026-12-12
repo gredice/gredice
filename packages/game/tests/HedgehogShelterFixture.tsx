@@ -10,7 +10,6 @@ import { RaisedBedPlantField } from '../src/entities/raisedBed/RaisedBedPlantFie
 import { createMockGarden } from '../src/hooks/useCurrentGarden';
 import { RaisedBedFieldItemButton } from '../src/hud/raisedBed/RaisedBedFieldItemButton';
 import { getLocalSandboxBlockData } from '../src/localSandboxBlockData';
-import { Environment } from '../src/scene/Environment';
 import { gameQualityProfiles } from '../src/scene/gameQuality';
 import { ModelLodGroup } from '../src/scene/modelLod/ModelLodGroup';
 import { Scene } from '../src/scene/Scene';
@@ -20,8 +19,8 @@ import {
     useDisposeGameStateStore,
 } from '../src/useGameState';
 import { createDateForGameTimeOfDay } from '../src/utils/timeOfDay';
+import { CaptureEnvironment } from './CaptureEnvironment';
 import { HedgehogRuntimeProbe } from './HedgehogRuntimeProbe';
-
 import { HedgehogShelterProbe } from './HedgehogShelterProbe';
 
 export function HedgehogShelterFixture({
@@ -212,7 +211,7 @@ export function HedgehogShelterFixture({
                             animateSprings={false}
                             style={{ width: '100%', height: '100%' }}
                         >
-                            <Environment
+                            <CaptureEnvironment
                                 quality={quality}
                                 weather={weather}
                                 noSound

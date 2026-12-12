@@ -56,11 +56,10 @@ when both cells are free and level. Missing supports, water, occupied cells or
 mixed heights block placement and rotation. The shared long-decoration rotation
 guard includes this identity alongside the log and wheelbarrow.
 
-Timber and textile use separate shared rain/snow settings: wood allows a little
-wet sheen, fabric remains matte and carries a thinner snow layer. Per-entity or
-global weather disablement suppresses both overlays. The throw remains attached
-to the bench throughout the year; no general attachment mechanic or sitting
-interaction is introduced. Picker, sandbox and draft importer share
+Rain falls across the scene. Fabric carries a thinner snow layer than wood.
+Disabling weather on the bench or globally suppresses both snow layers.
+The throw remains attached to the bench throughout the year. It adds no general
+attachment mechanic or sitting interaction. Picker, sandbox and draft importer share
 `@gredice/js/autumnBlanketBench`, and missing catalogue rows remain hidden.
 
 ## Leaf-weathering surface review
@@ -94,8 +93,8 @@ acceptance.
 Review time is September 23, 2026, Europe/Zagreb, noon or 22:30, with shared dusk
 value 0.8 and fixed animation time 12 seconds. Camera direction is
 `[-100,100,-100]`, zoom 90, 680×520, DPR 1; small view is 390×440 at zoom 57.
-Rain/snow particle images are visual reviews and night comparisons allow 20
-pixels for existing stars. Catalogue previews use October 22 noon.
+Rain and snow images receive visual review. Night captures use a fixed star seed
+and allow zero differing pixels. Catalogue previews use October 22 noon.
 
 ## Reproduction and release
 

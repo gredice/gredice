@@ -1,13 +1,11 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useLayoutEffect, useRef } from 'react';
-import {
-    Box3,
-    Mesh,
-    MeshStandardMaterial,
-    ShaderMaterial,
-    Vector3,
-} from 'three';
+import { Box3, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { useSceneTimeInvalidation } from '../src/scene/SceneTime';
+import {
+    countAutumnRainDrops,
+    countDecorationOverlays,
+} from './autumnDecorationProbe';
 
 export function AutumnLeafPilesProbe({
     onReady,
@@ -32,6 +30,8 @@ export function AutumnLeafPilesProbe({
             if (node instanceof Mesh) cropMeshes++;
         });
         if (!cropMeshes) return;
+        const rainDrops = countAutumnRainDrops(scene);
+        if (weather === 'rain' && !rainDrops) return;
         scene.updateMatrixWorld(true);
         const clusters = ['pile-mound', 'pile-crescent'].map((id) => {
             const root = scene.getObjectByName(`AutumnLeafPile:${id}`);
@@ -53,17 +53,6 @@ export function AutumnLeafPilesProbe({
             if (!anchor) throw new Error('Missing stable activity anchor');
             const anchorPosition = anchor.getWorldPosition(new Vector3());
             const point = anchorPosition.clone().project(camera);
-            let snow = 0;
-            let rain = 0;
-            root.traverse((node) => {
-                if (node.name === 'SnowOverlay') snow++;
-                if (
-                    node instanceof Mesh &&
-                    node.material instanceof ShaderMaterial &&
-                    'uWetness' in node.material.uniforms
-                )
-                    rain++;
-            });
             return {
                 id,
                 rotation: root.rotation.y,
@@ -78,13 +67,11 @@ export function AutumnLeafPilesProbe({
                 triangles:
                     (mesh.geometry.index?.count ??
                         mesh.geometry.getAttribute('position').count) / 3,
-                snow,
-                rain,
+                ...countDecorationOverlays(root),
                 x: ((point.x + 1) * size.width) / 2,
                 y: ((1 - point.y) * size.height) / 2,
             };
         });
-        if (weather === 'rain' && clusters.some((item) => !item.rain)) return;
         if (weather === 'snow' && clusters.some((item) => !item.snow)) return;
         let ambientLeaves = 0;
         scene.traverse((node) => {
@@ -92,7 +79,9 @@ export function AutumnLeafPilesProbe({
         });
         if (requireAmbient && !ambientLeaves) return;
         reported.current = true;
-        onReady(JSON.stringify({ cropMeshes, clusters, ambientLeaves }));
+        onReady(
+            JSON.stringify({ rainDrops, cropMeshes, clusters, ambientLeaves }),
+        );
     });
     return null;
 }

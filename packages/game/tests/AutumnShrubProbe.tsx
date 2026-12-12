@@ -1,15 +1,13 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useLayoutEffect } from 'react';
-import {
-    Box3,
-    Mesh,
-    MeshStandardMaterial,
-    ShaderMaterial,
-    Vector3,
-} from 'three';
+import { Box3, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { useSceneTimeInvalidation } from '../src/scene/SceneTime';
 import { useGameState } from '../src/useGameState';
 import { useGameGLTF } from '../src/utils/useGameGLTF';
+import {
+    countAutumnRainDrops,
+    countDecorationOverlays,
+} from './autumnDecorationProbe';
 import type { AutumnShrubReviewCase } from './autumnShrubReviewCases';
 
 export function AutumnShrubProbe({
@@ -35,6 +33,8 @@ export function AutumnShrubProbe({
     }, [camera]);
     useFrame(() => {
         if (ready || clock?.getTime() !== date.getTime()) return;
+        const rainDrops = countAutumnRainDrops(scene);
+        if (scenario === 'rain' && !rainDrops) return;
         scene.updateMatrixWorld(true);
         const shrubs = ['shrub-ground', 'shrub-table', 'shrub-disabled'].map(
             (id) => {
@@ -49,16 +49,7 @@ export function AutumnShrubProbe({
                     color: string;
                     materialId: string;
                 }[] = [];
-                let snow = 0;
-                let rain = 0;
                 root.traverse((node) => {
-                    if (node.name === 'SnowOverlay') snow++;
-                    if (
-                        node instanceof Mesh &&
-                        node.material instanceof ShaderMaterial &&
-                        'uWetness' in node.material.uniforms
-                    )
-                        rain++;
                     if (
                         node instanceof Mesh &&
                         node.material instanceof MeshStandardMaterial &&
@@ -75,8 +66,7 @@ export function AutumnShrubProbe({
                     id,
                     stage: root.userData.canopyStage,
                     foliage,
-                    snow,
-                    rain,
+                    ...countDecorationOverlays(root),
                     rotation: root.rotation.y,
                     minY: bounds.min.y,
                     height: bounds.max.y - bounds.min.y,
@@ -88,10 +78,25 @@ export function AutumnShrubProbe({
             },
         );
         if (scenario === 'snow' && shrubs[0].snow === 0) return;
-        if (scenario === 'rain' && shrubs[0].rain === 0) return;
         if (scenario === 'disabled' && snowCoverage !== 0) return;
+        const legacyBush = scene.getObjectByName('review:legacy-bush');
+        const canopy = legacyBush?.getObjectByName(
+            'Autumn:BushCanopy:legacy-bush',
+        );
+        if (!legacyBush || !(canopy instanceof Mesh))
+            throw new Error('Missing reference bush canopy');
+        // Seasonal vertex colours live on a clone of the matching GLTF mesh.
+        const legacyBushStage = Object.entries({
+            full: bush.nodes.Bush_1_1,
+            thinning: bush.nodes.Bush_AutumnThinning,
+            sparse: bush.nodes.Bush_AutumnSparse,
+        }).find(
+            ([, node]) =>
+                node.geometry.attributes.position.count ===
+                canopy.geometry.attributes.position.count,
+        )?.[0];
         const legacyBushColors: string[] = [];
-        scene.getObjectByName('review:legacy-bush')?.traverse((node) => {
+        legacyBush.traverse((node) => {
             if (
                 node instanceof Mesh &&
                 node.material instanceof MeshStandardMaterial
@@ -100,8 +105,10 @@ export function AutumnShrubProbe({
         });
         onReady(
             JSON.stringify({
+                rainDrops,
                 shrubs,
                 date: clock.toISOString(),
+                legacyBushStage,
                 legacyBushColors,
                 cached: {
                     gold: materials[
@@ -118,6 +125,10 @@ export function AutumnShrubProbe({
                     bush: bush.materials[
                         'Material.ColorPaletteMain'
                     ].color.getHexString(),
+                    bushBranches:
+                        bush.materials[
+                            'Material.BushBranches'
+                        ].color.getHexString(),
                 },
             }),
         );

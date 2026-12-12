@@ -32,13 +32,13 @@ explicitly isolate steam sources to retain their effects-disabled appearance.
 | Fire | −0.275, 0.60, 0 | 0.18 | Inside the closed firebox; any later flame geometry must remain contained below the pan. |
 | Sound | −0.275, 0.72, 0 | 0 | Origin only; no mixer registration here. |
 
-#4972/#4980 own effects, culling, reduced motion, audio/weather disablement and disposal. See [chestnut steam validation](chestnut-steam-2026.md) for exact pan clearance and mixed tea/cart caps. The firebox currently has a closed door: do not let future particles pass through solid wood/metal to make fire visible. The static model is the intended effects-disabled appearance. Shared rain/snow overlays respect global and per-entity disablement.
+#4972/#4980 own effects, culling, reduced motion, audio/weather disablement and disposal. See [chestnut steam validation](chestnut-steam-2026.md) for exact pan clearance and mixed tea/cart caps. The firebox currently has a closed door: do not let future particles pass through solid wood/metal to make fire visible. The static model is the intended effects-disabled appearance. The scene renders rain and the cart receives snow caps.
 
 ## Review and reproduction
 
 Dedicated fixtures capture all four day/night rotations, cloudy/dusk/rain/snow, a small low-quality canvas and four raised-support rotations. Geometry rays select the cart and supporting furniture; a production crop button remains usable. Separate local-store checks verify saved rotations and reject blocked/mixed-height second cells. These checks do not replace authenticated customer purchase acceptance.
 
-Scene time: September 23, 2026, Europe/Zagreb, noon/22:30 or shared dusk 0.8; fixed animation time 12 seconds. Camera `[-100,100,-100]`, zoom 90, 680×520/DPR 1; small 390×440/zoom 57. Night comparisons allow 20 pixels for existing stars; weather particle captures are visual reviews. Catalogue previews use October 22 noon.
+Scene time: September 23, 2026, Europe/Zagreb, noon/22:30 or shared dusk 0.8; fixed animation time 12 seconds. Camera `[-100,100,-100]`, zoom 90, 680×520/DPR 1; small 390×440/zoom 57. The fixture fixes the star pattern so night comparisons allow zero differing pixels. Moving precipitation is captured for visual review. Catalogue previews use October 22 noon.
 
 ```bash
 /Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python assets/scripts/generate-chestnut-cart.py

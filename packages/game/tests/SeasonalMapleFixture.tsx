@@ -15,7 +15,6 @@ import { RaisedBedPlantField } from '../src/entities/raisedBed/RaisedBedPlantFie
 import { createMockGarden } from '../src/hooks/useCurrentGarden';
 import { RaisedBedFieldItemButton } from '../src/hud/raisedBed/RaisedBedFieldItemButton';
 import { getLocalSandboxBlockData } from '../src/localSandboxBlockData';
-import { Environment } from '../src/scene/Environment';
 import { gameQualityProfiles } from '../src/scene/gameQuality';
 import { Scene } from '../src/scene/Scene';
 import {
@@ -27,6 +26,7 @@ import {
     type AutumnShrubReviewCase,
     autumnShrubReviewCases,
 } from './autumnShrubReviewCases';
+import { CaptureEnvironment } from './CaptureEnvironment';
 import { SeasonalMapleProbe } from './SeasonalMapleProbe';
 
 export function SeasonalMapleFixture({
@@ -211,7 +211,7 @@ export function SeasonalMapleFixture({
                             animateSprings={false}
                             style={{ width: '100%', height: '100%' }}
                         >
-                            <Environment
+                            <CaptureEnvironment
                                 quality={quality}
                                 weather={weather}
                                 noSound
@@ -293,6 +293,7 @@ export function SeasonalMapleFixture({
                                     onReady={onReady}
                                     scenario={scenario}
                                     date={date}
+                                    dense={dense}
                                 />
                             </Suspense>
                         </Scene>

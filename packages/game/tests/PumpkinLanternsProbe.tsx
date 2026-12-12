@@ -1,14 +1,13 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useLayoutEffect, useRef } from 'react';
-import {
-    Box3,
-    Mesh,
-    MeshStandardMaterial,
-    PointLight,
-    ShaderMaterial,
-    Vector3,
-} from 'three';
+import { Box3, Mesh, MeshStandardMaterial, PointLight, Vector3 } from 'three';
 import { useSceneTimeInvalidation } from '../src/scene/SceneTime';
+import {
+    countAutumnRainDrops,
+    countDecorationOverlays,
+    decorationNeighborTargets,
+} from './autumnDecorationProbe';
+
 export function PumpkinLanternsProbe({
     onReady,
     weather,
@@ -30,6 +29,8 @@ export function PumpkinLanternsProbe({
             if (node instanceof Mesh) cropMeshes++;
         });
         if (!cropMeshes) return;
+        const rainDrops = countAutumnRainDrops(scene);
+        if (weather === 'rain' && !rainDrops) return;
         scene.updateMatrixWorld(true);
         const clusters = ['smile', 'wink'].map((id) => {
             const root = scene.getObjectByName(`PumpkinLantern:${id}`);
@@ -44,30 +45,25 @@ export function PumpkinLanternsProbe({
                 !(lamp instanceof PointLight)
             )
                 throw Error('Missing owned emissive surface/light');
-            const bounds = new Box3().setFromObject(root);
+            // Only the three physical meshes count toward the hitbox, not the halo sprite.
+            const bounds = new Box3();
             const point = root
                 .localToWorld(new Vector3(0, 0.38, 0))
                 .project(camera);
-            let triangles = 0,
-                snow = 0,
-                rain = 0;
+            let triangles = 0;
             root.traverse((node) => {
-                if (node.name === 'SnowOverlay') snow++;
                 if (node instanceof Mesh) {
-                    if (
-                        node.material instanceof ShaderMaterial &&
-                        'uWetness' in node.material.uniforms
-                    )
-                        rain++;
                     if (
                         node.name === `${model}_Body` ||
                         node.name === `${model}_Stem` ||
                         node.name === `${model}_Glow`
-                    )
+                    ) {
+                        bounds.expandByObject(node);
                         triangles +=
                             (node.geometry.index?.count ??
                                 node.geometry.getAttribute('position').count) /
                             3;
+                    }
                 }
             });
             return {
@@ -83,8 +79,7 @@ export function PumpkinLanternsProbe({
                 depth: bounds.max.z - bounds.min.z,
                 materialId: glow.material.uuid,
                 triangles,
-                snow,
-                rain,
+                ...countDecorationOverlays(root),
                 emission: glow.material.emissiveIntensity,
                 lightShadow: lamp.castShadow,
                 x: ((point.x + 1) * size.width) / 2,
@@ -96,25 +91,8 @@ export function PumpkinLanternsProbe({
             clusters.some((item) => item.emission <= 0.1)
         )
             return;
-        if (weather === 'rain' && clusters.some((item) => !item.rain)) return;
         if (weather === 'snow' && clusters.some((item) => !item.snow)) return;
-        const neighbors = [
-            { id: 'lantern', name: 'review:lantern' },
-            { id: 'bench', name: 'review:bench' },
-        ].map(({ id, name }) => {
-            const root = scene.getObjectByName(name);
-            if (!root) throw Error('Missing neighbor');
-            const bounds = new Box3().setFromObject(root);
-            const p = bounds
-                .getCenter(new Vector3())
-                .setY(bounds.max.y - 0.005)
-                .project(camera);
-            return {
-                id,
-                x: ((p.x + 1) * size.width) / 2,
-                y: ((1 - p.y) * size.height) / 2,
-            };
-        });
+        const neighbors = decorationNeighborTargets(scene, camera, size);
         let lights = 0,
             activeLights = 0,
             shadowLights = 0;
@@ -131,6 +109,7 @@ export function PumpkinLanternsProbe({
         reported.current = true;
         onReady(
             JSON.stringify({
+                rainDrops,
                 cropMeshes,
                 clusters,
                 neighbors,

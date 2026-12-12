@@ -41,9 +41,10 @@ end grain role `#F2C674` with nut caramel `#DC9A4C` rings; moss is the moss role
 `COLOR_0`, sharing one satin (roughness 0.6), nonmetallic, nonemissive material.
 The lazy GLB is **56,096 bytes**, **1,814 triangles**, one mesh/primitive/material
 and one base-pass draw per instance. Runtime shares immutable cached geometry
-and material. Rain/snow use existing overlays, respecting global and per-entity
-disablement. There are no textures, embedded lights, animations, sounds or
-intrinsic particles. These are structural costs, not measured device frame rates.
+and material. Rain falls across the scene. Disabling weather on the log or
+globally suppresses its snow layer. There are no textures, embedded lights,
+animations, sounds or intrinsic particles. Device frame rates require separate
+measurement.
 
 ## Catalogue and placement
 
@@ -93,9 +94,9 @@ representative anchor; it is not the authenticated purchase or full close-up HUD
 Calendar time is September 23, 2026, Europe/Zagreb, noon or 22:30, with shared
 dusk value 0.8. Animation time is frozen at 12 seconds, camera direction
 `[-100,100,-100]`, zoom 90, 680×520, DPR 1; small view zoom 57. Rain/snow captures
-are visual reviews because precipitation moves. Night comparisons allow 20 pixels
-for existing stars. Transparent catalogue covers and top-down previews use
-October 22 noon, and all ten files have hashes in the
+are visual reviews because precipitation moves. Night captures use a fixed star
+seed and allow zero differing pixels. Transparent catalogue covers and top-down
+previews use October 22 noon, and all ten files have hashes in the
 [release manifest](fallen-log-2026/release-manifest.json).
 
 ## Reproduction and release

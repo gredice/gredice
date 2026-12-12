@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page } from '@playwright/test';
+import release from '../../../docs/autumn-leaf-piles-2026/release-manifest.json' with {
+    type: 'json',
+};
 import { AutumnLeafPilesFixture } from '../../../packages/game/tests/AutumnLeafPilesFixture';
+import { captureAnimatedDecoration } from './autumnDecorationCapture';
 
 async function checkClusters(
     fixture: Locator,
@@ -11,6 +15,7 @@ async function checkClusters(
 ) {
     await expect(fixture).toHaveAttribute('data-ready', /.+/);
     const data: {
+        rainDrops: number;
         cropMeshes: number;
         ambientLeaves: number;
         clusters: {
@@ -26,18 +31,25 @@ async function checkClusters(
             colorCount: number;
             triangles: number;
             snow: number;
-            rain: number;
+            wetOverlays: number;
             x: number;
             y: number;
         }[];
     } = JSON.parse((await fixture.getAttribute('data-ready')) ?? '{}');
     expect(data.cropMeshes).toBeGreaterThan(0);
+    if (weather === 'rain') expect(data.rainDrops).toBeGreaterThan(0);
     expect(data.clusters).toHaveLength(2);
     expect(new Set(data.clusters.map((item) => item.materialId)).size).toBe(2);
     for (const item of data.clusters) {
         expect(item.vertexColors).toBe(true);
         expect(item.colorCount).toBeGreaterThan(0);
-        expect(item.triangles).toBe(item.id === 'pile-mound' ? 198 : 248);
+        const model =
+            item.id === 'pile-mound'
+                ? 'AutumnLeafPileMound'
+                : 'AutumnLeafPileCrescent';
+        expect(item.triangles).toBe(
+            release.models.find((entry) => entry.name === model)?.triangles,
+        );
         expect(item.anchor).toEqual(
             item.id === 'pile-mound' ? [0, 0.1, 0] : [0.24, 0.1, 0],
         );
@@ -47,7 +59,7 @@ async function checkClusters(
         expect(item.height).toBeLessThanOrEqual(0.18);
         expect(item.width).toBeLessThanOrEqual(0.9);
         expect(item.depth).toBeLessThanOrEqual(0.9);
-        if (weather === 'rain') expect(item.rain).toBeGreaterThan(0);
+        expect(item.wetOverlays).toBe(0);
         if (weather === 'snow') expect(item.snow).toBeGreaterThan(0);
         await fixture
             .locator('canvas')
@@ -85,7 +97,7 @@ for (const light of ['day', 'night'] satisfies ('day' | 'night')[]) {
             );
             await checkClusters(fixture, page, rotation);
             await expect(fixture).toHaveScreenshot(`${light}-${rotation}.png`, {
-                maxDiffPixels: light === 'night' ? 20 : 0,
+                maxDiffPixels: 0,
             });
             expect(errors).toEqual([]);
         });
@@ -103,9 +115,7 @@ for (const light of ['cloudy', 'dusk', 'rain', 'snow'] satisfies (
         );
         await checkClusters(fixture, page, 0, light);
         if (light === 'rain' || light === 'snow') {
-            await fixture.screenshot({
-                path: `../../docs/autumn-leaf-piles-2026/${light}.png`,
-            });
+            await captureAnimatedDecoration(fixture, `${light}.png`);
         } else {
             await expect(fixture).toHaveScreenshot(`${light}.png`);
         }

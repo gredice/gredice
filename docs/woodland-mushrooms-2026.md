@@ -35,9 +35,9 @@ hitbox at all four rotations. Its footprint is one tile.
 The Croatian label is **Ukrasne šumske gljive**, at a proposed **35 sunflowers**.
 Copy identifies it as decoration, with no harvest or plant-growth effects and no
 edibility claim. It is not a crop and does not join plant lifecycle, inventory,
-operation or harvesting systems. Appearance stays the same throughout the year;
-shared rain and snow overlays follow the weather. Per-entity or global weather
-disablement suppresses those overlays. There are no seasonal leaf sources,
+operation or harvesting systems. Appearance stays the same throughout the year.
+The scene renders rain. Disabling weather on the cluster or globally suppresses
+its snow layer. There are no seasonal leaf sources,
 lights, sound, particles or intrinsic animation.
 
 The item can sit on compatible ground, walkways and display tables. It cannot
@@ -87,9 +87,9 @@ close-up HUD.
 Captures use September 23, 2026, Europe/Zagreb, noon or 22:30; dusk uses the
 shared time-of-day value 0.8. Calendar and animation time are frozen, with
 `fixedTimeSeconds=12`. Camera direction is `[-100,100,-100]`, zoom 90, 680×520,
-DPR 1. The small view uses zoom 57 at 390×440. Rain/snow readiness requires actual
-overlays; their animated precipitation images are reviewed rather than used as
-pixel-comparison baselines. Night comparisons allow 20 pixels for existing stars.
+DPR 1. The small view uses zoom 57 at 390×440. Weather checks wait for visible
+raindrops or snow on the mushrooms. Reviewers inspect the animated precipitation
+images. Night captures use a fixed star seed and allow zero differing pixels.
 
 ## Reproduction and publication gate
 
