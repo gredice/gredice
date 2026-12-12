@@ -7,6 +7,7 @@ import {
     type DiscussionCommand,
     KnowledgeError,
     listKnowledge,
+    listKnowledgeInbox,
     listKnowledgeTable,
     readKnowledge,
     readKnowledgeDiscussion,
@@ -102,20 +103,34 @@ export async function changeAccess(
 }
 
 // Keep private terms in the request body, out of browser history and page analytics.
-export async function searchKnowledge(query: string) {
+export async function searchKnowledge(query: string): Promise<
+    {
+        id: string;
+        title: string;
+        section?: string;
+        parentTitle?: string;
+        kind: KnowledgeSave['kind'];
+        tags: string[];
+    }[]
+> {
     const actor = await knowledgeActor();
     if (typeof query !== 'string' || !query.trim()) return [];
     const { items, sections } = await listKnowledge(actor, {
         search: query.trim().slice(0, 200),
     });
     const names = new Map(sections.map((s) => [s.id, s.name]));
-    return items.map(({ id, title, kind, sectionId, tags }) => ({
+    return items.map(({ id, title, kind, sectionId, tags, parentTitle }) => ({
+        parentTitle: parentTitle ?? undefined,
         id,
         title,
         kind,
         tags,
         section: names.get(sectionId),
     }));
+}
+
+export async function getKnowledgeInbox() {
+    return listKnowledgeInbox(await knowledgeActor());
 }
 
 export async function reorderKnowledge(

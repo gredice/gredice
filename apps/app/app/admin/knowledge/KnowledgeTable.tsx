@@ -22,6 +22,7 @@ import {
     titleColumn,
 } from './databaseModel';
 import { orderBy } from './databaseRules';
+import { useKnowledgeContext } from './knowledgeHooks';
 
 type TableProps = Omit<DatabaseViewProps, 'column' | 'today' | 'onCreate'> & {
     relations: RelationRow[];
@@ -47,6 +48,7 @@ const labels = {
 };
 export function KnowledgeTable({
     rows,
+    compact,
     allRows,
     columns,
     relations,
@@ -62,6 +64,7 @@ export function KnowledgeTable({
     onDuplicate,
     onTrash,
 }: TableProps) {
+    const activeId = useKnowledgeContext()?.activeRecordId;
     const [totals, setTotals] = useState<Record<string, Calculation>>({});
     const fields = [{ ...titleColumn, width: titleWidth }, ...columns];
     const sorts = orderBy(view);
@@ -79,7 +82,12 @@ export function KnowledgeTable({
             .map((c) => [c.key, optionsFor(c, allRows)]),
     );
     return (
-        <div className="relative max-w-full overflow-auto rounded-md border">
+        <div
+            className={cx(
+                'relative max-w-full overflow-auto rounded-md border',
+                compact ? 'max-h-[min(24rem,55dvh)]' : 'max-h-[60dvh]',
+            )}
+        >
             <table
                 className="min-w-full table-fixed text-left text-sm"
                 style={{
@@ -95,7 +103,7 @@ export function KnowledgeTable({
                     ))}
                     {canEdit && <col style={{ width: 80 }} />}
                 </colgroup>
-                <thead className="bg-muted/60 text-xs text-muted-foreground">
+                <thead className="sticky top-0 z-20 bg-muted text-xs text-muted-foreground">
                     <tr>
                         {fields.map((column, i) => (
                             <DatabaseHeader
@@ -129,6 +137,8 @@ export function KnowledgeTable({
                             key={row.id}
                             className={cx(
                                 'border-t align-top hover:bg-muted/20',
+                                activeId === row.id &&
+                                    'bg-primary/10 hover:bg-primary/10',
                                 over === row.id && 'bg-sky-100 dark:bg-sky-950',
                             )}
                             onDragOver={(event) => {
@@ -221,6 +231,11 @@ export function KnowledgeTable({
                                                 title="Otvori zapis"
                                                 className="p-1 text-muted-foreground hover:text-foreground"
                                                 href={`${base}/${row.id}`}
+                                                aria-current={
+                                                    activeId === row.id
+                                                        ? true
+                                                        : undefined
+                                                }
                                             >
                                                 ↗
                                             </Link>
@@ -269,9 +284,16 @@ export function KnowledgeTable({
                                             <Copy className="size-4" />
                                         </IconButton>
                                         <IconButton
-                                            disabled={pending}
+                                            disabled={
+                                                pending || activeId === row.id
+                                            }
                                             size="sm"
                                             variant="plain"
+                                            title={
+                                                activeId === row.id
+                                                    ? 'Najprije zatvorite zapis.'
+                                                    : undefined
+                                            }
                                             aria-label={`Ukloni · ${row.title}`}
                                             onClick={() => onTrash(row)}
                                         >

@@ -1,6 +1,8 @@
 import { IconButton } from '@gredice/ui/IconButton';
 import {
+    ArrowLeft,
     Bookmark,
+    Inbox,
     Menu,
     PanelLeftClose,
     PanelLeftOpen,
@@ -16,8 +18,12 @@ import {
     useRef,
     useState,
 } from 'react';
+import type { getKnowledgeInbox } from './actions';
+import { KnowledgeInbox } from './KnowledgeInbox';
 import { KnowledgeSearch } from './KnowledgeSearch';
 import { KnowledgeSidebar, type SidebarProps } from './KnowledgeSidebar';
+import { useKnowledgeContext } from './knowledgeHooks';
+import { useKnowledgeInbox } from './useKnowledgeInbox';
 import { useKnowledgePreferences } from './useKnowledgePreferences';
 
 export type LayoutProps = Omit<
@@ -25,6 +31,8 @@ export type LayoutProps = Omit<
     'visits' | 'onSearch' | 'favorites' | 'onFavorite' | 'embedded'
 > & {
     preferenceScope: string;
+    inboxAction?: typeof getKnowledgeInbox;
+    inboxScope?: string;
     children: ReactNode;
     createSlot?: ReactNode;
     searchAction: ComponentProps<typeof KnowledgeSearch>['searchAction'];
@@ -32,19 +40,35 @@ export type LayoutProps = Omit<
 
 export function KnowledgeLayout({
     preferenceScope,
+    inboxAction,
+    inboxScope,
     children,
     createSlot,
     searchAction,
     ...props
 }: LayoutProps) {
     const { base, selected, rows } = props;
+    const inbox = useKnowledgeInbox(inboxScope ?? preferenceScope, inboxAction);
+    const context = useKnowledgeContext();
+    const [peekNav, setPeekNav] = useState(false);
     const preferences = useKnowledgePreferences(
         preferenceScope,
         rows,
         selected,
     );
-    const { width, collapsed, favorites, toggleFavorite, visits, update } =
-        preferences;
+    const {
+        width,
+        collapsed: savedCollapsed,
+        favorites,
+        toggleFavorite,
+        visits,
+        update,
+    } = preferences;
+    const collapsed = context?.activeRecordId ? !peekNav : savedCollapsed;
+    function toggleNav() {
+        if (context?.activeRecordId) setPeekNav(!peekNav);
+        else update({ collapsed: !savedCollapsed });
+    }
     const [drawer, setDrawer] = useState(false);
     const [search, setSearch] = useState(false);
     const sidebar = useRef<HTMLElement>(null);
@@ -66,7 +90,8 @@ export function KnowledgeLayout({
                 event.shiftKey ||
                 event.altKey ||
                 !(event.metaKey || event.ctrlKey) ||
-                event.key.toLowerCase() !== 'k'
+                (!['k', '\\'].includes(event.key.toLowerCase()) &&
+                    event.code !== 'Backslash')
             )
                 return;
             if (
@@ -75,11 +100,18 @@ export function KnowledgeLayout({
             )
                 return;
             event.preventDefault();
-            openSearch();
+            if (event.key === '\\' || event.code === 'Backslash') {
+                if (
+                    sidebar.current ||
+                    window.matchMedia('(min-width: 800px)').matches
+                )
+                    toggleNav();
+                else setDrawer((previous) => !previous);
+            } else openSearch();
         }
         document.addEventListener('keydown', shortcut);
         return () => document.removeEventListener('keydown', shortcut);
-    }, [openSearch]);
+    });
 
     function size(next: number) {
         return Math.max(216, Math.min(420, Math.round(next)));
@@ -89,6 +121,7 @@ export function KnowledgeLayout({
         <KnowledgeSidebar
             {...props}
             visits={visits}
+            unread={inboxAction ? inbox.unread : undefined}
             onSearch={openSearch}
             favorites={favorites}
             onFavorite={toggleFavorite}
@@ -110,8 +143,18 @@ export function KnowledgeLayout({
     );
     return (
         <div className="@container/wiki min-w-0">
-            <header className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-                <div className="flex items-center gap-1">
+            <header className="sticky top-0 z-30 mb-3 flex flex-wrap items-center justify-between gap-1 border-b bg-background py-1.5">
+                <div className="flex items-center gap-0.5">
+                    {base === '/admin/knowledge' && (
+                        <Link
+                            href="/admin"
+                            title="Povratak na upravljanje"
+                            aria-label="Povratak na upravljanje"
+                            className="flex size-8 items-center justify-center rounded hover:bg-muted"
+                        >
+                            <ArrowLeft className="size-4" />
+                        </Link>
+                    )}
                     <IconButton
                         title={
                             collapsed
@@ -121,7 +164,8 @@ export function KnowledgeLayout({
                         aria-expanded={!collapsed}
                         className="hidden @3xl/wiki:inline-flex"
                         size="sm"
-                        onClick={() => update({ collapsed: !collapsed })}
+                        aria-keyshortcuts={'Meta+\\ Control+\\'}
+                        onClick={toggleNav}
                     >
                         {collapsed ? (
                             <PanelLeftOpen className="size-4" />
@@ -137,7 +181,7 @@ export function KnowledgeLayout({
                     >
                         <Menu className="size-4" />
                     </IconButton>
-                    <h1 className="mx-1 text-base font-semibold">
+                    <h1 className="sr-only mx-1 text-base font-semibold @lg/wiki:not-sr-only">
                         <Link href={base}>Baza znanja</Link>
                     </h1>
                     <IconButton
@@ -148,6 +192,19 @@ export function KnowledgeLayout({
                     >
                         <Search className="size-4" />
                     </IconButton>
+                    {inboxAction && (
+                        <Link
+                            href={`${base}?section=${props.section.id}&view=inbox`}
+                            prefetch={false}
+                            aria-label={`Za mene · ${inbox.unread} nepročitano`}
+                            className={`relative flex size-8 items-center justify-center rounded hover:bg-muted ${collapsed ? '' : '@3xl/wiki:hidden'}`}
+                        >
+                            <Inbox className="size-4" />
+                            {inbox.unread > 0 && (
+                                <span className="absolute right-0.5 top-0.5 size-2 rounded-full bg-primary" />
+                            )}
+                        </Link>
+                    )}
                     {selectedRow && (
                         <IconButton
                             title={
@@ -176,7 +233,7 @@ export function KnowledgeLayout({
                     <aside
                         ref={sidebar}
                         style={{ width }}
-                        className="sticky top-3 hidden h-[calc(100dvh-3rem)] max-w-[42%] shrink-0 rounded-lg bg-muted/40 @3xl/wiki:block"
+                        className="sticky top-16 hidden h-[calc(100dvh-5rem)] max-w-[42%] shrink-0 rounded-lg bg-muted/40 @3xl/wiki:block"
                         aria-label="Navigacija baze znanja"
                     >
                         {outline}
@@ -232,7 +289,13 @@ export function KnowledgeLayout({
                         />
                     </aside>
                 )}
-                <div className="min-w-0 flex-1">{children}</div>
+                <div className="min-w-0 flex-1">
+                    {props.view === 'inbox' && inboxAction ? (
+                        <KnowledgeInbox base={base} inbox={inbox} />
+                    ) : (
+                        children
+                    )}
+                </div>
             </div>
             <Modal
                 open={drawer}
@@ -265,6 +328,8 @@ export function KnowledgeLayout({
                             base={base}
                             searchAction={searchAction}
                             quickRows={rows}
+                            visits={visits.filter((id) => id !== selected)}
+                            favorites={favorites}
                             onOpen={() => setSearch(false)}
                         />
                     </div>

@@ -112,3 +112,13 @@ test('read-only page can follow discussion, never post, and refreshes on a newer
     ).toHaveCount(0);
     expect(calls).toHaveLength(0);
 });
+
+test('a link to a comment opens its thread and focuses the requested message', async ({
+    mount,
+    page,
+}) => {
+    const { props } = demo();
+    await mount(<KnowledgeDiscussionPanel {...props} target="first" />);
+    await expect(page.locator('#komentar-first')).toBeFocused();
+    await expect(page.getByText('Provjera', { exact: false })).toBeVisible();
+});

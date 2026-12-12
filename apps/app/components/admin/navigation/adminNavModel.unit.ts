@@ -7,6 +7,7 @@ import {
     settingsSections,
 } from '../../../app/admin/settings/settingsSections';
 import { KnownPages } from '../../../src/KnownPages';
+import { isAdminChromeHiddenPath } from './adminChromeVisibility';
 import {
     type AdminNavLink,
     type AdminNavModule,
@@ -15,6 +16,22 @@ import {
     normalizeAdminNavSearch,
     searchAdminNav,
 } from './adminNavModel';
+
+test('workspace owns navigation on knowledge pages only', () => {
+    for (const path of [
+        '/admin/knowledge',
+        '/admin/knowledge/page',
+        '/admin/cms/pages/example/preview',
+    ])
+        assert.ok(isAdminChromeHiddenPath(path));
+    for (const path of [
+        '/admin',
+        '/admin/projects',
+        '/admin/knowledge-base',
+        '/admin/social-planner',
+    ])
+        assert.equal(isAdminChromeHiddenPath(path), false);
+});
 
 function link(
     href: Route,

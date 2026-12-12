@@ -167,3 +167,87 @@ test('phone drawer provides navigation and direct creation in the current space 
         await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(390);
 });
+
+test('search offers recent pages first, disambiguates identical titles and ranks exact hits', async ({
+    mount,
+    page,
+}) => {
+    const twin = { ...child, id: 'twin', parentId: data.id };
+    const layout = await mount(
+        <KnowledgeLayout {...props} rows={[guide, child, twin, data]} />,
+    );
+    await page.getByTitle('Dodaj u omiljene', { exact: true }).click();
+    await layout.update(
+        <KnowledgeLayout
+            {...props}
+            selected={guide.id}
+            rows={[guide, child, twin, data]}
+        />,
+    );
+    await page.getByRole('button', { name: 'Pretraži sve prostore' }).click();
+    const modal = page.getByRole('dialog');
+    await expect(modal.getByRole('link')).toContainText(child.title);
+    await modal.getByRole('searchbox').fill('vodic kroz sjetvu');
+    await expect(modal.getByRole('link')).toHaveCount(2);
+    await expect(modal.getByRole('link').first()).toContainText(guide.title);
+    await expect(modal.getByRole('link').last()).toContainText(data.title);
+    await page.keyboard.press('Escape');
+    await expect(modal).toHaveCount(0);
+    await page.getByTitle('Sakrij bočnu traku').press('Control+Backslash');
+    await expect(page.getByRole('complementary')).toHaveCount(0);
+});
+
+test('workspace inbox filters notices, links to threads and persists only opaque read identifiers', async ({
+    mount,
+    page,
+}) => {
+    const layout = await mount(
+        <KnowledgeLayout
+            {...props}
+            view="inbox"
+            inboxScope="actor"
+            inboxAction={async () => [
+                {
+                    key: 'one',
+                    itemId: 'id1',
+                    title: 'Vrt',
+                    section: 'Privatno',
+                    reason: 'reply',
+                    commentId: 'one',
+                    at: new Date(),
+                },
+                {
+                    key: 'two',
+                    itemId: 'id2',
+                    title: 'Voda',
+                    section: 'Privatno',
+                    reason: 'page',
+                    at: new Date(),
+                },
+            ]}
+        />,
+    );
+    const inbox = layout.getByRole('region', { name: 'Za mene' });
+    await expect(inbox.getByRole('link', { name: /Vrt/ })).toHaveAttribute(
+        'href',
+        '/knowledge/id1?comment=one#komentar-one',
+    );
+    await expect(inbox.getByRole('link', { name: /Voda/ })).toHaveAttribute(
+        'href',
+        '/knowledge/id2?mention=me',
+    );
+    await inbox.getByRole('button', { name: 'Spominjanja' }).click();
+    await expect(inbox.getByRole('link')).toHaveCount(1);
+    await inbox.getByRole('button', { name: 'Označi pročitanim' }).click();
+    expect(
+        await page.evaluate(() => localStorage.getItem('gredice:inbox:actor')),
+    ).toEqual('["two"]');
+    await inbox.getByRole('button', { name: 'Nepročitano' }).click();
+    await expect(inbox.getByRole('link')).toHaveText(/Vrt/);
+    await inbox
+        .getByRole('button', { name: 'Označi prikazano pročitanim' })
+        .click();
+    await expect(
+        inbox.getByText('Nema obavijesti za ovaj prikaz.'),
+    ).toBeVisible();
+});
