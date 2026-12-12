@@ -30,6 +30,7 @@ import {
     type GameQualityProfileTier,
     getGameQualityAutoProfileMetrics,
 } from '../../scene/gameQuality';
+import { useSceneFrame } from '../../scene/SceneFrameProvider';
 import {
     sceneFrameRates,
     useSceneFrameElapsedTimeReader,
@@ -1672,7 +1673,7 @@ function WornGardenAvatar({
         );
     }
 
-    useFrame(({ elapsed: frameElapsed }, frameDelta) => {
+    useSceneFrame(({ elapsed: frameElapsed }, frameDelta) => {
         const actor = actorRef.current;
         if (!actor?.visible) {
             leafCrunch.reset();

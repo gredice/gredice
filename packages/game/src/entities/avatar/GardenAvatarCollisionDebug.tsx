@@ -1,6 +1,6 @@
-import { useFrame } from '@react-three/fiber';
 import { type RefObject, useMemo, useRef } from 'react';
 import type { Group } from 'three';
+import { useSceneFrame } from '../../scene/SceneFrameProvider';
 import {
     type GardenAvatarCollisionWorld,
     gardenAvatarCrouchingCollisionHeight,
@@ -43,7 +43,7 @@ export function GardenAvatarCollisionDebug({
         [world],
     );
 
-    useFrame(() => {
+    useSceneFrame(() => {
         const actor = actorRef.current;
         const playerCollider = playerColliderRef.current;
         if (!actor || !playerCollider) {

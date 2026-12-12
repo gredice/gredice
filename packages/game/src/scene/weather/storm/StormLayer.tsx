@@ -1,9 +1,10 @@
 'use client';
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Mesh, Vector3 } from 'three';
 import { updateGameProfileMetadata } from '../../gameProfileMetadata';
+import { useSceneFrame } from '../../SceneFrameProvider';
 import {
     useSceneDeadline,
     useSceneElapsedTimeReader,
@@ -86,8 +87,7 @@ function placeBolt(
     geometry: BoltGeometryMeasure,
     out: Placement,
 ) {
-    const view = frame.view;
-    const layout = frame.skyLayout;
+    const { view, skyLayout: layout } = frame.readProjection();
     if (!view || !layout) return false;
     const placement = resolveBoltPlacement({ anchor, geometry, layout, view });
     if (!placement) return false;
@@ -209,7 +209,7 @@ function StormBolt({ frame }: { frame: WeatherFrame }) {
     useEffect(() => {
         setNextStrikeAtMs(null);
         requestRender('weather-lightning-change');
-    }, [frame.skyLayout, reducedMotion, requestRender, schedule]);
+    }, [frame.readProjection, reducedMotion, requestRender, schedule]);
     useEffect(() => () => clearBoltGlow(), []);
 
     const frameRef = useRef(frame);
@@ -235,7 +235,7 @@ function StormBolt({ frame }: { frame: WeatherFrame }) {
         camera: { quaternion: Mesh['quaternion'] },
     ) => {
         const current = frameRef.current;
-        const layout = current.skyLayout;
+        const layout = current.readProjection().skyLayout;
         if (!layout) return hide();
         const anchor = pickBoltAnchor(layout.boltAnchors, hit.strike.side);
         if (!anchor || !placeBolt(current, anchor, measure, placement)) {
@@ -263,7 +263,7 @@ function StormBolt({ frame }: { frame: WeatherFrame }) {
         material.uniforms.uRetract.value = envelope.retract;
     };
 
-    useFrame(({ camera }) => {
+    useSceneFrame(({ camera }) => {
         const now = readElapsedSeconds();
         const hit = schedule.strikeAt(now, reducedMotion);
         if (!frozen) {

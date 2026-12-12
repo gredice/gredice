@@ -1,7 +1,7 @@
 'use client';
 
 import { getEffectiveGardenStackBlockHeight } from '@gredice/js/gardenBlocks';
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 import {
     InstancedBufferAttribute,
@@ -13,6 +13,7 @@ import {
 } from 'three';
 import { useCurrentGarden } from '../../hooks/useCurrentGarden';
 import { useSceneBlockData } from '../SceneBlockDataContext';
+import { useSceneFrame } from '../SceneFrameProvider';
 import {
     useSceneContinuousRenderReader,
     useSceneTimeUniform,
@@ -62,7 +63,7 @@ export function SnowSparkles({
         () => ({ value: timeUniform.value }),
         [timeUniform],
     );
-    useFrame(() => {
+    useSceneFrame(() => {
         if (readContinuousRender()) {
             sparkleTime.value = timeUniform.value;
         }

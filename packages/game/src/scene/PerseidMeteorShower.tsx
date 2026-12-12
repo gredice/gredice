@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
     AdditiveBlending,
@@ -24,6 +24,7 @@ import {
     type PerseidsMeteorDefinition,
     samplePerseidsIntervalSeconds,
 } from './perseids';
+import { useSceneFrame } from './SceneFrameProvider';
 import {
     useSceneDeadline,
     useSceneRenderRequest,
@@ -262,7 +263,7 @@ export function Perseids({
         );
     }, []);
 
-    useFrame((_, frameDelta) => {
+    useSceneFrame((_, frameDelta) => {
         const mesh = meshRef.current;
         if (!mesh) {
             return;

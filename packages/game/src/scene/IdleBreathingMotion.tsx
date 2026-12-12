@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import {
     type PropsWithChildren,
     useEffect,
@@ -28,6 +28,7 @@ import {
     releaseIdleBreathingSubtree,
     resolveIdleBreathingAmplitude,
 } from './idleBreathing';
+import { useSceneFrame } from './SceneFrameProvider';
 import {
     useSceneFixedTimeSeconds,
     useSceneRenderRequest,
@@ -213,7 +214,7 @@ export function IdleBreathingGroup({
         };
     }, []);
 
-    useFrame(() => {
+    useSceneFrame(() => {
         const group = groupRef.current;
         if (!group || amplitude <= 0) return;
         const worldPivot = uniforms.grediceIdleBreathWorldPivot.value;

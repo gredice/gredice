@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import chroma from 'chroma-js';
 import {
     useCallback,
@@ -21,6 +21,7 @@ import {
 import { useSnapshotTime } from '../hooks/useSnapshotTime';
 import { useGameState } from '../useGameState';
 import { getMoonVisualPhase } from './moonPhase';
+import { useSceneFrame } from './SceneFrameProvider';
 import { isWebGpuRenderer } from './sceneRenderer';
 import {
     createSkyCameraProjectionSnapshot,
@@ -511,7 +512,7 @@ export function SunMoon({
         visibility,
     ]);
 
-    useFrame(() => {
+    useSceneFrame(() => {
         if (
             screenOffsetMultiplier !== 1 &&
             updateSkyCameraProjectionSnapshot(
@@ -533,7 +534,7 @@ export function SunMoon({
         return gameCamera.subscribe(() => updateSunMoon());
     }, [gameCamera, updateSunMoon]);
 
-    useFrame(() => {
+    useSceneFrame(() => {
         if (gardenAvatarView !== 'overview') {
             updateSunMoon();
         }

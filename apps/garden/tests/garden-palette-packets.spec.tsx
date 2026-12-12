@@ -1282,6 +1282,9 @@ test('committed, changed and context-restored stock presentation preserves whole
         expect(handoff[0].visiblePaletteMeshes).toBe(3);
         expect(handoff[0].fallbackMeshes).toBe(0);
         for (const frame of frames) {
+            if (restored && frame.phase === 'first-affected') {
+                expect(frame.frame).toBe(1);
+            }
             const png = submittedCanvasPng(frame.png);
             frameCaptures.push({
                 revision,

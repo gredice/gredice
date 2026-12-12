@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
     type AdaptiveHighQualityLevelProfile,
@@ -17,6 +17,7 @@ import {
     readAdaptiveHighQualityProfileControlCommand,
 } from './adaptiveHighQualityProfileControl';
 import { updateGameProfileMetadata } from './gameProfileMetadata';
+import { useSceneFrame } from './SceneFrameProvider';
 import {
     sceneFrameRates,
     useSceneResume,
@@ -656,7 +657,7 @@ export function AdaptiveHighQualityController({
         };
     }, [gl.domElement, resetSamplingAfterPause]);
 
-    useFrame(() => {
+    useSceneFrame(() => {
         if (!enabled) {
             return;
         }

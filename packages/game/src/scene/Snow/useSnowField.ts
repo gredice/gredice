@@ -4,7 +4,10 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { type IUniform, Vector2, Vector3 } from 'three';
 import { useSceneTimeUniform } from '../SceneTime';
-import type { WeatherFrame } from '../weather/WeatherFrameContext';
+import {
+    useWeatherField,
+    type WeatherFrame,
+} from '../weather/WeatherFrameContext';
 import { resolveSnowDrift, resolveWindVector } from '../weather/windClass';
 import {
     advanceSnowFieldMotion,
@@ -174,7 +177,7 @@ export function useSnowField(frame: WeatherFrame) {
         velocityZ: drift * wind.z,
     });
 
-    const { view } = frame;
+    const view = useWeatherField(frame);
     const geometry = useMemo(() => resolveSnowFieldGeometry(view), [view]);
 
     useLayoutEffect(() => {

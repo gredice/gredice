@@ -1,4 +1,4 @@
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { Color } from 'three';
 import { useEntityBlockInstances } from '../entities/EntityInstancesBlock';
@@ -14,6 +14,7 @@ import {
     morningMistSurfaceNames,
     resolveMorningMistDensity,
 } from './morningMistState';
+import { useSceneFrame } from './SceneFrameProvider';
 import {
     useSceneFixedTimeSeconds,
     useSceneRenderRequest,
@@ -148,7 +149,7 @@ export function MorningMist({
         if (!allowed || mesh.material.uniforms.uDensity.value !== density)
             requestRender('morning-mist-target');
     }, [allowed, density, mesh, requestRender]);
-    useFrame((_, delta) => {
+    useSceneFrame((_, delta) => {
         const uniform = mesh.material.uniforms.uDensity;
         // Frozen captures apply the exact target without accumulating rendered frames.
         // Live weather and solar changes fade; preference/visibility changes stop immediately.

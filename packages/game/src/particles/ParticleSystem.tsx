@@ -1,4 +1,4 @@
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import {
     createContext,
     type PropsWithChildren,
@@ -17,6 +17,7 @@ import {
     Vector3,
 } from 'three';
 import { isWaterBlockName } from '../entities/waterBlockNames';
+import { useSceneFrame } from '../scene/SceneFrameProvider';
 import {
     useSceneRenderRequest,
     useSceneTimeInvalidation,
@@ -343,7 +344,7 @@ export function ParticleSystemProvider({
         if (project) return registerParticlePools(scene, meshes);
     }, [project, scene]);
 
-    useFrame((_, frameDelta) => {
+    useSceneFrame((_, frameDelta) => {
         if (!particlesActiveRef.current) {
             return;
         }

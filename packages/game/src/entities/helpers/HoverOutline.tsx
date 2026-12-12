@@ -1,4 +1,4 @@
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import {
     createContext,
     type PropsWithChildren,
@@ -39,6 +39,7 @@ import {
 } from 'three';
 import { updateGameProfileMetadata } from '../../scene/gameProfileMetadata';
 import { usePrefersReducedMotion } from '../../scene/IdleBreathingMotion';
+import { useSceneFrame } from '../../scene/SceneFrameProvider';
 import { useSceneRenderRequest, useSceneResume } from '../../scene/SceneTime';
 import {
     isWebGpuRenderer,
@@ -830,7 +831,7 @@ function HoverPopMotion({
         [groupRef],
     );
 
-    useFrame(() => {
+    useSceneFrame(() => {
         const group = groupRef.current;
         if (!group) return;
         resolveHoverPopPivot(group, pivotRef.current);

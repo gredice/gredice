@@ -1,6 +1,5 @@
 'use client';
 
-import { useFrame } from '@react-three/fiber';
 import {
     createContext,
     type ReactNode,
@@ -11,6 +10,7 @@ import {
 } from 'react';
 import type { CameraFrame } from '../../spatial/cameraFrame';
 import { useCameraFrame } from '../../spatial/useCameraFrame';
+import { useSceneFrame } from '../SceneFrameProvider';
 import { useSceneRenderRequest } from '../SceneTime';
 
 import {
@@ -75,7 +75,7 @@ export function ModelLodProvider({
     useLayoutEffect(() => {
         requestRender('model-detail');
     }, [detailScale, debugVisible, requestRender]);
-    useFrame((_, delta) => {
+    useSceneFrame((_, delta) => {
         if (listeners.size === 0) return;
         const frame = readCamera();
         let fading = false;

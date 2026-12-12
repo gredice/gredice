@@ -1,4 +1,4 @@
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import {
     Color,
@@ -11,6 +11,7 @@ import {
 } from 'three';
 import { updateGameProfileMetadata } from '../gameProfileMetadata';
 import type { GameQualityProfileTier } from '../gameQuality';
+import { useSceneFrame } from '../SceneFrameProvider';
 import {
     useSceneFixedTimeSeconds,
     useSceneRuntimeVisible,
@@ -114,7 +115,7 @@ export function ColdBreath({
         },
         [mesh],
     );
-    useFrame(({ camera }) => {
+    useSceneFrame(({ camera }) => {
         mesh.count = 0;
         let exhaling = false;
         if (active) {

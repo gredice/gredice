@@ -22,7 +22,11 @@ import {
     resolveRainSplashOpacity,
 } from '../../Rain/rainParticles';
 import { useSceneRenderRequest } from '../../SceneTime';
-import { isWeatherLayerHidden, useWeatherFrame } from '../WeatherFrameContext';
+import {
+    isWeatherLayerHidden,
+    useWeatherField,
+    useWeatherFrame,
+} from '../WeatherFrameContext';
 import { resolveRainDropCount } from '../weatherTierCaps';
 import {
     resolveRainSlant,
@@ -54,7 +58,8 @@ export function RainLayer({
     const viewHeightPx = useThree((state) => state.size.height);
     const requestRender = useSceneRenderRequest();
     const hidden = isWeatherLayerHidden(frame, 'rain');
-    const { amounts, caps, reducedMotion, roles, view, viewAreaScale } = frame;
+    const { amounts, caps, reducedMotion, roles, viewAreaScale } = frame;
+    const view = useWeatherField(frame);
     const rainy = amounts.rainy;
 
     const dropCount = hidden
