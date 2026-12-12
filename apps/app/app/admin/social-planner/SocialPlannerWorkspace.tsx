@@ -16,6 +16,9 @@ import { NoDataPlaceholder } from '../../../components/shared/placeholders/NoDat
 import { KnownPages } from '../../../src/KnownPages';
 import type { saveKnowledge, trashKnowledge } from '../knowledge/actions';
 import { documentDraft } from '../knowledge/knowledgeModel';
+import { BoardQuickEntry, type QuickEntry } from '../projects/BoardQuickEntry';
+import { compareCards } from '../projects/boardModel';
+import { useBoardActions } from '../projects/useBoardActions';
 import { SocialPlanCalendar } from './SocialPlanCalendar';
 import { SocialPlanForm } from './SocialPlanForm';
 import { SocialPlanRow } from './SocialPlanRow';
@@ -27,13 +30,13 @@ import {
     plannerStatus,
     plannerStatuses,
 } from './socialPlannerModel';
-import { usePlanDrag } from './usePlanDrag';
 
 export type SocialPlannerData = {
     items: KnowledgeItem[];
     sections: KnowledgeSection[];
     files: KnowledgeAttachment[];
     today: string;
+    scoped?: boolean;
 };
 
 type SocialPlannerProps = SocialPlannerData & {
@@ -50,6 +53,7 @@ export function SocialPlannerWorkspace({
     sections,
     files,
     today,
+    scoped,
     saveKnowledge,
     trashKnowledge,
     refresh,
@@ -63,10 +67,11 @@ export function SocialPlannerWorkspace({
     const [sectionId, setSectionId] = useState('');
     const [month, setMonth] = useState(today.slice(0, 7));
     const [message, setMessage] = useState('');
-    const drag = usePlanDrag(sections, save);
-    const editableSection = sections.find(
+    const drag = useBoardActions(sections, save);
+    const destinations = sections.filter(
         (s) => s.canEdit && (!sectionId || s.id === sectionId),
     );
+    const editableSection = destinations[0];
     const channels = plannerChannels(items);
     const owners = Array.from(
         new Set(
@@ -86,14 +91,23 @@ export function SocialPlannerWorkspace({
         (item) => !plannerDate(item.fields.plannedDate),
     );
 
-    function startPlan(date?: string, stage = status || 'idea') {
+    function startPlan(
+        date?: string,
+        stage = status || 'idea',
+        entry?: QuickEntry,
+    ) {
         if (!editableSection || drag.pending) return;
         drag.clearError();
         setMessage('');
-        const draft = createPlan(editableSection.id, date, stage);
+        const draft = createPlan(
+            entry?.sectionId ?? editableSection.id,
+            date,
+            stage,
+        );
         if (owner) draft.fields.owner = owner;
         if (channel) draft.fields.channels = [channel];
-        setEditor(draft);
+        if (entry) drag.submit({ ...draft, title: entry.title }, entry.done);
+        else setEditor(draft);
     }
 
     function editPlan(item: KnowledgeItem) {
@@ -141,7 +155,9 @@ export function SocialPlannerWorkspace({
                         key={item.id}
                         item={item}
                         compact={compact}
-                        drag={draggable ? drag : undefined}
+                        drag={drag}
+                        draggable={draggable}
+                        lane={compact ? rows : undefined}
                         onOpen={editPlan}
                     />
                 ))}
@@ -156,11 +172,21 @@ export function SocialPlannerWorkspace({
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h1 className="text-xl font-semibold">Planer objava</h1>
+                    {scoped && (
+                        <span className="text-sm text-muted-foreground">
+                            {sections[0]?.name}
+                        </span>
+                    )}
                     <p className="text-sm text-muted-foreground">
                         Promjena statusa ili datuma ne pokreće slanje objave.
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                    {scoped && (
+                        <Button href={KnownPages.SocialPlanner} variant="link">
+                            Svi odjeljci
+                        </Button>
+                    )}
                     <Button
                         href={KnownPages.SocialPublishing}
                         variant="outlined"
@@ -215,18 +241,20 @@ export function SocialPlannerWorkspace({
                     value={owner}
                     onValueChange={setOwner}
                 />
-                <SelectItems
-                    label="Odjeljak"
-                    items={[
-                        { value: '', label: 'Svi odjeljci' },
-                        ...sections.map((s) => ({
-                            value: s.id,
-                            label: s.name,
-                        })),
-                    ]}
-                    value={sectionId}
-                    onValueChange={setSectionId}
-                />
+                {!scoped && (
+                    <SelectItems
+                        label="Odjeljak"
+                        items={[
+                            { value: '', label: 'Svi odjeljci' },
+                            ...sections.map((s) => ({
+                                value: s.id,
+                                label: s.name,
+                            })),
+                        ]}
+                        value={sectionId}
+                        onValueChange={setSectionId}
+                    />
+                )}
             </div>
             {drag.pending ? (
                 <p role="status" className="text-sm">
@@ -304,16 +332,22 @@ export function SocialPlannerWorkspace({
                                 (stage) => !status || status === stage.value,
                             )
                             .map((stage) => {
-                                const rows = matches.filter(
-                                    (item) =>
-                                        plannerStatus(item).value ===
-                                        stage.value,
-                                );
+                                const rows = matches
+                                    .filter(
+                                        (item) =>
+                                            plannerStatus(item).value ===
+                                            stage.value,
+                                    )
+                                    .sort(compareCards);
                                 return (
                                     <section
                                         key={stage.value}
                                         aria-label={stage.label}
-                                        {...drag.target('status', stage.value)}
+                                        {...drag.target(
+                                            'status',
+                                            stage.value,
+                                            rows,
+                                        )}
                                         className="min-w-0 rounded-lg bg-muted/50 p-2 data-[plan-over]:ring-2 data-[plan-over]:ring-primary"
                                     >
                                         <h2 className="mb-2 flex items-center justify-between gap-2 text-sm font-medium">
@@ -340,6 +374,21 @@ export function SocialPlannerWorkspace({
                                                 </Button>
                                             )}
                                         </h2>
+                                        {editableSection && (
+                                            <BoardQuickEntry
+                                                key={sectionId}
+                                                label={`Brzo dodaj plan – ${stage.label}`}
+                                                pending={drag.pending}
+                                                destinations={destinations}
+                                                create={(entry) =>
+                                                    startPlan(
+                                                        undefined,
+                                                        stage.value,
+                                                        entry,
+                                                    )
+                                                }
+                                            />
+                                        )}
                                         {planList(rows, true)}
                                     </section>
                                 );

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { KnowledgeItem } from '@gredice/storage/knowledge';
+import { compareCards, moveCard, scopePlanner } from './boardModel';
 import {
     filterProjects,
     newProject,
@@ -120,4 +121,72 @@ test('renders only web URLs for imported issue links', () => {
     assert.equal(projectIssueUrl('data:text/html,hi'), undefined);
     const url = 'https://github.com/gredice/gredice/issues/14';
     assert.equal(projectIssueUrl(url), url);
+});
+
+test('scoped deep links include only accessible matching records and attachments', () => {
+    const section = {
+        id: 'alpha',
+        name: 'Oprema',
+        canEdit: false,
+        canManage: false,
+        restricted: true,
+    };
+    const file = {
+        id: 'photo',
+        sectionId: 'alpha',
+        hash: 'hash',
+        name: 'ponuda.pdf',
+        mime: 'application/pdf',
+        size: 4,
+    };
+    const data = {
+        items,
+        sections: [section, { ...section, id: 'beta' }],
+        files: [file, { ...file, sectionId: 'beta', id: 'other-photo' }],
+    };
+    assert.deepEqual(scopePlanner(data, 'alpha'), {
+        items: [subtask, nested, project],
+        sections: [section],
+        files: [file],
+    });
+    assert.equal(scopePlanner(data, 'hidden'), null);
+    assert.equal(scopePlanner(data, ['alpha', 'beta']), null);
+    assert.equal(scopePlanner(data, ''), null);
+    assert.equal(scopePlanner(data, undefined), data);
+});
+
+test('one card revision orders peers with tied positions, preserving content and parent links', () => {
+    const peers = ['a', 'b', 'c']
+        .map((id) => ({ ...project, id }))
+        .sort(compareCards);
+    const last = peers[2];
+    const draft = moveCard(last, 'in-progress', peers, peers[0]);
+    assert.ok(draft);
+    assert.equal(draft.position, last.position);
+    assert.equal(draft.version, last.version);
+    assert.equal(draft.fields.properties, last.fields.properties);
+    const moved = { ...last, ...draft };
+    assert.deepEqual([peers[0], peers[1], moved].sort(compareCards), [
+        moved,
+        peers[0],
+        peers[1],
+    ]);
+    assert.equal(
+        moveCard(last, 'in-progress', peers, peers[1], true),
+        undefined,
+    );
+    assert.equal(moveCard(last, 'in-progress', peers, last), undefined);
+
+    let upper = peers[1];
+    for (let i = 0; i < 100; i++) {
+        const card = { ...nested, id: `move-${i}` };
+        const insert = moveCard(card, 'in-progress', [peers[0], upper], upper);
+        assert.ok(insert);
+        assert.equal(insert.parentId, nested.parentId);
+        assert.equal(insert.fields.status, 'in-progress');
+        const result = { ...card, ...insert };
+        assert.ok(compareCards(peers[0], result) < 0);
+        assert.ok(compareCards(result, upper) < 0);
+        upper = result;
+    }
 });

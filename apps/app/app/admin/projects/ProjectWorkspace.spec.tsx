@@ -216,3 +216,109 @@ test('creates a project in the selected column, edits on mobile, then trashes on
     expect(deleted).toEqual([['two', 7]]);
     expect(saves.length).toBe(1);
 });
+
+test('add tasks, edit properties, and complete subtasks without opening a dialog', async ({
+    mount,
+    page,
+}) => {
+    const saves: KnowledgeSave[] = [];
+    await mount(
+        <ProjectWorkspace
+            {...props}
+            scoped
+            save={async (input) => {
+                saves.push(input);
+                return props.save(input);
+            }}
+        />,
+    );
+    await expect(
+        page.getByRole('link', { name: 'Svi odjeljci' }),
+    ).toHaveAttribute('href', '/admin/projects');
+    const capture = page.getByLabel('Brzo dodaj zadatak – Ideja');
+    await capture.fill('Nova berba');
+    await capture.press('Enter');
+    await expect(capture).toHaveValue('');
+    expect(saves[0]).toMatchObject({
+        title: 'Nova berba',
+        sectionId: 'alpha',
+        fields: { status: 'idea' },
+    });
+    const task = page.getByRole('listitem', { name: 'Vrećice' });
+    await task.getByRole('button', { name: 'Uredi svojstva' }).click();
+    const form = task.getByRole('form');
+    await form.getByLabel('Zadužena osoba').fill('Eva');
+    await form.getByLabel('Rok').fill('2026-03-31');
+    await form.getByRole('button', { name: 'Spremi svojstva' }).click();
+    await expect(form).toHaveCount(0);
+    expect(saves[1]).toMatchObject({
+        id: sample.id,
+        version: sample.version,
+        fields: { ...sample.fields, owner: 'Eva', dueDate: '2026-03-31' },
+    });
+    await task.getByRole('button', { name: /podzadataka/ }).click();
+    await task.getByRole('checkbox', { name: /Ponuda/ }).click();
+    await expect.poll(() => saves.length).toBe(3);
+    expect(saves[2]).toMatchObject({
+        id: 'two',
+        version: 7,
+        parentId: 'one',
+        fields: { status: 'todo' },
+    });
+    const subtask = task.getByLabel('Brzo dodaj podzadatak · Vrećice');
+    await subtask.fill('Papir');
+    await subtask.press('Enter');
+    await expect(subtask).toHaveValue('');
+    expect(saves[3]).toMatchObject({
+        title: 'Papir',
+        sectionId: 'alpha',
+        parentId: 'one',
+        fields: { status: 'todo', category: 'Dostava' },
+    });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('card placement is keyboard accessible and retained on refresh and after a drag', async ({
+    mount,
+    page,
+}) => {
+    const saves: KnowledgeSave[] = [];
+    const other = { ...sample, id: 'other', title: 'Berba', position: 2 };
+    const settings = {
+        ...props,
+        items: [sample, other],
+        save: async (input: KnowledgeSave) => {
+            saves.push(input);
+            return props.save(input);
+        },
+    };
+    const mounted = await mount(<ProjectWorkspace {...settings} />);
+    const lane = page.getByRole('region', { name: 'U tijeku' });
+    const rows = lane.getByRole('listitem');
+    await rows.last().getByRole('button', { name: 'Pomakni gore' }).click();
+    await expect.poll(() => saves.length).toBe(1);
+    expect(saves[0]).toMatchObject({
+        id: 'other',
+        position: 2,
+        fields: { status: 'in-progress', boardOrder: expect.any(String) },
+    });
+    const updated = { ...other, ...saves[0], version: 8 };
+    await mounted.update(
+        <ProjectWorkspace {...settings} items={[sample, updated]} />,
+    );
+    await expect(rows.first()).toHaveAttribute('aria-label', 'Berba');
+    await rows.last().dragTo(rows.first(), { targetPosition: { x: 10, y: 2 } });
+    await expect.poll(() => saves.length).toBe(2);
+    expect(saves[1]).toMatchObject({
+        id: 'one',
+        version: 7,
+        fields: { ...sample.fields, boardOrder: expect.any(String) },
+    });
+    await mounted.update(
+        <ProjectWorkspace
+            {...settings}
+            items={[{ ...sample, ...saves[1] }, updated]}
+        />,
+    );
+    await expect(rows.first()).toHaveAttribute('aria-label', 'Vrećice');
+});

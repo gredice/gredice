@@ -52,3 +52,27 @@ test('renders tables and private images without fetching remote images or embedd
         component.getByRole('link', { name: 'Upute' }),
     ).toHaveAttribute('href', '/knowledge/5');
 });
+
+test('only standalone local database links become blocks in a page preview', async ({
+    mount,
+}) => {
+    const db = '/knowledge/ee7286c9-3515-431a-a535-59ea5d0dffe0#database';
+    const link = `[Baza podataka](${db})`;
+    const body = [
+        link,
+        `Obična poveznica ${link}`,
+        link,
+        `[Baza podataka](https://example.test${db})`,
+    ].join('\n\n');
+    const view = await mount(<KnowledgeMarkdown body={body} />);
+    await expect(
+        view.getByText('Baza podataka nije dostupna.', { exact: true }),
+    ).toHaveCount(2);
+    const links = view.getByRole('link', { name: 'Baza podataka' });
+    await expect(links).toHaveCount(2);
+    await expect(links.first()).toHaveAttribute('href', db);
+    await expect(links.last()).toHaveAttribute(
+        'href',
+        `https://example.test${db}`,
+    );
+});

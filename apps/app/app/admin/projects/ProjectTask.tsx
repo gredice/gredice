@@ -1,4 +1,5 @@
 import type { KnowledgeItem } from '@gredice/storage/knowledge';
+import { Checkbox } from '@gredice/ui/Checkbox';
 import { Chip } from '@gredice/ui/Chip';
 import { IconButton } from '@gredice/ui/IconButton';
 import {
@@ -11,13 +12,19 @@ import {
 } from '@gredice/ui/icons';
 import { Link } from '@gredice/ui/Link';
 import { cx } from '@gredice/ui/utils';
+import { useState } from 'react';
 import { KnownPages } from '../../../src/KnownPages';
+import { BoardCardActions } from './BoardCardActions';
+import { BoardQuickEntry } from './BoardQuickEntry';
 import {
+    newProject,
     type ProjectRow,
+    projectDraft,
     projectIssueUrl,
     projectPriorities,
     projectStatuses,
 } from './projectModel';
+import type { BoardActions } from './useBoardActions';
 
 const dateFormat = new Intl.DateTimeFormat('hr', {
     dateStyle: 'medium',
@@ -25,28 +32,26 @@ const dateFormat = new Intl.DateTimeFormat('hr', {
 });
 
 export function ProjectTask({
-    row: { item, parent, depth, status, done, total },
-    board,
+    row: { item, parent, depth, status, done, total, children },
+    lane,
     section,
-    canEdit,
-    pending,
+    actions,
     today,
     onEdit,
     onAdd,
-    onStatus,
-    onDrag,
 }: {
     row: ProjectRow;
-    board: boolean;
+    lane?: KnowledgeItem[];
     section?: string;
-    canEdit: boolean;
-    pending: boolean;
+    actions: BoardActions;
     today: string;
     onEdit: () => void;
     onAdd: () => void;
-    onStatus: (value: string) => void;
-    onDrag: (item: KnowledgeItem | null) => void;
 }) {
+    const [expanded, setExpanded] = useState(false);
+    const canEdit = actions.canEdit(item);
+    const board = !!lane;
+    const { pending } = actions;
     const { owner, category, dueDate } = item.fields;
     const priority = projectPriorities.find(
         (option) => option.value === item.fields.priority,
@@ -54,25 +59,25 @@ export function ProjectTask({
     const issue = projectIssueUrl(item.fields.issueUrl);
     const draggable = board && canEdit && !pending;
     const documentLink = KnownPages.KnowledgePage(item.id);
+    function saveStatus(task: KnowledgeItem, value: string) {
+        if (value === task.fields.status) return;
+        actions.submit({
+            ...projectDraft(task),
+            fields: { ...task.fields, status: value },
+        });
+    }
     return (
         <li
             className={cx(
                 'flex min-w-0 flex-wrap items-center gap-2 p-3 text-sm',
                 board
-                    ? 'rounded-lg border bg-card shadow-sm'
+                    ? 'rounded-lg border bg-card shadow-sm data-[insert=before]:border-t-primary data-[insert=after]:border-b-primary data-[insert=before]:shadow-[0_-2px_var(--primary)] data-[insert=after]:shadow-[0_2px_var(--primary)]'
                     : 'hover:bg-muted/30',
                 draggable && 'cursor-grab active:cursor-grabbing',
             )}
-            draggable={draggable}
-            onDragStart={(event) => {
-                if (!draggable || event.target !== event.currentTarget) {
-                    event.preventDefault();
-                    return;
-                }
-                event.dataTransfer.effectAllowed = 'move';
-                onDrag(item);
-            }}
-            onDragEnd={() => onDrag(null)}
+            {...(lane && actions.source(item))}
+            {...(lane && actions.target('status', status.value, lane, item))}
+            aria-label={item.title}
         >
             <div
                 className={cx(
@@ -123,10 +128,15 @@ export function ProjectTask({
                         </time>
                     )}
                     {total > 0 && (
-                        <span className="inline-flex items-center gap-1">
+                        <button
+                            type="button"
+                            className="inline-flex items-center gap-1 hover:underline"
+                            aria-expanded={expanded}
+                            onClick={() => setExpanded(!expanded)}
+                        >
                             <ListTodo aria-hidden className="size-3.5" />
                             {done}/{total} podzadataka
-                        </span>
+                        </button>
                     )}
                     {priority && (
                         <Chip size="sm" color={priority.color}>
@@ -146,45 +156,89 @@ export function ProjectTask({
                     )}
                 </div>
             </div>
-            <div className="flex min-w-0 flex-wrap items-center gap-1">
-                {canEdit ? (
-                    <>
-                        <select
-                            className="h-8 rounded-md border border-input bg-card px-1 text-xs"
-                            aria-label={`Status · ${item.title}`}
-                            value={status.value}
-                            disabled={pending}
-                            onChange={(event) => onStatus(event.target.value)}
-                        >
-                            {projectStatuses.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                    {option.label}
-                                </option>
-                            ))}
-                        </select>
-                        <IconButton
-                            title={`Uredi · ${item.title}`}
-                            size="sm"
-                            disabled={pending}
-                            onClick={onEdit}
-                        >
-                            <Edit className="size-4" />
-                        </IconButton>
-                        <IconButton
-                            title={`Dodaj podzadatak · ${item.title}`}
-                            size="sm"
-                            disabled={pending}
-                            onClick={onAdd}
-                        >
-                            <Add className="size-4" />
-                        </IconButton>
-                    </>
-                ) : (
-                    <Chip size="sm" color={status.color}>
-                        {status.label}
-                    </Chip>
-                )}
-            </div>
+            {canEdit ? (
+                <BoardCardActions
+                    item={item}
+                    lane={lane}
+                    status={status.value}
+                    actions={actions}
+                >
+                    <select
+                        className="h-8 rounded-md border border-input bg-card px-1 text-xs"
+                        aria-label={`Status · ${item.title}`}
+                        value={status.value}
+                        disabled={pending}
+                        onChange={(event) =>
+                            saveStatus(item, event.target.value)
+                        }
+                    >
+                        {projectStatuses.map((option) => (
+                            <option key={option.value} value={option.value}>
+                                {option.label}
+                            </option>
+                        ))}
+                    </select>
+                    <IconButton
+                        title={`Uredi · ${item.title}`}
+                        size="xs"
+                        disabled={pending}
+                        onClick={onEdit}
+                    >
+                        <Edit className="size-4" />
+                    </IconButton>
+                    <IconButton
+                        title={`Dodaj podzadatak · ${item.title}`}
+                        size="xs"
+                        disabled={pending}
+                        onClick={onAdd}
+                    >
+                        <Add className="size-4" />
+                    </IconButton>
+                </BoardCardActions>
+            ) : (
+                <Chip size="sm" color={status.color}>
+                    {status.label}
+                </Chip>
+            )}
+            {expanded && total > 0 && (
+                <div className="basis-full min-w-0 space-y-2 border-t pt-2">
+                    {children.map((child) => (
+                        <div key={child.id} className="flex items-center gap-2">
+                            <Checkbox
+                                aria-label={`Završen podzadatak · ${child.title}`}
+                                checked={child.fields.status === 'done'}
+                                disabled={!canEdit || pending}
+                                onCheckedChange={(checked) =>
+                                    saveStatus(child, checked ? 'done' : 'todo')
+                                }
+                            />
+                            <Link
+                                prefetch={false}
+                                draggable={false}
+                                href={KnownPages.KnowledgePage(child.id)}
+                                className="min-w-0 hover:underline [overflow-wrap:anywhere]"
+                            >
+                                {child.title}
+                            </Link>
+                        </div>
+                    ))}
+                    {canEdit && (
+                        <BoardQuickEntry
+                            label={`Brzo dodaj podzadatak · ${item.title}`}
+                            pending={pending}
+                            create={({ title, done }) =>
+                                actions.submit(
+                                    {
+                                        ...newProject(item.sectionId, item),
+                                        title,
+                                    },
+                                    done,
+                                )
+                            }
+                        />
+                    )}
+                </div>
+            )}
         </li>
     );
 }

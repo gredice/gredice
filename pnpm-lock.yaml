@@ -438,6 +438,12 @@ importers:
       '@gredice/transactional':
         specifier: workspace:*
         version: link:../../packages/transactional
+      '@lexical/link':
+        specifier: 0.48.0
+        version: 0.48.0(typescript@7.0.2)
+      '@lexical/rich-text':
+        specifier: 0.48.0
+        version: 0.48.0(typescript@7.0.2)
       '@opentelemetry/api':
         specifier: 1.10.0
         version: 1.10.0
@@ -468,6 +474,9 @@ importers:
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@electric-sql/pglite@0.6.1)(@neondatabase/serverless@1.2.2)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(@upstash/redis@1.41.1)(pg@8.23.1)
+      lexical:
+        specifier: 0.48.0
+        version: 0.48.0(typescript@7.0.2)
       next:
         specifier: 16.5.0
         version: 16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2)

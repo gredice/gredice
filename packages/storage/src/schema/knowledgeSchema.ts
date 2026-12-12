@@ -109,3 +109,30 @@ export const knowledgeFiles = pgTable(
     },
     (t) => [index('knowledge_files_section_idx').on(t.sectionId)],
 );
+
+// Discussions have their own lifecycle. Restoring a page revision must never
+// discard a reply or reopen an already resolved conversation.
+export const knowledgeComments = pgTable(
+    'knowledge_comments',
+    {
+        id: uuid('id').primaryKey().defaultRandom(),
+        itemId: uuid('item_id')
+            .notNull()
+            .references(() => knowledgeItems.id, { onDelete: 'cascade' }),
+        parentId: uuid('parent_id').references(
+            (): AnyPgColumn => knowledgeComments.id,
+            { onDelete: 'cascade' },
+        ),
+        authorId: text('author_id').notNull(),
+        body: text('body').notNull(),
+        mentions: text('mentions').array().notNull(),
+        createdAt: timestamp('created_at').notNull().defaultNow(),
+        resolvedAt: timestamp('resolved_at'),
+        resolvedBy: text('resolved_by'),
+        deletedAt: timestamp('deleted_at'),
+    },
+    (t) => [
+        index('knowledge_comments_item_date_idx').on(t.itemId, t.createdAt),
+        index('knowledge_comments_parent_idx').on(t.parentId),
+    ],
+);

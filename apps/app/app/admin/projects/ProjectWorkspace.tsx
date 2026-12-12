@@ -9,9 +9,10 @@ import { Chip } from '@gredice/ui/Chip';
 import { Input } from '@gredice/ui/Input';
 import { Add, LayoutGrid, LayoutList, Search } from '@gredice/ui/icons';
 import { SelectItems } from '@gredice/ui/SelectItems';
-import { cx } from '@gredice/ui/utils';
-import { useMemo, useRef, useState, useTransition } from 'react';
+import { useMemo, useState } from 'react';
 import { KnownPages } from '../../../src/KnownPages';
+import { BoardQuickEntry, type QuickEntry } from './BoardQuickEntry';
+import { compareCards } from './boardModel';
 import { ProjectForm } from './ProjectForm';
 import { ProjectTask } from './ProjectTask';
 import {
@@ -24,6 +25,7 @@ import {
     projectRows,
     projectStatuses,
 } from './projectModel';
+import { useBoardActions } from './useBoardActions';
 
 export type ProjectData = {
     items: KnowledgeItem[];
@@ -31,6 +33,7 @@ export type ProjectData = {
     today: string;
     category?: string;
     status?: string;
+    scoped?: boolean;
 };
 type MutationResult =
     | { ok: true; item: KnowledgeItem }
@@ -47,14 +50,17 @@ export function ProjectWorkspace({
     today,
     category,
     status,
+    scoped,
     save,
     trash,
     refresh,
 }: ProjectWorkspaceProps) {
     const [board, setBoard] = useState(true);
     const [draft, setDraft] = useState<KnowledgeSave | null>(null);
-    const [pending, startTransition] = useTransition();
-    const [error, setError] = useState('');
+    const actions = useBoardActions(sections, (task) =>
+        mutate(() => save(task), 'Zadatak je spremljen.'),
+    );
+    const { pending, error } = actions;
     const [notice, setNotice] = useState('');
     const [query, setQuery] = useState('');
     const [filters, setFilters] = useState<Record<string, string>>(() => {
@@ -64,16 +70,15 @@ export function ProjectWorkspace({
             initial.status = status;
         return initial;
     });
-    const dragging = useRef<KnowledgeItem | null>(null);
-    const [over, setOver] = useState('');
     const writable = sections.filter((section) => section.canEdit);
     const rows = useMemo(() => projectRows(items), [items]);
     const visible = filterProjects(rows, filters, query, today);
     const owners = projectOptions(items, 'owner');
     const categories = projectOptions(items, 'category');
-    const suggestedSection = writable.find(
+    const destinations = writable.filter(
         (section) => !filters.section || section.id === filters.section,
     );
+    const suggestedSection = destinations[0];
     const filterOptions = [
         {
             key: 'scope',
@@ -104,12 +109,19 @@ export function ProjectWorkspace({
         {
             key: 'section',
             label: 'Odjeljak',
-            options: sections.map((s) => ({ label: s.name, value: s.id })),
+            options: scoped
+                ? []
+                : sections.map((s) => ({ label: s.name, value: s.id })),
         },
     ].filter((option) => option.options.length > 0);
 
-    function createTask(status = filters.status, parent?: KnowledgeItem) {
-        const section = parent?.sectionId ?? suggestedSection?.id;
+    function createTask(
+        status = filters.status,
+        parent?: KnowledgeItem,
+        entry?: QuickEntry,
+    ) {
+        const section =
+            parent?.sectionId ?? entry?.sectionId ?? suggestedSection?.id;
         if (!section) return;
         const task = newProject(section, parent);
         if (status) task.fields.status = status;
@@ -118,70 +130,41 @@ export function ProjectWorkspace({
         task.fields.priority = projectPriorities.find(
             (p) => p.value === filters.priority,
         )?.value;
-        changeDraft(task);
+        if (entry) actions.submit({ ...task, title: entry.title }, entry.done);
+        else changeDraft(task);
     }
 
     function changeDraft(next: KnowledgeSave | null) {
         setDraft(next);
-        setError('');
+        actions.clearError();
         setNotice('');
     }
 
-    function mutate(action: () => Promise<MutationResult>, message: string) {
-        if (pending) return;
-        setError('');
+    async function mutate(
+        action: () => Promise<MutationResult>,
+        message: string,
+    ) {
         setNotice('');
-        startTransition(async () => {
-            try {
-                const result = await action();
-                if (!result.ok) {
-                    setError(result.error);
-                    return;
-                }
-                setDraft(null);
-                setNotice(message);
-                refresh();
-            } catch {
-                setError('Promjenu nije moguće spremiti. Pokušajte ponovno.');
-            }
-        });
+        const result = await action();
+        if (!result.ok) return result.error;
+        setDraft(null);
+        setNotice(message);
+        refresh();
     }
 
-    function saveStatus(item: KnowledgeItem, value: string) {
-        if (
-            value === item.fields.status ||
-            !writable.some((s) => s.id === item.sectionId)
-        )
-            return;
-        mutate(
-            () =>
-                save({
-                    ...projectDraft(item),
-                    fields: { ...item.fields, status: value },
-                }),
-            'Status je promijenjen.',
-        );
-    }
-
-    function task(row: ProjectRow) {
+    function task(row: ProjectRow, lane?: KnowledgeItem[]) {
         const { item } = row;
         const section = sections.find((s) => s.id === item.sectionId);
         return (
             <ProjectTask
                 key={item.id}
                 row={row}
-                board={board}
-                canEdit={!!section?.canEdit}
+                lane={lane}
+                actions={actions}
                 section={sections.length > 1 ? section?.name : undefined}
                 today={today}
-                pending={pending}
                 onEdit={() => changeDraft(projectDraft(item))}
                 onAdd={() => createTask(undefined, item)}
-                onStatus={(value) => saveStatus(item, value)}
-                onDrag={(item) => {
-                    dragging.current = item;
-                    setOver('');
-                }}
             />
         );
     }
@@ -189,8 +172,20 @@ export function ProjectWorkspace({
     return (
         <div className="ph-no-capture @container/projects min-w-0 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="text-xl font-semibold">Projekti</h1>
+                <div>
+                    <h1 className="text-xl font-semibold">Projekti</h1>
+                    {scoped && (
+                        <span className="text-sm text-muted-foreground">
+                            {sections[0]?.name}
+                        </span>
+                    )}
+                </div>
                 <div className="flex flex-wrap items-center gap-2">
+                    {scoped && (
+                        <Button href={KnownPages.Projects} variant="link">
+                            Svi odjeljci
+                        </Button>
+                    )}
                     <Button href={KnownPages.Knowledge} variant="outlined">
                         Baza znanja
                     </Button>
@@ -284,7 +279,8 @@ export function ProjectWorkspace({
                     {error}
                 </div>
             )}
-            {!visible.length ? (
+            {!visible.length &&
+            !(board && !items.length && suggestedSection) ? (
                 <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
                     {!items.length ? (
                         'Još nema projekata.'
@@ -306,30 +302,20 @@ export function ProjectWorkspace({
             ) : board ? (
                 <div className="grid items-start gap-3 @xl/projects:grid-cols-2 @5xl/projects:grid-cols-4">
                     {projectStatuses.map((column) => {
-                        const lane = visible.filter(
-                            (row) => row.status.value === column.value,
-                        );
+                        const lane = visible
+                            .filter((row) => row.status.value === column.value)
+                            .sort((a, b) => compareCards(a.item, b.item));
+                        const cards = lane.map((row) => row.item);
                         return (
                             <section
                                 key={column.value}
                                 aria-label={column.label}
-                                className={cx(
-                                    'min-h-28 min-w-0 rounded-xl bg-muted/50 p-2',
-                                    over === column.value &&
-                                        'ring-2 ring-primary',
+                                className="min-h-28 min-w-0 rounded-xl bg-muted/50 p-2 data-[plan-over]:ring-2 data-[plan-over]:ring-primary"
+                                {...actions.target(
+                                    'status',
+                                    column.value,
+                                    cards,
                                 )}
-                                onDragOver={(event) => {
-                                    if (!dragging.current) return;
-                                    event.preventDefault();
-                                    setOver(column.value);
-                                }}
-                                onDrop={(event) => {
-                                    if (!dragging.current) return;
-                                    event.preventDefault();
-                                    saveStatus(dragging.current, column.value);
-                                    dragging.current = null;
-                                    setOver('');
-                                }}
                             >
                                 <h2 className="mb-2 flex items-center gap-2 font-medium">
                                     <Chip color={column.color}>
@@ -354,14 +340,31 @@ export function ProjectWorkspace({
                                         </Button>
                                     )}
                                 </h2>
-                                <ul className="space-y-2">{lane.map(task)}</ul>
+                                {suggestedSection && (
+                                    <BoardQuickEntry
+                                        key={filters.section}
+                                        label={`Brzo dodaj zadatak – ${column.label}`}
+                                        pending={pending}
+                                        destinations={destinations}
+                                        create={(entry) =>
+                                            createTask(
+                                                column.value,
+                                                undefined,
+                                                entry,
+                                            )
+                                        }
+                                    />
+                                )}
+                                <ul className="space-y-2">
+                                    {lane.map((row) => task(row, cards))}
+                                </ul>
                             </section>
                         );
                     })}
                 </div>
             ) : (
                 <ul aria-label="Zadaci" className="divide-y rounded-lg border">
-                    {visible.map(task)}
+                    {visible.map((row) => task(row))}
                 </ul>
             )}
             {draft && (
@@ -373,12 +376,15 @@ export function ProjectWorkspace({
                     categories={categories}
                     pending={pending}
                     error={error}
-                    onSubmit={(next) =>
-                        mutate(() => save(next), 'Zadatak je spremljen.')
-                    }
+                    onSubmit={(next) => actions.submit(next)}
                     onCancel={() => changeDraft(null)}
                     onTrash={(id, version) =>
-                        mutate(() => trash(id, version), 'Zadatak je u košu.')
+                        actions.run(() =>
+                            mutate(
+                                () => trash(id, version),
+                                'Zadatak je u košu.',
+                            ),
+                        )
                     }
                 />
             )}

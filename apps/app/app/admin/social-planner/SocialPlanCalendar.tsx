@@ -5,6 +5,7 @@ import { IconButton } from '@gredice/ui/IconButton';
 import { Add, ArrowLeft, ArrowRight } from '@gredice/ui/icons';
 import { cx } from '@gredice/ui/utils';
 import { useState } from 'react';
+import type { BoardActions } from '../projects/useBoardActions';
 import { SocialPlanRow } from './SocialPlanRow';
 import {
     changeMonth,
@@ -12,7 +13,6 @@ import {
     plannerDateLabel,
     plannerStatus,
 } from './socialPlannerModel';
-import type { PlanDrag } from './usePlanDrag';
 
 type CalendarProps = {
     items: KnowledgeItem[];
@@ -21,7 +21,7 @@ type CalendarProps = {
     onMonth: (month: string) => void;
     onOpen: (item: KnowledgeItem) => void;
     onCreate?: (date: string) => void;
-    drag: PlanDrag;
+    drag: BoardActions;
 };
 
 const week = ['Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub', 'Ned'];

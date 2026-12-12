@@ -1,34 +1,64 @@
 import type { KnowledgeItem } from '@gredice/storage/knowledge';
 import { Chip } from '@gredice/ui/Chip';
-import { Paperclip } from '@gredice/ui/icons';
+import { IconButton } from '@gredice/ui/IconButton';
+import { FileText, Paperclip } from '@gredice/ui/icons';
 import { cx } from '@gredice/ui/utils';
-import { plannerDateLabel, plannerStatus } from './socialPlannerModel';
-import type { PlanDrag } from './usePlanDrag';
+import { KnownPages } from '../../../src/KnownPages';
+import { documentDraft } from '../knowledge/knowledgeModel';
+import { BoardCardActions } from '../projects/BoardCardActions';
+import type { BoardActions } from '../projects/useBoardActions';
+import {
+    plannerDateLabel,
+    plannerStatus,
+    plannerStatuses,
+} from './socialPlannerModel';
 
 export function SocialPlanRow({
     item,
     compact,
     drag,
+    draggable,
+    lane,
     onOpen,
 }: {
     item: KnowledgeItem;
     compact: boolean;
-    drag?: PlanDrag;
+    drag?: BoardActions;
+    draggable?: boolean;
+    lane?: KnowledgeItem[];
     onOpen: (item: KnowledgeItem) => void;
 }) {
     const { fields } = item;
     const stage = plannerStatus(item);
     const mediaCount = fields.media?.length ?? 0;
+    const editable = drag?.canEdit(item);
+    const pageLink = (
+        <IconButton
+            title={`Otvori dokument · ${item.title}`}
+            size="xs"
+            href={KnownPages.KnowledgePage(item.id)}
+        >
+            <FileText className="size-4" />
+        </IconButton>
+    );
     return (
-        <li>
+        <li
+            aria-label={item.title}
+            {...(lane && drag?.target('status', stage.value, lane, item))}
+            className={cx(
+                'flex min-w-0 flex-wrap items-center gap-1 p-2',
+                compact &&
+                    'rounded-lg border bg-card data-[insert=before]:border-t-primary data-[insert=after]:border-b-primary data-[insert=before]:shadow-[0_-2px_var(--primary)] data-[insert=after]:shadow-[0_2px_var(--primary)]',
+            )}
+        >
             <button
                 type="button"
-                {...drag?.source(item)}
+                {...(draggable && drag?.source(item))}
                 className={cx(
-                    'flex w-full min-w-0 flex-col gap-2 rounded-md p-3 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring [&[draggable=true]]:cursor-grab',
+                    'flex min-w-0 flex-col gap-2 rounded-md p-1.5 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring [&[draggable=true]]:cursor-grab',
                     compact
-                        ? 'border bg-card'
-                        : '@xl/planner:flex-row @xl/planner:items-center',
+                        ? 'basis-full'
+                        : 'flex-auto basis-52 @xl/planner:flex-row @xl/planner:items-center',
                 )}
                 onClick={() => onOpen(item)}
             >
@@ -61,12 +91,45 @@ export function SocialPlanRow({
                         {mediaCount}
                     </span>
                 )}
-                {!compact && (
+                {!compact && !editable && (
                     <Chip color={stage.color} variant="soft" size="sm">
                         {stage.label}
                     </Chip>
                 )}
             </button>
+            {editable && drag ? (
+                <BoardCardActions
+                    item={item}
+                    lane={lane}
+                    status={stage.value}
+                    actions={drag}
+                >
+                    <select
+                        className="h-8 rounded-md border border-input bg-card px-1 text-xs"
+                        aria-label={`Status · ${item.title}`}
+                        value={stage.value}
+                        disabled={drag.pending}
+                        onChange={(event) =>
+                            drag.submit({
+                                ...documentDraft(item),
+                                fields: {
+                                    ...fields,
+                                    status: event.target.value,
+                                },
+                            })
+                        }
+                    >
+                        {plannerStatuses.map((status) => (
+                            <option key={status.value} value={status.value}>
+                                {status.label}
+                            </option>
+                        ))}
+                    </select>
+                    {pageLink}
+                </BoardCardActions>
+            ) : (
+                pageLink
+            )}
         </li>
     );
 }
