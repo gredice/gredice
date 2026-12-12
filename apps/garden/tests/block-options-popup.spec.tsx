@@ -970,7 +970,8 @@ test('Pomakni hands the press to the move, hides the toolbar until it ends and s
     await expect(hint).toHaveAttribute('aria-hidden', 'true');
     await expect(hint).toHaveCSS('pointer-events', 'none');
     await expect(popup(page)).toHaveCount(0);
-    // It sits above the block once its fade-in has finished.
+    // Drei mounts Html offscreen until its first camera projection.
+    await expect(hint).toBeInViewport();
     await expect(hint).toHaveCSS('opacity', '1');
     const hintBox = await hint.boundingBox();
     const bushAnchor = await blockAnchor(page, bush);

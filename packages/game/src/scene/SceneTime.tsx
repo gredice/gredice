@@ -35,7 +35,6 @@ import {
 } from './sceneRenderer';
 import { getSceneRootRuntime } from './sceneRootRuntime';
 import { registerGameSceneRuntimeActivity } from './sceneRuntimeActivity';
-import { useSceneAfterFrame } from './useSceneAfterFrame';
 
 export const sceneFrameRates = {
     ambient: 30,
@@ -228,13 +227,6 @@ export function SceneTimeProvider({
         return () => rootRuntime.setGpuFramePacing(false);
     }, [gpuFramePacing, rootRuntime]);
 
-    useSceneAfterFrame(
-        useCallback(() => {
-            postRenderDispatcher.flushRenderedFrame(performance.now());
-        }, [postRenderDispatcher]),
-        !manualFrameloop,
-    );
-
     useEffect(() => {
         scheduler.setBaseFramesPerSecond(baseFramesPerSecond);
         scheduler.setAmbientFramesPerSecond(resolvedAmbientFramesPerSecond);
@@ -380,6 +372,21 @@ export function SceneTimeProvider({
             postRenderDispatcher.markRenderedFrame();
         },
         { priority: sceneTimeFramePriority },
+    );
+
+    // Consume this frame's requests before child finish callbacks can ask
+    // for the next one. Otherwise a frozen, demand-driven scene can stall.
+    useFrame(
+        () => {
+            if (
+                !manualFrameloop &&
+                frameStartRef.current !== null &&
+                readSceneRenderCount(gl) > frameStartRef.current
+            ) {
+                postRenderDispatcher.flushRenderedFrame(performance.now());
+            }
+        },
+        { phase: 'finish', priority: sceneTimeFramePriority },
     );
 
     const contextValue = useMemo<SceneTimeContextValue>(
