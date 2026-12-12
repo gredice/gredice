@@ -1,13 +1,12 @@
 import * as THREE from 'three';
-import {
-    type PlantLodLevel,
-    resolvePlantLodLevelWithHysteresis,
-} from '../../generators/plant/lib/plantLod';
+import type { PlantLodLevel } from '../../generators/plant/lib/plantLod';
+import type { CameraFrame } from '../../spatial/cameraFrame';
 
 const FIELD_HORIZONTAL_BOUNDS_MARGIN = 0.4;
 const MINIMUM_PLANT_HEIGHT = 0.25;
-export const HIGH_QUALITY_PLANT_NEAR_THRESHOLD = 0.08;
-export const HIGH_QUALITY_PLANT_NEAR_HYSTERESIS = 0.008;
+const MID_ENTER_PIXELS = 16;
+const MID_EXIT_PIXELS = 12;
+const NEAR_EXIT_RATIO = 0.8;
 
 export type GeneratedPlantFieldBoundsInput = {
     approximatePlantHeight: number;
@@ -30,40 +29,50 @@ export function getGeneratedPlantBatchKey({
         : `${plantType}:${lodLevel}:background`;
 }
 
+/**
+ * A camera-facing card's longest edge in CSS pixels. Derive clip W from
+ * the existing camera frame so perspective views have depth falloff too.
+ * Resolution scaling and device pixel ratio should never trigger a swap.
+ */
+export function projectGeneratedPlantSize(
+    frame: CameraFrame,
+    position: THREE.Vector3,
+    extent: number,
+) {
+    const m = frame.viewProjection.elements;
+    const w =
+        m[3] * position.x + m[7] * position.y + m[11] * position.z + m[15];
+    if (w <= 0) return 0;
+    return (
+        (extent *
+            Math.abs(frame.projection.elements[5]) *
+            frame.viewport.height) /
+        (2 * w)
+    );
+}
+
 export function resolveGeneratedPlantFieldLod({
-    cameraZoom,
     currentLevel,
     focusActive,
     isSelectedRaisedBed,
-    nearHysteresis,
-    nearThreshold,
-    screenOccupancy,
+    nearPixels,
+    projectedPixels,
 }: {
-    cameraZoom: number;
     currentLevel: PlantLodLevel;
     focusActive: boolean;
     isSelectedRaisedBed: boolean;
-    nearHysteresis?: number;
-    nearThreshold?: number;
-    screenOccupancy: number;
+    nearPixels: number;
+    projectedPixels: number;
 }): PlantLodLevel {
-    if (focusActive && isSelectedRaisedBed) {
-        return 'near';
-    }
+    if (focusActive && isSelectedRaisedBed) return 'near';
 
-    const resolvedLevel = resolvePlantLodLevelWithHysteresis({
-        cameraZoom,
-        currentLevel,
-        nearHysteresis,
-        nearThreshold,
-        screenOccupancy,
-    });
+    const enterGeometry =
+        currentLevel === 'near' ? nearPixels * NEAR_EXIT_RATIO : nearPixels;
+    if (!focusActive && projectedPixels >= enterGeometry) return 'near';
 
-    if (resolvedLevel === 'near' && focusActive) {
-        return 'mid';
-    }
-
-    return resolvedLevel;
+    const enterSprite =
+        currentLevel === 'far' ? MID_ENTER_PIXELS : MID_EXIT_PIXELS;
+    return projectedPixels >= enterSprite ? 'mid' : 'far';
 }
 
 export function buildGeneratedPlantRaisedBedBounds(

@@ -216,7 +216,24 @@ describe('generated plant shader prewarm', () => {
             getProgramKeys(midBillboard),
         );
 
-        const cards = [billboard, midBillboard, singleMidBillboard];
+        const sprite = meshesByVariant.get('sprite');
+        const cloudSprite = meshesByVariant.get('sprite-cloud');
+        assert.ok(sprite && cloudSprite);
+        assert.ok(sprite.geometry.hasAttribute('instanceTile'));
+        assert.ok(cloudSprite.geometry.hasAttribute('instanceCenter'));
+        assert.ok(!Array.isArray(sprite.material));
+        assert.ok(!Array.isArray(cloudSprite.material));
+        assert.equal(
+            cloudSprite.material.customProgramCacheKey(),
+            `${sprite.material.customProgramCacheKey()}|gredice-cloud-shadow-ellipses-v1`,
+        );
+        const cards = [
+            billboard,
+            midBillboard,
+            singleMidBillboard,
+            sprite,
+            cloudSprite,
+        ];
         const cardKeys = cards.map(getProgramKeys);
         const customShaderMaterials = meshes.flatMap((mesh) => {
             if (cards.includes(mesh)) return [];

@@ -1,87 +1,99 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
+import { getCameraFrame } from '../../spatial/cameraFrame';
+import { getGeneratedPlantDetailPolicy } from './generatedPlantDetailBudget';
 import {
     buildGeneratedPlantRaisedBedBounds,
     getGeneratedPlantBatchKey,
-    HIGH_QUALITY_PLANT_NEAR_HYSTERESIS,
-    HIGH_QUALITY_PLANT_NEAR_THRESHOLD,
     isGeneratedPlantRaisedBedGroupVisible,
+    projectGeneratedPlantSize,
     resolveGeneratedPlantFieldLod,
 } from './generatedPlantFieldLod';
 
-test('selected raised beds keep exact near detail throughout close-up', () => {
+const overview = {
+    currentLevel: 'far',
+    focusActive: false,
+    isSelectedRaisedBed: false,
+    nearPixels: getGeneratedPlantDetailPolicy('medium').nearPixels,
+} as const;
+
+test('selected raised beds keep exact detail and background plants stay on cards during close-up', () => {
     assert.equal(
         resolveGeneratedPlantFieldLod({
-            cameraZoom: 20,
-            currentLevel: 'far',
+            ...overview,
             focusActive: true,
             isSelectedRaisedBed: true,
-            screenOccupancy: 0.001,
+            projectedPixels: 1,
         }),
         'near',
     );
-});
-
-test('close-up zoom cannot promote a background raised bed to near', () => {
     assert.equal(
         resolveGeneratedPlantFieldLod({
-            cameraZoom: 300,
+            ...overview,
             currentLevel: 'near',
             focusActive: true,
-            isSelectedRaisedBed: false,
-            screenOccupancy: 1,
+            projectedPixels: 300,
         }),
         'mid',
     );
 });
 
-test('normal view can request exact detail within the global budget', () => {
-    assert.equal(
-        resolveGeneratedPlantFieldLod({
-            cameraZoom: 180,
-            currentLevel: 'far',
-            focusActive: false,
-            isSelectedRaisedBed: false,
-            screenOccupancy: 0.001,
-        }),
-        'near',
-    );
-    assert.equal(
-        resolveGeneratedPlantFieldLod({
-            cameraZoom: 0,
-            currentLevel: 'far',
-            focusActive: false,
-            isSelectedRaisedBed: false,
-            screenOccupancy: 0.06,
-        }),
-        'mid',
-    );
+test('one zoom step at 180 no longer promotes the entire mixed bed', () => {
+    const camera = new THREE.OrthographicCamera(-640, 640, 360, -360);
+    for (const zoom of [179, 180]) {
+        camera.zoom = zoom;
+        camera.updateProjectionMatrix();
+        const frame = getCameraFrame(camera, { width: 1280, height: 720 });
+        const at = new THREE.Vector3(0, 0, -1);
+        assert.deepEqual(
+            [0.07, 0.35, 0.7].map((extent) =>
+                resolveGeneratedPlantFieldLod({
+                    ...overview,
+                    projectedPixels: projectGeneratedPlantSize(
+                        frame,
+                        at,
+                        extent,
+                    ),
+                }),
+            ),
+            ['far', 'mid', 'near'],
+        );
+    }
 });
 
-test('High quality requests detail from a wider normal-view range', () => {
-    assert.equal(
+test('a perspective view resolves the same crop by distance to the camera', () => {
+    const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.01, 100);
+    const frame = getCameraFrame(camera, { width: 1280, height: 720 });
+    const projected = (z: number) =>
+        projectGeneratedPlantSize(frame, new THREE.Vector3(0, 0, z), 0.3);
+    assert.ok(Math.abs(projected(-2) - projected(-1) / 2) < 0.0001);
+    assert.equal(projected(1), 0);
+    assert.equal(projected(0), 0);
+});
+
+test('cards and geometry have distinct entry and exit sizes across quality tiers', () => {
+    const resolve = (
+        projectedPixels: number,
+        currentLevel: 'far' | 'mid' | 'near',
+        tier: 'medium' | 'low' | 'high' = 'medium',
+    ) =>
         resolveGeneratedPlantFieldLod({
-            cameraZoom: 0,
-            currentLevel: 'far',
-            focusActive: false,
-            isSelectedRaisedBed: false,
-            screenOccupancy: 0.095,
-        }),
-        'mid',
-    );
-    assert.equal(
-        resolveGeneratedPlantFieldLod({
-            cameraZoom: 0,
-            currentLevel: 'far',
-            focusActive: false,
-            isSelectedRaisedBed: false,
-            nearHysteresis: HIGH_QUALITY_PLANT_NEAR_HYSTERESIS,
-            nearThreshold: HIGH_QUALITY_PLANT_NEAR_THRESHOLD,
-            screenOccupancy: 0.095,
-        }),
-        'near',
-    );
+            ...overview,
+            currentLevel,
+            projectedPixels,
+            nearPixels: getGeneratedPlantDetailPolicy(tier).nearPixels,
+        });
+    assert.equal(resolve(14, 'far'), 'far');
+    assert.equal(resolve(16, 'far'), 'mid');
+    assert.equal(resolve(14, 'mid'), 'mid');
+    assert.equal(resolve(11, 'mid'), 'far');
+    assert.equal(resolve(70, 'mid'), 'mid');
+    assert.equal(resolve(70, 'near'), 'near');
+    assert.equal(resolve(62, 'near'), 'mid');
+    assert.equal(resolve(70, 'mid', 'high'), 'near');
+    assert.equal(resolve(82, 'mid', 'low'), 'mid');
+    assert.equal(resolve(100, 'mid', 'low'), 'near');
 });
 
 test('raised-bed bounds cover field spread and tall plants', () => {

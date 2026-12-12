@@ -222,7 +222,12 @@ const highTargetOperationVisualHighlightObjectCount = 2;
 const highTargetOperationVisualLegacyObjectCount = 452;
 const highTargetOperationVisualRenderedObjectLimit = 64;
 const highTargetGeneratedPlantDetailInstanceBudget = 179;
-const highTargetBudgetedGeneratedPlantClusterTriangleCount = 2_740;
+// At the scripted zoom, only the four single-plant cucumber fields in
+// each bed reach the geometry threshold. Everything else fits a sprite.
+const highTargetFoliageDetailCount = 3 * 4;
+const highTargetFoliageSpriteCount =
+    highTargetExpectedGeneratedPlantInstanceCount -
+    highTargetFoliageDetailCount;
 const highTargetWeatherSurfaceExpectations = {
     // Rain draws no wet overlay copy in either mode (the instanced block
     // overlay was retired, GAME_ART.md "Weather > Rain and heavy rain"):
@@ -3858,8 +3863,14 @@ async function runScenarioMotion(page, scenario, sampleMs) {
     const centerY = canvasBox.y + canvasBox.height * 0.52;
     const startedAt = Date.now();
     if (scenario.motion === 'foliage-detail-zoom') {
-        await page.mouse.move(centerX, centerY);
-        await page.mouse.wheel(0, -920);
+        // Anchor at the exact center so the zoom keeps all three beds in
+        // view. Chromium divides the injected wheel delta by the device
+        // scale factor. The intended -920 CSS pixels take zoom 100 to 251.
+        await page.mouse.move(
+            canvasBox.x + canvasBox.width / 2,
+            canvasBox.y + canvasBox.height / 2,
+        );
+        await page.mouse.wheel(0, -920 * scenario.dpr);
         await wait(sampleMs);
         return null;
     }
@@ -9587,6 +9598,8 @@ async function measureScenario(browser, baseUrl, scenario, options) {
                         return (
                             profile?.generatedPlantClusterInstanceCount ===
                                 expectedClusterCount &&
+                            profile.generatedPlantSpriteInstanceCount ===
+                                expectedClusterCount &&
                             profile.generatedPlantRenderNearInstanceCount ===
                                 expectedDetailCount &&
                             profile.generatedPlantDetailedInstanceCount ===
@@ -9596,11 +9609,8 @@ async function measureScenario(browser, baseUrl, scenario, options) {
                         );
                     },
                     {
-                        expectedClusterCount:
-                            highTargetExpectedGeneratedPlantInstanceCount -
-                            highTargetGeneratedPlantDetailInstanceBudget,
-                        expectedDetailCount:
-                            highTargetGeneratedPlantDetailInstanceBudget,
+                        expectedClusterCount: highTargetFoliageSpriteCount,
+                        expectedDetailCount: highTargetFoliageDetailCount,
                     },
                     { timeout: 90_000 },
                 );
@@ -9614,6 +9624,8 @@ async function measureScenario(browser, baseUrl, scenario, options) {
                             profile?.generatedPlantDetailAdmittedInstanceCount,
                         clusterInstances:
                             profile?.generatedPlantClusterInstanceCount,
+                        spriteInstances:
+                            profile?.generatedPlantSpriteInstanceCount,
                         detailedInstances:
                             profile?.generatedPlantDetailedInstanceCount,
                         nearInstances:
@@ -11610,6 +11622,9 @@ async function measureScenario(browser, baseUrl, scenario, options) {
                     : null,
             generatedPlantClusterInstanceCount: numberOrNull(
                 metadata.generatedPlantClusterInstanceCount,
+            ),
+            generatedPlantSpriteInstanceCount: numberOrNull(
+                metadata.generatedPlantSpriteInstanceCount,
             ),
             generatedPlantClusterPrimitiveTriangleCount: numberOrNull(
                 metadata.generatedPlantClusterPrimitiveTriangleCount,
@@ -15462,9 +15477,18 @@ function evaluateHighTargetAcceptance({
         1,
         Math.floor((sample.elapsedMs ?? 0) / 1_000),
     );
-    // Details includes 5 birds/mammals plus 1 bee, 5 ladybugs and 2 butterflies.
+    // The longer foliage zoom can cross the 14s butterfly spawn cooldown.
+    // Each of its two habitats starts with one visitor and can reach two.
+    const foliageZoom =
+        requested.mode === 'details' &&
+        requested.motion === 'foliage-detail-zoom';
+    const butterflyCount =
+        runtime?.actorGroundingShadowSpeciesCounts?.butterfly;
+    // Details also includes 5 birds/mammals, 1 bee and 5 ladybugs.
     const expectedActorGroundingShadowCount =
-        requested.mode === 'details' ? 13 : 4;
+        requested.mode === 'details'
+            ? 11 + (foliageZoom ? (butterflyCount ?? 0) : 2)
+            : 4;
     const checks = [
         exact('highTargetQualityRequest', requested.quality, 'high'),
         exact('highTargetQualityTier', runtime?.qualityTier, 'high'),
@@ -15561,27 +15585,27 @@ function evaluateHighTargetAcceptance({
                   exact(
                       'highTargetFoliageRequestedInstances',
                       runtime?.generatedPlantDetailRequestedInstanceCount,
-                      highTargetExpectedGeneratedPlantInstanceCount,
+                      highTargetFoliageDetailCount,
                   ),
                   exact(
                       'highTargetFoliageAdmittedBeds',
                       runtime?.generatedPlantDetailAdmittedBedCount,
-                      1,
+                      3,
                   ),
                   exact(
                       'highTargetFoliageAdmittedInstances',
                       runtime?.generatedPlantDetailAdmittedInstanceCount,
-                      highTargetGeneratedPlantDetailInstanceBudget,
+                      highTargetFoliageDetailCount,
                   ),
                   exact(
                       'highTargetFoliageUsedBudget',
                       runtime?.generatedPlantDetailUsedBudgetInstanceCount,
-                      highTargetGeneratedPlantDetailInstanceBudget,
+                      highTargetFoliageDetailCount,
                   ),
                   exact(
                       'highTargetFoliageDemotedBeds',
                       runtime?.generatedPlantDetailDemotedBedCount,
-                      2,
+                      0,
                   ),
                   exact(
                       'highTargetFoliageSelectedOverflow',
@@ -15591,30 +15615,28 @@ function evaluateHighTargetAcceptance({
                   exact(
                       'highTargetFoliageNearFields',
                       runtime?.generatedPlantNearFieldCount,
-                      18,
+                      highTargetFoliageDetailCount,
                   ),
                   exact(
                       'highTargetFoliageNearInstances',
                       runtime?.generatedPlantNearInstanceCount,
-                      highTargetGeneratedPlantDetailInstanceBudget,
+                      highTargetFoliageDetailCount,
                   ),
                   exact(
                       'highTargetFoliageClusterFields',
-                      (runtime?.generatedPlantMidFieldCount ?? 0) +
-                          (runtime?.generatedPlantFarFieldCount ?? 0),
-                      highTargetExpectedGeneratedPlantFieldCount - 18,
+                      runtime?.generatedPlantMidFieldCount,
+                      highTargetExpectedGeneratedPlantFieldCount -
+                          highTargetFoliageDetailCount,
                   ),
                   exact(
                       'highTargetFoliageClusterLodInstances',
-                      (runtime?.generatedPlantMidInstanceCount ?? 0) +
-                          (runtime?.generatedPlantFarInstanceCount ?? 0),
-                      highTargetExpectedGeneratedPlantInstanceCount -
-                          highTargetGeneratedPlantDetailInstanceBudget,
+                      runtime?.generatedPlantMidInstanceCount,
+                      highTargetFoliageSpriteCount,
                   ),
                   exact(
                       'highTargetFoliageDetailedRenderInstances',
                       runtime?.generatedPlantDetailedInstanceCount,
-                      highTargetGeneratedPlantDetailInstanceBudget,
+                      highTargetFoliageDetailCount,
                   ),
                   exact(
                       'highTargetFoliagePendingDetailInstances',
@@ -15624,21 +15646,27 @@ function evaluateHighTargetAcceptance({
                   exact(
                       'highTargetFoliageClusterInstances',
                       runtime?.generatedPlantClusterInstanceCount,
-                      highTargetExpectedGeneratedPlantInstanceCount -
-                          highTargetGeneratedPlantDetailInstanceBudget,
+                      highTargetFoliageSpriteCount,
+                  ),
+                  exact(
+                      'highTargetFoliageSpriteInstances',
+                      runtime?.generatedPlantSpriteInstanceCount,
+                      highTargetFoliageSpriteCount,
                   ),
                   exact(
                       'highTargetFoliageClusterPrimitiveTriangles',
                       runtime?.generatedPlantClusterPrimitiveTriangleCount,
-                      highTargetBudgetedGeneratedPlantClusterTriangleCount,
+                      highTargetFoliageSpriteCount * 2,
                   ),
-                  range(
+                  exact(
                       'highTargetFoliageRenderBatches',
                       runtime?.generatedPlantRenderBatchCount,
-                      3,
-                      12,
+                      2,
                   ),
               ]
+            : []),
+        ...(foliageZoom
+            ? [range('highTargetFoliageButterflies', butterflyCount, 2, 4)]
             : []),
         exact(
             'highTargetActorGroundingShadowCount',
