@@ -337,6 +337,15 @@ records seven refreshed renderer hashes and adds the frame provider,
 weather camera and projection modules to the tracked inputs. The approved
 images and review decisions are unchanged.
 
+The [timber recapture](autumn-starter-pack-review-2026/shared-timber-recapture.json)
+for #5919 updates Harvest Corner (orchard crate and scarecrow) and Evening
+Seat (enamel lamp). All 48 scenes and both previews changed from the
+previous WebGL 2 capture. The refreshed records also reflect the seasonal
+wildflower density from #6015. The layouts and included items stayed the
+same. All 25 Woodland Path images matched the previous run, so its archived
+images and records remain in place. This update records no new owner
+approval and leaves the offers retired.
+
 The read-only public export observed **2026-10-02T18:28:09Z**, SHA256 `8c4fff1ebe0a5ac9f90f9ba52436d263c70b16f9cb5a85f1cc018b4674c88cde`, contained 144 rows. It was a CDN-cached public response (`X-Vercel-Cache: HIT`, `Age: 108`, `Cache-Control: public, max-age=3600`), not a direct database audit. Among the twelve included models, only StoneMedium (140, 5 sunflowers) and EnamelGardenLamp (758, 80 sunflowers) were present. Preparation is blocked for all three products by the other ten missing models. These observations are dated evidence, not configured production prices or IDs.
 
 Tests use an explicitly synthetic directory and published fixture versions solely inside isolated PGlite service/repository tests and browser mocks. They cover all three derived products: four-unit grants, partial exact placement, readback, independent repeat purchases, placement after catalogue withdrawal without extra charge and original-value idempotent refund. Three actual storefront card reviews cover mobile/keyboard input, precise pieces, excluded scenery, individual prices without invented savings and no automatic purchase/placement.
