@@ -15,8 +15,8 @@
     },
     {
       "path": "assets/game-assets/AutumnFenceGate.blend",
-      "bytes": 130639,
-      "sha256": "ebe1df3edad0fd705b07bf3cc69f3446f2534bedcf8f4da73491443f598660df"
+      "bytes": 129851,
+      "sha256": "17d93a7240b0ef072b9494ae91d70c832315fe41a54742731da0e3f1973b0b34"
     }
   ],
   "models": [
@@ -44,8 +44,8 @@
       "name": "AutumnFenceGate",
       "path": "apps/garden/public/assets/models/AutumnFenceGate.glb",
       "bytes": 72340,
-      "sha256": "a788947e18e7c149fd2950ee8a3dfe401edea9146726c30fb4b873dcbd0446b8",
-      "url": "https://vrt.gredice.com/assets/models/AutumnFenceGate.glb?v=a788947e18e7",
+      "sha256": "42a7a3d22b3ee7b074257a439f139b670eb9bc2c6fcbd6538717071c7fff3707",
+      "url": "https://vrt.gredice.com/assets/models/AutumnFenceGate.glb?v=42a7a3d22b3e",
       "triangles": 2348,
       "meshCount": 3,
       "materialCount": 3
@@ -230,53 +230,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/AutumnFenceGate.webp",
-          "bytes": 9058,
-          "sha256": "0bcc710922603ecd59088609170ad5c48644e505eaefef302b2a615813d4f1f4"
+          "bytes": 9622,
+          "sha256": "9c4522049558fc8c15ebf614036da640e286726171a481e78d0030f496bef452"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnFenceGate_1.webp",
-          "bytes": 9058,
-          "sha256": "0bcc710922603ecd59088609170ad5c48644e505eaefef302b2a615813d4f1f4"
+          "bytes": 9622,
+          "sha256": "9c4522049558fc8c15ebf614036da640e286726171a481e78d0030f496bef452"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnFenceGate_2.webp",
-          "bytes": 9946,
-          "sha256": "922fd5136f0e99337f285d1f772fc8168b92f28df48b3933b5df2f0c891bea35"
+          "bytes": 10976,
+          "sha256": "c6003f9a1b1ab69deb2ac8dfddacf66ceaa710aa37f9eb0edc1d4a7623dbded7"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnFenceGate_3.webp",
-          "bytes": 9370,
-          "sha256": "761a9659a1bec40c7cec69dc6b946c0ac2c13f09540553a2e748c4582c601714"
+          "bytes": 9958,
+          "sha256": "6ac122c7880e2e5ff699c1c85945ca2ed4aa1230683b69f5fcdefcd69dae3a67"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnFenceGate_4.webp",
-          "bytes": 10008,
-          "sha256": "a9ac5d245cd541906dd02126adc261c0024cf761efcc4a0b3cfeda27ea009152"
+          "bytes": 10986,
+          "sha256": "9efca5bafe3c9da544088cdce80623c82b46eb16ad557a4a1da760486710823f"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnFenceGate.webp",
-          "bytes": 2638,
-          "sha256": "d340dfcfeee0319a358db0254653a72aa2ee17aadebae5bf724ca5c0879f947d"
+          "bytes": 2836,
+          "sha256": "43f3b733924e337276492ad366ec91f4bbec3969cc14ad80febdcefee0fc192a"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnFenceGate_1.webp",
-          "bytes": 2638,
-          "sha256": "d340dfcfeee0319a358db0254653a72aa2ee17aadebae5bf724ca5c0879f947d"
+          "bytes": 2836,
+          "sha256": "43f3b733924e337276492ad366ec91f4bbec3969cc14ad80febdcefee0fc192a"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnFenceGate_2.webp",
-          "bytes": 2310,
-          "sha256": "85cc4d5c576b1840367b9ebd6df31928d866e57d04180aaf943d5aa991945d1b"
+          "bytes": 2372,
+          "sha256": "4907fb9f95dd1ce60b8f0d3f672cb82bdc661841163408ff974dfaefd22537c1"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnFenceGate_3.webp",
-          "bytes": 2620,
-          "sha256": "268e6165dce66a5262c49047f0888b7c06468413f4bd204187162824cc2e6ebe"
+          "bytes": 2672,
+          "sha256": "910640e0bea074f881b10419ae9c26336de5650b479adabf2246e06d7ee40f96"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnFenceGate_4.webp",
-          "bytes": 2232,
-          "sha256": "25ee0bf0d6e3bbb84d47a4359d61243a64244442ac7f66d47e850e041eb023b9"
+          "bytes": 2308,
+          "sha256": "f640c7412db1382c86f9e39967ead897944eec3441b85bf1bb0444e87167e3b5"
         }
       ]
     }

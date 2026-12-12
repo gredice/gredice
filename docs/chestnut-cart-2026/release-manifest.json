@@ -4,16 +4,16 @@
   "snapshotDate": "2026-10-22T12:00:00+02:00",
   "source": {
     "path": "assets/game-assets/ChestnutRoastingCart.blend",
-    "bytes": 170990,
-    "sha256": "6b74c4e5c697ea034b280ae6bfeaae7c5f5ed5c1cb516d7f9a80f64b8895a602"
+    "bytes": 170923,
+    "sha256": "81b2ae817ac06cf895ad5aa3f1d0d7a64bc43db0caae7d397969709f6bcc8092"
   },
   "models": [
     {
       "name": "ChestnutRoastingCart",
       "path": "apps/garden/public/assets/models/ChestnutRoastingCart.glb",
-      "bytes": 184420,
-      "sha256": "d702158b838c3e3a48cff554b24d63264c666432cd1907a02aa0b23731af30e5",
-      "url": "https://vrt.gredice.com/assets/models/ChestnutRoastingCart.glb?v=d702158b838c",
+      "bytes": 179800,
+      "sha256": "2ffb284425e12e844167bbdfb5345d2de48e362f59527165d500d8dc117e1ed6",
+      "url": "https://vrt.gredice.com/assets/models/ChestnutRoastingCart.glb?v=2ffb284425e1",
       "triangles": 5388,
       "trianglesByMesh": {
         "ChestnutRoastingCart_Cart": 3016,
@@ -50,53 +50,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/ChestnutRoastingCart.webp",
-          "bytes": 24146,
-          "sha256": "fe93e269c167230e9cda24a3e9cc4caa7403896d2a922c6c8dda979bdce1ab97"
+          "bytes": 27842,
+          "sha256": "b4374b99cbab9cf9a22594ae242bc4b3b983f6420c500e01d51812385461cb51"
         },
         {
           "path": "apps/www/public/assets/blocks/ChestnutRoastingCart_1.webp",
-          "bytes": 24146,
-          "sha256": "fe93e269c167230e9cda24a3e9cc4caa7403896d2a922c6c8dda979bdce1ab97"
+          "bytes": 27842,
+          "sha256": "b4374b99cbab9cf9a22594ae242bc4b3b983f6420c500e01d51812385461cb51"
         },
         {
           "path": "apps/www/public/assets/blocks/ChestnutRoastingCart_2.webp",
-          "bytes": 26714,
-          "sha256": "c122bf356acc4cb903fc3e0c6450dd91188a5acd2903396737904c96a21e693d"
+          "bytes": 31452,
+          "sha256": "9ed27d4392b4c234edf435f72edd27a377f7c38dcd990d6d263bd3a9ab52b6b7"
         },
         {
           "path": "apps/www/public/assets/blocks/ChestnutRoastingCart_3.webp",
-          "bytes": 21490,
-          "sha256": "04d9de96d1da23907e6ef41ce8ec5d9f5761ae2e3500cf824ceb518b427918ce"
+          "bytes": 24170,
+          "sha256": "cd2007c6ccba92a52b4ed4be0c247740faf3992cf12baa43f1de05a1d30b7c1b"
         },
         {
           "path": "apps/www/public/assets/blocks/ChestnutRoastingCart_4.webp",
-          "bytes": 22948,
-          "sha256": "ede44fcc98009e5ea6b0c68441d0f3d13a7c24fdb6574adff224acf07300d568"
+          "bytes": 27174,
+          "sha256": "7fab078131bf41805bed081557e89848e845c9523f6489333629a7a5ae073a2e"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/ChestnutRoastingCart.webp",
-          "bytes": 4544,
-          "sha256": "635b7aab1b553b62d3b10706871c2f40f9a509458321658495fad77fbcfcd8fe"
+          "bytes": 5328,
+          "sha256": "95dca0aacdf64a1dd08549bb8bbed55084d114efb8cc3c896e5521ab64f0b1ce"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/ChestnutRoastingCart_1.webp",
-          "bytes": 4544,
-          "sha256": "635b7aab1b553b62d3b10706871c2f40f9a509458321658495fad77fbcfcd8fe"
+          "bytes": 5328,
+          "sha256": "95dca0aacdf64a1dd08549bb8bbed55084d114efb8cc3c896e5521ab64f0b1ce"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/ChestnutRoastingCart_2.webp",
-          "bytes": 4114,
-          "sha256": "9d7a3e331e3a400e03ad05d97ad7944fbf49920ef1ac46c7f7f6aee2b745a484"
+          "bytes": 4658,
+          "sha256": "c89d679891d8897bc448f990d9ce87985705640f9461ef4721a620d6a18e24d0"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/ChestnutRoastingCart_3.webp",
-          "bytes": 4168,
-          "sha256": "6cbc63ce485484ff34eaa4aa7fc4f6dec6b8a5da900cbf6b5f160ce889c45c51"
+          "bytes": 4948,
+          "sha256": "78bd3411de28fc39d44f7de3bf2157c12feba44b88ea2c3de3e8c40b326ad096"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/ChestnutRoastingCart_4.webp",
-          "bytes": 3958,
-          "sha256": "a9cf01d9ec9f461b19b05f60d63ec41c43924adc6f9eec4b478c5477b45a6d10"
+          "bytes": 4582,
+          "sha256": "c26a6dc5423185bc6e4311cbf14ca678c051d3085d5f8cfec71ec96a62608474"
         }
       ]
     }
