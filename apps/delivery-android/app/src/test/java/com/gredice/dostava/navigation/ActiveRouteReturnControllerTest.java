@@ -215,7 +215,6 @@ public final class ActiveRouteReturnControllerTest {
         @Override
         public void recordNavigationHandoff(
                 long routeRevision,
-                String navigationId,
                 String kind,
                 String resultCode
         ) { }

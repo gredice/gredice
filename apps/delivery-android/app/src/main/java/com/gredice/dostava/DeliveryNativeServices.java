@@ -15,6 +15,9 @@ import com.gredice.dostava.navigation.CarActiveRouteReturnNotifier;
 import com.gredice.dostava.navigation.NavigationHandoffStore;
 import com.gredice.dostava.navigation.SharedPreferencesNavigationHandoffStore;
 
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -29,13 +32,16 @@ public final class DeliveryNativeServices {
     private final NavigationHandoffStore navigationHandoffStore;
     private final ActiveRouteReturnController quickReturnController;
     private final ExecutorService executor;
+    private final Executor main;
+    private final Set<Runnable> sessionListeners = new CopyOnWriteArraySet<>();
 
     private DeliveryNativeServices(Context context) {
+        main = context.getMainExecutor();
         credentialStore = new EncryptedNativeCredentialStore(context);
-        DeliveryNativeApiClient apiClient = new DeliveryNativeApiClient();
+        routeTelemetry = new LogcatDeliveryRouteTelemetry();
+        DeliveryNativeApiClient apiClient = new DeliveryNativeApiClient(routeTelemetry);
         sessionManager = new NativeSessionManager(credentialStore, apiClient);
         executor = Executors.newCachedThreadPool();
-        routeTelemetry = new LogcatDeliveryRouteTelemetry();
         navigationHandoffStore = new SharedPreferencesNavigationHandoffStore(context);
         quickReturnController = new ActiveRouteReturnController(
                 new CarActiveRouteReturnNotifier(context),
@@ -91,10 +97,28 @@ public final class DeliveryNativeServices {
         return executor;
     }
 
-    public void logout() {
-        quickReturnController.cancelForLogout();
-        sessionManager.logout();
+    public void addSessionListener(Runnable listener) {
+        sessionListeners.add(listener);
+    }
+
+    public void removeSessionListener(Runnable listener) {
+        sessionListeners.remove(listener);
+    }
+
+    public void onPhoneSessionChanged() {
         stopRepository.clear();
-        navigationHandoffStore.clear();
+        main.execute(() -> sessionListeners.forEach(Runnable::run));
+    }
+
+    public void logout() {
+        sessionManager.logout(() -> {
+            onPhoneSessionChanged();
+            quickReturnController.cancelForLogout();
+            try {
+                navigationHandoffStore.clear();
+            } catch (RuntimeException ignored) {
+                // Storage failure must not prevent server revocation.
+            }
+        });
     }
 }

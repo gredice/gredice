@@ -55,6 +55,9 @@ public final class NativeSessionManager {
         try {
             return request.execute(attemptedToken);
         } catch (ApiFailure failure) {
+            if (failure.getStatusCode() == 403) {
+                clearLocalSessionAfterUnauthorized(attemptedToken);
+            }
             if (failure.getStatusCode() != 401) throw failure;
         }
 
@@ -62,27 +65,33 @@ public final class NativeSessionManager {
         try {
             return request.execute(refreshedToken);
         } catch (ApiFailure failure) {
-            if (failure.getStatusCode() == 401) {
-                clearLocalSessionAfterUnauthorized();
+            if (failure.getStatusCode() == 401 || failure.getStatusCode() == 403) {
+                clearLocalSessionAfterUnauthorized(refreshedToken);
             }
             throw failure;
         }
     }
 
     public void logout() {
+        logout(() -> { });
+    }
+
+    public void logout(Runnable onLocalLogout) {
         try {
             beginCredentialOperation();
         } catch (ApiFailure interrupted) {
             clearLocalSession();
+            onLocalLogout.run();
             return;
         }
         try {
             String refreshToken = credentialStore.getRefreshToken();
+            clearLocalSession();
+            onLocalLogout.run();
             if (refreshToken != null) authApi.revoke(refreshToken);
         } catch (ApiFailure ignored) {
             // Local removal is authoritative for this device even when offline.
         } finally {
-            clearLocalSession();
             endCredentialOperation();
         }
     }
@@ -95,15 +104,17 @@ public final class NativeSessionManager {
         credentialStore.clearSession();
     }
 
-    private void clearLocalSessionAfterUnauthorized() {
+    private void clearLocalSessionAfterUnauthorized(String failedToken) {
         try {
             beginCredentialOperation();
         } catch (ApiFailure interrupted) {
-            clearLocalSession();
+            // A canceled route worker did not acquire the credential lock.
+            // The ongoing pairing or rotation owns the session until it finishes.
             return;
         }
         try {
-            clearLocalSession();
+            // A late response cannot sign out a newly paired session.
+            if (failedToken.equals(accessToken)) clearLocalSession();
         } finally {
             endCredentialOperation();
         }

@@ -67,6 +67,8 @@ public final class NativeAuthProtocolTest {
                 NativeAuthProtocol.REDIRECT_URI + base + request.getState()
                         + "&access_token=forbidden",
                 NativeAuthProtocol.REDIRECT_URI + "?code=" + CODE,
+                "https://dostava.gredice.com/android%2Fauth/callback" + base + request.getState(),
+                NativeAuthProtocol.REDIRECT_URI + base + request.getState() + "&",
                 NativeAuthProtocol.REDIRECT_URI + base + request.getState()
                         + "&state=" + request.getState()
         }) {

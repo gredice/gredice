@@ -87,6 +87,11 @@ public final class DeliveryRouteStateReducer {
         );
     }
 
+    static boolean isFresh(DeliveryRouteSnapshot snapshot, long nowMillis) {
+        long age = nowMillis - snapshot.getVerifiedAtMillis();
+        return age >= 0 && age <= FRESH_CACHE_MILLIS;
+    }
+
     private DeliveryRouteViewState offline(
             DeliveryRouteSnapshot snapshot,
             long nowMillis,
@@ -94,8 +99,7 @@ public final class DeliveryRouteStateReducer {
             String errorCode
     ) {
         if (snapshot.getStops().isEmpty()) return empty(sessionBinding);
-        long age = Math.max(0, nowMillis - snapshot.getVerifiedAtMillis());
-        DeliveryRouteStatus status = age <= FRESH_CACHE_MILLIS
+        DeliveryRouteStatus status = isFresh(snapshot, nowMillis)
                 ? DeliveryRouteStatus.FRESH_OFFLINE
                 : DeliveryRouteStatus.STALE_OFFLINE;
         return state(status, snapshot, sessionBinding, errorCode);

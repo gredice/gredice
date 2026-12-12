@@ -72,7 +72,7 @@ public final class NativeAuthProtocol {
                 || !"dostava.gredice.com".equals(uri.getHost())
                 || uri.getPort() != -1
                 || uri.getUserInfo() != null
-                || !"/android/auth/callback".equals(uri.getPath())
+                || !"/android/auth/callback".equals(uri.getRawPath())
                 || uri.getFragment() != null) {
             return CallbackResult.failure("CALLBACK_INVALID");
         }
@@ -108,7 +108,7 @@ public final class NativeAuthProtocol {
             return null;
         }
         Map<String, String> values = new HashMap<>();
-        for (String pair : rawQuery.split("&")) {
+        for (String pair : rawQuery.split("&", -1)) {
             int separator = pair.indexOf('=');
             if (separator <= 0) return null;
             String key = decode(pair.substring(0, separator));

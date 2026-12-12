@@ -164,6 +164,7 @@ jobs:
               - packages/ui/**
             app_delivery_android:
               - .github/workflows/android*.yml
+              - .github/workflows/delivery-android-emulator.yml
               - apps/delivery-android/**
               - apps/delivery/app/icon.svg
               - apps/delivery/app/manifest.json
@@ -173,6 +174,9 @@ jobs:
               - scripts/render-svg-png.swift
               - scripts/validate-android-store-listing.mjs
               - scripts/validate-delivery-car-contract.mjs
+              - scripts/delivery-play-*.mjs
+              - scripts/delivery-android.integration.ts
+              - scripts/*delivery-android*.sh
             app_app:
               - scripts/block-image-version.ts
               - scripts/operation-cover-assets.ts
@@ -205,6 +209,9 @@ jobs:
               - scripts/ci-font-fixtures.cjs
               - scripts/ci-api-fixtures.mjs
               - apps/api/**
+              - apps/delivery-android/app/src/androidTest/assets/reviewer-route.json
+              - scripts/delivery-play-reviewer.mjs
+              - scripts/delivery-android.integration.ts
               - packages/auth/**
               - packages/directory-types/**
               - packages/email/**

@@ -78,6 +78,39 @@ public final class NativeSessionManagerTest {
     }
 
     @Test
+    public void canceledForbiddenResponseCannotClearCredentialsDuringRotation() throws Exception {
+        FakeStore store = new FakeStore();
+        FakeApi api = new FakeApi();
+        NativeSessionManager manager = new NativeSessionManager(store, api, () -> 10_000L);
+        manager.completePairing("code", "verifier");
+        api.refreshCount.set(1);
+        api.pauseRefresh = true;
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<String> rotation = executor.submit(() -> manager.executeAuthorized(token -> {
+                if ("access-1".equals(token)) throw new ApiFailure(401, "SESSION_REQUIRED");
+                return token;
+            }));
+            assertTrue(api.refreshStarted.await(1, TimeUnit.SECONDS));
+            ApiFailure failure = assertThrows(ApiFailure.class, () ->
+                    manager.executeAuthorized(token -> {
+                        Thread.currentThread().interrupt();
+                        throw new ApiFailure(403, "DELIVERY_ROLE_REQUIRED");
+                    }));
+            assertTrue(Thread.interrupted());
+            assertEquals(403, failure.getStatusCode());
+            assertEquals("refresh-1", store.getRefreshToken());
+            api.releaseRefresh.countDown();
+            assertEquals("access-2", rotation.get(2, TimeUnit.SECONDS));
+            assertEquals("refresh-2", store.getRefreshToken());
+        } finally {
+            Thread.interrupted();
+            api.releaseRefresh.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
     public void logoutRevokesThenClearsCredentialAndPairingState() {
         FakeStore store = new FakeStore();
         store.refreshToken = "refresh-0";

@@ -1,0 +1,1 @@
+Povežite račun dostave na telefonu. Android Auto prikazuje dodijeljene stanice i otvara odabrano odredište u zadanoj navigaciji. Pri povratku se ruta osvježava. Dodali smo upozorenje za rad izvan mreže i neobaveznu obavijest za brzi povratak na rutu.

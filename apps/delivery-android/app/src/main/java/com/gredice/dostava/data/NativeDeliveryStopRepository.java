@@ -1,5 +1,7 @@
 package com.gredice.dostava.data;
 
+import android.os.SystemClock;
+
 import com.gredice.dostava.auth.ApiFailure;
 import com.gredice.dostava.auth.NativeSessionManager;
 
@@ -25,6 +27,8 @@ public final class NativeDeliveryStopRepository implements DeliveryStopRepositor
     private boolean storageInitialized;
     private String sessionBinding;
     private DeliveryRouteSnapshot snapshot;
+    private long freshnessWallMillis;
+    private long freshnessElapsedMillis;
     private DeliveryRouteViewState viewState;
 
     public NativeDeliveryStopRepository(
@@ -79,14 +83,14 @@ public final class NativeDeliveryStopRepository implements DeliveryStopRepositor
 
     @Override
     public synchronized DeliveryRouteViewState getViewState() {
+        long nowMillis = freshnessTimeMillis();
         if ((viewState.getStatus() == DeliveryRouteStatus.READY
                 || viewState.getStatus() == DeliveryRouteStatus.FRESH_OFFLINE)
                 && snapshot != null
-                && clock.nowMillis() - snapshot.getVerifiedAtMillis()
-                > DeliveryRouteStateReducer.FRESH_CACHE_MILLIS) {
+                && !DeliveryRouteStateReducer.isFresh(snapshot, nowMillis)) {
             viewState = reducer.temporaryFailure(
                     snapshot,
-                    clock.nowMillis(),
+                    nowMillis,
                     sessionBinding,
                     viewState.getErrorCode() == null
                             ? "CACHE_EXPIRED"
@@ -94,6 +98,28 @@ public final class NativeDeliveryStopRepository implements DeliveryStopRepositor
             );
         }
         return viewState;
+    }
+
+    private void startFreshnessWindow() {
+        freshnessElapsedMillis = clock.elapsedMillis();
+        freshnessWallMillis = clock.nowMillis();
+    }
+
+    // The persisted timestamp uses wall time. While this snapshot is loaded,
+    // also count elapsed time including sleep. Only a new 200 or 304 can renew
+    // an expired snapshot, which we retain for conditional revalidation.
+    private long freshnessTimeMillis() {
+        if (snapshot == null) return clock.nowMillis();
+        if (!DeliveryRouteStateReducer.isFresh(snapshot, freshnessWallMillis)) {
+            return freshnessWallMillis;
+        }
+        long elapsed = clock.elapsedMillis();
+        long wall = clock.nowMillis();
+        freshnessWallMillis = DeliveryRouteStateReducer.isFresh(snapshot, wall)
+                ? Math.max(wall, freshnessWallMillis + (elapsed - freshnessElapsedMillis))
+                : wall;
+        freshnessElapsedMillis = elapsed;
+        return freshnessWallMillis;
     }
 
     @Override
@@ -118,7 +144,7 @@ public final class NativeDeliveryStopRepository implements DeliveryStopRepositor
                 DeliveryRouteViewState previous = viewState;
                 viewState = reducer.temporaryFailure(
                         snapshot,
-                        clock.nowMillis(),
+                        freshnessTimeMillis(),
                         sessionBinding,
                         "ROUTE_REFRESH_REJECTED"
                 );
@@ -154,9 +180,14 @@ public final class NativeDeliveryStopRepository implements DeliveryStopRepositor
             }
             synchronized (this) {
                 if (activeRequestId != requestId) return;
+                if (sessionBinding != null && !sessionBinding.equals(loadedSessionBinding)) {
+                    snapshot = null;
+                    viewState = reducer.loading();
+                    clearCacheSafely();
+                }
                 sessionBinding = loadedSessionBinding;
             }
-            restoreCachedRoute(requestId);
+            restoreCachedRoute(requestId, loadedSessionBinding);
             String etag;
             synchronized (this) {
                 if (activeRequestId != requestId) return;
@@ -186,7 +217,7 @@ public final class NativeDeliveryStopRepository implements DeliveryStopRepositor
                 previous = viewState;
                 viewState = reducer.temporaryFailure(
                         snapshot,
-                        clock.nowMillis(),
+                        freshnessTimeMillis(),
                         sessionBinding,
                         "ROUTE_TEMPORARILY_UNAVAILABLE"
                 );
@@ -208,19 +239,20 @@ public final class NativeDeliveryStopRepository implements DeliveryStopRepositor
         }
     }
 
-    private void restoreCachedRoute(long requestId) {
+    private void restoreCachedRoute(long requestId, String binding) {
         synchronized (this) {
             if (activeRequestId != requestId || storageInitialized) return;
         }
-        DeliveryRouteSnapshot restored = routeCache.read();
+        DeliveryRouteSnapshot restored = routeCache.read(binding);
         synchronized (this) {
             if (activeRequestId != requestId || storageInitialized) return;
             storageInitialized = true;
             snapshot = restored;
             if (snapshot != null) {
+                startFreshnessWindow();
                 viewState = reducer.restored(
                         snapshot,
-                        clock.nowMillis(),
+                        freshnessWallMillis,
                         sessionBinding
                 );
             }
@@ -270,13 +302,13 @@ public final class NativeDeliveryStopRepository implements DeliveryStopRepositor
         storageInitialized = true;
         if (response.getKind() == DeliveryRouteResponse.Kind.EMPTY) {
             snapshot = null;
-            routeCache.clear();
+            clearCacheSafely();
             viewState = reducer.empty(sessionBinding);
             return;
         }
         if (response.getKind() == DeliveryRouteResponse.Kind.NOT_MODIFIED) {
             if (snapshot == null) {
-                routeCache.clear();
+                clearCacheSafely();
                 viewState = reducer.unsupported(sessionBinding);
                 return;
             }
@@ -286,10 +318,11 @@ public final class NativeDeliveryStopRepository implements DeliveryStopRepositor
         }
         if (snapshot.getStops().isEmpty()) {
             snapshot = null;
-            routeCache.clear();
+            clearCacheSafely();
             viewState = reducer.empty(sessionBinding);
             return;
         }
+        startFreshnessWindow();
         writeCacheSafely(snapshot);
         viewState = reducer.ready(snapshot, sessionBinding);
     }
@@ -306,15 +339,17 @@ public final class NativeDeliveryStopRepository implements DeliveryStopRepositor
             return;
         }
         if ("ROUTE_RESPONSE_UNSUPPORTED".equals(errorCode)
-                || "ROUTE_RESPONSE_INVALID".equals(errorCode)) {
+                || "ROUTE_RESPONSE_INVALID".equals(errorCode)
+                || "RESPONSE_INVALID".equals(errorCode)
+                || "RESPONSE_TOO_LARGE".equals(errorCode)) {
             snapshot = null;
-            routeCache.clear();
+            clearCacheSafely();
             viewState = reducer.unsupported(sessionBinding);
             return;
         }
         viewState = reducer.temporaryFailure(
                 snapshot,
-                clock.nowMillis(),
+                freshnessTimeMillis(),
                 sessionBinding,
                 errorCode
         );
@@ -336,7 +371,7 @@ public final class NativeDeliveryStopRepository implements DeliveryStopRepositor
 
     private void writeCacheSafely(DeliveryRouteSnapshot value) {
         try {
-            routeCache.write(value);
+            routeCache.write(sessionBinding, value);
         } catch (RuntimeException ignored) {
             // A usable in-memory route must not be lost because offline recovery failed.
         }
@@ -361,7 +396,7 @@ public final class NativeDeliveryStopRepository implements DeliveryStopRepositor
                 && snapshot != null) {
             viewState = reducer.restored(
                     snapshot,
-                    clock.nowMillis(),
+                    freshnessTimeMillis(),
                     sessionBinding
             );
         }
@@ -378,12 +413,16 @@ public final class NativeDeliveryStopRepository implements DeliveryStopRepositor
         storageInitialized = true;
         sessionBinding = null;
         snapshot = null;
-        routeCache.clear();
+        clearCacheSafely();
         viewState = reducer.signedOut();
         return previous == null || !previous.equals(viewState);
     }
 
     public interface Clock {
         long nowMillis();
+
+        default long elapsedMillis() {
+            return SystemClock.elapsedRealtime();
+        }
     }
 }

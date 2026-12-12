@@ -46,7 +46,11 @@ function nativeAuth(
     };
 }
 
-function routeDefinitions(native: DeliveryNativeAuthRouteDeps, enabled = true) {
+function routeDefinitions(
+    native: DeliveryNativeAuthRouteDeps,
+    enabled = true,
+    recordAuth?: DeliveryMobileRouteDeps['recordAuth'],
+) {
     return createDeliveryMobileRoutes({
         enabled: () => enabled,
         authValidator: createTestDeliveryMobileAuthMiddleware(),
@@ -62,6 +66,7 @@ function routeDefinitions(native: DeliveryNativeAuthRouteDeps, enabled = true) {
         recordRead: () => undefined,
         onUnexpectedError: () => undefined,
         nativeAuth: native,
+        recordAuth,
     } satisfies DeliveryMobileRouteDeps);
 }
 
@@ -301,4 +306,26 @@ test('native auth OpenAPI exposes versioned token lifecycle routes', async () =>
     assert.ok(specification.paths['/auth/token'].post);
     assert.ok(specification.paths['/auth/refresh'].post);
     assert.ok(specification.paths['/auth/revoke'].post);
+});
+
+test('Android auth telemetry contains only operation, response status and latency bucket', async () => {
+    const events: unknown[] = [];
+    for (const enabled of [true, false]) {
+        const app = apiTestApp(
+            routeDefinitions(nativeAuth(), enabled, (event) =>
+                events.push(event),
+            ),
+        );
+        await app.request(jsonRequest('/auth/token', tokenRequest));
+    }
+    assert.equal(events.length, 2);
+    for (const [index, event] of events.entries()) {
+        assert.ok(event && typeof event === 'object' && 'latency' in event);
+        assert.match(String(event.latency), /^(UNDER_|AT_LEAST_)/);
+        assert.deepEqual(event, {
+            operation: 'exchange',
+            status: index === 0 ? 200 : 503,
+            latency: event.latency,
+        });
+    }
 });

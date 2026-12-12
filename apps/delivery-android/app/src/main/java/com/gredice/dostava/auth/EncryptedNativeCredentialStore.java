@@ -36,7 +36,7 @@ public final class EncryptedNativeCredentialStore implements NativeCredentialSto
 
     @Override
     public synchronized void setRefreshToken(String refreshToken) {
-        String sessionBinding = read(SESSION_BINDING);
+        String sessionBinding = read(REFRESH_TOKEN) == null ? null : read(SESSION_BINDING);
         if (sessionBinding == null) sessionBinding = UUID.randomUUID().toString();
         SharedPreferences.Editor editor = preferences.edit()
                 .putString(REFRESH_TOKEN, cipher.encrypt(refreshToken))
@@ -106,7 +106,7 @@ public final class EncryptedNativeCredentialStore implements NativeCredentialSto
 
     @Override
     public synchronized void clearSession() {
-        preferences.edit().clear().apply();
+        preferences.edit().clear().commit();
     }
 
     private String read(String key) {
