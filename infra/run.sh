@@ -4,22 +4,27 @@ set -euo pipefail
 umask 077
 stack=${1:-}
 operation=${2:-plan}
-case "$stack" in access|azure|backend|checkly|cloudflare|neon|vercel) ;; *) echo "Unknown infrastructure stack" >&2; exit 2 ;; esac
-case "$operation" in plan|import|apply) ;; *) echo "Expected plan, import or apply" >&2; exit 2 ;; esac
+case "$stack" in access|azure|backend|checkly|cloudflare|neon|posthog|vercel) ;; *) echo "Unknown infrastructure stack" >&2; exit 2 ;; esac
+case "$operation" in
+    plan|import|apply) ;;
+    drift) [[ "$stack" == vercel ]] || { echo "Redis drift requires vercel" >&2; exit 2; } ;;
+    *) echo "Expected plan, import, apply or drift" >&2; exit 2 ;;
+esac
 if [[ -n ${GITHUB_ACTIONS:-} && ( "$stack" == access || "$stack" == backend || "$GITHUB_REF" != refs/heads/main ) ]]; then
     echo "Production runs require main. Backend changes require a local operator." >&2
     exit 2
 fi
 
 if [[ -n ${GITHUB_ACTIONS:-} ]]; then
-    if [[ "$operation" == import || ("$stack" == azure && "$operation" != plan) ]]; then
-        echo "Imports and Azure changes require a local operator." >&2
+    if [[ "$operation" == import || (("$stack" == azure || "$stack" == posthog || "$stack" == cloudflare) && "$operation" != plan) ]]; then
+        echo "Imports and Azure, Cloudflare or PostHog changes require a local operator." >&2
         exit 2
     fi
     case "$stack" in
         checkly) : "${CHECKLY_API_KEY:?}" "${CHECKLY_ACCOUNT_ID:?}" ;;
         cloudflare) : "${CLOUDFLARE_API_TOKEN:?}" ;;
         neon) : "${NEON_API_KEY:?}" ;;
+        posthog) : "${POSTHOG_API_KEY:?}" ;;
         vercel) : "${VERCEL_API_TOKEN:?}" ;;
     esac
 fi
@@ -38,6 +43,10 @@ diagnose() {
 az storage blob download --auth-mode login --account-name gredicetfstate \
     --container-name tfstate --name "gredice/inventory/$stack.tfvars.json" \
     --file "$work/inputs.tfvars.json" --only-show-errors --no-progress -o none
+if [[ "$stack" == vercel ]]; then
+    node infra/redis-drift.mjs "$work/inputs.tfvars.json"
+    if [[ "$operation" == drift ]]; then exit 0; fi
+fi
 tf init -no-color -lockfile=readonly >"$work/log" 2>&1 || diagnose init
 tf validate -no-color >"$work/log" 2>&1 || diagnose validate
 plan() {

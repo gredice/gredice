@@ -11,7 +11,7 @@ const root = {
     proxied: false,
 };
 
-function fixture({ jurisdiction = 'eu', total = 5, extra = [] } = {}) {
+function fixture({ jurisdiction = 'eu', total = 5, extra = [], otherAccount = 'account', rules = 2 } = {}) {
     const pages = [
         [root, { name: 'arbi.gredice.com' }, { name: 'cdn.gredice.com' }],
         [
@@ -31,6 +31,21 @@ function fixture({ jurisdiction = 'eu', total = 5, extra = [] } = {}) {
                 result_info: { page, total_pages: 2, total_count: total },
             };
         }
+        for (const name of ['gredice.hr', 'gredice.link']) {
+            if (path === '/zones?name=' + name + '&status=active') {
+                return { result: [{ name, id: name, account: { id: otherAccount }, type: 'full', paused: false }] };
+            }
+            if (path === '/zones/' + name + '/dns_records?per_page=100&page=1') {
+                return {
+                    result: [{ ...root, name, id: name }],
+                    result_info: { page: 1, total_pages: 1, total_count: 1 },
+                };
+            }
+        }
+        const phase = 'http_request_dynamic_redirect';
+        if (path === '/zones/gredice.hr/rulesets/phases/' + phase + '/entrypoint') {
+            return { result: { id: 'redirects', kind: 'zone', phase, rules: Array(rules).fill({ action: 'redirect' }) } };
+        }
         assert.equal(headers['cf-r2-jurisdiction'], 'eu');
         const bucket = '/accounts/account/r2/buckets/gredice-cdn';
         if (path === bucket) {
@@ -46,9 +61,14 @@ test('reads all pages and excludes R2-managed, external and service records', as
     assert.deepEqual(Object.keys(result.records), ['A/gredice.com', 'MX/gredice.com/two']);
     assert.equal(result.bucket_class, 'InfrequentAccess');
     assert.equal(result.min_tls, '1.2');
+    assert.equal(result.additional_records['A/gredice.hr'].zone, 'gredice.hr');
+    assert.equal(result.additional_records['A/gredice.link'].zone, 'gredice.link');
+    assert.equal(result.hr_redirects, 'redirects');
 });
 
 test('rejects partial, out-of-scope, duplicate and unsupported records', async () => {
+    await assert.rejects(capture(fixture({ otherAccount: 'unrelated' })), /Unexpected zone/);
+    await assert.rejects(capture(fixture({ rules: 3 })), /redirect rules/);
     await assert.rejects(capture(fixture({ total: 6 })), /Incomplete/);
     await assert.rejects(capture(fixture({ jurisdiction: 'default' })), /Unexpected bucket/);
     await assert.rejects(capture(fixture({ extra: [root] })), /Duplicate DNS/);

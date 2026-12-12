@@ -1,12 +1,14 @@
 variable "inventory" {
   description = "Private identifiers for existing Gredice resources. Desired membership lives in projects.tf and storage.tf."
   type = object({
-    team             = string
-    drain            = string
-    storybook_policy = string
-    projects         = map(string)
-    stores           = map(string)
-    connections      = map(string)
+    team              = string
+    drain             = string
+    storybook_policy  = string
+    projects          = map(string)
+    stores            = map(string)
+    connections       = map(string)
+    neon_installation = object({ id = string, integration = string })
+    flags             = map(object({ id = string, on = string, off = string }))
   })
 }
 

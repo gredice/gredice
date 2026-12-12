@@ -6,15 +6,18 @@ Terraform 1.17.3 manages production from independent roots. [Declarative imports
 
 | Root | Managed configuration | Exclusions |
 | --- | --- | --- |
-| [access](access/) | GitHub environment, main branch policy, three Azure identifiers, managed identity, federation and two scoped roles | Operator only. No application tokens or repository-wide settings. |
+| [access](access/) | Reviewed infrastructure environment, Azure identity, federation and grants, GitHub main ruleset, status webhook, Storybook and Google Play release environments, branch policies, deployment mode and Android certificate fingerprints | Operator only. Signing material, webhook secret, Play version counter and auto-created deployment environments stay with their owners. |
 | [backend](backend/) | Dedicated state resource group, storage account, Blob service, container and operator role | Operator only. Bootstrap and disaster recovery require independent Azure access. |
 | [azure](azure/) | Existing shared resource group, Communication Services, Email Communication Services, two domains and four senders | Table Storage is staged and disabled. |
-| [vercel](vercel/) | Nine linked projects, ten custom domains, retention, analytics, two Blob stores, five Blob links, two Edge Config stores, 21 Marketplace connections, Storybook OIDC and live log drain | Deployments, feature values, crons in app configuration, app secrets, preview resources and the unrelated Arbi projects stay with their existing owners. |
+| [vercel](vercel/) | Nine projects, ten custom domains, retention, analytics, delivery firewall, three Blob stores, six Blob links, two Edge Config stores, seven Garden flag definitions and their rollout configurations, Neon installation, 21 Marketplace links, Storybook OIDC and live log drain | Deployments, generated Hypertune content, app secrets, preview resources, cron schedules in app configuration and unrelated Arbi projects stay with their owners. |
 | [checkly](checkly/) | Six production API checks and the email alert channel | Private destination address lives in the inventory. |
 | [neon](neon/) | The storage project, root branch, compute settings, default database and role | Vercel owns preview branches. Database schema and migrations remain in packages/storage. |
-| [cloudflare](cloudflare/) | gredice.com, 48 DNS records at adoption, the EU R2 bucket and its CDN domain | R2 owns the CDN DNS record. Arbi, other provider-managed records and stored objects are excluded. |
+| [cloudflare](cloudflare/) | gredice.com, gredice.hr and gredice.link, 54 DNS records at adoption, both Croatian redirects in one ruleset, EU R2 bucket and CDN domain | R2 owns the CDN DNS record. Arbi, other provider-managed records and stored objects are excluded. |
+| [posthog](posthog/) | Prepared for the EU Production project, settings, three dashboards and their layouts, and 20 saved insights | Import pending provider authentication. Event retention, raw events, account membership and billing are outside the adoption. |
 
-The Vercel Marketplace links cover Neon, both Upstash stores, Checkly and PostHog. Upstash database settings, PostHog project settings, billing, payment settings and third-party accounts are outside this baseline. The unlinked Vercel project and disconnected TUNE store are excluded. The provider rejects the existing uppercase TUNE name. Vercel generates connection credentials and manages the production ACS secret for the API and admin app.
+The Vercel Marketplace links cover Neon, both Upstash stores, Checkly and PostHog. The pinned provider supports the native Neon installation. Marketplace owns the underlying Redis databases and integration credentials. Keep Checkly active until [the status migration](https://github.com/gredice/gredice/issues/6158) is complete. The unlinked Vercel project and disconnected TUNE store are excluded. The provider rejects the existing uppercase TUNE name. Vercel manages the production ACS secret for the API and admin app.
+
+Seven imported roots account for 189 resources at this adoption. Access has 22, backend 5, Azure 9, Vercel 85, Checkly 7, Neon 1 and Cloudflare 60. The two Redis databases are monitored separately. A paused Garden flag can serve its On variant. Review the disabled variant per environment as well as the default before changing a rollout.
 
 ## State and private inputs
 
@@ -41,11 +44,12 @@ Sign in with a principal that has container data access and the relevant provide
 
 | Stack | Additional environment variables |
 | --- | --- |
-| access | `GITHUB_TOKEN` with repository environment administration, for example from `gh auth token` |
+| access | `GITHUB_TOKEN` with repository administration, hook, variable and environment read access for plans, for example from `gh auth token` |
 | vercel | `VERCEL_API_TOKEN` scoped to the Gredice team |
 | neon | `NEON_API_KEY` for the Gredice storage project |
 | checkly | `CHECKLY_ACCOUNT_ID`, `CHECKLY_API_KEY` |
-| cloudflare | `CLOUDFLARE_API_TOKEN` for the Gredice zone and R2 |
+| cloudflare | `CLOUDFLARE_API_TOKEN` for the three Gredice domains and R2 |
+| posthog | `POSTHOG_API_KEY` scoped to the EU Gredice project with read access to project metadata, dashboards and insights |
 
 - Run `bash infra/run.sh <stack> plan` to refresh and inspect a proposed change.
 - For adoption, add resource definitions and import blocks. Extend the private inventory only with reviewed identifiers and required settings. Use a conditional blob write against the downloaded ETag and keep previous versions. Run `bash infra/run.sh <stack> import` to save a plan and apply it only if it contains imports and no resource mutations. An already adopted stack needs only a plan.
@@ -55,13 +59,42 @@ Sign in with a principal that has container data access and the relevant provide
 
 [Infrastructure](../.github/workflows/infra.yml) validates changed files on PRs and main pushes without state access. Dispatch a production run from the latest main commit, choose the stack and operation, and review the commit and workflow before approving the `infra-production` environment. Only main is allowed. The designated reviewer may approve their own run. Admin bypass is disabled.
 
-The identity uses [GitHub OIDC](https://learn.microsoft.com/en-us/azure/developer/github/connect-from-azure-openid-connect) and has Storage Blob Data Contributor on the state container and Reader on the shared Azure resource group. Every approved run could access every state in that container. Azure runs are plan-only. Access, backend, initial imports and Azure mutations stay local. The workflow never publishes a raw plan. Review a full plan locally before authorizing an apply.
+The identity uses [GitHub OIDC](https://learn.microsoft.com/en-us/azure/developer/github/connect-from-azure-openid-connect) and has Storage Blob Data Contributor on the state container and Reader on the shared Azure resource group. Every approved run could access every state in that container. Azure, PostHog and Cloudflare runs are plan-only. Access, backend, initial imports and Azure mutations stay local. The workflow never publishes a raw plan. Review a full plan locally before authorizing an apply.
 
 For other stacks configure dedicated environment secrets named `INFRA_` plus each provider variable above. The workflow fails closed when credentials are missing. Never copy interactive CLI sessions into GitHub. No background job applies production changes on merge.
 
+## Redis drift
+
+`bash infra/run.sh vercel drift` reads the approved Vercel inventory from Azure and calls the Vercel storage metadata API with `VERCEL_API_TOKEN`. It does not initialize Terraform, read Redis keys or change a store. The same check runs before Vercel plans, imports and applies. Unavailable metadata, missing permissions or a mismatch fail the command. Reports contain only store and field names or HTTP status codes. Investigate using the Marketplace dashboard and restore the expected configuration or review an intentional change in [redis-drift.mjs](redis-drift.mjs).
+
+| Store | Region | Eviction | Automatic upgrades | Variable prefix |
+| --- | --- | --- | --- | --- |
+| gredice-silo | fra1 | Off | On | GREDICE_SILO |
+| plants-silo | fra1 | On | Off | PLANTS_SILO |
+
+Both are available Upstash Pay As You Go integrations with no read replicas or production pack. Each connects to API and app for development, preview and production. The check verifies the team, store and connection identities as well as those settings.
+
+The dedicated GitHub drift job has no Azure or Terraform access. It requires review on `infra-production`. Store a dedicated read-only Vercel credential in `INFRA_REDIS_READ_TOKEN` and the minimal inventory in `INFRA_REDIS_INVENTORY`. Team-scoped personal tokens inherit the operator's permissions. Do not copy one into this job. To refresh the private identifiers after a reviewed connection change, use the following command on the approved Vercel input file.
+
+```sh
+jq -c '{inventory: (.inventory | {
+  team, projects: (.projects | {app, api}),
+  stores: (.stores | with_entries(select(.key | endswith("-silo")))),
+  connections: (.connections | with_entries(select(.key | contains("-silo/"))))
+})}' "$work/vercel.tfvars.json" | gh secret set INFRA_REDIS_INVENTORY --env infra-production
+```
+
+Dispatch `vercel` with `drift` to test the credential. Set the repository variable `REDIS_DRIFT_ENABLED=true` only after a successful run to request a daily check at 06:17 UTC. Each run waits for environment approval. The job never falls back to the Terraform token.
+
+## PostHog adoption
+
+The private Azure inventory contains the project and dashboard identifiers, saved queries, tile positions and membership. The connected analytics session can read these definitions. Terraform requires its own [PostHog personal key](https://posthog.com/docs/terraform). Run `bash infra/run.sh posthog plan` in a private terminal first. Review the imported settings and capture the desired settings in the inventory before adoption. An omitted setting follows the server value. Keep event retention outside Terraform.
+
+The [layout resource](https://registry.terraform.io/providers/PostHog/posthog/1.1.10/docs/resources/dashboard_layout) owns every tile on a dashboard. Stop if PostHog has added tiles, changed defaults or omitted a query. Confirm all 28 proposed imports, including the default analytics dashboard referenced by nine insights, and zero mutations before `bash infra/run.sh posthog import`. Do not replace layouts to resolve a diff.
+
 ## Cloudflare
 
-For routine checks, use `bash infra/run.sh cloudflare plan` with the existing Azure inventory. Scope Zone Read and DNS Read to `gredice.com`. Cloudflare's [Workers R2 Storage Read](https://developers.cloudflare.com/r2/api/tokens/#permission-groups) permission covers bucket configuration and also allows reading and listing objects across the account. Bucket item credentials alone cannot read the configuration. The read-only token cannot apply changes.
+For routine checks, use `bash infra/run.sh cloudflare plan` with the existing Azure inventory. Scope Zone Read, DNS Read and Dynamic URL Redirects Read to `gredice.com`, `gredice.hr` and `gredice.link`. The legacy Page Rules endpoint rejects account-owned tokens. Verify legacy rules separately before claiming coverage. Cloudflare's [Workers R2 Storage Read](https://developers.cloudflare.com/r2/api/tokens/#permission-groups) permission covers bucket configuration and also allows reading and listing objects across the account. Bucket item credentials alone cannot read the configuration. The read-only token cannot apply changes.
 
 The web targets and TTLs in [dns.tf](cloudflare/dns.tf) are explicit. Remaining records use the approved snapshot until described in code. Keep TXT values and private comments out of Git. Leave `force_destroy` unset on the R2 bucket. It defaults to false and the provider imports it as null. Explicitly setting false adds a state update that the import policy rejects.
 

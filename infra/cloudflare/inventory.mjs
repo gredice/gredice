@@ -18,6 +18,44 @@ export async function capture(get) {
         throw new Error('Unexpected bucket, jurisdiction or CDN domain.');
     }
 
+    const records = await captureRecords(get, zone);
+    const additional_zones = {};
+    const additional_records = {};
+    for (const name of ['gredice.hr', 'gredice.link']) {
+        const { result } = await get('/zones?name=' + name + '&status=active');
+        const [other] = result;
+        if (result.length !== 1 || other.name !== name || other.account.id !== account ||
+            other.type !== 'full' || other.paused !== false) {
+            throw new Error('Unexpected zone or account for ' + name);
+        }
+        additional_zones[name] = other.id;
+        for (const [key, record] of Object.entries(await captureRecords(get, other))) {
+            additional_records[key] = { ...record, zone: name };
+        }
+    }
+    const phase = 'http_request_dynamic_redirect';
+    const { result: redirects } = await get(
+        '/zones/' + additional_zones['gredice.hr'] + '/rulesets/phases/' + phase + '/entrypoint',
+    );
+    if (!redirects.id || redirects.phase !== phase || redirects.kind !== 'zone' ||
+        redirects.rules?.length !== 2 || redirects.rules.some(rule => rule.action !== 'redirect')) {
+        throw new Error('Review the gredice.hr redirect rules before importing.');
+    }
+
+    return {
+        account,
+        zone: zone.id,
+        bucket_class: bucket.storage_class ?? 'Standard',
+        min_tls: cdn.minTLS,
+        ciphers: cdn.ciphers,
+        records,
+        additional_zones,
+        additional_records,
+        hr_redirects: redirects.id,
+    };
+}
+
+async function captureRecords(get, zone) {
     const records = {};
     let skipped = 0;
     for (let page = 1; ; page++) {
@@ -29,7 +67,7 @@ export async function capture(get) {
         }
         for (const record of result) {
             const { id, name, type, content, ttl, proxied, priority, comment, tags, meta } = record;
-            if (name !== 'gredice.com' && !name.endsWith('.gredice.com')) {
+            if (name !== zone.name && !name.endsWith('.' + zone.name)) {
                 throw new Error('Record outside the selected zone.');
             }
             // R2, Arbi and provider-managed records have separate owners.
@@ -53,14 +91,7 @@ export async function capture(get) {
         }
     }
 
-    return {
-        account,
-        zone: zone.id,
-        bucket_class: bucket.storage_class ?? 'Standard',
-        min_tls: cdn.minTLS,
-        ciphers: cdn.ciphers,
-        records,
-    };
+    return records;
 }
 
 if (import.meta.main) {
@@ -86,5 +117,5 @@ if (import.meta.main) {
         flag: 'wx',
         mode: 0o600,
     });
-    console.log('DNS records selected', Object.keys(inventory.records).length);
+    console.log('DNS records selected', Object.keys(inventory.records).length + Object.keys(inventory.additional_records).length);
 }

@@ -1,11 +1,25 @@
 variable "inventory" {
   description = "Reviewed snapshot from inventory.mjs. Never use live API results as desired DNS configuration."
   type = object({
-    account      = string
-    zone         = string
-    bucket_class = string
-    min_tls      = optional(string)
-    ciphers      = optional(list(string))
+    account          = string
+    zone             = string
+    bucket_class     = string
+    min_tls          = optional(string)
+    ciphers          = optional(list(string))
+    additional_zones = map(string)
+    hr_redirects     = string
+    additional_records = map(object({
+      zone     = string
+      id       = string
+      name     = string
+      type     = string
+      content  = string
+      ttl      = number
+      proxied  = bool
+      priority = optional(number)
+      comment  = optional(string)
+      tags     = optional(list(string))
+    }))
     records = map(object({
       id       = string
       name     = string
