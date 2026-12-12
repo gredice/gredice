@@ -11,6 +11,7 @@ import {
     type DriverTrackingServerSeed,
     type DriverTrackingViewState,
     driverTrackingLiveThresholdMs,
+    driverTrackingMinimumAttemptIntervalMs,
     driverTrackingSampleTtlMs,
     driverTrackingUploadTimeoutMs,
     initialDriverTrackingViewState,
@@ -53,10 +54,8 @@ function createLocationSample(
     }
     const observedAtWallMs = Date.now();
     const initialAgeMs = Math.max(0, observedAtWallMs - position.timestamp);
-    const remainingTtlMs = Math.max(
-        0,
-        driverTrackingSampleTtlMs - initialAgeMs,
-    );
+    if (initialAgeMs > driverTrackingSampleTtlMs) return null;
+    const remainingTtlMs = driverTrackingSampleTtlMs - initialAgeMs;
     return {
         latitude,
         longitude,
@@ -116,13 +115,16 @@ export function useDriverTracking({
         const controller = new DriverTrackingController();
         let disposed = false;
         let watchId: number | null = null;
+        let watchGeneration = 0;
+        let freshPositionPending = false;
+        let freshPositionGeneration = 0;
+        let lastProbedAcknowledgement: string | null = null;
         let permissionStatus: PermissionStatus | null = null;
         let timerId: ReturnType<typeof setTimeout> | null = null;
         let timerTargetMonotonicMs: number | null = null;
         let requestController: AbortController | null = null;
         let requestGeneration = 0;
         let networkOnline = navigator.onLine;
-        let permissionAllowsUpload = true;
         let pendingPositionError:
             | 'position-timeout'
             | 'position-unavailable'
@@ -199,9 +201,32 @@ export function useDriverTracking({
         };
 
         const scheduleFreshnessCheck = () => {
-            const acknowledgedAt = controller.acknowledgementMonotonicMs;
-            if (acknowledgedAt === null || state.status !== 'active') return;
-            scheduleTimerAt(acknowledgedAt + driverTrackingLiveThresholdMs + 1);
+            if (state.status !== 'active') return;
+            const now = performance.now();
+            const age = controller.acknowledgementAgeMs(now, Date.now());
+            if (age === null) return;
+            const liveUntil = now + driverTrackingLiveThresholdMs - age;
+            scheduleTimerAt(liveUntil + 1);
+
+            // A stationary driver's watch may stay silent. Leave one upload
+            // interval for a fresh fix, at most once per server receipt.
+            if (
+                watchId === null ||
+                !networkOnline ||
+                document.visibilityState !== 'visible' ||
+                controller.hasPendingSample ||
+                controller.hasInFlightSample ||
+                lastProbedAcknowledgement === controller.lastAcceptedAt
+            ) {
+                return;
+            }
+            const probeAt = liveUntil - driverTrackingMinimumAttemptIntervalMs;
+            if (now < probeAt) {
+                scheduleTimerAt(probeAt);
+                return;
+            }
+            lastProbedAcknowledgement = controller.lastAcceptedAt;
+            requestFreshPosition();
         };
 
         const publishExpiredSample = () => {
@@ -223,11 +248,7 @@ export function useDriverTracking({
                 publishExpiredSample();
                 return;
             }
-            if (!permissionAllowsUpload) {
-                const expiresAt = controller.pendingExpiresAtMonotonicMs;
-                if (expiresAt !== null) scheduleTimerAt(expiresAt + 1);
-                return;
-            }
+            if (controller.blockedReason !== null) return;
             if (!networkOnline) {
                 clearTimer();
                 publish({
@@ -274,17 +295,20 @@ export function useDriverTracking({
                 minimumInitialAgeMs,
             );
             publish({
-                status: currentAcknowledgementStatus(),
+                status: networkOnline
+                    ? currentAcknowledgementStatus()
+                    : 'retrying',
                 lastAcceptedAt: controller.lastAcceptedAt,
                 nextRetryAt: null,
                 retryAttempt: 0,
                 sampleQueued: controller.hasPendingSample,
-                reason: null,
+                reason: networkOnline ? null : 'offline',
             });
         };
 
         const attemptUpload = async () => {
-            if (disposed || !networkOnline || !permissionAllowsUpload) return;
+            if (disposed || !networkOnline || controller.blockedReason !== null)
+                return;
             const attemptStartedAtMonotonicMs = performance.now();
             const attemptStartedAtWallMs = Date.now();
             const attempt = controller.beginAttempt(
@@ -431,8 +455,6 @@ export function useDriverTracking({
             });
             if (result.reason === 'server-rejected') {
                 pendingPositionError = null;
-                freshPositionGeneration += 1;
-                freshPositionPending = false;
                 stopWatch();
                 requestDashboardRefresh();
             } else if (controller.hasPendingSample) {
@@ -455,16 +477,22 @@ export function useDriverTracking({
             scheduleFreshnessCheck();
         }
 
+        // getCurrentPosition has no abort API. A lookup started before
+        // suspension must neither block a new fix nor publish a late result.
+        const invalidateFreshPosition = () => {
+            freshPositionGeneration += 1;
+            freshPositionPending = false;
+        };
+
         const stopWatch = () => {
+            invalidateFreshPosition();
+            watchGeneration += 1;
             if (watchId !== null) navigator.geolocation.clearWatch(watchId);
             watchId = null;
         };
 
         const permissionDenied = () => {
-            permissionAllowsUpload = false;
             pendingPositionError = null;
-            freshPositionGeneration += 1;
-            freshPositionPending = false;
             stopWatch();
             clearTimer();
             abortCurrentRequest();
@@ -479,13 +507,7 @@ export function useDriverTracking({
         };
 
         const handlePosition = (position: GeolocationPosition) => {
-            if (
-                disposed ||
-                !permissionAllowsUpload ||
-                state.reason === 'server-rejected'
-            ) {
-                return;
-            }
+            if (disposed || controller.blockedReason !== null) return;
             const sample = createLocationSample(position, performance.now());
             if (!sample) {
                 if (
@@ -510,19 +532,13 @@ export function useDriverTracking({
         };
 
         const handlePositionError = (error: GeolocationPositionError) => {
-            if (
-                disposed ||
-                !permissionAllowsUpload ||
-                state.reason === 'server-rejected'
-            ) {
-                return;
-            }
+            if (disposed || controller.blockedReason !== null) return;
             if (error.code === 1) {
                 permissionDenied();
                 return;
             }
             if (
-                (state.status === 'retrying' && state.reason !== 'offline') ||
+                state.status === 'retrying' ||
                 controller.hasPendingSample ||
                 controller.hasInFlightSample
             ) {
@@ -544,13 +560,13 @@ export function useDriverTracking({
             });
         };
 
-        let freshPositionPending = false;
-        let freshPositionGeneration = 0;
         const requestFreshPosition = () => {
             if (
                 disposed ||
                 freshPositionPending ||
-                !permissionAllowsUpload ||
+                controller.blockedReason !== null ||
+                !networkOnline ||
+                document.visibilityState !== 'visible' ||
                 !('geolocation' in navigator)
             ) {
                 return;
@@ -580,32 +596,45 @@ export function useDriverTracking({
             if (
                 disposed ||
                 watchId !== null ||
-                !permissionAllowsUpload ||
-                state.reason === 'server-rejected' ||
+                controller.blockedReason !== null ||
                 !('geolocation' in navigator)
             ) {
                 return;
             }
-            if (
+            if (!networkOnline && state.status === 'denied') {
+                publish({ status: 'retrying', reason: 'offline' });
+            } else if (
                 networkOnline &&
-                controller.acknowledgementMonotonicMs === null
+                (controller.acknowledgementMonotonicMs === null ||
+                    state.status === 'denied')
             ) {
                 publish({ status: 'requesting', reason: null });
             }
+            const generation = watchGeneration;
             watchId = navigator.geolocation.watchPosition(
-                handlePosition,
-                handlePositionError,
+                (position) => {
+                    if (generation === watchGeneration)
+                        handlePosition(position);
+                },
+                (error) => {
+                    if (generation === watchGeneration)
+                        handlePositionError(error);
+                },
                 {
                     enableHighAccuracy: true,
                     maximumAge: 5_000,
                     timeout: 20_000,
                 },
             );
+            scheduleFreshnessCheck();
         };
 
         const allowPermissionUploadsAndStartWatch = () => {
             controller.allowPermissionUploads();
-            permissionAllowsUpload = true;
+            if (controller.blockedReason === 'server') {
+                publish({ status: 'unavailable', reason: 'server-rejected' });
+                return;
+            }
             startWatch();
         };
 
@@ -645,6 +674,7 @@ export function useDriverTracking({
 
         const reconcileServerSeed = (seed: DriverTrackingServerSeed) => {
             const previousAcceptedAt = controller.lastAcceptedAt;
+            const serverRejected = controller.blockedReason === 'server';
             const parsed = controller.reconcileServerSeed(
                 seed,
                 performance.now(),
@@ -654,11 +684,9 @@ export function useDriverTracking({
             const strictlyNewerAcknowledgement =
                 previousAcceptedAt === null ||
                 Date.parse(parsed.acceptedAt) > Date.parse(previousAcceptedAt);
-            const recoveringServerRejection =
-                state.reason === 'server-rejected' &&
-                strictlyNewerAcknowledgement;
             const permissionOverridesFreshness =
-                state.status === 'denied' ||
+                (!networkOnline && state.reason === 'offline') ||
+                controller.blockedReason !== null ||
                 (state.status === 'unavailable' &&
                     state.reason === 'tracking-unsupported') ||
                 (hasVisibleUnconfirmedFailure() &&
@@ -673,11 +701,7 @@ export function useDriverTracking({
                     : {}),
                 reason: permissionOverridesFreshness ? state.reason : null,
             });
-            if (
-                recoveringServerRejection &&
-                permissionAllowsUpload &&
-                'geolocation' in navigator
-            ) {
+            if (serverRejected && strictlyNewerAcknowledgement) {
                 startWatch();
                 if (controller.hasPendingSample) scheduleAttempt();
             }
@@ -686,13 +710,16 @@ export function useDriverTracking({
 
         const advanceRetry = () => {
             if (disposed) return;
-            if (state.reason === 'server-rejected') {
+            if (controller.blockedReason === 'server') {
                 requestDashboardRefresh();
                 return;
             }
             refreshAcknowledgementFreshness();
             if (controller.hasPendingSample) scheduleAttempt(true);
-            else requestFreshPosition();
+            // A suspended tab may wake after the wall-clock TTL but before
+            // its timer fires. scheduleAttempt discards that expired sample.
+            if (!controller.hasPendingSample) requestFreshPosition();
+            scheduleFreshnessCheck();
         };
         const handleOnline = () => {
             networkOnline = true;
@@ -717,9 +744,8 @@ export function useDriverTracking({
             networkOnline = false;
             clearTimer();
             if (
-                state.status === 'denied' ||
-                state.reason === 'tracking-unsupported' ||
-                state.reason === 'server-rejected'
+                controller.blockedReason !== null ||
+                state.reason === 'tracking-unsupported'
             ) {
                 return;
             }
@@ -741,7 +767,20 @@ export function useDriverTracking({
             scheduleAttempt();
         };
         const handleVisibilityChange = () => {
-            if (document.visibilityState === 'visible') advanceRetry();
+            if (document.visibilityState !== 'visible') {
+                invalidateFreshPosition();
+                return;
+            }
+            // Network and permission change events can be missed while frozen.
+            if (
+                permissionStatus?.state === 'denied' ||
+                (controller.blockedReason === 'permission' &&
+                    permissionStatus?.state === 'granted')
+            ) {
+                handlePermissionChange();
+            }
+            if (navigator.onLine) handleOnline();
+            else handleOffline();
         };
 
         const initialSeed = serverSeedRef.current;
@@ -772,15 +811,14 @@ export function useDriverTracking({
 
         window.addEventListener('online', handleOnline);
         window.addEventListener('offline', handleOffline);
-        window.addEventListener('pageshow', advanceRetry);
+        window.addEventListener('pagehide', invalidateFreshPosition);
+        window.addEventListener('pageshow', handleVisibilityChange);
         document.addEventListener('visibilitychange', handleVisibilityChange);
         if (!networkOnline) handleOffline();
         void queryPermission();
 
         return () => {
             disposed = true;
-            freshPositionGeneration += 1;
-            freshPositionPending = false;
             if (controlsRef.current?.runId === runId) {
                 controlsRef.current = null;
             }
@@ -792,7 +830,8 @@ export function useDriverTracking({
             );
             window.removeEventListener('online', handleOnline);
             window.removeEventListener('offline', handleOffline);
-            window.removeEventListener('pageshow', advanceRetry);
+            window.removeEventListener('pagehide', invalidateFreshPosition);
+            window.removeEventListener('pageshow', handleVisibilityChange);
             document.removeEventListener(
                 'visibilitychange',
                 handleVisibilityChange,

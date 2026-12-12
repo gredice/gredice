@@ -58,9 +58,10 @@ fail the runtime response guard. Reconnecting keeps the warning visible until a
 newer server response succeeds; a cached or paused query cannot produce a false
 recovery. A cold offline customer request goes directly to the initial error,
 while drivers get a bounded grace period for their persisted route to load.
-Successful automatic recovery is announced politely without moving focus;
-recovery after a customer-triggered retry moves focus to the confirmation so
-the completed action is unambiguous.
+Automatic recovery is announced politely without moving focus. A successful
+manual retry focuses the confirmation after it appears, unless the customer
+has already focused another control. A late retry from a previous outage
+cannot change the current warning or take focus.
 
 Routine ETA, progress, and tracking-state changes use polite status regions.
 Polling-only GPS timestamps and ETA calculation timestamps remain visible as
@@ -161,8 +162,10 @@ only as a conservative sleep fallback. Absolute customer device time is never
 compared with a server timestamp, and a delayed response cannot extend exact
 location visibility. The same elapsed-time calculation changes a cached `live`
 snapshot to `delayed` at the 30-second boundary even when dashboard polling
-stalls. Malformed tracking or ETA timestamps, impossible tracking states,
-numeric ranges, or illegal source/freshness/confidence combinations fail the
-runtime response guard before rendering.
+stalls. The client keeps the earliest observed expiry for the same accepted
+location. Setting the clock back after sleep cannot extend the remaining time
+or bring back an expired map. Malformed tracking or ETA timestamps, impossible
+tracking states, numeric ranges, or illegal source/freshness/confidence
+combinations fail the runtime response guard before rendering.
 
 Dashboard and map responses use `Cache-Control: private, no-store`.

@@ -106,7 +106,9 @@ function validScope(value: unknown): value is DeliveryHandoffManifestScope {
     );
 }
 
-function cacheKey(scope: DeliveryHandoffManifestScope) {
+export function deliveryHandoffManifestCacheKey(
+    scope: DeliveryHandoffManifestScope,
+) {
     return `${storagePrefix}${encodeURIComponent(scope.userId)}:${encodeURIComponent(scope.runId)}:${scope.targetStopId}:${scope.expectedRetryAttempt}`;
 }
 
@@ -279,7 +281,7 @@ export function createMemoryDeliveryHandoffManifestCachePersistence(): DeliveryH
         durability: 'memory',
         durableCleanupRequired: false,
         async load(scope, now = new Date()) {
-            const key = cacheKey(scope);
+            const key = deliveryHandoffManifestCacheKey(scope);
             const record = validAt(
                 parsedSerializedRecord(values.get(key) ?? null, scope),
                 now,
@@ -289,7 +291,10 @@ export function createMemoryDeliveryHandoffManifestCachePersistence(): DeliveryH
         },
         async save(record) {
             assertDeliveryOfflineWritesAllowed();
-            values.set(cacheKey(record.scope), serializedRecord(record));
+            values.set(
+                deliveryHandoffManifestCacheKey(record.scope),
+                serializedRecord(record),
+            );
         },
         async clear(scope) {
             for (const key of values.keys()) {
@@ -329,7 +334,7 @@ export function createWebStorageDeliveryHandoffManifestCachePersistence(
         },
         durableCleanupRequired: true,
         async load(scope, now = new Date()) {
-            const key = cacheKey(scope);
+            const key = deliveryHandoffManifestCacheKey(scope);
             if (durable) {
                 try {
                     const serialized = storage.getItem(key);
@@ -358,7 +363,7 @@ export function createWebStorageDeliveryHandoffManifestCachePersistence(
         async save(record) {
             assertDeliveryOfflineWritesAllowed();
             const value = serializedRecord(record);
-            const key = cacheKey(record.scope);
+            const key = deliveryHandoffManifestCacheKey(record.scope);
             fallbackValues.set(key, value);
             if (!durable) return;
             try {

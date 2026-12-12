@@ -9,6 +9,7 @@ import {
     isDeliveryHandoffCommand,
 } from './deliveryActionQueue';
 import type { DeliveryStopDeliverySummary } from './deliveryDashboardTypes';
+import { actionableDeliveryExceptionItems } from './deliveryExceptionPresentation';
 import {
     type DeliveryHandoffManifest,
     type DeliveryHandoffManifestFetchResult,
@@ -90,6 +91,7 @@ export type DeliveryHandoffScanResult =
 export type DeliveryHandoffActionSyncAdapter = {
     getSnapshot: () => DeliveryActionQueueSnapshot;
     syncNow: () => Promise<DeliveryActionQueueSnapshot>;
+    retry: (operationId: string) => Promise<boolean>;
     enqueueVerificationScan: (
         targetStopId: number,
         tracePath: string,
@@ -164,7 +166,7 @@ function traceItems(
 export function deliveryHandoffDeliveriesFingerprint(
     deliveries: readonly DeliveryStopDeliverySummary[],
 ) {
-    const items = deliveries
+    const items = actionableDeliveryExceptionItems(deliveries)
         .map((delivery) => [
             delivery.stopId,
             delivery.requestId,
@@ -281,7 +283,9 @@ function feedbackMessage(
             operationId: entry.command.operationId,
             kind: 'sync-failed',
             message:
-                'Provjera je spremljena na uređaju i ponovno će se poslati nakon povratka veze.',
+                entry.command.kind === 'verification-scan'
+                    ? 'Provjera je spremljena na uređaju. Za ponovni pokušaj otvori skener i ponovno očitaj etiketu.'
+                    : 'Provjera je spremljena na uređaju i ponovno će se poslati nakon povratka veze.',
         };
     }
     if (entry.state === 'conflicted') {
@@ -434,7 +438,7 @@ export class DeliveryHandoffSyncController {
         const deliveriesChanged =
             this.deliveriesFingerprint !== nextDeliveriesFingerprint;
         this.target = target ? { ...target } : null;
-        this.deliveries = deliveries;
+        this.deliveries = actionableDeliveryExceptionItems(deliveries);
         this.deliveriesFingerprint = nextDeliveriesFingerprint;
         this.queueSnapshot = queueSnapshot;
         if (!changed) {
@@ -464,7 +468,7 @@ export class DeliveryHandoffSyncController {
         this.manifest = createSyntheticDeliveryHandoffManifest({
             runId: this.options.runId,
             target,
-            deliveries,
+            deliveries: this.deliveries,
         });
         this.publish();
         await this.activateTarget(generation, target);
@@ -480,6 +484,21 @@ export class DeliveryHandoffSyncController {
                 activeRunId: this.options.runId,
             }) ?? Promise.resolve();
         await this.pruneTask.catch(() => undefined);
+        if (!this.isCurrent(generation, target)) return;
+        await this.restoreCachedManifest();
+        if (!this.isCurrent(generation, target)) return;
+        if (!this.options.isOnline()) {
+            this.loading = false;
+            this.publish();
+            return;
+        }
+        await this.refresh();
+    }
+
+    async restoreCachedManifest() {
+        const target = this.target;
+        if (!target) return;
+        const generation = this.generation;
         let cached = null;
         try {
             cached = await this.options.cache.load({
@@ -489,6 +508,7 @@ export class DeliveryHandoffSyncController {
                 expectedRetryAttempt: target.retryAttempt,
             });
         } catch {
+            if (!this.isCurrent(generation, target)) return;
             this.error =
                 'Spremljeni manifest nije moguće pročitati. Pokušat ćemo ga ponovno preuzeti.';
         }
@@ -498,12 +518,6 @@ export class DeliveryHandoffSyncController {
             this.loading = false;
             this.publish();
         }
-        if (!this.options.isOnline()) {
-            this.loading = false;
-            this.publish();
-            return;
-        }
-        await this.refresh();
     }
 
     updateQueueSnapshot(queueSnapshot: DeliveryActionQueueSnapshot) {
@@ -555,7 +569,11 @@ export class DeliveryHandoffSyncController {
         this.error = null;
         this.publish();
         try {
-            this.queueSnapshot = await this.options.actions.syncNow();
+            // Reconciling an observed receipt must not retry other failed
+            // scans, especially when another tab observed the same receipt.
+            this.queueSnapshot = this.lastAcknowledgementSignature
+                ? this.options.actions.getSnapshot()
+                : await this.options.actions.syncNow();
         } catch {
             this.queueSnapshot = this.options.actions.getSnapshot();
         }
@@ -702,18 +720,44 @@ export class DeliveryHandoffSyncController {
             ),
             scanValue: value,
         });
+        if (result.status === 'verification-invalid') return result;
+        const handoff = this.state.handoff;
+        // A failed scan is still projected as scanned. Retry only the original
+        // operation behind that projection, preserving its ordering and ID.
+        const previousScan =
+            result.status === 'already-verified' && handoff
+                ? deliveryHandoffQueueEntries(
+                      this.queueSnapshot,
+                      handoff,
+                  ).findLast(
+                      ({ command }) =>
+                          command.kind === 'verification-scan' &&
+                          command.tracePath === result.tracePath,
+                  )
+                : undefined;
         if (
-            result.status === 'verification-invalid' ||
-            result.status === 'already-verified'
-        ) {
+            result.status === 'already-verified' &&
+            (previousScan?.state !== 'failed' ||
+                !handoff?.items.some(
+                    (item) =>
+                        item.state === 'scanned' &&
+                        item.syncState === 'failed' &&
+                        item.verifiedAt === previousScan.command.occurredAt,
+                ))
+        )
             return result;
-        }
         try {
-            await this.options.actions.enqueueVerificationScan(
-                target.targetStopId,
-                result.tracePath,
-                target.retryAttempt,
-            );
+            if (previousScan) {
+                await this.options.actions.retry(
+                    previousScan.command.operationId,
+                );
+            } else {
+                await this.options.actions.enqueueVerificationScan(
+                    target.targetStopId,
+                    result.tracePath,
+                    target.retryAttempt,
+                );
+            }
             if (!this.isCurrent(generation, target)) {
                 return {
                     status: 'scan-failed',
@@ -724,7 +768,7 @@ export class DeliveryHandoffSyncController {
             this.queueSnapshot = this.options.actions.getSnapshot();
             this.publish();
         } catch {
-            if (result.status !== 'verified') return result;
+            if (result.status === 'not-at-stop') return result;
             return { status: 'scan-failed', message: actionFailureMessage() };
         }
         return result;
@@ -818,8 +862,23 @@ export class DeliveryHandoffSyncController {
             return;
         }
         const currentTraceItems = traceItems(this.deliveries);
+        // A cached manifest can predate partial fulfillment at the same stop.
+        // Only expose outcomes that belong to the current actionable requests.
+        const requestByStop = new Map(
+            this.deliveries.map((delivery) => [
+                delivery.stopId,
+                delivery.requestId,
+            ]),
+        );
         const projection = projectDeliveryHandoffManifest({
-            manifest: this.manifest,
+            manifest: {
+                ...this.manifest,
+                items: this.manifest.items.filter(
+                    (item) =>
+                        requestByStop.get(item.stopId) ===
+                        item.deliveryRequestId,
+                ),
+            },
             snapshot: this.queueSnapshot,
             traceItems: currentTraceItems,
         });

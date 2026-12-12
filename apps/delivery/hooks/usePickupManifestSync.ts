@@ -12,6 +12,10 @@ import {
     deliveryRunCompletedEvent,
 } from '../lib/deliveryOfflineEvents';
 import {
+    deliverySyncFailure,
+    fetchDeliverySyncJson,
+} from '../lib/deliverySyncRequest';
+import {
     createMemoryPickupManifestQueuePersistence,
     createPickupManifestConfirmCommand,
     createPickupManifestManualOutcomeCommand,
@@ -70,22 +74,18 @@ async function sendPickupManifestCommand(
     command: PickupManifestCommand,
 ): Promise<PickupManifestTransportResult> {
     assertDeliveryOfflineWritesAllowed();
-    let response: Response;
-    try {
-        response = await fetch(
-            `/api/driver/runs/${encodeURIComponent(command.runId)}/pickups/${encodeURIComponent(command.pickupNodeId)}/mutations`,
-            {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    mutations: [mutationForCommand(command)],
-                }),
-            },
-        );
-    } catch {
-        return { status: 'retryable-failure', code: 'offline' };
-    }
-    const data: unknown = await response.json().catch(() => null);
+    const result = await fetchDeliverySyncJson(
+        `/api/driver/runs/${encodeURIComponent(command.runId)}/pickups/${encodeURIComponent(command.pickupNodeId)}/mutations`,
+        {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                mutations: [mutationForCommand(command)],
+            }),
+        },
+    ).catch(deliverySyncFailure);
+    if ('status' in result) return result;
+    const { response, data } = result;
     assertDeliveryOfflineWritesAllowed();
     if (!response.ok) {
         return pickupManifestHttpFailure(response.status, data);

@@ -17,6 +17,7 @@ import {
 import {
     createMemoryDeliveryHandoffManifestCachePersistence,
     createWebStorageDeliveryHandoffManifestCachePersistence,
+    deliveryHandoffManifestCacheKey,
 } from '../lib/deliveryHandoffManifestCache';
 import {
     type DeliveryHandoffActionSyncAdapter,
@@ -103,6 +104,7 @@ export function useDeliveryHandoffSync({
         () => ({
             getSnapshot: () => actionSyncRef.current.getSnapshot(),
             syncNow: async () => await actionSyncRef.current.syncNow(),
+            retry: (operationId) => actionSyncRef.current.retry(operationId),
             enqueueVerificationScan: async (
                 targetStopId,
                 tracePath,
@@ -191,6 +193,37 @@ export function useDeliveryHandoffSync({
     useEffect(() => {
         controller.updateQueueSnapshot(actionSync.snapshot);
     }, [actionSync.snapshot, controller]);
+
+    useEffect(() => {
+        if (targetStopId === null || retryAttempt === null) return;
+        const key = deliveryHandoffManifestCacheKey({
+            userId,
+            runId,
+            targetStopId,
+            expectedRetryAttempt: retryAttempt,
+        });
+        // A peer can persist the receipt and prune the shared queue before
+        // this tab sees the acknowledgement. Read its validated manifest
+        // without triggering another fetch, write or replay.
+        const onStorage = (event: StorageEvent) => {
+            if (
+                event.key === key &&
+                event.newValue &&
+                requestedTargetIsActive()
+            ) {
+                void controller.restoreCachedManifest();
+            }
+        };
+        window.addEventListener('storage', onStorage);
+        return () => window.removeEventListener('storage', onStorage);
+    }, [
+        controller,
+        requestedTargetIsActive,
+        retryAttempt,
+        runId,
+        targetStopId,
+        userId,
+    ]);
 
     useEffect(() => {
         const handleConnectionChange = () => controller.connectionChanged();
