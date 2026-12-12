@@ -67,17 +67,17 @@ export const socialProviderSetupGuides = {
         docsUrl: 'https://docs.x.com/x-api/posts/create-post',
     },
     tiktok: {
-        title: 'Poveži autora na TikToku',
-        summary: 'Pripremi profil za izravnu objavu videozapisa i fotografija.',
+        title: 'Pronađi TikTok kanal u Bufferu',
+        summary:
+            'Zakaži objavu u Gredicama. Buffer će je automatski poslati na TikTok.',
         instruction:
-            'Na TikToku kopiraj poveznicu na profil autora ili njegovu oznaku. Provjeri da je taj autor odobrio pristup aplikaciji.',
+            'U Bufferu otvori Channels i pronađi povezani TikTok profil. Kopiraj korisničko ime s oznakom @ ili poveznicu na profil.',
         destination: 'TikTok profil autora',
         example: '@gredice',
         allowed: 'Dopuštene oznake autora',
-        access: 'U TikTok for Developers uključi Direct Post u sklopu Content Posting API-ja i zatraži dozvolu video.publish. Objavljuje vlasnik tokena.',
-        docs: 'Postavljanje značajke Direct Post',
-        docsUrl:
-            'https://developers.tiktok.com/docs/en/content-posting-api-get-started',
+        access: 'U postavkama Buffera otvori API. Upotrijebi postojeći ključ ako ima potrebne dozvole. Administrator ga sprema samo na poslužitelju.',
+        docs: 'Otvori API postavke Buffera',
+        docsUrl: 'https://publish.buffer.com/settings/api',
     },
     threads: {
         title: 'Odaberi autora na Threadsima',

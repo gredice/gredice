@@ -1,8 +1,8 @@
 # Social publishing provider credentials
 
-`apps/app` publishes directly to each provider from server-side code. Do not add
-external bridge URLs, webhook relay services, browser automation, or
-`NEXT_PUBLIC_*` secrets for publishing.
+`apps/app` uses each provider's API from server-side code. TikTok can also use
+Buffer's API. Keep credentials on the server and use fixed provider endpoints.
+Do not add configurable bridge URLs, webhook relays or browser automation.
 
 Open **Postavke → Integracije** to add or edit an account. Each platform has
 its own destination fields, examples and provider links. Gredice suggests an
@@ -10,11 +10,10 @@ account key from the display name. Match it to the server configuration before
 saving the account. The key is fixed after creation. The optional internal
 reference and external ID are record labels only.
 
-**Provjeri postavke poslužitelja** checks the current environment without saving
-the account, contacting the provider or publishing. It checks the enabled flag,
-credential presence and permitted destinations. It flags shared credentials
-and TikTok's self-only mode. A successful check cannot verify that a token
-is current, belongs to the intended account or has the required permissions.
+**Provjeri postavke poslužitelja** checks the enabled flag, credentials and
+permitted destinations without saving or publishing. It flags shared credentials
+and TikTok Direct Post's self-only mode. Only Buffer also performs a read-only
+channel lookup. No setup check tests media upload or publish permissions.
 
 The forms live in `apps/app/app/admin/settings/integrations/social`. Maintain
 the Croatian guidance in `apps/app/src/social/providers/setupGuide.ts`, the
@@ -56,6 +55,45 @@ provider-level key. Keep `ALLOWED_DESTINATIONS` narrow.
 
 See `apps/app/.env.example` for the complete checked-in variable list.
 
+## TikTok through Buffer
+
+1. Find the existing TikTok handle under [Buffer Channels](https://publish.buffer.com/settings/channels).
+   In Gredice choose **Postavke → Integracije → TikTok**, enter the same
+   `@handle` and choose the account key. This example uses `gredice`.
+2. Check [Buffer API settings](https://publish.buffer.com/settings/api) for a
+   key with `account:read`, `posts:read`, `posts:write`, `assets:read` and
+   `assets:write`. Check for existing users of the key before rotating it.
+   Store the secret in `SOCIAL_PROVIDER_TIKTOK_GREDICE_BUFFER_API_KEY` in
+   the app's server environment. Keep the key out of the admin form.
+3. Configure the same deployment with the following values. Replace the
+   example handle with the actual handle.
+
+   ```dotenv
+   SOCIAL_PROVIDER_TIKTOK_GREDICE_PUBLISH_VIA=buffer
+   SOCIAL_PROVIDER_TIKTOK_GREDICE_ALLOWED_DESTINATIONS=@gredice
+   SOCIAL_PROVIDER_TIKTOK_GREDICE_ENABLED=false
+   ```
+
+4. Deploy and run **Provjeri postavke poslužitelja**. The check works while
+   sending is disabled. Each permitted handle must match one TikTok channel
+   across the key's organizations. Reconnect, unlock or resume a paused
+   channel in Buffer before proceeding. Review queued posts and visibility
+   before setting `ENABLED=true` for this account and activating it in Gredice.
+
+Gredice owns the schedule. When due, the app verifies the channel again,
+[uploads public HTTPS media to Buffer](https://developers.buffer.com/guides/hosting-media.html)
+and sends a single automatic `shareNow` request with the ready asset IDs.
+Use one MP4, MOV or WebM video, or up to ten photos. For features requiring
+manual editing in TikTok, use [Notify Me in Buffer](https://support.buffer.com/articles/using-tiktok-with-buffer-oGEroY9Of2)
+instead of scheduling the same post twice.
+
+**Poslano** means Buffer accepted the submission. Check final delivery in Buffer,
+especially before retrying an unconfirmed submission. Buffer posts do not use
+Direct Post's `PRIVACY_LEVEL` or `SELF_ONLY` default. There is no automatic
+retry or fallback to Direct Post. Existing direct accounts without a Buffer key
+keep their route. Set `PUBLISH_VIA=direct` explicitly when sharing a Buffer key
+across mixed accounts.
+
 ## Destination formats
 
 - Reddit: subreddit without `r/`.
@@ -63,7 +101,7 @@ See `apps/app/.env.example` for the complete checked-in variable list.
 - Facebook: Facebook Page ID.
 - Google Business: `accounts/{accountId}/locations/{locationId}`.
 - X: profile handle, used for the permalink.
-- TikTok: operational label or handle; publishing uses the authorized token owner.
+- TikTok via Buffer uses the allowlisted handle. Direct Post uses the token owner.
 - Threads: Threads user ID or `me`.
 - LinkedIn: `urn:li:organization:{id}` or `urn:li:person:{id}`.
 - WhatsApp: recipient phone number in international format without `+`.
@@ -86,6 +124,7 @@ See `apps/app/.env.example` for the complete checked-in variable list.
 1. Keep every provider disabled until credentials and destination allowlists are
    configured in the target environment.
 2. Use sandbox, private, or self-only visibility where the provider supports it.
+   Treat automatic Buffer submissions as live posts.
 3. Publish one low-risk smoke-test post per provider.
 4. Verify provider-side visibility and returned post/message IDs.
 5. Enable public destinations only after Operations and Engineering sign off.

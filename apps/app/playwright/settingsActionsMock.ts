@@ -52,12 +52,29 @@ export async function saveSocialAccountAction(
     };
 }
 
-export async function checkSocialSetupAction(provider: string) {
+export async function checkSocialSetupAction(
+    provider: string,
+    _key: string,
+    destination: string,
+) {
     return {
         enabled: true,
         missing: provider === 'whatsapp' ? [['PHONE_NUMBER_ID']] : [],
         shared: false,
         destinations: 'allowed',
-        privateTikTok: provider === 'tiktok',
+        privateTikTok: false,
+        method: provider === 'tiktok' ? 'buffer' : null,
+        buffer:
+            provider === 'tiktok'
+                ? destination === '@odspojen'
+                    ? {
+                          ok: false,
+                          message: 'Ponovno poveži TikTok kanal u Bufferu.',
+                      }
+                    : {
+                          ok: true,
+                          message: 'TikTok kanal povezan je s Bufferom.',
+                      }
+                : null,
     };
 }

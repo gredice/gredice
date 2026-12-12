@@ -29,7 +29,10 @@ export function SocialProviderInstructions({
         '',
         accountKey || 'brand-main',
     );
-    const credentials = credentialOptions(provider);
+    const credentials =
+        provider === 'tiktok'
+            ? [['PUBLISH_VIA=buffer', 'BUFFER_API_KEY']]
+            : credentialOptions(provider);
     return (
         <Card className="min-w-0 space-y-4 p-4 text-sm wrap-anywhere">
             <SetupStepTitle step={3}>Provjeri postavke slanja</SetupStepTitle>
@@ -89,11 +92,6 @@ export function SocialProviderInstructions({
                             <code className="block">
                                 {prefix}ALLOWED_DESTINATIONS
                             </code>
-                            {provider === 'tiktok' && (
-                                <code className="block">
-                                    {prefix}PRIVACY_LEVEL
-                                </code>
-                            )}
                             {provider === 'linkedin' && (
                                 <code className="block">
                                     {prefix}API_VERSION
@@ -102,6 +100,24 @@ export function SocialProviderInstructions({
                             <code className="block">{prefix}ENABLED</code>
                         </div>
                     </div>
+                    {provider === 'tiktok' && (
+                        <>
+                            <p>
+                                Za Buffer dopusti čitanje računa i objava,
+                                pisanje objava te čitanje i prijenos medija
+                                (account:read, posts:read, posts:write,
+                                assets:read, assets:write). U
+                                ALLOWED_DESTINATIONS upiši točnu oznaku profila
+                                s @.
+                            </p>
+                            <p>
+                                Za postojeći TikTok Direct Post koristi
+                                PUBLISH_VIA=direct, ACCESS_TOKEN i
+                                PRIVACY_LEVEL. Zadana vidljivost „Samo ja”
+                                vrijedi samo za Direct Post.
+                            </p>
+                        </>
+                    )}
                     <p>
                         Odredišta odvoji zarezima. Postavi ENABLED na true tek
                         kad pripremiš pristup. Kad poslužitelj učita nove

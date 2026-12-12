@@ -4,6 +4,7 @@ import {
     readSocialProviderEnv,
     readSocialProviderRuntimeConfig,
     resolveConfiguredDestination,
+    tikTokPublishingMethod,
 } from '../config';
 import {
     type FetchLike,
@@ -11,6 +12,7 @@ import {
     getNestedString,
     getRecord,
     getString,
+    invalidDestination,
     invalidRequest,
     mapHttpProviderError,
     providerDisabled,
@@ -22,6 +24,7 @@ import type {
     SocialPublishError,
     SocialPublishResult,
 } from '../types';
+import { publishBufferTikTok } from './bufferTikTok';
 
 const TIKTOK_API_BASE_URL = 'https://open.tiktokapis.com/v2/post/publish';
 
@@ -61,6 +64,25 @@ export class TikTokProviderAdapter implements SocialProviderAdapter {
                 message: destination.message,
                 retriable: false,
             };
+        }
+
+        const method = tikTokPublishingMethod({
+            providerAccountKey: input.providerAccountKey,
+        });
+        if (method === 'invalid')
+            return invalidRequest(
+                'Za TikTok postavi PUBLISH_VIA na buffer ili direct.',
+            );
+        if (method === 'buffer') {
+            if (!config.allowedDestinations.size)
+                return invalidDestination(
+                    'Za Buffer na poslužitelju dopusti odredišni TikTok profil.',
+                );
+            return publishBufferTikTok(
+                input,
+                destination.destination,
+                this.fetchImpl,
+            );
         }
 
         const accessToken = readSocialProviderEnv(this.name, 'ACCESS_TOKEN', {
