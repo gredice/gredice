@@ -73,7 +73,7 @@ const TREE_BASE_Y = 0.02;
 /** Tree top Y position where decorations end */
 const TREE_TOP_Y = 1.45;
 /** Default radius when decoration falls outside defined tiers */
-const DEFAULT_RADIUS = 3.5;
+const DEFAULT_RADIUS = 2.8;
 /** Golden angle multiplier for spiral distribution */
 const SPIRAL_MULTIPLIER = 7.16;
 /** Base variation factor for natural look */
@@ -91,9 +91,9 @@ const VARIATION_SEED = 7;
  * A decoration at `y` sits `y + 0.4` above the ground.
  */
 const TREE_TIERS = [
-    { bottomY: -0.05, topY: 0.41, baseRadius: 5.8, topRadius: 3.1 }, // bottom tier
-    { bottomY: 0.41, topY: 0.85, baseRadius: 4.7, topRadius: 2.5 }, // middle tier
-    { bottomY: 0.85, topY: 1.68, baseRadius: 3.6, topRadius: 0 }, // top tier
+    { bottomY: -0.05, topY: 0.41, baseRadius: 4.64, topRadius: 2.48 }, // bottom tier
+    { bottomY: 0.41, topY: 0.85, baseRadius: 3.76, topRadius: 2 }, // middle tier
+    { bottomY: 0.85, topY: 1.68, baseRadius: 2.88, topRadius: 0 }, // top tier
 ];
 
 /**
@@ -268,9 +268,9 @@ function StringLightWire({ positions }: { positions: StringLightPosition[] }) {
 
 /** Light positions for each tree tier - placed on surface for better illumination */
 const TIER_LIGHT_POSITIONS = [
-    { y: -0.12, radius: 4.2 }, // bottom tier
-    { y: 0.33, radius: 3.4 }, // middle tier
-    { y: 0.8, radius: 2.2 }, // top tier
+    { y: -0.12, radius: 3.36 }, // bottom tier
+    { y: 0.33, radius: 2.72 }, // middle tier
+    { y: 0.8, radius: 1.76 }, // top tier
 ];
 
 /** Number of lights per tier (placed around the circumference) */

@@ -1296,6 +1296,12 @@ def write_can(parts):
     snow overlay thickness was tuned for.
     """
     body = bpy.data.objects["WateringCan_Body"]
+    # Centre the whole silhouette, including the brass rose, on the tile.
+    # Use one transform for all parts so the water stays inside the drum.
+    xs = [v.co.x for bm, _ in parts.values() for v in bm.verts]
+    left, right = min(xs), max(xs)
+    scale = 0.88 / (right - left) / CAN_SCALE
+    to_model = Matrix.Scale(scale, 4) @ Matrix.Translation((-(left + right) / 2, 0, 0))
     for obj in list(bpy.data.objects):
         if obj.name.startswith("WateringCan_") and obj.name not in parts:
             bpy.data.objects.remove(obj, do_unlink=True)
@@ -1309,7 +1315,7 @@ def write_can(parts):
             obj.rotation_euler = body.rotation_euler
             obj.scale = body.scale
         set_slots(obj, [material_name])
-        bmesh.ops.scale(bm, vec=(1 / CAN_SCALE,) * 3, verts=bm.verts)
+        bmesh.ops.transform(bm, matrix=to_model, verts=bm.verts)
         write_mesh(obj, bm)
         if name != "WateringCan_Water":
             obj.data.name = name

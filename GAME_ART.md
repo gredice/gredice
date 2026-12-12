@@ -381,12 +381,11 @@ options.
   names changed. Four parts of the old can (`WateringCan_Base_Ring`,
   `WateringCan_Fill_Rim`, `WateringCan_Spout` and `WateringCan_Handle`) are
   now shapes of the zinc body, and `WateringCan_Handle_Grip` is new. The
-  pivot, the spout along +X and the draw scale of 0.35 stay as they were,
-  and the base sits on the floor.
-- In the game it is about 1.07 long, 0.40 wide and 0.72 high, down from
-  1.25 long, and keeps its contact shadow. It is still longer than the
-  0.9 × 0.9 of a 1×1 prop; that overhang is open decision 6 in
-  [docs/game-party-style.md](./docs/game-party-style.md).
+  spout points along +X and the draw scale stays at 0.35.
+- The whole silhouette, from the back of the handle to the brass rose,
+  is centred on the tile pivot. It measures 0.88 × 0.33 units and stands
+  0.59 high. The drum sits on the floor with its contact shadow 0.21 units
+  behind the pivot along −X.
 - 2,616 triangles, down from 2,892.
 - `restyle_watering_can` in `assets/scripts/party-pass-props.py` builds it,
   modelled in game units.
