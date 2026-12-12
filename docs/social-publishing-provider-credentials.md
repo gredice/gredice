@@ -1,6 +1,6 @@
 # Social publishing provider credentials
 
-`apps/app` uses each provider's API from server-side code. TikTok can also use
+`apps/app` uses each provider's API from server-side code. TikTok, Instagram and Facebook can also use
 Buffer's API. Keep credentials on the server and use fixed provider endpoints.
 Do not add configurable bridge URLs, webhook relays or browser automation.
 
@@ -55,6 +55,42 @@ provider-level key. Keep `ALLOWED_DESTINATIONS` narrow.
 
 See `apps/app/.env.example` for the complete checked-in variable list.
 
+## Instagram and Facebook through Buffer
+
+1. Keep the existing professional Instagram account and Facebook Page connected
+   in [Buffer Channels](https://publish.buffer.com/settings/channels). Each
+   connection takes one slot. Threads can use its own Meta token and the
+   destination `me` independently of these slots.
+2. Open **Settings** for the channel in Buffer and copy its address. In
+   Gredice choose **Postavke → Integracije**, then the platform and **Putem
+   Buffera**. Paste the channel address. Gredice converts it to
+   `buffer:<channel-id>`. Keep that value as the only permitted destination
+   for a single-channel account. Direct Meta accounts keep their numeric IDs.
+3. For each account, set the following fields using its platform and key.
+   Replace `INSTAGRAM` with `FACEBOOK` and use the Page channel ID for Facebook.
+
+   ```text
+   SOCIAL_PROVIDER_INSTAGRAM_GREDICE_PUBLISH_VIA=buffer
+   SOCIAL_PROVIDER_INSTAGRAM_GREDICE_BUFFER_KEY_PROVIDER=tiktok
+   SOCIAL_PROVIDER_INSTAGRAM_GREDICE_ALLOWED_DESTINATIONS=buffer:<channel-id>
+   SOCIAL_PROVIDER_INSTAGRAM_GREDICE_ENABLED=false
+   ```
+
+   Here `BUFFER_KEY_PROVIDER=tiktok` explicitly uses the existing
+   `SOCIAL_PROVIDER_TIKTOK_GREDICE_BUFFER_API_KEY` on the server. It requires
+   the same account key and reads only that credential, never another
+   platform's destinations or enabled flag. Alternatively omit
+   `BUFFER_KEY_PROVIDER` and supply the account's own `BUFFER_API_KEY`.
+4. Deploy and run **Provjeri postavke poslužitelja**. The check matches both
+   service and channel ID, and rejects paused, locked, disconnected and
+   reminder-only channels. Review the queue before enabling each account.
+   Changing the selection in the form alone does not switch the server route.
+
+Gredice schedules locally and submits once when due. Instagram sends a
+single feed video as a Reel. Facebook link cards use a post without media.
+Stories take one media file. Check final delivery in Buffer before retrying
+an uncertain response. A failed submission never falls back to Graph.
+
 ## TikTok through Buffer
 
 1. Find the existing TikTok handle under [Buffer Channels](https://publish.buffer.com/settings/channels).
@@ -97,8 +133,8 @@ across mixed accounts.
 ## Destination formats
 
 - Reddit: subreddit without `r/`.
-- Instagram: Instagram professional account ID.
-- Facebook: Facebook Page ID.
+- Instagram: Instagram professional account ID or Buffer channel destination.
+- Facebook: Facebook Page ID or Buffer channel destination.
 - Google Business: `accounts/{accountId}/locations/{locationId}`.
 - X: profile handle, used for the permalink.
 - TikTok via Buffer uses the allowlisted handle. Direct Post uses the token owner.

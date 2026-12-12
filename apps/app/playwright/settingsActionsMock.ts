@@ -57,24 +57,32 @@ export async function checkSocialSetupAction(
     _key: string,
     destination: string,
 ) {
+    const viaBuffer =
+        provider === 'tiktok' ||
+        destination.startsWith('https://publish.buffer.com/channels/');
     return {
         enabled: true,
         missing: provider === 'whatsapp' ? [['PHONE_NUMBER_ID']] : [],
         shared: false,
         destinations: 'allowed',
         privateTikTok: false,
-        method: provider === 'tiktok' ? 'buffer' : null,
-        buffer:
-            provider === 'tiktok'
-                ? destination === '@odspojen'
-                    ? {
-                          ok: false,
-                          message: 'Ponovno poveži TikTok kanal u Bufferu.',
-                      }
-                    : {
-                          ok: true,
-                          message: 'TikTok kanal povezan je s Bufferom.',
-                      }
-                : null,
+        method: viaBuffer ? 'buffer' : null,
+        buffer: viaBuffer
+            ? destination === '@odspojen'
+                ? {
+                      ok: false,
+                      message: 'Ponovno poveži TikTok kanal u Bufferu.',
+                  }
+                : {
+                      ok: true,
+                      message: `${
+                          provider === 'instagram'
+                              ? 'Instagram'
+                              : provider === 'facebook'
+                                ? 'Facebook'
+                                : 'TikTok'
+                      } kanal povezan je s Bufferom.`,
+                  }
+            : null,
     };
 }
