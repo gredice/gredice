@@ -239,7 +239,9 @@ These layouts were agreed in the 2026-11-29 review.
   the bed. Hovering the card brings it forward and highlights that bed.
   When there are several unread items, the player can swipe, use the wheel,
   press the arrow keys or tap the arrows beside the progress dots. For more
-  than 12 items, a progress bar and count replace the dots. Browsing leaves
+  than 12 items, a progress bar and count replace the dots. Titles and notes
+  align left. The marker slides between dots and the bar fills smoothly.
+  Both update instantly with reduced motion. Browsing leaves
   them unread. Opening or dismissing an item clears only that item, including
   photos. Operation cards use the same artwork as the scheduling dialog.
 - Always show the whole bed on one screen: all 18 fields in a 3 × 6 grid,

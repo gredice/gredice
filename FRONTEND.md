@@ -116,11 +116,14 @@ compatibility, and dependency-audit decisions.
   switching. Phones and collapsed desktop panels use the heading menu.
   Use `@…/settings:` container variants inside cards so they respond to
   the width available beside the admin navigation.
-- Integrations use a collapsible Google Calendar form and the same
-  `SocialIntegrationsOverview` as social publishing. Group existing accounts
-  by provider and show status per account. Keep provider setup help available
-  on both the add and edit pages. Use provider-specific destination fields
-  and share normalization and validation with the server actions. Setup
+- Integration settings use a collapsible Google Calendar form and
+  `SocialIntegrationsOverview`. Group existing accounts by provider and show
+  status per account. Keep the platform catalog in Settings. Social publishing
+  shows connected channels, a queue and post history. Filter by provider and
+  account key before paging. Processing the queue applies to every channel.
+  Keep provider setup help available on both the add and edit pages. Use
+  provider-specific destination fields and share normalization and validation
+  with the server actions. Setup
   checks return only fixed field names and status flags. The saved calendar
   key stays server-side.
 - Standard admin settings use a `SettingsCard` (title, description, optional status
