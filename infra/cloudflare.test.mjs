@@ -75,3 +75,21 @@ test('rejects partial, out-of-scope, duplicate and unsupported records', async (
     await assert.rejects(capture(fixture({ extra: [{ ...root, name: 'elsewhere.test' }] })), /outside/);
     await assert.rejects(capture(fixture({ extra: [{ ...root, type: 'SRV' }] })), /unsupported/);
 });
+
+test('checks EU-only R2 metadata and reports restrictive or permissive drift without payloads', async () => {
+    const { checkBucket } = await import('./cloudflare/r2-drift.mjs');
+    const account = 'a'.repeat(32);
+    const paths = [];
+    const result = await checkBucket(account, async (path, headers) => {
+        assert.equal(headers['cf-r2-jurisdiction'], 'eu');
+        const key = path.replace('/accounts/' + account + '/r2/buckets/gredice-cdn/', '');
+        paths.push(key);
+        if (key === 'cors') return { result: { rules: [{ allowed: { methods: ['PUT'], origins: ['*'] } }] } };
+        if (key === 'lifecycle') return { result: { rules: [] } };
+        if (key === 'domains/managed') return { result: { enabled: true, domain: 'private' } };
+        if (key === 'sippy') throw new Error('private');
+        return { result: { rules: [] } };
+    });
+    assert.deepEqual(paths.sort(), ['cors', 'domains/managed', 'lifecycle', 'lock', 'sippy']);
+    assert.deepEqual(result, ['R2 drift in cors', 'R2 drift in lifecycle', 'R2 read failed for sippy', 'R2 drift in domains/managed']);
+});

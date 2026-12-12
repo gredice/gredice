@@ -46,6 +46,8 @@ az storage blob download --auth-mode login --account-name gredicetfstate \
 if [[ "$stack" == vercel ]]; then
     node infra/redis-drift.mjs "$work/inputs.tfvars.json"
     if [[ "$operation" == drift ]]; then exit 0; fi
+elif [[ "$stack" == cloudflare ]]; then
+    node infra/cloudflare/r2-drift.mjs "$work/inputs.tfvars.json"
 fi
 tf init -no-color -lockfile=readonly >"$work/log" 2>&1 || diagnose init
 tf validate -no-color >"$work/log" 2>&1 || diagnose validate

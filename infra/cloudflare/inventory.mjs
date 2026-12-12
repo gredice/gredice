@@ -94,6 +94,20 @@ async function captureRecords(get, zone) {
     return records;
 }
 
+export async function cloudflareGet(path, headers = {}) {
+    const token = process.env.CLOUDFLARE_API_TOKEN;
+    if (!token) throw new Error('CLOUDFLARE_API_TOKEN is required.');
+    const response = await fetch('https://api.cloudflare.com/client/v4' + path, {
+        headers: { Authorization: 'Bearer ' + token, ...headers },
+        redirect: 'error',
+        signal: AbortSignal.timeout(20000),
+    });
+    if (!response.ok) throw new Error('Cloudflare request failed, HTTP ' + response.status);
+    const data = await response.json();
+    if (!data.success) throw new Error('Cloudflare rejected the request.');
+    return data;
+}
+
 if (import.meta.main) {
     const token = process.env.CLOUDFLARE_API_TOKEN;
     const destination = process.argv[2];
@@ -101,18 +115,7 @@ if (import.meta.main) {
         throw new Error('Set CLOUDFLARE_API_TOKEN and supply an unused .tfvars.json path.');
     }
 
-    async function get(path, headers = {}) {
-        const response = await fetch('https://api.cloudflare.com/client/v4' + path, {
-            headers: { Authorization: 'Bearer ' + token, ...headers },
-            redirect: 'error',
-        });
-        if (!response.ok) throw new Error('Cloudflare request failed, HTTP ' + response.status);
-        const data = await response.json();
-        if (!data.success) throw new Error('Cloudflare rejected the request.');
-        return data;
-    }
-
-    const inventory = await capture(get);
+    const inventory = await capture(cloudflareGet);
     await writeFile(destination, JSON.stringify({ inventory }, null, 2) + '\n', {
         flag: 'wx',
         mode: 0o600,
