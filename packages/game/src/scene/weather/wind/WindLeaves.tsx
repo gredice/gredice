@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import {
     Color,
@@ -17,6 +17,7 @@ import {
     createNativeAutumnLeafMaterial,
 } from '../../autumnLeafMaterial';
 import { updateGameProfileMetadata } from '../../gameProfileMetadata';
+import { useSceneFrame } from '../../SceneFrameProvider';
 import {
     useSceneFixedTimeSeconds,
     useSceneRenderRequest,
@@ -96,7 +97,7 @@ export function WindLeaves({ frame }: { frame: WeatherFrame }) {
     const palette = windLeafPalettes[season];
     const capacity = frame.caps.windLeaves;
     const count =
-        palette.length === 0 || frame.view === null
+        palette.length === 0 || frame.cameraMode === 'avatar'
             ? 0
             : resolveWindLeafCount(frame.amounts.windClass, {
                   cap: capacity,
@@ -163,9 +164,9 @@ export function WindLeaves({ frame }: { frame: WeatherFrame }) {
         [],
     );
 
-    useFrame(() => {
+    useSceneFrame(() => {
         const current = frameRef.current;
-        const view = current.view;
+        const view = current.camera.readView();
         if (count === 0 || !view) {
             mesh.count = 0;
             mesh.visible = false;

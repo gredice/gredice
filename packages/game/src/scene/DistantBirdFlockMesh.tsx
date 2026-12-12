@@ -1,4 +1,3 @@
-import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { InstancedMesh, Object3D, Vector3 } from 'three';
 import { useGameGLTF } from '../utils/useGameGLTF';
@@ -9,6 +8,7 @@ import {
     sampleDistantBirdPosition,
 } from './distantBirdFlock';
 import { createDistantBirdGeometry } from './distantBirdGeometry';
+import { useSceneFrame } from './SceneFrameProvider';
 import {
     useSceneDeadline,
     useSceneElapsedTimeReader,
@@ -92,7 +92,7 @@ export function DistantBirdFlockMesh({
         },
         [mesh, resources],
     );
-    useFrame(({ camera }) => {
+    useSceneFrame(({ camera }) => {
         if (!visible) return;
         const seconds = readTime();
         const window = sampleDistantBirdFlockWindow(seed, seconds);

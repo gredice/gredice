@@ -1,4 +1,4 @@
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
     Color,
@@ -34,6 +34,7 @@ import { createAutumnLeafMesh } from './autumnLeafMotionShader';
 import { autumnLeafSummerColor, getAutumnLeafColor } from './autumnPalette';
 import { updateGameProfileMetadata } from './gameProfileMetadata';
 import type { GameQualityProfileTier } from './gameQuality';
+import { useSceneFrame } from './SceneFrameProvider';
 import {
     useSceneDeadline,
     useSceneFixedTimeSeconds,
@@ -264,7 +265,7 @@ export function AutumnLeaves({
                 autumnGustPeakCount: 0,
             });
     }, [capacity, tier]);
-    useFrame(({ camera }) => {
+    useSceneFrame(({ camera }) => {
         // The R3F clock pauses between demand-driven frames. Live gusts need
         // elapsed wall time so a deadline can wake the next window precisely.
         const gustTime =

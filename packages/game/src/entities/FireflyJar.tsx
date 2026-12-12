@@ -1,8 +1,8 @@
-import { useFrame } from '@react-three/fiber';
 import { type ReactNode, useMemo, useRef } from 'react';
 import { DoubleSide, type Group, type MeshStandardMaterial } from 'three';
 import type { GLTFResult } from '../models/GameAssets';
 import { RainWetOverlay } from '../rain/RainWetOverlay';
+import { useSceneFrame } from '../scene/SceneFrameProvider';
 import {
     useSceneFixedTimeSeconds,
     useSceneTimeInvalidation,
@@ -94,7 +94,7 @@ export function FireflyJar({ stack, block, rotation }: EntityInstanceProps) {
         fixedTimeSeconds === undefined,
     );
 
-    useFrame(({ elapsed: frameElapsed }) => {
+    useSceneFrame(({ elapsed: frameElapsed }) => {
         const elapsed = (fixedTimeSeconds ?? frameElapsed) + phase;
         const fireflyGroup = fireflyGroupRef.current;
         if (fireflyGroup) {

@@ -172,20 +172,23 @@ function measureMulchTriangles(
     model: BufferGeometry,
     detail: MulchPieceDetail,
 ) {
+    const counts = mulchPatchConnectionMasks.map((mask) => {
+        const geometry = createMulchBlockPatchGeometry({
+            blockName,
+            detail,
+            mask,
+            model,
+        });
+        const triangles = triangleCount(geometry);
+        geometry.dispose();
+        return triangles;
+    });
     const ground = Object.fromEntries(
         Object.entries(groundTileJoins).map(([join, mask]) => {
-            const counts = [0, 1, 2, 3].map((turns) => {
-                const geometry = createMulchBlockPatchGeometry({
-                    blockName,
-                    detail,
-                    mask: turnMulchPatchConnectionMask(mask, turns),
-                    model,
-                });
-                const triangles = triangleCount(geometry);
-                geometry.dispose();
-                return triangles;
-            });
-            return [join, [Math.min(...counts), Math.max(...counts)]];
+            const turns = [0, 1, 2, 3].map(
+                (turn) => counts[turnMulchPatchConnectionMask(mask, turn)],
+            );
+            return [join, [Math.min(...turns), Math.max(...turns)]];
         }),
     );
     const segments = getRaisedBedFootprintSegments(0).map((segment) => ({
@@ -219,23 +222,9 @@ function measureMulchTriangles(
         return triangles;
     };
 
-    const mostOnATile = Math.max(
-        ...mulchPatchConnectionMasks.map((mask) => {
-            const geometry = createMulchBlockPatchGeometry({
-                blockName,
-                detail,
-                mask,
-                model,
-            });
-            const triangles = triangleCount(geometry);
-            geometry.dispose();
-            return triangles;
-        }),
-    );
-
     return {
         ground,
-        mostOnATile,
+        mostOnATile: Math.max(...counts),
         raisedBed: {
             wholeBed: raisedBed(fullMulchPatchConnectionMask, wholeBed),
             fieldAlone: raisedBed(isolatedMulchPatchConnectionMask, field),
@@ -489,7 +478,7 @@ function measureZoneCover(
     zoneOf: (x: number, z: number) => string | undefined,
 ) {
     const cells = new Map<string, { count: number; covered: number }>();
-    for (const [cell, value] of covered.entries()) {
+    for (let cell = 0; cell < covered.length; cell++) {
         const zone = zoneOf(
             ((cell % columns) + 0.5) / coverCellsPerTile,
             (Math.floor(cell / columns) + 0.5) / coverCellsPerTile,
@@ -497,7 +486,7 @@ function measureZoneCover(
         if (zone === undefined) continue;
         const entry = cells.get(zone) ?? { count: 0, covered: 0 };
         entry.count += 1;
-        entry.covered += value;
+        entry.covered += covered[cell];
         cells.set(zone, entry);
     }
 
@@ -557,6 +546,74 @@ function layGroundTiles(
             z,
         };
     });
+}
+
+// A bed starts on each of the four turns. Its zones depend only on the
+// layout, so classify the raster once for all three models and both tiers.
+async function checkBedCover(
+    shapes: Record<string, [number, number]>,
+    getZone: (
+        tiles: readonly (readonly [number, number])[],
+    ) => (x: number, z: number) => string | undefined,
+) {
+    const size = coverCellsPerTile;
+    const models = await Promise.all(
+        mulchBlockNames.map(async (name) => ({
+            name,
+            model: await loadModelGeometry(name),
+        })),
+    );
+    for (const [shape, [width, depth]] of Object.entries(shapes)) {
+        const stride = 4 * Math.ceil((width + 2) / 4) + 1;
+        const tiles = [0, 1, 2, 3].flatMap((copy) =>
+            Array.from(
+                { length: width * depth },
+                (_, index) =>
+                    [
+                        1 + copy * stride + (index % width),
+                        1 + Math.floor(index / width),
+                    ] as const,
+            ),
+        );
+        const columns = (4 * stride + 2) * size;
+        const rows = (depth + 2) * size;
+        const zoneOf = getZone(tiles);
+        const zones = new Map<string, number[]>();
+        for (let row = 0; row < rows; row++) {
+            for (let column = 0; column < columns; column++) {
+                const zone = zoneOf((column + 0.5) / size, (row + 0.5) / size);
+                if (zone === undefined) continue;
+                const cell = row * columns + column;
+                const cells = zones.get(zone);
+                if (cells) cells.push(cell);
+                else zones.set(zone, [cell]);
+            }
+        }
+        assert.ok(zones.size, shape);
+        for (const { name, model } of models) {
+            const cover = (detail: MulchPieceDetail) =>
+                measureVisibleCover(
+                    layGroundTiles(name, model, detail, tiles),
+                    columns,
+                    rows,
+                );
+            const full = cover('full');
+            const reduced = cover('reduced');
+            for (const [zone, cells] of zones) {
+                let before = 0;
+                let after = 0;
+                for (const cell of cells) {
+                    before += full[cell];
+                    after += reduced[cell];
+                }
+                const kept = after / before;
+                assert.ok(
+                    kept >= 0.8,
+                    `${name}, ${shape}, ${zone}: the low tier keeps ${kept.toFixed(3)} of the cover`,
+                );
+            }
+        }
+    }
 }
 
 describe('mulch assets', () => {
@@ -897,6 +954,21 @@ describe('mulch assets', () => {
                     assert.ok(piece);
                     const [scale = 1, anchorX = 0, anchorZ = 0] =
                         pick.grow[index] ?? [];
+                    // Growth depends on the piece, not on its neighbours.
+                    const steps = Array.from(
+                        { length: Math.round((scale - 1) * 100) },
+                        (_, step) => {
+                            const size = 1 + (step + 1) / 100;
+                            return {
+                                size,
+                                grown: growMulchPiece(piece, size, [
+                                    anchorX,
+                                    anchorZ,
+                                ]),
+                            };
+                        },
+                    );
+                    if (!steps.length) continue;
                     for (const { connections, layout } of patches) {
                         const laid = (drawn: MulchPiece) =>
                             layMulchPatchPieces({
@@ -908,20 +980,11 @@ describe('mulch assets', () => {
                         // rounded and inner corners and a raised bed's frame,
                         // and comes onto no tile that leaves it out, at its
                         // size and every size on the way to it.
-                        for (
-                            let step = 1;
-                            step <= Math.round((scale - 1) * 100);
-                            step += 1
-                        ) {
+                        for (const { size, grown } of steps) {
                             assert.equal(
-                                laid(
-                                    growMulchPiece(piece, 1 + step / 100, [
-                                        anchorX,
-                                        anchorZ,
-                                    ]),
-                                ),
+                                laid(grown),
                                 drawn,
-                                `${name}: piece ${index} at ${1 + step / 100}`,
+                                `${name}: piece ${index} at ${size}`,
                             );
                         }
                     }
@@ -1121,202 +1184,111 @@ describe('mulch assets', () => {
     });
 
     it("keep the seams between the tiles at a bed's edge as covered as their middles on the low tier", async () => {
-        const size = coverCellsPerTile;
-        // Every tile not joined on every side draws the edge pick: the whole
-        // of a bed up to two tiles wide, and the outer ring of a larger one.
-        // Where two such tiles meet, a bare strip would frame each tile.
-        const shapes = {
-            'bed of 2 by 2': [2, 2],
-            'bed of 3 by 3': [3, 3],
-            'bed of 5 by 5': [5, 5],
-            'strip along x': [6, 2],
-            'strip along z': [2, 6],
-            'row along x': [6, 1],
-            'row along z': [1, 6],
-        } satisfies Record<string, [number, number]>;
-        for (const name of mulchBlockNames) {
-            const model = await loadModelGeometry(name);
-            for (const [shape, [width, depth]] of Object.entries(shapes)) {
-                // Tiles turn their pieces by where they lie, so the shape is
-                // laid four times, each starting on a different turn, and
-                // the cover is counted over all four.
-                const stride = 4 * Math.ceil((width + 2) / 4) + 1;
-                const tiles = [0, 1, 2, 3].flatMap((copy) =>
-                    Array.from(
-                        { length: width * depth },
-                        (_, index) =>
-                            [
-                                1 + copy * stride + (index % width),
-                                1 + Math.floor(index / width),
-                            ] as const,
-                    ),
-                );
+        // A bare strip around the tiles of the edge pick would frame each tile.
+        await checkBedCover(
+            {
+                'bed of 2 by 2': [2, 2],
+                'bed of 3 by 3': [3, 3],
+                'bed of 5 by 5': [5, 5],
+                'strip along x': [6, 2],
+                'strip along z': [2, 6],
+                'row along x': [6, 1],
+                'row along z': [1, 6],
+            },
+            (tiles) => {
                 const inShape = new Set(tiles.map((tile) => tile.join()));
-                // The open sides, toward +x, -x, +z and -z, of each tile that
-                // draws the edge pick: every tile not joined all round.
                 const openSides = new Map(
-                    tiles.flatMap(([tileX, tileZ]) => {
-                        const joined = (stepX: number, stepZ: number) =>
-                            inShape.has(`${tileX + stepX},${tileZ + stepZ}`);
-                        const joinedAllRound = [-1, 0, 1].every((stepX) =>
-                            [-1, 0, 1].every((stepZ) => joined(stepX, stepZ)),
+                    tiles.flatMap(([x, z]) => {
+                        const joined = (dx: number, dz: number) =>
+                            inShape.has(`${x + dx},${z + dz}`);
+                        const joinedAllRound = [-1, 0, 1].every((dx) =>
+                            [-1, 0, 1].every((dz) => joined(dx, dz)),
                         );
                         return joinedAllRound
                             ? []
                             : [
                                   [
-                                      `${tileX},${tileZ}`,
-                                      [
-                                          !joined(1, 0),
-                                          !joined(-1, 0),
-                                          !joined(0, 1),
-                                          !joined(0, -1),
-                                      ],
+                                      `${x},${z}`,
+                                      {
+                                          right: !joined(1, 0),
+                                          left: !joined(-1, 0),
+                                          bottom: !joined(0, 1),
+                                          top: !joined(0, -1),
+                                      },
                                   ] as const,
                               ];
                     }),
                 );
-                const columns = (4 * stride + 2) * size;
-                const rows = (depth + 2) * size;
-                const shares = keptCoverShares((detail) =>
-                    measureZoneCover(
-                        measureVisibleCover(
-                            layGroundTiles(name, model, detail, tiles),
-                            columns,
-                            rows,
-                        ),
-                        columns,
-                        (x, z) => {
-                            const tileX = Math.round(x);
-                            const tileZ = Math.round(z);
-                            const open = openSides.get(`${tileX},${tileZ}`);
-                            if (!open) {
-                                return undefined;
-                            }
-                            const across = x - tileX;
-                            const along = z - tileZ;
-                            if (
-                                [
-                                    0.5 - across,
-                                    0.5 + across,
-                                    0.5 - along,
-                                    0.5 + along,
-                                ].some(
-                                    (fromSide, side) =>
-                                        open[side] && fromSide < 0.25,
-                                )
-                            ) {
-                                // The ragged edge has a test of its own.
-                                return undefined;
-                            }
-                            const fromMiddle = Math.max(
-                                Math.abs(across),
-                                Math.abs(along),
-                            );
-                            if (
-                                Math.min(Math.abs(across), Math.abs(along)) >=
-                                0.3
-                            ) {
-                                return 'corners';
-                            }
-                            if (fromMiddle < 0.4) {
-                                return `band ${Math.floor(fromMiddle * 10)}`;
-                            }
-                            return Math.abs(across) > Math.abs(along)
-                                ? 'seam with the next tile along x'
-                                : 'seam with the next tile along z';
-                        },
-                    ),
-                );
-                // Each band from a tile's middle out to the seams, the
-                // seams each way and the corners where tiles meet keep at
-                // least 80% of their cover, as a bed's middle does.
-                for (const { kept, zone } of shares) {
-                    assert.ok(
-                        kept >= 0.8,
-                        `${name}, ${shape}, ${zone}: the low tier keeps ${kept.toFixed(3)} of the cover`,
+                return (x, z) => {
+                    const tileX = Math.round(x);
+                    const tileZ = Math.round(z);
+                    const open = openSides.get(`${tileX},${tileZ}`);
+                    if (!open) return undefined;
+                    const across = x - tileX;
+                    const along = z - tileZ;
+                    // The ragged edge has a test of its own.
+                    if (
+                        (open.right && across > 0.25) ||
+                        (open.left && across < -0.25) ||
+                        (open.bottom && along > 0.25) ||
+                        (open.top && along < -0.25)
+                    )
+                        return undefined;
+                    const fromMiddle = Math.max(
+                        Math.abs(across),
+                        Math.abs(along),
                     );
-                }
-            }
-        }
+                    if (Math.min(Math.abs(across), Math.abs(along)) >= 0.3)
+                        return 'corners';
+                    if (fromMiddle < 0.4)
+                        return `band ${Math.floor(fromMiddle * 10)}`;
+                    return Math.abs(across) > Math.abs(along)
+                        ? 'seam with the next tile along x'
+                        : 'seam with the next tile along z';
+                };
+            },
+        );
     });
 
     it('keep the cover round each corner where four tiles meet on the low tier', async () => {
-        const size = coverCellsPerTile;
-        // Neighbouring tiles turn their pieces, so three of the four tiles
-        // round such a corner show one corner of their layout there, and the
-        // fourth the opposite one. A corner of the layout that one pick
-        // leaves bare leaves a bare spot round every corner of that turn: in
-        // the middle of a bed of two by two, at every other joint along a
-        // strip, and in diagonal lanes across a large bed. The seam and bed
-        // tests above count each corner within the bands round a tile's
-        // middle, where the rest of the tile hides it.
-        const shapes = {
-            'bed of 2 by 2': [2, 2],
-            'bed of 3 by 3': [3, 3],
-            'bed of 5 by 5': [5, 5],
-            'bed of 8 by 8': [8, 8],
-            'strip along x': [6, 2],
-            'strip along z': [2, 6],
-        } satisfies Record<string, [number, number]>;
-        for (const name of mulchBlockNames) {
-            const model = await loadModelGeometry(name);
-            for (const [shape, [width, depth]] of Object.entries(shapes)) {
-                // Laid four times, each starting on a different turn.
-                const stride = 4 * Math.ceil((width + 2) / 4) + 1;
-                const tiles = [0, 1, 2, 3].flatMap((copy) =>
-                    Array.from(
-                        { length: width * depth },
-                        (_, index) =>
-                            [
-                                1 + copy * stride + (index % width),
-                                1 + Math.floor(index / width),
-                            ] as const,
-                    ),
-                );
+        // Count each joint separately. Pooling corners hides bare spots
+        // repeated along a diagonal where the tiles have the same turn.
+        await checkBedCover(
+            {
+                'bed of 2 by 2': [2, 2],
+                'bed of 3 by 3': [3, 3],
+                'bed of 5 by 5': [5, 5],
+                'bed of 8 by 8': [8, 8],
+                'strip along x': [6, 2],
+                'strip along z': [2, 6],
+            },
+            (tiles) => {
                 const inShape = new Set(tiles.map((tile) => tile.join()));
-                const columns = (4 * stride + 2) * size;
-                const rows = (depth + 2) * size;
-                const shares = keptCoverShares((detail) =>
-                    measureZoneCover(
-                        measureVisibleCover(
-                            layGroundTiles(name, model, detail, tiles),
-                            columns,
-                            rows,
-                        ),
-                        columns,
-                        (x, z) => {
-                            // The corner of the tiles nearest the point.
-                            const cornerX = Math.floor(x) + 0.5;
-                            const cornerZ = Math.floor(z) + 0.5;
-                            const fourTiles = [-0.5, 0.5].every((stepX) =>
-                                [-0.5, 0.5].every((stepZ) =>
-                                    inShape.has(
-                                        `${cornerX + stepX},${cornerZ + stepZ}`,
-                                    ),
-                                ),
-                            );
-                            const fromCorner = Math.max(
-                                Math.abs(x - cornerX),
-                                Math.abs(z - cornerZ),
-                            );
-                            if (!fourTiles || fromCorner >= 0.35) {
-                                return undefined;
-                            }
-                            return `corner at ${cornerX}, ${cornerZ}, ${fromCorner < 0.2 ? 'where the tiles meet' : 'round it'}`;
-                        },
-                    ),
+                const joints = new Set(
+                    tiles
+                        .filter(
+                            ([x, z]) =>
+                                inShape.has(`${x + 1},${z}`) &&
+                                inShape.has(`${x},${z + 1}`) &&
+                                inShape.has(`${x + 1},${z + 1}`),
+                        )
+                        .map((tile) => tile.join()),
                 );
-                // Round every such corner, the low tier keeps at least 80%
-                // of the cover, as the rest of a bed does.
-                for (const { kept, zone } of shares) {
-                    assert.ok(
-                        kept >= 0.8,
-                        `${name}, ${shape}, ${zone}: the low tier keeps ${kept.toFixed(3)} of the cover`,
+                return (x, z) => {
+                    const tileX = Math.floor(x);
+                    const tileZ = Math.floor(z);
+                    const cornerX = tileX + 0.5;
+                    const cornerZ = tileZ + 0.5;
+                    const fromCorner = Math.max(
+                        Math.abs(x - cornerX),
+                        Math.abs(z - cornerZ),
                     );
-                }
-            }
-        }
+                    if (fromCorner >= 0.35 || !joints.has(`${tileX},${tileZ}`))
+                        return undefined;
+                    return `corner at ${cornerX}, ${cornerZ}, ${fromCorner < 0.2 ? 'where the tiles meet' : 'round it'}`;
+                };
+            },
+        );
     });
 
     it("keep most of a tile's cover on the low tier, however it is joined", async () => {

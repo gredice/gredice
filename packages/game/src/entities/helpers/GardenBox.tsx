@@ -1,10 +1,10 @@
-import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Group } from 'three';
 import { useDeferredSingleClick } from '../../controls/useDeferredSingleClick';
 import { useHoveredBlockStore } from '../../controls/useHoveredBlockStore';
 import { RainWetOverlay } from '../../rain/RainWetOverlay';
 import { useRegisterAutumnPart } from '../../scene/AutumnParts';
+import { useSceneFrame } from '../../scene/SceneFrameProvider';
 import { animated, useSpring } from '../../scene/sceneSpring';
 import { SnowOverlay } from '../../snow/SnowOverlay';
 import { snowPresets } from '../../snow/snowPresets';
@@ -85,7 +85,7 @@ export function GardenBox({ stack, block, rotation }: EntityInstanceProps) {
             if (!isLidOpenRef.current) setLidSettled(true);
         },
     });
-    useFrame(() => {
+    useSceneFrame(() => {
         if (
             !isLidOpenRef.current &&
             !lidSettled &&

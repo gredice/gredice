@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import { Vector3 } from 'three';
 import type { GardenStack } from '../../../types/Stack';
@@ -16,6 +16,7 @@ import {
     resolveCloudShadowStrength,
 } from '../../cloudShadowAttenuation';
 import { updateGameProfileMetadata } from '../../gameProfileMetadata';
+import { useSceneFrame } from '../../SceneFrameProvider';
 import {
     useSceneFixedTimeSeconds,
     useSceneTimeInvalidation,
@@ -25,6 +26,7 @@ import { isWebGpuRenderer, type SceneRenderer } from '../../sceneRenderer';
 import { getNativeCloudShadowUniforms } from '../../webgpu/nativeCloudShadow';
 import {
     isWeatherLayerHidden,
+    useWeatherField,
     useWeatherFrame,
     type WeatherFrame,
 } from '../WeatherFrameContext';
@@ -153,7 +155,11 @@ function CloudShadowEllipses({
     );
     const count = resolveCloudShadowCount(cloudy, cap);
     // The band's drift: sideways on screen, toward the band's side.
-    const { axisX, axisZ, groundPerSecond } = resolveWeatherCloudDrift(frame);
+    const view = useWeatherField(frame);
+    const { axisX, axisZ, groundPerSecond } = resolveWeatherCloudDrift(
+        frame,
+        view?.basis.right,
+    );
     const axis = useMemo(() => ({ x: axisX, z: axisZ }), [axisX, axisZ]);
     const field = useMemo(
         () => resolveCloudShadowField(stacks, axis),
@@ -183,7 +189,7 @@ function CloudShadowEllipses({
         }
     }, [showing, uniforms]);
 
-    useFrame(() => {
+    useSceneFrame(() => {
         if (!showing) {
             return;
         }

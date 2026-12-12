@@ -1,4 +1,4 @@
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import {
     useEffect,
     useMemo,
@@ -22,6 +22,7 @@ import {
 import { useGameState } from '../useGameState';
 import { updateGameProfileMetadata } from './gameProfileMetadata';
 import type { GameQualityProfileTier } from './gameQuality';
+import { useSceneFrame } from './SceneFrameProvider';
 import {
     useSceneFixedTimeSeconds,
     useSceneRenderRequest,
@@ -192,7 +193,7 @@ export function LocalizedSteam({
                 steamEmitterCount: 0,
             });
     }, [capacity]);
-    useFrame(({ camera }) => {
+    useSceneFrame(({ camera }) => {
         let count = 0;
         let emitters = 0;
         if (visible && strength > 0) {

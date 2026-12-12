@@ -29,12 +29,14 @@ import {
     processSocialPublishingQueueAction,
     publishSocialPostAction,
 } from '../../(actions)/socialPublishActions';
+import type { planHandoff } from '../social-planner/socialPlannerModel';
 import { SocialMediaUploadField } from './SocialMediaUploadField';
 import { SocialPublishingSubmitButton } from './SocialPublishingSubmitButton';
 
 type SocialPublishingComposerProps = {
     accounts: SelectSocialAccount[];
     recentPosts: SelectSocialPost[];
+    handoff?: ReturnType<typeof planHandoff>;
 };
 
 type ChipColor = 'success' | 'error' | 'warning' | 'primary' | 'neutral';
@@ -88,6 +90,7 @@ function postTimingLabel(post: SelectSocialPost) {
 export function SocialPublishingComposer({
     accounts,
     recentPosts,
+    handoff,
 }: SocialPublishingComposerProps) {
     const [state, formAction] = useActionState<
         PublishSocialPostState | null,
@@ -98,10 +101,14 @@ export function SocialPublishingComposer({
         FormData
     >(processSocialPublishingQueueAction, null);
     const [selectedAccountId, setSelectedAccountId] = useState('custom');
-    const [provider, setProvider] = useState<SocialProvider>('reddit');
+    const [provider, setProvider] = useState<SocialProvider>(
+        handoff?.provider ?? 'reddit',
+    );
     const [customProviderAccountKey, setCustomProviderAccountKey] =
         useState('default');
-    const [postType, setPostType] = useState<SocialPostType>('text');
+    const [postType, setPostType] = useState<SocialPostType>(
+        handoff?.postType ?? 'text',
+    );
     const [submissionToken, setSubmissionToken] = useState(randomToken);
     const activeAccounts = accounts.filter(
         (account) => account.status === 'active',
@@ -182,6 +189,13 @@ export function SocialPublishingComposer({
             >
                 <div className="flex flex-col gap-1">
                     <h2 className="text-lg font-semibold">Nova objava</h2>
+                    {handoff && (
+                        <p className="rounded-md bg-muted p-3 text-sm">
+                            Tekst je preuzet iz planera. Provjeri račun i
+                            odredište te dodaj javne medije. Status plana
+                            ažurira se ručno.
+                        </p>
+                    )}
                     <p className="text-sm text-muted-foreground">
                         Pripremi objavu za jedan kanal, pošalji je odmah ili je
                         stavi u red za kasnije slanje.
@@ -288,6 +302,7 @@ export function SocialPublishingComposer({
                         <span className="font-medium">Sadržaj / opis</span>
                         <textarea
                             name="body"
+                            defaultValue={handoff?.caption}
                             rows={7}
                             placeholder="Tekst objave, opis slike ili video caption"
                             className="w-full rounded border border-muted bg-field p-2"

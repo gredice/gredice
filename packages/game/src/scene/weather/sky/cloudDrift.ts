@@ -1,4 +1,5 @@
 import { resolveCloudShadowOvercast } from '../../cloudShadowAttenuation';
+import type { ViewBasis } from '../skyLayout';
 import type { WeatherFrame } from '../WeatherFrameContext';
 import { resolveCloudDrift } from '../windClass';
 
@@ -7,15 +8,14 @@ import { resolveCloudDrift } from '../windClass';
  * the overcast deck and the cloud shadows all read it, so they move the
  * same way on screen at every turn of the view.
  */
-export function resolveWeatherCloudDrift({
-    amounts,
-    reducedMotion,
-    view,
-}: Pick<WeatherFrame, 'amounts' | 'reducedMotion' | 'view'>) {
+export function resolveWeatherCloudDrift(
+    { amounts, reducedMotion }: Pick<WeatherFrame, 'amounts' | 'reducedMotion'>,
+    right: ViewBasis['right'] | undefined,
+) {
     return resolveCloudDrift({
         overcast: resolveCloudShadowOvercast(amounts.cloudy),
         reducedMotion,
-        right: view?.basis.right,
+        right,
         windClass: amounts.windClass,
         windDirection: amounts.windDirection,
     });

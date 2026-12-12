@@ -1,4 +1,4 @@
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import {
     useCallback,
     useEffect,
@@ -17,6 +17,7 @@ import {
 } from 'three';
 import { defaultGameCameraZoom } from '../gameCamera';
 import { useGameState } from '../useGameState';
+import { useSceneFrame } from './SceneFrameProvider';
 import {
     useSceneFixedTimeSeconds,
     useSceneTimeInvalidation,
@@ -386,7 +387,7 @@ export function Stars({ visibility = 1 }: StarsProps) {
         return gameCamera.subscribe(() => updateCameraFacing());
     }, [gameCamera, updateCameraFacing]);
 
-    useFrame(() => {
+    useSceneFrame(() => {
         if (gardenAvatarView !== 'overview') {
             updateCameraFacing();
         }

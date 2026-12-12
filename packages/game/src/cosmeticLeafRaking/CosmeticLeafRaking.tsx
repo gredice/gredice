@@ -1,4 +1,4 @@
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import {
@@ -22,6 +22,7 @@ import {
     createAutumnLeafMaterial,
     createNativeAutumnLeafMaterial,
 } from '../scene/autumnLeafMaterial';
+import { useSceneFrame } from '../scene/SceneFrameProvider';
 import {
     useSceneDeadline,
     useSceneFixedTimeSeconds,
@@ -260,7 +261,7 @@ export function CosmeticLeafRaking({ noSound = false }: { noSound?: boolean }) {
         meshes.sweep.visible = Boolean(sweeping);
         requestRender('cosmetic-leaf-raking-phase');
     }, [sweeping, action?.reducedMotion, meshes, requestRender]);
-    useFrame(() => {
+    useSceneFrame(() => {
         if (!action || !sweeping || !group.current) return;
         const progress = action.reducedMotion
             ? 0.5

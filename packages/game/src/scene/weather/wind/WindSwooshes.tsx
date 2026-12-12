@@ -1,9 +1,10 @@
 'use client';
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Mesh } from 'three';
 import { updateGameProfileMetadata } from '../../gameProfileMetadata';
+import { useSceneFrame } from '../../SceneFrameProvider';
 import {
     useSceneDeadline,
     useSceneFixedTimeSeconds,
@@ -55,7 +56,7 @@ const swooshEpochSeconds = 600;
  * render lease while nothing shows.
  */
 export function WindSwooshes({ frame }: { frame: WeatherFrame }) {
-    const { amounts, caps, reducedMotion, skyLayout, view, footprint } = frame;
+    const { amounts, caps, reducedMotion } = frame;
     const capacity = caps.swooshes;
     const count = Math.min(
         resolveWindSwooshCount(amounts.windClass, capacity),
@@ -66,17 +67,11 @@ export function WindSwooshes({ frame }: { frame: WeatherFrame }) {
         snowy: amounts.snowy,
     });
     const active =
-        count > 0 &&
-        amount > 0.01 &&
-        view !== null &&
-        skyLayout !== null &&
-        footprint !== null;
-    const flip = view
-        ? resolveSwooshFlip(
-              resolveWindVector(amounts.windDirection),
-              view.basis.right,
-          )
-        : 1;
+        count > 0 && amount > 0.01 && frame.cameraMode === 'orthographic';
+    const wind = useMemo(
+        () => resolveWindVector(amounts.windDirection),
+        [amounts.windDirection],
+    );
 
     const fixedTimeSeconds = useSceneFixedTimeSeconds();
     const frozen = fixedTimeSeconds !== undefined;
@@ -140,23 +135,16 @@ export function WindSwooshes({ frame }: { frame: WeatherFrame }) {
     // setting starts both afresh.
     // biome-ignore lint/correctness/useExhaustiveDependencies: these inputs change every spot, so they reset the cache.
     const plan = useMemo(
-        () => ({
-            spots: new Map<
-                number,
-                { cycle: number; spot: SwooshSpot | null }
-            >(),
+        (): {
+            spots: Map<number, { cycle: number; spot: SwooshSpot | null }>;
+            written: string;
+            nextWakeSeconds?: number;
+            projection?: ReturnType<WeatherFrame['readProjection']>;
+        } => ({
+            spots: new Map(),
             written: '',
         }),
-        [
-            count,
-            flip,
-            footprint,
-            frame.skyProps,
-            geometry,
-            reducedMotion,
-            skyLayout,
-            view,
-        ],
+        [count, wind, frame.readProjection, geometry, reducedMotion],
     );
     // The same inputs, or the layer turning on, also re-plan the next wake.
     // biome-ignore lint/correctness/useExhaustiveDependencies: a new plan or the layer turning on needs one frame to plan the next wake.
@@ -198,22 +186,34 @@ export function WindSwooshes({ frame }: { frame: WeatherFrame }) {
         geometry.instanceCount = shown.length;
     };
 
-    useFrame(() => {
+    useSceneFrame(() => {
         const current = frameRef.current;
-        const currentView = current.view;
-        const layout = current.skyLayout;
-        const obstacles = current.footprint;
-        if (!active || !currentView || !layout || !obstacles) {
+        if (!active) return hide();
+        const projection = current.readProjection();
+        const {
+            view: currentView,
+            skyLayout: layout,
+            footprint: obstacles,
+            skyProps,
+        } = projection;
+        if (!currentView || !layout || !obstacles) {
             hide();
             return;
         }
         const t = time.value;
         const { basis, pixelsPerUnit } = currentView;
+        const moved = plan.projection !== projection;
+        if (moved) {
+            plan.projection = projection;
+            plan.spots.clear();
+            plan.written = '';
+        }
+        const flip = resolveSwooshFlip(wind, basis.right);
         const spotInput = {
             flip,
             obstacles,
             // The band, the bolts and the sky mist rolls.
-            placed: current.skyProps.reserved,
+            placed: skyProps.reserved,
             reducedMotion,
             view: currentView,
         };
@@ -260,8 +260,11 @@ export function WindSwooshes({ frame }: { frame: WeatherFrame }) {
             if (wakeAtMs !== null) setWakeAtMs(null);
             return;
         }
-        if (wakeAtMs === null) {
+        if (wakeAtMs === null || moved) {
             const next = findNextSwooshStart({ ...spotInput, count, t });
+            // A pan can open a different spot without changing its start.
+            if (wakeAtMs !== null && next.time === plan.nextWakeSeconds) return;
+            plan.nextWakeSeconds = next.time;
             setWakeAtMs(
                 performance.now() + Math.max(0, next.time - t) * 1000 + 10,
             );

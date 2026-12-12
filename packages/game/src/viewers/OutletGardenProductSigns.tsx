@@ -1,7 +1,6 @@
 'use client';
 import { GameSeedlingIcon as Sprout } from '@gredice/ui/GameIcons';
 import { Html } from '@react-three/drei';
-import { useFrame } from '@react-three/fiber';
 import {
     type ComponentProps,
     useLayoutEffect,
@@ -21,6 +20,7 @@ import { blockInteractionPassthroughUserDataKey } from '../controls/BlockInterac
 import { useBlockData } from '../hooks/useBlockData';
 import type { OutletOfferData } from '../hooks/useOutletOffers';
 import type { GLTFResult } from '../models/GameAssets';
+import { useSceneFrame } from '../scene/SceneFrameProvider';
 import { getStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
 import {
@@ -294,7 +294,7 @@ function OutletGardenProductSignFaces({
     const signNormalRef = useRef(new Vector3());
     const toCameraRef = useRef(new Vector3());
 
-    useFrame(({ camera }) => {
+    useSceneFrame(({ camera }) => {
         const group = groupRef.current;
         if (!group) {
             return;

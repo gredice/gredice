@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as SunCalc from 'suncalc';
 import {
@@ -12,6 +12,7 @@ import {
     Vector3,
 } from 'three';
 import { useGameState } from '../useGameState';
+import { useSceneFrame } from './SceneFrameProvider';
 import { useSceneRenderRequest, useSceneTimeInvalidation } from './SceneTime';
 import { isWebGpuRenderer } from './sceneRenderer';
 import {
@@ -488,7 +489,7 @@ export function SkyGradientBackground({
 
     useSceneTimeInvalidation('sky-gradient-transition', transitionActive);
 
-    useFrame((_, delta) => {
+    useSceneFrame((_, delta) => {
         updateSkyProjection(false, false);
 
         if (!transitionActive) {

@@ -26,6 +26,7 @@ import {
 import { AdminPageHeader } from '../../../../components/admin/navigation';
 import { AdminBreadcrumbLevelSelector } from '../../../../components/admin/navigation/AdminBreadcrumbLevelSelector';
 import { AdminPageTitle } from '../../../../components/admin/navigation/AdminPageTitle';
+import { RelatedKnowledge } from '../../../../components/admin/RelatedKnowledge';
 import { NotificationsTableCard } from '../../../../components/notifications/NotificationsTableCard';
 import { RaisedBedEventsTable } from '../../../../components/raised-beds/RaisedBedEventsTable';
 import { RaisedBedFieldsTable } from '../../../../components/raised-beds/RaisedBedFieldsTable';
@@ -109,6 +110,9 @@ export default async function RaisedBedPage({
                     />
                 </Stack>
             </EntityDetailsPanelCard>
+            <Suspense fallback={null}>
+                <RelatedKnowledge path={KnownPages.RaisedBed(raisedBed.id)} />
+            </Suspense>
         </EntityDetailsPropertiesPanel>
     );
 

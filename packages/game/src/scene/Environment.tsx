@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import {
     type RefObject,
     useCallback,
@@ -53,6 +53,7 @@ import { getMoonlitNightScales } from './moonlight';
 import { Perseids } from './PerseidMeteorShower';
 import { getPerseidsMeteorRatePerHour, shouldRenderPerseids } from './perseids';
 import { SceneBlockDataBoundary } from './SceneBlockDataBoundary';
+import { useSceneFrame } from './SceneFrameProvider';
 import {
     useSceneRenderRequest,
     useSceneRuntimeVisible,
@@ -177,7 +178,7 @@ function SceneBackgroundColor({
         };
     }, [scene]);
 
-    useFrame((_, delta) => {
+    useSceneFrame((_, delta) => {
         if (!animate || !initialized.current) {
             return;
         }
@@ -247,7 +248,7 @@ function useBlendedWeather(
 
     useSceneTimeInvalidation('weather-blend', blendState.isBlending);
 
-    useFrame((_, delta) => {
+    useSceneFrame((_, delta) => {
         if (!blendState.isBlending) {
             return;
         }

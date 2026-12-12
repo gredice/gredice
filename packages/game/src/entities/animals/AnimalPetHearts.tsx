@@ -1,4 +1,3 @@
-import { useFrame } from '@react-three/fiber';
 import { type RefObject, useEffect, useMemo, useRef } from 'react';
 import {
     type Group,
@@ -8,6 +7,7 @@ import {
     ShapeGeometry,
     Vector3,
 } from 'three';
+import { useSceneFrame } from '../../scene/SceneFrameProvider';
 import { useGameStateStore } from '../../useGameState';
 
 const heartCount = 4;
@@ -65,7 +65,7 @@ export function AnimalPetHearts({
         [geometry, materials],
     );
 
-    useFrame(({ camera, elapsed: frameElapsed }) => {
+    useSceneFrame(({ camera, elapsed: frameElapsed }) => {
         const actor = actorRef.current;
         const group = groupRef.current;
         if (!actor || !group) {

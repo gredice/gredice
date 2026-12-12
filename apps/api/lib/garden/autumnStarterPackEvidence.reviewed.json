@@ -734,15 +734,19 @@
             },
             {
                 "path": "packages/game/src/scene/Environment.tsx",
-                "sha256": "8a7e572a377d6bee0534cfc5b4b5eaa0d6b027f545ffe8f64cc235d3752947cc"
+                "sha256": "12315023f0f05d920205aa1387d788f1c47a8d02e255ca78aabe740e8f8f336b"
             },
             {
                 "path": "packages/game/src/scene/GardenLightProvider.tsx",
-                "sha256": "71205b209f9e45ce171fe176aeba63749dbcf89542e42a02ffb6415b53667601"
+                "sha256": "9d375f89971e1114ad92304f0a2bbf43b27ebe27ed62396be84eac387bc8a276"
             },
             {
                 "path": "packages/game/src/scene/Scene.tsx",
-                "sha256": "2f51fe8563bb9c2d677e20c1536c6f8f9bd73ad454d89fc822c4caf975802a91"
+                "sha256": "dd0ce0e74fe6724d1be744b0a0d7a3ffdc3b6f396ec81e7adb445ddd9df65986"
+            },
+            {
+                "path": "packages/game/src/scene/SceneFrameProvider.tsx",
+                "sha256": "ed6fbaa8a0cf42a71ff681f7c6a7f29cc853ab6afc7507b476abf7656ed38cf1"
             },
             {
                 "path": "packages/game/src/scene/SteamEmitter.tsx",
@@ -770,7 +774,7 @@
             },
             {
                 "path": "packages/game/src/snow/SnowOverlay.tsx",
-                "sha256": "c8badc1a79feb7896ac85d2e6fbe7469e53de821de8d710dd3bfd531e1c129e3"
+                "sha256": "6241c94b1453bf0b099a3cc2cce6f8c7b145227c0d3a8e77f549601db6d1227e"
             },
             {
                 "path": "packages/game/src/snow/snowPresets.ts",
@@ -822,7 +826,7 @@
             },
             {
                 "path": "packages/game/src/scene/ShadowMapController.tsx",
-                "sha256": "f0612e2fc5d68f3e4fb6be2d7c140a0911d04172576bbc956651bf9c7c5363ac"
+                "sha256": "6dd2d21325920b64cbff9555fdae682aa8465cf669dd222c4225e8a3bcc0a26d"
             },
             {
                 "path": "packages/game/src/scene/shadowMapScheduling.ts",
@@ -882,7 +886,15 @@
             },
             {
                 "path": "packages/game/src/scene/weather/WeatherFrameContext.tsx",
-                "sha256": "4eeddaeba63949de447d305231ee7c3222c4a236f4194e86640d8c759f97d321"
+                "sha256": "296a9e93f2c2b4403c8291ab4724e13ffec3132455eb2cd302d141e6f254668d"
+            },
+            {
+                "path": "packages/game/src/scene/weather/weatherCamera.ts",
+                "sha256": "aad5f689b2cecb9d4243c43bb15485447181008fbdaa4ae52b851f7f7c09ae79"
+            },
+            {
+                "path": "packages/game/src/scene/weather/weatherProjection.ts",
+                "sha256": "daa25dcbcbc099c05a72c007175eea377ee194eec4e104fd66210a4b1ae7c644"
             },
             {
                 "path": "packages/game/src/scene/weather/WeatherLayers.tsx",
@@ -906,7 +918,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
-                "sha256": "0fb03897f332bbb2164fb9597ba036131ed0491f6c56b371a20a78510e72b680"
+                "sha256": "ede2fcc6d3bd2a34a1a57843ef211d48866fc7c63bd03e1c5e97f700ed51ea3b"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLod.ts",
@@ -1682,15 +1694,19 @@
             },
             {
                 "path": "packages/game/src/scene/Environment.tsx",
-                "sha256": "8a7e572a377d6bee0534cfc5b4b5eaa0d6b027f545ffe8f64cc235d3752947cc"
+                "sha256": "12315023f0f05d920205aa1387d788f1c47a8d02e255ca78aabe740e8f8f336b"
             },
             {
                 "path": "packages/game/src/scene/GardenLightProvider.tsx",
-                "sha256": "71205b209f9e45ce171fe176aeba63749dbcf89542e42a02ffb6415b53667601"
+                "sha256": "9d375f89971e1114ad92304f0a2bbf43b27ebe27ed62396be84eac387bc8a276"
             },
             {
                 "path": "packages/game/src/scene/Scene.tsx",
-                "sha256": "2f51fe8563bb9c2d677e20c1536c6f8f9bd73ad454d89fc822c4caf975802a91"
+                "sha256": "dd0ce0e74fe6724d1be744b0a0d7a3ffdc3b6f396ec81e7adb445ddd9df65986"
+            },
+            {
+                "path": "packages/game/src/scene/SceneFrameProvider.tsx",
+                "sha256": "ed6fbaa8a0cf42a71ff681f7c6a7f29cc853ab6afc7507b476abf7656ed38cf1"
             },
             {
                 "path": "packages/game/src/scene/SteamEmitter.tsx",
@@ -1718,7 +1734,7 @@
             },
             {
                 "path": "packages/game/src/snow/SnowOverlay.tsx",
-                "sha256": "c8badc1a79feb7896ac85d2e6fbe7469e53de821de8d710dd3bfd531e1c129e3"
+                "sha256": "6241c94b1453bf0b099a3cc2cce6f8c7b145227c0d3a8e77f549601db6d1227e"
             },
             {
                 "path": "packages/game/src/snow/snowPresets.ts",
@@ -1770,7 +1786,7 @@
             },
             {
                 "path": "packages/game/src/scene/ShadowMapController.tsx",
-                "sha256": "f0612e2fc5d68f3e4fb6be2d7c140a0911d04172576bbc956651bf9c7c5363ac"
+                "sha256": "6dd2d21325920b64cbff9555fdae682aa8465cf669dd222c4225e8a3bcc0a26d"
             },
             {
                 "path": "packages/game/src/scene/shadowMapScheduling.ts",
@@ -1830,7 +1846,15 @@
             },
             {
                 "path": "packages/game/src/scene/weather/WeatherFrameContext.tsx",
-                "sha256": "4eeddaeba63949de447d305231ee7c3222c4a236f4194e86640d8c759f97d321"
+                "sha256": "296a9e93f2c2b4403c8291ab4724e13ffec3132455eb2cd302d141e6f254668d"
+            },
+            {
+                "path": "packages/game/src/scene/weather/weatherCamera.ts",
+                "sha256": "aad5f689b2cecb9d4243c43bb15485447181008fbdaa4ae52b851f7f7c09ae79"
+            },
+            {
+                "path": "packages/game/src/scene/weather/weatherProjection.ts",
+                "sha256": "daa25dcbcbc099c05a72c007175eea377ee194eec4e104fd66210a4b1ae7c644"
             },
             {
                 "path": "packages/game/src/scene/weather/WeatherLayers.tsx",
@@ -1854,7 +1878,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
-                "sha256": "0fb03897f332bbb2164fb9597ba036131ed0491f6c56b371a20a78510e72b680"
+                "sha256": "ede2fcc6d3bd2a34a1a57843ef211d48866fc7c63bd03e1c5e97f700ed51ea3b"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLod.ts",
@@ -2627,15 +2651,19 @@
             },
             {
                 "path": "packages/game/src/scene/Environment.tsx",
-                "sha256": "8a7e572a377d6bee0534cfc5b4b5eaa0d6b027f545ffe8f64cc235d3752947cc"
+                "sha256": "12315023f0f05d920205aa1387d788f1c47a8d02e255ca78aabe740e8f8f336b"
             },
             {
                 "path": "packages/game/src/scene/GardenLightProvider.tsx",
-                "sha256": "71205b209f9e45ce171fe176aeba63749dbcf89542e42a02ffb6415b53667601"
+                "sha256": "9d375f89971e1114ad92304f0a2bbf43b27ebe27ed62396be84eac387bc8a276"
             },
             {
                 "path": "packages/game/src/scene/Scene.tsx",
-                "sha256": "2f51fe8563bb9c2d677e20c1536c6f8f9bd73ad454d89fc822c4caf975802a91"
+                "sha256": "dd0ce0e74fe6724d1be744b0a0d7a3ffdc3b6f396ec81e7adb445ddd9df65986"
+            },
+            {
+                "path": "packages/game/src/scene/SceneFrameProvider.tsx",
+                "sha256": "ed6fbaa8a0cf42a71ff681f7c6a7f29cc853ab6afc7507b476abf7656ed38cf1"
             },
             {
                 "path": "packages/game/src/scene/SteamEmitter.tsx",
@@ -2663,7 +2691,7 @@
             },
             {
                 "path": "packages/game/src/snow/SnowOverlay.tsx",
-                "sha256": "c8badc1a79feb7896ac85d2e6fbe7469e53de821de8d710dd3bfd531e1c129e3"
+                "sha256": "6241c94b1453bf0b099a3cc2cce6f8c7b145227c0d3a8e77f549601db6d1227e"
             },
             {
                 "path": "packages/game/src/snow/snowPresets.ts",
@@ -2719,7 +2747,7 @@
             },
             {
                 "path": "packages/game/src/scene/ShadowMapController.tsx",
-                "sha256": "f0612e2fc5d68f3e4fb6be2d7c140a0911d04172576bbc956651bf9c7c5363ac"
+                "sha256": "6dd2d21325920b64cbff9555fdae682aa8465cf669dd222c4225e8a3bcc0a26d"
             },
             {
                 "path": "packages/game/src/scene/shadowMapScheduling.ts",
@@ -2779,7 +2807,15 @@
             },
             {
                 "path": "packages/game/src/scene/weather/WeatherFrameContext.tsx",
-                "sha256": "4eeddaeba63949de447d305231ee7c3222c4a236f4194e86640d8c759f97d321"
+                "sha256": "296a9e93f2c2b4403c8291ab4724e13ffec3132455eb2cd302d141e6f254668d"
+            },
+            {
+                "path": "packages/game/src/scene/weather/weatherCamera.ts",
+                "sha256": "aad5f689b2cecb9d4243c43bb15485447181008fbdaa4ae52b851f7f7c09ae79"
+            },
+            {
+                "path": "packages/game/src/scene/weather/weatherProjection.ts",
+                "sha256": "daa25dcbcbc099c05a72c007175eea377ee194eec4e104fd66210a4b1ae7c644"
             },
             {
                 "path": "packages/game/src/scene/weather/WeatherLayers.tsx",
@@ -2803,7 +2839,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
-                "sha256": "0fb03897f332bbb2164fb9597ba036131ed0491f6c56b371a20a78510e72b680"
+                "sha256": "ede2fcc6d3bd2a34a1a57843ef211d48866fc7c63bd03e1c5e97f700ed51ea3b"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLod.ts",

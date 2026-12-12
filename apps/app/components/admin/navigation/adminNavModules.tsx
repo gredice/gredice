@@ -328,6 +328,8 @@ export function buildAdminNavModules(
             label: 'Upravljanje',
             icon: <ListTodo className="size-5" />,
             entries: [
+                link(adminPages.Knowledge, <Book className="size-5" />),
+                link(adminPages.Projects, <ListTodo className="size-5" />),
                 link(adminPages.Schedule, <Calendar className="size-5" />, {
                     badge: quickActionBadgeCounts.unconfirmedScheduleTasksCount,
                 }),
@@ -389,6 +391,11 @@ export function buildAdminNavModules(
             label: 'Komunikacija',
             icon: <Comment className="size-5" />,
             entries: [
+                link(adminPages.SocialPlanner, <Calendar className="size-5" />),
+                link(
+                    adminPages.SocialPublishing,
+                    <Megaphone className="size-5" />,
+                ),
                 link(adminPages.Surveys, <Tally3 className="size-5" />),
                 group('communication.messages', 'Poruke', [
                     link(

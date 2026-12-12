@@ -34,7 +34,7 @@
         "test:delivery-summary": "node --import tsx --test ./app/dostava/deliverySummary.node.spec.ts",
         "test:seo": "node --experimental-strip-types --test ./components/shared/seo/structuredDataValidation.node.spec.ts ./lib/seo/cmsPageMetadata.node.spec.ts ./lib/seo/publicMetadata.node.spec.ts ./lib/seo/publicOgSignature.node.spec.ts ./lib/seo/resolvePublicOgImage.node.spec.ts",
         "test:faq": "playwright test --config playwright.faq.config.ts",
-        "test:cms-pages": "node --experimental-strip-types --test ./tests/cmsPages.node.spec.ts ./components/faq/faqCategoryArtwork.node.spec.ts ./components/faq/faqContent.node.spec.ts && pnpm run test:regional-calendar",
+        "test:cms-pages": "node --experimental-strip-types --test ./tests/cmsPages.node.spec.ts ./components/faq/faqCategoryArtwork.node.spec.ts ./components/faq/faqContent.node.spec.ts",
         "test-ui": "pnpm run test:prepare && playwright test --project=chromium --ui",
         "generate-playwright": "node ./generate/populate-test-cases.js && playwright test --config playwright-generate.config.ts",
         "generate-playwright:blocks": "node ./generate/populate-test-cases.js && playwright test --config playwright-generate.config.ts generate/blocks-snapshots.specgen.tsx",

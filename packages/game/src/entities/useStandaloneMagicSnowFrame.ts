@@ -1,10 +1,11 @@
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { useMemo, useState } from 'react';
 import { OrthographicCamera } from 'three';
 import {
     type GameQualityProfile,
     resolveGameQualityProfile,
 } from '../scene/gameQuality';
+import { useSceneFrame } from '../scene/SceneFrameProvider';
 import { useWeatherReducedMotion } from '../scene/weather/useWeatherReducedMotion';
 import { resolveWeatherRoles } from '../scene/weather/weatherRoles';
 import { resolveWeatherTierCaps } from '../scene/weather/weatherTierCaps';
@@ -43,7 +44,7 @@ export function useStandaloneMagicSnowFrame(
     // is read on rendered frames. It sets state only when it has changed:
     // a still camera costs one comparison a frame and no React work.
     const [zoom, setZoom] = useState(camera.zoom);
-    useFrame(({ camera: activeCamera }) => {
+    useSceneFrame(({ camera: activeCamera }) => {
         if (activeCamera.zoom !== zoom) {
             setZoom(activeCamera.zoom);
         }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { OrthographicCamera, SRGBColorSpace } from 'three';
 import type { Stack } from '../../../types/Stack';
@@ -8,6 +8,7 @@ import { resolveIslandFoggy } from '../../atmosphereLighting';
 import { updateGameProfileMetadata } from '../../gameProfileMetadata';
 import { MorningMist } from '../../MorningMist';
 import { useSceneBlockData } from '../../SceneBlockDataContext';
+import { useSceneFrame } from '../../SceneFrameProvider';
 import {
     sceneFrameRates,
     useSceneFixedTimeSeconds,
@@ -102,7 +103,7 @@ export function FogLayer({
     const fixedTime = useSceneFixedTimeSeconds();
     const requestRender = useSceneRenderRequest();
 
-    const { amounts, footprint, reducedMotion, roles } = frame;
+    const { amounts, readProjection, reducedMotion, roles } = frame;
     // The ground mist and back haze a storm or a shower brings follow the
     // island's cover curve; fog that is its own weather keeps all of it
     // (`resolveIslandFoggy`, which the mist rolls read too).
@@ -160,7 +161,8 @@ export function FogLayer({
         const ax = e[0] ?? 1;
         const az = e[2] ?? 0;
         const along = Math.hypot(ax, az) || 1;
-        const bounds = footprint?.hullBounds;
+        const bounds =
+            amount > 0 ? readProjection().footprint?.hullBounds : null;
         const bandScale =
             orthographic && bounds
                 ? resolveGroundMistBandScale({
@@ -199,7 +201,7 @@ export function FogLayer({
         color,
         fixedTime,
         foggy,
-        footprint,
+        readProjection,
         groundY,
         moving,
         reducedMotion,
@@ -233,7 +235,7 @@ export function FogLayer({
         },
         [renderer, requestRender],
     );
-    useFrame(() => {
+    useSceneFrame(() => {
         write();
     });
 

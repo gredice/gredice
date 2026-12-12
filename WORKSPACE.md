@@ -100,6 +100,22 @@ pnpm regenerate
 
 Many package lint scripts run `biome check --write`, so linting may modify files. Review the diff after linting.
 
+### Local unit tests
+
+Use `unit` in Game and API to run Node tests without a Next.js build. Paths are relative to the selected workspace. Quote globs so the runner can reject unmatched selectors and deduplicate overlapping ones.
+
+```bash
+pnpm --filter @gredice/game unit src/scene/litSurfaceShaderChunks.unit.ts 'src/scene/weather/*.unit.ts'
+pnpm --filter api unit 'lib/auth/temporary*.node.spec.ts'
+pnpm --filter @gredice/game unit
+```
+
+Explicit selections run each file in its own process with normal test output. Without paths, `unit` runs the whole workspace's Node suite and prints failures and totals. Check the skipped count. API keeps per-file isolation and its database-dependent cases still require a disposable test database.
+
+Game prints two summaries. Most files share a Node process. Tests that need fresh React renderers, module hooks or Three.js shader state run separately, alongside the expensive mulch checks. When debugging shared state or changing test infrastructure, use `pnpm --filter @gredice/game test` for the same per-file isolation as CI.
+
+For Garden WebGL component changes, `pnpm --filter garden test:webgl tests/stars-depth.spec.tsx` uses the Chromium WebGL project with one worker and no Next.js server. Routes and block options use their own Playwright projects.
+
 ### Garden debug tools
 
 Open Garden at `/debug` to configure the weather, rendering quality, garden
@@ -227,12 +243,10 @@ Storybook 11 uses the TypeScript 6 compiler API to generate component documentat
 
 `openapi-typescript` also uses the TypeScript 6 compiler API. Its compatibility package and patch are configured in `pnpm-workspace.yaml`.
 
-For ordinary `@gredice/game` package changes, this is the default consumer compatibility check:
+For ordinary `@gredice/game` changes, run the package and both consumer typechecks together. Putting the filters before the command runs those three scripts directly. Use the root Turbo command when changes also require checks in upstream packages.
 
 ```bash
-pnpm typecheck --filter @gredice/game
-pnpm typecheck --filter garden
-pnpm typecheck --filter www
+pnpm --filter @gredice/game --filter garden --filter www typecheck
 ```
 
 Run `pnpm build --filter garden` or `pnpm build --filter www` only when the change affects Next.js configuration, routing, static assets, bundling behavior, production-only code paths, or when a release/sign-off requires the full build output.

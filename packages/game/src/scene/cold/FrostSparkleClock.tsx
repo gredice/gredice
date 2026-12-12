@@ -1,7 +1,7 @@
 'use client';
 
-import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect } from 'react';
+import { useSceneFrame } from '../SceneFrameProvider';
 import {
     useSceneContinuousRenderReader,
     useSceneRenderRequest,
@@ -37,7 +37,7 @@ export function FrostSparkleClock() {
         };
     }, [reducedMotion, requestRender, sparkleAmount]);
 
-    useFrame(() => {
+    useSceneFrame(() => {
         if (readContinuousRender()) {
             sparkleTime.value = timeUniform.value;
         }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame, useStore, useThree } from '@react-three/fiber';
+import { useStore, useThree } from '@react-three/fiber';
 import {
     type RefObject,
     useCallback,
@@ -11,6 +11,7 @@ import {
 import type { DirectionalLight } from 'three';
 import { GardenInitialRevealContext } from './GardenInitialRevealContext';
 import { updateGameProfileMetadata } from './gameProfileMetadata';
+import { useSceneFrame } from './SceneFrameProvider';
 import { useSceneRenderRequest, useSceneResume } from './SceneTime';
 import { isWebGpuRenderer, type SceneRenderer } from './sceneRenderer';
 import { getSceneRootRuntime } from './sceneRootRuntime';
@@ -219,7 +220,7 @@ export function ShadowMapController({
         queueDeferredRefresh,
     ]);
 
-    useFrame(() => {
+    useSceneFrame(() => {
         if (previousGeometryRevisionRef.current !== geometryUpdates.revision) {
             previousGeometryRevisionRef.current = geometryUpdates.revision;
             queueDeferredRefresh({ geometryChanged: true });

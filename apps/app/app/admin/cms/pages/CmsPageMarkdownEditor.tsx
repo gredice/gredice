@@ -34,6 +34,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { uploadCmsMarkdownImage } from './actions';
 
 type CmsPageMarkdownEditorProps = {
+    privateUpload?: (file: File) => Promise<string>;
+    onParseError?: () => void;
     value: string;
     label?: string;
     variant?: 'panel' | 'inline';
@@ -53,6 +55,8 @@ function markdownImageUploadErrorMessage(error: unknown) {
 }
 
 export function CmsPageMarkdownEditor({
+    privateUpload,
+    onParseError,
     error,
     helperText,
     label,
@@ -75,19 +79,24 @@ export function CmsPageMarkdownEditor({
         editorRef.current?.setMarkdown(value);
     }, [inputValue, value]);
 
-    const uploadImage = useCallback(async (file: File) => {
-        try {
-            setUploadError(null);
-            const formData = new FormData();
-            formData.append('file', file);
-            const result = await uploadCmsMarkdownImage(formData);
-            return result.url;
-        } catch (uploadImageError) {
-            const message = markdownImageUploadErrorMessage(uploadImageError);
-            setUploadError(message);
-            throw new Error(message);
-        }
-    }, []);
+    const uploadImage = useCallback(
+        async (file: File) => {
+            try {
+                setUploadError(null);
+                if (privateUpload) return await privateUpload(file);
+                const formData = new FormData();
+                formData.append('file', file);
+                const result = await uploadCmsMarkdownImage(formData);
+                return result.url;
+            } catch (uploadImageError) {
+                const message =
+                    markdownImageUploadErrorMessage(uploadImageError);
+                setUploadError(message);
+                throw new Error(message);
+            }
+        },
+        [privateUpload],
+    );
 
     const plugins = useMemo(
         () => [
@@ -96,10 +105,30 @@ export function CmsPageMarkdownEditor({
             quotePlugin(),
             tablePlugin(),
             thematicBreakPlugin(),
-            linkPlugin(),
+            linkPlugin(
+                privateUpload
+                    ? {
+                          validateUrl: (url) =>
+                              /^(?:https?:\/\/|mailto:|\/(?!\/)|#)/i.test(
+                                  url,
+                              ) && !url.includes('\\'),
+                      }
+                    : undefined,
+            ),
             linkDialogPlugin(),
             imagePlugin({
                 imageUploadHandler: uploadImage,
+                ...(privateUpload
+                    ? {
+                          disableImageResize: true,
+                          imagePreviewHandler: async (src: string) =>
+                              /^\/api\/knowledge\/files\/[a-f0-9-]{36}$/i.test(
+                                  src,
+                              )
+                                  ? src
+                                  : 'data:,',
+                      }
+                    : {}),
             }),
             markdownShortcutPlugin(),
             toolbarPlugin({
@@ -119,7 +148,7 @@ export function CmsPageMarkdownEditor({
                 ),
             }),
         ],
-        [uploadImage],
+        [uploadImage, privateUpload],
     );
     const showLabelBlock = Boolean(label || helperText);
     const editorShellClassName =
@@ -149,13 +178,16 @@ export function CmsPageMarkdownEditor({
             <div className={editorShellClassName}>
                 <MDXEditor
                     ref={editorRef}
+                    suppressHtmlProcessing={Boolean(privateUpload)}
+                    onError={onParseError}
                     className={cx(markdownEditorClassNames)}
                     contentEditableClassName={cx(
                         markdownEditorContentEditableClassName,
                         variant === 'inline' ? 'min-h-[32rem]' : 'min-h-64',
                     )}
                     markdown={inputValue}
-                    onChange={(nextValue) => {
+                    onChange={(nextValue, initial) => {
+                        if (initial && privateUpload) return;
                         setInputValue(nextValue);
                         onChange(nextValue);
                         if (uploadError) {

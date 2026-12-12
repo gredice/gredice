@@ -1,7 +1,7 @@
-import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { type Group, MathUtils, Vector3 } from 'three';
 import type { GameAssetName } from '../../data/models';
+import { useSceneFrame } from '../../scene/SceneFrameProvider';
 import {
     sceneFrameRates,
     useSceneTimeInvalidation,
@@ -102,7 +102,7 @@ function GardenVisitorActor({
         [model.shadowOnlyMaterial],
     );
 
-    useFrame(({ elapsed: frameElapsed, gl }, frameDelta) => {
+    useSceneFrame(({ elapsed: frameElapsed, gl }, frameDelta) => {
         const actor = actorRef.current;
         if (!actor) {
             return;

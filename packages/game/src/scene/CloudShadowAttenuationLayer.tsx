@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { useLayoutEffect, useRef } from 'react';
 import {
     type CloudShadowMaterialLeaseMap,
@@ -10,6 +10,7 @@ import {
     syncCloudShadowAttenuationMaterials,
 } from './cloudShadowAttenuation';
 import { updateGameProfileMetadata } from './gameProfileMetadata';
+import { useSceneFrame } from './SceneFrameProvider';
 import { isWebGpuRenderer, type SceneRenderer } from './sceneRenderer';
 
 const materialScanMs = 1_000;
@@ -74,7 +75,7 @@ export function CloudShadowAttenuation({
         uniforms.active.value = shadowsActive ? 1 : 0;
     }, [enabled, gl, scene, shadowsActive, uniforms]);
 
-    useFrame(() => {
+    useSceneFrame(() => {
         if (!enabled || isWebGpuRenderer(gl)) {
             return;
         }

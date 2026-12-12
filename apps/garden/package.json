@@ -39,6 +39,7 @@
         "test:ci:unit": "pnpm run test:posthog && pnpm run test:sw && pnpm run test:profile:app && pnpm run test:discovery",
         "test:prepare": "turbo build --filter=garden",
         "test:run": "playwright test",
+        "test:webgl": "playwright test --config playwright.webgl-ci.config.ts --reporter=dot",
         "test:profile": "pnpm run test:profile:tooling && pnpm run test:profile:app",
         "test:profile:tooling": "node --experimental-strip-types --test scripts/profile-game-scene.unit.mjs scripts/profile-chunk-matrices.unit.mjs scripts/compare-game-profile-reports.unit.mjs scripts/static-cache-clearance.unit.mjs scripts/game-profile-checkpoint.unit.mjs scripts/game-profile-fenced-frames.unit.mjs scripts/fauna-trajectory-contract.unit.mjs",
         "test:profile:app": "node --experimental-strip-types --test app/debug/profile/game/profileFlags.unit.ts app/debug/profile/game/profileGardenSwitch.unit.ts app/debug/profile/game/profileWeather.unit.ts app/debug/profile/game/profileDate.unit.ts app/debug/profile/game/profileMatrix.unit.ts app/debug/profile/game/profileAudio.unit.ts && node --import tsx --test app/debug/profile/game/profileAutumnLaunch.unit.ts",

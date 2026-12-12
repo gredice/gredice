@@ -1,6 +1,5 @@
 'use client';
 
-import { useFrame } from '@react-three/fiber';
 import {
     createContext,
     type PropsWithChildren,
@@ -30,6 +29,7 @@ import {
     selectSubmittedGardenLightKeys,
 } from './gardenLightBudget';
 import { GardenLightRegistryStore } from './gardenLightRegistry';
+import { useSceneFrame } from './SceneFrameProvider';
 
 export type GardenEmissiveMaterial = Material & {
     emissiveIntensity: number;
@@ -102,7 +102,7 @@ export function GardenLightProvider({
         [],
     );
 
-    useFrame(() => {
+    useSceneFrame(() => {
         const registrations = registrationsRef.current.getEntries();
         if (!registrations.length) return;
         const nightAmount = getNightGardenGlowAmount(timeOfDay);

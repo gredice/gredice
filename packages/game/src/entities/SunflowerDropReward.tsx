@@ -1,5 +1,5 @@
 import { sunflowerMascotArtwork } from '@gredice/ui/SunflowerVisuals';
-import { type ThreeEvent, useFrame } from '@react-three/fiber';
+import type { ThreeEvent } from '@react-three/fiber';
 import Image from 'next/image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Group } from 'three';
@@ -12,6 +12,7 @@ import {
     useAnimateFlyToSunflowersHud,
 } from '../indicators/AnimateFlyTo';
 import { ParticleType, useParticles } from '../particles/ParticleSystem';
+import { useSceneFrame } from '../scene/SceneFrameProvider';
 import {
     useSceneFixedTimeSeconds,
     useSceneTimeInvalidation,
@@ -159,7 +160,7 @@ function SunflowerDropAtPlacement({
         };
     }, [landingApi, reduceMotion]);
 
-    useFrame(({ elapsed: frameElapsed }) => {
+    useSceneFrame(({ elapsed: frameElapsed }) => {
         const reward = rewardRef.current;
         if (!reward) {
             return;

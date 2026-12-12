@@ -1,8 +1,9 @@
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Frustum, Matrix4, Object3D, Plane, Ray, Vector3 } from 'three';
 import { updateGameProfileMetadata } from '../scene/gameProfileMetadata';
 import type { GameQualityProfileTier } from '../scene/gameQuality';
+import { useSceneFrame } from '../scene/SceneFrameProvider';
 import {
     useSceneFixedTimeSeconds,
     useSceneRuntimeVisible,
@@ -163,7 +164,7 @@ export function WarmProps({
         [loop.stop],
     );
 
-    useFrame(({ camera }) => {
+    useSceneFrame(({ camera }) => {
         const {
             transform,
             position,
