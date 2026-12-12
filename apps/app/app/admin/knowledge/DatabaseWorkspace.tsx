@@ -10,7 +10,6 @@ import { Button } from '@gredice/ui/Button';
 import { Input } from '@gredice/ui/Input';
 import { Modal } from '@gredice/ui/Modal';
 import { cx } from '@gredice/ui/utils';
-import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { cardOrder, compareCards } from '../projects/boardModel';
 import { DatabaseBoard } from './DatabaseBoard';
@@ -19,23 +18,30 @@ import type { RelationRow } from './DatabaseCell';
 import { DatabaseColumnDialog } from './DatabaseColumnDialog';
 import { DatabaseGallery } from './DatabaseGallery';
 import type { HeaderActions } from './DatabaseHeader';
+import { DatabaseList } from './DatabaseList';
 import { DatabaseRecordForm } from './DatabaseRecordForm';
 import { DatabaseRuleChips } from './DatabaseRuleChips';
 import { DatabaseTimeline } from './DatabaseTimeline';
+import { DatabaseViewActions } from './DatabaseViewActions';
 import { DatabaseViewSettings } from './DatabaseViewSettings';
 import { DatabaseViewTabs } from './DatabaseViewTabs';
 import { projectRows } from './databaseCalculation';
+import { useDatabaseMobile } from './databaseDisplay';
 import {
     canGroup,
     computed,
     databaseFor,
+    filterChoices,
+    layoutColumns,
     moveDate,
     normalizedDate,
     numeric,
+    optionsFor,
     property,
     viewLabels,
     visibleRows,
 } from './databaseModel';
+import { useDatabaseViews } from './databasePreferences';
 import {
     newFilter,
     orderBy,
@@ -44,11 +50,17 @@ import {
 } from './databaseRules';
 import { rescheduledDates } from './databaseTimelineModel';
 import { KnowledgeTable } from './KnowledgeTable';
+import { useKnowledgeContext } from './knowledgeHooks';
 import { documentDraft } from './knowledgeModel';
 
 type Result = { ok: true; item: KnowledgeItem } | { ok: false; error: string };
 type DatabaseProps = {
     parent: KnowledgeItem;
+    embedded?: boolean;
+    slot?: number;
+    pin?: string;
+    pinView?: (view?: string) => void;
+    preferenceScope?: string;
     initialRows: KnowledgeItem[];
     base: '/knowledge' | '/admin/knowledge';
     canEdit: boolean;
@@ -63,9 +75,6 @@ type Dialog =
     | { type: 'trash'; row: KnowledgeItem }
     | { type: 'view' };
 
-function viewFor(db: KnowledgeDatabase, id = db.defaultView) {
-    return db.views.find((v) => v.id === id) ?? db.views[0];
-}
 function changeColumns(
     db: KnowledgeDatabase,
     columns: KnowledgeColumn[],
@@ -87,6 +96,11 @@ function changeColumns(
 
 export function DatabaseWorkspace({
     parent,
+    embedded = false,
+    slot = -1,
+    pin,
+    pinView,
+    preferenceScope,
     initialRows,
     base,
     canEdit,
@@ -98,8 +112,17 @@ export function DatabaseWorkspace({
     const [container, setContainer] = useState(parent);
     const [records, setRecords] = useState(initialRows);
     const db = databaseFor(container, records);
-    const [active, setActive] = useState(() => viewFor(db).id);
-    const [draft, setDraft] = useState<KnowledgeView>();
+    const context = useKnowledgeContext();
+    const scope = preferenceScope ?? context?.preferenceScope;
+    const sessionKey = scope
+        ? `gredice:view:${scope}:${parent.id}:${embedded ? `${context?.currentId}:${slot}:${pin ?? ''}` : 'source'}`
+        : '';
+    const prefs = useDatabaseViews(db, sessionKey, embedded, pin);
+    const { view, draft, mine, shared } = prefs;
+    const displayColumns = layoutColumns(db.columns, view);
+    const mobile = useDatabaseMobile();
+    const [spreadsheet, setSpreadsheet] = useState(false);
+    const [expanded, setExpanded] = useState(false);
     const [settings, setSettings] = useState(false);
     const [dialog, setDialog] = useState<Dialog>();
     const [query, setQuery] = useState('');
@@ -119,7 +142,7 @@ export function DatabaseWorkspace({
             });
         });
     }, [initialRows]);
-    const view = draft ?? viewFor(db, active);
+
     const groupColumns = db.columns.filter(canGroup);
     const group =
         groupColumns.find((c) => c.key === view.group) ??
@@ -130,15 +153,33 @@ export function DatabaseWorkspace({
     const endKey = dates.find(
         (c) => c.key === view.endDate && c.key !== date?.key,
     )?.key;
-    const columns = db.columns.filter(
+    const columns = displayColumns.filter(
         (c) => !c.hidden && !view.hidden?.includes(c.key),
     );
     const allRows = projectRows(records, db.columns);
     const manual = orderBy(view).length === 0;
-    const rows = visibleRows(allRows, db.columns, view, query);
+    const rows = visibleRows(allRows, db.columns, view, query, today);
     if (manual && view.type === 'table') rows.sort(compareCards);
     const count = ruleCount(view);
-    const saved = db.views.some((v) => v.id === view.id);
+    const canDelete =
+        canEdit &&
+        !embedded &&
+        shared &&
+        !draft &&
+        !mine &&
+        db.views.length > 1;
+    const compact = embedded && !expanded;
+    const mobileList = mobile && view.type === 'table' && !spreadsheet;
+    const ordered = () => {
+        if (view.type !== 'board' || !group) return rows;
+        const groups = Map.groupBy(
+            manual ? [...rows].sort(compareCards) : rows,
+            (row) => property(row, group.key),
+        );
+        return [...optionsFor(group, allRows).filter(Boolean), ''].flatMap(
+            (key) => groups.get(key) ?? [],
+        );
+    };
     function open(next?: Dialog) {
         setError('');
         setNote('');
@@ -146,15 +187,15 @@ export function DatabaseWorkspace({
     }
     function edit(changes: Partial<KnowledgeView>) {
         setNote('');
-        setDraft({ ...view, ...changes });
+        prefs.edit({ ...view, ...changes });
     }
     function newView(type: KnowledgeView['type'], source?: KnowledgeView) {
         const label = source ? `${source.name} (kopija)` : viewLabels[type];
         let name = label;
         let number = 2;
-        while (db.views.some((v) => v.name === name))
+        while (prefs.views.some((v) => v.name === name))
             name = `${label} ${number++}`;
-        setDraft({
+        prefs.edit({
             ...source,
             id: crypto.randomUUID(),
             type,
@@ -238,28 +279,32 @@ export function DatabaseWorkspace({
         return saveSchema(changeColumns(db, updated));
     }
     function shift(index: number, delta: number) {
-        const columns = db.columns.slice();
+        const columns = displayColumns.slice();
         const [item] = columns.splice(index, 1);
         columns.splice(index + delta, 0, item);
-        void saveSchema(changeColumns(db, columns));
+        edit({ layout: columns.map(({ key, width }) => ({ key, width })) });
     }
     const headers: HeaderActions = {
         onColumn: (initial) => open({ type: 'column', initial }),
         onMoveColumn(source, target) {
-            const from = db.columns.findIndex(
+            const from = displayColumns.findIndex(
                 (column) => column.key === source,
             );
-            const to = db.columns.findIndex((column) => column.key === target);
+            const to = displayColumns.findIndex(
+                (column) => column.key === target,
+            );
             if (from >= 0 && to >= 0 && from !== to) shift(from, to - from);
         },
-        onResize(key, width) {
-            if (!key) return saveSchema({ ...db, titleWidth: width });
-            return saveSchema({
-                ...db,
-                columns: db.columns.map((c) =>
-                    c.key === key ? { ...c, width } : c,
-                ),
-            });
+        async onResize(key, width) {
+            if (!key) edit({ titleWidth: width });
+            else
+                edit({
+                    layout: displayColumns.map((c) => ({
+                        key: c.key,
+                        width: c.key === key ? width : c.width,
+                    })),
+                });
+            return true;
         },
         onSort: (sorts) =>
             edit({ sorts, sort: undefined, descending: undefined }),
@@ -272,10 +317,13 @@ export function DatabaseWorkspace({
                 );
                 return;
             }
-            edit({ filters: [...(view.filters ?? []), newFilter(key)] });
+            const column = displayColumns.find((c) => c.key === key);
+            const filter = newFilter(key);
+            if (column) filter.operator = filterChoices(column)[0];
+            edit({ filters: [...(view.filters ?? []), filter] });
         },
     };
-    async function saveView(makeDefault = false) {
+    async function saveView(everyone: boolean, makeDefault = false) {
         const next = {
             ...view,
             name: view.name.trim(),
@@ -288,12 +336,24 @@ export function DatabaseWorkspace({
         };
         if (
             !next.name ||
-            db.views.some((v) => v.id !== next.id && v.name === next.name)
+            prefs.views.some((v) => v.id !== next.id && v.name === next.name)
         ) {
             setError('Odaberite jedinstven naziv prikaza.');
             return;
         }
-        const views = saved
+        setError('');
+        if (!everyone) {
+            const remembered = prefs.savePersonal(next);
+            setNote(
+                remembered
+                    ? 'Osobni prikaz spremljen je u ovoj kartici.'
+                    : 'Prikaz vrijedi do zatvaranja stranice.',
+            );
+            setSettings(false);
+            return;
+        }
+        if (!canEdit || (embedded && shared)) return;
+        const views = shared
             ? db.views.map((v) => (v.id === next.id ? next : v))
             : [...db.views, next];
         if (
@@ -303,12 +363,13 @@ export function DatabaseWorkspace({
                 defaultView: makeDefault ? next.id : db.defaultView,
             })
         ) {
-            setDraft(undefined);
-            setActive(next.id);
+            prefs.clear(next.id);
+            prefs.select(next.id, true);
             setSettings(false);
         }
     }
     async function removeView() {
+        if (!canDelete) return;
         const views = db.views.filter((v) => v.id !== view.id);
         if (
             views.length &&
@@ -319,8 +380,8 @@ export function DatabaseWorkspace({
                     db.defaultView === view.id ? views[0].id : db.defaultView,
             }))
         ) {
-            setActive(views[0].id);
-            setDraft(undefined);
+            prefs.clear();
+            prefs.select(views[0].id);
             setSettings(false);
             setDialog(undefined);
         }
@@ -440,10 +501,12 @@ export function DatabaseWorkspace({
                 .filter(
                     (f) =>
                         f.key &&
-                        f.operator === 'equals' &&
+                        (f.operator === 'equals' ||
+                            f.operator === 'has' ||
+                            f.operator === 'today') &&
                         db.columns.some((c) => c.key === f.key && !computed(c)),
                 )
-                .map((f) => [f.key, f.value]),
+                .map((f) => [f.key, f.operator === 'today' ? today : f.value]),
         );
         return { ...defaults, ...values };
     }
@@ -510,8 +573,76 @@ export function DatabaseWorkspace({
             setDialog(undefined);
         }
     }
+    function resetView() {
+        if (draft) prefs.discard();
+        else prefs.clear();
+        if (!shared && (!draft || !mine))
+            prefs.select(db.defaultView ?? db.views[0].id);
+        setSettings(false);
+        open();
+    }
+    async function copyLink() {
+        const url = new URL(`/knowledge/${parent.id}`, location.origin);
+        url.searchParams.set('dbView', view.id);
+        try {
+            await navigator.clipboard.writeText(url.href);
+            setNote('Poveznica na zajednički prikaz je kopirana.');
+        } catch {
+            setError('Kopiranje poveznice nije uspjelo.');
+        }
+    }
+    const actions = (
+        <DatabaseViewActions
+            draft={!!draft}
+            personal={mine}
+            shared={shared}
+            pending={pending}
+            canEdit={canEdit}
+            embedded={embedded}
+            save={saveView}
+            reset={resetView}
+        />
+    );
+    const controls = (
+        <div className="min-w-0 space-y-3">
+            <DatabaseViewSettings
+                view={view}
+                columns={displayColumns}
+                rows={allRows}
+                relations={relations}
+                canEdit={canEdit}
+                pending={pending}
+                editColumn={(initial) => open({ type: 'column', initial })}
+                update={edit}
+                moveColumn={shift}
+            />
+            {canEdit && !embedded && shared && !draft && !mine && (
+                <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                        size="sm"
+                        variant="plain"
+                        disabled={pending}
+                        onClick={() => saveView(true, true)}
+                    >
+                        Postavi kao zadani prikaz za sve
+                    </Button>
+                    {canDelete && (
+                        <Button
+                            size="sm"
+                            variant="plain"
+                            disabled={pending}
+                            onClick={() => open({ type: 'view' })}
+                        >
+                            Ukloni prikaz
+                        </Button>
+                    )}
+                </div>
+            )}
+        </div>
+    );
     const common = {
         canEdit,
+        compact,
         columns,
         rows,
         allRows,
@@ -524,18 +655,27 @@ export function DatabaseWorkspace({
     return (
         <section
             data-knowledge-database=""
+            data-record-order={JSON.stringify(ordered().map((row) => row.id))}
             aria-label={`Baza · ${parent.title}`}
             className="ph-no-capture min-w-0 space-y-3"
         >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
                 <DatabaseViewTabs
                     view={view}
-                    views={db.views}
+                    views={prefs.views}
+                    canDelete={canDelete}
+                    copyLink={shared && !draft && !mine ? copyLink : undefined}
+                    pinned={pin === view.id}
+                    pinView={
+                        pinView && shared && canEdit && !draft && !mine
+                            ? () =>
+                                  pinView(pin === view.id ? undefined : view.id)
+                            : undefined
+                    }
                     pending={pending}
                     canEdit={canEdit}
                     select={(id) => {
-                        setActive(id);
-                        setDraft(undefined);
+                        prefs.select(id);
                         setSettings(false);
                         open();
                     }}
@@ -593,145 +733,114 @@ export function DatabaseWorkspace({
                 <span className="text-sm text-muted-foreground">
                     {rows.length} / {records.length}
                 </span>
-                {draft && (
+                {mobile && view.type === 'table' && (
                     <Button
                         size="sm"
                         variant="plain"
-                        disabled={pending}
-                        onClick={() => {
-                            setDraft(undefined);
-                            open();
-                        }}
+                        onClick={() => setSpreadsheet(!spreadsheet)}
                     >
-                        Poništi prikaz
+                        {spreadsheet ? 'Sažeti popis' : 'Široka tablica'}
                     </Button>
                 )}
-                {draft && canEdit && (
+                {embedded && (
                     <Button
                         size="sm"
-                        variant="outlined"
-                        disabled={pending}
-                        onClick={() => saveView()}
+                        variant="plain"
+                        aria-expanded={expanded}
+                        onClick={() => setExpanded(!expanded)}
                     >
-                        Spremi prikaz
+                        {expanded ? 'Sažmi bazu' : 'Prikaži sve'}
                     </Button>
                 )}
+                {(!mobile || !settings) && actions}
             </div>
             <DatabaseRuleChips
                 view={view}
-                columns={db.columns}
+                columns={displayColumns}
+                relations={relations}
                 update={edit}
                 open={() => setSettings(true)}
             />
-            {settings && (
-                <>
-                    <DatabaseViewSettings
-                        view={view}
-                        columns={db.columns}
-                        canEdit={canEdit}
-                        pending={pending}
-                        editColumn={(initial) =>
-                            open({ type: 'column', initial })
-                        }
-                        update={edit}
-                        moveColumn={shift}
-                    />
-                    {canEdit && (
-                        <div className="flex flex-wrap items-center gap-2">
+            {settings &&
+                (mobile ? (
+                    <Modal
+                        open
+                        onOpenChange={setSettings}
+                        title="Prikaz i filtri"
+                        className="ph-no-capture"
+                    >
+                        {controls}
+                        {error && !dialog && (
+                            <p role="alert" className="text-sm text-red-600">
+                                {error}
+                            </p>
+                        )}
+                        <div className="sticky bottom-0 flex flex-wrap items-center gap-1 border-t bg-background py-2">
+                            {actions}
                             <Button
                                 size="sm"
-                                variant="plain"
-                                disabled={pending}
-                                onClick={() => saveView(true)}
+                                onClick={() => setSettings(false)}
                             >
-                                Postavi kao zadani prikaz
+                                Prikaži zapise · {rows.length}
                             </Button>
-                            {saved && db.views.length > 1 && (
-                                <Button
-                                    size="sm"
-                                    variant="plain"
-                                    disabled={pending}
-                                    onClick={() => open({ type: 'view' })}
-                                >
-                                    Ukloni prikaz
-                                </Button>
-                            )}
                         </div>
-                    )}
-                </>
-            )}
-            {error && !dialog && (
+                    </Modal>
+                ) : (
+                    controls
+                ))}
+            {error && !dialog && !(settings && mobile) && (
                 <p role="alert" className="text-sm text-red-600">
                     {error}
                 </p>
             )}
-            {view.type === 'table' ? (
-                <KnowledgeTable
-                    {...common}
-                    relations={relations}
-                    view={view}
-                    actions={headers}
-                    titleWidth={db.titleWidth}
-                    onAdd={(title) => add(title, initialValues({}))}
-                    onMoveRow={moveRow}
-                    onDuplicate={duplicate}
-                    onTrash={(row) => open({ type: 'trash', row })}
-                />
-            ) : view.type === 'board' && group ? (
-                <DatabaseBoard
-                    {...common}
-                    column={group}
-                    onPlace={manual ? place : undefined}
-                />
-            ) : view.type === 'calendar' && date ? (
-                <DatabaseCalendar {...common} column={date} />
-            ) : view.type === 'gallery' ? (
-                <DatabaseGallery {...common} />
-            ) : view.type === 'timeline' && date ? (
-                <DatabaseTimeline
-                    {...common}
-                    column={date}
-                    endKey={endKey}
-                    onMove={reschedule}
-                />
-            ) : view.type === 'list' ? (
-                <ul className="divide-y">
-                    {rows.map((row) => (
-                        <li key={row.id}>
-                            <Link
-                                prefetch={false}
-                                href={`${base}/${row.id}`}
-                                className="flex flex-wrap items-center gap-2 rounded px-2 py-3 text-sm hover:bg-muted"
-                            >
-                                <span className="min-w-40 flex-1 break-words font-medium [overflow-wrap:anywhere]">
-                                    {row.title}
-                                </span>
-                                {columns
-                                    .filter(
-                                        (c) =>
-                                            c.type !== 'relation' &&
-                                            property(row, c.key),
-                                    )
-                                    .slice(0, 3)
-                                    .map((c) => (
-                                        <span
-                                            className="max-w-48 truncate text-muted-foreground"
-                                            key={c.key}
-                                        >
-                                            {property(row, c.key)}
-                                        </span>
-                                    ))}
-                            </Link>
-                        </li>
-                    ))}
-                </ul>
-            ) : (
-                <p className="p-3 text-sm">
-                    {view.type === 'board'
-                        ? 'Za ploču je potrebno svojstvo odabira, osobe ili teksta.'
-                        : 'Za ovaj prikaz potrebno je svojstvo datuma.'}
-                </p>
-            )}
+            <div
+                className={cx(
+                    'min-w-0',
+                    compact &&
+                        (mobileList ||
+                            (view.type !== 'table' && view.type !== 'board')) &&
+                        'max-h-[min(24rem,55dvh)] overflow-auto rounded-md',
+                )}
+            >
+                {mobileList || view.type === 'list' ? (
+                    <DatabaseList rows={rows} columns={columns} base={base} />
+                ) : view.type === 'table' ? (
+                    <KnowledgeTable
+                        {...common}
+                        relations={relations}
+                        view={view}
+                        actions={headers}
+                        titleWidth={view.titleWidth ?? db.titleWidth}
+                        onAdd={(title) => add(title, initialValues({}))}
+                        onMoveRow={moveRow}
+                        onDuplicate={duplicate}
+                        onTrash={(row) => open({ type: 'trash', row })}
+                    />
+                ) : view.type === 'board' && group ? (
+                    <DatabaseBoard
+                        {...common}
+                        column={group}
+                        onPlace={manual ? place : undefined}
+                    />
+                ) : view.type === 'calendar' && date ? (
+                    <DatabaseCalendar {...common} column={date} />
+                ) : view.type === 'gallery' ? (
+                    <DatabaseGallery {...common} />
+                ) : view.type === 'timeline' && date ? (
+                    <DatabaseTimeline
+                        {...common}
+                        column={date}
+                        endKey={endKey}
+                        onMove={reschedule}
+                    />
+                ) : (
+                    <p className="p-3 text-sm">
+                        {view.type === 'board'
+                            ? 'Za ploču je potrebno svojstvo odabira, osobe ili teksta.'
+                            : 'Za ovaj prikaz potrebno je svojstvo datuma.'}
+                    </p>
+                )}
+            </div>
             {(view.type === 'table' ||
                 view.type === 'list' ||
                 view.type === 'gallery' ||

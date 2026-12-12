@@ -44,7 +44,9 @@ export function SocialSetupCheck({
     return (
         <div className="space-y-2 border-t pt-4">
             <p className="text-muted-foreground">
-                {provider === 'tiktok'
+                {provider === 'tiktok' ||
+                provider === 'instagram' ||
+                provider === 'facebook'
                     ? 'Ako je Buffer postavljen, provjerit ćemo povezanost kanala bez prijenosa medija ili slanja objave. Dozvola za objavu provjerava se tek pri slanju.'
                     : 'Gredice provjeravaju postavke poslužitelja bez slanja objave ili poruke. Valjanost tokena i dozvole na platformi provjeravaju se tek pri slanju.'}
             </p>
@@ -104,7 +106,8 @@ export function SocialSetupCheck({
                             )}
                             {check.missing.length > 0 && (
                                 <li>
-                                    {check.method === 'direct'
+                                    {provider === 'tiktok' &&
+                                    check.method === 'direct'
                                         ? 'Za Buffer postavi PUBLISH_VIA=buffer i BUFFER_API_KEY. Za Direct Post nedostaje '
                                         : 'Nedostaje '}
                                     {check.missing
@@ -130,7 +133,8 @@ export function SocialSetupCheck({
                                 <li>Poslužitelj nema ograničenja odredišta.</li>
                             )}
                             {check.buffer && <li>{check.buffer.message}</li>}
-                            {check.method === 'direct' &&
+                            {provider === 'tiktok' &&
+                                check.method === 'direct' &&
                                 !check.missing.length && (
                                     <li>
                                         {check.privateTikTok

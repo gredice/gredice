@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import {
     createContext,
     type PropsWithChildren,
@@ -32,6 +32,7 @@ import {
 } from '../../scene/contactShadowStyle';
 import { updateGameProfileMetadata } from '../../scene/gameProfileMetadata';
 import { isWebGpuRenderer } from '../../scene/sceneRenderer';
+import { useSceneFrameJob } from '../../scene/useSceneFrameJob';
 import { useOptionalWeatherSurfaceUniformRegistry } from '../../scene/WeatherSurfaceUniformProvider';
 import { createNativeGroundingShadowMaterial } from '../../scene/webgpu/nativeGroundingShadowMaterial';
 import { registerPreviewFauna } from '../../scene/webgpu/previewFaunaSources';
@@ -339,7 +340,7 @@ function ActorGroundingShadowBatch({
         };
     }, [owner, registry]);
 
-    useFrame(
+    useSceneFrameJob(
         ({ elapsed: frameElapsed }) => {
             const mesh = meshRef.current;
             if (!mesh) {

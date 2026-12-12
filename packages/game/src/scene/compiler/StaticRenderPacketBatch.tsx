@@ -390,13 +390,20 @@ const StaticRenderPacketCompiledMesh = memo(
                     renderOrder={packet.renderOrder}
                 />
             );
+        // Packet placements are already baked into geometry or instance
+        // matrices. Only the parent's world transform can change.
         if (sourceBoundsCulling)
             return meshes.map((mesh) => (
-                <primitive key={mesh.uuid} object={mesh} />
+                <primitive
+                    key={mesh.uuid}
+                    object={mesh}
+                    matrixAutoUpdate={false}
+                />
             ));
         return (
             <mesh
                 name={debugName}
+                matrixAutoUpdate={false}
                 castShadow={packet.castShadow}
                 receiveShadow={packet.receiveShadow}
                 renderOrder={packet.renderOrder}
@@ -517,6 +524,7 @@ const StaticRenderPacketInstancedMesh = memo(
             <instancedMesh
                 ref={meshRef}
                 name={debugName}
+                matrixAutoUpdate={false}
                 args={[geometry, material, instances.length]}
                 castShadow={contribution.castShadow}
                 receiveShadow={contribution.receiveShadow}

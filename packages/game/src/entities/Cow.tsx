@@ -39,6 +39,7 @@ import {
     useFaunaRenderFrame,
     useFaunaWalkDistance,
 } from './animals/FaunaRuntimeProvider';
+import { rigidFaunaDetails } from './animals/rigidFaunaBatches';
 import { useFaunaActorCulling } from './animals/useFaunaActorCulling';
 import {
     type CowBehavior,
@@ -418,7 +419,10 @@ export function Cow({ block, rotation, stack, stacks }: EntityInstanceProps) {
             scene,
         };
     }, [appearanceVariant, gltf.scene]);
-    const shouldPoseCow = useFaunaActorCulling(model.scene);
+    const shouldPoseCow = useFaunaActorCulling(
+        model.scene,
+        rigidFaunaDetails(gltf.scene, 'Cow'),
+    );
     const updateActorGroundingShadow = useActorGroundingShadow({
         id: habitat.id,
         primaryCasterCount: model.primaryCasterCount,

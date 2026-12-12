@@ -22,7 +22,7 @@ export function getOverallStatusMessage(status: StatusLevel) {
         case 'down':
             return 'Prekid usluge';
         case 'unknown':
-            return 'Status se učitava';
+            return 'Nema dovoljno svježih podataka';
     }
 }
 

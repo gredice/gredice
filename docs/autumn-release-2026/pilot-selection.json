@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "9aa8162046b310401ef85b036ca00d5fda529a8d61158880cfff5f683cd9a6d2"
+      "sha256": "b55f43141064e2a9762076443a2dbd36a7b87d4f2622c88867e88a1497448080"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -490,7 +490,11 @@
     },
     {
       "path": "packages/game/src/scene/SceneFrameProvider.tsx",
-      "sha256": "ed6fbaa8a0cf42a71ff681f7c6a7f29cc853ab6afc7507b476abf7656ed38cf1"
+      "sha256": "4a58d59a8f8ed760107ffef847587c8b97b88c86d5748f27e3fdd90d60c0aecb"
+    },
+    {
+      "path": "packages/game/src/scene/useSceneFrameJob.ts",
+      "sha256": "9da38862ab9816ccd680a13b1ab40cfb842b30efe71621364c782ff0c5f4dc6a"
     },
     {
       "path": "packages/game/src/scene/SteamEmitter.tsx",
@@ -630,7 +634,7 @@
     },
     {
       "path": "packages/game/src/scene/useSceneAfterFrame.ts",
-      "sha256": "fffba5749856c2a9e03dee5a5faed912169d3c2abbfab6b1f45952749e474de7"
+      "sha256": "be41069176d4260e12234ec6fac4b29044ec8b519d8ab2a99b0c10414f83981f"
     },
     {
       "path": "packages/game/src/scene/weather/WeatherFrameContext.tsx",
@@ -666,7 +670,7 @@
     },
     {
       "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
-      "sha256": "ede2fcc6d3bd2a34a1a57843ef211d48866fc7c63bd03e1c5e97f700ed51ea3b"
+      "sha256": "83a1ca14760894b55cd9fb5573b0480e3b7ff998a0805d294ce9139304553f1d"
     },
     {
       "path": "packages/game/src/scene/modelLod/modelLod.ts",

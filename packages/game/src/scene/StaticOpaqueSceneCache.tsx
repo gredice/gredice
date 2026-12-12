@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import {
     createContext,
     lazy,
@@ -16,6 +16,7 @@ import {
 } from 'react';
 import {
     AlwaysDepth,
+    type BufferGeometry,
     type Camera,
     Color,
     DepthFormat,
@@ -88,20 +89,20 @@ import {
     StaticOpaqueSceneCacheGpuTimer,
 } from './staticOpaqueSceneCacheGpuTimer';
 import {
+    createStaticOpaqueSceneCacheEligibilityCheck,
     createStaticOpaqueSceneCacheReplay,
-    isStaticOpaqueSceneCacheReplayEligible,
     type StaticOpaqueSceneCacheReplay,
     staticOpaqueSceneCacheReplayVertexShader,
 } from './staticOpaqueSceneCacheReplay';
 import {
     createStaticOpaqueSceneCacheRuntime,
-    isStaticOpaqueSceneCacheMaterialEligible,
     resolveStaticOpaqueSceneCacheShadowBypass,
     resolveStaticOpaqueSceneCacheTarget,
     type StaticOpaqueSceneCacheReason,
     type StaticOpaqueSceneCacheRuntime,
     transitionStaticOpaqueSceneCache,
 } from './staticOpaqueSceneCacheState';
+import { useSceneFrameJob } from './useSceneFrameJob';
 import {
     getGroundMistUniforms,
     groundMistReplayFragment,
@@ -215,6 +216,7 @@ export class StaticOpaqueSceneCacheRegistry {
         const boundaries: StaticOpaqueSceneCacheBoundaryEntry[] = [];
         const liveBoundaries: StaticOpaqueSceneCacheBoundaryEntry[] = [];
         const renderables: Object3D[] = [];
+        const checkRenderable = createStaticOpaqueSceneCacheEligibilityCheck();
         let ineligibleBoundaryCount = 0;
         let instanceCount = 0;
         let meshCount = 0;
@@ -229,9 +231,7 @@ export class StaticOpaqueSceneCacheRegistry {
             });
             if (
                 boundaryRenderables.length === 0 ||
-                boundaryRenderables.some(
-                    (object) => !isStaticOpaqueRenderableEligible(object),
-                )
+                !boundaryRenderables.every(checkRenderable)
             ) {
                 ineligibleBoundaryCount += 1;
                 liveBoundaries.push(boundary);
@@ -433,23 +433,9 @@ function getMaterials(object: Object3D): Material[] {
         : [];
 }
 
-function isStaticOpaqueRenderableEligible(object: Object3D) {
-    if (Reflect.get(object, 'isMesh') !== true) {
-        return false;
-    }
-
-    const materials = getMaterials(object);
-    return (
-        materials.length > 0 &&
-        isStaticOpaqueSceneCacheReplayEligible(object) &&
-        materials.every((material) =>
-            isStaticOpaqueSceneCacheMaterialEligible(material),
-        )
-    );
-}
-
 function isBoundaryCacheEligible(
     boundary: StaticOpaqueSceneCacheBoundaryEntry,
+    checkRenderable: (object: Object3D) => boolean,
 ) {
     let renderableCount = 0;
     let eligible = true;
@@ -458,7 +444,7 @@ function isBoundaryCacheEligible(
             return;
         }
         renderableCount += 1;
-        if (!isStaticOpaqueRenderableEligible(object)) {
+        if (!checkRenderable(object)) {
             eligible = false;
         }
     });
@@ -471,15 +457,16 @@ export function countBoundaryLayerChanges(
 ) {
     let becameLive = 0;
     let becameCached = 0;
+    const checkRenderable = createStaticOpaqueSceneCacheEligibilityCheck();
     for (const boundary of boundaries) {
-        if (!isBoundaryCacheEligible(boundary)) {
+        if (!isBoundaryCacheEligible(boundary, checkRenderable)) {
             becameLive += 1;
         }
     }
     for (const boundary of liveBoundaries) {
         if (
             boundary.root.parent !== null &&
-            isBoundaryCacheEligible(boundary)
+            isBoundaryCacheEligible(boundary, checkRenderable)
         ) {
             becameCached += 1;
         }
@@ -532,6 +519,69 @@ function mixOptionalColorSignature(hash: number, value: unknown) {
     );
 }
 
+// Always mix the binding, but visit each shared resource's mutable fields
+// just once in a signature. A replacement can have the same version as its
+// predecessor, and editing color or opacity need not increment that version.
+function mixMaterialSignature(
+    hash: number,
+    material: Material,
+    seen: Set<Material>,
+) {
+    hash = mixRuntimeSignature(hash, material.id);
+    if (seen.has(material)) return hash;
+    seen.add(material);
+    hash = mixRuntimeSignature(hash, material.version);
+    hash = mixRuntimeSignature(hash, material.visible ? 1 : 0);
+    hash = mixRuntimeSignature(hash, material.transparent ? 1 : 0);
+    hash = mixRuntimeSignature(hash, material.opacity);
+    hash = mixRuntimeSignature(hash, material.alphaTest);
+    hash = mixRuntimeSignature(hash, material.alphaToCoverage ? 1 : 0);
+    hash = mixRuntimeSignature(hash, material.depthTest ? 1 : 0);
+    hash = mixRuntimeSignature(hash, material.depthWrite ? 1 : 0);
+    hash = mixRuntimeSignature(hash, material.colorWrite ? 1 : 0);
+    hash = mixRuntimeSignature(hash, material.stencilWrite ? 1 : 0);
+    hash = mixRuntimeSignature(hash, material.toneMapped ? 1 : 0);
+    const transmission = Reflect.get(material, 'transmission');
+    hash = mixRuntimeSignature(
+        hash,
+        typeof transmission === 'number' ? transmission : 0,
+    );
+    hash = mixOptionalColorSignature(hash, Reflect.get(material, 'color'));
+    hash = mixOptionalColorSignature(hash, Reflect.get(material, 'emissive'));
+    for (const property of [
+        'aoMapIntensity',
+        'bumpScale',
+        'displacementBias',
+        'displacementScale',
+        'emissiveIntensity',
+        'envMapIntensity',
+        'lightMapIntensity',
+        'metalness',
+        'roughness',
+    ]) {
+        const value = Reflect.get(material, property);
+        hash = mixRuntimeSignature(hash, typeof value === 'number' ? value : 0);
+    }
+    for (const textureProperty of [
+        'alphaMap',
+        'aoMap',
+        'bumpMap',
+        'displacementMap',
+        'emissiveMap',
+        'envMap',
+        'lightMap',
+        'map',
+        'metalnessMap',
+        'normalMap',
+        'roughnessMap',
+    ]) {
+        const texture = Reflect.get(material, textureProperty);
+        hash = mixRuntimeSignature(hash, texture?.id ?? 0);
+        hash = mixRuntimeSignature(hash, texture?.version ?? 0);
+    }
+    return hash;
+}
+
 export function buildBoundaryRuntimeSignature(
     boundaries: readonly StaticOpaqueSceneCacheBoundaryEntry[],
     renderables: readonly Object3D[],
@@ -540,19 +590,15 @@ export function buildBoundaryRuntimeSignature(
         boundary.root.updateWorldMatrix(true, true);
     }
 
+    const seenMaterials = new Set<Material>();
+    const seenGeometries = new Set<BufferGeometry>();
     let hash = 2_166_136_261;
     for (const object of renderables) {
         hash = mixRuntimeSignature(hash, isEffectivelyVisible(object) ? 1 : 0);
         hash = mixRuntimeSignature(hash, object.layers.mask);
         hash = mixRuntimeSignature(hash, object.renderOrder);
-        hash = mixRuntimeSignature(
-            hash,
-            Reflect.get(object, 'castShadow') === true ? 1 : 0,
-        );
-        hash = mixRuntimeSignature(
-            hash,
-            Reflect.get(object, 'receiveShadow') === true ? 1 : 0,
-        );
+        hash = mixRuntimeSignature(hash, object.castShadow ? 1 : 0);
+        hash = mixRuntimeSignature(hash, object.receiveShadow ? 1 : 0);
         hash = mixRuntimeSignature(hash, object.frustumCulled ? 1 : 0);
         for (const value of object.matrixWorld.elements) {
             hash = mixRuntimeSignature(hash, value);
@@ -561,22 +607,25 @@ export function buildBoundaryRuntimeSignature(
         const geometry = Reflect.get(object, 'geometry');
         // An instant LOD swap can keep the same mesh and attribute versions but use a different index buffer.
         hash = mixRuntimeSignature(hash, geometry?.id ?? 0);
-        hash = mixRuntimeSignature(hash, geometry?.version ?? 0);
-        hash = mixRuntimeSignature(hash, geometry?.drawRange?.start ?? 0);
-        hash = mixRuntimeSignature(hash, geometry?.drawRange?.count ?? 0);
-        hash = mixRuntimeSignature(hash, geometry?.index?.version ?? 0);
-        for (const attributeName of [
-            'color',
-            'normal',
-            'position',
-            'tangent',
-            'uv',
-            'uv1',
-        ]) {
-            hash = mixRuntimeSignature(
-                hash,
-                geometry?.getAttribute?.(attributeName)?.version ?? 0,
-            );
+        if (geometry && !seenGeometries.has(geometry)) {
+            seenGeometries.add(geometry);
+            hash = mixRuntimeSignature(hash, geometry.version ?? 0);
+            hash = mixRuntimeSignature(hash, geometry.drawRange?.start ?? 0);
+            hash = mixRuntimeSignature(hash, geometry.drawRange?.count ?? 0);
+            hash = mixRuntimeSignature(hash, geometry.index?.version ?? 0);
+            for (const attributeName of [
+                'color',
+                'normal',
+                'position',
+                'tangent',
+                'uv',
+                'uv1',
+            ]) {
+                hash = mixRuntimeSignature(
+                    hash,
+                    geometry.getAttribute?.(attributeName)?.version ?? 0,
+                );
+            }
         }
 
         const instanceCount = Reflect.get(object, 'count');
@@ -602,65 +651,16 @@ export function buildBoundaryRuntimeSignature(
             }
         }
 
-        for (const material of getMaterials(object)) {
-            hash = mixRuntimeSignature(hash, material.version);
-            hash = mixRuntimeSignature(hash, material.visible ? 1 : 0);
-            hash = mixRuntimeSignature(hash, material.transparent ? 1 : 0);
-            hash = mixRuntimeSignature(hash, material.opacity);
-            hash = mixRuntimeSignature(hash, material.alphaTest);
-            hash = mixRuntimeSignature(hash, material.alphaToCoverage ? 1 : 0);
-            hash = mixRuntimeSignature(hash, material.depthTest ? 1 : 0);
-            hash = mixRuntimeSignature(hash, material.depthWrite ? 1 : 0);
-            hash = mixRuntimeSignature(hash, material.colorWrite ? 1 : 0);
-            hash = mixRuntimeSignature(hash, material.stencilWrite ? 1 : 0);
-            hash = mixRuntimeSignature(hash, material.toneMapped ? 1 : 0);
-            const transmission = Reflect.get(material, 'transmission');
-            hash = mixRuntimeSignature(
-                hash,
-                typeof transmission === 'number' ? transmission : 0,
-            );
-            hash = mixOptionalColorSignature(
-                hash,
-                Reflect.get(material, 'color'),
-            );
-            hash = mixOptionalColorSignature(
-                hash,
-                Reflect.get(material, 'emissive'),
-            );
-            for (const property of [
-                'aoMapIntensity',
-                'bumpScale',
-                'displacementBias',
-                'displacementScale',
-                'emissiveIntensity',
-                'envMapIntensity',
-                'lightMapIntensity',
-                'metalness',
-                'roughness',
-            ]) {
-                const value = Reflect.get(material, property);
-                hash = mixRuntimeSignature(
-                    hash,
-                    typeof value === 'number' ? value : 0,
-                );
+        const material = Reflect.get(object, 'material');
+        if (Array.isArray(material)) {
+            hash = mixRuntimeSignature(hash, material.length);
+            for (const entry of material) {
+                if (entry?.isMaterial === true) {
+                    hash = mixMaterialSignature(hash, entry, seenMaterials);
+                }
             }
-            for (const textureProperty of [
-                'alphaMap',
-                'aoMap',
-                'bumpMap',
-                'displacementMap',
-                'emissiveMap',
-                'envMap',
-                'lightMap',
-                'map',
-                'metalnessMap',
-                'normalMap',
-                'roughnessMap',
-            ]) {
-                const texture = Reflect.get(material, textureProperty);
-                hash = mixRuntimeSignature(hash, texture?.id ?? 0);
-                hash = mixRuntimeSignature(hash, texture?.version ?? 0);
-            }
+        } else if (material?.isMaterial === true) {
+            hash = mixMaterialSignature(hash, material, seenMaterials);
         }
     }
     return hash.toString(36);
@@ -713,7 +713,7 @@ function buildLightingSignature(scene: Object3D) {
         ].join(':'),
     ];
     scene.traverse((object) => {
-        if (Reflect.get(object, 'isLight') !== true) {
+        if (!('isLight' in object) || object.isLight !== true) {
             return;
         }
 
@@ -735,7 +735,7 @@ function buildLightingSignature(scene: Object3D) {
                 object.uuid,
                 object.type,
                 isEffectivelyVisible(object) ? 1 : 0,
-                Reflect.get(object, 'castShadow') === true ? 1 : 0,
+                object.castShadow ? 1 : 0,
                 object.layers.mask,
                 typeof color?.getHexString === 'function'
                     ? color.getHexString()
@@ -1804,7 +1804,7 @@ function StaticOpaqueSceneCacheRenderer({
         });
     };
 
-    useFrame(
+    useSceneFrameJob(
         () => {
             const now = performance.now();
             const stageStartupMeshes = prepareStartupShaders(now);

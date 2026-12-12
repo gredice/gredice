@@ -64,6 +64,7 @@ test('switches board and list, filters by category, preserves a matching child a
     await expect(project.getByText('1/1 podzadataka')).toBeVisible();
     await expect(project.getByText(/Kasni/)).toBeVisible();
     await page.getByRole('button', { name: 'Popis' }).click();
+    await page.getByRole('button', { name: 'Filtri', exact: true }).click();
     await page.getByRole('combobox', { name: 'Kategorija' }).click();
     await page.getByRole('option', { name: 'Dostava' }).click();
     await expect(page.getByRole('listitem')).toHaveCount(1);
@@ -321,4 +322,128 @@ test('card placement is keyboard accessible and retained on refresh and after a 
         />,
     );
     await expect(rows.first()).toHaveAttribute('aria-label', 'Vrećice');
+});
+
+test('all four lanes share the first row and long columns scroll without moving their headers', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ width: 960, height: 760 });
+    const statuses = ['idea', 'todo', 'in-progress', 'done'];
+    const items = Array.from({ length: 89 }, (_, index) => ({
+        ...sample,
+        id: `job-${index}`,
+        title: `Pripremiti gredicu ${index}`,
+        fields: { ...sample.fields, status: statuses[index % 4] },
+    }));
+    const workspace = await mount(
+        <ProjectWorkspace
+            {...props}
+            items={items}
+            preferenceScope="project-team"
+        />,
+    );
+    const lanes = page.locator('[data-board-lanes] section');
+    await expect(lanes).toHaveCount(4);
+    const card = page.locator('[data-board-scroll] li').first();
+    const tools = card
+        .getByRole('button', { name: 'Uredi svojstva' })
+        .locator('..');
+    await card.hover();
+    await expect(tools).toHaveCSS('opacity', '1');
+    const positions = await lanes.evaluateAll((cols) =>
+        cols.map((el) => el.getBoundingClientRect().top),
+    );
+    expect(new Set(positions).size).toBe(1);
+    const done = page.getByRole('region', { name: 'Završeno' });
+    await expect(done).toBeInViewport({ ratio: 0.5 });
+    const scroll = done.locator('[data-board-scroll]');
+    expect(
+        await scroll.evaluate((el) => el.scrollHeight > el.clientHeight),
+    ).toBe(true);
+    await scroll.evaluate((el) => {
+        el.scrollTop = 300;
+    });
+    expect(await scroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await expect(done.getByRole('heading')).toBeInViewport();
+    await done.getByRole('button', { name: 'Sažmi · Završeno' }).click();
+    await expect(done.getByRole('listitem')).toHaveCount(0);
+    await workspace.update(
+        <ProjectWorkspace
+            {...props}
+            items={items}
+            preferenceScope="another-user"
+        />,
+    );
+    await expect(done.getByRole('listitem')).toHaveCount(22);
+    await workspace.update(
+        <ProjectWorkspace
+            {...props}
+            items={items}
+            preferenceScope="project-team"
+        />,
+    );
+    await expect(done.getByRole('listitem')).toHaveCount(0);
+    await done.getByRole('button', { name: 'Proširi · Završeno' }).click();
+    await expect(done.getByRole('listitem')).toHaveCount(22);
+});
+
+test.describe('phone board', () => {
+    test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+    test('jump directly to a status, expose touch actions and filter from the bottom sheet', async ({
+        mount,
+        page,
+    }) => {
+        await mount(<ProjectWorkspace {...props} preferenceScope="phone" />);
+        await page.getByLabel('Stupac ploče').selectOption('in-progress');
+        const task = page.getByRole('listitem', { name: 'Vrećice' });
+        await expect(task).toBeInViewport({ ratio: 0.8 });
+        await task.getByRole('button', { name: 'Radnje · Vrećice' }).tap();
+        await task.getByRole('button', { name: 'Uredi svojstva' }).tap();
+        await expect(task.getByLabel('Zadužena osoba')).toBeVisible();
+        await task.getByRole('button', { name: 'Odustani' }).tap();
+        await page.getByRole('button', { name: 'Filtri', exact: true }).tap();
+        const sheet = page.getByRole('dialog', { name: 'Filtri' });
+        await sheet.getByRole('combobox', { name: 'Zadužena osoba' }).tap();
+        await page.getByRole('option', { name: 'Luka' }).tap();
+        await sheet.getByRole('button', { name: /Prikaži · 1/ }).tap();
+        await expect(sheet).toHaveCount(0);
+        await expect(
+            page.getByRole('button', {
+                name: 'Ukloni filtar · Zadužena osoba',
+            }),
+        ).toBeVisible();
+        expect(
+            await page.evaluate(() =>
+                localStorage.getItem('gredice:project:phone'),
+            ),
+        ).not.toContain('Luka');
+        await page.getByRole('button', { name: 'Očisti filtre' }).tap();
+        await expect(page.getByRole('listitem')).toHaveCount(2);
+    });
+});
+
+test('a project status link takes precedence over saved filters and a collapsed destination', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() =>
+        localStorage.setItem(
+            'gredice:project:editor',
+            JSON.stringify({
+                collapsed: ['done'],
+                filters: { status: 'idea' },
+            }),
+        ),
+    );
+    await mount(
+        <ProjectWorkspace {...props} status="done" preferenceScope="editor" />,
+    );
+    await expect(page.getByRole('link', { name: 'Ponuda' })).toBeInViewport();
+    await expect(page.getByRole('region', { name: 'Ideja' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Očisti filtre' }).click();
+    await expect(
+        page.getByRole('button', { name: 'Proširi · Završeno' }),
+    ).toBeVisible();
 });

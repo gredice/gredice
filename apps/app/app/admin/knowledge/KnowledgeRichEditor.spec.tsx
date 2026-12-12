@@ -265,6 +265,28 @@ const samplePage = {
     kind: 'page',
 } as const;
 
+test('a participant without a stable mention key stays plain text', async ({
+    mount,
+    page,
+}) => {
+    const edits: string[] = [];
+    const component = await mount(
+        <KnowledgeRichEditor
+            {...shared}
+            value="Upute"
+            people={[{ id: 'p', name: 'Ana' }]}
+            onChange={(v) => {
+                edits.push(v);
+            }}
+        />,
+    );
+    await component.getByLabel('Sadržaj stranice').getByText('Upute').click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' @An');
+    await page.getByRole('button', { name: '@Ana' }).click();
+    await expect.poll(() => edits.at(-1)).toMatch(/^Upute @Ana(?:&#x20;| )?$/);
+});
+
 test('selection formatting and inline mentions preserve surrounding prose', async ({
     mount,
     page,
@@ -275,7 +297,7 @@ test('selection formatting and inline mentions preserve surrounding prose', asyn
             {...shared}
             value="Zadatak"
             rows={[{ ...samplePage, tags: [] }]}
-            people={[{ id: 'p', name: 'Ana' }]}
+            people={[{ id: 'p', name: 'Ana', mentionKey: 'a'.repeat(64) }]}
             onChange={(v) => {
                 edits.push(v);
             }}
@@ -293,7 +315,9 @@ test('selection formatting and inline mentions preserve surrounding prose', asyn
     await page.keyboard.type(' danas');
     await expect
         .poll(() => edits.at(-1))
-        .toContain(`Zadatak [Sjetva](/knowledge/${samplePage.id}) za @Ana`);
+        .toContain(
+            `Zadatak [Sjetva](/knowledge/${samplePage.id}) za [@Ana](#member-${'a'.repeat(64)})`,
+        );
     await editor.getByText('Zadatak', { exact: false }).dblclick();
     await expect(component.getByRole('toolbar')).toBeVisible();
     await component.getByLabel('Podebljano', { exact: true }).click();

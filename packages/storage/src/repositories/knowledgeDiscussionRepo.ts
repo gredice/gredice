@@ -17,6 +17,7 @@ import {
     lockSection,
     uuid,
 } from './knowledgeAccess';
+import { knowledgeMentionKey } from './knowledgeInboxRepo';
 import { requireKnowledge } from './knowledgeValidation';
 
 async function participants(db: DB, sectionId: string) {
@@ -49,7 +50,11 @@ async function participants(db: DB, sectionId: string) {
 export async function listKnowledgePeople(actor: Actor, sectionId: string) {
     const [section] = await access(storage(), actor, uuid(sectionId));
     requireKnowledge(section, forbidden);
-    return section.canEdit ? participants(storage(), sectionId) : [];
+    if (!section.canEdit) return [];
+    return (await participants(storage(), sectionId)).map((person) => ({
+        ...person,
+        mentionKey: knowledgeMentionKey(sectionId, person.id),
+    }));
 }
 const command = z.discriminatedUnion('type', [
     z.strictObject({

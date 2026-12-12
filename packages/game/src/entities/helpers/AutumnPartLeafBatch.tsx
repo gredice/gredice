@@ -1,7 +1,7 @@
-import { useFrame } from '@react-three/fiber';
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import { type InstancedMesh, Vector3 } from 'three';
 import { useAutumnSources } from '../../scene/AutumnSources';
+import { useSceneFrameJob } from '../../scene/useSceneFrameJob';
 import { useAutumnLeafBatchResources } from '../groundDecorations/AutumnLeafBatch';
 import {
     type AutumnPartCandidate,
@@ -82,7 +82,7 @@ export function AutumnPartLeafBatch({
         writeMatrices();
         return () => onCount(variant, 0);
     }, [onCount, variant, writeMatrices]);
-    useFrame(writeMatrices, { priority: 1 });
+    useSceneFrameJob(writeMatrices, { priority: 1 });
     return (
         <instancedMesh
             ref={ref}

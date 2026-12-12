@@ -337,6 +337,13 @@ records seven refreshed renderer hashes and adds the frame provider,
 weather camera and projection modules to the tracked inputs. The approved
 images and review decisions are unchanged.
 
+The frame scheduling, opaque-cache, transform and animal batching changes
+in `6d2d05446` preserved all 75 WebGL 2 images from `87223dd61` byte for
+byte. All six capture records matched apart from source identity. The
+[comparison](autumn-starter-pack-review-2026/runtime-optimizations-input-check-2026-12-12.json)
+updates three tracked renderer inputs and adds `useSceneFrameJob.ts`.
+The approved images and review decisions are unchanged.
+
 The [timber recapture](autumn-starter-pack-review-2026/shared-timber-recapture.json)
 for #5919 updates Harvest Corner (orchard crate and scarecrow) and Evening
 Seat (enamel lamp). All 48 scenes and both previews changed from the

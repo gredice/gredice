@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { timeZoneDayKey } from '@gredice/js/dates';
 import {
+    knowledgeMentionKey,
     listKnowledge,
     listKnowledgeFiles,
     listKnowledgeMembers,
@@ -12,12 +13,12 @@ import { knowledgePlanner } from '@gredice/storage/knowledge';
 import { cx } from '@gredice/ui/utils';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { AdminPageHeader } from '../../../components/admin/navigation';
 import { scopePlanner } from '../projects/boardModel';
 import { Projects } from '../projects/Projects';
 import { SocialPlanner } from '../social-planner/SocialPlanner';
 import {
     duplicateKnowledge,
+    getKnowledgeInbox,
     loadKnowledgeDatabase,
     moveKnowledge,
     renameKnowledge,
@@ -41,6 +42,7 @@ import {
     kindLabels,
     safeRelatedPath,
 } from './knowledgeModel';
+import { blankKnowledgePage } from './knowledgeNewPage';
 import { SectionSettings } from './SectionSettings';
 
 export async function KnowledgeWorkspace({
@@ -57,17 +59,21 @@ export async function KnowledgeWorkspace({
     const related = safeRelatedPath(query.related);
     const view = id
         ? 'document'
-        : query.view === 'files'
-          ? 'files'
-          : query.view === 'trash'
-            ? 'trash'
-            : query.view === 'settings' && admin
-              ? 'settings'
-              : 'recent';
-    const [{ sections, items }, detail] = await Promise.all([
+        : query.view === 'inbox'
+          ? 'inbox'
+          : query.view === 'files'
+            ? 'files'
+            : query.view === 'trash'
+              ? 'trash'
+              : query.view === 'settings' && admin
+                ? 'settings'
+                : 'recent';
+    const [{ sections, items }, saved] = await Promise.all([
         listKnowledge(actor),
         id ? readKnowledge(actor, id) : null,
     ]);
+    const detail =
+        saved ?? (id ? blankKnowledgePage(id, query, sections, items) : null);
     if (id && !detail) notFound();
     const section =
         detail?.section ??
@@ -148,6 +154,12 @@ export async function KnowledgeWorkspace({
         : [];
     return (
         <KnowledgeContextProvider
+            mentionTarget={
+                query.mention === 'me'
+                    ? knowledgeMentionKey(section.id, actor.userId)
+                    : undefined
+            }
+            preferenceScope={preferenceScope}
             base={base}
             rows={inSection}
             sectionId={section.id}
@@ -161,7 +173,6 @@ export async function KnowledgeWorkspace({
             currentId={id}
         >
             <div className="ph-no-capture min-w-0">
-                {admin && <AdminPageHeader />}
                 <KnowledgeShell
                     key={preferenceScope}
                     preferenceScope={preferenceScope}
@@ -186,6 +197,10 @@ export async function KnowledgeWorkspace({
                             : undefined
                     }
                     searchAction={searchKnowledge}
+                    inboxAction={getKnowledgeInbox}
+                    inboxScope={createHash('sha256')
+                        .update(JSON.stringify(['inbox', actor.userId]))
+                        .digest('hex')}
                     createSlot={
                         section.canEdit ? (
                             <KnowledgeCreate
@@ -268,95 +283,111 @@ export async function KnowledgeWorkspace({
                                         record ? relations : undefined
                                     }
                                 />
-                                {!detail.item.trashedAt && (
-                                    <>
-                                        {database && !record && (
-                                            <>
-                                                {database.id !== id && (
-                                                    <h2 className="font-semibold">
-                                                        <Link
-                                                            href={`${base}/${database.id}`}
-                                                            className="hover:underline"
-                                                        >
-                                                            {database.title} ↗
-                                                        </Link>
-                                                    </h2>
-                                                )}
-                                                {planner === 'project' &&
-                                                scoped ? (
-                                                    <Projects
-                                                        items={scoped.items}
-                                                        sections={
-                                                            scoped.sections
-                                                        }
-                                                        scoped
-                                                        today={today}
-                                                    />
-                                                ) : planner === 'social' &&
-                                                  scoped ? (
-                                                    <SocialPlanner
-                                                        {...scoped}
-                                                        scoped
-                                                        today={today}
-                                                    />
-                                                ) : !planner ? (
-                                                    <DatabaseWorkspace
-                                                        key={database.id}
-                                                        parent={database}
-                                                        initialRows={table}
-                                                        canEdit={
-                                                            section.canEdit
-                                                        }
-                                                        base={base}
-                                                        relations={relations}
-                                                        today={today}
-                                                        saveAction={
-                                                            saveKnowledge
-                                                        }
-                                                        trashAction={
-                                                            trashKnowledge
-                                                        }
-                                                    />
-                                                ) : null}
-                                            </>
-                                        )}
-                                        {item?.fields.linkedDatabaseId &&
-                                            !database && (
-                                                <p className="text-sm text-muted-foreground">
-                                                    Povezana baza više nije
-                                                    dostupna.
-                                                </p>
+                                {!detail.item.trashedAt &&
+                                    detail.item.version > 0 && (
+                                        <>
+                                            {database && !record && (
+                                                <>
+                                                    {database.id !== id && (
+                                                        <h2 className="font-semibold">
+                                                            <Link
+                                                                href={`${base}/${database.id}`}
+                                                                className="hover:underline"
+                                                            >
+                                                                {database.title}{' '}
+                                                                ↗
+                                                            </Link>
+                                                        </h2>
+                                                    )}
+                                                    {planner === 'project' &&
+                                                    scoped ? (
+                                                        <Projects
+                                                            items={scoped.items}
+                                                            sections={
+                                                                scoped.sections
+                                                            }
+                                                            scoped
+                                                            today={today}
+                                                        />
+                                                    ) : planner === 'social' &&
+                                                      scoped ? (
+                                                        <SocialPlanner
+                                                            {...scoped}
+                                                            scoped
+                                                            today={today}
+                                                        />
+                                                    ) : !planner ? (
+                                                        <DatabaseWorkspace
+                                                            embedded={
+                                                                database.id !==
+                                                                id
+                                                            }
+                                                            key={database.id}
+                                                            parent={database}
+                                                            initialRows={table}
+                                                            canEdit={
+                                                                section.canEdit
+                                                            }
+                                                            base={base}
+                                                            relations={
+                                                                relations
+                                                            }
+                                                            today={today}
+                                                            saveAction={
+                                                                saveKnowledge
+                                                            }
+                                                            trashAction={
+                                                                trashKnowledge
+                                                            }
+                                                        />
+                                                    ) : null}
+                                                </>
                                             )}
-                                        {section.canEdit && (
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <KnowledgeCreate
-                                                    base={base}
-                                                    sectionId={section.id}
-                                                    parentId={detail.item.id}
-                                                />
-                                            </div>
-                                        )}
-                                        <KnowledgeDiscussion
-                                            key={detail.item.id}
-                                            id={detail.item.id}
-                                        />
-                                        {children.length > 0 && (
-                                            <ul className="divide-y border-t">
-                                                {children.map((row) => (
-                                                    <li key={row.id}>
-                                                        <Link
-                                                            prefetch={false}
-                                                            href={`${base}/${row.id}`}
-                                                            className="block break-words py-2 text-sm hover:underline"
-                                                        >
-                                                            {row.title}
-                                                        </Link>
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        )}
-                                    </>
-                                )}
+                                            {item?.fields.linkedDatabaseId &&
+                                                !database && (
+                                                    <p className="text-sm text-muted-foreground">
+                                                        Povezana baza više nije
+                                                        dostupna.
+                                                    </p>
+                                                )}
+                                            {section.canEdit && !database && (
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <KnowledgeCreate
+                                                        base={base}
+                                                        sectionId={section.id}
+                                                        parentId={
+                                                            detail.item.id
+                                                        }
+                                                    />
+                                                </div>
+                                            )}
+                                            <KnowledgeDiscussion
+                                                key={detail.item.id}
+                                                id={detail.item.id}
+                                                target={
+                                                    typeof query.comment ===
+                                                    'string'
+                                                        ? query.comment
+                                                        : undefined
+                                                }
+                                            />
+                                            {children.length > 0 && (
+                                                <ul className="divide-y border-t">
+                                                    {children.map((row) => (
+                                                        <li key={row.id}>
+                                                            <Link
+                                                                prefetch={false}
+                                                                href={`${base}/${row.id}`}
+                                                                className="block break-words py-2 text-sm hover:underline"
+                                                            >
+                                                                {row.title}
+                                                            </Link>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            )}
+                                        </>
+                                    )}
                             </>
                         ) : (
                             <>

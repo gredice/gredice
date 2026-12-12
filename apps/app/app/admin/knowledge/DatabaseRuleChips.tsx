@@ -5,17 +5,20 @@ import type {
 } from '@gredice/storage/knowledge';
 import { IconButton } from '@gredice/ui/IconButton';
 import { Close } from '@gredice/ui/icons';
-import { operatorLabels, titleColumn } from './databaseModel';
+import type { RelationRow } from './DatabaseCell';
+import { filterLabel, needsValue, titleColumn } from './databaseModel';
 import { orderBy } from './databaseRules';
 
 export function DatabaseRuleChips({
     view,
     columns,
+    relations,
     update,
     open,
 }: {
     view: KnowledgeView;
     columns: KnowledgeColumn[];
+    relations: RelationRow[];
     update: (value: Partial<KnowledgeView>) => void;
     open: () => void;
 }) {
@@ -23,6 +26,19 @@ export function DatabaseRuleChips({
         [titleColumn, ...columns].map((column) => [column.key, column.name]),
     );
     const sorts = orderBy(view);
+    function label(key: string, value: string) {
+        const col = columns.find((c) => c.key === key);
+        if (col?.type === 'relation' && value)
+            return (
+                relations.find((r) => r.id === value)?.title ??
+                'Nedostupan zapis'
+            );
+        if (col?.type === 'checkbox' && value)
+            return value === 'true' ? 'Da' : 'Ne';
+        if (col?.type === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(value))
+            return `${value.split('-').reverse().join('. ')}.`;
+        return value;
+    }
     function summary(
         group: KnowledgeFilterGroup,
     ): { id: string; text: string }[] {
@@ -31,10 +47,13 @@ export function DatabaseRuleChips({
                 id: filter.id,
                 text: [
                     labels.get(filter.key),
-                    operatorLabels[filter.operator],
-                    ['filled', 'empty'].includes(filter.operator)
+                    filterLabel(
+                        filter.operator,
+                        columns.find((c) => c.key === filter.key),
+                    ),
+                    !needsValue(filter.operator)
                         ? ''
-                        : filter.value,
+                        : label(filter.key, filter.value),
                 ]
                     .filter(Boolean)
                     .join(' '),

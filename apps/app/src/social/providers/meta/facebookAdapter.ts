@@ -1,4 +1,5 @@
 import 'server-only';
+import { tryBufferPublish } from '../buffer/bufferPublishing';
 
 import { readSocialProviderRuntimeConfig } from '../config';
 import { type FetchLike, invalidRequest, providerDisabled } from '../http';
@@ -35,6 +36,12 @@ export class FacebookProviderAdapter implements SocialProviderAdapter {
     }
 
     async publishPost(input: SocialPostInput): Promise<SocialPublishResult> {
+        const buffered = await tryBufferPublish(
+            this.name,
+            input,
+            this.fetchImpl,
+        );
+        if (buffered) return buffered;
         const credentials = readMetaProviderCredentials({
             provider: this.name,
             providerAccountKey: input.providerAccountKey,

@@ -94,7 +94,7 @@ export function SocialPlanForm({
             onOpenChange={(open) => {
                 if (!open) close();
             }}
-            className="ph-no-capture max-w-3xl"
+            className="ph-no-capture max-md:[&_input]:text-base max-md:[&_textarea]:text-base max-md:[&_select]:text-base max-w-3xl"
             dismissible={!busy}
         >
             <form
@@ -345,7 +345,7 @@ export function SocialPlanForm({
                         Učitavanje priloga…
                     </p>
                 )}
-                <div className="flex flex-wrap items-center justify-end gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2 max-md:sticky max-md:bottom-0 max-md:bg-background max-md:py-2 max-md:[&_button]:min-h-11">
                     {canEdit && draft.id && (
                         <Button
                             type="button"

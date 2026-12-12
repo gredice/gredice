@@ -11,9 +11,10 @@ import {
     isPostTypeSupportedByProvider,
     isSocialPostType,
     isSocialProvider,
-    tikTokPublishingMethod,
+    publishingMethod,
+    supportsBuffer,
 } from '../../src/social/providers';
-import { bufferMedia } from '../../src/social/providers/tiktok/bufferTikTok';
+import { bufferMedia } from '../../src/social/providers/buffer/bufferPublishing';
 
 const TITLE_MAX_LENGTH = 300;
 const BODY_MAX_LENGTH = 40000;
@@ -181,10 +182,11 @@ export function validatePayload(
         return invalidPayload(mediaValidationMessage);
     }
     if (
-        provider === 'tiktok' &&
-        tikTokPublishingMethod({ providerAccountKey }) === 'buffer'
+        supportsBuffer(provider) &&
+        publishingMethod(provider, { providerAccountKey }) === 'buffer'
     ) {
-        const media = bufferMedia({
+        const media = bufferMedia(provider, {
+            url,
             postType,
             mediaUrls: parsedMediaUrls,
             title,

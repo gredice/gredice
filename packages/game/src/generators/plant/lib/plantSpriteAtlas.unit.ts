@@ -8,6 +8,7 @@ import {
     type PlantSpriteBake,
     type PlantSpriteBatch,
 } from './plantSpriteAtlasRaster';
+import { createPlantSpriteSelection } from './plantSpriteSelection';
 
 const request = {
     definition: plantTypes.tomato,
@@ -302,5 +303,134 @@ test('3D promotions retain available sprites without requesting new bakes', asyn
     assert.equal(atlas.getStats().active, 1);
     retained.release();
     missing.release();
+    atlas.dispose();
+});
+
+test('panning a warm sprite batch retains overlapping pins and needs no follow-up commit', async () => {
+    const { atlas, complete, pending } = workerHarness();
+    const left = { request };
+    const middle = { request: { ...request, generation: 4 } };
+    const right = { request: { ...request, generation: 6 } };
+    const view = getPlantSpriteView();
+    let refreshes = 0;
+    let acquisitions = 0;
+    const selection = createPlantSpriteSelection(
+        {
+            peek: atlas.peek,
+            acquire(...args) {
+                acquisitions++;
+                return atlas.acquire(...args);
+            },
+        },
+        false,
+        () => refreshes++,
+    );
+    const first = [left, middle];
+    const warm = atlas.acquire(right.request, () => {});
+    const cold = selection.preview(first);
+    assert.deepEqual(cold, [null, null]);
+    assert.equal(atlas.getStats().active, 1);
+    selection.commit(first, cold, view);
+    assert.equal(refreshes, 0);
+    await Promise.resolve();
+    complete();
+    assert.equal(refreshes, 1);
+    const rightTile = warm.tile;
+    warm.release();
+    const [leftTile, middleTile] = selection.preview(first);
+    assert.ok(leftTile && middleTile && rightTile);
+    assert.notEqual(leftTile, middleTile);
+    const next = [middle, right];
+    const displayed = selection.preview(next);
+    assert.deepEqual(displayed, [middleTile, rightTile]);
+    selection.commit(next, displayed, view);
+    assert.equal(acquisitions, 3);
+    const reversed = [right, middle];
+    selection.commit(reversed, selection.preview(reversed), view);
+    assert.deepEqual(selection.preview(reversed), [rightTile, middleTile]);
+    assert.equal(acquisitions, 3);
+    assert.equal(refreshes, 1);
+    assert.equal(atlas.getStats().active, 2);
+    assert.equal(pending.length, 0);
+    selection.dispose();
+    assert.equal(atlas.getStats().active, 0);
+    atlas.dispose();
+});
+
+test('sprite view changes retain the old silhouette until ready and release all listeners on unmount', async () => {
+    const { atlas, complete, pending } = workerHarness();
+    let refreshes = 0;
+    const selection = createPlantSpriteSelection(
+        atlas,
+        false,
+        () => refreshes++,
+    );
+    const crops = [{ request }];
+    const view = getPlantSpriteView();
+    selection.commit(crops, selection.preview(crops), view);
+    await Promise.resolve();
+    complete();
+    const [initial] = selection.preview(crops);
+    assert.ok(initial);
+    selection.rotate(view);
+    assert.equal(refreshes, 1);
+    const turned = getPlantSpriteView(0);
+    selection.rotate(turned);
+    assert.equal(refreshes, 2);
+    const [fallback] = selection.preview(crops);
+    assert.ok(fallback);
+    assert.equal(fallback, atlas.peek({ ...request, ...turned }));
+    assert.equal(atlas.getStats().stale, 1);
+    await Promise.resolve();
+    complete();
+    assert.equal(refreshes, 3);
+    assert.notEqual(selection.preview(crops)[0], fallback);
+    selection.rotate(getPlantSpriteView(Math.PI));
+    await Promise.resolve();
+    assert.equal(pending.length, 1);
+    selection.dispose();
+    complete();
+    assert.equal(refreshes, 4);
+    assert.equal(atlas.getStats().active, 0);
+    atlas.dispose();
+});
+
+test('an evicted preview is corrected in layout without scheduling a bake for cached-only detail', async () => {
+    const { atlas, complete, pending } = workerHarness();
+    const warm = atlas.acquire(request, () => {});
+    await Promise.resolve();
+    complete();
+    const tile = warm.tile;
+    assert.ok(tile);
+    warm.release();
+    let refreshes = 0;
+    const selection = createPlantSpriteSelection(
+        atlas,
+        true,
+        () => refreshes++,
+    );
+    const crops = [{ request }];
+    const before = atlas.getStats();
+    const displayed = selection.preview(crops);
+    assert.equal(displayed[0], tile);
+    assert.deepEqual(atlas.getStats(), before);
+    // A competing commit may repurpose the slot between render and layout.
+    const pins = Array.from({ length: before.capacity }, () =>
+        atlas.acquire(
+            { ...request, definition: { ...request.definition } },
+            () => {},
+        ),
+    );
+    assert.equal(atlas.peek(request), null);
+    selection.commit(crops, displayed, getPlantSpriteView());
+    assert.equal(refreshes, 1);
+    assert.deepEqual(selection.preview(crops), [null]);
+    for (const pin of pins) pin.release();
+    selection.commit(crops, [null], getPlantSpriteView());
+    await Promise.resolve();
+    assert.equal(refreshes, 1);
+    assert.equal(pending.length, 0);
+    assert.equal(atlas.getStats().active, 0);
+    selection.dispose();
     atlas.dispose();
 });

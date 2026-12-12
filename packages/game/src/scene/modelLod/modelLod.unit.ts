@@ -7,6 +7,7 @@ import {
     Group,
     Mesh,
     MeshBasicMaterial,
+    type Object3D,
     OrthographicCamera,
     PerspectiveCamera,
     SphereGeometry,
@@ -86,6 +87,63 @@ test('model-wide bounds account for different authored node scales and offsets',
     assert.ok(rightRadius > 5);
 });
 
+test('one LOD pass updates shared ancestors once and sees animated or reparented meshes on the next pass', () => {
+    class CountedGroup extends Group {
+        updates = 0;
+        override updateMatrix() {
+            this.updates++;
+            super.updateMatrix();
+        }
+    }
+    const source = new SphereGeometry();
+    const material = new MeshBasicMaterial();
+    registerModelLodSource(new Mesh(source, material));
+    const root = new CountedGroup();
+    const left = new Group();
+    const right = new Group();
+    root.add(left, right);
+    const moving = new Mesh(source, material);
+    const fixed = new Mesh(source, material);
+    const manual = new Mesh(source, material);
+    fixed.matrixAutoUpdate = false;
+    fixed.matrix.makeTranslation(0.5, 0, 0);
+    manual.matrixWorldAutoUpdate = false;
+    manual.matrixWorld.makeTranslation(0, 1, 0);
+    left.add(moving, fixed);
+    right.add(manual);
+    const trackers = [left, right].map((group) =>
+        trackModelLodGroup(group, () => {}),
+    );
+    const camera = new OrthographicCamera(-2, 2, 2, -2, 0.1, 200);
+    camera.position.z = 10;
+    const frame = new CameraFrame().update(camera, viewport);
+    const measure = () => {
+        const updated = new Set<Object3D>();
+        for (const tracker of trackers)
+            tracker.update(frame, 0.13, 2, undefined, updated);
+    };
+    left.position.x = -1;
+    right.position.x = 1;
+    measure();
+    assert.equal(root.updates, 1);
+    assert.equal(moving.matrixWorld.elements[12], -1);
+    assert.equal(fixed.matrixWorld.elements[12], -0.5);
+    assert.equal(manual.matrixWorld.elements[12], 0);
+    root.position.x = 0.5;
+    root.scale.setScalar(1.5);
+    right.add(moving);
+    moving.position.x = -0.5;
+    measure();
+    assert.equal(root.updates, 2);
+    assert.equal(moving.matrixWorld.elements[12], 1.25);
+    assert.equal(fixed.matrixWorld.elements[12], -0.25);
+    assert.equal(fixed.matrixWorld.getMaxScaleOnAxis(), 1.5);
+    assert.equal(manual.matrixWorld.elements[13], 1);
+    for (const tracker of trackers) tracker.dispose();
+    source.dispose();
+    material.dispose();
+});
+
 test('foliage and wind clones retain the source model size and wind clones follow source lifetime', () => {
     const source = new SphereGeometry();
     registerModelLodSource(new Mesh(source));
@@ -138,6 +196,12 @@ test('a moving actor keeps its live mesh and material when a fade reverses or th
     const incoming = mesh.children[0];
     assert.ok(incoming instanceof Mesh);
     assert.equal(incoming.geometry, far);
+    assert.equal(incoming.matrixAutoUpdate, false);
+    world.updateMatrixWorld();
+    assert.deepEqual(incoming.matrixWorld, mesh.matrixWorld);
+    mesh.position.x = 0.5;
+    world.updateMatrixWorld();
+    assert.equal(incoming.matrixWorld.elements[12], 0.5);
     assert.equal(incoming.castShadow, false);
     assert.notEqual(mesh.material, material);
     tracker.update(frame, 0.06, 1);

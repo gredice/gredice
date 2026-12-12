@@ -1,5 +1,5 @@
 import { Html, PerspectiveCamera } from '@react-three/drei';
-import { type ThreeEvent, useFrame, useThree } from '@react-three/fiber';
+import { type ThreeEvent, useThree } from '@react-three/fiber';
 import {
     type RefObject,
     useCallback,
@@ -37,6 +37,7 @@ import {
     useSceneTimeInvalidation,
     useSceneWallClockTimeReader,
 } from '../../scene/SceneTime';
+import { useSceneFrameJob } from '../../scene/useSceneFrameJob';
 import type { Block } from '../../types/Block';
 import type { Stack } from '../../types/Stack';
 import {
@@ -640,7 +641,7 @@ function GardenAvatarCamera({
         camera.updateMatrixWorld();
     }, []);
 
-    useFrame(
+    useSceneFrameJob(
         (_, frameDelta) => {
             const actor = actorRef.current;
             const camera = cameraRef.current;
