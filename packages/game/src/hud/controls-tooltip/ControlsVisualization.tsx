@@ -168,7 +168,13 @@ export function ControlsVisualization({
         Math.cos(rotatePhase) > 0 ? 'cw' : 'ccw';
 
     return (
-        <div className={cx('p-2', gameCardClassName, styles.board)}>
+        <div
+            className={cx(
+                'flex max-h-(--available-height) flex-col p-2',
+                gameCardClassName,
+                styles.board,
+            )}
+        >
             <p className="sr-only">
                 {getAccessibleDescription(deviceType, mode)}
             </p>
@@ -178,7 +184,7 @@ export function ControlsVisualization({
                 item tray beside the button row on wide screens. */}
             <div
                 className={cx(
-                    'grid gap-x-1.5 gap-y-3 overflow-hidden',
+                    'grid min-h-0 gap-x-1.5 gap-y-3 overflow-x-hidden overflow-y-auto overscroll-contain',
                     showEditingControls
                         ? 'grid-cols-2 sm:grid-cols-3'
                         : 'grid-cols-3',

@@ -2,7 +2,14 @@
 
 import { createAllAnimalDebugStacks } from '@gredice/game';
 import { Button } from '@gredice/ui/Button';
-import { Reset } from '@gredice/ui/icons';
+import { Down, PawPrint } from '@gredice/ui/icons';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@gredice/ui/Menu';
+import { SandboxDebugActions } from '../sandbox/SandboxDebugActions';
 
 type StoredSandboxBlock = {
     id: string;
@@ -464,244 +471,60 @@ function persistAnimalDebugStacks(
     window.location.reload();
 }
 
-export function AnimalDebugActions({ storageKey }: { storageKey: string }) {
-    const reset = () => {
-        window.localStorage.removeItem(storageKey);
-        window.location.reload();
-    };
+const presets = [
+    { label: 'Sve životinje', create: createAllAnimalDebugStacks },
+    { label: 'Šišmiši', create: createBatStacks },
+    { label: 'Putanja mačke', create: createCatPathfindingStacks },
+    { label: 'Putanja psa', create: createDogPathfindingStacks },
+    { label: 'Putanja kokoši', create: createChickenPathfindingStacks },
+    { label: 'Putanja praščića', create: createPigletPathfindingStacks },
+    { label: 'Stado krava', create: createCowHerdStacks },
+    { label: 'Stado ovaca', create: createSheepPathfindingStacks },
+    { label: 'Putanja koze', create: createGoatPathfindingStacks },
+    { label: 'Putanja zeca', create: createRabbitPathfindingStacks },
+    { label: 'Putanja konja', create: createHorsePathfindingStacks },
+    { label: 'Ptice', create: createBirdStacks },
+    { label: 'Pčele', create: createBeeStacks },
+    { label: 'Vjeverice', create: createSquirrelStacks },
+    { label: 'Bubamare', create: createLadybugStacks },
+    { label: 'Žabe u močvari', create: createFrogWetlandStacks },
+    { label: 'Leptiri', create: createButterflyStacks },
+];
 
+export function AnimalDebugActions({ storageKey }: { storageKey: string }) {
     return (
-        <div className="pointer-events-none absolute left-2 top-2 z-20 flex max-w-[calc(100vw-1rem)] flex-wrap gap-1.5">
-            <Button
-                className="pointer-events-auto rounded-full shadow-lg"
-                color="neutral"
-                onClick={() =>
-                    persistAnimalDebugStacks(storageKey, createBatStacks())
-                }
-                size="sm"
-                variant="soft"
-            >
-                Bats
-            </Button>
-            <Button
-                className="pointer-events-auto rounded-full shadow-lg"
-                color="neutral"
-                onClick={() =>
-                    persistAnimalDebugStacks(
-                        storageKey,
-                        createAllAnimalDebugStacks(),
-                    )
-                }
-                size="sm"
-                variant="soft"
-            >
-                All animals
-            </Button>
-            <Button
-                className="pointer-events-auto rounded-full shadow-lg"
-                color="neutral"
-                onClick={() =>
-                    persistAnimalDebugStacks(
-                        storageKey,
-                        createCatPathfindingStacks(),
-                    )
-                }
-                size="sm"
-                variant="soft"
-            >
-                Cat path
-            </Button>
-            <Button
-                className="pointer-events-auto rounded-full shadow-lg"
-                color="neutral"
-                onClick={() =>
-                    persistAnimalDebugStacks(
-                        storageKey,
-                        createDogPathfindingStacks(),
-                    )
-                }
-                size="sm"
-                variant="soft"
-            >
-                Dog path
-            </Button>
-            <Button
-                className="pointer-events-auto rounded-full shadow-lg"
-                color="neutral"
-                onClick={() =>
-                    persistAnimalDebugStacks(
-                        storageKey,
-                        createChickenPathfindingStacks(),
-                    )
-                }
-                size="sm"
-                variant="soft"
-            >
-                Chicken path
-            </Button>
-            <Button
-                className="pointer-events-auto rounded-full shadow-lg"
-                color="neutral"
-                onClick={() =>
-                    persistAnimalDebugStacks(
-                        storageKey,
-                        createPigletPathfindingStacks(),
-                    )
-                }
-                size="sm"
-                variant="soft"
-            >
-                Piglet path
-            </Button>
-            <Button
-                className="pointer-events-auto rounded-full shadow-lg"
-                color="neutral"
-                onClick={() =>
-                    persistAnimalDebugStacks(storageKey, createCowHerdStacks())
-                }
-                size="sm"
-                variant="soft"
-            >
-                Cow herd
-            </Button>
-            <Button
-                className="pointer-events-auto rounded-full shadow-lg"
-                color="neutral"
-                onClick={() =>
-                    persistAnimalDebugStacks(
-                        storageKey,
-                        createSheepPathfindingStacks(),
-                    )
-                }
-                size="sm"
-                variant="soft"
-            >
-                Sheep flock
-            </Button>
-            <Button
-                className="pointer-events-auto rounded-full shadow-lg"
-                color="neutral"
-                onClick={() =>
-                    persistAnimalDebugStacks(
-                        storageKey,
-                        createGoatPathfindingStacks(),
-                    )
-                }
-                size="sm"
-                variant="soft"
-            >
-                Goat path
-            </Button>
-            <Button
-                className="pointer-events-auto rounded-full shadow-lg"
-                color="neutral"
-                onClick={() =>
-                    persistAnimalDebugStacks(
-                        storageKey,
-                        createRabbitPathfindingStacks(),
-                    )
-                }
-                size="sm"
-                variant="soft"
-            >
-                Rabbit path
-            </Button>
-            <Button
-                className="pointer-events-auto rounded-full shadow-lg"
-                color="neutral"
-                onClick={() =>
-                    persistAnimalDebugStacks(
-                        storageKey,
-                        createHorsePathfindingStacks(),
-                    )
-                }
-                size="sm"
-                variant="soft"
-            >
-                Horse path
-            </Button>
-            <Button
-                className="pointer-events-auto rounded-full shadow-lg"
-                color="neutral"
-                onClick={() =>
-                    persistAnimalDebugStacks(storageKey, createBirdStacks())
-                }
-                size="sm"
-                variant="soft"
-            >
-                Birds
-            </Button>
-            <Button
-                className="pointer-events-auto rounded-full shadow-lg"
-                color="neutral"
-                onClick={() =>
-                    persistAnimalDebugStacks(storageKey, createBeeStacks())
-                }
-                size="sm"
-                variant="soft"
-            >
-                Bees
-            </Button>
-            <Button
-                className="pointer-events-auto rounded-full shadow-lg"
-                color="neutral"
-                onClick={() =>
-                    persistAnimalDebugStacks(storageKey, createSquirrelStacks())
-                }
-                size="sm"
-                variant="soft"
-            >
-                Squirrels
-            </Button>
-            <Button
-                className="pointer-events-auto rounded-full shadow-lg"
-                color="neutral"
-                onClick={() =>
-                    persistAnimalDebugStacks(storageKey, createLadybugStacks())
-                }
-                size="sm"
-                variant="soft"
-            >
-                Ladybugs
-            </Button>
-            <Button
-                className="pointer-events-auto rounded-full shadow-lg"
-                color="neutral"
-                onClick={() =>
-                    persistAnimalDebugStacks(
-                        storageKey,
-                        createFrogWetlandStacks(),
-                    )
-                }
-                size="sm"
-                variant="soft"
-            >
-                Frog wetland
-            </Button>
-            <Button
-                className="pointer-events-auto rounded-full shadow-lg"
-                color="neutral"
-                onClick={() =>
-                    persistAnimalDebugStacks(
-                        storageKey,
-                        createButterflyStacks(),
-                    )
-                }
-                size="sm"
-                variant="soft"
-            >
-                Butterflies
-            </Button>
-            <Button
-                className="pointer-events-auto rounded-full shadow-lg"
-                color="neutral"
-                onClick={reset}
-                size="sm"
-                startDecorator={<Reset className="size-4" />}
-                variant="soft"
-            >
-                Reset
-            </Button>
-        </div>
+        <>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button
+                        className="h-9 rounded-lg px-2 sm:px-3"
+                        color="brand"
+                        startDecorator={
+                            <PawPrint
+                                aria-hidden
+                                className="hidden size-4 sm:block"
+                            />
+                        }
+                        endDecorator={<Down aria-hidden className="size-4" />}
+                    >
+                        Odaberi prizor
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52">
+                    {presets.map(({ label, create }) => (
+                        <DropdownMenuItem
+                            key={label}
+                            className="min-h-10"
+                            onClick={() =>
+                                persistAnimalDebugStacks(storageKey, create())
+                            }
+                        >
+                            {label}
+                        </DropdownMenuItem>
+                    ))}
+                </DropdownMenuContent>
+            </DropdownMenu>
+            <SandboxDebugActions storageKey={storageKey} />
+        </>
     );
 }

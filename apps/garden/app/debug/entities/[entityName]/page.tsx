@@ -1,4 +1,6 @@
-import Link from 'next/link';
+import { Button } from '@gredice/ui/Button';
+import { LayoutGrid } from '@gredice/ui/icons';
+import { DebugScenePage } from '../../DebugScenePage';
 import {
     resolveGameProfileDate,
     serializeGameProfileDate,
@@ -38,43 +40,32 @@ export default async function DebugEntityPage({
     const storageKey = getEntitySandboxStorageKey(entityName);
 
     return (
-        <main className="flex h-screen w-screen flex-col bg-game-sky">
-            <header className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-800 bg-neutral-950 p-4">
-                <div>
-                    <h1 className="text-xl font-bold text-white">
-                        {entityName}
-                    </h1>
-                    <p className="text-sm text-neutral-400">
-                        Single block sandbox scene
-                    </p>
-                </div>
-                <nav className="flex items-center gap-3 text-sm">
-                    <Link
-                        href="/debug"
-                        className="text-neutral-300 underline-offset-4 hover:text-white hover:underline"
-                    >
-                        Debug index
-                    </Link>
-                    <Link
+        <DebugScenePage
+            title={entityName}
+            actions={
+                <>
+                    <Button
+                        className="h-9 rounded-lg px-3 max-sm:w-9 max-sm:px-0"
                         href="/debug/entities"
-                        className="text-neutral-300 underline-offset-4 hover:text-white hover:underline"
+                        variant="outlined"
+                        title="Svi blokovi"
+                        startDecorator={<LayoutGrid className="size-4" />}
                     >
-                        All entities
-                    </Link>
-                </nav>
-            </header>
-            <div className="relative min-h-0 flex-1">
-                <EntityViewerDynamic
-                    entityName={entityName}
-                    freezeTime={serializeGameProfileDate(
-                        resolveGameProfileDate(firstValue(query.date)),
-                    )}
-                    rotation={rotation}
-                    storageKey={storageKey}
-                    variant={variant}
-                />
-                <SandboxDebugActions storageKey={storageKey} />
-            </div>
-        </main>
+                        <span className="max-sm:sr-only">Svi blokovi</span>
+                    </Button>
+                    <SandboxDebugActions storageKey={storageKey} />
+                </>
+            }
+        >
+            <EntityViewerDynamic
+                entityName={entityName}
+                freezeTime={serializeGameProfileDate(
+                    resolveGameProfileDate(firstValue(query.date)),
+                )}
+                rotation={rotation}
+                storageKey={storageKey}
+                variant={variant}
+            />
+        </DebugScenePage>
     );
 }

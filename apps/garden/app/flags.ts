@@ -5,16 +5,14 @@ import { isAdventEpicPreviewEnabled } from './adventEpicPreview';
 
 export const deliveryChargeAtCheckoutFlag = flag<boolean>({
     key: 'deliveryChargeAtCheckout',
-    description:
-        'Whether to enable charging the delivery while doing checkout.',
+    description: 'Naplata dostave pri završetku kupnje.',
     decide: () => false,
     options: booleanFlagOptions,
 });
 
 export const addressDistanceVerificationFlag = flag<boolean>({
     key: 'addressDistanceVerification',
-    description:
-        'Enable address verification and indicator that the address is outside of delivery location.',
+    description: 'Provjera adrese i upozorenje ako je izvan područja dostave.',
     decide: () => false,
     options: booleanFlagOptions,
 });
@@ -27,6 +25,7 @@ export const enableDebugCloseupFlag = flag<boolean>({
 
 export const enableDebugHudFlag = flag<boolean>({
     key: 'enableDebugHud',
+    description: 'Prikaz mjerenja i postavki scene u vrtu.',
     decide: () => false,
     options: booleanFlagOptions,
 });
@@ -46,7 +45,7 @@ export const enableAdventEpicTestingFlag = flag<boolean>({
 
 export const enableAdventCalendarRedesignFlag = flag<boolean>({
     key: 'enableAdventCalendarRedesign',
-    description: 'Show the Zimski vrt Advent calendar design.',
+    description: 'Novi izgled adventskog kalendara Zimski vrt.',
     ...(process.env.FLAGS
         ? { adapter: vercelAdapter }
         : { decide: () => false }),
@@ -57,7 +56,7 @@ export const enableAdventCalendarRedesignFlag = flag<boolean>({
 export const enableAdventCalendarDateSimulationFlag = flag<boolean>({
     key: 'enableAdventCalendarDateSimulation',
     description:
-        'Preview an isolated Advent calendar using the Debug HUD clock.',
+        'Pregled probnog adventskog kalendara prema satu iz Debug HUD-a.',
     ...(process.env.FLAGS
         ? { adapter: vercelAdapter }
         : { decide: () => false }),
@@ -67,15 +66,14 @@ export const enableAdventCalendarDateSimulationFlag = flag<boolean>({
 
 export const enableSuncokretDebugFlag = flag<boolean>({
     key: 'enableSuncokretDebug',
-    description: 'Show Suncokret AI debug metadata in chat conversations.',
+    description: 'Dijagnostički podaci u razgovorima sa Suncokretom.',
     decide: () => false,
     options: booleanFlagOptions,
 });
 
 export const enableGardenAvatarFlag = flag<boolean>({
     key: 'enableGardenAvatar',
-    description:
-        'Enable the experimental walkable gardener with POV and third-person cameras.',
+    description: 'Šetnja vrtom s kamerom iz prvog ili trećeg lica.',
     ...(process.env.FLAGS
         ? { adapter: vercelAdapter }
         : { decide: () => false }),
@@ -86,7 +84,7 @@ export const enableGardenAvatarFlag = flag<boolean>({
 export const enableGardenWebGpuFlag = flag<boolean>({
     key: 'enableGardenWebGpu',
     description:
-        'Test the native WebGPU garden renderer with WebGL 2 fallback.',
+        'Prikaz vrta uz WebGPU i prijelaz na WebGL 2 ako WebGPU nije dostupan.',
     ...(process.env.FLAGS
         ? { adapter: vercelAdapter }
         : { decide: () => false }),

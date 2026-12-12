@@ -36,8 +36,11 @@ export function EntityGridViewerDynamic({
 
     if (!EntityGridViewer) {
         return (
-            <div className="flex h-full items-center justify-center text-sm text-neutral-700">
-                Loading entity scene...
+            <div
+                role="status"
+                className="flex h-full items-center justify-center text-sm text-neutral-700"
+            >
+                Učitavanje blokova…
             </div>
         );
     }

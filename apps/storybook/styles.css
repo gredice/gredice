@@ -5,6 +5,7 @@
 @source "../app/app/admin/settings";
 @source "../farm/components";
 @source "../garden/components";
+@source "../garden/app/debug";
 @source "../www/components";
 @source "../www/app";
 @source "../../packages/game/src";

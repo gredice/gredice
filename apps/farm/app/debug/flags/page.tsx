@@ -17,6 +17,7 @@ export default function FarmFeatureFlagOverridePage() {
     return (
         <FeatureFlagOverridePage
             appName="Farma"
+            hasOverview
             load={overrides.load}
             saveAction={saveAction}
         />

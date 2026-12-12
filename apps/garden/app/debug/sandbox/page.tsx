@@ -1,6 +1,7 @@
 import { defaultLocalSandboxStorageKey, type GameScene } from '@gredice/game';
 import type { ComponentProps } from 'react';
 import { getGardenGameFlags } from '../../getGardenGameFlags';
+import { DebugScenePage } from '../DebugScenePage';
 import {
     resolveGameProfileDate,
     serializeGameProfileDate,
@@ -31,7 +32,14 @@ export default async function DebugSandboxPage({
     } satisfies NonNullable<ComponentProps<typeof GameScene>['flags']>;
 
     return (
-        <main className="relative h-screen w-screen overflow-hidden bg-game-sky">
+        <DebugScenePage
+            title="Lokalni vrt"
+            actions={
+                <SandboxDebugActions
+                    storageKey={defaultLocalSandboxStorageKey}
+                />
+            }
+        >
             <DebugGameScene
                 className="h-full w-full"
                 dayNightCycleDisabled={false}
@@ -42,7 +50,6 @@ export default async function DebugSandboxPage({
                 localSandboxStorageKey={defaultLocalSandboxStorageKey}
                 noSound
             />
-            <SandboxDebugActions storageKey={defaultLocalSandboxStorageKey} />
-        </main>
+        </DebugScenePage>
     );
 }

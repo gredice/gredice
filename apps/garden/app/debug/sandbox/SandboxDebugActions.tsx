@@ -10,17 +10,14 @@ export function SandboxDebugActions({ storageKey }: { storageKey: string }) {
     };
 
     return (
-        <div className="pointer-events-none absolute left-2 top-20 z-10">
-            <Button
-                className="pointer-events-auto rounded-full shadow-lg"
-                color="neutral"
-                onClick={handleReset}
-                size="sm"
-                startDecorator={<Reset className="size-4" />}
-                variant="soft"
-            >
-                Reset
-            </Button>
-        </div>
+        <Button
+            onClick={handleReset}
+            title="Vrati zadano"
+            className="h-9 rounded-lg px-3 max-sm:w-9 max-sm:px-0"
+            startDecorator={<Reset aria-hidden className="size-4" />}
+            variant="soft"
+        >
+            <span className="max-sm:sr-only">Vrati zadano</span>
+        </Button>
     );
 }

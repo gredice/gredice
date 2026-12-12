@@ -100,6 +100,14 @@ pnpm regenerate
 
 Many package lint scripts run `biome check --write`, so linting may modify files. Review the diff after linting.
 
+### Garden debug tools
+
+Open Garden at `/debug` to configure the weather, rendering quality, garden
+profile and optional controls. **Kopiraj poveznicu** copies the complete scene
+URL. **Vrati zadano** in the launcher clears the scene options. In a sandbox
+it resets that sandbox's locally saved state. Use **Odaberi prizor** on
+`/debug/animals` to load a different animal preset.
+
 ### Feature flag overrides
 
 Sign in with a Gredice admin account and open `/debug/flags` in Garden, Farm
@@ -108,6 +116,10 @@ restore its normal evaluation. Overrides expire one hour after saving and
 apply to this app in the current browser. Use **Otvori aplikaciju** after
 saving, or reload a tab where the app is already open. Garden's isolated
 Advent testing mode still requires its preview environment opt-in.
+
+In Garden, search by flag key or description. **Spremi** saves all changed
+values, including those hidden by the search. **Vrati sve na zadano** clears
+all overrides for this app.
 
 Each app needs a server-only `FLAGS_SECRET` with a base64url-encoded 32-byte
 key in the environment where overrides are used. Reuse an existing Flags SDK

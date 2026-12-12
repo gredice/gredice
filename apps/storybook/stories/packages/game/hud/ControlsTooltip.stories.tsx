@@ -72,6 +72,18 @@ export const Mobile: Story = {
     render: () => <AnimatedVisualization deviceType="mobile" />,
 };
 
+export const ShortViewport: Story = {
+    render: () => (
+        <div className="w-72 [--available-height:16rem]">
+            <ControlsVisualization
+                deviceType="mobile"
+                phase={0.75}
+                heading={<h2 className="pb-2 font-semibold">Kontrole</h2>}
+            />
+        </div>
+    ),
+};
+
 export const ViewOnlyDesktop: Story = {
     name: 'View only — Desktop',
     render: () => <AnimatedVisualization deviceType="desktop" mode="view" />,
