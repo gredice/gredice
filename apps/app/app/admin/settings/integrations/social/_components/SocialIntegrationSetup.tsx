@@ -5,7 +5,7 @@ import { Add, ArrowLeft, Down } from '@gredice/ui/icons';
 import { Link } from '@gredice/ui/Link';
 import { KnownPages } from '../../../../../../src/KnownPages';
 import { getSocialProviderDefinition } from '../../../../../../src/social/providers/definitions';
-import { getSocialProviderSetupGuide } from '../../../../../../src/social/providers/setupGuide';
+import { socialProviderSetupGuides } from '../../../../../../src/social/providers/setupGuide';
 import {
     settingsSectionHref,
     settingsSections,
@@ -13,7 +13,6 @@ import {
 import { SocialAccountLink } from './SocialAccountLink';
 import { SocialIntegrationAccountForm } from './SocialIntegrationAccountForm';
 import { SocialIntegrationIcon } from './SocialIntegrationIcon';
-import { SocialProviderInstructions } from './SocialProviderInstructions';
 
 export function SocialIntegrationSetup({
     provider,
@@ -25,7 +24,7 @@ export function SocialIntegrationSetup({
     existingAccounts?: SelectSocialAccount[];
 }) {
     const definition = getSocialProviderDefinition(provider);
-    const guide = getSocialProviderSetupGuide(provider);
+    const guide = socialProviderSetupGuides[provider];
     const label = definition?.label ?? provider;
 
     return (
@@ -50,7 +49,7 @@ export function SocialIntegrationSetup({
                         <p className="text-sm text-muted-foreground">
                             {account
                                 ? `${label} · ${account.providerAccountKey}`
-                                : 'Novi račun za objave'}
+                                : guide.summary}
                         </p>
                     </div>
                 </div>
@@ -65,10 +64,23 @@ export function SocialIntegrationSetup({
                     </Button>
                 )}
             </div>
-            <div className="grid min-w-0 grid-cols-1 items-start gap-5 @4xl/setup:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
-                <aside className="min-w-0 space-y-4 @4xl/setup:col-start-2 @4xl/setup:row-start-1">
-                    {guide && <SocialProviderInstructions guide={guide} />}
-                    {existingAccounts.length > 0 && (
+            <SocialIntegrationAccountForm
+                provider={provider}
+                account={
+                    account && {
+                        id: account.id,
+                        providerAccountKey: account.providerAccountKey,
+                        label: account.label,
+                        status: account.status,
+                        handle: account.handle,
+                        externalAccountId: account.externalAccountId,
+                        defaultDestination: account.defaultDestination,
+                        allowedDestinations: account.allowedDestinations,
+                        credentialReference: account.credentialReference,
+                    }
+                }
+                existingAccounts={
+                    existingAccounts.length ? (
                         <Card className="overflow-clip p-0">
                             <details className="group">
                                 <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-4 text-sm font-medium hover:bg-muted/40 [&::-webkit-details-marker]:hidden">
@@ -88,26 +100,9 @@ export function SocialIntegrationSetup({
                                 </div>
                             </details>
                         </Card>
-                    )}
-                </aside>
-                <SocialIntegrationAccountForm
-                    provider={provider}
-                    account={
-                        account && {
-                            id: account.id,
-                            providerAccountKey: account.providerAccountKey,
-                            label: account.label,
-                            status: account.status,
-                            handle: account.handle,
-                            externalAccountId: account.externalAccountId,
-                            defaultDestination: account.defaultDestination,
-                            allowedDestinations: account.allowedDestinations,
-                            credentialReference: account.credentialReference,
-                        }
-                    }
-                    fieldHelp={guide?.formFields}
-                />
-            </div>
+                    ) : null
+                }
+            />
         </div>
     );
 }

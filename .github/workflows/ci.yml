@@ -57,16 +57,22 @@ jobs:
             lockfile:
               - pnpm-lock.yaml
             full_ci:
-              - .github/workflows/**
+              - .github/workflows/ci.yml
+              - .github/workflows/nextjs_ci_reusable.yml
+              - scripts/check-ci-filters.mjs
+              - scripts/check-playwright-versions.mjs
+              - scripts/run-app-command.mjs
               - package.json
               - patches/**
               - pnpm-workspace.yaml
               - scripts/app-registry.ts
               - turbo.json
               - scripts/ci-lockfile-scope*
+              - scripts/ci-select*
             ci_selector:
               - .github/workflows/ci.yml
               - scripts/ci-lockfile-scope*
+              - scripts/ci-select*
             garden_profile:
               - apps/garden/scripts/**
               - apps/garden/app/debug/profile/**
@@ -88,10 +94,6 @@ jobs:
               - packages/js/**
               - packages/storage/**
               - packages/ui/**
-              - .github/workflows/**
-              - package.json
-              - pnpm-workspace.yaml
-              - turbo.json
             app_news:
               - scripts/block-image-version.ts
               - scripts/operation-cover-assets.ts
@@ -106,10 +108,6 @@ jobs:
               - packages/js/**
               - packages/storage/**
               - packages/ui/**
-              - .github/workflows/**
-              - package.json
-              - pnpm-workspace.yaml
-              - turbo.json
             app_garden:
               - scripts/block-image-version.ts
               - scripts/operation-cover-assets.ts
@@ -127,20 +125,14 @@ jobs:
               - packages/js/**
               - 'packages/storage/src/{autumnActivityContract,gardenBlockBatchPurchaseContract,gardenPackGroupPlacementContract}.ts'
               - packages/ui/**
-              - .github/workflows/**
-              - package.json
-              - pnpm-workspace.yaml
-              - turbo.json
             app_garden_android:
+              - .github/workflows/android*.yml
               - apps/garden-android/**
               - apps/garden/app/manifest.json
               - apps/garden/public/.well-known/assetlinks.json
               - scripts/render-svg-png.swift
               - scripts/validate-android-store-listing.mjs
               - scripts/validate-garden-twa-contract.mjs
-              - .github/workflows/**
-              - package.json
-              - pnpm-workspace.yaml
             app_farm:
               - scripts/blob-test-fixtures.mjs
               - scripts/ci-blob-network-guard.mjs
@@ -156,10 +148,6 @@ jobs:
               - packages/notifications/**
               - packages/storage/**
               - packages/ui/**
-              - .github/workflows/**
-              - package.json
-              - pnpm-workspace.yaml
-              - turbo.json
             app_delivery:
               - scripts/blob-test-fixtures.mjs
               - scripts/ci-blob-network-guard.mjs
@@ -174,11 +162,8 @@ jobs:
               - packages/notifications/**
               - packages/storage/**
               - packages/ui/**
-              - .github/workflows/**
-              - package.json
-              - pnpm-workspace.yaml
-              - turbo.json
             app_delivery_android:
+              - .github/workflows/android*.yml
               - apps/delivery-android/**
               - apps/delivery/app/icon.svg
               - apps/delivery/app/manifest.json
@@ -188,9 +173,6 @@ jobs:
               - scripts/render-svg-png.swift
               - scripts/validate-android-store-listing.mjs
               - scripts/validate-delivery-car-contract.mjs
-              - .github/workflows/**
-              - package.json
-              - pnpm-workspace.yaml
             app_app:
               - scripts/block-image-version.ts
               - scripts/operation-cover-assets.ts
@@ -214,11 +196,8 @@ jobs:
               - packages/stripe/**
               - packages/transactional/**
               - packages/ui/**
-              - .github/workflows/**
-              - package.json
-              - pnpm-workspace.yaml
-              - turbo.json
             app_api:
+              - .github/workflows/mcp-public-smoke.yml
               - scripts/blob-test-fixtures.mjs
               - scripts/ci-blob-network-guard.mjs
               - scripts/ci-isolated-tests.sh
@@ -238,11 +217,8 @@ jobs:
               - packages/stripe/**
               - packages/transactional/**
               - packages/ui/**
-              - .github/workflows/**
-              - package.json
-              - pnpm-workspace.yaml
-              - turbo.json
             app_storybook:
+              - .github/workflows/storybook-production.yml
               - apps/storybook/**
               - 'apps/{app,farm,garden,news,www}/{app,assets,components,hooks,lib,src}/**'
               - apps/garden/public/assets/hud/**
@@ -252,10 +228,6 @@ jobs:
               - packages/game/**
               - packages/js/**
               - packages/ui/**
-              - .github/workflows/**
-              - package.json
-              - pnpm-workspace.yaml
-              - turbo.json
             app_status:
               - scripts/blob-test-fixtures.mjs
               - scripts/ci-blob-network-guard.mjs
@@ -266,39 +238,21 @@ jobs:
               - apps/status/**
               - apps/www/components/**
               - packages/ui/**
-              - .github/workflows/**
-              - package.json
-              - pnpm-workspace.yaml
-              - turbo.json
             app_desktop:
+              - .github/workflows/desktop-release-*.yml
               - apps/desktop/**
-              - .github/workflows/**
-              - package.json
-              - pnpm-workspace.yaml
-              - turbo.json
             packages_storage:
               - packages/storage/**
-              - .github/workflows/**
-              - package.json
-              - pnpm-workspace.yaml
-              - turbo.json
             packages_email:
               - packages/email/**
               - packages/storage/**
-              - .github/workflows/**
-              - package.json
-              - pnpm-workspace.yaml
-              - turbo.json
             packages_game:
+              - apps/garden/public/assets/models/**
               - packages/client/**
               - packages/game/**
               - packages/js/**
               - packages/stripe/**
               - packages/ui/**
-              - .github/workflows/**
-              - package.json
-              - pnpm-workspace.yaml
-              - turbo.json
             plugin_package:
               - .agents/plugins/**
               - .claude-plugin/**
@@ -306,17 +260,19 @@ jobs:
               - scripts/check-plugins.mjs
               - apps/api/app/api/mcp/catalog.ts
               - package.json
-              - .github/workflows/**
+              - .github/workflows/ci.yml
       - uses: pnpm/action-setup@v6.1.1
         if: steps.filter.outputs.ci_selector == 'true' || (steps.filter.outputs.lockfile == 'true' && steps.filter.outputs.full_ci != 'true' && github.event_name != 'workflow_dispatch')
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: "26.14.0"
+      - name: Verify CI app filters
+        run: node scripts/check-ci-filters.mjs
       - name: Test CI dependency selection
         if: steps.filter.outputs.ci_selector == 'true'
         run: |
           pnpm install --frozen-lockfile --filter . --ignore-scripts
-          node --test scripts/ci-lockfile-scope.test.mjs
+          node --test scripts/ci-lockfile-scope.test.mjs scripts/ci-select.test.mjs
       - name: Scope lockfile changes
         id: lock_scope
         if: steps.filter.outputs.lockfile == 'true' && steps.filter.outputs.full_ci != 'true' && github.event_name != 'workflow_dispatch'
@@ -339,57 +295,10 @@ jobs:
           PATH_FILTERS: ${{ steps.filter.outputs.changes }}
           WORKSPACES: ${{ steps.lock_scope.outputs.workspaces }}
           TYPECHECK: ${{ steps.lock_scope.outputs.typecheck }}
-        run: |
-          node --input-type=module <<'NODE'
-          import { appendFileSync } from 'node:fs';
-
-          const selected = new Set(JSON.parse(process.env.PATH_FILTERS));
-          const full = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch'
-            || selected.has('full_ci')
-            || (selected.has('lockfile') && !process.env.WORKSPACES);
-          const targets = {
-            'packages/storage': 'packages_storage',
-            'packages/email': 'packages_email',
-            'packages/game': 'packages_game',
-            'packages/js': 'packages_game',
-          };
-          const jobFor = (path) => targets[path]
-            ?? (path.startsWith('apps/') ? 'app_' + path.slice(5).replaceAll('-', '_') : null);
-
-          for (const workspace of JSON.parse(process.env.WORKSPACES || '[]')) {
-            const job = jobFor(workspace);
-            if (job) selected.add(job);
-            if (workspace === 'apps/garden') selected.add('garden_profile');
-          }
-          const typeConsumers = full ? [] : JSON.parse(process.env.TYPECHECK || '[]');
-          // The admin app intentionally skips build type errors. Keep its established suite.
-          if (typeConsumers.includes('apps/app')) selected.add('app_app');
-          const typecheck = typeConsumers.filter((workspace) => !selected.has(jobFor(workspace)));
-          const jobs = [
-            'app_www',
-            'app_news',
-            'app_garden',
-            'app_garden_android',
-            'app_farm',
-            'app_delivery',
-            'app_delivery_android',
-            'app_app',
-            'app_api',
-            'app_storybook',
-            'app_status',
-            'app_desktop',
-            'packages_storage',
-            'packages_email',
-            'packages_game',
-            'garden_profile',
-          ];
-          const outputs = jobs.map((job) => `${job}=${full || selected.has(job)}`);
-          outputs.push(`plugin_package=${process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' || selected.has('plugin_package')}`);
-          outputs.push(`api_typecheck=${JSON.stringify(typecheck)}`);
-          console.log(outputs.join('\n'));
-          appendFileSync(process.env.GITHUB_OUTPUT, outputs.join('\n') + '\n');
-          NODE
+        run: node scripts/ci-select.mjs
     outputs:
+      lint_apps: ${{ steps.select.outputs.lint_apps }}
+      garden_matrix: ${{ steps.select.outputs.garden_matrix }}
       app_www: ${{ steps.select.outputs.app_www }}
       app_news: ${{ steps.select.outputs.app_news }}
       app_garden: ${{ steps.select.outputs.app_garden }}
@@ -408,6 +317,53 @@ jobs:
       plugin_package: ${{ steps.select.outputs.plugin_package }}
       garden_profile: ${{ steps.select.outputs.garden_profile }}
       api_typecheck: ${{ steps.select.outputs.api_typecheck }}
+
+  lint:
+    name: "CI - lint affected apps"
+    needs: changes
+    timeout-minutes: 10
+    runs-on: ubuntu-26.04
+    if: (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') &&
+      needs.changes.outputs.lint_apps != '[]'
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
+
+      - uses: pnpm/action-setup@v6.1.1
+        name: ✨ Install pnpm
+
+      - name: ✨ Setup Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "26.14.0"
+
+      - name: ✨ Get pnpm store directory
+        shell: bash
+        run: |
+          echo "STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+
+      - uses: actions/cache@v6.1.0
+        name: ✨ Setup pnpm cache
+        with:
+          path: ${{ env.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Install dependencies and lint affected apps
+        env:
+          LINT_APPS: ${{ join(fromJSON(needs.changes.outputs.lint_apps), ' ') }}
+        run: |
+          read -r -a apps <<< "$LINT_APPS"
+          install=(--filter .)
+          lint=()
+          for app in "${apps[@]}"; do
+            install+=("--filter=$app...")
+            lint+=("--filter=$app")
+          done
+          pnpm install --frozen-lockfile "${install[@]}"
+          pnpm lint --continue=always "${lint[@]}"
 
   plugin_package:
     name: "Validate plugins"
@@ -431,11 +387,8 @@ jobs:
       path: "apps/www"
       testShardMatrix: >-
         [
-          {"name":"a11y 1/3","index":1,"total":5,"args":"tests/a11y.spec.ts --shard=1/3"},
-          {"name":"a11y 2/3","index":2,"total":5,"args":"tests/a11y.spec.ts --shard=2/3"},
-          {"name":"a11y 3/3","index":3,"total":5,"args":"tests/a11y.spec.ts --shard=3/3"},
-          {"name":"rest 1/2","index":4,"total":5,"args":"tests/landing.spec.ts tests/search.spec.ts tests/search-interactive.spec.tsx tests/titlesPresent.spec.ts tests/cms-markdown.spec.tsx tests/blob-network-guard.spec.ts tests/inline-login-dialog.spec.tsx tests/regional-calendar.spec.ts tests/public-html.spec.ts tests/public-api.spec.ts --shard=1/2"},
-          {"name":"rest 2/2","index":5,"total":5,"args":"tests/landing.spec.ts tests/search.spec.ts tests/search-interactive.spec.tsx tests/titlesPresent.spec.ts tests/cms-markdown.spec.tsx tests/blob-network-guard.spec.ts tests/inline-login-dialog.spec.tsx tests/regional-calendar.spec.ts tests/public-html.spec.ts tests/public-api.spec.ts --shard=2/2"}
+          {"name":"a11y","args":"tests/a11y.spec.ts"},
+          {"name":"rest","args":"tests/landing.spec.ts tests/search.spec.ts tests/search-interactive.spec.tsx tests/titlesPresent.spec.ts tests/cms-markdown.spec.tsx tests/blob-network-guard.spec.ts tests/inline-login-dialog.spec.tsx tests/regional-calendar.spec.ts tests/public-html.spec.ts tests/public-api.spec.ts"}
         ]
       testShardPrepareScript: "test:prepare:routes"
 
@@ -477,26 +430,7 @@ jobs:
     with:
       name: "garden"
       path: "apps/garden"
-      testShardMatrix: >-
-        [
-          {"name":"unit","unitScript":"test:ci:unit"},
-          {"name":"chromium 1/2","args":"--project=chromium --shard=1/2"},
-          {"name":"chromium 2/2","args":"--project=chromium --shard=2/2"},
-          {"name":"webgl components 1/4","args":"--config=playwright.ci-components.config.ts --project=chromium-webgl --shard=1/4","timeoutMinutes":30,"componentOnly":true},
-          {"name":"webgl components 2/4","args":"--config=playwright.ci-components.config.ts --project=chromium-webgl --shard=2/4","timeoutMinutes":30,"componentOnly":true},
-          {"name":"webgl components 3/4","args":"--config=playwright.ci-components.config.ts --project=chromium-webgl --shard=3/4","timeoutMinutes":30,"componentOnly":true},
-          {"name":"webgl components 4/4","args":"--config=playwright.ci-components.config.ts --project=chromium-webgl --shard=4/4","timeoutMinutes":30,"componentOnly":true},
-          {"name":"webgl block options 1/3","args":"--config=playwright.ci-components.config.ts --project=chromium-webgl-block-options --shard=1/3","timeoutMinutes":30,"componentOnly":true},
-          {"name":"webgl block options 2/3","args":"--config=playwright.ci-components.config.ts --project=chromium-webgl-block-options --shard=2/3","timeoutMinutes":30,"componentOnly":true},
-          {"name":"webgl block options 3/3","args":"--config=playwright.ci-components.config.ts --project=chromium-webgl-block-options --shard=3/3","timeoutMinutes":30,"componentOnly":true},
-          {"name":"kestenijada route","args":"--config=playwright.kestenijada-route.config.ts"},
-          {"name":"pumpkin trail route","args":"--config=playwright.pumpkin-trail-route.config.ts"},
-          {"name":"outlet layout","args":"--project=chromium-webgl-outlet --grep @outlet-layout"},
-          {"name":"outlet reconcile","args":"--project=chromium-webgl-outlet --grep @outlet-reconcile"},
-          {"name":"outlet lifecycle","args":"--project=chromium-webgl-outlet --grep @outlet-lifecycle"},
-          {"name":"outlet walk","args":"--project=chromium-webgl-outlet --grep @outlet-walk"},
-          {"name":"outlet rest","args":"--project=chromium-webgl-outlet --grep-invert @outlet-slow"}
-        ]
+      testShardMatrix: ${{ needs.changes.outputs.garden_matrix }}
       extraUnitScript: ${{ needs.changes.outputs.garden_profile == 'true' && 'test:profile:tooling' || '' }}
 
   ci_garden_android:
@@ -740,20 +674,6 @@ jobs:
       - name: 🔎 Typecheck package
         run: pnpm --filter @gredice/email typecheck
 
-  ci_filter_check:
-    name: "CI - verify app package filters"
-    runs-on: ubuntu-slim
-    steps:
-      - uses: actions/checkout@v7.0.1
-
-      - name: ✨ Setup Node
-        uses: actions/setup-node@v7.2.0
-        with:
-          node-version: "26.14.0"
-
-      - name: 🔎 Verify CI app filters
-        run: node ./scripts/check-ci-filters.mjs
-
   ci_ok:
     name: "[CI] OK"
     needs:
@@ -777,7 +697,7 @@ jobs:
         test_packages,
         test_game_package,
         test_email_package,
-        ci_filter_check,
+        lint,
       ]
     if: ${{ always() }}
     runs-on: ubuntu-slim

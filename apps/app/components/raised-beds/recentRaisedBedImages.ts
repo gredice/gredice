@@ -1,4 +1,4 @@
-import type { getRaisedBedDiaryEntries } from '@gredice/storage';
+import type { getRaisedBedDiaryEntriesFromOperations } from '@gredice/storage';
 
 const RECENT_RAISED_BED_IMAGE_LIMIT = 12;
 const recentRaisedBedImageDateFormatter = new Intl.DateTimeFormat('hr-HR', {
@@ -6,35 +6,29 @@ const recentRaisedBedImageDateFormatter = new Intl.DateTimeFormat('hr-HR', {
 });
 
 export function recentRaisedBedImages(
-    entries: Awaited<ReturnType<typeof getRaisedBedDiaryEntries>>,
+    entries: Awaited<ReturnType<typeof getRaisedBedDiaryEntriesFromOperations>>,
     raisedBedId: number,
 ) {
     const seen = new Set<string>();
 
-    return entries
-        .flatMap((entry) =>
-            (entry.imageUrls ?? []).flatMap((url, index) => {
-                const trimmedUrl = url.trim();
-
-                if (!trimmedUrl || seen.has(trimmedUrl)) {
-                    return [];
-                }
-
-                seen.add(trimmedUrl);
-
-                return {
-                    src: trimmedUrl,
-                    alt: `${entry.name || 'Slika gredice'} ${raisedBedId}-${
-                        index + 1
-                    }`,
-                    dateLabel:
-                        entry.timestamp instanceof Date
-                            ? recentRaisedBedImageDateFormatter.format(
-                                  entry.timestamp,
-                              )
-                            : undefined,
-                };
-            }),
-        )
-        .slice(0, RECENT_RAISED_BED_IMAGE_LIMIT);
+    const images = [];
+    for (const entry of entries) {
+        for (const [index, url] of (entry.imageUrls ?? []).entries()) {
+            const src = url.trim();
+            if (!src || seen.has(src)) continue;
+            seen.add(src);
+            images.push({
+                src,
+                alt: `${entry.name || 'Slika gredice'} ${raisedBedId}-${index + 1}`,
+                dateLabel:
+                    entry.timestamp instanceof Date
+                        ? recentRaisedBedImageDateFormatter.format(
+                              entry.timestamp,
+                          )
+                        : undefined,
+            });
+            if (images.length === RECENT_RAISED_BED_IMAGE_LIMIT) return images;
+        }
+    }
+    return images;
 }

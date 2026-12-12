@@ -22,3 +22,15 @@ export async function completeOperationWithImageUrls(...args: unknown[]) {
 }
 
 export const completeOperation = completeOperationWithImageUrls;
+
+export async function verifyOperationAction(...args: unknown[]) {
+    document.documentElement.dataset.verifiedOperation = JSON.stringify(args);
+}
+
+export async function cancelOperationAction() {
+    throw new Error('Unexpected cancellation');
+}
+
+export async function rescheduleOperationAction() {
+    throw new Error('Unexpected reschedule');
+}

@@ -12,8 +12,19 @@ export async function updateAdminGeneralSettingsAction() {
     return { success: true, message: 'Postavke su spremljene.' };
 }
 
-export async function updateGoogleCalendarSettingsAction() {
-    return { success: true, message: 'Google kalendar je uspješno povezan.' };
+export async function updateGoogleCalendarSettingsAction(
+    _state: unknown,
+    data: FormData,
+) {
+    document.documentElement.dataset.savedCalendar = JSON.stringify({
+        fields: [...data.keys()].sort(),
+        hasKey: Boolean(data.get('privateKey')),
+        hasFile: [...data.values()].some((value) => value instanceof File),
+    });
+    return {
+        success: true,
+        message: 'Postavke Google kalendara su spremljene.',
+    };
 }
 
 export async function saveSocialAccountAction(
@@ -38,5 +49,15 @@ export async function saveSocialAccountAction(
         message: 'Račun je spremljen.',
         accountId: Number(formData.get('id') ?? 42),
         provider: formData.get('provider'),
+    };
+}
+
+export async function checkSocialSetupAction(provider: string) {
+    return {
+        enabled: true,
+        missing: provider === 'whatsapp' ? [['PHONE_NUMBER_ID']] : [],
+        shared: false,
+        destinations: 'allowed',
+        privateTikTok: provider === 'tiktok',
     };
 }

@@ -1,110 +1,118 @@
+import type { SocialProvider } from '@gredice/storage';
 import { Button } from '@gredice/ui/Button';
 import { Card } from '@gredice/ui/Card';
-import { Book, Down, ExternalLink } from '@gredice/ui/icons';
-import type { SocialProviderSetupGuide } from '../../../../../../src/social/providers/setupGuide';
+import { Down, ExternalLink } from '@gredice/ui/icons';
+import {
+    credentialOptions,
+    socialProviderEnvVar,
+} from '../../../../../../src/social/providers/setupAccess';
+import { socialProviderSetupGuides } from '../../../../../../src/social/providers/setupGuide';
+import { SetupStepTitle } from '../../_components/SetupStepTitle';
+import { SocialSetupCheck } from './SocialSetupCheck';
 
 export function SocialProviderInstructions({
-    guide,
+    provider,
+    accountKey,
+    destination,
+    allowed,
+    canCheck,
 }: {
-    guide: SocialProviderSetupGuide;
+    provider: SocialProvider;
+    accountKey: string;
+    destination: string;
+    allowed: string;
+    canCheck: boolean;
 }) {
-    const topics = [
-        {
-            label: 'Koraci za povezivanje',
-            content: (
-                <>
-                    <p className="mb-3 @4xl/setup:hidden">
-                        {guide.setupSummary}
+    const guide = socialProviderSetupGuides[provider];
+    const prefix = socialProviderEnvVar(
+        provider,
+        '',
+        accountKey || 'brand-main',
+    );
+    const credentials = credentialOptions(provider);
+    return (
+        <Card className="min-w-0 space-y-4 p-4 text-sm wrap-anywhere">
+            <SetupStepTitle step={3}>Provjeri postavke slanja</SetupStepTitle>
+            <p>{guide.access}</p>
+            <Button
+                href={guide.docsUrl}
+                navigation="document"
+                target="_blank"
+                rel="noreferrer"
+                variant="link"
+                className="h-auto text-left whitespace-normal"
+                endDecorator={
+                    <ExternalLink aria-hidden className="size-3.5 shrink-0" />
+                }
+            >
+                {guide.docs}
+            </Button>
+            <SocialSetupCheck
+                key={JSON.stringify([accountKey, destination, allowed])}
+                provider={provider}
+                accountKey={accountKey}
+                destination={destination}
+                allowed={allowed}
+                canCheck={canCheck}
+            />
+            <details className="group border-t pt-3">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-medium [&::-webkit-details-marker]:hidden">
+                    Upute za administratora
+                    <Down
+                        aria-hidden
+                        className="size-4 shrink-0 group-open:rotate-180"
+                    />
+                </summary>
+                <div className="mt-3 space-y-2 text-sm text-muted-foreground">
+                    <p>
+                        U okruženju aplikacije postavi varijable za ovaj račun.
+                        Tajne čuvaj samo na poslužitelju.
                     </p>
-                    <ol className="list-decimal space-y-2 pl-4 marker:font-medium marker:text-foreground">
-                        {guide.setupSteps.map((step) => (
-                            <li key={step}>{step}</li>
-                        ))}
-                    </ol>
-                </>
-            ),
-        },
-        {
-            label: 'Pristup i vjerodajnice',
-            content: (
-                <>
-                    <ul className="list-disc space-y-1 pl-4">
-                        {guide.requiredAccess.map((item) => (
-                            <li key={item}>{item}</li>
-                        ))}
-                    </ul>
-                    <p className="mt-3">
-                        {guide.formFields.credentialReference}
-                    </p>
-                    <dl className="mt-3 space-y-2">
-                        {guide.credentialDetails.map((item) => (
-                            <div key={item.label}>
-                                <dt className="font-medium text-foreground">
-                                    {item.label}
-                                </dt>
-                                <dd>{item.description}</dd>
+                    {!accountKey && <p>Primjer za ključ brand-main</p>}
+                    <div className="space-y-2 rounded-md bg-muted/60 p-3 text-xs text-foreground">
+                        {credentials.map((fields, index) => (
+                            <div key={fields[0]}>
+                                {index > 0 && (
+                                    <p className="my-2 text-muted-foreground">
+                                        ili
+                                    </p>
+                                )}
+                                {fields.map((field) => (
+                                    <code key={field} className="block">
+                                        {prefix}
+                                        {field}
+                                    </code>
+                                ))}
                             </div>
                         ))}
-                    </dl>
-                </>
-            ),
-        },
-        {
-            label: 'Odredište i mediji',
-            content: (
-                <>
-                    <p>{guide.destinationFormat}</p>
-                    <ul className="mt-2 list-disc space-y-1 pl-4">
-                        {guide.mediaNotes.map((item) => (
-                            <li key={item}>{item}</li>
-                        ))}
-                    </ul>
-                </>
-            ),
-        },
-    ];
-
-    return (
-        <Card className="divide-y overflow-clip p-0 text-sm wrap-anywhere">
-            <div className="hidden space-y-2 p-4 @4xl/setup:block">
-                <h3 className="flex items-center gap-2 font-semibold">
-                    <Book
-                        aria-hidden
-                        className="size-4 text-muted-foreground"
-                    />
-                    Upute za povezivanje
-                </h3>
-                <p className="text-muted-foreground">{guide.setupSummary}</p>
-            </div>
-            {topics.map(({ label, content }) => (
-                <details key={label} className="group">
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 font-medium hover:bg-muted/40 [&::-webkit-details-marker]:hidden">
-                        {label}
-                        <Down
-                            aria-hidden
-                            className="size-4 shrink-0 text-muted-foreground group-open:rotate-180"
-                        />
-                    </summary>
-                    <div className="px-4 pb-4 text-muted-foreground">
-                        {content}
+                        <div className="border-t pt-2">
+                            <code className="block">
+                                {prefix}ALLOWED_DESTINATIONS
+                            </code>
+                            {provider === 'tiktok' && (
+                                <code className="block">
+                                    {prefix}PRIVACY_LEVEL
+                                </code>
+                            )}
+                            {provider === 'linkedin' && (
+                                <code className="block">
+                                    {prefix}API_VERSION
+                                </code>
+                            )}
+                            <code className="block">{prefix}ENABLED</code>
+                        </div>
                     </div>
-                </details>
-            ))}
-            <div className="px-4 py-1">
-                <Button
-                    href={guide.docsUrl}
-                    navigation="document"
-                    target="_blank"
-                    rel="noreferrer"
-                    variant="link"
-                    className="py-2 text-sm"
-                    endDecorator={
-                        <ExternalLink aria-hidden className="size-3.5" />
-                    }
-                >
-                    Dokumentacija platforme
-                </Button>
-            </div>
+                    <p>
+                        Odredišta odvoji zarezima. Postavi ENABLED na true tek
+                        kad pripremiš pristup. Kad poslužitelj učita nove
+                        postavke, ponovi provjeru.
+                    </p>
+                    <p>
+                        Za svaku varijablu koja nedostaje Gredice traže
+                        zajedničku vrijednost platforme bez ključa računa.
+                    </p>
+                </div>
+            </details>
         </Card>
     );
 }

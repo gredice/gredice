@@ -153,7 +153,7 @@ test('createNotification and getNotificationsByAccount basic usage', async () =>
     assert.ok(notifications.some((n) => n.id === notificationId));
 });
 
-test('scopes account notification history to a single bed before pagination', async () => {
+test('bed notifications scope the account and location before paging', async () => {
     createTestDb();
     const accountId = await createTestAccount();
     const farmId = await ensureFarmId();
@@ -163,56 +163,60 @@ test('scopes account notification history to a single bed before pagination', as
         accountId,
         await createTestBlock(gardenId, 'Raised_Bed'),
     );
-    const otherBedId = await createTestRaisedBed(
+    const secondBedId = await createTestRaisedBed(
         gardenId,
         accountId,
         await createTestBlock(gardenId, 'Raised_Bed'),
     );
-    const bed = { gardenId, raisedBedId };
-    const earlier = new Date('2026-09-10T10:00:00Z');
-    const later = new Date('2026-09-11T10:00:00Z');
-    const notification = {
-        accountId,
-        ...bed,
-        header: 'Fotografija',
-        content: 'Nova fotografija gredice.',
-        timestamp: later,
-    };
-    const first = randomUUID();
-    const second = randomUUID();
-    await storage()
+    const scope = { gardenId, raisedBedId };
+    const row = { ...scope, accountId, header: 'Test', content: 'Test' };
+    const [older, newer] = await storage()
         .insert(notifications)
         .values([
-            { ...notification, id: first, timestamp: earlier },
-            { ...notification, id: second, readAt: later },
-            { ...notification, id: randomUUID(), raisedBedId: otherBedId },
-        ]);
+            { ...row, id: randomUUID(), timestamp: new Date(1000) },
+            {
+                ...row,
+                id: randomUUID(),
+                timestamp: new Date(2000),
+                readAt: new Date(3000),
+            },
+            {
+                ...row,
+                id: randomUUID(),
+                timestamp: new Date(3000),
+                raisedBedId: secondBedId,
+            },
+        ])
+        .returning();
+    const read = async (includeRead: boolean, page: number) =>
+        (
+            await getNotificationsByAccount(
+                accountId,
+                includeRead,
+                page,
+                1,
+                scope,
+            )
+        ).map((n) => n.id);
 
-    const latest = await getNotificationsByAccount(accountId, true, 0, 1, bed);
+    assert.deepEqual(await read(true, 0), [newer.id]);
+    assert.deepEqual(await read(true, 1), [older.id]);
+    assert.deepEqual(await read(false, 0), [older.id]);
+    assert.deepEqual(await read(true, 2), []);
     assert.deepEqual(
-        latest.map((item) => item.id),
-        [second],
-    );
-    const older = await getNotificationsByAccount(accountId, true, 1, 1, bed);
-    assert.deepEqual(
-        older.map((item) => item.id),
-        [first],
-    );
-    const unread = await getNotificationsByAccount(
-        accountId,
-        false,
-        0,
-        10,
-        bed,
-    );
-    assert.deepEqual(
-        unread.map((item) => item.id),
-        [first],
+        await getNotificationsByAccount(
+            await createTestAccount(),
+            true,
+            0,
+            10,
+            scope,
+        ),
+        [],
     );
     assert.deepEqual(
         await getNotificationsByAccount(accountId, true, 0, 10, {
-            ...bed,
-            gardenId: gardenId + 1,
+            ...scope,
+            gardenId: -1,
         }),
         [],
     );

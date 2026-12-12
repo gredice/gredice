@@ -3,13 +3,13 @@ import {
     RAISED_BED_ABANDONED_ACTIONS_DISABLED_MESSAGE,
     RAISED_BED_ABANDONED_DUE_TO_INACTIVITY_MESSAGE,
 } from '@gredice/js/raisedBeds';
-import { getRaisedBed, getRaisedBedDiaryEntries } from '@gredice/storage';
+import { getRaisedBed } from '@gredice/storage';
 import { Alert } from '@gredice/ui/Alert';
 import { Breadcrumbs } from '@gredice/ui/Breadcrumbs';
 import { Card, CardHeader, CardOverflow, CardTitle } from '@gredice/ui/Card';
-import { ImageGallery } from '@gredice/ui/ImageGallery';
 import { Warning } from '@gredice/ui/icons';
 import { Row } from '@gredice/ui/Row';
+import { Skeleton } from '@gredice/ui/Skeleton';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { notFound } from 'next/navigation';
@@ -33,13 +33,13 @@ import {
     bedListQuery,
     raisedBedNavigation,
 } from '../../../../components/raised-beds/raisedBedNavigation';
-import { recentRaisedBedImages } from '../../../../components/raised-beds/recentRaisedBedImages';
 import { auth } from '../../../../lib/auth/auth';
 import { listHref } from '../../../../lib/utils/listQuery';
 import { KnownPages } from '../../../../src/KnownPages';
 import { parsePositiveIntegerRouteParam } from '../../../../src/routeParams';
 import { OperationsTableCard } from './OperationsTableCard';
 import { RaisedBedActionsMenu } from './RaisedBedActionsMenu';
+import { RaisedBedGallery } from './RaisedBedGallery';
 import { RaisedBedPhysicalIdInput } from './RaisedBedPhysicalIdInput';
 import { RaisedBedSections } from './RaisedBedSections';
 import { RaisedBedStatusDisplayItems } from './RaisedBedStatusItems';
@@ -67,10 +67,6 @@ export default async function RaisedBedPage({
     if (!raisedBed) {
         notFound();
     }
-    const recentImages = recentRaisedBedImages(
-        await getRaisedBedDiaryEntries(raisedBed.id),
-        raisedBed.id,
-    );
     const raisedBedTitle =
         raisedBed.name || `Gredica ${raisedBed.physicalId ?? raisedBed.id}`;
     const isAbandoned = isRaisedBedAbandoned(raisedBed.status);
@@ -190,14 +186,15 @@ export default async function RaisedBedPage({
                                 )?.label ?? raisedBed.status}
                             </Typography>
                         </div>
-                        {recentImages.length > 0 && (
-                            <ImageGallery
-                                images={recentImages}
-                                previewWidth={92}
-                                previewHeight={64}
-                                previewVariant="stacked"
-                            />
-                        )}
+                        <Suspense
+                            fallback={
+                                raisedBed.latestPhotoOperation ? (
+                                    <Skeleton className="h-16 w-[92px] shrink-0" />
+                                ) : null
+                            }
+                        >
+                            <RaisedBedGallery raisedBed={raisedBed} />
+                        </Suspense>
                     </div>
                     {isAbandoned && (
                         <Alert
@@ -235,9 +232,13 @@ export default async function RaisedBedPage({
                                 <CardTitle>Polja</CardTitle>
                             </CardHeader>
                             <CardOverflow className="mt-0 min-w-0 overflow-hidden">
-                                <Suspense>
+                                <Suspense
+                                    fallback={
+                                        <Skeleton className="h-80 w-full" />
+                                    }
+                                >
                                     <RaisedBedFieldsTable
-                                        raisedBedId={raisedBed.id}
+                                        raisedBed={raisedBed}
                                     />
                                 </Suspense>
                             </CardOverflow>
@@ -246,23 +247,28 @@ export default async function RaisedBedPage({
                     {section === 'operations' &&
                         raisedBed.accountId &&
                         raisedBed.gardenId && (
-                            <OperationsTableCard
-                                history={history}
-                                accountId={raisedBed.accountId}
-                                gardenId={raisedBed.gardenId}
-                                isRaisedBedAbandoned={isAbandoned}
-                                raisedBedId={raisedBed.id}
-                            />
+                            <Suspense fallback={<Skeleton className="h-96" />}>
+                                <OperationsTableCard
+                                    history={history}
+                                    accountId={raisedBed.accountId}
+                                    gardenId={raisedBed.gardenId}
+                                    isRaisedBedAbandoned={isAbandoned}
+                                    raisedBed={raisedBed}
+                                />
+                            </Suspense>
                         )}
                     {section === 'notifications' &&
                         raisedBed.accountId &&
                         raisedBed.gardenId && (
-                            <NotificationsTableCard
-                                history={history}
-                                accountId={raisedBed.accountId}
-                                gardenId={raisedBed.gardenId}
-                                raisedBedId={raisedBed.id}
-                            />
+                            <Suspense fallback={<Skeleton className="h-96" />}>
+                                <NotificationsTableCard
+                                    history={history}
+                                    accountId={raisedBed.accountId}
+                                    gardenId={raisedBed.gardenId}
+                                    raisedBedId={raisedBed.id}
+                                    raisedBedPhysicalId={raisedBed.physicalId}
+                                />
+                            </Suspense>
                         )}
                     {section === 'events' && (
                         <Card>
@@ -271,10 +277,10 @@ export default async function RaisedBedPage({
                                     Događaji
                                 </CardTitle>
                             </CardHeader>
-                            <Suspense>
+                            <Suspense fallback={<Skeleton className="h-48" />}>
                                 <RaisedBedEventsTable
                                     history={history}
-                                    raisedBedId={raisedBed.id}
+                                    raisedBed={raisedBed}
                                     searchParams={resolvedSearchParams}
                                 />
                             </Suspense>

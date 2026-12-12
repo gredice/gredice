@@ -196,6 +196,7 @@ export function NotificationsTable({
                                                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                                                     {notification.gardenId && (
                                                         <Link
+                                                            prefetch={false}
                                                             href={KnownPages.Garden(
                                                                 notification.gardenId,
                                                             )}
@@ -249,6 +250,7 @@ export function NotificationsTable({
                                                 </Typography>
                                                 {notification.accountId ? (
                                                     <Link
+                                                        prefetch={false}
                                                         href={KnownPages.Account(
                                                             notification.accountId,
                                                         )}
@@ -278,6 +280,7 @@ export function NotificationsTable({
                                             </Typography>
                                             {notification.userId ? (
                                                 <Link
+                                                    prefetch={false}
                                                     href={KnownPages.User(
                                                         notification.userId,
                                                     )}

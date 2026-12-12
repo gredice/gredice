@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { checkSocialSetup } from './config.ts';
 
 import {
     createSocialProviderAdapter,
@@ -380,5 +381,106 @@ test('WhatsApp adapter sends a Cloud API message directly', async () => {
             assert.equal(result.ok, true);
             if (result.ok) assert.equal(result.providerPostId, 'wamid.1');
         },
+    );
+});
+
+test('setup reports missing requirements and does not expose values or server destinations', () => {
+    const options = {
+        providerAccountKey: 'brand-main',
+        env: {
+            SOCIAL_PROVIDER_WHATSAPP_ACCESS_TOKEN: 'confidential',
+            SOCIAL_PROVIDER_WHATSAPP_BRAND_MAIN_ALLOWED_DESTINATIONS:
+                '385911234567,385911234568',
+        },
+    };
+    const check = checkSocialSetup(
+        'whatsapp',
+        ['385911234567', '385911234569'],
+        options,
+    );
+    assert.deepEqual(check, {
+        enabled: false,
+        missing: [['PHONE_NUMBER_ID']],
+        shared: false,
+        destinations: 'blocked',
+        privateTikTok: false,
+    });
+    const withSender = checkSocialSetup('whatsapp', ['385911234567'], {
+        ...options,
+        env: {
+            ...options.env,
+            SOCIAL_PROVIDER_WHATSAPP_BRAND_MAIN_ENABLED: 'true',
+            SOCIAL_PROVIDER_WHATSAPP_BRAND_MAIN_PHONE_NUMBER_ID:
+                'confidential-id',
+        },
+    });
+    assert.deepEqual(withSender, {
+        enabled: true,
+        missing: [],
+        shared: true,
+        destinations: 'allowed',
+        privateTikTok: false,
+    });
+});
+
+test('setup accepts alternative credentials and enforces the Reddit server allowlist', () => {
+    const env = {
+        SOCIAL_PROVIDER_REDDIT_VRT_CLIENT_ID: 'test',
+        SOCIAL_PROVIDER_REDDIT_VRT_CLIENT_SECRET: 'test',
+        SOCIAL_PROVIDER_REDDIT_VRT_REFRESH_TOKEN: 'test',
+        SOCIAL_PROVIDER_REDDIT_VRT_USER_AGENT: 'test',
+        SOCIAL_PROVIDER_REDDIT_VRT_ENABLED: 'true',
+    };
+    const options = { providerAccountKey: 'vrt', env };
+    const result = checkSocialSetup('reddit', ['gardening'], options);
+    assert.deepEqual(result.missing, []);
+    assert.equal(result.shared, false);
+    assert.equal(result.destinations, 'blocked');
+    assert.equal(
+        checkSocialSetup('reddit', ['gardening'], {
+            ...options,
+            env: {
+                ...env,
+                SOCIAL_PROVIDER_REDDIT_DEFAULT_DESTINATION: 'gardening',
+            },
+        }).destinations,
+        'allowed',
+    );
+    const google = checkSocialSetup(
+        'google_business',
+        ['accounts/123/locations/456'],
+        {
+            providerAccountKey: 'vrt',
+            env: {
+                SOCIAL_PROVIDER_GOOGLE_BUSINESS_VRT_CLIENT_ID: 'test',
+                SOCIAL_PROVIDER_GOOGLE_BUSINESS_VRT_CLIENT_SECRET: 'test',
+                SOCIAL_PROVIDER_GOOGLE_BUSINESS_VRT_REFRESH_TOKEN: 'test',
+            },
+        },
+    );
+    assert.deepEqual(google.missing, []);
+    assert.equal(google.destinations, 'unrestricted');
+});
+
+test('setup reports TikTok self-only default and honors an explicit blank account credential', () => {
+    const options = {
+        providerAccountKey: 'vrt',
+        env: {
+            SOCIAL_PROVIDER_TIKTOK_ACCESS_TOKEN: 'shared',
+            SOCIAL_PROVIDER_TIKTOK_VRT_ACCESS_TOKEN: '',
+        },
+    };
+    const result = checkSocialSetup('tiktok', ['@vrt'], options);
+    assert.equal(result.privateTikTok, true);
+    assert.deepEqual(result.missing, [['ACCESS_TOKEN']]);
+    assert.equal(
+        checkSocialSetup('tiktok', ['@vrt'], {
+            ...options,
+            env: {
+                ...options.env,
+                SOCIAL_PROVIDER_TIKTOK_VRT_PRIVACY_LEVEL: 'PUBLIC_TO_EVERYONE',
+            },
+        }).privateTikTok,
+        false,
     );
 });

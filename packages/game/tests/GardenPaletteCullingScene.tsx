@@ -135,6 +135,7 @@ export function GardenPaletteCullingScene({
     const disposals = useRef(0);
     const transitionFrames = useRef<TransitionFrame[]>([]);
     const missingPresentationFrames = useRef(0);
+    const awaitingRestore = useRef(false);
     const resources = useMemo(() => {
         const geometry = new BoxGeometry(0.8, 0.8, 0.8);
         if (unsupportedRange) geometry.setDrawRange(0, 18);
@@ -182,9 +183,21 @@ export function GardenPaletteCullingScene({
     }, [scene, shaderRevision, transitionWitness]);
     useLayoutEffect(() => {
         if (!transitionWitness || !restoreContext) return;
+        // A queued render can finish after forceContextLoss() but before
+        // Three receives the loss event. Its empty canvas is not a restored frame.
+        const canvas = gl.domElement;
+        const restored = () => {
+            awaitingRestore.current = false;
+        };
+        awaitingRestore.current = true;
+        canvas.addEventListener('webglcontextrestored', restored);
         gl.forceContextLoss();
         const timer = setTimeout(() => gl.forceContextRestore(), 50);
-        return () => clearTimeout(timer);
+        return () => {
+            clearTimeout(timer);
+            canvas.removeEventListener('webglcontextrestored', restored);
+            awaitingRestore.current = false;
+        };
     }, [gl, restoreContext, transitionWitness]);
     useLayoutEffect(() => {
         const disposed = () => disposals.current++;
@@ -332,7 +345,7 @@ export function GardenPaletteCullingScene({
         () => {
             if (frame.current.key !== key)
                 frame.current = { key, count: 0, reported: false };
-            frame.current.count++;
+            if (!awaitingRestore.current) frame.current.count++;
             receipts.current = [];
             gl.shadowMap.needsUpdate = true;
             if (light.current) light.current.shadow.needsUpdate = true;
@@ -341,6 +354,7 @@ export function GardenPaletteCullingScene({
     );
     useSceneAfterFrame(
         useCallback(() => {
+            if (awaitingRestore.current) return;
             if (transitionWitness && batch) {
                 const palette: Mesh[] = [],
                     fallback: Mesh[] = [];

@@ -14,23 +14,31 @@ import {
 } from '../../../../components/admin/cards/tableCardLayout';
 import { OperationsTable } from '../../../../components/operations/OperationsTable';
 import type { RaisedBedHistory } from '../../../../components/raised-beds/LoadOlderHistory';
+import {
+    getBedOperationRows,
+    type RaisedBedDetail,
+} from '../../../../components/raised-beds/raisedBedDetailData';
 import { OperationCreateModal } from './OperationCreateModal';
 
-export function OperationsTableCard({
+export async function OperationsTableCard({
     accountId,
     gardenId,
     isRaisedBedAbandoned,
-    raisedBedId,
-    raisedBedFieldId,
+    raisedBed,
     history,
 }: {
     accountId: string;
-    gardenId?: number;
-    isRaisedBedAbandoned?: boolean;
-    raisedBedId?: number;
-    raisedBedFieldId?: number;
+    gardenId: number;
+    isRaisedBedAbandoned: boolean;
+    raisedBed: RaisedBedDetail;
     history?: RaisedBedHistory;
 }) {
+    const data = await getBedOperationRows(
+        accountId,
+        gardenId,
+        raisedBed,
+        history?.limit,
+    );
     return (
         <Card className={history ? undefined : scrollableTableCardClassName}>
             <CardHeader>
@@ -40,8 +48,7 @@ export function OperationsTableCard({
                         <OperationCreateModal
                             accountId={accountId}
                             gardenId={gardenId}
-                            raisedBedId={raisedBedId}
-                            raisedBedFieldId={raisedBedFieldId}
+                            raisedBedId={raisedBed.id}
                         />
                     )}
                 </Row>
@@ -70,10 +77,8 @@ export function OperationsTableCard({
             >
                 <OperationsTable
                     history={history}
-                    accountId={accountId}
-                    gardenId={gardenId}
-                    raisedBedId={raisedBedId}
-                    raisedBedFieldId={raisedBedFieldId}
+                    key={raisedBed.id}
+                    {...data}
                 />
             </CardOverflow>
         </Card>

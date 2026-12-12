@@ -262,6 +262,13 @@ export function getAdminAccountList(from?: Date | null, to?: Date | null) {
     });
 }
 
+export function getAccountIds() {
+    return storage().query.accounts.findMany({
+        columns: { id: true },
+        orderBy: desc(accounts.createdAt),
+    });
+}
+
 export function getAccounts() {
     return storage().query.accounts.findMany({
         with: {
