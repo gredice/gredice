@@ -26,6 +26,7 @@ import {
     hasLegacyGoogleRouteArtifact,
     isDeliveryRunStopActionable,
     isDeliveryRunStopTerminal,
+    isDeliveryTestDriver,
     type RecordDeliveryRunStopExceptionsInput,
     reassignDeliveryRun,
     recordDeliveryRunRouteProgressMilestones,
@@ -1492,6 +1493,7 @@ export async function getDeliveryDashboard({
     userId: string;
     role: string;
 }) {
+    if (isDeliveryTestDriver(userId)) throw new Error('Forbidden');
     const kind = deliveryDashboardKindForRole(role);
     if (!kind) {
         throw new Error('Uloga nema pristup dostavnoj aplikaciji.');

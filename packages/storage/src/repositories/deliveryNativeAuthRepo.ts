@@ -16,6 +16,10 @@ import {
     deliveryNativeSessionFamilies,
     users,
 } from '../schema';
+import {
+    deliveryTestDriverBinding,
+    isDeliveryTestDriver,
+} from './deliveryTestDriverRepo';
 
 const authorizationGrantLifetimeMs = 2 * 60 * 1_000;
 const nativeSessionLifetimeMs = 30 * 24 * 60 * 60 * 1_000;
@@ -104,6 +108,27 @@ async function readEligibleUser(
         };
     }
 
+    if (isDeliveryTestDriver(userId)) {
+        const binding = deliveryTestDriverBinding(userId);
+        const memberships = await client
+            .select({ accountId: accountUsers.accountId })
+            .from(accountUsers)
+            .where(eq(accountUsers.userId, userId))
+            .limit(2);
+        if (
+            !binding ||
+            user.role !== 'driver' ||
+            memberships.length !== 1 ||
+            memberships[0].accountId !== binding.accountId ||
+            (accountId !== undefined && accountId !== binding.accountId)
+        ) {
+            return {
+                eligible: false as const,
+                code: 'ACCOUNT_NOT_ELIGIBLE' as const,
+            };
+        }
+        return { eligible: true as const, user };
+    }
     if (!accountId) return { eligible: true as const, user };
 
     const [membership] = await client
@@ -128,6 +153,9 @@ async function readEligibleUser(
 export async function getEligibleDeliveryNativeAccounts(userId: string) {
     const eligibleUser = await readEligibleUser(storage(), userId);
     if (!eligibleUser.eligible) return [];
+    const binding = deliveryTestDriverBinding(userId);
+    if (binding)
+        return [{ id: binding.accountId, city: null, postalCode: null }];
 
     return storage()
         .selectDistinct({

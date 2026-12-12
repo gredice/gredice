@@ -72,6 +72,7 @@ export * from './repositories/deliveryOperationalObservabilityRepo';
 export * from './repositories/deliveryRequestsRepo';
 export * from './repositories/deliveryRunAssignmentsRepo';
 export * from './repositories/deliveryRunsRepo';
+export * from './repositories/deliveryTestDriverRepo';
 export * from './repositories/deliveryUtilsRepo';
 export * from './repositories/dueWorkRepo';
 export * from './repositories/emailsRepo';

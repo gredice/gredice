@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import routes from '../apps/api/app/api/_handlers/deliveryMobileRoutes';
 import { verifyAccessJwt } from '../apps/api/lib/auth/auth';
@@ -11,159 +10,26 @@ import { getDeliveryDashboard } from '../apps/delivery/lib/deliveryDashboard';
 import {
     accounts,
     accountUsers,
-    createDeliveryAddress,
     createDeliveryNativeAuthorizationGrant,
-    createEvent,
-    DeliveryRequestStates,
     deliveryNativePkceChallenge,
-    deliveryRequests,
     deliveryRunStops,
     deliveryRuns,
-    knownEvents,
-    operations,
-    pickupLocations,
+    getEligibleDeliveryNativeAccounts,
+    readDeliveryTestPhoneStops,
+    readDeliveryTestRoute,
     sql,
     storage,
-    timeSlots,
-    users,
 } from '../packages/storage/src/index';
 import { assertDisposableStorageTestDatabase } from '../packages/storage/tests/testDatabaseGuard';
+import { seedReviewer } from './delivery-android-fixture';
 import { checkReviewerSnapshot } from './delivery-play-reviewer.mjs';
 
 const client = 'gredice-delivery-android';
 const redirect = 'https://dostava.gredice.com/android/auth/callback';
 const app = apiTestApp(routes);
 
-async function seedReviewer() {
-    assertDisposableStorageTestDatabase();
-    const db = storage();
-    const userId = randomUUID();
-    const accountId = randomUUID();
-    const runId = randomUUID();
-    await db.insert(users).values({
-        id: userId,
-        userName: `${userId}@example.test`,
-        displayName: 'MUST_NEVER_PROJECT',
-        role: 'driver',
-    });
-    await db.insert(accounts).values({ id: accountId });
-    await db.insert(accountUsers).values({ userId, accountId });
-    const [location] = await db
-        .insert(pickupLocations)
-        .values({
-            name: 'Synthetic dispatch',
-            street1: 'Testna 1',
-            city: 'Zagreb',
-            postalCode: '10000',
-            countryCode: 'HR',
-        })
-        .returning();
-    const [slot] = await db
-        .insert(timeSlots)
-        .values({
-            locationId: location.id,
-            type: 'delivery',
-            startAt: new Date(),
-            endAt: new Date(Date.now() + 7200000),
-        })
-        .returning();
-    await db.insert(deliveryRuns).values({
-        id: runId,
-        driverUserId: userId,
-        timeSlotId: slot.id,
-        routeRevision: 1,
-    });
-    const fixture = deliveryMobileActiveRouteResponseSchema.parse(
-        JSON.parse(
-            readFileSync(
-                new URL(
-                    '../apps/delivery-android/app/src/androidTest/assets/reviewer-route.json',
-                    import.meta.url,
-                ),
-                'utf8',
-            ),
-        ),
-    );
-    assert.ok(fixture.route);
-    const ids: number[] = [];
-    async function addRequest(
-        ownerId: string,
-        sequence: number,
-        address: string,
-    ) {
-        const [operation] = await db
-            .insert(operations)
-            .values({
-                accountId: ownerId,
-                entityId: sequence,
-                entityTypeName: 'operation',
-            })
-            .returning();
-        const addressId = await createDeliveryAddress({
-            accountId: ownerId,
-            label: 'Test',
-            contactName: `Gredice test ${sequence}`,
-            phone: '-',
-            street1: address,
-            city: 'Zagreb',
-            postalCode: '10000',
-            countryCode: 'HR',
-        });
-        const requestId = randomUUID();
-        await db
-            .insert(deliveryRequests)
-            .values({ id: requestId, operationId: operation.id });
-        await createEvent(
-            knownEvents.delivery.requestCreatedV1(requestId, {
-                operationId: operation.id,
-                slotId: slot.id,
-                mode: 'delivery',
-                addressId,
-                accountId: ownerId,
-            }),
-        );
-        await createEvent(
-            knownEvents.delivery.requestConfirmedV1(requestId, {
-                status: DeliveryRequestStates.CONFIRMED,
-            }),
-        );
-        return requestId;
-    }
-    for (const stop of fixture.route.stops) {
-        const deliveryRequestId = await addRequest(
-            accountId,
-            stop.sequence,
-            stop.address,
-        );
-        const [row] = await db
-            .insert(deliveryRunStops)
-            .values({
-                runId,
-                deliveryRequestId,
-                sequence: stop.sequence,
-                serviceDurationSeconds: 120,
-                itinerarySequence: stop.sequence,
-                formattedAddress: stop.address,
-                latitude: stop.latitude,
-                longitude: stop.longitude,
-                estimatedTravelSeconds: stop.travelSeconds,
-                estimatedDistanceMeters: stop.distanceMeters,
-            })
-            .returning();
-        ids.push(row.id);
-    }
-    return { userId, accountId, runId, ids, addRequest };
-}
-
 test('disposable Android reviewer route, rotation, progress, disable, revoke and recovery', async () => {
     assertDisposableStorageTestDatabase();
-    // The test runner isolates this file in its own process. Never send test
-    // rate-limit counters to a developer's configured deployment.
-    delete process.env.GREDICE_SILO_KV_REST_API_URL;
-    delete process.env.GREDICE_SILO_KV_REST_API_TOKEN;
-    delete process.env.VERCEL_ENV;
-    process.env.GREDICE_JWT_SIGN_SECRET = randomBytes(64).toString('base64');
-    process.env.DELIVERY_ANDROID_AUTO_ENABLED = 'true';
     const { userId, accountId, ids, runId, addRequest } = await seedReviewer();
     const post = (path: string, fields: Record<string, string>) =>
         app.request(`/auth/${path}`, {
@@ -230,7 +96,7 @@ test('disposable Android reviewer route, rotation, progress, disable, revoke and
             }),
             projection,
         });
-    assert.equal(await reviewerCheck(), 'SNAPSHOT_MATCH');
+    assert.equal(await reviewerCheck(), 'UNRESTRICTED_DRIVER');
     // Negative control. A normal driver can see dispatch outside their account.
     // The release check must stop even when the native route itself stays isolated.
     const otherAccountId = randomUUID();
@@ -292,4 +158,109 @@ test('disposable Android reviewer route, rotation, progress, disable, revoke and
     const empty = await read(recovered.access_token);
     assert.equal(empty.status, 200);
     assert.equal((await empty.json()).route, null);
+});
+
+test('restricted test driver reads only the stored two-stop assignment and loses access on drift', async () => {
+    assertDisposableStorageTestDatabase();
+    const { userId, accountId, ids, runId, addRequest } =
+        await seedReviewer(true);
+    const otherAccountId = randomUUID();
+    await storage().insert(accounts).values({ id: otherAccountId });
+    await addRequest(otherAccountId, 3, 'PRIVATE_DISPATCH_SENTINEL');
+    await assert.rejects(
+        getDeliveryDashboard({ userId, accountId, role: 'driver' }),
+        /Forbidden/,
+    );
+    const phone = await readDeliveryTestRoute(userId);
+    const phoneStops = await readDeliveryTestPhoneStops(userId);
+    assert.deepEqual(phoneStops, [
+        { sequence: 1, address: 'Zagrebački velesajam', minutes: 6 },
+        { sequence: 2, address: 'Park Maksimir', minutes: 15 },
+    ]);
+    assert.ok(phone);
+    assert.deepEqual(
+        phone.stops.map((stop) => stop.formattedAddress),
+        ['Zagrebački velesajam', 'Park Maksimir'],
+    );
+    assert.ok(!JSON.stringify(phone).includes('PRIVATE_DISPATCH_SENTINEL'));
+    assert.equal((await getEligibleDeliveryNativeAccounts(userId)).length, 1);
+
+    const verifier = randomBytes(64).toString('base64url');
+    const grant = () =>
+        createDeliveryNativeAuthorizationGrant({
+            userId,
+            accountId,
+            clientId: client,
+            redirectUri: redirect,
+            codeChallenge: deliveryNativePkceChallenge(verifier),
+        });
+    const { code } = await grant();
+    const post = (path: string, fields: Record<string, string>) =>
+        app.request(`/auth/${path}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ client_id: client, ...fields }),
+        });
+    const exchange = await post('token', {
+        grant_type: 'authorization_code',
+        redirect_uri: redirect,
+        code,
+        code_verifier: verifier,
+    });
+    assert.equal(exchange.status, 200);
+    const tokens = deliveryNativeTokenResponseSchema.parse(
+        await exchange.json(),
+    );
+    const read = () =>
+        app.request('/active-route', {
+            headers: { Authorization: `Bearer ${tokens.access_token}` },
+        });
+    const active = await read();
+    assert.equal(active.status, 200);
+    const projection = deliveryMobileActiveRouteResponseSchema.parse(
+        await active.json(),
+    );
+    assert.deepEqual(
+        projection.route?.stops.map((stop) => stop.address),
+        phone.stops.map((stop) => stop.formattedAddress),
+    );
+    assert.ok(
+        !JSON.stringify(projection).includes('PRIVATE_DISPATCH_SENTINEL'),
+    );
+
+    // Changing even one coordinate must hide the whole assignment on both surfaces.
+    await storage()
+        .update(deliveryRunStops)
+        .set({ latitude: 0 })
+        .where(sql`${deliveryRunStops.id} = ${ids[0]}`);
+    assert.equal(await readDeliveryTestRoute(userId), null);
+    assert.deepEqual(await readDeliveryTestPhoneStops(userId), []);
+    assert.equal((await (await read()).json()).route, null);
+    await storage()
+        .update(deliveryRunStops)
+        .set({ latitude: phone.stops[0].latitude })
+        .where(sql`${deliveryRunStops.id} = ${ids[0]}`);
+    assert.ok(await readDeliveryTestRoute(userId));
+    await storage()
+        .update(deliveryRuns)
+        .set({ state: 'completed', completedAt: new Date() })
+        .where(sql`${deliveryRuns.id} = ${runId}`);
+    assert.equal(await readDeliveryTestRoute(userId), null);
+    assert.deepEqual(await readDeliveryTestPhoneStops(userId), []);
+    assert.equal((await (await read()).json()).route, null);
+    await storage()
+        .insert(accountUsers)
+        .values({ userId, accountId: otherAccountId });
+    assert.deepEqual(await getEligibleDeliveryNativeAccounts(userId), []);
+    await assert.rejects(grant);
+    assert.equal((await read()).status, 403);
+    const refresh = await post('refresh', {
+        grant_type: 'refresh_token',
+        refresh_token: tokens.refresh_token,
+    });
+    assert.equal(refresh.status, 403);
+    assert.equal(
+        (await post('revoke', { refresh_token: tokens.refresh_token })).status,
+        204,
+    );
 });

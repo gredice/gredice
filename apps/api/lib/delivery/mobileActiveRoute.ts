@@ -3,6 +3,8 @@ import {
     type DeliveryRunExecutionStep,
     getActiveDeliveryRunForDriver,
     getDeliveryRunExecutionProgress,
+    isDeliveryTestDriver,
+    readDeliveryTestRoute,
 } from '@gredice/storage';
 import 'server-only';
 import {
@@ -345,6 +347,24 @@ export async function readDeliveryMobileActiveRoute({
     userId: string;
     generatedAt: Date;
 }): Promise<DeliveryMobileProjectionResult> {
+    if (isDeliveryTestDriver(userId)) {
+        const route = await readDeliveryTestRoute(userId);
+        return projectDeliveryMobileActiveRoute({
+            source: route
+                ? {
+                      run: {
+                          id: route.id,
+                          revision: route.revision,
+                          stops: route.stops,
+                          pickupNodes: [],
+                          reroutePending: false,
+                      },
+                      executionSteps: route.executionSteps,
+                  }
+                : null,
+            generatedAt,
+        });
+    }
     for (let attempt = 0; attempt < 2; attempt += 1) {
         const run = await getActiveDeliveryRunForDriver(userId);
         if (!run) {

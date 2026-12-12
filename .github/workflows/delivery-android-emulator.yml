@@ -27,10 +27,18 @@ jobs:
           pnpm --filter api exec node --experimental-test-module-mocks --import tsx --test --conditions=react-server \
             'lib/delivery/*[Mm]obile*.node.spec.ts' lib/delivery/deliveryAndroidAutoFlag.node.spec.ts \
             lib/http/deliveryMobileAuthValidator.node.spec.ts 'lib/auth/*.node.spec.ts'
-      - name: Exercise integrated synthetic driver, kill switch and recovery on disposable PostgreSQL
+      - name: Prepare the local Delivery sign-in and restricted phone view
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: |
+          pnpm --filter delivery exec playwright install --with-deps chromium --only-shell
+          pnpm --filter delivery build
+      - name: Exercise browser consent, synthetic routes, isolation and recovery on disposable PostgreSQL
         run: |
           pnpm --filter @gredice/storage test:node deliveryNativeAuthRepo.node.spec.ts \
             ../../scripts/delivery-android.integration.ts
+          # Each drill creates unassigned orders. Keep the empty dispatch control independent.
+          pnpm --filter @gredice/storage test:node ../../scripts/delivery-android-browser.integration.ts
 
   instrumentation:
     name: Android API ${{ matrix.api }}
