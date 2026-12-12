@@ -28,6 +28,7 @@ export type ChipProps = Omit<
     size?: 'sm' | 'md' | 'lg';
     onClick?: MouseEventHandler<HTMLButtonElement>;
     href?: string | undefined;
+    prefetch?: ComponentProps<typeof NextLink>['prefetch'];
     startDecorator?: ReactNode;
 };
 
@@ -100,6 +101,7 @@ export const Chip = forwardRef<HTMLElement, ChipProps>(function Chip(
         disabled,
         href,
         onClick,
+        prefetch,
         size = 'md',
         startDecorator,
         title,
@@ -138,6 +140,7 @@ export const Chip = forwardRef<HTMLElement, ChipProps>(function Chip(
                 aria-disabled={disabled}
                 className={mergedClassName}
                 href={href as ComponentProps<typeof NextLink>['href']}
+                prefetch={prefetch}
                 ref={ref as Ref<HTMLAnchorElement>}
                 tabIndex={disabled ? -1 : undefined}
                 title={title}
