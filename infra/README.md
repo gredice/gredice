@@ -13,11 +13,11 @@ Terraform 1.17.3 manages production from independent roots. [Declarative imports
 | [checkly](checkly/) | Six production API checks and the email alert channel | Private destination address lives in the inventory. |
 | [neon](neon/) | The storage project, root branch, compute settings, default database and role | Vercel owns preview branches. Database schema and migrations remain in packages/storage. |
 | [cloudflare](cloudflare/) | gredice.com, gredice.hr and gredice.link, 54 DNS records at adoption, both Croatian redirects in one ruleset, EU R2 bucket and CDN domain | R2 owns the CDN DNS record. Arbi, other provider-managed records and stored objects are excluded. |
-| [posthog](posthog/) | Prepared for the EU Production project, settings, three dashboards and their layouts, and 20 saved insights | Import pending provider authentication. Event retention, raw events, account membership and billing are outside the adoption. |
+| [posthog](posthog/) | EU Production project, project settings, three dashboards, three layouts and 20 saved insights | Event retention, raw events, account membership and billing stay outside Terraform. |
 
 The Vercel Marketplace links cover Neon, both Upstash stores, Checkly and PostHog. The pinned provider supports the native Neon installation. Marketplace owns the underlying Redis databases and integration credentials. Keep Checkly active until [the status migration](https://github.com/gredice/gredice/issues/6158) is complete. The unlinked Vercel project and disconnected TUNE store are excluded. The provider rejects the existing uppercase TUNE name. Vercel manages the production ACS secret for the API and admin app.
 
-Seven imported roots account for 189 resources at this adoption. Access has 22, backend 5, Azure 9, Vercel 85, Checkly 7, Neon 1 and Cloudflare 60. The two Redis databases are monitored separately. A paused Garden flag can serve its On variant. Review the disabled variant per environment as well as the default before changing a rollout.
+The eight roots have independent state files. Check each plan for current resource counts. The two Redis databases are monitored separately. A paused Garden flag can serve its On variant. Review the disabled variant per environment as well as the default before changing a rollout.
 
 ## State and private inputs
 
@@ -86,11 +86,15 @@ jq -c '{inventory: (.inventory | {
 
 Dispatch `vercel` with `drift` to test the credential. Set the repository variable `REDIS_DRIFT_ENABLED=true` only after a successful run to request a daily check at 06:17 UTC. Each run waits for environment approval. The job never falls back to the Terraform token.
 
-## PostHog adoption
+## PostHog
 
-The private Azure inventory contains the project and dashboard identifiers, saved queries, tile positions and membership. The connected analytics session can read these definitions. Terraform requires its own [PostHog personal key](https://posthog.com/docs/terraform). Run `bash infra/run.sh posthog plan` in a private terminal first. Review the imported settings and capture the desired settings in the inventory before adoption. An omitted setting follows the server value. Keep event retention outside Terraform.
+The EU Production project has 28 imported resources. The private Azure inventory holds the identifiers, nine configured project settings, queries, dashboard membership and tile layouts. Omitted settings follow the server value. Keep event retention outside Terraform.
 
-The [layout resource](https://registry.terraform.io/providers/PostHog/posthog/1.1.10/docs/resources/dashboard_layout) owns every tile on a dashboard. Stop if PostHog has added tiles, changed defaults or omitted a query. Confirm all 28 proposed imports, including the default analytics dashboard referenced by nine insights, and zero mutations before `bash infra/run.sh posthog import`. Do not replace layouts to resolve a diff.
+For a local check, set `POSTHOG_API_KEY` from your credential manager and run `bash infra/run.sh posthog plan`. For GitHub Actions, dispatch `posthog` with `plan` and review the main commit before approving `infra-production`. The workflow uses the environment secret `INFRA_POSTHOG_API_KEY`.
+
+Use a [personal key](https://posthog.com/docs/terraform) restricted to the Gredice Production project with only `project:read`, `dashboard:read` and `insight:read`. The initial key expires on 12 March 2027. Before expiry, verify a replacement with a local plan, update the credential manager and environment secret, and verify a reviewed plan before revoking the old key.
+
+The [layout resource](https://registry.terraform.io/providers/PostHog/posthog/1.1.10/docs/resources/dashboard_layout) owns every tile. Include the default analytics dashboard referenced by nine insights even when the dashboard list omits it. During adoption, compare each query with the individual insight API response. Dashboard exports can include extra display defaults. Preserve the provider's JSON representation and review any planned query or layout change privately.
 
 ## Cloudflare
 
