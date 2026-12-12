@@ -43,7 +43,7 @@ test('real public route never reads private data, resets on reload and restores 
     expect([...new Set(modelOrigins)]).toEqual([new URL(page.url()).origin]);
     await page.reload();
     await expect(trailStatus).toContainText('prvi korak');
-    await page.getByRole('link', { name: 'Posjeti Kestenijadu' }).click();
+    await page.getByRole('link', { name: 'Pogledaj primjer vrta' }).click();
     await expect(
         page.getByRole('heading', { name: 'Kestenijada', exact: true }),
     ).toBeVisible();
@@ -55,7 +55,7 @@ test('real public route never reads private data, resets on reload and restores 
     ).toBeVisible();
     await expect(trailStatus).toContainText('prvi korak');
     await page
-        .getByRole('link', { name: 'Posjeti Kestenijadu', exact: true })
+        .getByRole('link', { name: 'Pogledaj primjer vrta', exact: true })
         .click();
     await expect(page).toHaveURL(/\/kestenijada$/);
     await expect(

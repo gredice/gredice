@@ -108,6 +108,10 @@ for (const signedIn of [false, true]) {
                 ),
             )
             .toBe(true);
+        // The garden name appears in the HUD after the WebGL scene mounts.
+        await expect(page.locator('canvas')).toBeVisible({
+            timeout: canvasStartupTimeout,
+        });
         if (signedIn) {
             await expect(
                 page.getByRole('button', { name: 'Testni vrt', exact: true }),
@@ -136,9 +140,6 @@ for (const signedIn of [false, true]) {
                 page.getByRole('button', { name: 'Testni vrt', exact: true }),
             ).toHaveCount(0);
         }
-        await expect(page.locator('canvas')).toBeVisible({
-            timeout: canvasStartupTimeout,
-        });
         await expect(discoveryLink).toHaveCount(0);
         await expect(
             page.getByRole('button', {
